@@ -79,33 +79,20 @@ export function useSummonAuthor() {
   useEffect(() => {
     if (!isBrowser) return;
     
-    const storedValue = localStorage.getItem(SUMMON_UUID_KEY);
-    console.log('[SUMMON v2.0] Stored value:', SUMMON_UUID_KEY, '=', storedValue);
-    
-    let uuid = extractUUID(storedValue);
-    console.log('[SUMMON v2.0] Extracted UUID:', uuid);
+    let uuid = extractUUID(localStorage.getItem(SUMMON_UUID_KEY));
     
     if (!uuid) {
-      console.log('[SUMMON v2.0] Checking legacy keys...');
-      for (const key of LEGACY_KEYS) {
-        const legacyValue = localStorage.getItem(key);
-        console.log('[SUMMON v2.0] Legacy key:', key, '=', legacyValue);
-      }
       uuid = migrateFromLegacyKeys();
-      console.log('[SUMMON v2.0] Migrated UUID:', uuid);
       if (uuid) {
         localStorage.setItem(SUMMON_UUID_KEY, uuid);
-        console.log('[SUMMON v2.0] Saved migrated UUID to new key');
       }
     }
     
     if (!uuid) {
       uuid = generateUUID();
       localStorage.setItem(SUMMON_UUID_KEY, uuid);
-      console.log('[SUMMON v2.0] Generated new UUID:', uuid);
     }
     
-    console.log('[SUMMON v2.0] Final UUID:', uuid);
     setAuthorUuid(uuid);
   }, []);
 
