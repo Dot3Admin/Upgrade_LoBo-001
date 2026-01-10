@@ -48,17 +48,42 @@ export async function llmAnalyticsMiddleware(
     const parser = new UAParser(userAgent);
     const uaResult = parser.getResult();
     
+    const cachedCountry = req.headers["x-cached-country"] as string | undefined;
+    const cachedCity = req.headers["x-cached-city"] as string | undefined;
+    
     const hints = {
       timezone: req.headers["x-timezone"] as string | undefined,
       lang: req.headers["accept-language"]?.split(",")[0] || undefined,
-      selectedCountry: req.headers["x-selected-country"] as string | undefined,
+      selectedCountry: cachedCountry || req.headers["x-selected-country"] as string | undefined,
     };
     
     let geoData: GeoResult | null = null;
-    try {
-      geoData = await resolveGeo(req, hints);
-    } catch (geoError) {
-      console.warn("[LLM Analytics] Geo resolution failed:", geoError);
+    
+    if (cachedCountry) {
+      console.log("[LLM Analytics] Using cached geo from client:", cachedCountry, cachedCity || "");
+      geoData = {
+        ipHash: "",
+        country: cachedCountry,
+        region: null,
+        city: cachedCity || null,
+        timezone: hints.timezone || null,
+        latitude: null,
+        longitude: null,
+        org: null,
+        asn: null,
+        lang: hints.lang || null,
+        geoSource: "self",
+        geoConfidence: "medium",
+        confidence: 70,
+        isDatacenter: false,
+        geoMeta: { resolvedBy: "client_cache" },
+      };
+    } else {
+      try {
+        geoData = await resolveGeo(req, hints);
+      } catch (geoError) {
+        console.warn("[LLM Analytics] Geo resolution failed:", geoError);
+      }
     }
     
     req.llmAnalytics = {

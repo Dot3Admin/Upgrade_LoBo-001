@@ -42,6 +42,41 @@ const IPAPI_BASE_URL = process.env.IPAPI_BASE_URL || "https://ipapi.co";
 const IPAPI_DAILY_GUARD = parseInt(process.env.IPAPI_DAILY_GUARD || "900", 10);
 const GEO_CACHE_TTL_HOURS = parseInt(process.env.GEO_CACHE_TTL_HOURS || "24", 10);
 const IPAPI_KEY = process.env.IPAPI_KEY; // Optional
+const GEO_DEBUG = process.env.GEO_DEBUG === "true"; // Enable debug logging
+
+// Timezone to country mapping for fallback
+const TIMEZONE_COUNTRY_MAP: Record<string, string> = {
+  "Asia/Seoul": "KR",
+  "Asia/Tokyo": "JP",
+  "Asia/Shanghai": "CN",
+  "Asia/Hong_Kong": "HK",
+  "Asia/Singapore": "SG",
+  "Asia/Bangkok": "TH",
+  "Asia/Jakarta": "ID",
+  "Asia/Manila": "PH",
+  "Asia/Kuala_Lumpur": "MY",
+  "Asia/Ho_Chi_Minh": "VN",
+  "Asia/Taipei": "TW",
+  "Asia/Kolkata": "IN",
+  "America/New_York": "US",
+  "America/Los_Angeles": "US",
+  "America/Chicago": "US",
+  "America/Denver": "US",
+  "America/Toronto": "CA",
+  "America/Vancouver": "CA",
+  "America/Sao_Paulo": "BR",
+  "America/Mexico_City": "MX",
+  "Europe/London": "GB",
+  "Europe/Paris": "FR",
+  "Europe/Berlin": "DE",
+  "Europe/Rome": "IT",
+  "Europe/Madrid": "ES",
+  "Europe/Amsterdam": "NL",
+  "Europe/Moscow": "RU",
+  "Australia/Sydney": "AU",
+  "Australia/Melbourne": "AU",
+  "Pacific/Auckland": "NZ",
+};
 
 // Memory cache for fast lookups
 const memCache = new Map<string, { value: GeoResult; expiresAt: number }>();
@@ -104,6 +139,70 @@ function confidenceToLevel(confidence: number): GeoConfidence {
   if (confidence >= 80) return "high";
   if (confidence >= 50) return "medium";
   return "low";
+}
+
+function geoLog(source: string, message: string, data?: Record<string, unknown>): void {
+  if (GEO_DEBUG) {
+    console.log(`[Location] ${source}: ${message}`, data || "");
+  }
+}
+
+function getCountryFromTimezone(timezone: string | undefined): string | null {
+  if (!timezone) return null;
+  return TIMEZONE_COUNTRY_MAP[timezone] || null;
+}
+
+async function callIpApiCom(ip: string, ipHash: string): Promise<GeoResult | null> {
+  const geoMeta: Record<string, unknown> = { provider: "ip-api.com" };
+  
+  try {
+    const url = `http://ip-api.com/json/${encodeURIComponent(ip)}?fields=status,message,country,countryCode,region,regionName,city,timezone,org,as,query`;
+    
+    const response = await fetch(url, { 
+      signal: AbortSignal.timeout(3000),
+    });
+    
+    if (!response.ok) {
+      geoMeta.error = `HTTP ${response.status}`;
+      return null;
+    }
+    
+    const data = await response.json() as Record<string, unknown>;
+    
+    if (data.status === "fail") {
+      geoMeta.error = data.message;
+      return null;
+    }
+    
+    geoMeta.rawResponse = { country: data.countryCode, city: data.city, org: data.org };
+    
+    const org = data.org as string | undefined;
+    const isDatacenter = detectDatacenter(org || null);
+    
+    geoLog("API Called (ip-api.com)", data.countryCode as string || "Unknown", { city: data.city });
+    
+    return {
+      ipHash,
+      country: data.countryCode as string || null,
+      region: (data.regionName || data.region) as string || null,
+      city: data.city as string || null,
+      timezone: data.timezone as string || null,
+      latitude: null,
+      longitude: null,
+      org: org || null,
+      asn: data.as as string || null,
+      lang: null,
+      geoSource: "ipapi",
+      geoConfidence: "high",
+      confidence: 80,
+      isDatacenter,
+      geoMeta,
+    };
+  } catch (error) {
+    geoMeta.error = error instanceof Error ? error.message : "Unknown error";
+    console.warn("[GeoResolver] ip-api.com call failed:", error);
+    return null;
+  }
 }
 
 export function getClientIp(req: Request): string | null {
@@ -388,10 +487,14 @@ export async function resolveGeo(req: Request, hints: ClientHints = {}): Promise
     return { ...memCached.value, geoMeta };
   }
 
-  // 2. Try Cloudflare headers first (CF does geo resolution on their edge)
+  // 2. Try Cloudflare/Vercel headers first (edge-resolved geo)
   const cfGeo = readCloudflareHeaders(req);
+  const vercelCountry = (req.headers["x-vercel-ip-country"] as string)?.toUpperCase();
+  const vercelCity = req.headers["x-vercel-ip-city"] as string | undefined;
 
   if (cfGeo.found) {
+    geoLog("Header Detected (Cloudflare)", cfGeo.country || "Unknown", { city: cfGeo.city });
+    
     const result: GeoResult = {
       ipHash,
       country: cfGeo.country,
@@ -410,7 +513,33 @@ export async function resolveGeo(req: Request, hints: ClientHints = {}): Promise
       geoMeta: { ...geoMeta, resolvedBy: "cloudflare" },
     };
     
-    // Save to caches
+    memCache.set(cacheKey, { value: result, expiresAt: now + GEO_CACHE_TTL_HOURS * 60 * 60 * 1000 });
+    await saveToDbCache(cacheKey, ipHash, dayDate, result);
+    
+    return result;
+  }
+
+  if (vercelCountry && vercelCountry !== "XX") {
+    geoLog("Header Detected (Vercel)", vercelCountry, { city: vercelCity });
+    
+    const result: GeoResult = {
+      ipHash,
+      country: vercelCountry,
+      region: null,
+      city: vercelCity || null,
+      timezone: hints.timezone || null,
+      latitude: null,
+      longitude: null,
+      org: null,
+      asn: null,
+      lang: hints.lang || null,
+      geoSource: "cf",
+      geoConfidence: vercelCity ? "high" : "medium",
+      confidence: 88,
+      isDatacenter: false,
+      geoMeta: { ...geoMeta, resolvedBy: "vercel" },
+    };
+    
     memCache.set(cacheKey, { value: result, expiresAt: now + GEO_CACHE_TTL_HOURS * 60 * 60 * 1000 });
     await saveToDbCache(cacheKey, ipHash, dayDate, result);
     
@@ -420,6 +549,7 @@ export async function resolveGeo(req: Request, hints: ClientHints = {}): Promise
   // 3. Check DB cache
   const dbCached = await getFromDbCache(cacheKey);
   if (dbCached) {
+    geoLog("Loaded from Cache", dbCached.country || "Unknown", { source: "db" });
     geoMeta.resolvedBy = "db_cache";
     memCache.set(cacheKey, { value: dbCached, expiresAt: now + GEO_CACHE_TTL_HOURS * 60 * 60 * 1000 });
     return { ...dbCached, geoMeta };
@@ -433,10 +563,10 @@ export async function resolveGeo(req: Request, hints: ClientHints = {}): Promise
       const ipapiResult = await callIpapi(ip, ipHash);
       await incrementIpapiUsage();
       
+      geoLog("API Called (ipapi.co)", ipapiResult.country || "Unknown", { city: ipapiResult.city });
       geoMeta.resolvedBy = "ipapi.co";
       const result = { ...ipapiResult, lang: hints.lang || null, geoMeta: { ...geoMeta, ...ipapiResult.geoMeta } };
       
-      // Save to caches
       memCache.set(cacheKey, { value: result, expiresAt: now + GEO_CACHE_TTL_HOURS * 60 * 60 * 1000 });
       await saveToDbCache(cacheKey, ipHash, dayDate, result);
       
@@ -446,9 +576,55 @@ export async function resolveGeo(req: Request, hints: ClientHints = {}): Promise
     }
   }
 
-  // 5. Fallback to self-reported hints or quota_guard
+  // 5. Try ip-api.com (free fallback, 45 req/min limit)
+  if (ip !== "0.0.0.0" && !isPrivateIp(ip)) {
+    const ipApiResult = await callIpApiCom(ip, ipHash);
+    
+    if (ipApiResult && ipApiResult.country) {
+      geoMeta.resolvedBy = "ip-api.com";
+      const result = { ...ipApiResult, lang: hints.lang || null, geoMeta: { ...geoMeta, ...ipApiResult.geoMeta } };
+      
+      memCache.set(cacheKey, { value: result, expiresAt: now + GEO_CACHE_TTL_HOURS * 60 * 60 * 1000 });
+      await saveToDbCache(cacheKey, ipHash, dayDate, result);
+      
+      return result;
+    }
+  }
+
+  // 6. Try timezone-based country detection
+  const timezoneCountry = getCountryFromTimezone(hints.timezone);
+  if (timezoneCountry) {
+    geoLog("Timezone Fallback", timezoneCountry, { timezone: hints.timezone });
+    
+    const result: GeoResult = {
+      ipHash,
+      country: timezoneCountry,
+      region: null,
+      city: null,
+      timezone: hints.timezone || null,
+      latitude: null,
+      longitude: null,
+      org: null,
+      asn: null,
+      lang: hints.lang || null,
+      geoSource: "self",
+      geoConfidence: "medium",
+      confidence: 50,
+      isDatacenter: false,
+      geoMeta: { ...geoMeta, resolvedBy: "timezone" },
+    };
+    
+    memCache.set(cacheKey, { value: result, expiresAt: now + 12 * 60 * 60 * 1000 });
+    await saveToDbCache(cacheKey, ipHash, dayDate, result);
+    
+    return result;
+  }
+
+  // 7. Final fallback to self-reported hints or unknown
   const geoSource: GeoSource = hints.selectedCountry ? "self" : (geoMeta.quotaExceeded ? "quota_guard" : "unknown");
   const confidence = hints.selectedCountry ? 30 : 10;
+  
+  geoLog("Final Fallback", hints.selectedCountry || "Unknown", { source: geoSource });
   
   const result: GeoResult = {
     ipHash,
@@ -468,7 +644,6 @@ export async function resolveGeo(req: Request, hints: ClientHints = {}): Promise
     geoMeta: { ...geoMeta, resolvedBy: geoSource },
   };
   
-  // Save to caches (shorter TTL for self-reported)
   const ttl = geoSource === "self" ? 12 * 60 * 60 * 1000 : GEO_CACHE_TTL_HOURS * 60 * 60 * 1000;
   memCache.set(cacheKey, { value: result, expiresAt: now + ttl });
   await saveToDbCache(cacheKey, ipHash, dayDate, result);

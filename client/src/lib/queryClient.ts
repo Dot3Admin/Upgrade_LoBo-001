@@ -1,6 +1,6 @@
 import { QueryClient, QueryFunction } from "@tanstack/react-query";
+import { getGeoHeaders } from "@/utils/geoCache";
 
-// 🛡️ Task 1: 게스트/임베드 경로 감지 헬퍼
 function isGuestEmbedPath(): boolean {
   const path = window.location.pathname;
   return path.startsWith('/callnask/') || path.startsWith('/embed/') || path.includes('/embed');
@@ -29,9 +29,15 @@ export async function apiRequest(
   url: string,
   data?: unknown | undefined,
 ): Promise<Response> {
+  const geoHeaders = getGeoHeaders();
+  const headers: Record<string, string> = {
+    ...geoHeaders,
+    ...(data ? { "Content-Type": "application/json" } : {}),
+  };
+  
   const res = await fetch(url, {
     method,
-    headers: data ? { "Content-Type": "application/json" } : {},
+    headers,
     body: data ? JSON.stringify(data) : undefined,
     credentials: "include",
   });
@@ -46,8 +52,10 @@ export const getQueryFn: <T>(options: {
 }) => QueryFunction<T> =
   ({ on401: unauthorizedBehavior }) =>
   async ({ queryKey }) => {
+    const geoHeaders = getGeoHeaders();
     const res = await fetch(queryKey[0] as string, {
       credentials: "include",
+      headers: geoHeaders,
     });
 
     // 🛡️ Task 1: 게스트/임베드 모드에서 401은 항상 null 반환 (상태 리셋 방지)
