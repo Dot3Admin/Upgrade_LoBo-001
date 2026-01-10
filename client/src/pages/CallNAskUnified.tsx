@@ -10308,14 +10308,19 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   setNicknameInput(value);
                   setNicknameError(null);
                   setNicknameAvailable(null);
+                  setIsCheckingAvailability(false);
                   
                   if (value.length >= 2 && value.length <= 20) {
-                    setIsCheckingAvailability(true);
-                    const available = await checkNicknameAvailable(value);
-                    setNicknameAvailable(available);
-                    setIsCheckingAvailability(false);
-                    if (!available && value !== nickname) {
-                      setNicknameError('이미 사용 중인 필명입니다.');
+                    if (value === nickname) {
+                      setNicknameAvailable(true);
+                    } else {
+                      setIsCheckingAvailability(true);
+                      const available = await checkNicknameAvailable(value);
+                      setNicknameAvailable(available);
+                      setIsCheckingAvailability(false);
+                      if (!available) {
+                        setNicknameError('이미 사용 중인 필명입니다.');
+                      }
                     }
                   }
                 }}
