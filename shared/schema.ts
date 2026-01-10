@@ -3828,3 +3828,27 @@ export const summonReactions = pgTable("summon_reactions", {
 }));
 
 export type SummonReaction = typeof summonReactions.$inferSelect;
+
+// ============================================================
+// 👥 SUMMON v2.0: 팔로우 시스템 테이블
+// ============================================================
+// follower_id가 following_id를 팔로우함
+
+export const summonFollows = pgTable("summon_follows", {
+  id: serial("id").primaryKey(),
+  followerId: varchar("follower_id", { length: 36 }).notNull(), // 팔로우 하는 사람 (summonAuthors.uuid)
+  followingId: varchar("following_id", { length: 36 }).notNull(), // 팔로우 당하는 사람 (summonAuthors.uuid)
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, (table) => ({
+  followerFollowingIdx: uniqueIndex("summon_follows_follower_following_idx")
+    .on(table.followerId, table.followingId),
+  followerIdx: index("summon_follows_follower_idx").on(table.followerId),
+  followingIdx: index("summon_follows_following_idx").on(table.followingId),
+}));
+
+export type SummonFollow = typeof summonFollows.$inferSelect;
+export const insertSummonFollowSchema = createInsertSchema(summonFollows).omit({
+  id: true,
+  createdAt: true,
+});
+export type InsertSummonFollow = z.infer<typeof insertSummonFollowSchema>;
