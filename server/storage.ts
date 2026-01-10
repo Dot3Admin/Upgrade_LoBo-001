@@ -4982,42 +4982,57 @@ export class DatabaseStorage implements IStorage {
     try {
       const { startDate = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000), endDate = new Date(), countryFilter, excludeLegacy = false } = params;
       
+      // 🎯 V401-E: UTC 기준 날짜 정규화 (시간대 불일치 방지)
+      const normalizedStartDate = new Date(startDate);
+      normalizedStartDate.setUTCHours(0, 0, 0, 0);
+      const normalizedEndDate = new Date(endDate);
+      normalizedEndDate.setUTCHours(23, 59, 59, 999);
+      
       // 🎯 V401-D: getDailyBreakdown과 동일한 로직으로 일별 데이터 계산
-      const dailyBreakdown = await this.getDailyBreakdown({ startDate, endDate, countryFilter, excludeLegacy });
+      const dailyBreakdown = await this.getDailyBreakdown({ 
+        startDate: normalizedStartDate, 
+        endDate: normalizedEndDate, 
+        countryFilter, 
+        excludeLegacy 
+      });
       
-      // 오늘 날짜 문자열 (YYYY-MM-DD 형식)
-      const todayStr = new Date().toISOString().split('T')[0];
+      // 🎯 V401-E: 선택된 날짜 범위의 마지막 날을 "오늘"로 사용 (역전 문제 해결)
+      // UI에서 01-09~01-09 선택시 해당 날짜만 "오늘"로 표시
+      // 배열 순서에 의존하지 않고 명시적으로 최신 날짜 계산
+      const latestDateStr = dailyBreakdown.length > 0 
+        ? dailyBreakdown.reduce((max, d) => d.date > max ? d.date : max, dailyBreakdown[0].date)
+        : normalizedEndDate.toISOString().split('T')[0];
       
-      // 오늘 데이터 찾기 (dailyBreakdown에서)
-      const todayData = dailyBreakdown.find(d => d.date === todayStr);
+      // 선택된 범위 내 "오늘" 데이터 찾기
+      const todayData = dailyBreakdown.find(d => d.date === latestDateStr);
       
-      // 전체 합계 계산 (dailyBreakdown 데이터 기반)
+      // 전체 합계 계산 (선택된 범위의 dailyBreakdown 데이터 기반)
       const totalVisitors = dailyBreakdown.reduce((sum, d) => sum + d.visitors, 0);
       const totalCost = dailyBreakdown.reduce((sum, d) => sum + d.totalCost, 0);
 
-      // 🎯 V401-D: 국가별 데이터 (analyticsSessions 기반)
-      let sessionWhereClause = sql`${analyticsSessions.sessionStartAt} >= ${startDate} AND ${analyticsSessions.sessionStartAt} <= ${endDate}`;
+      // 🎯 V401-E: 국가별 데이터 (analyticsSessions 기반) - 정규화된 날짜 사용
+      let sessionWhereClause = sql`${analyticsSessions.sessionStartAt} >= ${normalizedStartDate} AND ${analyticsSessions.sessionStartAt} <= ${normalizedEndDate}`;
       if (countryFilter && countryFilter !== 'all') {
         sessionWhereClause = sql`${sessionWhereClause} AND ${analyticsSessions.ipCountry} = ${countryFilter}`;
       }
 
-      // 비용 조건 (tokenUsage) - excludeLegacy 반영
+      // 비용 조건 (tokenUsage) - excludeLegacy 반영, 정규화된 날짜 사용
       let costWhereClause = excludeLegacy
-        ? sql`${tokenUsage.timestamp} >= ${startDate} AND ${tokenUsage.timestamp} <= ${endDate} AND ${tokenUsage.deviceType} IS NOT NULL`
-        : sql`${tokenUsage.timestamp} >= ${startDate} AND ${tokenUsage.timestamp} <= ${endDate}`;
+        ? sql`${tokenUsage.timestamp} >= ${normalizedStartDate} AND ${tokenUsage.timestamp} <= ${normalizedEndDate} AND ${tokenUsage.deviceType} IS NOT NULL`
+        : sql`${tokenUsage.timestamp} >= ${normalizedStartDate} AND ${tokenUsage.timestamp} <= ${normalizedEndDate}`;
       if (countryFilter && countryFilter !== 'all') {
         costWhereClause = sql`${costWhereClause} AND ${tokenUsage.ipCountry} = ${countryFilter}`;
       }
 
-      // 국가별 방문자 데이터 (analyticsSessions) - 국가 코드로만 그룹화
+      // 🎯 V401-E: 국가별 방문자 데이터 - NULL/빈문자열 모두 'Unknown'으로 처리
       const countryVisitorData = await db
         .select({
-          country: sql<string>`COALESCE(${analyticsSessions.ipCountry}, 'Unknown')`,
+          country: sql<string>`CASE WHEN NULLIF(TRIM(${analyticsSessions.ipCountry}), '') IS NULL THEN 'Unknown' ELSE ${analyticsSessions.ipCountry} END`,
           visitors: sql<number>`COUNT(DISTINCT ${analyticsSessions.visitorId})`,
         })
         .from(analyticsSessions)
         .where(sessionWhereClause)
-        .groupBy(sql`COALESCE(${analyticsSessions.ipCountry}, 'Unknown')`)
+        .groupBy(sql`CASE WHEN NULLIF(TRIM(${analyticsSessions.ipCountry}), '') IS NULL THEN 'Unknown' ELSE ${analyticsSessions.ipCountry} END`)
         .orderBy(sql`COUNT(DISTINCT ${analyticsSessions.visitorId}) DESC`)
         .limit(20);
 
@@ -5097,26 +5112,33 @@ export class DatabaseStorage implements IStorage {
     try {
       const { startDate = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000), endDate = new Date(), countryFilter, excludeLegacy = false } = params;
 
-      // 🎯 V401-D: excludeLegacy 반영
+      // 🎯 V401-E: UTC 기준 날짜 정규화
+      const normalizedStartDate = new Date(startDate);
+      normalizedStartDate.setUTCHours(0, 0, 0, 0);
+      const normalizedEndDate = new Date(endDate);
+      normalizedEndDate.setUTCHours(23, 59, 59, 999);
+
+      // 🎯 V401-D: excludeLegacy 반영 (UTC 정규화 적용)
       let whereConditions = excludeLegacy
-        ? sql`${tokenUsage.timestamp} >= ${startDate} AND ${tokenUsage.timestamp} <= ${endDate} AND ${tokenUsage.deviceType} IS NOT NULL`
-        : sql`${tokenUsage.timestamp} >= ${startDate} AND ${tokenUsage.timestamp} <= ${endDate}`;
+        ? sql`${tokenUsage.timestamp} >= ${normalizedStartDate} AND ${tokenUsage.timestamp} <= ${normalizedEndDate} AND ${tokenUsage.deviceType} IS NOT NULL`
+        : sql`${tokenUsage.timestamp} >= ${normalizedStartDate} AND ${tokenUsage.timestamp} <= ${normalizedEndDate}`;
       
       if (countryFilter && countryFilter !== 'all') {
         whereConditions = sql`${whereConditions} AND ${tokenUsage.ipCountry} = ${countryFilter}`;
       }
 
+      // 🎯 V401-E: UTC 시간대 명시하여 쿼리
       const dailyData = await db
         .select({
-          date: sql<string>`DATE(${tokenUsage.timestamp})`,
+          date: sql<string>`DATE(${tokenUsage.timestamp} AT TIME ZONE 'UTC')`,
           model: tokenUsage.model,
           tokens: sql<number>`COALESCE(SUM(${tokenUsage.totalTokens}), 0)`,
           cost: sql<number>`COALESCE(SUM(CAST(${tokenUsage.estimatedCost} AS DECIMAL)), 0)`,
         })
         .from(tokenUsage)
         .where(whereConditions)
-        .groupBy(sql`DATE(${tokenUsage.timestamp}), ${tokenUsage.model}`)
-        .orderBy(sql`DATE(${tokenUsage.timestamp}) ASC`);
+        .groupBy(sql`DATE(${tokenUsage.timestamp} AT TIME ZONE 'UTC'), ${tokenUsage.model}`)
+        .orderBy(sql`DATE(${tokenUsage.timestamp} AT TIME ZONE 'UTC') ASC`);
 
       const groupedByDate = new Map<string, Array<{ model: string; tokens: number; cost: number }>>();
       
@@ -5300,45 +5322,51 @@ export class DatabaseStorage implements IStorage {
         excludeLegacy = false,
       } = params;
 
-      // 🎯 V401-B: 방문자 수는 analyticsSessions에서 계산
-      let sessionWhereClause = sql`${analyticsSessions.sessionStartAt} >= ${startDate} AND ${analyticsSessions.sessionStartAt} <= ${endDate}`;
+      // 🎯 V401-E: UTC 기준 날짜 정규화 (시간대 불일치 방지)
+      const normalizedStartDate = new Date(startDate);
+      normalizedStartDate.setUTCHours(0, 0, 0, 0);
+      const normalizedEndDate = new Date(endDate);
+      normalizedEndDate.setUTCHours(23, 59, 59, 999);
+
+      // 🎯 V401-B: 방문자 수는 analyticsSessions에서 계산 (UTC 정규화 적용)
+      let sessionWhereClause = sql`${analyticsSessions.sessionStartAt} >= ${normalizedStartDate} AND ${analyticsSessions.sessionStartAt} <= ${normalizedEndDate}`;
       
       if (countryFilter && countryFilter !== 'all') {
         sessionWhereClause = sql`${sessionWhereClause} AND ${analyticsSessions.ipCountry} = ${countryFilter}`;
       }
 
-      // 🎯 V401-B: 비용은 tokenUsage에서 계산
+      // 🎯 V401-B: 비용은 tokenUsage에서 계산 (UTC 정규화 적용)
       // excludeLegacy가 true이면 V401 데이터만 (deviceType IS NOT NULL)
       let costWhereClause = excludeLegacy
-        ? sql`${tokenUsage.timestamp} >= ${startDate} AND ${tokenUsage.timestamp} <= ${endDate} AND ${tokenUsage.deviceType} IS NOT NULL`
-        : sql`${tokenUsage.timestamp} >= ${startDate} AND ${tokenUsage.timestamp} <= ${endDate}`;
+        ? sql`${tokenUsage.timestamp} >= ${normalizedStartDate} AND ${tokenUsage.timestamp} <= ${normalizedEndDate} AND ${tokenUsage.deviceType} IS NOT NULL`
+        : sql`${tokenUsage.timestamp} >= ${normalizedStartDate} AND ${tokenUsage.timestamp} <= ${normalizedEndDate}`;
       
       if (countryFilter && countryFilter !== 'all') {
         costWhereClause = sql`${costWhereClause} AND ${tokenUsage.ipCountry} = ${countryFilter}`;
       }
 
-      // 방문자 일별 데이터 (analyticsSessions)
+      // 🎯 V401-E: 방문자 일별 데이터 (UTC 시간대 명시)
       const visitorData = await db
         .select({
-          date: sql<string>`DATE(${analyticsSessions.sessionStartAt})`,
+          date: sql<string>`DATE(${analyticsSessions.sessionStartAt} AT TIME ZONE 'UTC')`,
           visitors: sql<number>`COUNT(DISTINCT ${analyticsSessions.visitorId})`,
         })
         .from(analyticsSessions)
         .where(sessionWhereClause)
-        .groupBy(sql`DATE(${analyticsSessions.sessionStartAt})`)
-        .orderBy(sql`DATE(${analyticsSessions.sessionStartAt}) DESC`);
+        .groupBy(sql`DATE(${analyticsSessions.sessionStartAt} AT TIME ZONE 'UTC')`)
+        .orderBy(sql`DATE(${analyticsSessions.sessionStartAt} AT TIME ZONE 'UTC') DESC`);
 
-      // 비용 일별 데이터 (tokenUsage)
+      // 🎯 V401-E: 비용 일별 데이터 (UTC 시간대 명시)
       const costData = await db
         .select({
-          date: sql<string>`DATE(${tokenUsage.timestamp})`,
+          date: sql<string>`DATE(${tokenUsage.timestamp} AT TIME ZONE 'UTC')`,
           totalCost: sql<number>`COALESCE(SUM(CAST(${tokenUsage.estimatedCost} AS DECIMAL)), 0)`,
           requests: sql<number>`COUNT(*)`,
         })
         .from(tokenUsage)
         .where(costWhereClause)
-        .groupBy(sql`DATE(${tokenUsage.timestamp})`)
-        .orderBy(sql`DATE(${tokenUsage.timestamp}) DESC`);
+        .groupBy(sql`DATE(${tokenUsage.timestamp} AT TIME ZONE 'UTC')`)
+        .orderBy(sql`DATE(${tokenUsage.timestamp} AT TIME ZONE 'UTC') DESC`);
 
       // 방문자와 비용 데이터 병합
       const visitorMap = new Map(visitorData.map(v => [String(v.date), Number(v.visitors) || 0]));

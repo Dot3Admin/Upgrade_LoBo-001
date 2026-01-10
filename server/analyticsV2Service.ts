@@ -33,6 +33,12 @@ const SESSION_TIMEOUT_MS = 30 * 60 * 1000; // 30분 inactivity = 새 세션
 const BOT_UA_PATTERNS = /bot|spider|crawler|headless|puppeteer|phantom|playwright|selenium|scraper/i;
 const DATACENTER_CITIES = ["Ashburn", "Council Bluffs", "The Dalles", "San Jose", "Chicago", "Dallas"];
 
+// 🎯 V401-E: 국가 값 검증 함수 (NULL/빈문자열 방지)
+function validateCountry(country: string | null | undefined): string | null {
+  if (!country || country.trim() === '') return null; // DB에서 COALESCE로 'Unknown' 처리
+  return country.trim().toUpperCase();
+}
+
 // Risk flags 계산
 export function calculateRiskFlags(
   userAgent: string | undefined,
@@ -267,7 +273,7 @@ async function updateSessionOnEvent(
     (eventTs.getTime() - new Date(lastSession.lastSeenAt).getTime()) > SESSION_TIMEOUT_MS;
   
   if (shouldCreateNewSession) {
-    // 새 세션 생성 with geo v2 fields
+    // 새 세션 생성 with geo v2 fields (국가 검증은 상단 validateCountry 함수 사용)
     const newSession: InsertAnalyticsSession = {
       visitorId,
       userId: event.userId || null,
@@ -276,7 +282,7 @@ async function updateSessionOnEvent(
       durationSec: 0,
       trafficQuality: determineTrafficQuality(riskFlags, 0, 0),
       isBounce: true, // 시작 시점에는 bounce로 시작
-      ipCountry: geoResult?.country || event.ipCountry,
+      ipCountry: validateCountry(geoResult?.country) || validateCountry(event.ipCountry),
       ipRegion: geoResult?.region || event.ipRegion,
       ipCity: geoResult?.city || event.ipCity,
       selectedCountry: event.selectedCountry,
@@ -348,9 +354,9 @@ async function updateSessionOnEvent(
       updatedAt: new Date(),
     };
     
-    // Apply geo upgrade if better
+    // Apply geo upgrade if better (국가 검증은 상단 validateCountry 함수 사용)
     if (shouldUpgradeGeo) {
-      updateData.ipCountry = geoResult.country;
+      updateData.ipCountry = validateCountry(geoResult.country);
       updateData.ipRegion = geoResult.region;
       updateData.ipCity = geoResult.city;
       updateData.timezone = geoResult.timezone || lastSession.timezone;
