@@ -18,10 +18,8 @@ import {
 } from 'recharts';
 
 interface DashboardData {
-  todayVisitors: number;
-  totalVisitors: number;
-  todayCost: number;
-  totalCost: number;
+  periodVisitors: number;
+  periodCost: number;
   byCountry: Array<{ country: string; city: string; visitors: number; cost: number; percentage: number }>;
   byModel: Array<{ model: string; tokens: number; cost: number; calls: number }>;
 }
@@ -343,48 +341,26 @@ export default function SecretAdminDashboard() {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          <Card className="bg-slate-800 border-slate-700" data-testid="card-today-visitors">
+        <div className="grid grid-cols-2 gap-4">
+          <Card className="bg-slate-800 border-slate-700" data-testid="card-period-visitors">
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-slate-400 text-xs">오늘 방문자</p>
-                  <p className="text-2xl font-bold text-white">{formatNumber(dashboard?.todayVisitors || 0)}</p>
+                  <p className="text-slate-400 text-xs">기간 내 방문자</p>
+                  <p className="text-2xl font-bold text-white">{formatNumber(dashboard?.periodVisitors || 0)}</p>
                 </div>
                 <Users className="w-8 h-8 text-cyan-400" />
               </div>
             </CardContent>
           </Card>
-          <Card className="bg-slate-800 border-slate-700" data-testid="card-total-visitors">
+          <Card className="bg-slate-800 border-slate-700" data-testid="card-period-cost">
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
                 <div>
-                  <p className="text-slate-400 text-xs">총 방문자</p>
-                  <p className="text-2xl font-bold text-white">{formatNumber(dashboard?.totalVisitors || 0)}</p>
-                </div>
-                <Globe className="w-8 h-8 text-green-400" />
-              </div>
-            </CardContent>
-          </Card>
-          <Card className="bg-slate-800 border-slate-700" data-testid="card-today-cost">
-            <CardContent className="p-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-slate-400 text-xs">오늘 비용</p>
-                  <p className="text-2xl font-bold text-white">{formatCurrency(dashboard?.todayCost || 0)}</p>
+                  <p className="text-slate-400 text-xs">기간 내 비용</p>
+                  <p className="text-2xl font-bold text-white">{formatCurrency(dashboard?.periodCost || 0)}</p>
                 </div>
                 <DollarSign className="w-8 h-8 text-yellow-400" />
-              </div>
-            </CardContent>
-          </Card>
-          <Card className="bg-slate-800 border-slate-700" data-testid="card-total-cost">
-            <CardContent className="p-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="text-slate-400 text-xs">총 비용</p>
-                  <p className="text-2xl font-bold text-white">{formatCurrency(dashboard?.totalCost || 0)}</p>
-                </div>
-                <TrendingUp className="w-8 h-8 text-red-400" />
               </div>
             </CardContent>
           </Card>

@@ -4970,12 +4970,10 @@ export class DatabaseStorage implements IStorage {
   }
 
   // 🔐 Step 2: 비밀 관리자 대시보드 - 종합 통계
-  // 🎯 V401-D: getDailyBreakdown과 동일한 데이터 소스 사용하여 일관성 보장
+  // 🎯 V401-G: 기간 내 총합으로 단순화 (오늘/총 카드 제거)
   async getSecretAdminDashboard(params: { startDate?: Date; endDate?: Date; countryFilter?: string; excludeLegacy?: boolean } = {}): Promise<{
-    todayVisitors: number;
-    totalVisitors: number;
-    todayCost: number;
-    totalCost: number;
+    periodVisitors: number;
+    periodCost: number;
     byCountry: Array<{ country: string; city: string; visitors: number; cost: number; percentage: number }>;
     byModel: Array<{ model: string; tokens: number; cost: number; calls: number }>;
   }> {
@@ -4996,19 +4994,9 @@ export class DatabaseStorage implements IStorage {
         excludeLegacy 
       });
       
-      // 🎯 V401-E: 선택된 날짜 범위의 마지막 날을 "오늘"로 사용 (역전 문제 해결)
-      // UI에서 01-09~01-09 선택시 해당 날짜만 "오늘"로 표시
-      // 배열 순서에 의존하지 않고 명시적으로 최신 날짜 계산
-      const latestDateStr = dailyBreakdown.length > 0 
-        ? dailyBreakdown.reduce((max, d) => d.date > max ? d.date : max, dailyBreakdown[0].date)
-        : normalizedEndDate.toISOString().split('T')[0];
-      
-      // 선택된 범위 내 "오늘" 데이터 찾기
-      const todayData = dailyBreakdown.find(d => d.date === latestDateStr);
-      
-      // 전체 합계 계산 (선택된 범위의 dailyBreakdown 데이터 기반)
-      const totalVisitors = dailyBreakdown.reduce((sum, d) => sum + d.visitors, 0);
-      const totalCost = dailyBreakdown.reduce((sum, d) => sum + d.totalCost, 0);
+      // 🎯 V401-G: 기간 내 총합만 계산 (오늘/총 분리 삭제)
+      const periodVisitors = dailyBreakdown.reduce((sum, d) => sum + d.visitors, 0);
+      const periodCost = dailyBreakdown.reduce((sum, d) => sum + d.totalCost, 0);
 
       // 🎯 V401-E: 국가별 데이터 (analyticsSessions 기반) - 정규화된 날짜 사용
       let sessionWhereClause = sql`${analyticsSessions.sessionStartAt} >= ${normalizedStartDate} AND ${analyticsSessions.sessionStartAt} <= ${normalizedEndDate}`;
@@ -5079,10 +5067,8 @@ export class DatabaseStorage implements IStorage {
         .orderBy(sql`SUM(CAST(${tokenUsage.estimatedCost} AS DECIMAL)) DESC`);
 
       return {
-        todayVisitors: todayData?.visitors || 0,
-        totalVisitors: totalVisitors,
-        todayCost: todayData?.totalCost || 0,
-        totalCost: totalCost,
+        periodVisitors,
+        periodCost,
         byCountry: countryData.map(c => ({
           country: c.country,
           city: c.city,
@@ -5100,10 +5086,8 @@ export class DatabaseStorage implements IStorage {
     } catch (error) {
       console.error('[SecretAdmin] getSecretAdminDashboard error:', error);
       return {
-        todayVisitors: 0,
-        totalVisitors: 0,
-        todayCost: 0,
-        totalCost: 0,
+        periodVisitors: 0,
+        periodCost: 0,
         byCountry: [],
         byModel: [],
       };
