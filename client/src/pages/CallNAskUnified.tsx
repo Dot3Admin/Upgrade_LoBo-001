@@ -3107,8 +3107,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const [directorsNoteNewCharacter, setDirectorsNoteNewCharacter] = useState(''); // 새 인물 입력
   const [isDirectorsNoteAILoading, setIsDirectorsNoteAILoading] = useState(false); // AI 추천 로딩 상태
   const [lastScenarioSettingsHash, setLastScenarioSettingsHash] = useState(''); // 설정 변경 감지용 해시
-  // 🎬 Step 2: 전개 방식 선택 (Scene Development Mode)
+  // 🎬 V325: 전개 방식 선택 (Scene Development Mode) - AI 추천 버튼과 통합
   const [sceneDevelopmentMode, setSceneDevelopmentMode] = useState<'extend' | 'transition' | 'event' | 'perspective'>('extend');
+  const [showAIRecommendOptions, setShowAIRecommendOptions] = useState(false); // AI 추천 옵션 드롭다운 표시
   // 🎬 V131.0: Director's Note 초기값 저장 (리셋용)
   const [initialDirectorsNoteFields, setInitialDirectorsNoteFields] = useState({
     coreSituation: '',
@@ -4197,8 +4198,17 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     console.log(`[🎬 V115.2] Director's Note: Removed character "${name}"`);
   }, []);
   
-  // 🎬 V131.0: Director's Note - AI 추천 (이전 Scene 정보, 캐스팅, 턴 수 기반)
-  const handleDirectorsNoteAIRecommend = useCallback(async () => {
+  // 🎬 V325: Director's Note - AI 추천 (One-Click Flow: 모드 선택 즉시 실행)
+  const handleDirectorsNoteAIRecommend = useCallback(async (mode?: 'extend' | 'transition' | 'event' | 'perspective') => {
+    // 드롭다운 닫기 (메인 버튼 클릭 또는 모드 선택 시)
+    setShowAIRecommendOptions(false);
+    
+    // 모드가 전달되면 설정
+    const targetMode = mode || sceneDevelopmentMode;
+    if (mode) {
+      setSceneDevelopmentMode(mode);
+    }
+    
     setIsDirectorsNoteAILoading(true);
     
     try {
@@ -4226,8 +4236,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           previousScenes: previousScenesSummary,
           targetTokens: scenarioTargetTokens,
           currentSceneNumber: currentSceneNumber,
-          // 🎬 Step 2: 전개 방식 (Scene Development Mode)
-          developmentMode: sceneDevelopmentMode
+          // 🎬 V325: 선택된 전개 방식 (One-Click Flow)
+          developmentMode: targetMode
         })
       });
       
@@ -4241,7 +4251,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           plot: plot || prev.plot,
           worldview: worldview || prev.worldview
         }));
-        console.log(`[🎬 V131.0] AI Recommendation applied:`, { coreSituation, time, location, plot, worldview });
+        console.log(`[🎬 V325] AI Recommendation applied (${targetMode}):`, { coreSituation, time, location, plot, worldview });
       } else {
         toast({
           title: 'AI 추천 실패',
@@ -4250,7 +4260,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         });
       }
     } catch (error) {
-      console.error('[🎬 V131.0] AI Recommendation error:', error);
+      console.error('[🎬 V325] AI Recommendation error:', error);
       toast({
         title: 'AI 추천 오류',
         description: '네트워크 문제가 발생했습니다.',
@@ -14413,33 +14423,144 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 
                 {/* 📍 Section 2: Scene Direction (장면 연출) */}
                 <div className="space-y-3">
-                  {/* 🎬 V131.0: SCENE DIRECTION 타이틀 + AI 추천 + 리셋 버튼 */}
+                  {/* 🎬 V325: SCENE DIRECTION 타이틀 + AI 추천 (드롭다운 통합) + 리셋 버튼 */}
                   <div className="flex items-center gap-2">
                     <span className="text-amber-400 font-semibold text-sm">SCENE DIRECTION</span>
                     <div className="flex-1 h-px bg-slate-700" />
-                    <button
-                      onClick={handleDirectorsNoteAIRecommend}
-                      disabled={isDirectorsNoteAILoading}
-                      className="px-2 py-1 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 disabled:from-slate-700 disabled:to-slate-700 text-white text-xs rounded-md transition-all whitespace-nowrap flex items-center gap-1"
-                      data-testid="button-ai-recommend"
-                    >
-                      {isDirectorsNoteAILoading ? (
-                        <>
-                          <svg className="w-3 h-3 animate-spin" viewBox="0 0 24 24" fill="none">
-                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
-                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
+                    <div className="relative">
+                      {/* 🎬 V325 Fixed: Split Button - 메인 클릭 = 현재 모드로 실행, 화살표 = 모드 선택 */}
+                      <div className={`flex items-center rounded-md overflow-hidden ${showAIRecommendOptions ? 'ring-2 ring-cyan-400 ring-offset-1 ring-offset-slate-900' : ''}`}>
+                        <button
+                          onClick={() => handleDirectorsNoteAIRecommend()}
+                          disabled={isDirectorsNoteAILoading}
+                          className="px-2 py-1 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 disabled:from-slate-700 disabled:to-slate-700 text-white text-xs transition-all whitespace-nowrap flex items-center gap-1"
+                          data-testid="button-ai-recommend"
+                        >
+                          {isDirectorsNoteAILoading ? (
+                            <>
+                              <svg className="w-3 h-3 animate-spin" viewBox="0 0 24 24" fill="none">
+                                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
+                                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
+                              </svg>
+                              AI...
+                            </>
+                          ) : (
+                            <>
+                              <svg xmlns="http://www.w3.org/2000/svg" className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+                              </svg>
+                              AI 추천
+                            </>
+                          )}
+                        </button>
+                        <button
+                          onClick={() => setShowAIRecommendOptions(!showAIRecommendOptions)}
+                          disabled={isDirectorsNoteAILoading}
+                          className="px-1 py-1 bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-500 hover:to-blue-600 disabled:from-slate-700 disabled:to-slate-700 text-white border-l border-cyan-500/50 transition-all"
+                          data-testid="button-ai-recommend-options"
+                        >
+                          <svg xmlns="http://www.w3.org/2000/svg" className={`w-3 h-3 transition-transform ${showAIRecommendOptions ? 'rotate-180' : ''}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                            <path d="M6 9l6 6 6-6"/>
                           </svg>
-                          AI...
-                        </>
-                      ) : (
-                        <>
-                          <svg xmlns="http://www.w3.org/2000/svg" className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                            <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
-                          </svg>
-                          AI 추천
-                        </>
+                        </button>
+                      </div>
+                      
+                      {/* 🎬 V325: AI 추천 옵션 드롭다운 (One-Click Flow) */}
+                      {showAIRecommendOptions && !isDirectorsNoteAILoading && (
+                        <div className="absolute right-0 top-full mt-2 w-64 bg-gradient-to-b from-slate-800 to-slate-900 border border-cyan-500/50 rounded-lg shadow-xl shadow-cyan-500/10 z-50 overflow-hidden">
+                          <div className="px-3 py-2 bg-gradient-to-r from-cyan-600/20 to-blue-600/20 border-b border-cyan-500/30">
+                            <span className="text-xs font-medium text-cyan-300">전개 방식 선택</span>
+                          </div>
+                          <div className="p-2 space-y-1">
+                            <button
+                              onClick={() => handleDirectorsNoteAIRecommend('extend')}
+                              className={`w-full px-3 py-2.5 rounded-lg text-left transition-all ${
+                                sceneDevelopmentMode === 'extend'
+                                  ? 'bg-cyan-600/30 border border-cyan-500 text-cyan-300'
+                                  : 'bg-slate-800/50 border border-transparent text-slate-300 hover:bg-slate-700/50 hover:border-slate-600'
+                              }`}
+                              data-testid="button-mode-extend"
+                            >
+                              <div className="flex items-center gap-2">
+                                <div className={`w-6 h-6 rounded-full flex items-center justify-center ${sceneDevelopmentMode === 'extend' ? 'bg-cyan-500' : 'bg-slate-700'}`}>
+                                  <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                    <path d="M12 5v14M5 12h14"/>
+                                  </svg>
+                                </div>
+                                <div>
+                                  <span className="text-sm font-medium">장면 연장</span>
+                                  <p className="text-[10px] text-slate-500">현재 장소/시간 유지, 감정 심화</p>
+                                </div>
+                              </div>
+                            </button>
+                            <button
+                              onClick={() => handleDirectorsNoteAIRecommend('transition')}
+                              className={`w-full px-3 py-2.5 rounded-lg text-left transition-all ${
+                                sceneDevelopmentMode === 'transition'
+                                  ? 'bg-purple-600/30 border border-purple-500 text-purple-300'
+                                  : 'bg-slate-800/50 border border-transparent text-slate-300 hover:bg-slate-700/50 hover:border-slate-600'
+                              }`}
+                              data-testid="button-mode-transition"
+                            >
+                              <div className="flex items-center gap-2">
+                                <div className={`w-6 h-6 rounded-full flex items-center justify-center ${sceneDevelopmentMode === 'transition' ? 'bg-purple-500' : 'bg-slate-700'}`}>
+                                  <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                    <path d="M5 12h14M12 5l7 7-7 7"/>
+                                  </svg>
+                                </div>
+                                <div>
+                                  <span className="text-sm font-medium">장면 전환</span>
+                                  <p className="text-[10px] text-slate-500">시간 흐름/장소 이동 반영</p>
+                                </div>
+                              </div>
+                            </button>
+                            <button
+                              onClick={() => handleDirectorsNoteAIRecommend('event')}
+                              className={`w-full px-3 py-2.5 rounded-lg text-left transition-all ${
+                                sceneDevelopmentMode === 'event'
+                                  ? 'bg-red-600/30 border border-red-500 text-red-300'
+                                  : 'bg-slate-800/50 border border-transparent text-slate-300 hover:bg-slate-700/50 hover:border-slate-600'
+                              }`}
+                              data-testid="button-mode-event"
+                            >
+                              <div className="flex items-center gap-2">
+                                <div className={`w-6 h-6 rounded-full flex items-center justify-center ${sceneDevelopmentMode === 'event' ? 'bg-red-500' : 'bg-slate-700'}`}>
+                                  <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                    <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
+                                  </svg>
+                                </div>
+                                <div>
+                                  <span className="text-sm font-medium">사건 발생</span>
+                                  <p className="text-[10px] text-slate-500">새로운 갈등/인물 등장</p>
+                                </div>
+                              </div>
+                            </button>
+                            <button
+                              onClick={() => handleDirectorsNoteAIRecommend('perspective')}
+                              className={`w-full px-3 py-2.5 rounded-lg text-left transition-all ${
+                                sceneDevelopmentMode === 'perspective'
+                                  ? 'bg-amber-600/30 border border-amber-500 text-amber-300'
+                                  : 'bg-slate-800/50 border border-transparent text-slate-300 hover:bg-slate-700/50 hover:border-slate-600'
+                              }`}
+                              data-testid="button-mode-perspective"
+                            >
+                              <div className="flex items-center gap-2">
+                                <div className={`w-6 h-6 rounded-full flex items-center justify-center ${sceneDevelopmentMode === 'perspective' ? 'bg-amber-500' : 'bg-slate-700'}`}>
+                                  <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                    <circle cx="12" cy="12" r="3"/>
+                                    <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7z"/>
+                                  </svg>
+                                </div>
+                                <div>
+                                  <span className="text-sm font-medium">시점 변경</span>
+                                  <p className="text-[10px] text-slate-500">다른 캐릭터 시선으로 재해석</p>
+                                </div>
+                              </div>
+                            </button>
+                          </div>
+                        </div>
                       )}
-                    </button>
+                    </div>
                     <button
                       onClick={handleDirectorsNoteReset}
                       disabled={isDirectorsNoteAILoading}
@@ -14448,82 +14569,6 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     >
                       리셋
                     </button>
-                  </div>
-                  
-                  {/* 🎬 Step 2: 전개 방식 선택 (Scene Development Mode) */}
-                  <div className="space-y-2">
-                    <label className="text-xs text-slate-400 font-medium">전개 방식 선택</label>
-                    <div className="grid grid-cols-2 gap-2">
-                      <button
-                        onClick={() => setSceneDevelopmentMode('extend')}
-                        className={`px-3 py-2 rounded-lg text-xs font-medium transition-all border ${
-                          sceneDevelopmentMode === 'extend'
-                            ? 'bg-cyan-600/30 border-cyan-500 text-cyan-300'
-                            : 'bg-slate-800 border-slate-600 text-slate-400 hover:border-slate-500'
-                        }`}
-                        data-testid="button-mode-extend"
-                      >
-                        <div className="flex items-center gap-1.5">
-                          <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                            <path d="M12 5v14M5 12h14"/>
-                          </svg>
-                          <span>장면 연장</span>
-                        </div>
-                        <p className="text-[10px] text-slate-500 mt-1 text-left">현재 장소/시간 유지, 감정 심화</p>
-                      </button>
-                      <button
-                        onClick={() => setSceneDevelopmentMode('transition')}
-                        className={`px-3 py-2 rounded-lg text-xs font-medium transition-all border ${
-                          sceneDevelopmentMode === 'transition'
-                            ? 'bg-purple-600/30 border-purple-500 text-purple-300'
-                            : 'bg-slate-800 border-slate-600 text-slate-400 hover:border-slate-500'
-                        }`}
-                        data-testid="button-mode-transition"
-                      >
-                        <div className="flex items-center gap-1.5">
-                          <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                            <path d="M5 12h14M12 5l7 7-7 7"/>
-                          </svg>
-                          <span>장면 전환</span>
-                        </div>
-                        <p className="text-[10px] text-slate-500 mt-1 text-left">시간 흐름/장소 이동 반영</p>
-                      </button>
-                      <button
-                        onClick={() => setSceneDevelopmentMode('event')}
-                        className={`px-3 py-2 rounded-lg text-xs font-medium transition-all border ${
-                          sceneDevelopmentMode === 'event'
-                            ? 'bg-red-600/30 border-red-500 text-red-300'
-                            : 'bg-slate-800 border-slate-600 text-slate-400 hover:border-slate-500'
-                        }`}
-                        data-testid="button-mode-event"
-                      >
-                        <div className="flex items-center gap-1.5">
-                          <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                            <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
-                          </svg>
-                          <span>사건 발생</span>
-                        </div>
-                        <p className="text-[10px] text-slate-500 mt-1 text-left">새로운 갈등/인물 등장</p>
-                      </button>
-                      <button
-                        onClick={() => setSceneDevelopmentMode('perspective')}
-                        className={`px-3 py-2 rounded-lg text-xs font-medium transition-all border ${
-                          sceneDevelopmentMode === 'perspective'
-                            ? 'bg-amber-600/30 border-amber-500 text-amber-300'
-                            : 'bg-slate-800 border-slate-600 text-slate-400 hover:border-slate-500'
-                        }`}
-                        data-testid="button-mode-perspective"
-                      >
-                        <div className="flex items-center gap-1.5">
-                          <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                            <circle cx="12" cy="12" r="3"/>
-                            <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7z"/>
-                          </svg>
-                          <span>시점 변경</span>
-                        </div>
-                        <p className="text-[10px] text-slate-500 mt-1 text-left">다른 캐릭터 시선으로 재해석</p>
-                      </button>
-                    </div>
                   </div>
                   
                   {/* 핵심 상황 (최상단) */}
