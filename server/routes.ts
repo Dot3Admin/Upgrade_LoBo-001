@@ -20497,15 +20497,17 @@ Output only valid JSON, no additional text.`;
         return true;
       }).slice(0, 20);
       
-      // 3. 고유 작품 수 계산
+      // 3. 고유 작품 수 및 실시간 통계 계산 (DB 저장값 대신 실제 합계 사용)
       const uniqueWorksCount = seenEmbedCodes.size;
+      const totalViews = works.reduce((sum, w) => sum + (w.viewCount || 0), 0);
+      const totalLikes = works.reduce((sum, w) => sum + (w.likeCount || 0), 0);
 
       res.json({
         uuid: author.uuid,
         nickname: author.nickname,
         totalWorks: uniqueWorksCount,
-        totalViews: author.totalViews || 0,
-        totalLikes: author.totalLikes || 0,
+        totalViews,
+        totalLikes,
         followerCount: author.followerCount || 0,
         followingCount: author.followingCount || 0,
         createdAt: author.createdAt,
