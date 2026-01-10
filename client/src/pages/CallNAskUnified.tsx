@@ -13,7 +13,8 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerClose } from "@/components/ui/drawer";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { Send, ExternalLink, Plus, MessageCircle, Check, Home, RotateCcw, Newspaper, Globe, Building2, Laptop, Tv, Trophy, Heart, Star, TrendingUp, Link2, Lightbulb, Swords, ChevronRight, Sparkles, Share2, ChevronDown, Target, Zap, Search, Loader2, X, Reply, Info, Users, AlertTriangle, Edit3, Trash2, ArrowLeftRight, Save, Play, RefreshCw, User } from "lucide-react";
+import { Send, ExternalLink, Plus, MessageCircle, Check, Home, RotateCcw, Newspaper, Globe, Building2, Laptop, Tv, Trophy, Heart, Star, TrendingUp, Link2, Lightbulb, Swords, ChevronRight, Sparkles, Share2, ChevronDown, Target, Zap, Search, Loader2, X, Reply, Info, Users, AlertTriangle, Edit3, Trash2, ArrowLeftRight, Save, Play, RefreshCw, User, Copy } from "lucide-react";
+import { Switch } from "@/components/ui/switch";
 // NodeBar removed - replaced by inline TeaserCarousel (Step 16)
 import { SmartChip, type SmartChipData } from "@/components/SmartChip";
 import { DeepDivePanel } from "@/components/DeepDivePanel";
@@ -3414,6 +3415,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     shareId?: string;
     viewCount?: number;
     likeCount?: number;
+    isPublic?: boolean; // V260: 공유 ON/OFF 상태
     createdAt: number;
     updatedAt: number;
   }
@@ -5434,6 +5436,69 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       });
     }
   }, [deleteFanfic, editingFanficId, toast]);
+  
+  // 🔒 V260: 공유 상태 토글 핸들러
+  const handleTogglePublic = useCallback(async (fanficId: string, shareId: string, isPublic: boolean) => {
+    try {
+      const authorUuid = localStorage.getItem('summon_author_uuid');
+      if (!authorUuid) {
+        toast({
+          title: "오류",
+          description: "작가 정보를 찾을 수 없습니다.",
+          variant: "destructive",
+        });
+        return;
+      }
+      
+      const response = await fetch(`/api/share/${shareId}/toggle-public`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ authorId: authorUuid, isPublic }),
+      });
+      
+      if (!response.ok) {
+        throw new Error('공유 상태 변경 실패');
+      }
+      
+      // 로컬 상태 업데이트
+      const updated = getSavedFanfics().map(f => 
+        f.id === fanficId ? { ...f, isPublic } : f
+      );
+      localStorage.setItem(FANFIC_STORAGE_KEY, JSON.stringify(updated));
+      setSavedFanficsList(updated);
+      
+      toast({
+        title: isPublic ? "공개로 전환" : "비공개로 전환",
+        description: isPublic ? "이제 광장에서 볼 수 있습니다." : "이제 광장에서 숨겨집니다.",
+      });
+    } catch (error) {
+      console.error('[V260] Toggle public failed:', error);
+      toast({
+        title: "오류",
+        description: "공유 상태 변경에 실패했습니다.",
+        variant: "destructive",
+      });
+    }
+  }, [getSavedFanfics, toast]);
+  
+  // 🔗 V260: URL 복사 핸들러
+  const handleCopyShareUrl = useCallback(async (shareId: string) => {
+    try {
+      const fullUrl = `${window.location.origin}/share/${shareId}`;
+      await navigator.clipboard.writeText(fullUrl);
+      toast({
+        title: "주소가 복사되었습니다!",
+        description: fullUrl,
+      });
+    } catch (error) {
+      console.error('[V260] Copy URL failed:', error);
+      toast({
+        title: "복사 실패",
+        description: "URL 복사에 실패했습니다.",
+        variant: "destructive",
+      });
+    }
+  }, [toast]);
   
   // 🎬 V122.1: Director Mode - 메시지 편집 저장 (음수 ID 필터링 + props guestToken 사용)
   const saveDirectorEdits = useCallback(async () => {
@@ -14915,20 +14980,62 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       </div>
                     </div>
                     
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleDeleteFanfic(fanfic.id, fanfic.title);
-                      }}
-                      className="opacity-0 group-hover:opacity-100 p-2 text-slate-500 hover:text-red-400 hover:bg-red-900/30 rounded-lg transition-all flex-shrink-0"
-                      data-testid={`button-delete-fanfic-${fanfic.id}`}
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                    {/* V260: 공유 설정 버튼들 */}
+                    <div className="flex flex-col items-end gap-2 flex-shrink-0">
+                      {/* 공유된 팬픽인 경우: 토글 + 복사 버튼 */}
+                      {fanfic.shareId && (
+                        <div className="flex items-center gap-2">
+                          {/* 공유 ON/OFF 토글 */}
+                          <div 
+                            className="flex items-center gap-1.5"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            <span className={`text-[10px] ${fanfic.isPublic !== false ? 'text-cyan-400' : 'text-slate-500'}`}>
+                              {fanfic.isPublic !== false ? '공개' : '비공개'}
+                            </span>
+                            <Switch
+                              checked={fanfic.isPublic !== false}
+                              onCheckedChange={(checked) => handleTogglePublic(fanfic.id, fanfic.shareId!, checked)}
+                              className={`h-4 w-7 ${fanfic.isPublic !== false ? 'data-[state=checked]:bg-cyan-500' : 'bg-slate-600'}`}
+                              data-testid={`switch-public-${fanfic.id}`}
+                            />
+                          </div>
+                          {/* URL 복사 버튼 */}
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleCopyShareUrl(fanfic.shareId!);
+                            }}
+                            className="p-1.5 text-slate-400 hover:text-cyan-400 hover:bg-cyan-900/30 rounded-lg transition-all"
+                            data-testid={`button-copy-url-${fanfic.id}`}
+                          >
+                            <Copy className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      )}
+                      {/* 삭제 버튼 */}
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleDeleteFanfic(fanfic.id, fanfic.title);
+                        }}
+                        className="opacity-0 group-hover:opacity-100 p-2 text-slate-500 hover:text-red-400 hover:bg-red-900/30 rounded-lg transition-all"
+                        data-testid={`button-delete-fanfic-${fanfic.id}`}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
                   </div>
                   
+                  {/* V260: 비공개 상태 배지 */}
+                  {fanfic.shareId && fanfic.isPublic === false && (
+                    <div className="absolute top-2 right-2 px-2 py-0.5 bg-slate-700/80 border border-slate-600 rounded-full">
+                      <span className="text-[10px] text-slate-400">🔒 비공개</span>
+                    </div>
+                  )}
+                  
                   {editingFanficId === fanfic.id && (
-                    <div className="absolute top-2 right-12 px-2 py-0.5 bg-green-900/50 border border-green-700/50 rounded-full">
+                    <div className="absolute top-2 right-16 px-2 py-0.5 bg-green-900/50 border border-green-700/50 rounded-full">
                       <span className="text-[10px] text-green-400">편집 중</span>
                     </div>
                   )}

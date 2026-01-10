@@ -33,7 +33,7 @@ import { createHash } from 'crypto';
 import type { Agent } from '@shared/schema';
 import { agentDocumentChunks, documents, insertAgentCanonSchema, insertAgentHumorSchema, groupChatAgents, groupChats, guestSessions, guestAnalytics, insertGuestSessionSchema, insertGuestAnalyticsSchema, users, groupChatUserAgentSettings, agentStats, characterSpeakingPatterns, tokenUsage, groupChatMessages, agentCanon, agentHumor, summonAnalytics, summonSessions, ghostUsers, bets, newsOdds, priceHistory, insertGhostUserSchema, insertBetSchema, type GhostUser, type Bet, type NewsOdds, avatarAssets, characterProfiles, provokerItems, messageLikes, shareSnapshots, insertShareSnapshotSchema, summonAuthors, insertSummonAuthorSchema, summonReactions, summonFollows } from '@shared/schema';
 import { db } from './db';
-import { eq, and, desc, sql, gte, lt, isNotNull, like } from 'drizzle-orm';
+import { eq, and, desc, sql, gte, lt, isNotNull, like, ne } from 'drizzle-orm';
 import { transformResponseForCanonLock } from "./canonLockTransformer";
 import { generateSpriteSheet, generateSingleCharacterAvatar, getCharacterAvatarsByAgent, getCharacterAvatarsByGroupChat, getCharacterAvatarUrl, generateAvatarsForGroupChat, type SpriteSheetGenerationRequest } from "./avatarGenerator";
 import { smartSplit, shouldSplit, type MessageSegment } from "./utils/textSplitter";
@@ -17486,6 +17486,15 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
         return res.status(404).json({ message: '공유된 대화를 찾을 수 없습니다.' });
       }
       
+      // V260: 비공개 콘텐츠 체크 (작성자가 아닌 경우)
+      const visitorUuid = req.query.visitorUuid as string || null;
+      if (snapshot.isPublic === false && snapshot.authorId !== visitorUuid) {
+        return res.status(403).json({ 
+          message: '이 글은 작가에 의해 비공개로 전환되었습니다.',
+          isPrivate: true 
+        });
+      }
+      
       // 만료 체크
       if (snapshot.expiresAt && new Date(snapshot.expiresAt) < new Date()) {
         return res.status(410).json({ message: '공유 링크가 만료되었습니다.' });
@@ -17768,6 +17777,57 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
     } catch (error: any) {
       console.error('[❌ REACTION] 반응 상태 조회 실패:', error);
       res.status(500).json({ message: '반응 상태 조회 중 오류가 발생했습니다.' });
+    }
+  });
+  
+  // 🔒 V260: PATCH /api/share/:shareId/toggle-public - 공유 ON/OFF 토글
+  app.patch('/api/share/:shareId/toggle-public', async (req, res) => {
+    try {
+      const { shareId } = req.params;
+      const { authorId, isPublic } = req.body;
+      
+      if (!authorId) {
+        return res.status(400).json({ message: 'authorId is required' });
+      }
+      
+      if (typeof isPublic !== 'boolean') {
+        return res.status(400).json({ message: 'isPublic must be a boolean' });
+      }
+      
+      console.log('[🔒 V260] 공유 상태 토글 요청:', { shareId, authorId, isPublic });
+      
+      // 스냅샷 조회 및 권한 확인
+      const [snapshot] = await db
+        .select()
+        .from(shareSnapshots)
+        .where(eq(shareSnapshots.shareId, shareId))
+        .limit(1);
+      
+      if (!snapshot) {
+        return res.status(404).json({ message: '스냅샷을 찾을 수 없습니다.' });
+      }
+      
+      // 작성자 확인
+      if (snapshot.authorId !== authorId) {
+        return res.status(403).json({ message: '이 콘텐츠를 수정할 권한이 없습니다.' });
+      }
+      
+      // 공유 상태 업데이트
+      await db
+        .update(shareSnapshots)
+        .set({ isPublic })
+        .where(eq(shareSnapshots.shareId, shareId));
+      
+      console.log('[✅ V260] 공유 상태 변경 완료:', { shareId, isPublic });
+      
+      res.json({
+        success: true,
+        isPublic,
+      });
+      
+    } catch (error: any) {
+      console.error('[❌ V260] 공유 상태 토글 실패:', error);
+      res.status(500).json({ message: '공유 상태 변경 중 오류가 발생했습니다.' });
     }
   });
   
@@ -20462,6 +20522,7 @@ Output only valid JSON, no additional text.`;
   app.get('/api/summon/profile/:uuid', async (req, res) => {
     try {
       const { uuid } = req.params;
+      const viewerUuid = req.query.viewer as string | undefined; // V260: 조회자 UUID
       
       if (!uuid || uuid.length !== 36) {
         return res.status(400).json({ message: 'Invalid UUID format' });
@@ -20473,6 +20534,9 @@ Output only valid JSON, no additional text.`;
       if (!author) {
         return res.status(404).json({ message: 'Author not found' });
       }
+      
+      // V260: 본인인지 체크 - 본인은 모든 작품, 타인은 공개 작품만
+      const isOwner = viewerUuid === uuid;
 
       // 작가의 고유 작품만 조회 (embedCode별 최신 스냅샷만)
       // 1. 먼저 고유 embedCode 목록 가져오기 (최신순)
@@ -20482,6 +20546,7 @@ Output only valid JSON, no additional text.`;
         title: shareSnapshots.title,
         viewCount: shareSnapshots.viewCount,
         likeCount: shareSnapshots.likeCount,
+        isPublic: shareSnapshots.isPublic,
         createdAt: shareSnapshots.createdAt,
       })
         .from(shareSnapshots)
@@ -20489,8 +20554,12 @@ Output only valid JSON, no additional text.`;
         .orderBy(desc(shareSnapshots.createdAt));
       
       // 2. embedCode별로 가장 최신 작품만 필터링 (고유 작품만)
+      // V260: 본인이 아닌 경우 공개 작품만 표시
       const seenEmbedCodes = new Set<string>();
       const works = allWorks.filter(work => {
+        // V260: 비공개 작품 필터링 (본인이 아닐 때)
+        if (!isOwner && work.isPublic === false) return false;
+        
         const key = work.embedCode || work.shareId; // embedCode가 없으면 shareId 사용
         if (seenEmbedCodes.has(key)) return false;
         seenEmbedCodes.add(key);
@@ -20633,19 +20702,38 @@ Output only valid JSON, no additional text.`;
   app.get('/api/summon/author/:uuid/works', async (req, res) => {
     try {
       const { uuid } = req.params;
+      const viewerUuid = req.query.viewer as string | undefined; // V260: 조회자 UUID
       const limit = Math.min(parseInt(req.query.limit as string) || 20, 100);
       const offset = parseInt(req.query.offset as string) || 0;
       
       if (!uuid || uuid.length !== 36) {
         return res.status(400).json({ message: 'Invalid UUID format' });
       }
-
-      const works = await db.select()
-        .from(shareSnapshots)
-        .where(eq(shareSnapshots.authorId, uuid))
-        .orderBy(desc(shareSnapshots.createdAt))
-        .limit(limit)
-        .offset(offset);
+      
+      // V260: 본인이 아니면 공개 작품만 표시
+      const isOwner = viewerUuid === uuid;
+      
+      let works;
+      if (isOwner) {
+        // 본인: 모든 작품 조회
+        works = await db.select()
+          .from(shareSnapshots)
+          .where(eq(shareSnapshots.authorId, uuid))
+          .orderBy(desc(shareSnapshots.createdAt))
+          .limit(limit)
+          .offset(offset);
+      } else {
+        // 타인: 공개 작품만 조회
+        works = await db.select()
+          .from(shareSnapshots)
+          .where(and(
+            eq(shareSnapshots.authorId, uuid),
+            ne(shareSnapshots.isPublic, false) // null 또는 true 인 경우 공개
+          ))
+          .orderBy(desc(shareSnapshots.createdAt))
+          .limit(limit)
+          .offset(offset);
+      }
 
       res.json({ works, total: works.length });
     } catch (error) {

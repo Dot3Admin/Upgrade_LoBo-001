@@ -214,12 +214,26 @@ export default function SharePage() {
     return speakerColorMapRef.current[speakerName];
   };
 
+  // V260: 비공개 콘텐츠 상태
+  const [isPrivate, setIsPrivate] = useState(false);
+  
   const { data: sharedData, isLoading, error } = useQuery<SnapshotData>({
     queryKey: ['/api/share', shareId],
     queryFn: async () => {
-      const response = await fetch(`/api/share/${shareId}`);
+      // V260: visitorUuid를 쿼리 파라미터로 전달 (작성자 확인용)
+      const storedUuid = localStorage.getItem('summon_author_uuid');
+      const url = storedUuid 
+        ? `/api/share/${shareId}?visitorUuid=${storedUuid}`
+        : `/api/share/${shareId}`;
+      const response = await fetch(url);
       if (!response.ok) {
-        throw new Error('공유된 대화를 불러올 수 없습니다.');
+        const errorData = await response.json();
+        // V260: 비공개 콘텐츠 처리
+        if (errorData.isPrivate) {
+          setIsPrivate(true);
+          throw new Error(errorData.message);
+        }
+        throw new Error(errorData.message || '공유된 대화를 불러올 수 없습니다.');
       }
       return response.json();
     },
@@ -392,9 +406,15 @@ export default function SharePage() {
     return (
       <div className={`${NOVEL_STYLE.wrapper} flex items-center justify-center`}>
         <div className="text-center max-w-md mx-auto px-4">
-          <div className="text-6xl mb-4">🔒</div>
-          <h1 className="text-2xl font-bold text-white mb-2">대화를 찾을 수 없습니다</h1>
-          <p className="text-slate-400 mb-6">이 링크가 만료되었거나 존재하지 않는 대화입니다.</p>
+          <div className="text-6xl mb-4">{isPrivate ? '🔐' : '🔒'}</div>
+          <h1 className="text-2xl font-bold text-white mb-2">
+            {isPrivate ? '비공개 콘텐츠' : '대화를 찾을 수 없습니다'}
+          </h1>
+          <p className="text-slate-400 mb-6">
+            {isPrivate 
+              ? '이 글은 작가에 의해 비공개로 전환되었습니다.' 
+              : '이 링크가 만료되었거나 존재하지 않는 대화입니다.'}
+          </p>
           <Button 
             onClick={handleStartNew}
             className="bg-cyan-600 hover:bg-cyan-500 text-white"

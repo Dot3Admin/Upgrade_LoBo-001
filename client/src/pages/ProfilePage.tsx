@@ -36,9 +36,13 @@ export default function ProfilePage() {
   const isMyProfile = myUuid === uuid;
 
   const { data: profile, isLoading, error } = useQuery<AuthorProfile>({
-    queryKey: ['/api/summon/profile', uuid],
+    queryKey: ['/api/summon/profile', uuid, myUuid],
     queryFn: async () => {
-      const response = await fetch(`/api/summon/profile/${uuid}`);
+      // V260: viewer UUID를 전달하여 본인/타인 구분
+      const url = myUuid 
+        ? `/api/summon/profile/${uuid}?viewer=${myUuid}` 
+        : `/api/summon/profile/${uuid}`;
+      const response = await fetch(url);
       if (!response.ok) {
         throw new Error('프로필을 불러올 수 없습니다.');
       }
