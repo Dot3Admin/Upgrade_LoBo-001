@@ -8262,21 +8262,45 @@ ${dialogueText.slice(0, 3000)}
       
       const modeConfig = developmentModeInstructions[developmentMode || 'extend'] || developmentModeInstructions.extend;
       
-      // 🎬 V131.0: 이전 Scene 정보 구성
+      // 🎬 Step 3: 이전 Scene 정보 구성 (Scene Bridge를 위한 상세 결말 포함)
       let previousScenesContext = '';
+      let lastSceneEnding = '';
       if (previousScenes && previousScenes.length > 0) {
         const recentScenes = previousScenes.slice(-3); // 최근 3개 Scene만
         previousScenesContext = recentScenes.map((scene: any) => 
           `Scene ${scene.sceneNumber}: ${scene.summary || '진행 중'}\n  - 핵심갈등: ${scene.keyConflict || '없음'}\n  - 클리프행어: ${scene.cliffhanger || '없음'}\n  - 시간: ${scene.settings?.time || '미정'}\n  - 장소: ${scene.settings?.location || '미정'}`
         ).join('\n\n');
+        
+        // 🎬 Step 3: 마지막 씬 결말 정보 (Scene Bridge 생성용)
+        const lastScene = previousScenes[previousScenes.length - 1];
+        lastSceneEnding = `
+[📍 직전 Scene 결말 분석]
+- 마지막 장소: ${lastScene.settings?.location || '미정'}
+- 마지막 시간대: ${lastScene.settings?.time || '미정'}
+- 핵심 상황: ${lastScene.settings?.coreSituation || lastScene.summary || '미정'}
+- 클리프행어: ${lastScene.cliffhanger || '다음 장면에 대한 궁금증'}
+`;
       }
+      
+      // 🎬 Step 3: Scene Bridge 생성을 위한 전개 방식별 브릿지 지시사항
+      const sceneBridgeInstructions: Record<string, string> = {
+        extend: '이전 씬과 동일한 시간/장소를 유지하면서, 감정과 대화의 깊이를 더하세요.',
+        transition: `직전 씬의 결말을 바탕으로 "그로부터 몇 시간 뒤...", "다음 날 아침...", "장소를 [새로운 곳]으로 옮겨서..." 같은 시간/장소 전환 문구를 plot에 자연스럽게 포함시키세요.`,
+        event: '예상치 못한 사건이 발생하는 순간을 설계하세요. "갑자기...", "그때...", "뜻밖에도..." 같은 전환 문구를 활용하세요.',
+        perspective: '다른 캐릭터의 시선으로 같은 상황 또는 그 직후를 재해석하세요. "한편...", "[캐릭터]의 시선에서는..." 같은 문구를 활용하세요.'
+      };
+      
+      const bridgeInstruction = sceneBridgeInstructions[developmentMode || 'extend'] || sceneBridgeInstructions.extend;
       
       const prompt = `당신은 드라마/시나리오 연출 전문가입니다.
 
-새로운 Scene을 위한 설정을 추천해주세요.
+새로운 Scene을 위한 설정을 추천해주세요. 이전 씬과 자연스럽게 이어지는 "Scene Bridge"를 만들어야 합니다.
 
 [🎬 전개 방식: ${modeConfig.name}]
 ${modeConfig.instruction}
+
+[🌉 Scene Bridge 지시사항]
+${bridgeInstruction}
 
 [참여 인물]
 ${characterList}
@@ -8291,6 +8315,7 @@ ${genreHint}
 ${currentContext || '새로운 시나리오 시작'}
 
 ${previousScenesContext ? `[이전 Scene 요약]\n${previousScenesContext}\n` : ''}
+${lastSceneEnding}
 [이번 Scene 번호]
 Scene ${currentSceneNumber || 1}
 
@@ -8302,14 +8327,16 @@ ${coreSituation?.trim() ? `[사용자가 원하는 핵심 상황]\n${coreSituati
 위 정보와 **${modeConfig.name}** 전개 방식을 바탕으로 가장 어울리는 연출 요소를 JSON 형식으로 추천하세요:
 
 {
-  "coreSituation": "이번 Scene에서 연출하고 싶은 핵심 상황 (한두 문장, ${modeConfig.name} 방식 반영)",
+  "coreSituation": "이번 Scene에서 연출하고 싶은 핵심 상황 (한두 문장, ${modeConfig.name} 방식 반영, 이전 씬과 중복되지 않게)",
   "time": "구체적인 시간대 ${modeConfig.timeHint}",
   "location": "분위기를 살리는 장소 ${modeConfig.locationHint}",
   "worldview": "이 Scene의 세계관/분위기 설명 (한두 문장)",
-  "plot": "이 장면에서 벌어질 핵심 전개를 한두 문장으로 (${modeConfig.name} 방식)"
+  "plot": "이 장면에서 벌어질 핵심 전개 (${modeConfig.name} 방식, Scene Bridge 문구 포함)"
 }
 
-⚠️ **${modeConfig.name}** 전개 방식의 특성을 잘 반영하세요. 창의적이고 몰입감 있게 작성해주세요.`;
+⚠️ **${modeConfig.name}** 전개 방식의 특성을 잘 반영하세요.
+⚠️ plot 필드에는 이전 씬에서 다음 씬으로 넘어가는 브릿지 문구를 자연스럽게 포함시키세요.
+⚠️ 이전 씬의 내용을 그대로 반복하지 말고, 새로운 전개를 제시하세요.`;
 
       const { GoogleGenerativeAI } = await import('@google/generative-ai');
       const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
