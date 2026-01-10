@@ -16990,8 +16990,9 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
         startDate.setDate(startDate.getDate() - days);
       }
       const countryFilter = req.query.country as string | undefined;
+      const excludeLegacy = req.query.excludeLegacy === 'true';
       
-      const dashboard = await storage.getSecretAdminDashboard({ startDate, endDate, countryFilter });
+      const dashboard = await storage.getSecretAdminDashboard({ startDate, endDate, countryFilter, excludeLegacy });
       res.json(dashboard);
     } catch (error) {
       console.error('[🔥 비밀 대시보드 조회 실패]:', error);
@@ -17016,8 +17017,9 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
         startDate.setDate(startDate.getDate() - days);
       }
       const countryFilter = req.query.country as string | undefined;
+      const excludeLegacy = req.query.excludeLegacy === 'true';
       
-      const trends = await storage.getDailyModelTrends({ startDate, endDate, countryFilter });
+      const trends = await storage.getDailyModelTrends({ startDate, endDate, countryFilter, excludeLegacy });
       res.json(trends);
     } catch (error) {
       console.error('[🔥 일간 추이 조회 실패]:', error);
@@ -17042,10 +17044,11 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
         startDate.setDate(startDate.getDate() - days);
       }
       const countryFilter = req.query.country as string | undefined;
+      const excludeLegacy = req.query.excludeLegacy === 'true';
       const useV401 = req.query.v401 === 'true';
       
       if (useV401) {
-        const stats = await storage.getDeviceBrowserStatsV401({ startDate, endDate, countryFilter });
+        const stats = await storage.getDeviceBrowserStatsV401({ startDate, endDate, countryFilter, excludeLegacy });
         res.json(stats);
       } else {
         const stats = await storage.getDeviceBrowserStats({ startDate, endDate, countryFilter });
@@ -17074,7 +17077,7 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
         startDate.setDate(startDate.getDate() - days);
       }
       const countryFilter = req.query.country as string | undefined;
-      const excludeLegacy = req.query.excludeLegacy !== 'false';
+      const excludeLegacy = req.query.excludeLegacy === 'true';
 
       const dailyData = await storage.getDailyBreakdown({
         startDate,

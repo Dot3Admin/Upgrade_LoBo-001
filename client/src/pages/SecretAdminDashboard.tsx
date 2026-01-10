@@ -90,12 +90,13 @@ export default function SecretAdminDashboard() {
       const endDate = endOfDay(dateRange.to).toISOString();
       const dateParams = `startDate=${startDate}&endDate=${endDate}`;
 
+      const legacyParam = `&excludeLegacy=${excludeLegacy}`;
       const [dashboardRes, trendsRes, deviceRes, countriesRes, dailyRes] = await Promise.all([
-        fetch(`/api/secret-admin/${secretPath}/dashboard?${dateParams}${countryParam}`, { headers }),
-        fetch(`/api/secret-admin/${secretPath}/daily-trends?${dateParams}${countryParam}`, { headers }),
-        fetch(`/api/secret-admin/${secretPath}/device-stats?${dateParams}${countryParam}&v401=true`, { headers }),
+        fetch(`/api/secret-admin/${secretPath}/dashboard?${dateParams}${countryParam}${legacyParam}`, { headers }),
+        fetch(`/api/secret-admin/${secretPath}/daily-trends?${dateParams}${countryParam}${legacyParam}`, { headers }),
+        fetch(`/api/secret-admin/${secretPath}/device-stats?${dateParams}${countryParam}${legacyParam}&v401=true`, { headers }),
         fetch(`/api/secret-admin/${secretPath}/countries`, { headers }),
-        fetch(`/api/secret-admin/${secretPath}/daily-breakdown?${dateParams}${countryParam}&excludeLegacy=${excludeLegacy}`, { headers }),
+        fetch(`/api/secret-admin/${secretPath}/daily-breakdown?${dateParams}${countryParam}${legacyParam}`, { headers }),
       ]);
 
       if (!dashboardRes.ok || !trendsRes.ok || !deviceRes.ok) {
