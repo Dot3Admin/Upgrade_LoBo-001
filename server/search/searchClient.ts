@@ -6323,7 +6323,7 @@ export async function generateDebateScenarioStream(
   knowledgeContext?: string[],
   conversationHistory?: ConversationTurn[],
   options?: { 
-    forceMaxTurns?: number; 
+    forceMaxTokens?: number;  // 🎬 V265.0: 토큰 기반 분량 (1000-8000)
     languageCode?: string;
     searchQuery?: string;    // 🎯 Dual-Track: Original RSS Title for Google Search
     displayTopic?: string;   // 🎯 Dual-Track: AI Hook for Persona/Tone
@@ -6389,9 +6389,10 @@ export async function generateDebateScenarioStream(
   // 🎯 Step 16v2: DeepDive 모드일 때 턴 수를 1로 강제
   // 🎯 Step 19: Threaded Reply 모드일 때도 턴 수를 1로 강제 (단일 캐릭터만 응답)
   // 🎯 Step 225: 초기 대화 모드에서는 정확히 2명 (protagonist + antagonist)
+  // 🎬 V265.0: Token-based generation - 토큰 예산에서 예상 턴 수 계산
   const targetTurnCount = (options?.deepDiveNodeId || options?.replyTo) ? 1 
     : options?.isInitialDebate ? 2 
-    : (options?.forceMaxTurns || complexity.turnCount);
+    : (options?.forceMaxTokens ? Math.floor(options.forceMaxTokens / 400) : complexity.turnCount);
   
   const topicKeywords = extractTopicKeywords(question);
   const detectedLanguage = detectSourceLanguage(question);
@@ -8065,7 +8066,7 @@ export async function generateDebateScenario(
   knowledgeContext?: string[],
   conversationHistory?: ConversationTurn[],
   options?: { 
-    forceMaxTurns?: number; 
+    forceMaxTokens?: number;  // 🎬 V265.0: 토큰 기반 분량 (1000-8000)
     languageCode?: string;
     searchQuery?: string;    // 🎯 Dual-Track: Original RSS Title for Google Search
     displayTopic?: string;   // 🎯 Dual-Track: AI Hook for Persona/Tone
@@ -8104,11 +8105,14 @@ export async function generateDebateScenario(
   const currentDateKorean = `${now.getFullYear()}년 ${now.getMonth() + 1}월 ${now.getDate()}일`;
   
   // 🎯 Step 84: 동적 턴 수 결정
-  // 🎬 V131.0: SUMMON 시나리오 모드 - 사용자 지정 턴 수 우선 적용 (forceMaxTurns)
+  // 🎬 V265.0: Token-based generation - 토큰 예산에서 예상 턴 수 계산
   const complexity = analyzeTopicComplexity(question);
   const isSummonScenario = !!(options?.scenarioContext);
-  // 🎬 V131.0: forceMaxTurns가 있으면 무조건 사용, 없으면 complexity 기반 결정
-  const targetTurnCount = options?.forceMaxTurns || complexity.turnCount;
+  // 🎬 V265.0: forceMaxTokens가 있으면 토큰 기반으로 예상 턴 수 계산
+  const targetTokens = options?.forceMaxTokens || 4000;
+  const targetTurnCount = options?.forceMaxTokens 
+    ? Math.floor(options.forceMaxTokens / 400)  // 약 400 토큰/턴
+    : complexity.turnCount;
   
   // 🎬 V136.0: 웹소설 포맷 엔진 - 창작 장르 감지 (함수 스코프 레벨)
   const scenarioGenre = options?.scenarioContext?.genre || '';
@@ -8131,7 +8135,7 @@ export async function generateDebateScenario(
   ) : '';
   
   if (isSummonScenario) {
-    console.log(`[🎬 V131.0] SUMMON 시나리오 모드 감지 → ${targetTurnCount}턴 적용 (사용자 지정: ${options?.forceMaxTurns || '없음'})`);
+    console.log(`[🎬 V265.0] SUMMON 시나리오 모드 감지 → ${targetTurnCount}턴 적용 (토큰: ${targetTokens})`);
     if (isCreativeGenreGlobal) {
       console.log(`[📖 V136.0] 웹소설 포맷 엔진 활성화 (장르: ${scenarioGenre})`);
       
@@ -10090,7 +10094,7 @@ ${isSummonScenario ? `
     let isIncomplete = false; // 🎯 V149.0: 미완성 플래그
     
     if (isSummonScenario) {
-      console.log(`[🎬 V131.0] MIN_TURNS=${MIN_TURNS} (사용자 지정: ${options?.forceMaxTurns || '기본값'})`);
+      console.log(`[🎬 V265.0] MIN_TURNS=${MIN_TURNS} (토큰: ${targetTokens})`);
       console.log(`[🎯 V149.0] RELAXED_MIN_TURNS=${RELAXED_MIN_TURNS} (80% 하한선)`);
     }
     

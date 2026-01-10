@@ -3079,7 +3079,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const [isScenarioFieldsLoading, setIsScenarioFieldsLoading] = useState(false);
   const [scenarioAutoRecommendCooldown, setScenarioAutoRecommendCooldown] = useState(0); // 남은 초
   const scenarioCooldownTimerRef = useRef<NodeJS.Timeout | null>(null);
-  const [scenarioTargetTurns, setScenarioTargetTurns] = useState(12); // 🎬 V127.0: 턴 수 조절 (4-50, One-Shot 방식)
+  const [scenarioTargetTokens, setScenarioTargetTokens] = useState(4000); // 🎬 V265.0: 토큰 수 조절 (1000-8000, 콘텐츠 길이 제어)
   
   // 🎬 V126.0: Textarea refs for auto-resize during AI typing animation
   const scenarioTimeRef = useRef<HTMLTextAreaElement>(null);
@@ -3403,7 +3403,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       plot: string;
       coreSituation: string;
     };
-    targetTurns: number;
+    targetTokens: number; // V265.0: 토큰 수 (1000-8000)
+    targetTurns?: number; // Legacy: 하위 호환용
     totalTurns: number; // V160.2: 실제 생성된 턴 수
     sceneCount: number; // V160.2: 씬 수
     sceneHistory?: SavedSceneEntry[]; // V160.6: 전체 씬 히스토리 저장 (optional for legacy)
@@ -3645,7 +3646,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         plot: scenarioFields.plot || '',
         coreSituation: scenarioFields.coreSituation || '',
       },
-      targetTurns: scenarioTargetTurns,
+      targetTokens: scenarioTargetTokens, // V265.0: 토큰 기반
       totalTurns: turnsToSave.length,
       sceneCount: sceneHistory.length || 1,
       sceneHistory: savedSceneHistory, // V160.6: 전체 씬 히스토리 저장
@@ -3666,7 +3667,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       console.log('[🎬 V160.4] Manual save successful:', fanficToSave.id, 'turns:', turnsToSave.length);
     }
     return success;
-  }, [selectedGenre, watchModeTurns, displayedMessages, scenarioFields, characterInputChips, fanficOptions, scenarioTargetTurns, sceneHistory.length, editingFanficId, saveFanfic, getSavedFanfics, sceneBreakMarkers]);
+  }, [selectedGenre, watchModeTurns, displayedMessages, scenarioFields, characterInputChips, fanficOptions, scenarioTargetTokens, sceneHistory.length, editingFanficId, saveFanfic, getSavedFanfics, sceneBreakMarkers]);
   
   // 홈으로 가기 전 저장 확인
   const handleGoHomeWithCheck = useCallback(() => {
@@ -4213,7 +4214,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           currentContext: originalTopic,
           // 🎬 V131.0: 추가 컨텍스트
           previousScenes: previousScenesSummary,
-          targetTurns: scenarioTargetTurns,
+          targetTokens: scenarioTargetTokens,
           currentSceneNumber: currentSceneNumber
         })
       });
@@ -4246,7 +4247,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     } finally {
       setIsDirectorsNoteAILoading(false);
     }
-  }, [directorsNoteFields.coreSituation, characterInputChips, selectedGenre, originalTopic, guestToken, toast, sceneHistory, scenarioTargetTurns, currentSceneNumber]);
+  }, [directorsNoteFields.coreSituation, characterInputChips, selectedGenre, originalTopic, guestToken, toast, sceneHistory, scenarioTargetTokens, currentSceneNumber]);
   
   // 🎬 V115.2 + V117.0: Director's Note - 진행 (모드별 분기)
   const handleDirectorsNoteSubmit = useCallback(async () => {
@@ -5189,7 +5190,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         plot: scenarioFields.plot || '',
         coreSituation: scenarioFields.coreSituation || '',
       },
-      targetTurns: scenarioTargetTurns,
+      targetTokens: scenarioTargetTokens, // V265.0: 토큰 기반
       totalTurns: turnsToSave.length, // V160.2: 실제 턴 수
       sceneCount: sceneHistory.length || 1, // V160.2: 씬 수
       sceneHistory: savedSceneHistory, // V160.6: 전체 씬 히스토리 저장
@@ -5213,7 +5214,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         variant: "destructive",
       });
     }
-  }, [selectedGenre, watchModeTurns, displayedMessages, scenarioFields, characterInputChips, fanficOptions, scenarioTargetTurns, editingFanficId, saveFanfic, getSavedFanfics, toast]);
+  }, [selectedGenre, watchModeTurns, displayedMessages, scenarioFields, characterInputChips, fanficOptions, scenarioTargetTokens, editingFanficId, saveFanfic, getSavedFanfics, toast]);
   
   // 🎬 V160.0: 팬픽 불러오기 핸들러
   const handleLoadFanfic = useCallback((fanfic: SavedFanfic) => {
@@ -5221,7 +5222,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     setSelectedGenre(fanfic.genre);
     setCharacterInputChips(fanfic.characters);
     setFanficOptions(fanfic.fanficOptions);
-    setScenarioTargetTurns(fanfic.targetTurns);
+    // V265.0: 토큰 기반 로드, 레거시 턴 기반은 4000으로 변환
+    setScenarioTargetTokens(fanfic.targetTokens || (fanfic.targetTurns ? fanfic.targetTurns * 300 : 4000));
     setScenarioFields({
       time: fanfic.scenarioFields.time,
       location: fanfic.scenarioFields.location,
@@ -8002,7 +8004,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         content: string; 
       };
       clientRequestId?: string;       // 🎯 Task 3: 추천 질문 매칭용 요청 ID
-      scenarioContext?: { time?: string; location?: string; worldview?: string; plot?: string; characters?: string[]; genre?: string; coreSituation?: string; targetTurns?: number; fanficOptions?: FanficOptions }; // 🎬 V99.0 + V113.0 + V116.0 + V126.1 + V146.0: Director Mode Context + Character Lockdown + Situation Priority + Target Turns + Fanfic Options
+      scenarioContext?: { time?: string; location?: string; worldview?: string; plot?: string; characters?: string[]; genre?: string; coreSituation?: string; targetTokens?: number; fanficOptions?: FanficOptions }; // 🎬 V265.0: Director Mode Context + Token-based content length
     }) => {
       // 🎬 V59.0: 사용자 입력 시 Watch Mode 중단
       if (watchStateRef.current === 'running') {
@@ -8960,8 +8962,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       !m.agentName.includes('METADATA')
     ).length;
     generationStartAiMessageCountRef.current = currentAiCount;
-    // 🎬 V131.0: 시나리오 모드에서는 사용자 선택 턴 수 사용
-    setGenerationProgress({ current: 0, total: selectedGenre ? scenarioTargetTurns : 12 });
+    // 🎬 V265.0: 시나리오 모드에서는 토큰을 예상 턴 수로 변환 (400 토큰/턴)
+    const expectedTurns = selectedGenre ? Math.max(1, Math.round(scenarioTargetTokens / 400)) : 12;
+    setGenerationProgress({ current: 0, total: expectedTurns });
     
     // 🎯 Step 204 v13: 새 질문 전송 시 스크롤 상태 리셋
     userHasScrolledUpRef.current = false;
@@ -9053,7 +9056,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         characters: selectedCharactersForContext.length > 0 ? selectedCharactersForContext : undefined, // 🎬 V113.0
         genre: selectedGenre || undefined, // 🎬 V113.0
         coreSituation: activeSituation, // 🎬 V116.0: Director's Situation Priority
-        targetTurns: scenarioTargetTurns, // 🎬 V127.0: 항상 전송 (One-Shot 방식, 4-50턴)
+        targetTokens: scenarioTargetTokens, // 🎬 V265.0: 토큰 기반 분량 (1000-8000)
         // 📖 V146.0: 5-Tier Fanfic Options - adultContent 하나만 켜도 무조건 전송
         fanficOptions: (selectedGenre && ['fanfic', 'comedy'].includes(selectedGenre) && (fanficOptions.adultContent || Object.keys(fanficOptions).some(k => (fanficOptions as any)[k]))) 
           ? fanficOptions 
@@ -10266,24 +10269,30 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             />
           </div>
           
-          {/* 🎬 V128.0: 턴 수 조절 슬라이더 */}
+          {/* 🎬 V265.0: 콘텐츠 분량 조절 슬라이더 (토큰 기반) */}
           <div className="space-y-2 pt-2">
             <div className="flex items-center justify-between">
               <label className="text-xs text-slate-500 uppercase tracking-wide flex items-center gap-1">
-                🎬 턴 수
+                📏 분량
               </label>
-              <span className="text-sm text-cyan-400 font-medium">{scenarioTargetTurns}턴</span>
+              <span className="text-sm text-cyan-400 font-medium">
+                {scenarioTargetTokens <= 2000 ? '짧게' : scenarioTargetTokens <= 4000 ? '보통' : scenarioTargetTokens <= 6000 ? '길게' : '최대'} ({(scenarioTargetTokens / 1000).toFixed(1)}k)
+              </span>
             </div>
             <input
               type="range"
-              min={4}
-              max={50}
-              step={1}
-              value={scenarioTargetTurns}
-              onChange={(e) => setScenarioTargetTurns(Number(e.target.value))}
+              min={1000}
+              max={8000}
+              step={500}
+              value={scenarioTargetTokens}
+              onChange={(e) => setScenarioTargetTokens(Number(e.target.value))}
               className="w-full h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-cyan-500"
-              data-testid="slider-scenario-turns"
+              data-testid="slider-scenario-tokens"
             />
+            <div className="flex justify-between text-xs text-slate-500">
+              <span>짧게</span>
+              <span>최대</span>
+            </div>
           </div>
           
           {/* 🎬 V160.3: 하단 액션 바 - Flexbox 레이아웃 */}
@@ -14305,30 +14314,33 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   </div>
                 </div>
                 
-                {/* 📍 Section 1.5: Turn Count Slider (턴 수 조절) - V131.0 */}
+                {/* 📍 Section 1.5: Content Length Slider (분량 조절) - V265.0 */}
                 <div className="space-y-3">
                   <div className="flex items-center gap-2">
-                    <span className="text-amber-400 font-semibold text-sm">TURN COUNT</span>
+                    <span className="text-amber-400 font-semibold text-sm">CONTENT LENGTH</span>
                     <div className="flex-1 h-px bg-slate-700" />
                   </div>
                   
                   <div className="space-y-2">
                     <div className="flex justify-between items-center">
-                      <label className="text-xs text-slate-400">이번 Scene의 턴 수</label>
-                      <span className="text-sm font-bold text-cyan-400">{scenarioTargetTurns} 턴</span>
+                      <label className="text-xs text-slate-400">이번 Scene 분량</label>
+                      <span className="text-sm font-bold text-cyan-400">
+                        {scenarioTargetTokens <= 2000 ? '짧게' : scenarioTargetTokens <= 4000 ? '보통' : scenarioTargetTokens <= 6000 ? '길게' : '최대'} ({(scenarioTargetTokens / 1000).toFixed(1)}k)
+                      </span>
                     </div>
                     <input
                       type="range"
-                      min="4"
-                      max="50"
-                      value={scenarioTargetTurns}
-                      onChange={(e) => setScenarioTargetTurns(Number(e.target.value))}
+                      min="1000"
+                      max="8000"
+                      step="500"
+                      value={scenarioTargetTokens}
+                      onChange={(e) => setScenarioTargetTokens(Number(e.target.value))}
                       className="w-full h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-cyan-500"
-                      data-testid="slider-directors-note-turns"
+                      data-testid="slider-directors-note-tokens"
                     />
                     <div className="flex justify-between text-xs text-slate-500">
-                      <span>4턴</span>
-                      <span>50턴</span>
+                      <span>짧게</span>
+                      <span>최대</span>
                     </div>
                   </div>
                 </div>

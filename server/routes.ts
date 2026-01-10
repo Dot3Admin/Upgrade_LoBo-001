@@ -8191,14 +8191,14 @@ ${dialogueText.slice(0, 3000)}
   // 🎬 V131.0: Director's Note - AI 추천 API (이전 Scene 정보, 캐스팅, 턴 수 기반)
   app.post('/api/scenario/ai-recommend', async (req: any, res) => {
     try {
-      const { coreSituation, characters, genre, currentContext, previousScenes, targetTurns, currentSceneNumber } = req.body;
+      const { coreSituation, characters, genre, currentContext, previousScenes, targetTokens, currentSceneNumber } = req.body;
       
-      console.log(`[🎬 V131.0] Director's Note AI Recommend:`, {
+      console.log(`[🎬 V265.0] Director's Note AI Recommend:`, {
         coreSituation: coreSituation?.substring(0, 50),
         characters: characters?.length,
         genre,
         previousScenesCount: previousScenes?.length || 0,
-        targetTurns,
+        targetTokens,
         currentSceneNumber
       });
       
@@ -8245,7 +8245,7 @@ ${previousScenesContext ? `[이전 Scene 요약]\n${previousScenesContext}\n` : 
 Scene ${currentSceneNumber || 1}
 
 [이번 Scene 턴 수]
-${targetTurns || 12}턴 (턴 수가 적으면 간결한 상황, 많으면 복잡한 갈등 설계)
+${targetTokens ? Math.floor(targetTokens / 400) : 10}턴 (토큰: ${targetTokens || 4000})
 
 ${coreSituation?.trim() ? `[사용자가 원하는 핵심 상황]\n${coreSituation}` : '[사용자가 핵심 상황을 지정하지 않음 - 이전 Scene 흐름에 맞게 자연스러운 다음 상황 추천]'}
 
@@ -8365,7 +8365,7 @@ ${lastScene.cliffhanger}
           plot: scenarioContext.plot?.substring(0, 30),
           characters: scenarioContext.characters, // 🎬 V113.0: Character Lockdown
           genre: scenarioContext.genre, // 🎬 V113.0: Character Lockdown
-          targetTurns: scenarioContext.targetTurns, // 🎬 V126.1: 사용자 지정 턴 수
+          targetTokens: scenarioContext.targetTokens, // 🎬 V265.0: 토큰 기반 콘텐츠 분량
           fanficOptions: scenarioContext.fanficOptions // 🚨 V146.0: 5-Tier Fanfic Options
         });
       }
@@ -9404,7 +9404,7 @@ ${lastScene.cliffhanger}
                   newsPubDate: newsCardSnapshot?.pubDate || undefined,
                   isInitialDebate,
                   scenarioContext: scenarioContext || undefined, // 🎬 V99.0: Dynamic Context Injection
-                  forceMaxTurns: scenarioContext?.targetTurns || 12 // 🎬 V127.0: 사용자 지정 턴 수, 기본값 12 (One-Shot 방식)
+                  forceMaxTokens: scenarioContext?.targetTokens || 4000 // 🎬 V265.0: 토큰 기반 분량, 기본값 4000 (1000-8000 범위)
                 }
               );
               break; // 성공 시 루프 탈출
@@ -20749,14 +20749,14 @@ Output only valid JSON, no additional text.`;
   // POST /api/summon/debate - Generate SUMMON debate
   app.post('/api/summon/debate', async (req, res) => {
     try {
-      const { question, searchContext, language = 'ko', forceMaxTurns } = req.body;  // 🎬 V131.0: forceMaxTurns 추출
+      const { question, searchContext, language = 'ko', forceMaxTokens } = req.body;  // 🎬 V265.0: forceMaxTokens 추출
       
       if (!question) {
         return res.status(400).json({ error: 'question is required' });
       }
 
       const { generateSummonDebate } = await import('./services/summonDebateEngine');
-      // 🎬 V131.0: forceMaxTurns 전달 (사용자 지정 턴 수 지원)
+      // 🎬 V265.0: forceMaxTokens 전달 (토큰 기반 분량 제어)
       const result = await generateSummonDebate(
         question, 
         searchContext, 
@@ -20764,7 +20764,7 @@ Output only valid JSON, no additional text.`;
         undefined,  // externalSearchFn
         undefined,  // userSummonedPersonas
         true,       // watchMode (기본값)
-        forceMaxTurns  // 🎬 V131.0: 사용자 지정 턴 수
+        forceMaxTokens  // 🎬 V265.0: 토큰 기반 분량 (1000-8000)
       );
       
       res.json(result);

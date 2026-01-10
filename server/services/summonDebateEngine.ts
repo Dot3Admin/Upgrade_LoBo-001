@@ -2177,11 +2177,11 @@ export async function generateSummonDebate(
   externalSearchFn?: (query: string) => Promise<SearchResult[]>,
   userSummonedPersonas?: SummonDebatePersona[],
   watchMode: boolean = true,  // 🎬 V59.1: 기본값 true로 Watch Mode 활성화
-  forceMaxTurns?: number  // 🎬 V131.0: 사용자 지정 턴 수 (4-50 범위)
+  forceMaxTokens?: number  // 🎬 V265.0: 토큰 기반 분량 (1000-8000 범위)
 ): Promise<SummonDebateResult> {
   // 🎬 V59.1: TRACE_ID 생성
   const traceId = `SUMMON_${Date.now().toString(36).toUpperCase()}`;
-  console.log(`[🎬 SUMMON] TRACE_ID=${traceId} watchMode=${watchMode} forceMaxTurns=${forceMaxTurns || '없음'}`);
+  console.log(`[🎬 SUMMON] TRACE_ID=${traceId} watchMode=${watchMode} forceMaxTokens=${forceMaxTokens || '없음'}`);
   
   const domain = detectDomain(question);
   const persons = extractPersonNames(question);
@@ -2343,12 +2343,16 @@ Generate a SUMMON debate. Respond in JSON format only.
   try {
     // 🏓 V49.0: SNL 핑퐁 배틀 - Safety OFF & Maximum Savagery!
     const langForInstruction: 'ko' | 'en' | 'ja' = language;
+    // 🎬 V265.0: 토큰 기반 분량 - maxOutputTokens 동적 설정 (1000-8000)
+    const targetTokens = Math.min(Math.max(forceMaxTokens || 4000, 1000), 8000);
+    console.log(`[🎬 V265.0] Token-based generation: targetTokens=${targetTokens}`);
+    
     const model = genAI.getGenerativeModel({ 
       model: 'gemini-2.0-flash-exp',
       systemInstruction: getV43SystemInstruction(langForInstruction),
       generationConfig: {
         temperature: 1.0, // V49.0: Maximum creative savagery!
-        maxOutputTokens: 4096,
+        maxOutputTokens: targetTokens, // V265.0: 사용자 지정 토큰 수 (1000-8000)
         responseMimeType: 'application/json'
       },
       safetySettings: [
@@ -2359,16 +2363,16 @@ Generate a SUMMON debate. Respond in JSON format only.
       ]
     });
 
-    // 🎬 V131.0: One-Shot Scene - 사용자 지정 턴 수 우선 적용!
-    // forceMaxTurns가 있으면 무조건 사용, 없으면 DEFAULT_TURNS(12) 사용
-    const MAX_TURN_RETRIES = 3;
-    const userTargetTurns = forceMaxTurns || TURN_CONFIG.DEFAULT_TURNS;  // 🎬 V131.0: 사용자 지정 턴 수 우선!
-    const MIN_TURNS = userTargetTurns;  // 🎬 V131.0: 정확히 목표 턴 수 필수! (26턴 요청 → 26턴 이상 생성)
-    const TARGET_TURNS = userTargetTurns;  // 🎬 V131.0: 사용자 지정 턴 수 그대로 사용!
+    // 🎬 V265.0: Token-based generation - 토큰 예산 내 최대 콘텐츠 생성
+    // 턴 수는 토큰 예산에 따라 자동 결정됨 (약 400 토큰/턴)
+    const MAX_TURN_RETRIES = 2;  // V265.0: 재시도 2회로 축소 (토큰 기반은 분량 보장됨)
+    const expectedTurns = Math.floor(targetTokens / 400);  // 대략적인 예상 턴 수
+    const MIN_TURNS = Math.max(4, Math.floor(expectedTurns * 0.5));  // 최소 4턴 또는 예상의 50%
+    const TARGET_TURNS = expectedTurns;
     let turnRetryCount = 0;
     let validParsed: any = null;
     let lastTurnCount = 0;
-    console.log(`[🎬 SUMMON] TRACE=${traceId} MIN_TURNS=${MIN_TURNS} TARGET=${TARGET_TURNS} watchMode=${watchMode}`);
+    console.log(`[🎬 V265.0] TRACE=${traceId} targetTokens=${targetTokens} expectedTurns=${expectedTurns} MIN_TURNS=${MIN_TURNS} watchMode=${watchMode}`);
     
     while (turnRetryCount < MAX_TURN_RETRIES) {
       turnRetryCount++;
