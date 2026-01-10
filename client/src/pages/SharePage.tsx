@@ -464,7 +464,7 @@ export default function SharePage() {
                 data-testid="button-like"
               >
                 <Heart className={`w-4 h-4 mr-1 ${isLiked ? 'fill-current' : ''}`} />
-                {isLiked ? '좋아요' : '좋아요'}
+                {likeCount > 0 ? likeCount.toLocaleString() : '좋아요'}
               </Button>
               <Button
                 onClick={handleShare}
