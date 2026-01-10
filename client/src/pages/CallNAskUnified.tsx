@@ -57,6 +57,7 @@ import {
 } from "@/lib/analyticsTracker";
 import { SYSTEM_TAGS, SYSTEM_TAG_NAMES, isInvalidPersonaName } from "@/constants/summonConfig";
 import { cleanAgentName, sanitizeMessageContent } from "@/utils/streamParser";
+import { ensureAuthorUuid } from "@/hooks/useSummonAuthor";
 
 interface Agent {
   id: number;
@@ -10593,6 +10594,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                               } : undefined,
                             },
                             createdBy: guestToken || 'anonymous',
+                            authorId: ensureAuthorUuid(),
                           }),
                         });
                         

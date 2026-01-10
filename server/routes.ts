@@ -31,7 +31,7 @@ import { generateRelationshipMatrix, CharacterInfo } from "./relationshipMatrix"
 import { createAssistantForRoom, appendMessageToThread } from "./assistantManager";
 import { createHash } from 'crypto';
 import type { Agent } from '@shared/schema';
-import { agentDocumentChunks, documents, insertAgentCanonSchema, insertAgentHumorSchema, groupChatAgents, groupChats, guestSessions, guestAnalytics, insertGuestSessionSchema, insertGuestAnalyticsSchema, users, groupChatUserAgentSettings, agentStats, characterSpeakingPatterns, tokenUsage, groupChatMessages, agentCanon, agentHumor, summonAnalytics, summonSessions, ghostUsers, bets, newsOdds, priceHistory, insertGhostUserSchema, insertBetSchema, type GhostUser, type Bet, type NewsOdds, avatarAssets, characterProfiles, provokerItems, messageLikes, shareSnapshots, insertShareSnapshotSchema } from '@shared/schema';
+import { agentDocumentChunks, documents, insertAgentCanonSchema, insertAgentHumorSchema, groupChatAgents, groupChats, guestSessions, guestAnalytics, insertGuestSessionSchema, insertGuestAnalyticsSchema, users, groupChatUserAgentSettings, agentStats, characterSpeakingPatterns, tokenUsage, groupChatMessages, agentCanon, agentHumor, summonAnalytics, summonSessions, ghostUsers, bets, newsOdds, priceHistory, insertGhostUserSchema, insertBetSchema, type GhostUser, type Bet, type NewsOdds, avatarAssets, characterProfiles, provokerItems, messageLikes, shareSnapshots, insertShareSnapshotSchema, summonAuthors, insertSummonAuthorSchema } from '@shared/schema';
 import { db } from './db';
 import { eq, and, desc, sql, gte, lt, isNotNull, like } from 'drizzle-orm';
 import { transformResponseForCanonLock } from "./canonLockTransformer";
@@ -17354,13 +17354,14 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
   // POST /api/share - 대화 스냅샷 저장 및 공유 링크 생성
   app.post('/api/share', async (req, res) => {
     try {
-      const { embedCode, groupChatId, title, messages, speakerChips, metadata, createdBy } = req.body;
+      const { embedCode, groupChatId, title, messages, speakerChips, metadata, createdBy, authorId } = req.body;
       
       console.log('[🎬 SHARE] 스냅샷 저장 요청:', { 
         embedCode, 
         groupChatId, 
         messageCount: messages?.length,
-        speakerCount: speakerChips?.length 
+        speakerCount: speakerChips?.length,
+        authorId: authorId || 'none'
       });
       
       if (!messages || !Array.isArray(messages) || messages.length === 0) {
@@ -17369,6 +17370,35 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
       
       // UUID 기반 고유 공유 ID 생성
       const shareId = crypto.randomUUID();
+      
+      // V2.0: authorId 검증 및 자동 등록
+      let validAuthorId: string | null = null;
+      if (authorId && typeof authorId === 'string' && authorId.length === 36) {
+        validAuthorId = authorId;
+        
+        // 작가 존재 여부 확인
+        const [existingAuthor] = await db.select()
+          .from(summonAuthors)
+          .where(eq(summonAuthors.uuid, authorId))
+          .limit(1);
+        
+        if (existingAuthor) {
+          // 기존 작가 작품 수 증가
+          await db.update(summonAuthors)
+            .set({ 
+              totalWorks: sql`${summonAuthors.totalWorks} + 1`,
+              lastActiveAt: new Date()
+            })
+            .where(eq(summonAuthors.uuid, authorId));
+        } else {
+          // 새 작가 자동 등록 (공유 시점에 작가 생성)
+          await db.insert(summonAuthors).values({
+            uuid: authorId,
+            totalWorks: 1,
+          });
+          console.log('[📝 SUMMON v2.0] Auto-registered new author on share:', authorId);
+        }
+      }
       
       // 스냅샷 저장
       const [snapshot] = await db.insert(shareSnapshots).values({
@@ -17380,6 +17410,7 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
         speakerChips: speakerChips || [],
         metadata: metadata || {},
         createdBy: createdBy || 'anonymous',
+        authorId: validAuthorId,
       }).returning();
       
       console.log('[✅ SHARE] 스냅샷 저장 완료:', { shareId, id: snapshot.id });
@@ -19974,6 +20005,187 @@ Output only valid JSON, no additional text.`;
     } catch (error) {
       console.error("[❌ Analytics Costs Error]:", error);
       res.status(500).json({ message: "Failed to get cost analytics" });
+    }
+  });
+
+  // ============================================================
+  // 📝 SUMMON v2.0: Anonymous Author Identity System
+  // ============================================================
+
+  // GET /api/summon/author/:uuid - 작가 정보 조회
+  app.get('/api/summon/author/:uuid', async (req, res) => {
+    try {
+      const { uuid } = req.params;
+      
+      if (!uuid || uuid.length !== 36) {
+        return res.status(400).json({ message: 'Invalid UUID format' });
+      }
+
+      const [author] = await db.select().from(summonAuthors).where(eq(summonAuthors.uuid, uuid)).limit(1);
+      
+      if (!author) {
+        return res.status(404).json({ message: 'Author not found' });
+      }
+
+      res.json(author);
+    } catch (error) {
+      console.error('[❌ SUMMON Author Error]:', error);
+      res.status(500).json({ message: 'Failed to get author info' });
+    }
+  });
+
+  // POST /api/summon/author/register - 새 익명 작가 등록
+  app.post('/api/summon/author/register', async (req, res) => {
+    try {
+      const { uuid } = req.body;
+      
+      if (!uuid || uuid.length !== 36) {
+        return res.status(400).json({ message: 'Invalid UUID format' });
+      }
+
+      // 이미 등록된 UUID인지 확인
+      const [existing] = await db.select().from(summonAuthors).where(eq(summonAuthors.uuid, uuid)).limit(1);
+      if (existing) {
+        return res.json(existing);
+      }
+
+      // 새 작가 등록
+      const [newAuthor] = await db.insert(summonAuthors).values({
+        uuid,
+      }).returning();
+
+      console.log('[📝 SUMMON v2.0] New author registered:', uuid);
+      res.json(newAuthor);
+    } catch (error) {
+      console.error('[❌ SUMMON Author Register Error]:', error);
+      res.status(500).json({ message: 'Failed to register author' });
+    }
+  });
+
+  // POST /api/summon/author/nickname - 닉네임 설정
+  app.post('/api/summon/author/nickname', async (req, res) => {
+    try {
+      const { uuid, nickname } = req.body;
+      
+      if (!uuid || uuid.length !== 36) {
+        return res.status(400).json({ message: 'Invalid UUID format' });
+      }
+
+      // 닉네임 유효성 검사
+      if (!nickname || typeof nickname !== 'string') {
+        return res.status(400).json({ message: '닉네임을 입력해주세요.' });
+      }
+
+      const trimmedNickname = nickname.trim();
+      if (trimmedNickname.length < 2) {
+        return res.status(400).json({ message: '필명은 최소 2자 이상이어야 합니다.' });
+      }
+      if (trimmedNickname.length > 20) {
+        return res.status(400).json({ message: '필명은 최대 20자까지 가능합니다.' });
+      }
+
+      // 금지어 체크 (간단한 필터)
+      const bannedWords = ['admin', 'administrator', 'moderator', '관리자', '운영자'];
+      if (bannedWords.some(word => trimmedNickname.toLowerCase().includes(word))) {
+        return res.status(400).json({ message: '사용할 수 없는 필명입니다.' });
+      }
+
+      // 중복 체크
+      const [existingNickname] = await db.select()
+        .from(summonAuthors)
+        .where(and(
+          eq(summonAuthors.nickname, trimmedNickname),
+          sql`${summonAuthors.uuid} != ${uuid}`
+        ))
+        .limit(1);
+
+      if (existingNickname) {
+        return res.status(409).json({ message: '이미 사용 중인 필명입니다.' });
+      }
+
+      // 작가 존재 확인 및 업데이트
+      const [author] = await db.select().from(summonAuthors).where(eq(summonAuthors.uuid, uuid)).limit(1);
+      if (!author) {
+        // 자동 등록
+        const [newAuthor] = await db.insert(summonAuthors).values({
+          uuid,
+          nickname: trimmedNickname,
+        }).returning();
+        console.log('[📝 SUMMON v2.0] New author with nickname:', trimmedNickname);
+        return res.json(newAuthor);
+      }
+
+      // 닉네임 업데이트
+      const [updated] = await db.update(summonAuthors)
+        .set({ 
+          nickname: trimmedNickname,
+          lastActiveAt: new Date(),
+        })
+        .where(eq(summonAuthors.uuid, uuid))
+        .returning();
+
+      console.log('[📝 SUMMON v2.0] Nickname updated:', trimmedNickname);
+      res.json(updated);
+    } catch (error) {
+      console.error('[❌ SUMMON Nickname Error]:', error);
+      res.status(500).json({ message: 'Failed to set nickname' });
+    }
+  });
+
+  // POST /api/summon/author/check-nickname - 닉네임 중복 체크
+  app.post('/api/summon/author/check-nickname', async (req, res) => {
+    try {
+      const { nickname } = req.body;
+      
+      if (!nickname || typeof nickname !== 'string' || nickname.trim().length < 2) {
+        return res.json({ available: false, reason: '필명은 최소 2자 이상이어야 합니다.' });
+      }
+
+      const trimmedNickname = nickname.trim();
+
+      // 금지어 체크
+      const bannedWords = ['admin', 'administrator', 'moderator', '관리자', '운영자'];
+      if (bannedWords.some(word => trimmedNickname.toLowerCase().includes(word))) {
+        return res.json({ available: false, reason: '사용할 수 없는 필명입니다.' });
+      }
+
+      const [existing] = await db.select()
+        .from(summonAuthors)
+        .where(eq(summonAuthors.nickname, trimmedNickname))
+        .limit(1);
+
+      res.json({ 
+        available: !existing,
+        reason: existing ? '이미 사용 중인 필명입니다.' : null
+      });
+    } catch (error) {
+      console.error('[❌ SUMMON Check Nickname Error]:', error);
+      res.status(500).json({ available: false, reason: 'Server error' });
+    }
+  });
+
+  // GET /api/summon/author/:uuid/works - 작가의 작품 목록 조회
+  app.get('/api/summon/author/:uuid/works', async (req, res) => {
+    try {
+      const { uuid } = req.params;
+      const limit = Math.min(parseInt(req.query.limit as string) || 20, 100);
+      const offset = parseInt(req.query.offset as string) || 0;
+      
+      if (!uuid || uuid.length !== 36) {
+        return res.status(400).json({ message: 'Invalid UUID format' });
+      }
+
+      const works = await db.select()
+        .from(shareSnapshots)
+        .where(eq(shareSnapshots.authorId, uuid))
+        .orderBy(desc(shareSnapshots.createdAt))
+        .limit(limit)
+        .offset(offset);
+
+      res.json({ works, total: works.length });
+    } catch (error) {
+      console.error('[❌ SUMMON Author Works Error]:', error);
+      res.status(500).json({ message: 'Failed to get author works' });
     }
   });
 
