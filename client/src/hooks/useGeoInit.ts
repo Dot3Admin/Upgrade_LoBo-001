@@ -39,6 +39,7 @@ export function useGeoInit(): void {
 
         if (!response.ok) {
           console.warn("[Location] Geo init failed:", response.status);
+          markGeoResolvedThisSession();
           return;
         }
 
@@ -48,7 +49,7 @@ export function useGeoInit(): void {
           setCachedGeo(data.country, data.city || undefined, "api");
           console.log("[Location] Initialized:", data.country, data.city || "");
         } else {
-          console.log("[Location] No country detected, using timezone fallback");
+          console.log("[Location] No country detected");
           markGeoResolvedThisSession();
         }
       } catch (error) {
