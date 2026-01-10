@@ -264,19 +264,15 @@ export default function ProfilePage() {
                         {new Date(work.createdAt).toLocaleDateString('ko-KR')}
                       </p>
                     </div>
-                    <div className="flex items-center gap-3 text-xs text-slate-500 ml-4">
-                      {work.viewCount > 0 && (
-                        <span className="flex items-center gap-1">
-                          <Eye className="w-3 h-3" />
-                          {work.viewCount.toLocaleString()}
-                        </span>
-                      )}
-                      {work.likeCount > 0 && (
-                        <span className="flex items-center gap-1 text-rose-400">
-                          <Heart className="w-3 h-3 fill-current" />
-                          {work.likeCount.toLocaleString()}
-                        </span>
-                      )}
+                    <div className="flex items-center gap-3 text-xs text-slate-400 ml-4">
+                      <span className="flex items-center gap-1">
+                        <Eye className="w-3 h-3" />
+                        {work.viewCount.toLocaleString()}
+                      </span>
+                      <span className="flex items-center gap-1 text-rose-400">
+                        <Heart className="w-3 h-3 fill-current" />
+                        {work.likeCount.toLocaleString()}
+                      </span>
                     </div>
                   </div>
                 </div>
