@@ -5248,6 +5248,156 @@ export class DatabaseStorage implements IStorage {
       return [];
     }
   }
+
+  // 🌍 V401: 일별 상세 통계 (Daily Breakdown)
+  async getDailyBreakdown(params: {
+    startDate?: Date;
+    endDate?: Date;
+    countryFilter?: string;
+    excludeLegacy?: boolean;
+  } = {}): Promise<Array<{
+    date: string;
+    visitors: number;
+    totalCost: number;
+    costPerUser: number;
+    requests: number;
+  }>> {
+    try {
+      const {
+        startDate = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000),
+        endDate = new Date(),
+        countryFilter,
+        excludeLegacy = true,
+      } = params;
+
+      let whereClause = sql`${tokenUsage.timestamp} >= ${startDate} AND ${tokenUsage.timestamp} <= ${endDate}`;
+      
+      if (countryFilter && countryFilter !== 'all') {
+        whereClause = sql`${whereClause} AND ${tokenUsage.ipCountry} = ${countryFilter}`;
+      }
+      
+      if (excludeLegacy) {
+        whereClause = sql`${whereClause} AND (${tokenUsage.analyticsVersion} >= 401 OR ${tokenUsage.analyticsVersion} IS NULL AND ${tokenUsage.deviceType} IS NOT NULL)`;
+      }
+
+      const dailyData = await db
+        .select({
+          date: sql<string>`DATE(${tokenUsage.timestamp})`,
+          visitors: sql<number>`COUNT(DISTINCT ${tokenUsage.visitorId})`,
+          totalCost: sql<number>`COALESCE(SUM(CAST(${tokenUsage.estimatedCost} AS DECIMAL)), 0)`,
+          requests: sql<number>`COUNT(*)`,
+        })
+        .from(tokenUsage)
+        .where(whereClause)
+        .groupBy(sql`DATE(${tokenUsage.timestamp})`)
+        .orderBy(sql`DATE(${tokenUsage.timestamp}) DESC`);
+
+      return dailyData.map(d => ({
+        date: String(d.date),
+        visitors: Number(d.visitors) || 0,
+        totalCost: Number(d.totalCost) || 0,
+        costPerUser: Number(d.visitors) > 0 
+          ? Number(d.totalCost) / Number(d.visitors) 
+          : 0,
+        requests: Number(d.requests) || 0,
+      }));
+    } catch (error) {
+      console.error('[SecretAdmin] getDailyBreakdown error:', error);
+      return [];
+    }
+  }
+
+  // 🌍 V401: 기기/브라우저 통계 (V401+ 데이터만)
+  async getDeviceBrowserStatsV401(days: number = 30, countryFilter?: string): Promise<{
+    devices: Array<{ type: string; count: number; percentage: number }>;
+    browsers: Array<{ name: string; count: number; percentage: number }>;
+    os: Array<{ name: string; count: number; percentage: number }>;
+    legacyCount: number;
+    v401Count: number;
+  }> {
+    try {
+      const cutoffTime = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+
+      // V401 데이터만 필터링 (deviceType이 있는 데이터)
+      let whereV401 = sql`${tokenUsage.timestamp} >= ${cutoffTime} AND ${tokenUsage.deviceType} IS NOT NULL`;
+      let whereLegacy = sql`${tokenUsage.timestamp} >= ${cutoffTime} AND ${tokenUsage.deviceType} IS NULL`;
+      
+      if (countryFilter && countryFilter !== 'all') {
+        whereV401 = sql`${whereV401} AND ${tokenUsage.ipCountry} = ${countryFilter}`;
+        whereLegacy = sql`${whereLegacy} AND ${tokenUsage.ipCountry} = ${countryFilter}`;
+      }
+
+      // Legacy vs V401 카운트
+      const [legacyResult] = await db
+        .select({ count: sql<number>`COUNT(*)` })
+        .from(tokenUsage)
+        .where(whereLegacy);
+      
+      const [v401Result] = await db
+        .select({ count: sql<number>`COUNT(*)` })
+        .from(tokenUsage)
+        .where(whereV401);
+
+      const legacyCount = Number(legacyResult?.count) || 0;
+      const v401Count = Number(v401Result?.count) || 0;
+      const total = v401Count || 1;
+
+      const deviceData = await db
+        .select({
+          type: sql<string>`${tokenUsage.deviceType}`,
+          count: sql<number>`COUNT(*)`,
+        })
+        .from(tokenUsage)
+        .where(whereV401)
+        .groupBy(tokenUsage.deviceType)
+        .orderBy(sql`COUNT(*) DESC`);
+
+      const browserData = await db
+        .select({
+          name: sql<string>`${tokenUsage.browser}`,
+          count: sql<number>`COUNT(*)`,
+        })
+        .from(tokenUsage)
+        .where(whereV401)
+        .groupBy(tokenUsage.browser)
+        .orderBy(sql`COUNT(*) DESC`)
+        .limit(10);
+
+      const osData = await db
+        .select({
+          name: sql<string>`${tokenUsage.os}`,
+          count: sql<number>`COUNT(*)`,
+        })
+        .from(tokenUsage)
+        .where(whereV401)
+        .groupBy(tokenUsage.os)
+        .orderBy(sql`COUNT(*) DESC`)
+        .limit(10);
+
+      return {
+        devices: deviceData.map(d => ({
+          type: String(d.type) || 'Unknown',
+          count: Number(d.count),
+          percentage: Math.round((Number(d.count) / total) * 100),
+        })),
+        browsers: browserData.map(b => ({
+          name: String(b.name) || 'Unknown',
+          count: Number(b.count),
+          percentage: Math.round((Number(b.count) / total) * 100),
+        })),
+        os: osData.map(o => ({
+          name: String(o.name) || 'Unknown',
+          count: Number(o.count),
+          percentage: Math.round((Number(o.count) / total) * 100),
+        })),
+        legacyCount,
+        v401Count,
+      };
+    } catch (error) {
+      console.error('[SecretAdmin] getDeviceBrowserStatsV401 error:', error);
+      return { devices: [], browsers: [], os: [], legacyCount: 0, v401Count: 0 };
+    }
+  }
 }
 
 // Use database storage now that PostgreSQL is set up

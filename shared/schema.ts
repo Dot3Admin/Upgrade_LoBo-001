@@ -1828,6 +1828,9 @@ export const tokenUsage = pgTable("token_usage", {
   browser: varchar("browser", { length: 50 }), // Chrome, Safari, Firefox 등
   os: varchar("os", { length: 50 }), // Windows, macOS, iOS, Android 등
   
+  // 🌍 V401: Analytics 버전 태깅 (Legacy 데이터 분리용)
+  analyticsVersion: integer("analytics_version").default(0), // 0=legacy, 401=V401+
+  
   feature: varchar("feature", { length: 50 }).notNull(), // chat, document_analysis, image_generation, summarization 등
   model: varchar("model", { length: 50 }).notNull(), // gpt-4o, gpt-4o-mini 등
   

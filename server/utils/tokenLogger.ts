@@ -83,6 +83,10 @@ export async function logTokenUsage(params: {
     const estimatedCost = calculateCost(params.model, params.promptTokens, params.completionTokens);
     const analytics = params.analytics || {};
 
+    // V401: Analytics 버전 태깅 - deviceType이 있으면 V401+로 표시
+    const hasValidAnalytics = !!(analytics.deviceType || analytics.browser || analytics.os);
+    const analyticsVersion = hasValidAnalytics ? 401 : 0;
+
     const tokenUsageData: InsertTokenUsage = {
       userId: params.userId || null,
       agentId: params.agentId || null,
@@ -98,6 +102,7 @@ export async function logTokenUsage(params: {
       deviceType: analytics.deviceType || null,
       browser: analytics.browser || null,
       os: analytics.os || null,
+      analyticsVersion,
       feature: params.feature,
       model: params.model,
       promptTokens: params.promptTokens,

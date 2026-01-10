@@ -31,12 +31,22 @@ interface DeviceStats {
   devices: Array<{ type: string; count: number; percentage: number }>;
   browsers: Array<{ name: string; count: number; percentage: number }>;
   os: Array<{ name: string; count: number; percentage: number }>;
+  legacyCount?: number;
+  v401Count?: number;
 }
 
 interface Country {
   code: string;
   name: string;
   count: number;
+}
+
+interface DailyBreakdown {
+  date: string;
+  visitors: number;
+  totalCost: number;
+  costPerUser: number;
+  requests: number;
 }
 
 const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884d8', '#82ca9d', '#ffc658', '#8dd1e1'];
@@ -56,8 +66,10 @@ export default function SecretAdminDashboard() {
   const [dailyTrends, setDailyTrends] = useState<DailyTrend[]>([]);
   const [deviceStats, setDeviceStats] = useState<DeviceStats | null>(null);
   const [countries, setCountries] = useState<Country[]>([]);
+  const [dailyBreakdown, setDailyBreakdown] = useState<DailyBreakdown[]>([]);
   const [selectedCountry, setSelectedCountry] = useState('all');
   const [days, setDays] = useState(30);
+  const [excludeLegacy, setExcludeLegacy] = useState(true);
 
   const fetchData = useCallback(async () => {
     if (!token) return;
@@ -67,11 +79,12 @@ export default function SecretAdminDashboard() {
       const headers = { Authorization: `Bearer ${token}` };
       const countryParam = selectedCountry !== 'all' ? `&country=${selectedCountry}` : '';
 
-      const [dashboardRes, trendsRes, deviceRes, countriesRes] = await Promise.all([
+      const [dashboardRes, trendsRes, deviceRes, countriesRes, dailyRes] = await Promise.all([
         fetch(`/api/secret-admin/${secretPath}/dashboard?days=${days}${countryParam}`, { headers }),
         fetch(`/api/secret-admin/${secretPath}/daily-trends?days=${days}${countryParam}`, { headers }),
-        fetch(`/api/secret-admin/${secretPath}/device-stats?days=${days}${countryParam}`, { headers }),
+        fetch(`/api/secret-admin/${secretPath}/device-stats?days=${days}${countryParam}&v401=true`, { headers }),
         fetch(`/api/secret-admin/${secretPath}/countries`, { headers }),
+        fetch(`/api/secret-admin/${secretPath}/daily-breakdown?days=${days}${countryParam}&excludeLegacy=${excludeLegacy}`, { headers }),
       ]);
 
       if (!dashboardRes.ok || !trendsRes.ok || !deviceRes.ok) {
@@ -83,23 +96,25 @@ export default function SecretAdminDashboard() {
         throw new Error('API 요청 실패');
       }
 
-      const [dashboardData, trendsData, deviceData, countriesData] = await Promise.all([
+      const [dashboardData, trendsData, deviceData, countriesData, dailyData] = await Promise.all([
         dashboardRes.json(),
         trendsRes.json(),
         deviceRes.json(),
         countriesRes.json(),
+        dailyRes.ok ? dailyRes.json() : [],
       ]);
 
       setDashboard(dashboardData);
       setDailyTrends(trendsData);
       setDeviceStats(deviceData);
       setCountries(countriesData);
+      setDailyBreakdown(dailyData);
     } catch (error) {
       console.error('데이터 조회 실패:', error);
     } finally {
       setIsLoading(false);
     }
-  }, [token, secretPath, selectedCountry, days]);
+  }, [token, secretPath, selectedCountry, days, excludeLegacy]);
 
   useEffect(() => {
     if (isAuthenticated && token) {
@@ -504,6 +519,66 @@ export default function SecretAdminDashboard() {
                     <tr>
                       <td colSpan={4} className="py-8 text-center text-slate-500">
                         데이터가 없습니다
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="bg-slate-800 border-slate-700" data-testid="card-daily-breakdown">
+          <CardHeader>
+            <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-2">
+              <CardTitle className="text-white text-lg flex items-center gap-2">
+                <TrendingUp className="w-5 h-5 text-cyan-400" />
+                일별 상세 통계
+              </CardTitle>
+              <div className="flex items-center gap-2 text-sm">
+                <label className="flex items-center gap-2 text-slate-400 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={excludeLegacy}
+                    onChange={(e) => setExcludeLegacy(e.target.checked)}
+                    className="rounded border-slate-600 bg-slate-700"
+                    data-testid="checkbox-exclude-legacy"
+                  />
+                  과거 데이터 제외
+                </label>
+                {deviceStats?.legacyCount !== undefined && (
+                  <span className="text-slate-500 text-xs">
+                    (Legacy: {formatNumber(deviceStats.legacyCount)} / V401+: {formatNumber(deviceStats.v401Count || 0)})
+                  </span>
+                )}
+              </div>
+            </div>
+          </CardHeader>
+          <CardContent>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left">
+                <thead>
+                  <tr className="border-b border-slate-700">
+                    <th className="py-3 px-4 text-slate-400 font-medium">날짜</th>
+                    <th className="py-3 px-4 text-slate-400 font-medium text-right">방문자 수</th>
+                    <th className="py-3 px-4 text-slate-400 font-medium text-right">총 비용</th>
+                    <th className="py-3 px-4 text-slate-400 font-medium text-right">인당 평균</th>
+                    <th className="py-3 px-4 text-slate-400 font-medium text-right">요청 수</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {dailyBreakdown.length > 0 ? dailyBreakdown.map((d, i) => (
+                    <tr key={i} className="border-b border-slate-700/50 hover:bg-slate-700/30">
+                      <td className="py-3 px-4 text-white font-medium">{d.date}</td>
+                      <td className="py-3 px-4 text-slate-300 text-right">{formatNumber(d.visitors)}</td>
+                      <td className="py-3 px-4 text-cyan-400 text-right font-mono">{formatCurrency(d.totalCost)}</td>
+                      <td className="py-3 px-4 text-yellow-400 text-right font-mono">{formatCurrency(d.costPerUser)}</td>
+                      <td className="py-3 px-4 text-slate-300 text-right">{formatNumber(d.requests)}</td>
+                    </tr>
+                  )) : (
+                    <tr>
+                      <td colSpan={5} className="py-8 text-center text-slate-500">
+                        {excludeLegacy ? 'V401+ 데이터가 아직 없습니다. 새로운 접속이 발생하면 표시됩니다.' : '데이터가 없습니다'}
                       </td>
                     </tr>
                   )}

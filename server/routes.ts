@@ -17001,17 +17001,48 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
     }
   });
 
-  // 디바이스/브라우저 통계
+  // 디바이스/브라우저 통계 (V401: Legacy 데이터 분리)
   app.get("/api/secret-admin/:secretPath/device-stats", validateAdminPath, validateAdminToken, async (req, res) => {
     try {
       const days = req.query.days ? parseInt(req.query.days as string) : 30;
       const countryFilter = req.query.country as string | undefined;
+      const useV401 = req.query.v401 === 'true';
       
-      const stats = await storage.getDeviceBrowserStats(days, countryFilter);
-      res.json(stats);
+      if (useV401) {
+        const stats = await storage.getDeviceBrowserStatsV401(days, countryFilter);
+        res.json(stats);
+      } else {
+        const stats = await storage.getDeviceBrowserStats(days, countryFilter);
+        res.json(stats);
+      }
     } catch (error) {
       console.error('[🔥 디바이스 통계 조회 실패]:', error);
       res.status(500).json({ message: "디바이스 통계 조회 중 오류가 발생했습니다." });
+    }
+  });
+
+  // 🌍 V401: 일별 상세 통계 (Daily Breakdown)
+  app.get("/api/secret-admin/:secretPath/daily-breakdown", validateAdminPath, validateAdminToken, async (req, res) => {
+    try {
+      const days = req.query.days ? parseInt(req.query.days as string) : 30;
+      const countryFilter = req.query.country as string | undefined;
+      const excludeLegacy = req.query.excludeLegacy !== 'false';
+
+      const endDate = new Date();
+      const startDate = new Date();
+      startDate.setDate(startDate.getDate() - days);
+
+      const dailyData = await storage.getDailyBreakdown({
+        startDate,
+        endDate,
+        countryFilter,
+        excludeLegacy,
+      });
+      
+      res.json(dailyData);
+    } catch (error) {
+      console.error('[🔥 일별 통계 조회 실패]:', error);
+      res.status(500).json({ message: "일별 통계 조회 중 오류가 발생했습니다." });
     }
   });
 
