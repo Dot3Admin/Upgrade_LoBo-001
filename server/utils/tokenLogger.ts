@@ -50,7 +50,21 @@ export function calculateCost(model: string, promptTokens: number, completionTok
   return promptCost + completionCost;
 }
 
-// 토큰 사용량 로깅
+// 🌍 Step 1: Analytics 통합 인터페이스
+export interface LLMAnalyticsData {
+  visitorId?: string | null;
+  sessionId?: string | null;
+  ipCountry?: string | null;
+  ipCity?: string | null;
+  ipRegion?: string | null;
+  geoSource?: string | null;
+  geoConfidence?: number;
+  deviceType?: string | null;
+  browser?: string | null;
+  os?: string | null;
+}
+
+// 토큰 사용량 로깅 (Step 1: Analytics 통합)
 export async function logTokenUsage(params: {
   userId?: string;
   agentId?: number;
@@ -62,16 +76,28 @@ export async function logTokenUsage(params: {
   completionTokens: number;
   requestDuration?: number;
   metadata?: any;
+  analytics?: LLMAnalyticsData;
 }): Promise<void> {
   try {
     const totalTokens = params.promptTokens + params.completionTokens;
     const estimatedCost = calculateCost(params.model, params.promptTokens, params.completionTokens);
+    const analytics = params.analytics || {};
 
     const tokenUsageData: InsertTokenUsage = {
       userId: params.userId || null,
       agentId: params.agentId || null,
       conversationId: params.conversationId || null,
       groupChatId: params.groupChatId || null,
+      visitorId: analytics.visitorId || null,
+      sessionId: analytics.sessionId || null,
+      ipCountry: analytics.ipCountry || null,
+      ipCity: analytics.ipCity || null,
+      ipRegion: analytics.ipRegion || null,
+      geoSource: analytics.geoSource || null,
+      geoConfidence: analytics.geoConfidence || 0,
+      deviceType: analytics.deviceType || null,
+      browser: analytics.browser || null,
+      os: analytics.os || null,
       feature: params.feature,
       model: params.model,
       promptTokens: params.promptTokens,
@@ -88,7 +114,7 @@ export async function logTokenUsage(params: {
   }
 }
 
-// OpenAI API 응답에서 토큰 정보 추출 및 로깅
+// OpenAI API 응답에서 토큰 정보 추출 및 로깅 (Step 1: Analytics 통합)
 export async function logOpenAIUsage(
   response: any,
   params: {
@@ -99,6 +125,7 @@ export async function logOpenAIUsage(
     feature: string;
     requestStartTime?: number;
     metadata?: any;
+    analytics?: LLMAnalyticsData;
   }
 ): Promise<void> {
   try {
@@ -117,13 +144,14 @@ export async function logOpenAIUsage(
       promptTokens: prompt_tokens,
       completionTokens: completion_tokens,
       requestDuration,
+      analytics: params.analytics,
     });
   } catch (error) {
     console.error('[🔥 OpenAI 토큰 로깅 실패]:', error);
   }
 }
 
-// Gemini API 사용량 로깅
+// Gemini API 사용량 로깅 (Step 1: Analytics 통합)
 export async function logGeminiUsage(params: {
   model: string;
   promptTokens: number;
@@ -133,6 +161,7 @@ export async function logGeminiUsage(params: {
   groupChatId?: number;
   requestStartTime?: number;
   metadata?: any;
+  analytics?: LLMAnalyticsData;
 }): Promise<void> {
   try {
     const requestDuration = params.requestStartTime ? Date.now() - params.requestStartTime : undefined;
@@ -146,13 +175,14 @@ export async function logGeminiUsage(params: {
       completionTokens: params.completionTokens,
       requestDuration,
       metadata: params.metadata,
+      analytics: params.analytics,
     });
   } catch (error) {
     console.error('[🔥 Gemini 토큰 로깅 실패]:', error);
   }
 }
 
-// Google Custom Search API 사용량 로깅
+// Google Custom Search API 사용량 로깅 (Step 1: Analytics 통합)
 export async function logSearchUsage(params: {
   feature: string;
   searchQuery: string;
@@ -160,6 +190,7 @@ export async function logSearchUsage(params: {
   userId?: string;
   groupChatId?: number;
   requestStartTime?: number;
+  analytics?: LLMAnalyticsData;
 }): Promise<void> {
   try {
     const requestDuration = params.requestStartTime ? Date.now() - params.requestStartTime : undefined;
@@ -176,13 +207,14 @@ export async function logSearchUsage(params: {
         query: params.searchQuery,
         resultCount: params.resultCount,
       },
+      analytics: params.analytics,
     });
   } catch (error) {
     console.error('[🔥 Search 로깅 실패]:', error);
   }
 }
 
-// 이미지 생성 API 사용량 로깅 (Vertex AI Imagen, DALL-E, GPT-image)
+// 이미지 생성 API 사용량 로깅 (Step 1: Analytics 통합)
 export async function logImageGenUsage(params: {
   feature: string;
   model: string;
@@ -190,6 +222,7 @@ export async function logImageGenUsage(params: {
   prompt?: string;
   userId?: string;
   requestStartTime?: number;
+  analytics?: LLMAnalyticsData;
 }): Promise<void> {
   try {
     const requestDuration = params.requestStartTime ? Date.now() - params.requestStartTime : undefined;
@@ -205,18 +238,20 @@ export async function logImageGenUsage(params: {
         prompt: params.prompt,
         imageCount: params.imageCount,
       },
+      analytics: params.analytics,
     });
   } catch (error) {
     console.error('[🔥 이미지 생성 로깅 실패]:', error);
   }
 }
 
-// RSS Feed 사용량 로깅 (무료지만 분석용 추적)
+// RSS Feed 사용량 로깅 (Step 1: Analytics 통합)
 export async function logRssUsage(params: {
   feature: string;
   feedUrl: string;
   articleCount: number;
   requestStartTime?: number;
+  analytics?: LLMAnalyticsData;
 }): Promise<void> {
   try {
     const requestDuration = params.requestStartTime ? Date.now() - params.requestStartTime : undefined;
@@ -231,19 +266,21 @@ export async function logRssUsage(params: {
         feedUrl: params.feedUrl,
         articleCount: params.articleCount,
       },
+      analytics: params.analytics,
     });
   } catch (error) {
     console.error('[🔥 RSS 로깅 실패]:', error);
   }
 }
 
-// Embedding API 사용량 로깅
+// Embedding API 사용량 로깅 (Step 1: Analytics 통합)
 export async function logEmbeddingUsage(params: {
   feature: string;
   model: string;
   tokenCount: number;
   userId?: string;
   requestStartTime?: number;
+  analytics?: LLMAnalyticsData;
 }): Promise<void> {
   try {
     const requestDuration = params.requestStartTime ? Date.now() - params.requestStartTime : undefined;
@@ -255,6 +292,7 @@ export async function logEmbeddingUsage(params: {
       promptTokens: params.tokenCount,
       completionTokens: 0,
       requestDuration,
+      analytics: params.analytics,
     });
   } catch (error) {
     console.error('[🔥 Embedding 로깅 실패]:', error);
@@ -275,5 +313,63 @@ export async function getDailyCostSummary(days: number = 30): Promise<Array<{
   } catch (error) {
     console.error('[🔥 비용 요약 조회 실패]:', error);
     return [];
+  }
+}
+
+// 🌍 Step 1: 국가별 비용 분석 (Admin Dashboard용)
+export async function getCostByCountry(days: number = 30): Promise<Array<{
+  country: string;
+  totalCost: number;
+  totalTokens: number;
+  apiCalls: number;
+  topModels: Array<{ model: string; cost: number; calls: number }>;
+}>> {
+  try {
+    return await storage.getCostByCountry(days);
+  } catch (error) {
+    console.error('[🔥 국가별 비용 조회 실패]:', error);
+    return [];
+  }
+}
+
+// 🌍 Step 1: 모델별 비용 분석 (Admin Dashboard용)
+export async function getCostByModel(days: number = 30): Promise<Array<{
+  model: string;
+  totalCost: number;
+  totalTokens: number;
+  apiCalls: number;
+  avgCostPerCall: number;
+  topCountries: Array<{ country: string; cost: number; calls: number }>;
+}>> {
+  try {
+    return await storage.getCostByModel(days);
+  } catch (error) {
+    console.error('[🔥 모델별 비용 조회 실패]:', error);
+    return [];
+  }
+}
+
+// 🌍 Step 1: 실시간 비용 대시보드 데이터
+export async function getAnalyticsDashboard(days: number = 7): Promise<{
+  summary: {
+    totalCost: number;
+    totalTokens: number;
+    totalCalls: number;
+    avgCostPerDay: number;
+  };
+  byCountry: Array<{ country: string; cost: number; calls: number }>;
+  byModel: Array<{ model: string; cost: number; calls: number }>;
+  dailyTrend: Array<{ date: string; cost: number; calls: number }>;
+}> {
+  try {
+    return await storage.getAnalyticsDashboard(days);
+  } catch (error) {
+    console.error('[🔥 대시보드 데이터 조회 실패]:', error);
+    return {
+      summary: { totalCost: 0, totalTokens: 0, totalCalls: 0, avgCostPerDay: 0 },
+      byCountry: [],
+      byModel: [],
+      dailyTrend: [],
+    };
   }
 }

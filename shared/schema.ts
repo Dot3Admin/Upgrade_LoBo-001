@@ -1804,13 +1804,29 @@ export type InsertBoard = z.infer<typeof insertBoardSchema>;
 export type BoardPost = typeof boardPosts.$inferSelect;
 export type InsertBoardPost = z.infer<typeof insertBoardPostSchema>;
 
-// 토큰 사용량 추적 테이블
+// 토큰 사용량 추적 테이블 (Step 1: Analytics 통합)
 export const tokenUsage = pgTable("token_usage", {
   id: serial("id").primaryKey(),
   userId: varchar("user_id").references(() => users.id), // nullable - 시스템 사용일 수도 있음
   agentId: integer("agent_id").references(() => agents.id),
   conversationId: integer("conversation_id").references(() => conversations.id),
   groupChatId: integer("group_chat_id").references(() => groupChats.id),
+  
+  // 🌍 Step 1: 방문자/세션 정보 (Analytics 통합)
+  visitorId: varchar("visitor_id", { length: 64 }), // 익명 방문자 식별자
+  sessionId: varchar("session_id", { length: 64 }), // 세션 ID
+  
+  // 🌍 Step 1: 지역 정보 (서버사이드 IP 감지)
+  ipCountry: varchar("ip_country", { length: 10 }), // ISO 국가 코드 (KR, US, JP 등)
+  ipCity: varchar("ip_city", { length: 100 }), // 도시명
+  ipRegion: varchar("ip_region", { length: 100 }), // 지역/주
+  geoSource: varchar("geo_source", { length: 20 }), // cf, ipapi, self, unknown
+  geoConfidence: integer("geo_confidence").default(0), // 0-100 신뢰도
+  
+  // 🌍 Step 1: 디바이스 정보
+  deviceType: varchar("device_type", { length: 20 }), // desktop, mobile, tablet
+  browser: varchar("browser", { length: 50 }), // Chrome, Safari, Firefox 등
+  os: varchar("os", { length: 50 }), // Windows, macOS, iOS, Android 등
   
   feature: varchar("feature", { length: 50 }).notNull(), // chat, document_analysis, image_generation, summarization 등
   model: varchar("model", { length: 50 }).notNull(), // gpt-4o, gpt-4o-mini 등
@@ -1828,6 +1844,10 @@ export const tokenUsage = pgTable("token_usage", {
   index("idx_token_usage_timestamp").on(table.timestamp),
   index("idx_token_usage_user_timestamp").on(table.userId, table.timestamp),
   index("idx_token_usage_feature").on(table.feature),
+  // 🌍 Step 1: 지역/모델별 비용 분석용 인덱스
+  index("idx_token_usage_country").on(table.ipCountry, table.timestamp),
+  index("idx_token_usage_model_country").on(table.model, table.ipCountry, table.timestamp),
+  index("idx_token_usage_visitor").on(table.visitorId, table.timestamp),
 ]);
 
 // 토큰 사용량 관계

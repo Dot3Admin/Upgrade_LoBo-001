@@ -80,6 +80,7 @@ import {
   checkWatchCancellation,
   WatchCancellationError 
 } from './watchCancellation';
+import { llmAnalyticsMiddleware, extractLLMAnalytics, type LLMAnalyticsContext } from './middleware/llmAnalytics';
 
 // ES 모듈에서 __dirname 대체
 const __filename = fileURLToPath(import.meta.url);
@@ -1181,6 +1182,11 @@ const imageUpload = multer({
 export async function registerRoutes(app: Express): Promise<Server> {
   // Auth middleware
   await setupAuth(app);
+
+  // 🌍 Step 1: LLM Analytics 미들웨어 - AI 생성 요청에서 Geo/Device 정보 자동 수집
+  app.use('/api/callnask', llmAnalyticsMiddleware);
+  app.use('/api/group-chat', llmAnalyticsMiddleware);
+  app.use('/api/chat', llmAnalyticsMiddleware);
 
   // Initialize default agents if they don't exist
   try {
@@ -16920,6 +16926,42 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
     } catch (error) {
       console.error('[🔥 토큰 시드 실패]:', error);
       res.status(500).json({ message: "토큰 시드 중 오류가 발생했습니다." });
+    }
+  });
+
+  // 🌍 Step 1: 비용 분석 대시보드 API (국가/모델별)
+  app.get("/api/admin/analytics/dashboard", isAdmin, async (req, res) => {
+    try {
+      const days = req.query.days ? parseInt(req.query.days as string) : 7;
+      const dashboard = await storage.getAnalyticsDashboard(days);
+      res.json(dashboard);
+    } catch (error) {
+      console.error('[🔥 대시보드 조회 실패]:', error);
+      res.status(500).json({ message: "대시보드 조회 중 오류가 발생했습니다." });
+    }
+  });
+
+  // 🌍 Step 1: 국가별 비용 분석
+  app.get("/api/admin/analytics/by-country", isAdmin, async (req, res) => {
+    try {
+      const days = req.query.days ? parseInt(req.query.days as string) : 30;
+      const data = await storage.getCostByCountry(days);
+      res.json(data);
+    } catch (error) {
+      console.error('[🔥 국가별 비용 조회 실패]:', error);
+      res.status(500).json({ message: "국가별 비용 조회 중 오류가 발생했습니다." });
+    }
+  });
+
+  // 🌍 Step 1: 모델별 비용 분석
+  app.get("/api/admin/analytics/by-model", isAdmin, async (req, res) => {
+    try {
+      const days = req.query.days ? parseInt(req.query.days as string) : 30;
+      const data = await storage.getCostByModel(days);
+      res.json(data);
+    } catch (error) {
+      console.error('[🔥 모델별 비용 조회 실패]:', error);
+      res.status(500).json({ message: "모델별 비용 조회 중 오류가 발생했습니다." });
     }
   });
 

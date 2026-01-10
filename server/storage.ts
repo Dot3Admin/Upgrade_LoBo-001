@@ -4756,6 +4756,216 @@ export class DatabaseStorage implements IStorage {
       return [];
     }
   }
+
+  // 🌍 Step 1: 국가별 비용 분석
+  async getCostByCountry(days: number = 30): Promise<Array<{
+    country: string;
+    totalCost: number;
+    totalTokens: number;
+    apiCalls: number;
+    topModels: Array<{ model: string; cost: number; calls: number }>;
+  }>> {
+    try {
+      const cutoffTime = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+      
+      const countryTotals = await db
+        .select({
+          country: sql<string>`COALESCE(${tokenUsage.ipCountry}, 'Unknown')`,
+          totalCost: sql<number>`COALESCE(SUM(CAST(${tokenUsage.estimatedCost} AS DECIMAL)), 0)`,
+          totalTokens: sql<number>`COALESCE(SUM(${tokenUsage.totalTokens}), 0)`,
+          apiCalls: sql<number>`COUNT(*)`,
+        })
+        .from(tokenUsage)
+        .where(sql`${tokenUsage.timestamp} >= ${cutoffTime}`)
+        .groupBy(sql`COALESCE(${tokenUsage.ipCountry}, 'Unknown')`)
+        .orderBy(sql`SUM(CAST(${tokenUsage.estimatedCost} AS DECIMAL)) DESC`)
+        .limit(20);
+
+      const countryModels = await db
+        .select({
+          country: sql<string>`COALESCE(${tokenUsage.ipCountry}, 'Unknown')`,
+          model: tokenUsage.model,
+          cost: sql<number>`COALESCE(SUM(CAST(${tokenUsage.estimatedCost} AS DECIMAL)), 0)`,
+          calls: sql<number>`COUNT(*)`,
+        })
+        .from(tokenUsage)
+        .where(sql`${tokenUsage.timestamp} >= ${cutoffTime}`)
+        .groupBy(sql`COALESCE(${tokenUsage.ipCountry}, 'Unknown')`, tokenUsage.model);
+
+      const modelsByCountry = new Map<string, Array<{ model: string; cost: number; calls: number }>>();
+      countryModels.forEach(row => {
+        const country = row.country;
+        if (!modelsByCountry.has(country)) {
+          modelsByCountry.set(country, []);
+        }
+        modelsByCountry.get(country)!.push({
+          model: row.model,
+          cost: Number(row.cost),
+          calls: Number(row.calls),
+        });
+      });
+
+      return countryTotals.map(row => ({
+        country: row.country,
+        totalCost: Number(row.totalCost),
+        totalTokens: Number(row.totalTokens),
+        apiCalls: Number(row.apiCalls),
+        topModels: (modelsByCountry.get(row.country) || [])
+          .sort((a, b) => b.cost - a.cost)
+          .slice(0, 5),
+      }));
+    } catch (error) {
+      console.error('[Analytics] getCostByCountry error:', error);
+      return [];
+    }
+  }
+
+  // 🌍 Step 1: 모델별 비용 분석
+  async getCostByModel(days: number = 30): Promise<Array<{
+    model: string;
+    totalCost: number;
+    totalTokens: number;
+    apiCalls: number;
+    avgCostPerCall: number;
+    topCountries: Array<{ country: string; cost: number; calls: number }>;
+  }>> {
+    try {
+      const cutoffTime = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+      
+      const modelTotals = await db
+        .select({
+          model: tokenUsage.model,
+          totalCost: sql<number>`COALESCE(SUM(CAST(${tokenUsage.estimatedCost} AS DECIMAL)), 0)`,
+          totalTokens: sql<number>`COALESCE(SUM(${tokenUsage.totalTokens}), 0)`,
+          apiCalls: sql<number>`COUNT(*)`,
+        })
+        .from(tokenUsage)
+        .where(sql`${tokenUsage.timestamp} >= ${cutoffTime}`)
+        .groupBy(tokenUsage.model)
+        .orderBy(sql`SUM(CAST(${tokenUsage.estimatedCost} AS DECIMAL)) DESC`);
+
+      const modelCountries = await db
+        .select({
+          model: tokenUsage.model,
+          country: sql<string>`COALESCE(${tokenUsage.ipCountry}, 'Unknown')`,
+          cost: sql<number>`COALESCE(SUM(CAST(${tokenUsage.estimatedCost} AS DECIMAL)), 0)`,
+          calls: sql<number>`COUNT(*)`,
+        })
+        .from(tokenUsage)
+        .where(sql`${tokenUsage.timestamp} >= ${cutoffTime}`)
+        .groupBy(tokenUsage.model, sql`COALESCE(${tokenUsage.ipCountry}, 'Unknown')`);
+
+      const countriesByModel = new Map<string, Array<{ country: string; cost: number; calls: number }>>();
+      modelCountries.forEach(row => {
+        const model = row.model;
+        if (!countriesByModel.has(model)) {
+          countriesByModel.set(model, []);
+        }
+        countriesByModel.get(model)!.push({
+          country: row.country,
+          cost: Number(row.cost),
+          calls: Number(row.calls),
+        });
+      });
+
+      return modelTotals.map(row => ({
+        model: row.model,
+        totalCost: Number(row.totalCost),
+        totalTokens: Number(row.totalTokens),
+        apiCalls: Number(row.apiCalls),
+        avgCostPerCall: Number(row.apiCalls) > 0 ? Number(row.totalCost) / Number(row.apiCalls) : 0,
+        topCountries: (countriesByModel.get(row.model) || [])
+          .sort((a, b) => b.cost - a.cost)
+          .slice(0, 5),
+      }));
+    } catch (error) {
+      console.error('[Analytics] getCostByModel error:', error);
+      return [];
+    }
+  }
+
+  // 🌍 Step 1: 실시간 대시보드 데이터
+  async getAnalyticsDashboard(days: number = 7): Promise<{
+    summary: {
+      totalCost: number;
+      totalTokens: number;
+      totalCalls: number;
+      avgCostPerDay: number;
+    };
+    byCountry: Array<{ country: string; cost: number; calls: number }>;
+    byModel: Array<{ model: string; cost: number; calls: number }>;
+    dailyTrend: Array<{ date: string; cost: number; calls: number }>;
+  }> {
+    try {
+      const cutoffTime = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+      
+      const [summaryResult] = await db
+        .select({
+          totalCost: sql<number>`COALESCE(SUM(CAST(${tokenUsage.estimatedCost} AS DECIMAL)), 0)`,
+          totalTokens: sql<number>`COALESCE(SUM(${tokenUsage.totalTokens}), 0)`,
+          totalCalls: sql<number>`COUNT(*)`,
+        })
+        .from(tokenUsage)
+        .where(sql`${tokenUsage.timestamp} >= ${cutoffTime}`);
+
+      const byCountry = await db
+        .select({
+          country: sql<string>`COALESCE(${tokenUsage.ipCountry}, 'Unknown')`,
+          cost: sql<number>`COALESCE(SUM(CAST(${tokenUsage.estimatedCost} AS DECIMAL)), 0)`,
+          calls: sql<number>`COUNT(*)`,
+        })
+        .from(tokenUsage)
+        .where(sql`${tokenUsage.timestamp} >= ${cutoffTime}`)
+        .groupBy(sql`COALESCE(${tokenUsage.ipCountry}, 'Unknown')`)
+        .orderBy(sql`SUM(CAST(${tokenUsage.estimatedCost} AS DECIMAL)) DESC`)
+        .limit(10);
+
+      const byModel = await db
+        .select({
+          model: tokenUsage.model,
+          cost: sql<number>`COALESCE(SUM(CAST(${tokenUsage.estimatedCost} AS DECIMAL)), 0)`,
+          calls: sql<number>`COUNT(*)`,
+        })
+        .from(tokenUsage)
+        .where(sql`${tokenUsage.timestamp} >= ${cutoffTime}`)
+        .groupBy(tokenUsage.model)
+        .orderBy(sql`SUM(CAST(${tokenUsage.estimatedCost} AS DECIMAL)) DESC`)
+        .limit(10);
+
+      const dailyTrend = await db
+        .select({
+          date: sql<string>`DATE(${tokenUsage.timestamp})::text`,
+          cost: sql<number>`COALESCE(SUM(CAST(${tokenUsage.estimatedCost} AS DECIMAL)), 0)`,
+          calls: sql<number>`COUNT(*)`,
+        })
+        .from(tokenUsage)
+        .where(sql`${tokenUsage.timestamp} >= ${cutoffTime}`)
+        .groupBy(sql`DATE(${tokenUsage.timestamp})`)
+        .orderBy(sql`DATE(${tokenUsage.timestamp})`);
+
+      const totalCost = Number(summaryResult?.totalCost || 0);
+
+      return {
+        summary: {
+          totalCost,
+          totalTokens: Number(summaryResult?.totalTokens || 0),
+          totalCalls: Number(summaryResult?.totalCalls || 0),
+          avgCostPerDay: days > 0 ? totalCost / days : 0,
+        },
+        byCountry: byCountry.map(r => ({ country: r.country, cost: Number(r.cost), calls: Number(r.calls) })),
+        byModel: byModel.map(r => ({ model: r.model, cost: Number(r.cost), calls: Number(r.calls) })),
+        dailyTrend: dailyTrend.map(r => ({ date: r.date, cost: Number(r.cost), calls: Number(r.calls) })),
+      };
+    } catch (error) {
+      console.error('[Analytics] getAnalyticsDashboard error:', error);
+      return {
+        summary: { totalCost: 0, totalTokens: 0, totalCalls: 0, avgCostPerDay: 0 },
+        byCountry: [],
+        byModel: [],
+        dailyTrend: [],
+      };
+    }
+  }
 }
 
 // Use database storage now that PostgreSQL is set up
