@@ -3741,6 +3741,7 @@ export const shareSnapshots = pgTable("share_snapshots", {
   metadata: jsonb("metadata").default(JSON.stringify({})), // 추가 메타데이터 (편집 정보 등)
   viewCount: integer("view_count").default(0), // 조회수
   likeCount: integer("like_count").default(0), // V2.0: 좋아요 수
+  isPublic: boolean("is_public").default(true), // V260: 공유 ON/OFF 상태 (기본값: 공개)
   createdBy: varchar("created_by", { length: 100 }), // 생성자 (guest token 또는 userId)
   authorId: varchar("author_id", { length: 36 }), // V2.0: summonAuthors.uuid 참조 (익명 작가 ID)
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
