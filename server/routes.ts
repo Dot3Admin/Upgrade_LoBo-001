@@ -8188,18 +8188,19 @@ ${dialogueText.slice(0, 3000)}
     }
   });
   
-  // 🎬 V131.0: Director's Note - AI 추천 API (이전 Scene 정보, 캐스팅, 턴 수 기반)
+  // 🎬 V131.0 + Step 2: Director's Note - AI 추천 API (이전 Scene 정보, 캐스팅, 턴 수, 전개 방식 기반)
   app.post('/api/scenario/ai-recommend', async (req: any, res) => {
     try {
-      const { coreSituation, characters, genre, currentContext, previousScenes, targetTokens, currentSceneNumber } = req.body;
+      const { coreSituation, characters, genre, currentContext, previousScenes, targetTokens, currentSceneNumber, developmentMode } = req.body;
       
-      console.log(`[🎬 V265.0] Director's Note AI Recommend:`, {
+      console.log(`[🎬 Step 2] Director's Note AI Recommend:`, {
         coreSituation: coreSituation?.substring(0, 50),
         characters: characters?.length,
         genre,
         previousScenesCount: previousScenes?.length || 0,
         targetTokens,
-        currentSceneNumber
+        currentSceneNumber,
+        developmentMode: developmentMode || 'extend'
       });
       
       const characterList = characters?.length > 0 ? characters.join(', ') : '등장인물 미정';
@@ -8215,18 +8216,67 @@ ${dialogueText.slice(0, 3000)}
       
       const genreHint = genreHints[genre || 'default'] || genreHints.default;
       
+      // 🎬 Step 2: 전개 방식별 추천 지시사항
+      const developmentModeInstructions: Record<string, { name: string; instruction: string; timeHint: string; locationHint: string }> = {
+        extend: {
+          name: '장면 연장',
+          instruction: `**현재 장소와 시간을 그대로 유지하면서 감정과 묘사를 심화시키세요.**
+- 시간대와 장소를 이전 Scene과 동일하게 유지
+- 캐릭터들의 내면 심리와 감정 변화에 집중
+- 대화의 밀도와 긴장감을 높이는 방향으로 설계
+- 새로운 갈등보다 기존 상황의 심화에 집중`,
+          timeHint: '(이전 Scene과 동일한 시간대 유지)',
+          locationHint: '(이전 Scene과 동일한 장소 유지)'
+        },
+        transition: {
+          name: '장면 전환',
+          instruction: `**시간이 흐르거나 장소가 바뀌는 전환 장면을 설계하세요.**
+- "며칠 후", "다음 날 아침", "일주일 뒤" 등 시간 경과 반영
+- 새로운 장소로 이동하거나 다른 공간에서 시작
+- 이전 Scene의 여운이 남아있되, 상황이 변화됨
+- 캐릭터들의 관계나 상황이 시간에 따라 발전/변화`,
+          timeHint: '(시간 경과 반영: 다음 날, 며칠 후 등)',
+          locationHint: '(새로운 장소로 이동)'
+        },
+        event: {
+          name: '사건 발생',
+          instruction: `**새로운 갈등이나 돌발 상황을 유발하는 사건을 설계하세요.**
+- 예상치 못한 인물의 등장 (라이벌, 과거 인연, 새 캐릭터)
+- 갑작스러운 사건 발생 (사고, 소식, 발견 등)
+- 관계를 뒤흔드는 비밀 폭로나 오해
+- 스토리에 긴장감과 반전을 부여하는 상황`,
+          timeHint: '(사건이 발생하는 순간)',
+          locationHint: '(사건이 벌어지는 장소)'
+        },
+        perspective: {
+          name: '시점 변경',
+          instruction: `**다른 캐릭터의 시선으로 같은 상황을 재해석하세요.**
+- 주요 캐릭터가 아닌 다른 인물의 관점으로 전환
+- 같은 사건을 다른 각도에서 보여줌
+- 숨겨진 감정이나 생각을 드러냄
+- 독자에게 새로운 정보나 해석을 제공`,
+          timeHint: '(같은 시간대 또는 약간의 시간 차)',
+          locationHint: '(같은 장소 또는 인접한 공간)'
+        }
+      };
+      
+      const modeConfig = developmentModeInstructions[developmentMode || 'extend'] || developmentModeInstructions.extend;
+      
       // 🎬 V131.0: 이전 Scene 정보 구성
       let previousScenesContext = '';
       if (previousScenes && previousScenes.length > 0) {
         const recentScenes = previousScenes.slice(-3); // 최근 3개 Scene만
         previousScenesContext = recentScenes.map((scene: any) => 
-          `Scene ${scene.sceneNumber}: ${scene.summary || '진행 중'}\n  - 핵심갈등: ${scene.keyConflict || '없음'}\n  - 클리프행어: ${scene.cliffhanger || '없음'}`
+          `Scene ${scene.sceneNumber}: ${scene.summary || '진행 중'}\n  - 핵심갈등: ${scene.keyConflict || '없음'}\n  - 클리프행어: ${scene.cliffhanger || '없음'}\n  - 시간: ${scene.settings?.time || '미정'}\n  - 장소: ${scene.settings?.location || '미정'}`
         ).join('\n\n');
       }
       
       const prompt = `당신은 드라마/시나리오 연출 전문가입니다.
 
-새로운 Scene을 위한 설정을 추천해주세요. 이전 Scene의 흐름을 고려하고, 설정된 턴 수에 맞는 적절한 복잡도의 상황을 설계하세요.
+새로운 Scene을 위한 설정을 추천해주세요.
+
+[🎬 전개 방식: ${modeConfig.name}]
+${modeConfig.instruction}
 
 [참여 인물]
 ${characterList}
@@ -8247,19 +8297,19 @@ Scene ${currentSceneNumber || 1}
 [이번 Scene 턴 수]
 ${targetTokens ? Math.floor(targetTokens / 400) : 10}턴 (토큰: ${targetTokens || 4000})
 
-${coreSituation?.trim() ? `[사용자가 원하는 핵심 상황]\n${coreSituation}` : '[사용자가 핵심 상황을 지정하지 않음 - 이전 Scene 흐름에 맞게 자연스러운 다음 상황 추천]'}
+${coreSituation?.trim() ? `[사용자가 원하는 핵심 상황]\n${coreSituation}` : '[사용자가 핵심 상황을 지정하지 않음 - 전개 방식에 맞는 상황 추천]'}
 
-위 정보를 바탕으로 가장 어울리는 연출 요소를 JSON 형식으로 추천하세요:
+위 정보와 **${modeConfig.name}** 전개 방식을 바탕으로 가장 어울리는 연출 요소를 JSON 형식으로 추천하세요:
 
 {
-  "coreSituation": "이번 Scene에서 연출하고 싶은 핵심 상황 (한두 문장)",
-  "time": "구체적인 시간대 (예: 심야 2시, 화창한 오후, 비 오는 저녁 등)",
-  "location": "분위기를 살리는 장소 (예: 텅 빈 주차장, 고급 레스토랑, 폐공장 등)",
+  "coreSituation": "이번 Scene에서 연출하고 싶은 핵심 상황 (한두 문장, ${modeConfig.name} 방식 반영)",
+  "time": "구체적인 시간대 ${modeConfig.timeHint}",
+  "location": "분위기를 살리는 장소 ${modeConfig.locationHint}",
   "worldview": "이 Scene의 세계관/분위기 설명 (한두 문장)",
-  "plot": "이 장면에서 벌어질 핵심 전개를 한두 문장으로"
+  "plot": "이 장면에서 벌어질 핵심 전개를 한두 문장으로 (${modeConfig.name} 방식)"
 }
 
-⚠️ 이전 Scene과의 연결성을 유지하면서도 새로운 전개가 가능하도록 설계하세요. 창의적이고 몰입감 있게 작성해주세요.`;
+⚠️ **${modeConfig.name}** 전개 방식의 특성을 잘 반영하세요. 창의적이고 몰입감 있게 작성해주세요.`;
 
       const { GoogleGenerativeAI } = await import('@google/generative-ai');
       const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
@@ -8276,7 +8326,7 @@ ${coreSituation?.trim() ? `[사용자가 원하는 핵심 상황]\n${coreSituati
       
       const recommendation = JSON.parse(jsonMatch[0]);
       
-      console.log(`[🎬 V131.0] AI Recommendation generated:`, {
+      console.log(`[🎬 Step 2] AI Recommendation generated (${developmentMode || 'extend'}):`, {
         coreSituation: recommendation.coreSituation?.substring(0, 30),
         time: recommendation.time?.substring(0, 30),
         location: recommendation.location?.substring(0, 30)

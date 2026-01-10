@@ -3107,6 +3107,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const [directorsNoteNewCharacter, setDirectorsNoteNewCharacter] = useState(''); // 새 인물 입력
   const [isDirectorsNoteAILoading, setIsDirectorsNoteAILoading] = useState(false); // AI 추천 로딩 상태
   const [lastScenarioSettingsHash, setLastScenarioSettingsHash] = useState(''); // 설정 변경 감지용 해시
+  // 🎬 Step 2: 전개 방식 선택 (Scene Development Mode)
+  const [sceneDevelopmentMode, setSceneDevelopmentMode] = useState<'extend' | 'transition' | 'event' | 'perspective'>('extend');
   // 🎬 V131.0: Director's Note 초기값 저장 (리셋용)
   const [initialDirectorsNoteFields, setInitialDirectorsNoteFields] = useState({
     coreSituation: '',
@@ -4223,7 +4225,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           // 🎬 V131.0: 추가 컨텍스트
           previousScenes: previousScenesSummary,
           targetTokens: scenarioTargetTokens,
-          currentSceneNumber: currentSceneNumber
+          currentSceneNumber: currentSceneNumber,
+          // 🎬 Step 2: 전개 방식 (Scene Development Mode)
+          developmentMode: sceneDevelopmentMode
         })
       });
       
@@ -4255,7 +4259,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     } finally {
       setIsDirectorsNoteAILoading(false);
     }
-  }, [directorsNoteFields.coreSituation, characterInputChips, selectedGenre, originalTopic, guestToken, toast, sceneHistory, scenarioTargetTokens, currentSceneNumber]);
+  }, [directorsNoteFields.coreSituation, characterInputChips, selectedGenre, originalTopic, guestToken, toast, sceneHistory, scenarioTargetTokens, currentSceneNumber, sceneDevelopmentMode]);
   
   // 🎬 V115.2 + V117.0: Director's Note - 진행 (모드별 분기)
   const handleDirectorsNoteSubmit = useCallback(async () => {
@@ -14444,6 +14448,82 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     >
                       리셋
                     </button>
+                  </div>
+                  
+                  {/* 🎬 Step 2: 전개 방식 선택 (Scene Development Mode) */}
+                  <div className="space-y-2">
+                    <label className="text-xs text-slate-400 font-medium">전개 방식 선택</label>
+                    <div className="grid grid-cols-2 gap-2">
+                      <button
+                        onClick={() => setSceneDevelopmentMode('extend')}
+                        className={`px-3 py-2 rounded-lg text-xs font-medium transition-all border ${
+                          sceneDevelopmentMode === 'extend'
+                            ? 'bg-cyan-600/30 border-cyan-500 text-cyan-300'
+                            : 'bg-slate-800 border-slate-600 text-slate-400 hover:border-slate-500'
+                        }`}
+                        data-testid="button-mode-extend"
+                      >
+                        <div className="flex items-center gap-1.5">
+                          <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                            <path d="M12 5v14M5 12h14"/>
+                          </svg>
+                          <span>장면 연장</span>
+                        </div>
+                        <p className="text-[10px] text-slate-500 mt-1 text-left">현재 장소/시간 유지, 감정 심화</p>
+                      </button>
+                      <button
+                        onClick={() => setSceneDevelopmentMode('transition')}
+                        className={`px-3 py-2 rounded-lg text-xs font-medium transition-all border ${
+                          sceneDevelopmentMode === 'transition'
+                            ? 'bg-purple-600/30 border-purple-500 text-purple-300'
+                            : 'bg-slate-800 border-slate-600 text-slate-400 hover:border-slate-500'
+                        }`}
+                        data-testid="button-mode-transition"
+                      >
+                        <div className="flex items-center gap-1.5">
+                          <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                            <path d="M5 12h14M12 5l7 7-7 7"/>
+                          </svg>
+                          <span>장면 전환</span>
+                        </div>
+                        <p className="text-[10px] text-slate-500 mt-1 text-left">시간 흐름/장소 이동 반영</p>
+                      </button>
+                      <button
+                        onClick={() => setSceneDevelopmentMode('event')}
+                        className={`px-3 py-2 rounded-lg text-xs font-medium transition-all border ${
+                          sceneDevelopmentMode === 'event'
+                            ? 'bg-red-600/30 border-red-500 text-red-300'
+                            : 'bg-slate-800 border-slate-600 text-slate-400 hover:border-slate-500'
+                        }`}
+                        data-testid="button-mode-event"
+                      >
+                        <div className="flex items-center gap-1.5">
+                          <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                            <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
+                          </svg>
+                          <span>사건 발생</span>
+                        </div>
+                        <p className="text-[10px] text-slate-500 mt-1 text-left">새로운 갈등/인물 등장</p>
+                      </button>
+                      <button
+                        onClick={() => setSceneDevelopmentMode('perspective')}
+                        className={`px-3 py-2 rounded-lg text-xs font-medium transition-all border ${
+                          sceneDevelopmentMode === 'perspective'
+                            ? 'bg-amber-600/30 border-amber-500 text-amber-300'
+                            : 'bg-slate-800 border-slate-600 text-slate-400 hover:border-slate-500'
+                        }`}
+                        data-testid="button-mode-perspective"
+                      >
+                        <div className="flex items-center gap-1.5">
+                          <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                            <circle cx="12" cy="12" r="3"/>
+                            <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7z"/>
+                          </svg>
+                          <span>시점 변경</span>
+                        </div>
+                        <p className="text-[10px] text-slate-500 mt-1 text-left">다른 캐릭터 시선으로 재해석</p>
+                      </button>
+                    </div>
                   </div>
                   
                   {/* 핵심 상황 (최상단) */}
