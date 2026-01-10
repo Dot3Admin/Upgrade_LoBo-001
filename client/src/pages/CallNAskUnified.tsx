@@ -10310,7 +10310,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   setNicknameAvailable(null);
                   setIsCheckingAvailability(false);
                   
-                  if (value.length >= 2 && value.length <= 20) {
+                  if (value.length >= 3 && value.length <= 15) {
                     if (value === nickname) {
                       setNicknameAvailable(true);
                     } else {
@@ -10324,7 +10324,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     }
                   }
                 }}
-                placeholder="2~20자 필명 입력"
+                placeholder="3~15자 필명 입력"
                 className="w-full px-4 py-3 bg-slate-800 border border-slate-600 rounded-lg text-white placeholder-slate-500 focus:border-cyan-500 focus:outline-none"
                 data-testid="input-nickname"
               />
@@ -10356,12 +10356,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               </button>
               <button
                 onClick={async () => {
-                  if (nicknameInput.length < 2) {
-                    setNicknameError('필명은 최소 2자 이상이어야 합니다.');
+                  if (nicknameInput.length < 3) {
+                    setNicknameError('필명은 최소 3자 이상이어야 합니다.');
                     return;
                   }
-                  if (nicknameInput.length > 20) {
-                    setNicknameError('필명은 최대 20자까지 가능합니다.');
+                  if (nicknameInput.length > 15) {
+                    setNicknameError('필명은 최대 15자까지 가능합니다.');
                     return;
                   }
                   const result = await setNickname(nicknameInput);
@@ -10375,7 +10375,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     setNicknameError(result.error || '설정에 실패했습니다.');
                   }
                 }}
-                disabled={isSettingNickname || isCheckingAvailability || nicknameInput.length < 2 || (nicknameAvailable === false && nicknameInput !== nickname)}
+                disabled={isSettingNickname || isCheckingAvailability || nicknameInput.length < 3 || (nicknameAvailable === false && nicknameInput !== nickname)}
                 className="px-4 py-2 text-sm bg-cyan-600 hover:bg-cyan-700 text-white rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
                 data-testid="btn-save-nickname"
               >
@@ -10509,7 +10509,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     data-testid="btn-nickname"
                   >
                     <User className="w-4 h-4" />
-                    <span className="hidden sm:inline">{hasNickname ? nickname : '필명 설정'}</span>
+                    <span className="hidden sm:inline">{hasNickname ? `${nickname}님` : '필명 설정'}</span>
                   </button>
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
