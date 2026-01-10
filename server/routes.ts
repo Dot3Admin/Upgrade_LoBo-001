@@ -31,7 +31,7 @@ import { generateRelationshipMatrix, CharacterInfo } from "./relationshipMatrix"
 import { createAssistantForRoom, appendMessageToThread } from "./assistantManager";
 import { createHash } from 'crypto';
 import type { Agent } from '@shared/schema';
-import { agentDocumentChunks, documents, insertAgentCanonSchema, insertAgentHumorSchema, groupChatAgents, groupChats, guestSessions, guestAnalytics, insertGuestSessionSchema, insertGuestAnalyticsSchema, users, groupChatUserAgentSettings, agentStats, characterSpeakingPatterns, tokenUsage, groupChatMessages, agentCanon, agentHumor, summonAnalytics, summonSessions, ghostUsers, bets, newsOdds, priceHistory, insertGhostUserSchema, insertBetSchema, type GhostUser, type Bet, type NewsOdds, avatarAssets, characterProfiles, provokerItems, messageLikes, shareSnapshots, insertShareSnapshotSchema, summonAuthors, insertSummonAuthorSchema } from '@shared/schema';
+import { agentDocumentChunks, documents, insertAgentCanonSchema, insertAgentHumorSchema, groupChatAgents, groupChats, guestSessions, guestAnalytics, insertGuestSessionSchema, insertGuestAnalyticsSchema, users, groupChatUserAgentSettings, agentStats, characterSpeakingPatterns, tokenUsage, groupChatMessages, agentCanon, agentHumor, summonAnalytics, summonSessions, ghostUsers, bets, newsOdds, priceHistory, insertGhostUserSchema, insertBetSchema, type GhostUser, type Bet, type NewsOdds, avatarAssets, characterProfiles, provokerItems, messageLikes, shareSnapshots, insertShareSnapshotSchema, summonAuthors, insertSummonAuthorSchema, summonReactions } from '@shared/schema';
 import { db } from './db';
 import { eq, and, desc, sql, gte, lt, isNotNull, like } from 'drizzle-orm';
 import { transformResponseForCanonLock } from "./canonLockTransformer";
@@ -17497,6 +17497,225 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
     } catch (error: any) {
       console.error('[❌ SHARE] 스냅샷 조회 실패:', error);
       res.status(500).json({ message: '스냅샷 조회 중 오류가 발생했습니다.' });
+    }
+  });
+  
+  // 📊 POST /api/share/:shareId/view - 조회수 기록 (24시간 중복 방지 + 작가 자가조회 제외)
+  app.post('/api/share/:shareId/view', async (req, res) => {
+    try {
+      const { shareId } = req.params;
+      const { visitorUuid } = req.body;
+      
+      if (!visitorUuid) {
+        return res.status(400).json({ message: 'visitorUuid is required' });
+      }
+      
+      // 스냅샷 조회
+      const [snapshot] = await db
+        .select()
+        .from(shareSnapshots)
+        .where(eq(shareSnapshots.shareId, shareId))
+        .limit(1);
+      
+      if (!snapshot) {
+        return res.status(404).json({ message: '공유된 대화를 찾을 수 없습니다.' });
+      }
+      
+      // 작가 자가조회 체크
+      if (snapshot.authorId === visitorUuid) {
+        console.log('[📊 VIEW] 작가 자가조회 제외:', { shareId, visitorUuid });
+        return res.json({ success: true, counted: false, reason: 'self_view' });
+      }
+      
+      // 24시간 전 시간 계산
+      const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+      
+      // 24시간이 지난 이 사용자의 view 기록 삭제 (롤링 윈도우)
+      await db.delete(summonReactions)
+        .where(
+          and(
+            eq(summonReactions.shareId, shareId),
+            eq(summonReactions.visitorUuid, visitorUuid),
+            eq(summonReactions.reactionType, 'view'),
+            lt(summonReactions.createdAt, twentyFourHoursAgo)
+          )
+        );
+      
+      // 24시간 내 중복 조회 체크 (unique index가 중복을 방지함)
+      try {
+        await db.insert(summonReactions).values({
+          shareId,
+          visitorUuid,
+          reactionType: 'view',
+        });
+        
+        // 조회수 증가
+        await db
+          .update(shareSnapshots)
+          .set({ viewCount: sql`${shareSnapshots.viewCount} + 1` })
+          .where(eq(shareSnapshots.shareId, shareId));
+        
+        // 작가 totalViews 증가
+        if (snapshot.authorId) {
+          await db.update(summonAuthors)
+            .set({ 
+              totalViews: sql`${summonAuthors.totalViews} + 1`,
+              lastActiveAt: new Date()
+            })
+            .where(eq(summonAuthors.uuid, snapshot.authorId));
+        }
+        
+        console.log('[📊 VIEW] 조회수 증가:', { shareId, visitorUuid });
+        return res.json({ success: true, counted: true });
+        
+      } catch (err: any) {
+        // 중복 키 에러 (unique index violation) - 24시간 내 이미 조회한 경우
+        if (err.code === '23505') {
+          console.log('[📊 VIEW] 24시간 내 중복 조회:', { shareId, visitorUuid });
+          return res.json({ success: true, counted: false, reason: 'duplicate' });
+        }
+        throw err;
+      }
+      
+    } catch (error: any) {
+      console.error('[❌ VIEW] 조회수 기록 실패:', error);
+      res.status(500).json({ message: '조회수 기록 중 오류가 발생했습니다.' });
+    }
+  });
+  
+  // ❤️ POST /api/share/:shareId/like - 좋아요 토글 (24시간 중복 방지 + 작가 자가좋아요 제외)
+  app.post('/api/share/:shareId/like', async (req, res) => {
+    try {
+      const { shareId } = req.params;
+      const { visitorUuid } = req.body;
+      
+      if (!visitorUuid) {
+        return res.status(400).json({ message: 'visitorUuid is required' });
+      }
+      
+      // 스냅샷 조회
+      const [snapshot] = await db
+        .select()
+        .from(shareSnapshots)
+        .where(eq(shareSnapshots.shareId, shareId))
+        .limit(1);
+      
+      if (!snapshot) {
+        return res.status(404).json({ message: '공유된 대화를 찾을 수 없습니다.' });
+      }
+      
+      // 작가 자가좋아요 체크
+      if (snapshot.authorId === visitorUuid) {
+        console.log('[❤️ LIKE] 작가 자가좋아요 제외:', { shareId, visitorUuid });
+        return res.json({ success: true, counted: false, reason: 'self_like' });
+      }
+      
+      // 기존 좋아요 확인
+      const [existingLike] = await db
+        .select()
+        .from(summonReactions)
+        .where(
+          and(
+            eq(summonReactions.shareId, shareId),
+            eq(summonReactions.visitorUuid, visitorUuid),
+            eq(summonReactions.reactionType, 'like')
+          )
+        )
+        .limit(1);
+      
+      let isLiked: boolean;
+      let newLikeCount: number;
+      
+      if (existingLike) {
+        // 좋아요 취소
+        await db.delete(summonReactions).where(eq(summonReactions.id, existingLike.id));
+        newLikeCount = Math.max(0, (snapshot.likeCount || 0) - 1);
+        await db
+          .update(shareSnapshots)
+          .set({ likeCount: newLikeCount })
+          .where(eq(shareSnapshots.shareId, shareId));
+        
+        // 작가 totalLikes 감소
+        if (snapshot.authorId) {
+          await db.update(summonAuthors)
+            .set({ 
+              totalLikes: sql`GREATEST(0, ${summonAuthors.totalLikes} - 1)`,
+              lastActiveAt: new Date()
+            })
+            .where(eq(summonAuthors.uuid, snapshot.authorId));
+        }
+        
+        isLiked = false;
+        console.log('[💔 UNLIKE] 좋아요 취소:', { shareId, newLikeCount });
+      } else {
+        // 좋아요 추가
+        await db.insert(summonReactions).values({
+          shareId,
+          visitorUuid,
+          reactionType: 'like',
+        });
+        newLikeCount = (snapshot.likeCount || 0) + 1;
+        await db
+          .update(shareSnapshots)
+          .set({ likeCount: newLikeCount })
+          .where(eq(shareSnapshots.shareId, shareId));
+        
+        // 작가 totalLikes 증가
+        if (snapshot.authorId) {
+          await db.update(summonAuthors)
+            .set({ 
+              totalLikes: sql`${summonAuthors.totalLikes} + 1`,
+              lastActiveAt: new Date()
+            })
+            .where(eq(summonAuthors.uuid, snapshot.authorId));
+        }
+        
+        isLiked = true;
+        console.log('[❤️ LIKE] 좋아요 추가:', { shareId, newLikeCount });
+      }
+      
+      res.json({
+        success: true,
+        isLiked,
+        likeCount: newLikeCount,
+      });
+      
+    } catch (error: any) {
+      console.error('[❌ LIKE] 좋아요 처리 실패:', error);
+      res.status(500).json({ message: '좋아요 처리 중 오류가 발생했습니다.' });
+    }
+  });
+  
+  // 📊 GET /api/share/:shareId/reaction-status - 현재 사용자의 반응 상태 조회
+  app.get('/api/share/:shareId/reaction-status', async (req, res) => {
+    try {
+      const { shareId } = req.params;
+      const visitorUuid = req.query.visitorUuid as string;
+      
+      if (!visitorUuid) {
+        return res.status(400).json({ message: 'visitorUuid is required' });
+      }
+      
+      // 좋아요 상태 확인
+      const [existingLike] = await db
+        .select()
+        .from(summonReactions)
+        .where(
+          and(
+            eq(summonReactions.shareId, shareId),
+            eq(summonReactions.visitorUuid, visitorUuid),
+            eq(summonReactions.reactionType, 'like')
+          )
+        )
+        .limit(1);
+      
+      res.json({
+        isLiked: !!existingLike,
+      });
+      
+    } catch (error: any) {
+      console.error('[❌ REACTION] 반응 상태 조회 실패:', error);
+      res.status(500).json({ message: '반응 상태 조회 중 오류가 발생했습니다.' });
     }
   });
   

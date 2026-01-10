@@ -1,10 +1,11 @@
 import { useParams } from "wouter";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { Home, Share2, Check, ExternalLink, User } from "lucide-react";
+import { Home, Share2, Check, ExternalLink, User, Heart, Eye } from "lucide-react";
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { useState, useRef, useMemo, useEffect } from "react";
+import { ensureAuthorUuid } from "@/hooks/useSummonAuthor";
 
 interface SharedMessage {
   id: number;
@@ -193,6 +194,14 @@ export default function SharePage() {
   const [copied, setCopied] = useState(false);
   const [expandedSources, setExpandedSources] = useState<number | null>(null);
   
+  // ❤️ V2.0: 좋아요 상태
+  const [isLiked, setIsLiked] = useState(false);
+  const [likeCount, setLikeCount] = useState(0);
+  const [viewCount, setViewCount] = useState(0);
+  const visitorUuidRef = useRef<string | null>(null);
+  const viewTrackedRef = useRef(false);
+  const queryClient = useQueryClient();
+  
   // V165.1: 화자별 색상 매핑 (ref 사용으로 React 규칙 준수)
   const speakerColorMapRef = useRef<Record<string, string>>({});
   const colorIndexRef = useRef(0);
@@ -267,6 +276,80 @@ export default function SharePage() {
     // SharePage에서는 callnask-scroll-lock 클래스가 없어야 함
     document.documentElement.classList.remove('callnask-scroll-lock');
   }, []);
+  
+  // ❤️ V2.0: sharedData에서 초기 값 동기화
+  useEffect(() => {
+    if (sharedData) {
+      setViewCount(sharedData.viewCount || 0);
+      setLikeCount((sharedData as any).likeCount || 0);
+    }
+  }, [sharedData]);
+  
+  // ❤️ V2.0: 조회수 기록 (중복 방지 + 작가 자가조회 제외)
+  useEffect(() => {
+    if (!shareId || !sharedData || viewTrackedRef.current) return;
+    
+    const trackView = async () => {
+      try {
+        const uuid = ensureAuthorUuid();
+        visitorUuidRef.current = uuid;
+        viewTrackedRef.current = true;
+        
+        const response = await fetch(`/api/share/${shareId}/view`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ visitorUuid: uuid }),
+        });
+        
+        if (response.ok) {
+          const result = await response.json();
+          if (result.counted) {
+            setViewCount(prev => prev + 1);
+          }
+        }
+        
+        // 좋아요 상태 확인
+        const statusResponse = await fetch(`/api/share/${shareId}/reaction-status?visitorUuid=${uuid}`);
+        if (statusResponse.ok) {
+          const status = await statusResponse.json();
+          setIsLiked(status.isLiked);
+        }
+      } catch (err) {
+        console.error('[SharePage] 조회수 기록 실패:', err);
+      }
+    };
+    
+    trackView();
+  }, [shareId, sharedData]);
+  
+  // ❤️ V2.0: 좋아요 토글 mutation
+  const likeMutation = useMutation({
+    mutationFn: async () => {
+      const uuid = visitorUuidRef.current || ensureAuthorUuid();
+      const response = await fetch(`/api/share/${shareId}/like`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ visitorUuid: uuid }),
+      });
+      
+      if (!response.ok) {
+        throw new Error('좋아요 처리 실패');
+      }
+      
+      return response.json();
+    },
+    onSuccess: (data) => {
+      if (data.success && data.reason !== 'self_like') {
+        setIsLiked(data.isLiked);
+        setLikeCount(data.likeCount);
+      }
+    },
+  });
+  
+  const handleLike = () => {
+    if (likeMutation.isPending) return;
+    likeMutation.mutate();
+  };
 
   const handleStartNew = () => {
     window.location.href = '/callnask';
@@ -343,20 +426,46 @@ export default function SharePage() {
               <span className="text-xs font-mono text-slate-500 bg-slate-800 px-2 py-1 rounded">
                 공유된 대화
               </span>
-              {sharedData.viewCount && sharedData.viewCount > 1 && (
-                <span className="text-xs text-slate-500">
-                  {sharedData.viewCount.toLocaleString()} views
-                </span>
-              )}
+              {/* ❤️ V2.0: 조회수/좋아요 표시 */}
+              <div className="flex items-center gap-2">
+                {viewCount > 0 && (
+                  <span className="flex items-center gap-1 text-xs text-slate-500" data-testid="text-view-count">
+                    <Eye className="w-3 h-3" />
+                    {viewCount.toLocaleString()}
+                  </span>
+                )}
+                {likeCount > 0 && (
+                  <span className="flex items-center gap-1 text-xs text-rose-400" data-testid="text-like-count">
+                    <Heart className="w-3 h-3 fill-current" />
+                    {likeCount.toLocaleString()}
+                  </span>
+                )}
+              </div>
               {/* 🎭 V2.0: Author 표시 */}
               {sharedData.authorNickname && (
                 <span className="flex items-center gap-1 text-xs text-cyan-400 bg-cyan-900/30 px-2 py-1 rounded" data-testid="text-author">
                   <User className="w-3 h-3" />
-                  Author: {sharedData.authorNickname}
+                  {sharedData.authorNickname}님
                 </span>
               )}
             </div>
             <div className="flex items-center gap-2">
+              {/* ❤️ V2.0: 좋아요 버튼 */}
+              <Button
+                onClick={handleLike}
+                variant="outline"
+                size="sm"
+                className={`border-slate-700 hover:bg-slate-800 transition-colors ${
+                  isLiked 
+                    ? 'text-rose-400 border-rose-500/50 hover:border-rose-500' 
+                    : 'text-slate-300 hover:text-rose-400'
+                }`}
+                disabled={likeMutation.isPending}
+                data-testid="button-like"
+              >
+                <Heart className={`w-4 h-4 mr-1 ${isLiked ? 'fill-current' : ''}`} />
+                {isLiked ? '좋아요' : '좋아요'}
+              </Button>
               <Button
                 onClick={handleShare}
                 variant="outline"
