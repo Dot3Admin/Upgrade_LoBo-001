@@ -4182,6 +4182,44 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     return `${sortedCharacters}|${plot}|${coreSituation}|${time}|${location}`;
   }, []);
   
+  // 🎬 Step 3: 핵심 상황 중복 체크 함수 (50% 이상 단어 중복 감지)
+  const checkWordOverlap = useCallback((text1: string, text2: string): { overlapPercent: number; isWarning: boolean } => {
+    if (!text1?.trim() || !text2?.trim()) return { overlapPercent: 0, isWarning: false };
+    
+    const extractWords = (text: string) => {
+      return text
+        .toLowerCase()
+        .replace(/[^\w\s가-힣]/g, ' ')
+        .split(/\s+/)
+        .filter(word => word.length > 1);
+    };
+    
+    const words1 = new Set(extractWords(text1));
+    const words2 = extractWords(text2);
+    
+    if (words1.size === 0 || words2.length === 0) return { overlapPercent: 0, isWarning: false };
+    
+    const overlappingWords = words2.filter(word => words1.has(word));
+    const overlapPercent = Math.round((overlappingWords.length / words2.length) * 100);
+    
+    return {
+      overlapPercent,
+      isWarning: overlapPercent >= 50
+    };
+  }, []);
+  
+  // 🎬 Step 3: 이전 씬 요약 메모이제이션 (툴팁용 - 안정적인 렌더링 보장)
+  const previousSceneSummary = useMemo((): string | null => {
+    if (sceneHistory.length === 0) return null;
+    const lastScene = sceneHistory[sceneHistory.length - 1];
+    const parts: string[] = [];
+    if (lastScene.settings?.location) parts.push(`장소: ${lastScene.settings.location}`);
+    if (lastScene.settings?.time) parts.push(`시간: ${lastScene.settings.time}`);
+    if (lastScene.settings?.coreSituation) parts.push(`상황: ${lastScene.settings.coreSituation}`);
+    if (lastScene.cliffhanger) parts.push(`클리프행어: ${lastScene.cliffhanger}`);
+    return parts.length > 0 ? parts.join(' | ') : '이전 Scene 정보 없음';
+  }, [sceneHistory]);
+  
   // 🎬 V115.2: Director's Note - 새 인물 추가
   const handleDirectorsNoteAddCharacter = useCallback(() => {
     const trimmed = directorsNoteNewCharacter.trim();
@@ -4284,6 +4322,27 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       displayedMessagesLength: displayedMessages.length,
       sceneHistoryLength: sceneHistory.length
     });
+    
+    // 🎬 Step 3: 새 Scene 생성 시 이전 Scene과 핵심 상황 중복 체크
+    if (focusedSceneIndex === null && sceneHistory.length > 0 && directorsNoteFields.coreSituation.trim()) {
+      const lastScene = sceneHistory[sceneHistory.length - 1];
+      const previousCoreSituation = lastScene.settings?.coreSituation || '';
+      const { overlapPercent, isWarning } = checkWordOverlap(previousCoreSituation, directorsNoteFields.coreSituation);
+      
+      if (isWarning) {
+        const confirmProceed = window.confirm(
+          `⚠️ 장면이 반복될 수 있습니다\n\n` +
+          `현재 핵심 상황이 이전 Scene과 ${overlapPercent}% 유사합니다.\n` +
+          `전개를 조금 더 구체화해 보세요.\n\n` +
+          `그래도 진행하시겠습니까?`
+        );
+        if (!confirmProceed) {
+          console.log(`[🎬 Step 3] Scene overlap warning - user cancelled (${overlapPercent}% overlap)`);
+          return;
+        }
+        console.log(`[🎬 Step 3] Scene overlap warning - user proceeded anyway (${overlapPercent}% overlap)`);
+      }
+    }
     
     // 🎬 V117.0: Edit 모드 - 기존 Scene 수정 및 재생성
     if (directorsNoteMode === 'edit' && focusedSceneIndex !== null) {
@@ -4503,7 +4562,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     characterInputChips, directorsNoteFields, lastScenarioSettingsHash, getSettingsHash,
     displayedMessages.length, currentSceneNumber, groupChatId, 
     directorsNoteMode, focusedSceneIndex, sceneHistory, toast,
-    scenarioFields, selectedGenre, fanficOptions // 🎬 V162.4: Scene 엔트리 생성에 필요
+    scenarioFields, selectedGenre, fanficOptions, checkWordOverlap // 🎬 V162.4 + Step 3
     // Note: submitQuestion is intentionally omitted - defined later in component
   ]);
   
@@ -14570,6 +14629,25 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       리셋
                     </button>
                   </div>
+                  
+                  {/* 🎬 Step 3: 이전 씬 요약 툴팁 (새 Scene 모드에서만 표시, 메모이제이션된 값 사용) */}
+                  {focusedSceneIndex === null && previousSceneSummary && (
+                    <div className="p-2.5 bg-slate-800/80 border border-cyan-500/30 rounded-lg">
+                      <div className="flex items-start gap-2">
+                        <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4 text-cyan-400 flex-shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                          <circle cx="12" cy="12" r="10"/>
+                          <line x1="12" y1="16" x2="12" y2="12"/>
+                          <line x1="12" y1="8" x2="12.01" y2="8"/>
+                        </svg>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-[10px] text-cyan-400 font-medium mb-0.5">📍 직전 Scene 맥락</p>
+                          <p className="text-[11px] text-slate-400 leading-relaxed truncate" title={previousSceneSummary}>
+                            {previousSceneSummary}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  )}
                   
                   {/* 핵심 상황 (최상단) */}
                   <div className="space-y-1">
