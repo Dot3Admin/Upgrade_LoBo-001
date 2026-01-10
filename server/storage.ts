@@ -4970,7 +4970,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   // 🔐 Step 2: 비밀 관리자 대시보드 - 종합 통계
-  async getSecretAdminDashboard(days: number = 30, countryFilter?: string): Promise<{
+  async getSecretAdminDashboard(params: { startDate?: Date; endDate?: Date; countryFilter?: string } = {}): Promise<{
     todayVisitors: number;
     totalVisitors: number;
     todayCost: number;
@@ -4979,14 +4979,14 @@ export class DatabaseStorage implements IStorage {
     byModel: Array<{ model: string; tokens: number; cost: number; calls: number }>;
   }> {
     try {
-      const cutoffTime = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+      const { startDate = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000), endDate = new Date(), countryFilter } = params;
       const todayStart = new Date();
       todayStart.setHours(0, 0, 0, 0);
 
       // 🎯 V401-B: 비용 관련은 tokenUsage에서 계산
       const costWhereConditions = countryFilter && countryFilter !== 'all'
-        ? sql`${tokenUsage.timestamp} >= ${cutoffTime} AND ${tokenUsage.ipCountry} = ${countryFilter}`
-        : sql`${tokenUsage.timestamp} >= ${cutoffTime}`;
+        ? sql`${tokenUsage.timestamp} >= ${startDate} AND ${tokenUsage.timestamp} <= ${endDate} AND ${tokenUsage.ipCountry} = ${countryFilter}`
+        : sql`${tokenUsage.timestamp} >= ${startDate} AND ${tokenUsage.timestamp} <= ${endDate}`;
 
       const costTodayConditions = countryFilter && countryFilter !== 'all'
         ? sql`${tokenUsage.timestamp} >= ${todayStart} AND ${tokenUsage.ipCountry} = ${countryFilter}`
@@ -4994,8 +4994,8 @@ export class DatabaseStorage implements IStorage {
 
       // 🎯 V401-B: 방문자 수는 analyticsSessions에서 계산 (V401 실시간 데이터)
       const sessionWhereConditions = countryFilter && countryFilter !== 'all'
-        ? sql`${analyticsSessions.sessionStartAt} >= ${cutoffTime} AND ${analyticsSessions.ipCountry} = ${countryFilter}`
-        : sql`${analyticsSessions.sessionStartAt} >= ${cutoffTime}`;
+        ? sql`${analyticsSessions.sessionStartAt} >= ${startDate} AND ${analyticsSessions.sessionStartAt} <= ${endDate} AND ${analyticsSessions.ipCountry} = ${countryFilter}`
+        : sql`${analyticsSessions.sessionStartAt} >= ${startDate} AND ${analyticsSessions.sessionStartAt} <= ${endDate}`;
 
       const sessionTodayConditions = countryFilter && countryFilter !== 'all'
         ? sql`${analyticsSessions.sessionStartAt} >= ${todayStart} AND ${analyticsSessions.ipCountry} = ${countryFilter}`
@@ -5011,8 +5011,8 @@ export class DatabaseStorage implements IStorage {
 
       // 전체 방문자 수 - 레거시 (tokenUsage에서 deviceType이 NULL인 것만)
       const legacyWhere = countryFilter && countryFilter !== 'all'
-        ? sql`${tokenUsage.timestamp} >= ${cutoffTime} AND ${tokenUsage.ipCountry} = ${countryFilter} AND ${tokenUsage.deviceType} IS NULL`
-        : sql`${tokenUsage.timestamp} >= ${cutoffTime} AND ${tokenUsage.deviceType} IS NULL`;
+        ? sql`${tokenUsage.timestamp} >= ${startDate} AND ${tokenUsage.timestamp} <= ${endDate} AND ${tokenUsage.ipCountry} = ${countryFilter} AND ${tokenUsage.deviceType} IS NULL`
+        : sql`${tokenUsage.timestamp} >= ${startDate} AND ${tokenUsage.timestamp} <= ${endDate} AND ${tokenUsage.deviceType} IS NULL`;
       
       const [legacyVisitors] = await db
         .select({
@@ -5044,37 +5044,39 @@ export class DatabaseStorage implements IStorage {
         .from(tokenUsage)
         .where(costWhereConditions);
 
-      // 국가별 방문자 데이터 (analyticsSessions)
+      // 국가별 방문자 데이터 (analyticsSessions) - 국가 코드로만 그룹화
       const countryVisitorData = await db
         .select({
           country: sql<string>`COALESCE(${analyticsSessions.ipCountry}, 'Unknown')`,
-          city: sql<string>`COALESCE(${analyticsSessions.ipCity}, 'Unknown')`,
           visitors: sql<number>`COUNT(DISTINCT ${analyticsSessions.visitorId})`,
         })
         .from(analyticsSessions)
         .where(sessionWhereConditions)
-        .groupBy(sql`COALESCE(${analyticsSessions.ipCountry}, 'Unknown'), COALESCE(${analyticsSessions.ipCity}, 'Unknown')`)
+        .groupBy(sql`COALESCE(${analyticsSessions.ipCountry}, 'Unknown')`)
         .orderBy(sql`COUNT(DISTINCT ${analyticsSessions.visitorId}) DESC`)
         .limit(20);
 
-      // 국가별 비용 데이터 (tokenUsage)
+      // 국가별 비용 데이터 (tokenUsage) - 국가 코드로만 그룹화
       const countryCostData = await db
         .select({
           country: sql<string>`COALESCE(${tokenUsage.ipCountry}, 'Unknown')`,
-          city: sql<string>`COALESCE(${tokenUsage.ipCity}, 'Unknown')`,
           cost: sql<number>`COALESCE(SUM(CAST(${tokenUsage.estimatedCost} AS DECIMAL)), 0)`,
         })
         .from(tokenUsage)
         .where(costWhereConditions)
-        .groupBy(sql`COALESCE(${tokenUsage.ipCountry}, 'Unknown'), COALESCE(${tokenUsage.ipCity}, 'Unknown')`);
+        .groupBy(sql`COALESCE(${tokenUsage.ipCountry}, 'Unknown')`);
 
-      // 방문자와 비용 데이터 병합
-      const costMap = new Map(countryCostData.map(c => [`${c.country}-${c.city}`, Number(c.cost) || 0]));
+      // 방문자와 비용 데이터 병합 (국가 기준)
+      const costMap = new Map(countryCostData.map(c => [String(c.country), Number(c.cost) || 0]));
+      
+      // V401 방문자 합계 (퍼센트 계산용)
+      const v401VisitorTotal = countryVisitorData.reduce((sum, v) => sum + (Number(v.visitors) || 0), 0);
+      
       const countryData = countryVisitorData.map(v => ({
         country: String(v.country),
-        city: String(v.city),
+        city: '', // 국가 코드로만 그룹화, 도시 필드는 빈 값
         visitors: Number(v.visitors) || 0,
-        cost: costMap.get(`${v.country}-${v.city}`) || 0,
+        cost: costMap.get(String(v.country)) || 0,
       }));
 
       // 모델별 비용 데이터 (tokenUsage)
@@ -5103,7 +5105,7 @@ export class DatabaseStorage implements IStorage {
           city: c.city,
           visitors: c.visitors,
           cost: c.cost,
-          percentage: totalVisitorCount > 0 ? Math.round((c.visitors / totalVisitorCount) * 100) : 0,
+          percentage: v401VisitorTotal > 0 ? Math.round((c.visitors / v401VisitorTotal) * 100) : 0,
         })),
         byModel: modelData.map(m => ({
           model: m.model || 'Unknown',
@@ -5126,16 +5128,16 @@ export class DatabaseStorage implements IStorage {
   }
 
   // 🔐 Step 2: 일간 모델별 토큰/비용 추이
-  async getDailyModelTrends(days: number = 30, countryFilter?: string): Promise<Array<{
+  async getDailyModelTrends(params: { startDate?: Date; endDate?: Date; countryFilter?: string } = {}): Promise<Array<{
     date: string;
     models: Array<{ model: string; tokens: number; cost: number }>;
   }>> {
     try {
-      const cutoffTime = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+      const { startDate = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000), endDate = new Date(), countryFilter } = params;
 
       const whereConditions = countryFilter && countryFilter !== 'all'
-        ? sql`${tokenUsage.timestamp} >= ${cutoffTime} AND ${tokenUsage.ipCountry} = ${countryFilter}`
-        : sql`${tokenUsage.timestamp} >= ${cutoffTime}`;
+        ? sql`${tokenUsage.timestamp} >= ${startDate} AND ${tokenUsage.timestamp} <= ${endDate} AND ${tokenUsage.ipCountry} = ${countryFilter}`
+        : sql`${tokenUsage.timestamp} >= ${startDate} AND ${tokenUsage.timestamp} <= ${endDate}`;
 
       const dailyData = await db
         .select({
@@ -5174,17 +5176,17 @@ export class DatabaseStorage implements IStorage {
   }
 
   // 🔐 Step 2: 디바이스/브라우저 통계
-  async getDeviceBrowserStats(days: number = 30, countryFilter?: string): Promise<{
+  async getDeviceBrowserStats(params: { startDate?: Date; endDate?: Date; countryFilter?: string } = {}): Promise<{
     devices: Array<{ type: string; count: number; percentage: number }>;
     browsers: Array<{ name: string; count: number; percentage: number }>;
     os: Array<{ name: string; count: number; percentage: number }>;
   }> {
     try {
-      const cutoffTime = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+      const { startDate = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000), endDate = new Date(), countryFilter } = params;
 
       const whereConditions = countryFilter && countryFilter !== 'all'
-        ? sql`${tokenUsage.timestamp} >= ${cutoffTime} AND ${tokenUsage.ipCountry} = ${countryFilter}`
-        : sql`${tokenUsage.timestamp} >= ${cutoffTime}`;
+        ? sql`${tokenUsage.timestamp} >= ${startDate} AND ${tokenUsage.timestamp} <= ${endDate} AND ${tokenUsage.ipCountry} = ${countryFilter}`
+        : sql`${tokenUsage.timestamp} >= ${startDate} AND ${tokenUsage.timestamp} <= ${endDate}`;
 
       const [totalCount] = await db
         .select({ count: sql<number>`COUNT(*)` })
@@ -5328,7 +5330,7 @@ export class DatabaseStorage implements IStorage {
         startDate = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000),
         endDate = new Date(),
         countryFilter,
-        excludeLegacy = true,
+        excludeLegacy = false,
       } = params;
 
       // 🎯 V401-B: 방문자 수는 analyticsSessions에서 계산
@@ -5397,7 +5399,7 @@ export class DatabaseStorage implements IStorage {
   }
 
   // 🌍 V401: 기기/브라우저 통계 (analyticsSessions 기반)
-  async getDeviceBrowserStatsV401(days: number = 30, countryFilter?: string): Promise<{
+  async getDeviceBrowserStatsV401(params: { startDate?: Date; endDate?: Date; countryFilter?: string } = {}): Promise<{
     devices: Array<{ type: string; count: number; percentage: number }>;
     browsers: Array<{ name: string; count: number; percentage: number }>;
     os: Array<{ name: string; count: number; percentage: number }>;
@@ -5405,17 +5407,17 @@ export class DatabaseStorage implements IStorage {
     v401Count: number;
   }> {
     try {
-      const cutoffTime = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+      const { startDate = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000), endDate = new Date(), countryFilter } = params;
 
       // 🎯 V401-B: analyticsSessions에서 디바이스 통계 가져오기
-      let sessionWhere = sql`${analyticsSessions.sessionStartAt} >= ${cutoffTime}`;
+      let sessionWhere = sql`${analyticsSessions.sessionStartAt} >= ${startDate} AND ${analyticsSessions.sessionStartAt} <= ${endDate}`;
       
       if (countryFilter && countryFilter !== 'all') {
         sessionWhere = sql`${sessionWhere} AND ${analyticsSessions.ipCountry} = ${countryFilter}`;
       }
 
       // Legacy (tokenUsage에서 deviceType이 NULL인 것만) vs V401 (analyticsSessions) 카운트
-      let legacyTokenWhere = sql`${tokenUsage.timestamp} >= ${cutoffTime} AND ${tokenUsage.deviceType} IS NULL`;
+      let legacyTokenWhere = sql`${tokenUsage.timestamp} >= ${startDate} AND ${tokenUsage.timestamp} <= ${endDate} AND ${tokenUsage.deviceType} IS NULL`;
       if (countryFilter && countryFilter !== 'all') {
         legacyTokenWhere = sql`${legacyTokenWhere} AND ${tokenUsage.ipCountry} = ${countryFilter}`;
       }

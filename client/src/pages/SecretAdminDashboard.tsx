@@ -4,9 +4,13 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { Calendar } from '@/components/ui/calendar';
+import { format, subDays, startOfDay, endOfDay } from 'date-fns';
+import { ko } from 'date-fns/locale';
 import { 
   RefreshCw, Users, DollarSign, Globe, Monitor, 
-  Lock, Eye, EyeOff, TrendingUp, Smartphone, Laptop
+  Lock, Eye, EyeOff, TrendingUp, Smartphone, Laptop, CalendarIcon
 } from 'lucide-react';
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
@@ -68,8 +72,11 @@ export default function SecretAdminDashboard() {
   const [countries, setCountries] = useState<Country[]>([]);
   const [dailyBreakdown, setDailyBreakdown] = useState<DailyBreakdown[]>([]);
   const [selectedCountry, setSelectedCountry] = useState('all');
-  const [days, setDays] = useState(30);
-  const [excludeLegacy, setExcludeLegacy] = useState(true);
+  const [dateRange, setDateRange] = useState<{ from: Date; to: Date }>({
+    from: subDays(new Date(), 30),
+    to: new Date(),
+  });
+  const [excludeLegacy, setExcludeLegacy] = useState(false);
 
   const fetchData = useCallback(async () => {
     if (!token) return;
@@ -78,13 +85,17 @@ export default function SecretAdminDashboard() {
     try {
       const headers = { Authorization: `Bearer ${token}` };
       const countryParam = selectedCountry !== 'all' ? `&country=${selectedCountry}` : '';
+      // UTC 경계로 정규화하여 시간대 문제 방지
+      const startDate = startOfDay(dateRange.from).toISOString();
+      const endDate = endOfDay(dateRange.to).toISOString();
+      const dateParams = `startDate=${startDate}&endDate=${endDate}`;
 
       const [dashboardRes, trendsRes, deviceRes, countriesRes, dailyRes] = await Promise.all([
-        fetch(`/api/secret-admin/${secretPath}/dashboard?days=${days}${countryParam}`, { headers }),
-        fetch(`/api/secret-admin/${secretPath}/daily-trends?days=${days}${countryParam}`, { headers }),
-        fetch(`/api/secret-admin/${secretPath}/device-stats?days=${days}${countryParam}&v401=true`, { headers }),
+        fetch(`/api/secret-admin/${secretPath}/dashboard?${dateParams}${countryParam}`, { headers }),
+        fetch(`/api/secret-admin/${secretPath}/daily-trends?${dateParams}${countryParam}`, { headers }),
+        fetch(`/api/secret-admin/${secretPath}/device-stats?${dateParams}${countryParam}&v401=true`, { headers }),
         fetch(`/api/secret-admin/${secretPath}/countries`, { headers }),
-        fetch(`/api/secret-admin/${secretPath}/daily-breakdown?days=${days}${countryParam}&excludeLegacy=${excludeLegacy}`, { headers }),
+        fetch(`/api/secret-admin/${secretPath}/daily-breakdown?${dateParams}${countryParam}&excludeLegacy=${excludeLegacy}`, { headers }),
       ]);
 
       if (!dashboardRes.ok || !trendsRes.ok || !deviceRes.ok) {
@@ -114,7 +125,7 @@ export default function SecretAdminDashboard() {
     } finally {
       setIsLoading(false);
     }
-  }, [token, secretPath, selectedCountry, days, excludeLegacy]);
+  }, [token, secretPath, selectedCountry, dateRange, excludeLegacy]);
 
   useEffect(() => {
     if (isAuthenticated && token) {
@@ -252,17 +263,72 @@ export default function SecretAdminDashboard() {
                 ))}
               </SelectContent>
             </Select>
-            <Select value={String(days)} onValueChange={(v) => setDays(Number(v))}>
-              <SelectTrigger className="w-32 bg-slate-800 border-slate-700 text-white" data-testid="select-days">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent className="bg-slate-800 border-slate-700">
-                <SelectItem value="7" className="text-white">7일</SelectItem>
-                <SelectItem value="14" className="text-white">14일</SelectItem>
-                <SelectItem value="30" className="text-white">30일</SelectItem>
-                <SelectItem value="90" className="text-white">90일</SelectItem>
-              </SelectContent>
-            </Select>
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button
+                  variant="outline"
+                  className="w-[280px] justify-start text-left font-normal bg-slate-800 border-slate-700 text-white hover:bg-slate-700"
+                  data-testid="button-date-range"
+                >
+                  <CalendarIcon className="mr-2 h-4 w-4" />
+                  {format(dateRange.from, 'yyyy.MM.dd', { locale: ko })} - {format(dateRange.to, 'yyyy.MM.dd', { locale: ko })}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent className="w-auto p-0 bg-slate-800 border-slate-700" align="end">
+                <div className="p-3 border-b border-slate-700 flex flex-wrap gap-2">
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-slate-300 hover:bg-slate-700"
+                    onClick={() => setDateRange({ from: subDays(new Date(), 7), to: new Date() })}
+                    data-testid="button-quick-7days"
+                  >
+                    7일
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-slate-300 hover:bg-slate-700"
+                    onClick={() => setDateRange({ from: subDays(new Date(), 14), to: new Date() })}
+                    data-testid="button-quick-14days"
+                  >
+                    14일
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-slate-300 hover:bg-slate-700"
+                    onClick={() => setDateRange({ from: subDays(new Date(), 30), to: new Date() })}
+                    data-testid="button-quick-30days"
+                  >
+                    30일
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="text-slate-300 hover:bg-slate-700"
+                    onClick={() => setDateRange({ from: subDays(new Date(), 90), to: new Date() })}
+                    data-testid="button-quick-90days"
+                  >
+                    90일
+                  </Button>
+                </div>
+                <Calendar
+                  mode="range"
+                  selected={{ from: dateRange.from, to: dateRange.to }}
+                  onSelect={(range) => {
+                    if (range?.from && range?.to) {
+                      setDateRange({ from: range.from, to: range.to });
+                    } else if (range?.from) {
+                      setDateRange({ from: range.from, to: range.from });
+                    }
+                  }}
+                  numberOfMonths={2}
+                  className="rounded-md bg-slate-800 text-white"
+                  locale={ko}
+                />
+              </PopoverContent>
+            </Popover>
             <Button
               onClick={fetchData}
               variant="outline"

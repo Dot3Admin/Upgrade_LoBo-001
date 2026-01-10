@@ -16976,10 +16976,22 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
   // 비밀 대시보드 데이터 API - 종합 통계
   app.get("/api/secret-admin/:secretPath/dashboard", validateAdminPath, validateAdminToken, async (req, res) => {
     try {
-      const days = req.query.days ? parseInt(req.query.days as string) : 30;
+      // V401-C: startDate/endDate 파라미터 지원 (days 폴백)
+      let startDate: Date;
+      let endDate: Date;
+
+      if (req.query.startDate && req.query.endDate) {
+        startDate = new Date(req.query.startDate as string);
+        endDate = new Date(req.query.endDate as string);
+      } else {
+        const days = req.query.days ? parseInt(req.query.days as string) : 30;
+        endDate = new Date();
+        startDate = new Date();
+        startDate.setDate(startDate.getDate() - days);
+      }
       const countryFilter = req.query.country as string | undefined;
       
-      const dashboard = await storage.getSecretAdminDashboard(days, countryFilter);
+      const dashboard = await storage.getSecretAdminDashboard({ startDate, endDate, countryFilter });
       res.json(dashboard);
     } catch (error) {
       console.error('[🔥 비밀 대시보드 조회 실패]:', error);
@@ -16990,10 +17002,22 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
   // 일간 모델별 토큰/비용 추이
   app.get("/api/secret-admin/:secretPath/daily-trends", validateAdminPath, validateAdminToken, async (req, res) => {
     try {
-      const days = req.query.days ? parseInt(req.query.days as string) : 30;
+      // V401-C: startDate/endDate 파라미터 지원 (days 폴백)
+      let startDate: Date;
+      let endDate: Date;
+
+      if (req.query.startDate && req.query.endDate) {
+        startDate = new Date(req.query.startDate as string);
+        endDate = new Date(req.query.endDate as string);
+      } else {
+        const days = req.query.days ? parseInt(req.query.days as string) : 30;
+        endDate = new Date();
+        startDate = new Date();
+        startDate.setDate(startDate.getDate() - days);
+      }
       const countryFilter = req.query.country as string | undefined;
       
-      const trends = await storage.getDailyModelTrends(days, countryFilter);
+      const trends = await storage.getDailyModelTrends({ startDate, endDate, countryFilter });
       res.json(trends);
     } catch (error) {
       console.error('[🔥 일간 추이 조회 실패]:', error);
@@ -17004,15 +17028,27 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
   // 디바이스/브라우저 통계 (V401: Legacy 데이터 분리)
   app.get("/api/secret-admin/:secretPath/device-stats", validateAdminPath, validateAdminToken, async (req, res) => {
     try {
-      const days = req.query.days ? parseInt(req.query.days as string) : 30;
+      // V401-C: startDate/endDate 파라미터 지원 (days 폴백)
+      let startDate: Date;
+      let endDate: Date;
+
+      if (req.query.startDate && req.query.endDate) {
+        startDate = new Date(req.query.startDate as string);
+        endDate = new Date(req.query.endDate as string);
+      } else {
+        const days = req.query.days ? parseInt(req.query.days as string) : 30;
+        endDate = new Date();
+        startDate = new Date();
+        startDate.setDate(startDate.getDate() - days);
+      }
       const countryFilter = req.query.country as string | undefined;
       const useV401 = req.query.v401 === 'true';
       
       if (useV401) {
-        const stats = await storage.getDeviceBrowserStatsV401(days, countryFilter);
+        const stats = await storage.getDeviceBrowserStatsV401({ startDate, endDate, countryFilter });
         res.json(stats);
       } else {
-        const stats = await storage.getDeviceBrowserStats(days, countryFilter);
+        const stats = await storage.getDeviceBrowserStats({ startDate, endDate, countryFilter });
         res.json(stats);
       }
     } catch (error) {
@@ -17024,13 +17060,21 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
   // 🌍 V401: 일별 상세 통계 (Daily Breakdown)
   app.get("/api/secret-admin/:secretPath/daily-breakdown", validateAdminPath, validateAdminToken, async (req, res) => {
     try {
-      const days = req.query.days ? parseInt(req.query.days as string) : 30;
+      // V401-C: startDate/endDate 파라미터 지원 (days 폴백)
+      let startDate: Date;
+      let endDate: Date;
+
+      if (req.query.startDate && req.query.endDate) {
+        startDate = new Date(req.query.startDate as string);
+        endDate = new Date(req.query.endDate as string);
+      } else {
+        const days = req.query.days ? parseInt(req.query.days as string) : 30;
+        endDate = new Date();
+        startDate = new Date();
+        startDate.setDate(startDate.getDate() - days);
+      }
       const countryFilter = req.query.country as string | undefined;
       const excludeLegacy = req.query.excludeLegacy !== 'false';
-
-      const endDate = new Date();
-      const startDate = new Date();
-      startDate.setDate(startDate.getDate() - days);
 
       const dailyData = await storage.getDailyBreakdown({
         startDate,
