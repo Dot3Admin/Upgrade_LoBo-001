@@ -14911,19 +14911,28 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 <p className="text-xs mt-2 text-center">스토리 생성 후 저장 버튼을 눌러 저장하세요</p>
               </div>
             ) : (
-              savedFanficsList.map((fanfic) => (
+              savedFanficsList.map((fanfic) => {
+                const isCurrentlyEditing = editingFanficId === fanfic.id;
+                return (
                 <div
                   key={fanfic.id}
-                  className="relative bg-slate-800/60 border border-slate-700 rounded-xl p-4 hover:bg-slate-800 hover:border-pink-700/50 transition-colors cursor-pointer group"
+                  className={`relative border rounded-xl p-4 transition-colors cursor-pointer group ${
+                    isCurrentlyEditing 
+                      ? 'bg-emerald-900/30 border-emerald-600/50 hover:bg-emerald-900/40' 
+                      : 'bg-slate-800/60 border-slate-700 hover:bg-slate-800 hover:border-pink-700/50'
+                  }`}
                   onClick={() => handleLoadFanfic(fanfic)}
                   data-testid={`fanfic-card-${fanfic.id}`}
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex-1 min-w-0">
-                      {/* 제목 + 최종 저장 날짜 */}
+                      {/* 제목 + (편집중) + 최종 저장 날짜 */}
                       <div className="flex items-center justify-between gap-2">
                         <h4 className="font-medium text-white truncate flex-1">
                           {fanfic.title}
+                          {isCurrentlyEditing && (
+                            <span className="text-emerald-400 text-xs ml-2">(편집중)</span>
+                          )}
                         </h4>
                         <span className="text-[10px] text-slate-500 flex-shrink-0">
                           {new Date(fanfic.updatedAt).toLocaleDateString('ko-KR', { year: '2-digit', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
@@ -15033,14 +15042,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       <span className="text-[10px] text-slate-400">🔒 비공개</span>
                     </div>
                   )}
-                  
-                  {editingFanficId === fanfic.id && (
-                    <div className="absolute top-2 right-16 px-2 py-0.5 bg-green-900/50 border border-green-700/50 rounded-full">
-                      <span className="text-[10px] text-green-400">편집 중</span>
-                    </div>
-                  )}
                 </div>
-              ))
+              );
+              })
             )}
           </div>
           
