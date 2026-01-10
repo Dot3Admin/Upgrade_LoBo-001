@@ -5440,7 +5440,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   // 🔒 V260: 공유 상태 토글 핸들러
   const handleTogglePublic = useCallback(async (fanficId: string, shareId: string, isPublic: boolean) => {
     try {
-      const authorUuid = localStorage.getItem('summon_author_uuid');
+      // V2 키 우선, 레거시 키 폴백
+      const authorUuid = localStorage.getItem('summon_author_uuid_v2') || localStorage.getItem('summon_author_uuid');
       if (!authorUuid) {
         toast({
           title: "오류",

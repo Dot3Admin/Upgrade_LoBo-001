@@ -220,8 +220,8 @@ export default function SharePage() {
   const { data: sharedData, isLoading, error } = useQuery<SnapshotData>({
     queryKey: ['/api/share', shareId],
     queryFn: async () => {
-      // V260: visitorUuid를 쿼리 파라미터로 전달 (작성자 확인용)
-      const storedUuid = localStorage.getItem('summon_author_uuid');
+      // V260: visitorUuid를 쿼리 파라미터로 전달 (작성자 확인용) - V2 키 우선
+      const storedUuid = localStorage.getItem('summon_author_uuid_v2') || localStorage.getItem('summon_author_uuid');
       const url = storedUuid 
         ? `/api/share/${shareId}?visitorUuid=${storedUuid}`
         : `/api/share/${shareId}`;
