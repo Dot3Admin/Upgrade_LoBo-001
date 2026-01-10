@@ -2,7 +2,8 @@ import { useState, useEffect, useCallback } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiRequest } from '@/lib/queryClient';
 
-const SUMMON_UUID_KEY = 'summon_user_id';
+const SUMMON_UUID_KEY = 'summon_author_uuid_v2';
+const LEGACY_KEYS = ['summon_user_id', 'summon_author_uuid'];
 
 const isBrowser = typeof window !== 'undefined';
 
@@ -16,6 +17,44 @@ function generateUUID(): string {
 
 function isValidUUID(uuid: string): boolean {
   return /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(uuid);
+}
+
+function extractUUID(value: string | null): string | null {
+  if (!value) return null;
+  
+  if (isValidUUID(value)) {
+    return value;
+  }
+  
+  try {
+    const parsed = JSON.parse(value);
+    if (typeof parsed === 'string' && isValidUUID(parsed)) {
+      return parsed;
+    }
+    if (parsed && typeof parsed.uuid === 'string' && isValidUUID(parsed.uuid)) {
+      return parsed.uuid;
+    }
+  } catch {}
+  
+  const match = value.match(/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}/i);
+  if (match) {
+    return match[0];
+  }
+  
+  return null;
+}
+
+function migrateFromLegacyKeys(): string | null {
+  if (!isBrowser) return null;
+  
+  for (const legacyKey of LEGACY_KEYS) {
+    const legacyValue = localStorage.getItem(legacyKey);
+    const uuid = extractUUID(legacyValue);
+    if (uuid) {
+      return uuid;
+    }
+  }
+  return null;
 }
 
 export interface SummonAuthor {
@@ -40,17 +79,20 @@ export function useSummonAuthor() {
   useEffect(() => {
     if (!isBrowser) return;
     
-    let uuid = localStorage.getItem(SUMMON_UUID_KEY);
-    if (!uuid || !isValidUUID(uuid)) {
+    let uuid = extractUUID(localStorage.getItem(SUMMON_UUID_KEY));
+    
+    if (!uuid) {
+      uuid = migrateFromLegacyKeys();
       if (uuid) {
-        console.log('[SUMMON v2.0] Invalid UUID detected, regenerating:', uuid);
+        localStorage.setItem(SUMMON_UUID_KEY, uuid);
       }
+    }
+    
+    if (!uuid) {
       uuid = generateUUID();
       localStorage.setItem(SUMMON_UUID_KEY, uuid);
-      console.log('[SUMMON v2.0] New author UUID generated:', uuid);
-    } else {
-      console.log('[SUMMON v2.0] Existing author UUID loaded:', uuid);
     }
+    
     setAuthorUuid(uuid);
   }, []);
 
@@ -150,17 +192,27 @@ export function useSummonAuthor() {
 
 export function getStoredAuthorUuid(): string | null {
   if (!isBrowser) return null;
-  return localStorage.getItem(SUMMON_UUID_KEY);
+  return extractUUID(localStorage.getItem(SUMMON_UUID_KEY)) || migrateFromLegacyKeys();
 }
 
 export function ensureAuthorUuid(): string {
   if (!isBrowser) {
     return generateUUID();
   }
-  let uuid = localStorage.getItem(SUMMON_UUID_KEY);
-  if (!uuid || !isValidUUID(uuid)) {
+  
+  let uuid = extractUUID(localStorage.getItem(SUMMON_UUID_KEY));
+  
+  if (!uuid) {
+    uuid = migrateFromLegacyKeys();
+    if (uuid) {
+      localStorage.setItem(SUMMON_UUID_KEY, uuid);
+    }
+  }
+  
+  if (!uuid) {
     uuid = generateUUID();
     localStorage.setItem(SUMMON_UUID_KEY, uuid);
   }
+  
   return uuid;
 }
