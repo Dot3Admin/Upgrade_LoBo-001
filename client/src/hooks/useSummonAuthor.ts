@@ -54,9 +54,22 @@ export function useSummonAuthor() {
     setAuthorUuid(uuid);
   }, []);
 
-  const { data: author, isLoading, error, refetch } = useQuery<SummonAuthor | null>({
-    queryKey: ['/api/summon/author', authorUuid],
-    enabled: !!authorUuid,
+  const authorQueryUrl = authorUuid ? `/api/summon/author/${authorUuid}` : null;
+  
+  const { data: author, isLoading, error, refetch, isFetched } = useQuery<SummonAuthor | null>({
+    queryKey: ['summon-author', authorUuid],
+    queryFn: async () => {
+      if (!authorQueryUrl) return null;
+      const res = await fetch(authorQueryUrl, { credentials: 'include' });
+      if (res.status === 404) {
+        return null;
+      }
+      if (!res.ok) {
+        throw new Error(`Failed to fetch author: ${res.status}`);
+      }
+      return res.json();
+    },
+    enabled: !!authorQueryUrl,
     retry: false,
     staleTime: 1000 * 60 * 5,
   });
@@ -67,7 +80,7 @@ export function useSummonAuthor() {
       return apiRequest('POST', '/api/summon/author/register', { uuid: authorUuid });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/summon/author', authorUuid] });
+      queryClient.invalidateQueries({ queryKey: ['summon-author', authorUuid] });
     },
   });
 
@@ -77,7 +90,7 @@ export function useSummonAuthor() {
       return apiRequest('POST', '/api/summon/author/nickname', { uuid: authorUuid, nickname });
     },
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ['/api/summon/author', authorUuid] });
+      queryClient.invalidateQueries({ queryKey: ['summon-author', authorUuid] });
     },
   });
 
@@ -89,10 +102,11 @@ export function useSummonAuthor() {
   });
 
   useEffect(() => {
-    if (authorUuid && !author && !isLoading && error) {
+    if (authorUuid && author === null && isFetched && !isLoading && !registerMutation.isPending) {
+      console.log('[SUMMON v2.0] Auto-registering new author');
       registerMutation.mutate();
     }
-  }, [authorUuid, author, isLoading, error]);
+  }, [authorUuid, author, isFetched, isLoading, registerMutation.isPending]);
 
   const setNickname = useCallback(async (nickname: string): Promise<{ success: boolean; error?: string }> => {
     if (!nickname || nickname.length < 2) {
