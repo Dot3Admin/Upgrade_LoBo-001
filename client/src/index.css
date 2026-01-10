@@ -2,33 +2,29 @@
 @tailwind components;
 @tailwind utilities;
 
+/* V165.7: 기본 스타일 - 스크롤 허용 (SharePage 등 일반 페이지용) */
 html, body {
   height: 100%;
-  overflow: hidden;
   overscroll-behavior-y: none;
   -webkit-overflow-scrolling: touch;
-  position: fixed;
-  width: 100%;
 }
 
 #root {
+  min-height: 100%;
+}
+
+/* V165.7: CallNAsk 전용 스크롤 잠금 - 채팅 인터페이스에만 적용 */
+html.callnask-scroll-lock,
+html.callnask-scroll-lock body {
+  overflow: hidden;
+  position: fixed;
+  width: 100%;
+  height: 100%;
+}
+
+html.callnask-scroll-lock #root {
   height: 100%;
   overflow: hidden;
-}
-
-/* V165.6: SharePage 스크롤 활성화 - 전역 스크롤 잠금 해제 */
-html.share-page-scrollable,
-html.share-page-scrollable body {
-  position: static !important;
-  overflow: auto !important;
-  height: auto !important;
-  min-height: 100% !important;
-}
-
-html.share-page-scrollable #root {
-  overflow: visible !important;
-  height: auto !important;
-  min-height: 100vh !important;
 }
 
 @layer utilities {
