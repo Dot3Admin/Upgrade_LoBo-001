@@ -14926,17 +14926,29 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex-1 min-w-0">
-                      {/* 제목 + (편집중) + 최종 저장 날짜 */}
-                      <div className="flex items-center justify-between gap-2">
-                        <h4 className="font-medium text-white truncate flex-1">
+                      {/* 제목 + 조회수/좋아요 + (편집중) */}
+                      <div className="flex items-center gap-2">
+                        <h4 className="font-medium text-white truncate">
                           {fanfic.title}
-                          {isCurrentlyEditing && (
-                            <span className="text-emerald-400 text-xs ml-2">(편집중)</span>
-                          )}
                         </h4>
-                        <span className="text-[10px] text-slate-500 flex-shrink-0">
-                          {new Date(fanfic.updatedAt).toLocaleDateString('ko-KR', { year: '2-digit', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}
-                        </span>
+                        {/* 조회수/좋아요는 제목 오른쪽, (편집중) 왼쪽에 배치 */}
+                        {fanfic.shareId && (
+                          <div className="flex items-center gap-1.5 flex-shrink-0">
+                            {(fanfic.viewCount ?? 0) > 0 && (
+                              <span className="text-[10px] text-cyan-400 flex items-center gap-0.5">
+                                👁 {fanfic.viewCount}
+                              </span>
+                            )}
+                            {(fanfic.likeCount ?? 0) > 0 && (
+                              <span className="text-[10px] text-rose-400 flex items-center gap-0.5">
+                                ❤️ {fanfic.likeCount}
+                              </span>
+                            )}
+                          </div>
+                        )}
+                        {isCurrentlyEditing && (
+                          <span className="text-emerald-400 text-xs flex-shrink-0">(편집중)</span>
+                        )}
                       </div>
                       
                       {/* 장르 + 등장인물 */}
@@ -14958,7 +14970,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                         </p>
                       )}
                       
-                      {/* 턴 수 & 씬 수 & 좋아요/조회수 */}
+                      {/* 턴 수 & 씬 수 */}
                       <div className="flex items-center gap-3 mt-2 text-[11px] text-slate-500">
                         <span className="flex items-center gap-1">
                           🎬 {fanfic.totalTurns || fanfic.turns?.length || 0}턴
@@ -14971,45 +14983,18 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                             📍 {fanfic.scenarioFields.location}
                           </span>
                         )}
-                        {/* ❤️ V2.0: 공유된 팬픽의 좋아요/조회수 표시 */}
-                        {fanfic.shareId && (
-                          <>
-                            {(fanfic.viewCount ?? 0) > 0 && (
-                              <span className="flex items-center gap-1 text-cyan-400">
-                                👁 {fanfic.viewCount}
-                              </span>
-                            )}
-                            {(fanfic.likeCount ?? 0) > 0 && (
-                              <span className="flex items-center gap-1 text-rose-400">
-                                ❤️ {fanfic.likeCount}
-                              </span>
-                            )}
-                          </>
-                        )}
                       </div>
                     </div>
                     
                     {/* V260: 공유 설정 버튼들 */}
                     <div className="flex flex-col items-end gap-2 flex-shrink-0">
-                      {/* 공유된 팬픽인 경우: 토글 + 복사 버튼 */}
+                      {/* 공유된 팬픽인 경우: URL복사 + 토글 (URL복사가 왼쪽, 간격은 아이콘 너비 2배) */}
                       {fanfic.shareId && (
-                        <div className="flex items-center gap-2">
-                          {/* 공유 ON/OFF 토글 */}
-                          <div 
-                            className="flex items-center gap-1.5"
-                            onClick={(e) => e.stopPropagation()}
-                          >
-                            <span className={`text-[10px] ${fanfic.isPublic !== false ? 'text-cyan-400' : 'text-slate-500'}`}>
-                              {fanfic.isPublic !== false ? '공개' : '비공개'}
-                            </span>
-                            <Switch
-                              checked={fanfic.isPublic !== false}
-                              onCheckedChange={(checked) => handleTogglePublic(fanfic.id, fanfic.shareId!, checked)}
-                              className={`h-4 w-7 ${fanfic.isPublic !== false ? 'data-[state=checked]:bg-cyan-500' : 'bg-slate-600'}`}
-                              data-testid={`switch-public-${fanfic.id}`}
-                            />
-                          </div>
-                          {/* URL 복사 버튼 */}
+                        <div 
+                          className="flex items-center gap-7"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          {/* URL 복사 버튼 (왼쪽) */}
                           <button
                             onClick={(e) => {
                               e.stopPropagation();
@@ -15020,6 +15005,18 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                           >
                             <Copy className="w-3.5 h-3.5" />
                           </button>
+                          {/* 공유 ON/OFF 토글 (오른쪽) */}
+                          <div className="flex items-center gap-1.5">
+                            <span className={`text-[10px] ${fanfic.isPublic !== false ? 'text-cyan-400' : 'text-slate-500'}`}>
+                              {fanfic.isPublic !== false ? '공개' : '비공개'}
+                            </span>
+                            <Switch
+                              checked={fanfic.isPublic !== false}
+                              onCheckedChange={(checked) => handleTogglePublic(fanfic.id, fanfic.shareId!, checked)}
+                              className={`h-4 w-7 ${fanfic.isPublic !== false ? 'data-[state=checked]:bg-cyan-500' : 'bg-slate-600'}`}
+                              data-testid={`switch-public-${fanfic.id}`}
+                            />
+                          </div>
                         </div>
                       )}
                       {/* 삭제 버튼 */}
