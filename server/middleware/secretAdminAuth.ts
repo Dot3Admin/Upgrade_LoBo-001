@@ -1,10 +1,15 @@
 import type { Request, Response, NextFunction } from "express";
-import { createHash, randomBytes, timingSafeEqual } from "crypto";
-import bcrypt from "bcrypt";
+import { timingSafeEqual } from "crypto";
+import jwt from "jsonwebtoken";
 
 const ADMIN_PATH = process.env.ADMIN_PATH;
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD;
-const SESSION_SECRET = process.env.SESSION_SECRET || randomBytes(32).toString('hex');
+const JWT_SECRET = process.env.SESSION_SECRET;
+const TOKEN_EXPIRY = '24h';
+
+if (!JWT_SECRET) {
+  console.error('[🔐 SECRET ADMIN] CRITICAL: SESSION_SECRET is not set. Secret admin dashboard will be unavailable.');
+}
 
 function secureCompare(a: string, b: string): boolean {
   if (!a || !b) return false;
@@ -12,8 +17,9 @@ function secureCompare(a: string, b: string): boolean {
     const bufA = Buffer.from(a, 'utf-8');
     const bufB = Buffer.from(b, 'utf-8');
     if (bufA.length !== bufB.length) {
-      const paddedA = Buffer.alloc(Math.max(bufA.length, bufB.length));
-      const paddedB = Buffer.alloc(Math.max(bufA.length, bufB.length));
+      const maxLen = Math.max(bufA.length, bufB.length);
+      const paddedA = Buffer.alloc(maxLen);
+      const paddedB = Buffer.alloc(maxLen);
       bufA.copy(paddedA);
       bufB.copy(paddedB);
       return timingSafeEqual(paddedA, paddedB) && bufA.length === bufB.length;
@@ -24,38 +30,10 @@ function secureCompare(a: string, b: string): boolean {
   }
 }
 
-function generateSecureToken(): string {
-  const timestamp = Date.now().toString();
-  const random = randomBytes(32).toString('hex');
-  const payload = `${timestamp}:${random}`;
-  const signature = createHash('sha256')
-    .update(payload + SESSION_SECRET)
-    .digest('hex');
-  return Buffer.from(`${payload}:${signature}`).toString('base64');
-}
-
-function verifyToken(token: string): boolean {
-  try {
-    const decoded = Buffer.from(token, 'base64').toString('utf-8');
-    const parts = decoded.split(':');
-    if (parts.length !== 3) return false;
-    
-    const [timestamp, random, signature] = parts;
-    const expectedSignature = createHash('sha256')
-      .update(`${timestamp}:${random}` + SESSION_SECRET)
-      .digest('hex');
-    
-    if (!secureCompare(signature, expectedSignature)) {
-      return false;
-    }
-    
-    const tokenAge = Date.now() - parseInt(timestamp, 10);
-    const MAX_AGE = 24 * 60 * 60 * 1000;
-    
-    return tokenAge <= MAX_AGE;
-  } catch {
-    return false;
-  }
+interface AdminTokenPayload {
+  type: 'admin';
+  iat: number;
+  exp: number;
 }
 
 export function validateAdminPath(req: Request, res: Response, next: NextFunction) {
@@ -71,14 +49,23 @@ export function validateAdminPath(req: Request, res: Response, next: NextFunctio
 export async function validateAdminPassword(req: Request, res: Response) {
   const { password } = req.body;
   
-  if (!ADMIN_PASSWORD) {
+  if (!ADMIN_PASSWORD || !JWT_SECRET) {
     return res.status(500).json({ error: "Server configuration error" });
   }
   
   if (secureCompare(password, ADMIN_PASSWORD)) {
+    const token = jwt.sign(
+      { type: 'admin' } as Omit<AdminTokenPayload, 'iat' | 'exp'>,
+      JWT_SECRET,
+      { 
+        algorithm: 'HS256',
+        expiresIn: TOKEN_EXPIRY 
+      }
+    );
+    
     return res.json({ 
       success: true, 
-      token: generateSecureToken()
+      token
     });
   }
   
@@ -88,17 +75,33 @@ export async function validateAdminPassword(req: Request, res: Response) {
 export function validateAdminToken(req: Request, res: Response, next: NextFunction) {
   const authHeader = req.headers.authorization;
   
+  if (!JWT_SECRET) {
+    return res.status(500).json({ error: "Server configuration error" });
+  }
+  
   if (!authHeader || !authHeader.startsWith('Bearer ')) {
     return res.status(401).json({ error: "Unauthorized" });
   }
   
   const token = authHeader.substring(7);
   
-  if (!verifyToken(token)) {
-    return res.status(401).json({ error: "Invalid or expired token" });
+  try {
+    const decoded = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] }) as AdminTokenPayload;
+    
+    if (decoded.type !== 'admin') {
+      return res.status(401).json({ error: "Invalid token type" });
+    }
+    
+    next();
+  } catch (error) {
+    if (error instanceof jwt.TokenExpiredError) {
+      return res.status(401).json({ error: "Token expired" });
+    }
+    if (error instanceof jwt.JsonWebTokenError) {
+      return res.status(401).json({ error: "Invalid token" });
+    }
+    return res.status(401).json({ error: "Authentication failed" });
   }
-  
-  next();
 }
 
 export function getAdminPath(): string | undefined {
