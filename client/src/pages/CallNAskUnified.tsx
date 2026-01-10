@@ -9056,6 +9056,54 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       // 🎬 V116.0: coreSituation 우선순위 - directorsNoteFields (최신) > scenarioFields (기존)
       const activeSituation = directorsNoteFields.coreSituation || scenarioFields.coreSituation || undefined;
       
+      // 🎬 Step 1: 이전 씬 마지막 컨텐츠 추출 (씬 연장 시 반복 방지)
+      // 시나리오 모드이고 메시지가 있을 때만 추출
+      let previousSceneLastContent: string | undefined;
+      let currentSceneLabel: string | undefined;
+      
+      if (selectedGenre && displayedMessages.length > 0) {
+        // 마지막 3개 AI 메시지에서 텍스트 추출 (사용자 메시지 제외)
+        const lastAiMessages = displayedMessages
+          .filter(m => m.senderType !== 'user' && m.content && !m.content.startsWith('---'))
+          .slice(-3);
+        
+        if (lastAiMessages.length > 0) {
+          // 각 메시지에서 마지막 2-3 문장 추출
+          const lastSentences = lastAiMessages
+            .map(m => {
+              const content = m.content || '';
+              // 문장 분리 (한국어/영어 모두 지원)
+              const sentences = content.split(/(?<=[.!?。！？])\s+/).filter(s => s.trim());
+              // 마지막 2-3 문장
+              return sentences.slice(-3).join(' ');
+            })
+            .filter(s => s.length > 0);
+          
+          if (lastSentences.length > 0) {
+            previousSceneLastContent = lastSentences.slice(-2).join('\n');
+            console.log(`[🎬 Step 1] Extracted previousSceneLastContent (${previousSceneLastContent.length} chars)`);
+          }
+        }
+        
+        // Scene 라벨 생성 (연장 시 1-1, 1-2 형식 또는 새 Scene 번호)
+        const lastScene = sceneHistory.length > 0 ? sceneHistory[sceneHistory.length - 1] : null;
+        if (lastScene) {
+          // 동일 Scene 연장인지 새 Scene인지 판단 (null-safe trimming)
+          const isSceneExtension = !(directorsNoteFields.coreSituation ?? '').trim() && !(directorsNoteFields.plot ?? '').trim();
+          if (isSceneExtension) {
+            // Scene 연장: 1-1, 1-2 형식 (sceneNumber에 서브인덱스 추가)
+            const baseSceneNumber = lastScene.sceneNumber;
+            const extensionCount = (lastScene as any).extensionCount || 0;
+            currentSceneLabel = `${baseSceneNumber}-${extensionCount + 1}`;
+            console.log(`[🎬 Step 1] Scene extension: ${currentSceneLabel}`);
+          } else {
+            // 새 Scene: 다음 번호
+            currentSceneLabel = `${currentSceneNumber + 1}`;
+            console.log(`[🎬 Step 1] New scene: ${currentSceneLabel}`);
+          }
+        }
+      }
+      
       const scenarioContext = {
         time: scenarioFields.time || undefined,
         location: scenarioFields.location || undefined,
@@ -9068,7 +9116,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         // 📖 V146.0: 5-Tier Fanfic Options - adultContent 하나만 켜도 무조건 전송
         fanficOptions: (selectedGenre && ['fanfic', 'comedy'].includes(selectedGenre) && (fanficOptions.adultContent || Object.keys(fanficOptions).some(k => (fanficOptions as any)[k]))) 
           ? fanficOptions 
-          : undefined
+          : undefined,
+        // 🎬 Step 1: 이전 씬 마지막 컨텐츠 (반복 방지용)
+        previousSceneLastContent,
+        // 🎬 Step 1: Scene 라벨 (연장 추적용)
+        currentSceneLabel
       };
       
       scenarioMutation.mutate({ 

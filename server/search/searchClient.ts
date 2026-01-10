@@ -8142,7 +8142,7 @@ export async function generateDebateScenario(
     newsPubDate?: string;    // 📰 Step 202: 뉴스 게시 날짜 (LLM 컨텍스트용)
     isInitialDebate?: boolean; // 🎯 Step 225: 초기 대화 모드 (객관적 요약 + 2개 대립 페르소나)
     deepDiveNodeId?: string; // 🎯 Step 16v2: Single node deep analysis mode
-    scenarioContext?: { time?: string; location?: string; worldview?: string; plot?: string; characters?: string[]; genre?: string; coreSituation?: string; fanficOptions?: FanficOptions }; // 🎬 V99.0 + V113.0 + V116.0 + V140.0: Dynamic Context Injection + Character Lockdown + Director's Situation Priority + 5-Tier Fanfic Options
+    scenarioContext?: { time?: string; location?: string; worldview?: string; plot?: string; characters?: string[]; genre?: string; coreSituation?: string; fanficOptions?: FanficOptions; previousSceneLastContent?: string; currentSceneLabel?: string }; // 🎬 V99.0 + V113.0 + V116.0 + V140.0 + Step1: Dynamic Context Injection + Character Lockdown + Director's Situation Priority + 5-Tier Fanfic Options + Scene Continuation Context
   }
 ): Promise<DebateScenario> {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -8922,6 +8922,50 @@ ${displayNames.map((name: string, i: number) => `  ${i + 1}. ${name}`).join('\n'
 ═══════════════════════════════════════════════════════════════════════════════`)
       : '';
       
+      // 🔄 Step 1: Scene Continuation Guard - 장면 확장 시 반복 방지
+      const previousSceneLastContent = options?.scenarioContext?.previousSceneLastContent;
+      const currentSceneLabel = options?.scenarioContext?.currentSceneLabel;
+      const isSceneExtension = !!(previousSceneLastContent && currentSceneLabel);
+      
+      const sceneContinuationGuard = isSceneExtension ? (isKoreanLangFallback
+        ? `\n🔄 **[SCENE CONTINUATION GUARD - 장면 확장 반복 방지]**
+═══════════════════════════════════════════════════════════════════════════════
+📍 **현재 장면**: ${currentSceneLabel}
+
+📖 **이전 장면 끝부분:**
+"${previousSceneLastContent}"
+
+⚠️ **필수 지시사항 (Scene Extension Rules):**
+1. 너는 위 **이전 장면의 끝부분**에서부터 시간적/상황적 단절 없이 자연스럽게 이야기를 이어가야 한다!
+2. ❌ **반복 금지**: 이전 장면에 나왔던 묘사, 대사, 상황을 그대로 반복하지 마라!
+3. ✅ **진전 집중**: 상황의 진전이나 인물의 새로운 반응에 집중하라!
+4. ✅ **연결 자연스럽게**: 첫 문장이 이전 장면과 자연스럽게 연결되어야 한다!
+5. ❌ **처음부터 다시 시작 금지**: 같은 장면을 새로 시작하는 것처럼 쓰지 마라!
+
+🎯 **핵심**: 독자가 "이어지는 이야기"로 느끼게 하라! 단절감이나 반복이 있으면 안 된다!
+═══════════════════════════════════════════════════════════════════════════════`
+        : `\n🔄 **[SCENE CONTINUATION GUARD - Prevent Extension Repetition]**
+═══════════════════════════════════════════════════════════════════════════════
+📍 **Current Scene**: ${currentSceneLabel}
+
+📖 **Previous Scene Ending:**
+"${previousSceneLastContent}"
+
+⚠️ **Required Instructions (Scene Extension Rules):**
+1. You MUST continue naturally from the **previous scene ending** above without temporal/situational breaks!
+2. ❌ **NO REPETITION**: Do NOT repeat descriptions, dialogues, or situations from the previous scene!
+3. ✅ **FOCUS ON PROGRESSION**: Focus on situation advancement or new character reactions!
+4. ✅ **SEAMLESS CONNECTION**: First sentence must connect naturally with the previous scene!
+5. ❌ **NO RESTART**: Do NOT write as if starting the same scene from scratch!
+
+🎯 **Core**: Make readers feel this is a "continuing story"! No disconnection or repetition allowed!
+═══════════════════════════════════════════════════════════════════════════════`)
+      : '';
+      
+      if (isSceneExtension) {
+        console.log(`[🔄 Step 1] Scene Continuation Guard 적용: Scene ${currentSceneLabel}, 이전 내용 ${previousSceneLastContent.length}자`);
+      }
+      
       // 📖 V134.0: Literary Content Engine - 웹소설 문학적 깊이 최적화
       const literaryContentEngine = isCreativeGenre ? (isKoreanLangFallback
         ? `\n📖 **[V134.0 LITERARY CONTENT ENGINE - 웹소설 문학적 깊이]**
@@ -9108,6 +9152,7 @@ ${labelSyncRule}
 ${situationPriorityRule}
 ${separationGuardRule}
 ${honorificsFreeze}
+${sceneContinuationGuard}
 ${literaryContentEngine}
 `
         : `\n🎬 **[DIRECTOR MODE V99.0 - Script-based Context]**
@@ -9131,9 +9176,10 @@ ${labelSyncRule}
 ${situationPriorityRule}
 ${separationGuardRule}
 ${honorificsFreeze}
+${sceneContinuationGuard}
 ${literaryContentEngine}
 `;
-      console.log(`[🎬 V99.0] Director Mode context injected:`, { time, location, worldview: worldview?.substring(0, 30), temporalYear });
+      console.log(`[🎬 V99.0] Director Mode context injected:`, { time, location, worldview: worldview?.substring(0, 30), temporalYear, isSceneExtension });
     }
   }
   
