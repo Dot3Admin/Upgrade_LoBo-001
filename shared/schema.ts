@@ -3740,20 +3740,70 @@ export const shareSnapshots = pgTable("share_snapshots", {
   speakerChips: jsonb("speaker_chips").default(JSON.stringify([])), // 참여자 정보
   metadata: jsonb("metadata").default(JSON.stringify({})), // 추가 메타데이터 (편집 정보 등)
   viewCount: integer("view_count").default(0), // 조회수
+  likeCount: integer("like_count").default(0), // V2.0: 좋아요 수
   createdBy: varchar("created_by", { length: 100 }), // 생성자 (guest token 또는 userId)
+  authorId: varchar("author_id", { length: 36 }), // V2.0: summonAuthors.uuid 참조 (익명 작가 ID)
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   expiresAt: timestamp("expires_at", { withTimezone: true }), // 선택적 만료 시간
 }, (table) => ({
   shareIdIdx: uniqueIndex("share_snapshots_share_id_idx").on(table.shareId),
   embedCodeIdx: index("share_snapshots_embed_code_idx").on(table.embedCode),
   createdAtIdx: index("share_snapshots_created_at_idx").on(table.createdAt),
+  authorIdIdx: index("share_snapshots_author_id_idx").on(table.authorId), // V2.0: 작가별 작품 조회용
 }));
 
 export const insertShareSnapshotSchema = createInsertSchema(shareSnapshots).omit({
   id: true,
   createdAt: true,
   viewCount: true,
+  likeCount: true,
 });
 
 export type ShareSnapshot = typeof shareSnapshots.$inferSelect;
 export type InsertShareSnapshot = z.infer<typeof insertShareSnapshotSchema>;
+
+// ============================================================
+// 📝 SUMMON v2.0: Anonymous Author Identity System
+// ============================================================
+// 가입 없는 팬덤 시스템 - 브라우저 UUID 기반 익명 작가 관리
+
+export const summonAuthors = pgTable("summon_authors", {
+  id: serial("id").primaryKey(),
+  uuid: varchar("uuid", { length: 36 }).notNull().unique(), // 브라우저 localStorage에 저장되는 고유 ID
+  nickname: varchar("nickname", { length: 50 }).unique(), // 필명 (최소 2자, 유니크)
+  
+  // 통계 데이터
+  totalWorks: integer("total_works").default(0), // 총 작품 수
+  totalViews: integer("total_views").default(0), // 총 조회수
+  totalLikes: integer("total_likes").default(0), // 총 좋아요 수
+  followerCount: integer("follower_count").default(0), // 팔로워 수
+  followingCount: integer("following_count").default(0), // 팔로잉 수
+  
+  // 메타데이터
+  bio: text("bio"), // 자기소개
+  profileImageUrl: text("profile_image_url"), // 프로필 이미지 URL
+  
+  // 계정 연동 (추후 정식 가입 시)
+  linkedUserId: varchar("linked_user_id", { length: 100 }), // 정식 가입 시 연동되는 userId
+  
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  lastActiveAt: timestamp("last_active_at", { withTimezone: true }).defaultNow(),
+}, (table) => ({
+  uuidIdx: uniqueIndex("summon_authors_uuid_idx").on(table.uuid),
+  nicknameIdx: uniqueIndex("summon_authors_nickname_idx").on(table.nickname),
+  linkedUserIdx: index("summon_authors_linked_user_idx").on(table.linkedUserId),
+}));
+
+export const insertSummonAuthorSchema = createInsertSchema(summonAuthors).omit({
+  id: true,
+  createdAt: true,
+  lastActiveAt: true,
+  totalWorks: true,
+  totalViews: true,
+  totalLikes: true,
+  followerCount: true,
+  followingCount: true,
+});
+
+export type SummonAuthor = typeof summonAuthors.$inferSelect;
+export type InsertSummonAuthor = z.infer<typeof insertSummonAuthorSchema>;
