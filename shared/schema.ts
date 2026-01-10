@@ -3807,3 +3807,24 @@ export const insertSummonAuthorSchema = createInsertSchema(summonAuthors).omit({
 
 export type SummonAuthor = typeof summonAuthors.$inferSelect;
 export type InsertSummonAuthor = z.infer<typeof insertSummonAuthorSchema>;
+
+// ============================================================
+// 📊 SUMMON v2.0: 좋아요/조회수 중복 방지 테이블
+// ============================================================
+// 동일 UUID는 24시간 내 한 글에 한 번만 좋아요/조회수 카운트
+
+export const summonReactions = pgTable("summon_reactions", {
+  id: serial("id").primaryKey(),
+  shareId: varchar("share_id", { length: 36 }).notNull(), // shareSnapshots.shareId 참조
+  visitorUuid: varchar("visitor_uuid", { length: 36 }).notNull(), // 방문자 UUID (summon_author_uuid_v2)
+  reactionType: varchar("reaction_type", { length: 20 }).notNull(), // 'view' | 'like'
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, (table) => ({
+  shareVisitorTypeIdx: uniqueIndex("summon_reactions_share_visitor_type_idx")
+    .on(table.shareId, table.visitorUuid, table.reactionType),
+  shareIdIdx: index("summon_reactions_share_id_idx").on(table.shareId),
+  visitorUuidIdx: index("summon_reactions_visitor_uuid_idx").on(table.visitorUuid),
+  createdAtIdx: index("summon_reactions_created_at_idx").on(table.createdAt),
+}));
+
+export type SummonReaction = typeof summonReactions.$inferSelect;
