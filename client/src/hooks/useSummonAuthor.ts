@@ -14,6 +14,10 @@ function generateUUID(): string {
   });
 }
 
+function isValidUUID(uuid: string): boolean {
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(uuid);
+}
+
 export interface SummonAuthor {
   id: number;
   uuid: string;
@@ -37,7 +41,10 @@ export function useSummonAuthor() {
     if (!isBrowser) return;
     
     let uuid = localStorage.getItem(SUMMON_UUID_KEY);
-    if (!uuid) {
+    if (!uuid || !isValidUUID(uuid)) {
+      if (uuid) {
+        console.log('[SUMMON v2.0] Invalid UUID detected, regenerating:', uuid);
+      }
       uuid = generateUUID();
       localStorage.setItem(SUMMON_UUID_KEY, uuid);
       console.log('[SUMMON v2.0] New author UUID generated:', uuid);
@@ -137,7 +144,7 @@ export function ensureAuthorUuid(): string {
     return generateUUID();
   }
   let uuid = localStorage.getItem(SUMMON_UUID_KEY);
-  if (!uuid) {
+  if (!uuid || !isValidUUID(uuid)) {
     uuid = generateUUID();
     localStorage.setItem(SUMMON_UUID_KEY, uuid);
   }
