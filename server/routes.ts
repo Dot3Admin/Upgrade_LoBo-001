@@ -81,6 +81,7 @@ import {
   WatchCancellationError 
 } from './watchCancellation';
 import { llmAnalyticsMiddleware, extractLLMAnalytics, type LLMAnalyticsContext } from './middleware/llmAnalytics';
+import { validateAdminPath, validateAdminPassword, validateAdminToken, getAdminPath } from './middleware/secretAdminAuth';
 
 // ES 모듈에서 __dirname 대체
 const __filename = fileURLToPath(import.meta.url);
@@ -16962,6 +16963,66 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
     } catch (error) {
       console.error('[🔥 모델별 비용 조회 실패]:', error);
       res.status(500).json({ message: "모델별 비용 조회 중 오류가 발생했습니다." });
+    }
+  });
+
+  // ==================== 🔐 Step 2: 비밀 관리자 대시보드 API ====================
+  
+  // 비밀번호 인증 엔드포인트
+  app.post("/api/secret-admin/:secretPath/auth", validateAdminPath, (req, res) => {
+    return validateAdminPassword(req, res);
+  });
+
+  // 비밀 대시보드 데이터 API - 종합 통계
+  app.get("/api/secret-admin/:secretPath/dashboard", validateAdminPath, validateAdminToken, async (req, res) => {
+    try {
+      const days = req.query.days ? parseInt(req.query.days as string) : 30;
+      const countryFilter = req.query.country as string | undefined;
+      
+      const dashboard = await storage.getSecretAdminDashboard(days, countryFilter);
+      res.json(dashboard);
+    } catch (error) {
+      console.error('[🔥 비밀 대시보드 조회 실패]:', error);
+      res.status(500).json({ message: "대시보드 조회 중 오류가 발생했습니다." });
+    }
+  });
+
+  // 일간 모델별 토큰/비용 추이
+  app.get("/api/secret-admin/:secretPath/daily-trends", validateAdminPath, validateAdminToken, async (req, res) => {
+    try {
+      const days = req.query.days ? parseInt(req.query.days as string) : 30;
+      const countryFilter = req.query.country as string | undefined;
+      
+      const trends = await storage.getDailyModelTrends(days, countryFilter);
+      res.json(trends);
+    } catch (error) {
+      console.error('[🔥 일간 추이 조회 실패]:', error);
+      res.status(500).json({ message: "일간 추이 조회 중 오류가 발생했습니다." });
+    }
+  });
+
+  // 디바이스/브라우저 통계
+  app.get("/api/secret-admin/:secretPath/device-stats", validateAdminPath, validateAdminToken, async (req, res) => {
+    try {
+      const days = req.query.days ? parseInt(req.query.days as string) : 30;
+      const countryFilter = req.query.country as string | undefined;
+      
+      const stats = await storage.getDeviceBrowserStats(days, countryFilter);
+      res.json(stats);
+    } catch (error) {
+      console.error('[🔥 디바이스 통계 조회 실패]:', error);
+      res.status(500).json({ message: "디바이스 통계 조회 중 오류가 발생했습니다." });
+    }
+  });
+
+  // 국가 목록 (필터용)
+  app.get("/api/secret-admin/:secretPath/countries", validateAdminPath, validateAdminToken, async (req, res) => {
+    try {
+      const countries = await storage.getAvailableCountries();
+      res.json(countries);
+    } catch (error) {
+      console.error('[🔥 국가 목록 조회 실패]:', error);
+      res.status(500).json({ message: "국가 목록 조회 중 오류가 발생했습니다." });
     }
   });
 

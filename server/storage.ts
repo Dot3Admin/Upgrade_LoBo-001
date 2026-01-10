@@ -4966,6 +4966,249 @@ export class DatabaseStorage implements IStorage {
       };
     }
   }
+
+  // 🔐 Step 2: 비밀 관리자 대시보드 - 종합 통계
+  async getSecretAdminDashboard(days: number = 30, countryFilter?: string): Promise<{
+    todayVisitors: number;
+    totalVisitors: number;
+    todayCost: number;
+    totalCost: number;
+    byCountry: Array<{ country: string; city: string; visitors: number; cost: number; percentage: number }>;
+    byModel: Array<{ model: string; tokens: number; cost: number; calls: number }>;
+  }> {
+    try {
+      const cutoffTime = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+      const todayStart = new Date();
+      todayStart.setHours(0, 0, 0, 0);
+
+      const whereConditions = countryFilter && countryFilter !== 'all'
+        ? sql`${tokenUsage.timestamp} >= ${cutoffTime} AND ${tokenUsage.ipCountry} = ${countryFilter}`
+        : sql`${tokenUsage.timestamp} >= ${cutoffTime}`;
+
+      const todayConditions = countryFilter && countryFilter !== 'all'
+        ? sql`${tokenUsage.timestamp} >= ${todayStart} AND ${tokenUsage.ipCountry} = ${countryFilter}`
+        : sql`${tokenUsage.timestamp} >= ${todayStart}`;
+
+      const [todayStats] = await db
+        .select({
+          visitors: sql<number>`COUNT(DISTINCT ${tokenUsage.visitorId})`,
+          cost: sql<number>`COALESCE(SUM(CAST(${tokenUsage.estimatedCost} AS DECIMAL)), 0)`,
+        })
+        .from(tokenUsage)
+        .where(todayConditions);
+
+      const [totalStats] = await db
+        .select({
+          visitors: sql<number>`COUNT(DISTINCT ${tokenUsage.visitorId})`,
+          cost: sql<number>`COALESCE(SUM(CAST(${tokenUsage.estimatedCost} AS DECIMAL)), 0)`,
+        })
+        .from(tokenUsage)
+        .where(whereConditions);
+
+      const countryData = await db
+        .select({
+          country: sql<string>`COALESCE(${tokenUsage.ipCountry}, 'Unknown')`,
+          city: sql<string>`COALESCE(${tokenUsage.ipCity}, 'Unknown')`,
+          visitors: sql<number>`COUNT(DISTINCT ${tokenUsage.visitorId})`,
+          cost: sql<number>`COALESCE(SUM(CAST(${tokenUsage.estimatedCost} AS DECIMAL)), 0)`,
+        })
+        .from(tokenUsage)
+        .where(whereConditions)
+        .groupBy(sql`COALESCE(${tokenUsage.ipCountry}, 'Unknown'), COALESCE(${tokenUsage.ipCity}, 'Unknown')`)
+        .orderBy(sql`COUNT(DISTINCT ${tokenUsage.visitorId}) DESC`)
+        .limit(20);
+
+      const modelData = await db
+        .select({
+          model: tokenUsage.model,
+          tokens: sql<number>`COALESCE(SUM(${tokenUsage.totalTokens}), 0)`,
+          cost: sql<number>`COALESCE(SUM(CAST(${tokenUsage.estimatedCost} AS DECIMAL)), 0)`,
+          calls: sql<number>`COUNT(*)`,
+        })
+        .from(tokenUsage)
+        .where(whereConditions)
+        .groupBy(tokenUsage.model)
+        .orderBy(sql`SUM(CAST(${tokenUsage.estimatedCost} AS DECIMAL)) DESC`);
+
+      const totalVisitorCount = Number(totalStats?.visitors) || 0;
+
+      return {
+        todayVisitors: Number(todayStats?.visitors) || 0,
+        totalVisitors: totalVisitorCount,
+        todayCost: Number(todayStats?.cost) || 0,
+        totalCost: Number(totalStats?.cost) || 0,
+        byCountry: countryData.map(c => ({
+          country: String(c.country),
+          city: String(c.city),
+          visitors: Number(c.visitors),
+          cost: Number(c.cost),
+          percentage: totalVisitorCount > 0 ? Math.round((Number(c.visitors) / totalVisitorCount) * 100) : 0,
+        })),
+        byModel: modelData.map(m => ({
+          model: m.model || 'Unknown',
+          tokens: Number(m.tokens),
+          cost: Number(m.cost),
+          calls: Number(m.calls),
+        })),
+      };
+    } catch (error) {
+      console.error('[SecretAdmin] getSecretAdminDashboard error:', error);
+      return {
+        todayVisitors: 0,
+        totalVisitors: 0,
+        todayCost: 0,
+        totalCost: 0,
+        byCountry: [],
+        byModel: [],
+      };
+    }
+  }
+
+  // 🔐 Step 2: 일간 모델별 토큰/비용 추이
+  async getDailyModelTrends(days: number = 30, countryFilter?: string): Promise<Array<{
+    date: string;
+    models: Array<{ model: string; tokens: number; cost: number }>;
+  }>> {
+    try {
+      const cutoffTime = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+
+      const whereConditions = countryFilter && countryFilter !== 'all'
+        ? sql`${tokenUsage.timestamp} >= ${cutoffTime} AND ${tokenUsage.ipCountry} = ${countryFilter}`
+        : sql`${tokenUsage.timestamp} >= ${cutoffTime}`;
+
+      const dailyData = await db
+        .select({
+          date: sql<string>`DATE(${tokenUsage.timestamp})`,
+          model: tokenUsage.model,
+          tokens: sql<number>`COALESCE(SUM(${tokenUsage.totalTokens}), 0)`,
+          cost: sql<number>`COALESCE(SUM(CAST(${tokenUsage.estimatedCost} AS DECIMAL)), 0)`,
+        })
+        .from(tokenUsage)
+        .where(whereConditions)
+        .groupBy(sql`DATE(${tokenUsage.timestamp}), ${tokenUsage.model}`)
+        .orderBy(sql`DATE(${tokenUsage.timestamp}) ASC`);
+
+      const groupedByDate = new Map<string, Array<{ model: string; tokens: number; cost: number }>>();
+      
+      for (const row of dailyData) {
+        const dateStr = String(row.date);
+        if (!groupedByDate.has(dateStr)) {
+          groupedByDate.set(dateStr, []);
+        }
+        groupedByDate.get(dateStr)!.push({
+          model: row.model || 'Unknown',
+          tokens: Number(row.tokens),
+          cost: Number(row.cost),
+        });
+      }
+
+      return Array.from(groupedByDate.entries()).map(([date, models]) => ({
+        date,
+        models,
+      }));
+    } catch (error) {
+      console.error('[SecretAdmin] getDailyModelTrends error:', error);
+      return [];
+    }
+  }
+
+  // 🔐 Step 2: 디바이스/브라우저 통계
+  async getDeviceBrowserStats(days: number = 30, countryFilter?: string): Promise<{
+    devices: Array<{ type: string; count: number; percentage: number }>;
+    browsers: Array<{ name: string; count: number; percentage: number }>;
+    os: Array<{ name: string; count: number; percentage: number }>;
+  }> {
+    try {
+      const cutoffTime = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+
+      const whereConditions = countryFilter && countryFilter !== 'all'
+        ? sql`${tokenUsage.timestamp} >= ${cutoffTime} AND ${tokenUsage.ipCountry} = ${countryFilter}`
+        : sql`${tokenUsage.timestamp} >= ${cutoffTime}`;
+
+      const [totalCount] = await db
+        .select({ count: sql<number>`COUNT(*)` })
+        .from(tokenUsage)
+        .where(whereConditions);
+
+      const total = Number(totalCount?.count) || 1;
+
+      const deviceData = await db
+        .select({
+          type: sql<string>`COALESCE(${tokenUsage.deviceType}, 'Unknown')`,
+          count: sql<number>`COUNT(*)`,
+        })
+        .from(tokenUsage)
+        .where(whereConditions)
+        .groupBy(sql`COALESCE(${tokenUsage.deviceType}, 'Unknown')`)
+        .orderBy(sql`COUNT(*) DESC`);
+
+      const browserData = await db
+        .select({
+          name: sql<string>`COALESCE(${tokenUsage.browser}, 'Unknown')`,
+          count: sql<number>`COUNT(*)`,
+        })
+        .from(tokenUsage)
+        .where(whereConditions)
+        .groupBy(sql`COALESCE(${tokenUsage.browser}, 'Unknown')`)
+        .orderBy(sql`COUNT(*) DESC`)
+        .limit(10);
+
+      const osData = await db
+        .select({
+          name: sql<string>`COALESCE(${tokenUsage.os}, 'Unknown')`,
+          count: sql<number>`COUNT(*)`,
+        })
+        .from(tokenUsage)
+        .where(whereConditions)
+        .groupBy(sql`COALESCE(${tokenUsage.os}, 'Unknown')`)
+        .orderBy(sql`COUNT(*) DESC`)
+        .limit(10);
+
+      return {
+        devices: deviceData.map(d => ({
+          type: String(d.type),
+          count: Number(d.count),
+          percentage: Math.round((Number(d.count) / total) * 100),
+        })),
+        browsers: browserData.map(b => ({
+          name: String(b.name),
+          count: Number(b.count),
+          percentage: Math.round((Number(b.count) / total) * 100),
+        })),
+        os: osData.map(o => ({
+          name: String(o.name),
+          count: Number(o.count),
+          percentage: Math.round((Number(o.count) / total) * 100),
+        })),
+      };
+    } catch (error) {
+      console.error('[SecretAdmin] getDeviceBrowserStats error:', error);
+      return { devices: [], browsers: [], os: [] };
+    }
+  }
+
+  // 🔐 Step 2: 사용 가능한 국가 목록
+  async getAvailableCountries(): Promise<Array<{ code: string; name: string; count: number }>> {
+    try {
+      const countries = await db
+        .select({
+          code: sql<string>`COALESCE(${tokenUsage.ipCountry}, 'Unknown')`,
+          count: sql<number>`COUNT(*)`,
+        })
+        .from(tokenUsage)
+        .groupBy(sql`COALESCE(${tokenUsage.ipCountry}, 'Unknown')`)
+        .orderBy(sql`COUNT(*) DESC`);
+
+      return countries.map(c => ({
+        code: String(c.code),
+        name: String(c.code),
+        count: Number(c.count),
+      }));
+    } catch (error) {
+      console.error('[SecretAdmin] getAvailableCountries error:', error);
+      return [];
+    }
+  }
 }
 
 // Use database storage now that PostgreSQL is set up
