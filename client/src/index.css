@@ -4,13 +4,17 @@
 
 /* V165.7: 기본 스타일 - 스크롤 허용 (SharePage 등 일반 페이지용) */
 html, body {
-  height: 100%;
+  height: auto;
+  min-height: 100%;
+  overflow: auto;
+  position: static;
   overscroll-behavior-y: none;
   -webkit-overflow-scrolling: touch;
 }
 
 #root {
   min-height: 100%;
+  overflow: visible;
 }
 
 /* V165.7: CallNAsk 전용 스크롤 잠금 - 채팅 인터페이스에만 적용 */

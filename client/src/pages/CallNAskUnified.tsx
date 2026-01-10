@@ -1547,6 +1547,14 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const { toast } = useToast();
   const queryClient = useQueryClient();
   
+  // 🎬 V165.7: CallNAsk 전용 스크롤 잠금 - 채팅 인터페이스용 고정 레이아웃
+  useEffect(() => {
+    document.documentElement.classList.add('callnask-scroll-lock');
+    return () => {
+      document.documentElement.classList.remove('callnask-scroll-lock');
+    };
+  }, []);
+  
   // 🎯 V67.0: SSE 연결 강제 - CallNAsk에서 Watch 브로드캐스트 수신
   // groupChatId가 있으면 forceConnect=true로 SSE 클라이언트 유지
   const [localGroupChatId, setLocalGroupChatId] = useState(initialGroupChatId);

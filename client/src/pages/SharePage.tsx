@@ -260,15 +260,10 @@ export default function SharePage() {
     return false;
   }, [sharedData?.metadata, messages]);
 
-  // 🎬 V165.6: 스크롤 복원 - 전역 CSS 스크롤 잠금 해제
+  // 🎬 V165.7: 스크롤 보장 - CallNAsk에서 남아있을 수 있는 scroll-lock 클래스 제거
   useEffect(() => {
-    // 페이지 마운트 시 스크롤 활성화 클래스 추가
-    document.documentElement.classList.add('share-page-scrollable');
-    
-    return () => {
-      // 언마운트 시 클래스 제거 (다른 페이지로 이동 시)
-      document.documentElement.classList.remove('share-page-scrollable');
-    };
+    // SharePage에서는 callnask-scroll-lock 클래스가 없어야 함
+    document.documentElement.classList.remove('callnask-scroll-lock');
   }, []);
 
   const handleStartNew = () => {
