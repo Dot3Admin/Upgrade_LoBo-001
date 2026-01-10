@@ -29,9 +29,9 @@ interface SnapshotData {
   createdAt?: string;
 }
 
-// 📖 V165.3: CallNAskUnified와 동일한 NOVEL_STYLE 적용 (flex 컨테이너로 스크롤 지원)
+// 📖 V165.6: CallNAskUnified와 동일한 NOVEL_STYLE 적용
 const NOVEL_STYLE = {
-  wrapper: 'bg-[#0a1929] min-h-screen flex flex-col',
+  wrapper: 'bg-[#0a1929] min-h-screen',
   container: 'max-w-3xl mx-auto px-6 sm:px-10 py-5',
   sceneHeader: 'text-center mb-6',
   sceneTitle: 'text-lg font-bold text-slate-100 tracking-widest mb-4',
@@ -260,16 +260,14 @@ export default function SharePage() {
     return false;
   }, [sharedData?.metadata, messages]);
 
-  // 🎬 V165.3: 스크롤 복원 - CallNAskUnified의 overflow:hidden이 남아있을 수 있으므로 복원
+  // 🎬 V165.6: 스크롤 복원 - 전역 CSS 스크롤 잠금 해제
   useEffect(() => {
-    // 페이지 마운트 시 스크롤 복원
-    document.body.style.overflow = 'auto';
-    document.documentElement.style.overflow = 'auto';
+    // 페이지 마운트 시 스크롤 활성화 클래스 추가
+    document.documentElement.classList.add('share-page-scrollable');
     
     return () => {
-      // 언마운트 시에도 복원 (다른 페이지로 이동 시)
-      document.body.style.overflow = '';
-      document.documentElement.style.overflow = '';
+      // 언마운트 시 클래스 제거 (다른 페이지로 이동 시)
+      document.documentElement.classList.remove('share-page-scrollable');
     };
   }, []);
 
@@ -378,9 +376,8 @@ export default function SharePage() {
         </div>
       </div>
 
-      {/* 🎬 V165.3: 메인 콘텐츠 - overflow-y-auto로 스크롤 가능하게 */}
-      <div className="flex-1 overflow-y-auto">
-        <div className={NOVEL_STYLE.container}>
+      {/* 🎬 V165.6: 메인 콘텐츠 */}
+      <div className={NOVEL_STYLE.container}>
           {/* 🎬 V165.3: Scene 헤더 (웹소설 포맷인 경우만) - CallNAskUnified와 동일한 구조 */}
           {isWebNovelFormat && (
             <div className={NOVEL_STYLE.sceneHeader}>
@@ -571,9 +568,8 @@ export default function SharePage() {
           );
         })}
         
-          {/* 하단 여백 */}
-          <div className="h-20" />
-        </div>
+        {/* 하단 여백 */}
+        <div className="h-20" />
       </div>
     </div>
   );

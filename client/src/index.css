@@ -16,6 +16,21 @@ html, body {
   overflow: hidden;
 }
 
+/* V165.6: SharePage 스크롤 활성화 - 전역 스크롤 잠금 해제 */
+html.share-page-scrollable,
+html.share-page-scrollable body {
+  position: static !important;
+  overflow: auto !important;
+  height: auto !important;
+  min-height: 100% !important;
+}
+
+html.share-page-scrollable #root {
+  overflow: visible !important;
+  height: auto !important;
+  min-height: 100vh !important;
+}
+
 @layer utilities {
   /* 스크롤바 숨기기 - 드래그 스크롤용 */
   .scrollbar-hide {
