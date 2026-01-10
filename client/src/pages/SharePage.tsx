@@ -441,9 +441,13 @@ export default function SharePage() {
                   </span>
                 )}
               </div>
-              {/* 🎭 V2.0: Author 표시 */}
-              {sharedData.authorNickname && (
-                <span className="flex items-center gap-1 text-xs text-cyan-400 bg-cyan-900/30 px-2 py-1 rounded" data-testid="text-author">
+              {/* 🎭 V2.0: Author 표시 - 클릭 시 프로필 페이지로 이동 */}
+              {sharedData.authorNickname && sharedData.authorId && (
+                <span 
+                  className="flex items-center gap-1 text-xs text-cyan-400 bg-cyan-900/30 px-2 py-1 rounded cursor-pointer hover:bg-cyan-900/50 transition-colors" 
+                  data-testid="text-author"
+                  onClick={() => window.location.href = `/profile/${sharedData.authorId}`}
+                >
                   <User className="w-3 h-3" />
                   {sharedData.authorNickname}님
                 </span>

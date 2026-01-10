@@ -23,6 +23,7 @@ import CallNAskEmbed from "@/pages/CallNAskEmbed";
 import CallNAskPage from "@/pages/CallNAskPage";
 import CallNAskFork from "@/pages/CallNAskFork";
 import SharePage from "@/pages/SharePage";
+import ProfilePage from "@/pages/ProfilePage";
 import CardHome from "@/pages/CardHome";
 import { TokenGaugeBar } from "@/components/TokenGaugeBar";
 
@@ -159,6 +160,7 @@ function Router() {
         <Route path="/my-page">{() => <BettingDashboard />}</Route>
         <Route path="/stock-debate">{() => <Suspense fallback={<LoadingFallback />}><StockDebate /></Suspense>}</Route>
         <Route path="/share/:shareId">{() => <SharePage />}</Route>
+        <Route path="/profile/:uuid">{() => <ProfilePage />}</Route>
         <Route path="/callnask">{() => <CallNAskPage />}</Route>
         <Route path="/callnask/fork/:embedCode">{() => <CallNAskFork />}</Route>
         <Route path="/callnask/:embedCode">{() => <CallNAskEmbed />}</Route>

@@ -31,7 +31,7 @@ import { generateRelationshipMatrix, CharacterInfo } from "./relationshipMatrix"
 import { createAssistantForRoom, appendMessageToThread } from "./assistantManager";
 import { createHash } from 'crypto';
 import type { Agent } from '@shared/schema';
-import { agentDocumentChunks, documents, insertAgentCanonSchema, insertAgentHumorSchema, groupChatAgents, groupChats, guestSessions, guestAnalytics, insertGuestSessionSchema, insertGuestAnalyticsSchema, users, groupChatUserAgentSettings, agentStats, characterSpeakingPatterns, tokenUsage, groupChatMessages, agentCanon, agentHumor, summonAnalytics, summonSessions, ghostUsers, bets, newsOdds, priceHistory, insertGhostUserSchema, insertBetSchema, type GhostUser, type Bet, type NewsOdds, avatarAssets, characterProfiles, provokerItems, messageLikes, shareSnapshots, insertShareSnapshotSchema, summonAuthors, insertSummonAuthorSchema, summonReactions } from '@shared/schema';
+import { agentDocumentChunks, documents, insertAgentCanonSchema, insertAgentHumorSchema, groupChatAgents, groupChats, guestSessions, guestAnalytics, insertGuestSessionSchema, insertGuestAnalyticsSchema, users, groupChatUserAgentSettings, agentStats, characterSpeakingPatterns, tokenUsage, groupChatMessages, agentCanon, agentHumor, summonAnalytics, summonSessions, ghostUsers, bets, newsOdds, priceHistory, insertGhostUserSchema, insertBetSchema, type GhostUser, type Bet, type NewsOdds, avatarAssets, characterProfiles, provokerItems, messageLikes, shareSnapshots, insertShareSnapshotSchema, summonAuthors, insertSummonAuthorSchema, summonReactions, summonFollows } from '@shared/schema';
 import { db } from './db';
 import { eq, and, desc, sql, gte, lt, isNotNull, like } from 'drizzle-orm';
 import { transformResponseForCanonLock } from "./canonLockTransformer";
@@ -20413,6 +20413,163 @@ Output only valid JSON, no additional text.`;
     } catch (error) {
       console.error('[❌ SUMMON Check Nickname Error]:', error);
       res.status(500).json({ available: false, reason: 'Server error' });
+    }
+  });
+
+  // 👥 SUMMON v2.0: 프로필 페이지 API
+  // GET /api/summon/profile/:uuid - 작가 프로필 조회 (공개 프로필)
+  app.get('/api/summon/profile/:uuid', async (req, res) => {
+    try {
+      const { uuid } = req.params;
+      
+      if (!uuid || uuid.length !== 36) {
+        return res.status(400).json({ message: 'Invalid UUID format' });
+      }
+
+      // 작가 정보 조회
+      const [author] = await db.select().from(summonAuthors).where(eq(summonAuthors.uuid, uuid)).limit(1);
+      
+      if (!author) {
+        return res.status(404).json({ message: 'Author not found' });
+      }
+
+      // 작가의 공유된 작품 수 및 최근 작품 조회
+      const works = await db.select({
+        shareId: shareSnapshots.shareId,
+        title: shareSnapshots.title,
+        viewCount: shareSnapshots.viewCount,
+        likeCount: shareSnapshots.likeCount,
+        createdAt: shareSnapshots.createdAt,
+      })
+        .from(shareSnapshots)
+        .where(eq(shareSnapshots.authorId, uuid))
+        .orderBy(desc(shareSnapshots.createdAt))
+        .limit(20);
+
+      res.json({
+        uuid: author.uuid,
+        nickname: author.nickname,
+        totalWorks: author.totalWorks || 0,
+        totalViews: author.totalViews || 0,
+        totalLikes: author.totalLikes || 0,
+        followerCount: author.followerCount || 0,
+        followingCount: author.followingCount || 0,
+        createdAt: author.createdAt,
+        works,
+      });
+    } catch (error) {
+      console.error('[❌ SUMMON Profile Error]:', error);
+      res.status(500).json({ message: 'Failed to get profile' });
+    }
+  });
+
+  // POST /api/summon/follow - 팔로우/언팔로우 토글
+  app.post('/api/summon/follow', async (req, res) => {
+    try {
+      const { followerId, followingId } = req.body;
+      
+      if (!followerId || !followingId) {
+        return res.status(400).json({ message: 'followerId and followingId are required' });
+      }
+
+      if (followerId.length !== 36 || followingId.length !== 36) {
+        return res.status(400).json({ message: 'Invalid UUID format' });
+      }
+
+      // 자기 자신 팔로우 방지
+      if (followerId === followingId) {
+        return res.status(400).json({ message: '자기 자신을 팔로우할 수 없습니다.' });
+      }
+
+      // 기존 팔로우 관계 확인
+      const [existing] = await db.select()
+        .from(summonFollows)
+        .where(and(
+          eq(summonFollows.followerId, followerId),
+          eq(summonFollows.followingId, followingId)
+        ))
+        .limit(1);
+
+      let isFollowing: boolean;
+
+      if (existing) {
+        // 이미 팔로우 중이면 언팔로우
+        await db.delete(summonFollows)
+          .where(and(
+            eq(summonFollows.followerId, followerId),
+            eq(summonFollows.followingId, followingId)
+          ));
+
+        // 카운트 감소
+        await db.update(summonAuthors)
+          .set({ followingCount: sql`GREATEST(0, ${summonAuthors.followingCount} - 1)` })
+          .where(eq(summonAuthors.uuid, followerId));
+        await db.update(summonAuthors)
+          .set({ followerCount: sql`GREATEST(0, ${summonAuthors.followerCount} - 1)` })
+          .where(eq(summonAuthors.uuid, followingId));
+
+        isFollowing = false;
+        console.log('[👤 UNFOLLOW]', followerId, '→', followingId);
+      } else {
+        // 팔로우
+        await db.insert(summonFollows).values({
+          followerId,
+          followingId,
+        });
+
+        // 카운트 증가
+        await db.update(summonAuthors)
+          .set({ followingCount: sql`${summonAuthors.followingCount} + 1` })
+          .where(eq(summonAuthors.uuid, followerId));
+        await db.update(summonAuthors)
+          .set({ followerCount: sql`${summonAuthors.followerCount} + 1` })
+          .where(eq(summonAuthors.uuid, followingId));
+
+        isFollowing = true;
+        console.log('[👤 FOLLOW]', followerId, '→', followingId);
+      }
+
+      // 업데이트된 카운트 반환
+      const [followerAuthor] = await db.select({
+        followingCount: summonAuthors.followingCount
+      }).from(summonAuthors).where(eq(summonAuthors.uuid, followerId)).limit(1);
+      
+      const [followingAuthor] = await db.select({
+        followerCount: summonAuthors.followerCount
+      }).from(summonAuthors).where(eq(summonAuthors.uuid, followingId)).limit(1);
+
+      res.json({
+        isFollowing,
+        followerCount: followingAuthor?.followerCount || 0,
+        followingCount: followerAuthor?.followingCount || 0,
+      });
+    } catch (error) {
+      console.error('[❌ SUMMON Follow Error]:', error);
+      res.status(500).json({ message: 'Failed to toggle follow' });
+    }
+  });
+
+  // GET /api/summon/follow/check - 팔로우 여부 확인
+  app.get('/api/summon/follow/check', async (req, res) => {
+    try {
+      const { followerId, followingId } = req.query;
+      
+      if (!followerId || !followingId) {
+        return res.json({ isFollowing: false });
+      }
+
+      const [existing] = await db.select()
+        .from(summonFollows)
+        .where(and(
+          eq(summonFollows.followerId, followerId as string),
+          eq(summonFollows.followingId, followingId as string)
+        ))
+        .limit(1);
+
+      res.json({ isFollowing: !!existing });
+    } catch (error) {
+      console.error('[❌ SUMMON Follow Check Error]:', error);
+      res.json({ isFollowing: false });
     }
   });
 
