@@ -1,5 +1,8 @@
 const GEO_CACHE_KEY = "mydelu_geo_cache";
+const GEO_SESSION_KEY = "mydelu_geo_session";
 const GEO_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
+
+let geoResolvedThisSession = false;
 
 interface GeoCache {
   country: string;
@@ -40,9 +43,29 @@ export function setCachedGeo(country: string, city?: string, source: "api" | "ti
       source,
     };
     localStorage.setItem(GEO_CACHE_KEY, JSON.stringify(data));
+    geoResolvedThisSession = true;
+    try {
+      sessionStorage.setItem(GEO_SESSION_KEY, "1");
+    } catch {}
     console.log("[Location] Cached:", country, { city, source });
   } catch {
   }
+}
+
+export function isGeoResolvedThisSession(): boolean {
+  if (geoResolvedThisSession) return true;
+  try {
+    return sessionStorage.getItem(GEO_SESSION_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+export function markGeoResolvedThisSession(): void {
+  geoResolvedThisSession = true;
+  try {
+    sessionStorage.setItem(GEO_SESSION_KEY, "1");
+  } catch {}
 }
 
 export function getTimezone(): string {
