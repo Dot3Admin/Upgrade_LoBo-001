@@ -95,7 +95,7 @@ export default function SecretAdminDashboard() {
         fetch(`/api/secret-admin/${secretPath}/dashboard?${dateParams}${countryParam}${legacyParam}`, { headers }),
         fetch(`/api/secret-admin/${secretPath}/daily-trends?${dateParams}${countryParam}${legacyParam}`, { headers }),
         fetch(`/api/secret-admin/${secretPath}/device-stats?${dateParams}${countryParam}${legacyParam}&v401=true`, { headers }),
-        fetch(`/api/secret-admin/${secretPath}/countries`, { headers }),
+        fetch(`/api/secret-admin/${secretPath}/countries?${dateParams}`, { headers }),
         fetch(`/api/secret-admin/${secretPath}/daily-breakdown?${dateParams}${countryParam}${legacyParam}`, { headers }),
       ]);
 

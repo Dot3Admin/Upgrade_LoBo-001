@@ -17093,10 +17093,16 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
     }
   });
 
-  // 국가 목록 (필터용)
+  // 🎯 V401-F: 국가 목록 (필터용) - 선택 기간 내 수치만 표시
   app.get("/api/secret-admin/:secretPath/countries", validateAdminPath, validateAdminToken, async (req, res) => {
     try {
-      const countries = await storage.getAvailableCountries();
+      const { startDate, endDate } = req.query;
+      const params: { startDate?: Date; endDate?: Date } = {};
+      
+      if (startDate) params.startDate = new Date(startDate as string);
+      if (endDate) params.endDate = new Date(endDate as string);
+      
+      const countries = await storage.getAvailableCountries(params);
       res.json(countries);
     } catch (error) {
       console.error('[🔥 국가 목록 조회 실패]:', error);

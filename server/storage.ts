@@ -5059,7 +5059,13 @@ export class DatabaseStorage implements IStorage {
         cost: costMap.get(String(v.country)) || 0,
       }));
 
-      // 모델별 비용 데이터 (tokenUsage) - deviceType 필터 없이 모든 모델 포함
+      // 🎯 V401-F: 모델별 비용 데이터 - deviceType 필터 없이 모든 모델 포함 (LLM 포함)
+      // excludeLegacy가 true여도 모델 통계에는 deviceType 필터 적용하지 않음
+      let modelWhereClause = sql`${tokenUsage.timestamp} >= ${normalizedStartDate} AND ${tokenUsage.timestamp} <= ${normalizedEndDate}`;
+      if (countryFilter && countryFilter !== 'all') {
+        modelWhereClause = sql`${modelWhereClause} AND ${tokenUsage.ipCountry} = ${countryFilter}`;
+      }
+      
       const modelData = await db
         .select({
           model: tokenUsage.model,
@@ -5068,7 +5074,7 @@ export class DatabaseStorage implements IStorage {
           calls: sql<number>`COUNT(*)`,
         })
         .from(tokenUsage)
-        .where(costWhereClause)
+        .where(modelWhereClause)
         .groupBy(tokenUsage.model)
         .orderBy(sql`SUM(CAST(${tokenUsage.estimatedCost} AS DECIMAL)) DESC`);
 
@@ -5240,16 +5246,31 @@ export class DatabaseStorage implements IStorage {
   }
 
   // 🔐 Step 2: 사용 가능한 국가 목록
-  async getAvailableCountries(): Promise<Array<{ code: string; name: string; count: number }>> {
+  // 🎯 V401-F: 국가 드랍다운에 선택 기간 내 국가별 수치만 표시
+  async getAvailableCountries(params: { startDate?: Date; endDate?: Date } = {}): Promise<Array<{ code: string; name: string; count: number }>> {
     try {
+      const { startDate, endDate } = params;
+      
+      // 날짜 범위가 제공되면 해당 기간만 필터
+      let whereClause = sql`1=1`;
+      if (startDate && endDate) {
+        const normalizedStartDate = new Date(startDate);
+        normalizedStartDate.setUTCHours(0, 0, 0, 0);
+        const normalizedEndDate = new Date(endDate);
+        normalizedEndDate.setUTCHours(23, 59, 59, 999);
+        whereClause = sql`${analyticsSessions.sessionStartAt} >= ${normalizedStartDate} AND ${analyticsSessions.sessionStartAt} <= ${normalizedEndDate}`;
+      }
+      
+      // analyticsSessions 기반으로 변경 (V401+ 데이터만)
       const countries = await db
         .select({
-          code: sql<string>`COALESCE(${tokenUsage.ipCountry}, 'Unknown')`,
-          count: sql<number>`COUNT(*)`,
+          code: sql<string>`CASE WHEN NULLIF(TRIM(${analyticsSessions.ipCountry}), '') IS NULL THEN 'Unknown' ELSE ${analyticsSessions.ipCountry} END`,
+          count: sql<number>`COUNT(DISTINCT ${analyticsSessions.visitorId})`,
         })
-        .from(tokenUsage)
-        .groupBy(sql`COALESCE(${tokenUsage.ipCountry}, 'Unknown')`)
-        .orderBy(sql`COUNT(*) DESC`);
+        .from(analyticsSessions)
+        .where(whereClause)
+        .groupBy(sql`CASE WHEN NULLIF(TRIM(${analyticsSessions.ipCountry}), '') IS NULL THEN 'Unknown' ELSE ${analyticsSessions.ipCountry} END`)
+        .orderBy(sql`COUNT(DISTINCT ${analyticsSessions.visitorId}) DESC`);
 
       return countries.map(c => ({
         code: String(c.code),
