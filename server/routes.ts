@@ -20433,9 +20433,11 @@ Output only valid JSON, no additional text.`;
         return res.status(404).json({ message: 'Author not found' });
       }
 
-      // 작가의 공유된 작품 수 및 최근 작품 조회
-      const works = await db.select({
+      // 작가의 고유 작품만 조회 (embedCode별 최신 스냅샷만)
+      // 1. 먼저 고유 embedCode 목록 가져오기 (최신순)
+      const allWorks = await db.select({
         shareId: shareSnapshots.shareId,
+        embedCode: shareSnapshots.embedCode,
         title: shareSnapshots.title,
         viewCount: shareSnapshots.viewCount,
         likeCount: shareSnapshots.likeCount,
@@ -20443,13 +20445,24 @@ Output only valid JSON, no additional text.`;
       })
         .from(shareSnapshots)
         .where(eq(shareSnapshots.authorId, uuid))
-        .orderBy(desc(shareSnapshots.createdAt))
-        .limit(20);
+        .orderBy(desc(shareSnapshots.createdAt));
+      
+      // 2. embedCode별로 가장 최신 작품만 필터링 (고유 작품만)
+      const seenEmbedCodes = new Set<string>();
+      const works = allWorks.filter(work => {
+        const key = work.embedCode || work.shareId; // embedCode가 없으면 shareId 사용
+        if (seenEmbedCodes.has(key)) return false;
+        seenEmbedCodes.add(key);
+        return true;
+      }).slice(0, 20);
+      
+      // 3. 고유 작품 수 계산
+      const uniqueWorksCount = seenEmbedCodes.size;
 
       res.json({
         uuid: author.uuid,
         nickname: author.nickname,
-        totalWorks: author.totalWorks || 0,
+        totalWorks: uniqueWorksCount,
         totalViews: author.totalViews || 0,
         totalLikes: author.totalLikes || 0,
         followerCount: author.followerCount || 0,
