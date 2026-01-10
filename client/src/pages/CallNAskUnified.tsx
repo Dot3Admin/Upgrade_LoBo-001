@@ -14987,59 +14987,59 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       </div>
                     </div>
                     
-                    {/* V260: 공유 설정 버튼들 */}
-                    <div className="flex flex-col items-end gap-2 flex-shrink-0">
-                      {/* 공유된 팬픽인 경우: URL복사 + 토글 (URL복사가 왼쪽, 간격은 아이콘 너비 2배) */}
+                    {/* V260: 공유 설정 버튼들 - 항상 표시 */}
+                    <div className="flex items-center gap-7 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
+                      {/* URL 복사 버튼 - 공유된 경우에만 */}
                       {fanfic.shareId && (
-                        <div 
-                          className="flex items-center gap-7"
-                          onClick={(e) => e.stopPropagation()}
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleCopyShareUrl(fanfic.shareId!);
+                          }}
+                          className="p-1.5 text-slate-400 hover:text-cyan-400 hover:bg-cyan-900/30 rounded-lg transition-all"
+                          data-testid={`button-copy-url-${fanfic.id}`}
                         >
-                          {/* URL 복사 버튼 (왼쪽) */}
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleCopyShareUrl(fanfic.shareId!);
-                            }}
-                            className="p-1.5 text-slate-400 hover:text-cyan-400 hover:bg-cyan-900/30 rounded-lg transition-all"
-                            data-testid={`button-copy-url-${fanfic.id}`}
-                          >
-                            <Copy className="w-3.5 h-3.5" />
-                          </button>
-                          {/* 공유 ON/OFF 토글 (오른쪽) */}
-                          <div className="flex items-center gap-1.5">
-                            <span className={`text-[10px] ${fanfic.isPublic !== false ? 'text-cyan-400' : 'text-slate-500'}`}>
-                              {fanfic.isPublic !== false ? '공개' : '비공개'}
-                            </span>
-                            <Switch
-                              checked={fanfic.isPublic !== false}
-                              onCheckedChange={(checked) => handleTogglePublic(fanfic.id, fanfic.shareId!, checked)}
-                              className={`h-4 w-7 ${fanfic.isPublic !== false ? 'data-[state=checked]:bg-cyan-500' : 'bg-slate-600'}`}
-                              data-testid={`switch-public-${fanfic.id}`}
-                            />
-                          </div>
-                        </div>
+                          <Copy className="w-3.5 h-3.5" />
+                        </button>
                       )}
-                      {/* 삭제 버튼 */}
-                      <button
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          handleDeleteFanfic(fanfic.id, fanfic.title);
-                        }}
-                        className="opacity-0 group-hover:opacity-100 p-2 text-slate-500 hover:text-red-400 hover:bg-red-900/30 rounded-lg transition-all"
-                        data-testid={`button-delete-fanfic-${fanfic.id}`}
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
+                      {/* 공유 ON/OFF 토글 - 항상 표시, 공유 안 된 경우 OFF 상태 */}
+                      <div className="flex items-center gap-1.5">
+                        <span className={`text-[10px] ${fanfic.shareId && fanfic.isPublic !== false ? 'text-cyan-400' : 'text-slate-500'}`}>
+                          {fanfic.shareId && fanfic.isPublic !== false ? '공개' : '비공개'}
+                        </span>
+                        <Switch
+                          checked={fanfic.shareId ? fanfic.isPublic !== false : false}
+                          onCheckedChange={(checked) => {
+                            if (fanfic.shareId) {
+                              handleTogglePublic(fanfic.id, fanfic.shareId, checked);
+                            } else {
+                              toast({
+                                title: "공유 필요",
+                                description: "먼저 공유하기 버튼을 눌러 공유해주세요.",
+                              });
+                            }
+                          }}
+                          className={`h-4 w-7 ${fanfic.shareId && fanfic.isPublic !== false ? 'data-[state=checked]:bg-cyan-500' : 'bg-slate-600'}`}
+                          data-testid={`switch-public-${fanfic.id}`}
+                        />
+                      </div>
                     </div>
                   </div>
                   
-                  {/* V260: 비공개 상태 배지 */}
-                  {fanfic.shareId && fanfic.isPublic === false && (
-                    <div className="absolute top-2 right-2 px-2 py-0.5 bg-slate-700/80 border border-slate-600 rounded-full">
-                      <span className="text-[10px] text-slate-400">🔒 비공개</span>
-                    </div>
-                  )}
+                  {/* 삭제 버튼 - 카드 하단 오른쪽 */}
+                  <div className="flex justify-end mt-3 pt-2 border-t border-slate-700/50">
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleDeleteFanfic(fanfic.id, fanfic.title);
+                      }}
+                      className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs text-slate-500 hover:text-red-400 hover:bg-red-900/30 rounded-lg transition-all"
+                      data-testid={`button-delete-fanfic-${fanfic.id}`}
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>삭제</span>
+                    </button>
+                  </div>
                 </div>
               );
               })
