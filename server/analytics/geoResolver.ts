@@ -44,8 +44,9 @@ const GEO_CACHE_TTL_HOURS = parseInt(process.env.GEO_CACHE_TTL_HOURS || "24", 10
 const IPAPI_KEY = process.env.IPAPI_KEY; // Optional
 const GEO_DEBUG = process.env.GEO_DEBUG === "true"; // Enable debug logging
 
-// Timezone to country mapping for fallback
+// Timezone to country mapping for fallback (expanded for global coverage)
 const TIMEZONE_COUNTRY_MAP: Record<string, string> = {
+  // Asia
   "Asia/Seoul": "KR",
   "Asia/Tokyo": "JP",
   "Asia/Shanghai": "CN",
@@ -58,6 +59,9 @@ const TIMEZONE_COUNTRY_MAP: Record<string, string> = {
   "Asia/Ho_Chi_Minh": "VN",
   "Asia/Taipei": "TW",
   "Asia/Kolkata": "IN",
+  "Asia/Calcutta": "IN",
+  "Asia/Mumbai": "IN",
+  // Americas
   "America/New_York": "US",
   "America/Los_Angeles": "US",
   "America/Chicago": "US",
@@ -65,7 +69,18 @@ const TIMEZONE_COUNTRY_MAP: Record<string, string> = {
   "America/Toronto": "CA",
   "America/Vancouver": "CA",
   "America/Sao_Paulo": "BR",
+  "America/Rio_Branco": "BR",
+  "America/Manaus": "BR",
+  "America/Bahia": "BR",
+  "America/Fortaleza": "BR",
+  "America/Recife": "BR",
   "America/Mexico_City": "MX",
+  "America/Santiago": "CL",
+  "America/Punta_Arenas": "CL",
+  "America/Argentina/Buenos_Aires": "AR",
+  "America/Lima": "PE",
+  "America/Bogota": "CO",
+  // Europe
   "Europe/London": "GB",
   "Europe/Paris": "FR",
   "Europe/Berlin": "DE",
@@ -73,10 +88,17 @@ const TIMEZONE_COUNTRY_MAP: Record<string, string> = {
   "Europe/Madrid": "ES",
   "Europe/Amsterdam": "NL",
   "Europe/Moscow": "RU",
+  "Europe/Warsaw": "PL",
+  "Europe/Stockholm": "SE",
+  // Oceania
   "Australia/Sydney": "AU",
   "Australia/Melbourne": "AU",
+  "Australia/Perth": "AU",
   "Pacific/Auckland": "NZ",
 };
+
+// Priority countries for enhanced logging
+const PRIORITY_COUNTRIES = ["CL", "PH", "BR", "KR", "JP", "US"];
 
 // Memory cache for fast lookups
 const memCache = new Map<string, { value: GeoResult; expiresAt: number }>();
@@ -144,6 +166,17 @@ function confidenceToLevel(confidence: number): GeoConfidence {
 function geoLog(source: string, message: string, data?: Record<string, unknown>): void {
   if (GEO_DEBUG) {
     console.log(`[Location] ${source}: ${message}`, data || "");
+  }
+}
+
+function logPriorityCountry(country: string, city: string | null, action: string): void {
+  if (PRIORITY_COUNTRIES.includes(country)) {
+    const countryNames: Record<string, string> = {
+      CL: "Chile", PH: "Philippines", BR: "Brazil", 
+      KR: "Korea", JP: "Japan", US: "USA"
+    };
+    const name = countryNames[country] || country;
+    console.log(`[Location] ${name} User Detected - ${action}`, { country, city: city || "Unknown" });
   }
 }
 
@@ -494,6 +527,7 @@ export async function resolveGeo(req: Request, hints: ClientHints = {}): Promise
 
   if (cfGeo.found) {
     geoLog("Header Detected (Cloudflare)", cfGeo.country || "Unknown", { city: cfGeo.city });
+    if (cfGeo.country) logPriorityCountry(cfGeo.country, cfGeo.city, "Syncing to DB (Cloudflare)");
     
     const result: GeoResult = {
       ipHash,
@@ -521,6 +555,7 @@ export async function resolveGeo(req: Request, hints: ClientHints = {}): Promise
 
   if (vercelCountry && vercelCountry !== "XX") {
     geoLog("Header Detected (Vercel)", vercelCountry, { city: vercelCity });
+    logPriorityCountry(vercelCountry, vercelCity || null, "Syncing to DB (Vercel)");
     
     const result: GeoResult = {
       ipHash,
@@ -564,6 +599,7 @@ export async function resolveGeo(req: Request, hints: ClientHints = {}): Promise
       await incrementIpapiUsage();
       
       geoLog("API Called (ipapi.co)", ipapiResult.country || "Unknown", { city: ipapiResult.city });
+      if (ipapiResult.country) logPriorityCountry(ipapiResult.country, ipapiResult.city, "Syncing to DB (ipapi.co)");
       geoMeta.resolvedBy = "ipapi.co";
       const result = { ...ipapiResult, lang: hints.lang || null, geoMeta: { ...geoMeta, ...ipapiResult.geoMeta } };
       
@@ -581,6 +617,7 @@ export async function resolveGeo(req: Request, hints: ClientHints = {}): Promise
     const ipApiResult = await callIpApiCom(ip, ipHash);
     
     if (ipApiResult && ipApiResult.country) {
+      logPriorityCountry(ipApiResult.country, ipApiResult.city, "Syncing to DB (ip-api.com)");
       geoMeta.resolvedBy = "ip-api.com";
       const result = { ...ipApiResult, lang: hints.lang || null, geoMeta: { ...geoMeta, ...ipApiResult.geoMeta } };
       

@@ -5209,6 +5209,45 @@ export class DatabaseStorage implements IStorage {
       return [];
     }
   }
+
+  // 🌍 V400: 국가별 1인당 평균 API 비용 (Global Expansion)
+  async getCountryPerUserCost(days: number = 30): Promise<Array<{
+    country: string;
+    totalCost: number;
+    uniqueVisitors: number;
+    costPerUser: number;
+    requests: number;
+  }>> {
+    try {
+      const sinceDate = new Date();
+      sinceDate.setDate(sinceDate.getDate() - days);
+
+      const result = await db
+        .select({
+          country: sql<string>`COALESCE(${tokenUsage.ipCountry}, 'Unknown')`,
+          totalCost: sql<number>`SUM(COALESCE(${tokenUsage.estimatedCost}, 0))`,
+          uniqueVisitors: sql<number>`COUNT(DISTINCT ${tokenUsage.visitorId})`,
+          requests: sql<number>`COUNT(*)`,
+        })
+        .from(tokenUsage)
+        .where(sql`${tokenUsage.timestamp} >= ${sinceDate}`)
+        .groupBy(sql`COALESCE(${tokenUsage.ipCountry}, 'Unknown')`)
+        .orderBy(sql`SUM(COALESCE(${tokenUsage.estimatedCost}, 0)) DESC`);
+
+      return result.map(r => ({
+        country: String(r.country),
+        totalCost: Number(r.totalCost) || 0,
+        uniqueVisitors: Number(r.uniqueVisitors) || 1,
+        costPerUser: Number(r.uniqueVisitors) > 0 
+          ? Number(r.totalCost) / Number(r.uniqueVisitors) 
+          : 0,
+        requests: Number(r.requests) || 0,
+      }));
+    } catch (error) {
+      console.error('[SecretAdmin] getCountryPerUserCost error:', error);
+      return [];
+    }
+  }
 }
 
 // Use database storage now that PostgreSQL is set up

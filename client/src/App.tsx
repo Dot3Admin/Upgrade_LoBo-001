@@ -8,6 +8,7 @@ import { LanguageProvider } from "@/contexts/LanguageContext";
 import { useAuth } from "@/hooks/useAuth";
 import { useIsTablet } from "@/hooks/use-tablet";
 import { useSSE } from "@/hooks/useSSE";
+import { useGeoInit } from "@/hooks/useGeoInit";
 import { useEffect, lazy, Suspense } from "react";
 import AuthPage from "@/pages/auth-page";
 import Home from "@/pages/Home";
@@ -270,6 +271,11 @@ function Router() {
   );
 }
 
+function GeoInitializer({ children }: { children: React.ReactNode }) {
+  useGeoInit();
+  return <>{children}</>;
+}
+
 function App() {
   return (
     <LanguageProvider>
@@ -277,7 +283,9 @@ function App() {
         <QueryClientProvider client={queryClient}>
           <TooltipProvider>
             <Toaster />
-            <Router />
+            <GeoInitializer>
+              <Router />
+            </GeoInitializer>
           </TooltipProvider>
         </QueryClientProvider>
       </ThemeProvider>

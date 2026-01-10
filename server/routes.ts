@@ -17028,6 +17028,35 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
 
   // ==================== END 토큰 모니터링 API ====================
 
+  // ==================== 🌍 V400: Geo Init API ====================
+  app.get("/api/geo/init", llmAnalyticsMiddleware, async (req, res) => {
+    try {
+      const analytics = req.llmAnalytics;
+      res.json({
+        country: analytics?.ipCountry || null,
+        city: analytics?.ipCity || null,
+        region: analytics?.ipRegion || null,
+        source: analytics?.geoSource || "unknown",
+        confidence: analytics?.geoConfidence || 0,
+      });
+    } catch (error) {
+      console.error('[🌍 Geo Init] Error:', error);
+      res.json({ country: null, city: null, region: null, source: "error", confidence: 0 });
+    }
+  });
+
+  // 국가별 1인당 평균 API 비용 조회
+  app.get("/api/secret-admin/:secretPath/country-per-user-cost", validateAdminPath, validateAdminToken, async (req, res) => {
+    try {
+      const days = req.query.days ? parseInt(req.query.days as string) : 30;
+      const data = await storage.getCountryPerUserCost(days);
+      res.json(data);
+    } catch (error) {
+      console.error('[🔥 국가별 1인당 비용 조회 실패]:', error);
+      res.status(500).json({ message: "국가별 1인당 비용 조회 중 오류가 발생했습니다." });
+    }
+  });
+
   // ==================== 세계관 자동 분석 API (관리자 전용) ====================
   
   // 배치 세계관 분석 (추천 캐릭터 → 에이전트 연결된 것들)
