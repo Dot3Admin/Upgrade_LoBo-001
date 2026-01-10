@@ -17063,12 +17063,38 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
   app.get("/api/geo/init", llmAnalyticsMiddleware, async (req, res) => {
     try {
       const analytics = req.llmAnalytics;
+      
+      // 🎯 V401-B: 방문자 트래킹 - visit_start 이벤트 기록
+      const visitorId = req.query.visitorId as string || `v_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+      
+      try {
+        const { collectEvent } = await import('./analyticsV2Service');
+        await collectEvent({
+          visitorId,
+          eventName: 'visit_start',
+          ts: Date.now(),
+          path: req.query.path as string || '/',
+          referrer: req.get('referer') || undefined,
+          device: {
+            type: analytics?.deviceType || 'unknown',
+          },
+        }, {
+          req,
+          userAgent: req.get('user-agent') || '',
+          acceptLanguage: req.get('accept-language') || '',
+        });
+        console.log('[🌍 V401-B] Visit tracked:', { visitorId, deviceType: analytics?.deviceType });
+      } catch (trackError) {
+        console.error('[🌍 V401-B] Visit tracking failed:', trackError);
+      }
+      
       res.json({
         country: analytics?.ipCountry || null,
         city: analytics?.ipCity || null,
         region: analytics?.ipRegion || null,
         source: analytics?.geoSource || "unknown",
         confidence: analytics?.geoConfidence || 0,
+        visitorId,
       });
     } catch (error) {
       console.error('[🌍 Geo Init] Error:', error);
