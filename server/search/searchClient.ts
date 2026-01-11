@@ -8860,33 +8860,9 @@ ${conversationHistory.slice(-3).map((turn, i) => {
       const parsedCharacters = parseCharacterArray(characters);
       const displayNames = parsedCharacters.map(c => c.displayName);
       
-      // 🎭 V500.0: Phase 5 - User Persona Injection ("나" 기능)
-      const userPersonaInfo = options?.scenarioContext?.userPersonaInfo || '';
-      const hasMeCharacter = characters.some((c: string) => c.startsWith('나('));
-      const userPersonaInjection = hasMeCharacter && userPersonaInfo ? (isKoreanLangFallback
-        ? `\n🧑 **[V500.0 USER PERSONA - 사용자 프로필]**
-═══════════════════════════════════════════════════════════════════════════════
-${userPersonaInfo}
-📌 **"나" 캐릭터 우선 규칙:**
-1. "나"로 표기된 인물은 위 프로필 정보를 기반으로 행동/대화하세요!
-2. 사용자 프로필에 명시된 성격, 말투, 특성을 최우선으로 반영!
-3. "나"의 대사는 프로필의 말투 선호도에 맞게 작성!
-4. 다른 캐릭터들은 "나"를 프로필에 맞는 호칭으로 부르세요!
-═══════════════════════════════════════════════════════════════════════════════`
-        : `\n🧑 **[V500.0 USER PERSONA]**
-═══════════════════════════════════════════════════════════════════════════════
-${userPersonaInfo}
-📌 **"Me" Character Priority Rules:**
-1. The character marked "나(Me)" MUST act/speak based on the profile above!
-2. User profile's personality, speech style, and traits take HIGHEST PRIORITY!
-3. "Me" character's dialogue must match the profile's speaking preferences!
-4. Other characters should address "Me" with appropriate honorifics per profile!
-═══════════════════════════════════════════════════════════════════════════════`)
-      : '';
-      
-      if (hasMeCharacter && userPersonaInfo) {
-        console.log(`[🧑 V500.0] User Persona 주입: "나" 캐릭터 감지, 프로필 ${userPersonaInfo.length}자`);
-      }
+      // 🎭 V510.1: "나" 캐릭터는 다른 캐릭터와 동일하게 처리 - 특수 처리 제거
+      // characterTraitInjection에서 "나(설정)" 형식을 다른 캐릭터와 동일하게 파싱
+      const userPersonaInjection = '';
       
       // 🎬 V113.0: Character Lockdown - 시나리오 모드에서는 항상 캐릭터 격리 적용
       // V310.0: displayName만 사용하여 괄호 없이 표시
