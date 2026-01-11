@@ -5028,9 +5028,10 @@ export class DatabaseStorage implements IStorage {
         excludeAdminIp
       });
       
-      // 🎯 V401-G: 기간 내 총합만 계산 (오늘/총 분리 삭제)
-      const periodVisitors = dailyBreakdown.reduce((sum, d) => sum + d.visitors, 0);
-      const periodCost = dailyBreakdown.reduce((sum, d) => sum + d.totalCost, 0);
+      // 🎯 V406: 기간 내 고유 방문자(UV) 수 - 아래에서 단일 쿼리로 계산
+      // dailyBreakdown 합계 대신 전체 기간에 대한 COUNT(DISTINCT) 사용
+      // (같은 사용자가 여러 날 방문해도 1명으로 집계)
+      // periodVisitors와 periodCost는 botFilteredWhereClause/costWhereClause 정의 후 계산
 
       // 🎯 V405-FIX: 관리자 visitorId 제외 목록 조회 (getDailyBreakdown과 동일 로직)
       let adminVisitorIds: string[] = [];
@@ -5128,7 +5129,25 @@ export class DatabaseStorage implements IStorage {
       // 방문자와 비용 데이터 병합 (국가 기준)
       const costMap = new Map(countryCostData.map(c => [String(c.country), Number(c.cost) || 0]));
       
-      // V401 방문자 합계 (퍼센트 계산용)
+      // 🎯 V406: 기간 전체에 대한 고유 방문자 수 (전역 UV - 단일 쿼리)
+      const periodVisitorResult = await db
+        .select({
+          totalUV: sql<number>`COUNT(DISTINCT COALESCE(${analyticsSessions.ipHash}, ${analyticsSessions.visitorId}))`,
+        })
+        .from(analyticsSessions)
+        .where(botFilteredWhereClause);
+      const periodVisitors = Number(periodVisitorResult[0]?.totalUV) || 0;
+      
+      // 🎯 V406: 기간 전체 비용 (관리자 필터 적용된 costWhereClause 사용)
+      const periodCostResult = await db
+        .select({
+          totalCost: sql<number>`COALESCE(SUM(CAST(${tokenUsage.estimatedCost} AS DECIMAL)), 0)`,
+        })
+        .from(tokenUsage)
+        .where(costWhereClause);
+      const periodCost = Number(periodCostResult[0]?.totalCost) || 0;
+      
+      // V406: 국가별 합계 (퍼센트 계산용 및 검증용)
       const v401VisitorTotal = countryVisitorData.reduce((sum, v) => sum + (Number(v.visitors) || 0), 0);
       
       const countryData = countryVisitorData.map(v => ({
