@@ -4976,6 +4976,7 @@ export class DatabaseStorage implements IStorage {
     periodCost: number;
     byCountry: Array<{ country: string; city: string; visitors: number; cost: number; percentage: number }>;
     byModel: Array<{ model: string; tokens: number; cost: number; calls: number }>;
+    byFeature: Array<{ feature: string; model: string; calls: number; tokens: number; cost: number }>;
   }> {
     try {
       const { startDate = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000), endDate = new Date(), countryFilter, excludeLegacy = false } = params;
@@ -5066,6 +5067,20 @@ export class DatabaseStorage implements IStorage {
         .groupBy(tokenUsage.model)
         .orderBy(sql`SUM(CAST(${tokenUsage.estimatedCost} AS DECIMAL)) DESC`);
 
+      // 🎯 V401-H: SUMMON 기능별 모델 사용량 통계
+      const featureData = await db
+        .select({
+          feature: tokenUsage.feature,
+          model: tokenUsage.model,
+          calls: sql<number>`COUNT(*)`,
+          tokens: sql<number>`COALESCE(SUM(${tokenUsage.totalTokens}), 0)`,
+          cost: sql<number>`COALESCE(SUM(CAST(${tokenUsage.estimatedCost} AS DECIMAL)), 0)`,
+        })
+        .from(tokenUsage)
+        .where(modelWhereClause)
+        .groupBy(tokenUsage.feature, tokenUsage.model)
+        .orderBy(sql`SUM(CAST(${tokenUsage.estimatedCost} AS DECIMAL)) DESC`);
+
       return {
         periodVisitors,
         periodCost,
@@ -5082,6 +5097,13 @@ export class DatabaseStorage implements IStorage {
           cost: Number(m.cost),
           calls: Number(m.calls),
         })),
+        byFeature: featureData.map(f => ({
+          feature: f.feature || 'Unknown',
+          model: f.model || 'Unknown',
+          calls: Number(f.calls),
+          tokens: Number(f.tokens),
+          cost: Number(f.cost),
+        })),
       };
     } catch (error) {
       console.error('[SecretAdmin] getSecretAdminDashboard error:', error);
@@ -5090,6 +5112,7 @@ export class DatabaseStorage implements IStorage {
         periodCost: 0,
         byCountry: [],
         byModel: [],
+        byFeature: [],
       };
     }
   }

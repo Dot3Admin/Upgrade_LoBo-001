@@ -22,6 +22,7 @@ interface DashboardData {
   periodCost: number;
   byCountry: Array<{ country: string; city: string; visitors: number; cost: number; percentage: number }>;
   byModel: Array<{ model: string; tokens: number; cost: number; calls: number }>;
+  byFeature: Array<{ feature: string; model: string; calls: number; tokens: number; cost: number }>;
 }
 
 interface DailyTrend {
@@ -534,6 +535,44 @@ export default function SecretAdminDashboard() {
             </CardContent>
           </Card>
         </div>
+
+        <Card className="bg-slate-800 border-slate-700" data-testid="card-feature-table">
+          <CardHeader>
+            <CardTitle className="text-white text-lg">SUMMON 기능별 API 사용량</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="overflow-x-auto">
+              <table className="w-full text-left">
+                <thead>
+                  <tr className="border-b border-slate-700">
+                    <th className="py-3 px-4 text-slate-400 font-medium">기능</th>
+                    <th className="py-3 px-4 text-slate-400 font-medium">모델</th>
+                    <th className="py-3 px-4 text-slate-400 font-medium text-right">호출 수</th>
+                    <th className="py-3 px-4 text-slate-400 font-medium text-right">토큰</th>
+                    <th className="py-3 px-4 text-slate-400 font-medium text-right">비용</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {dashboard?.byFeature?.length ? dashboard.byFeature.map((f, i) => (
+                    <tr key={i} className="border-b border-slate-700/50 hover:bg-slate-700/30">
+                      <td className="py-3 px-4 text-white font-medium">{f.feature}</td>
+                      <td className="py-3 px-4 text-purple-400">{f.model}</td>
+                      <td className="py-3 px-4 text-slate-300 text-right">{formatNumber(f.calls)}</td>
+                      <td className="py-3 px-4 text-slate-300 text-right">{formatNumber(f.tokens)}</td>
+                      <td className="py-3 px-4 text-cyan-400 text-right font-mono">{formatCurrency(f.cost)}</td>
+                    </tr>
+                  )) : (
+                    <tr>
+                      <td colSpan={5} className="py-8 text-center text-slate-500">
+                        데이터가 없습니다
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </CardContent>
+        </Card>
 
         <Card className="bg-slate-800 border-slate-700" data-testid="card-model-table">
           <CardHeader>
