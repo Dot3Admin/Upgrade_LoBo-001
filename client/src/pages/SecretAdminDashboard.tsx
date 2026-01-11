@@ -485,12 +485,20 @@ export default function SecretAdminDashboard() {
         </div>
 
         <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
-          <TabsList className="bg-slate-800 border-slate-700 mb-4">
-            <TabsTrigger value="analytics" className="data-[state=active]:bg-slate-700 text-white" data-testid="tab-analytics">
+          <TabsList className="bg-slate-900 border border-slate-700 mb-4 p-1">
+            <TabsTrigger 
+              value="analytics" 
+              className="data-[state=active]:bg-cyan-600 data-[state=active]:text-white data-[state=inactive]:text-slate-400 data-[state=inactive]:hover:text-white transition-all" 
+              data-testid="tab-analytics"
+            >
               <BarChart3 className="w-4 h-4 mr-2" />
               Analytics
             </TabsTrigger>
-            <TabsTrigger value="growth" className="data-[state=active]:bg-slate-700 text-white" data-testid="tab-growth">
+            <TabsTrigger 
+              value="growth" 
+              className="data-[state=active]:bg-cyan-600 data-[state=active]:text-white data-[state=inactive]:text-slate-400 data-[state=inactive]:hover:text-white transition-all" 
+              data-testid="tab-growth"
+            >
               <TrendingUp className="w-4 h-4 mr-2" />
               Growth
             </TabsTrigger>
