@@ -311,18 +311,18 @@ function normalizeCharacterName(name: string): string {
   
   // 3. 영어 호칭 제거 (Mr., Ms., Dr., Prof., President 등)
   normalized = normalized
-    .replace(/^(Mr\.|Mrs\.|Ms\.|Dr\.|Prof\.|President|CEO|Chairman)\s+/gi, '')
-    .replace(/\s+(Jr\.|Sr\.|III|IV)$/gi, '');
+    .replace(/^(Mr`[TEST] Gemini records: before=${before}, after=${after}`.|Mrs`[TEST] Gemini records: before=${before}, after=${after}`.|Ms`[TEST] Gemini records: before=${before}, after=${after}`.|Dr`[TEST] Gemini records: before=${before}, after=${after}`.|Prof`[TEST] Gemini records: before=${before}, after=${after}`.|President|CEO|Chairman)`[TEST] Gemini records: before=${before}, after=${after}`s+/gi, '')
+    .replace(/`[TEST] Gemini records: before=${before}, after=${after}`s+(Jr`[TEST] Gemini records: before=${before}, after=${after}`.|Sr`[TEST] Gemini records: before=${before}, after=${after}`.|III|IV)$/gi, '');
   
   // 4. 특수문자 및 괄호 내용 제거
   normalized = normalized
-    .replace(/\([^)]*\)/g, '') // 괄호와 내용 제거
-    .replace(/\[[^\]]*\]/g, '') // 대괄호와 내용 제거
-    .replace(/[,\.;:]/g, '')     // 구두점 제거
+    .replace(/`[TEST] Gemini records: before=${before}, after=${after}`([^)]*`[TEST] Gemini records: before=${before}, after=${after}`)/g, '') // 괄호와 내용 제거
+    .replace(/`[TEST] Gemini records: before=${before}, after=${after}`[[^`[TEST] Gemini records: before=${before}, after=${after}`]]*`[TEST] Gemini records: before=${before}, after=${after}`]/g, '') // 대괄호와 내용 제거
+    .replace(/[,`[TEST] Gemini records: before=${before}, after=${after}`.;:]/g, '')     // 구두점 제거
     .trim();
   
   // 5. 연속 공백을 하나로
-  normalized = normalized.replace(/\s+/g, ' ');
+  normalized = normalized.replace(/`[TEST] Gemini records: before=${before}, after=${after}`s+/g, ' ');
   
   console.log(`[🎯 이름 정규화] "${name}" → "${normalized}"`);
   return normalized;
@@ -340,8 +340,8 @@ function isSimilarName(name1: string, name2: string): boolean {
   if (n1.includes(n2) || n2.includes(n1)) return true;
   
   // 공백 제거 후 비교 ("김 건희" vs "김건희")
-  const n1NoSpace = n1.replace(/\s+/g, '');
-  const n2NoSpace = n2.replace(/\s+/g, '');
+  const n1NoSpace = n1.replace(/`[TEST] Gemini records: before=${before}, after=${after}`s+/g, '');
+  const n2NoSpace = n2.replace(/`[TEST] Gemini records: before=${before}, after=${after}`s+/g, '');
   if (n1NoSpace === n2NoSpace) return true;
   if (n1NoSpace.includes(n2NoSpace) || n2NoSpace.includes(n1NoSpace)) return true;
   
@@ -562,8 +562,8 @@ export async function resolveUserLanguage(
         }
         
         // 시스템 태그 제거하여 순수한 사용자 메시지만 추출
-        let cleanMessage = userMessage.replace(/@(모두|모든|everyone|all)\s*/gi, '').trim();
-        cleanMessage = cleanMessage.replace(/@[가-힣\w\s]+\s*/g, '').trim(); // @에이전트명 제거
+        let cleanMessage = userMessage.replace(/@(모두|모든|everyone|all)`[TEST] Gemini records: before=${before}, after=${after}`s*/gi, '').trim();
+        cleanMessage = cleanMessage.replace(/@[가-힣`[TEST] Gemini records: before=${before}, after=${after}`w`[TEST] Gemini records: before=${before}, after=${after}`s]+`[TEST] Gemini records: before=${before}, after=${after}`s*/g, '').trim(); // @에이전트명 제거
         
         // 빈 메시지가 되면 원본 메시지 사용
         if (!cleanMessage) {
@@ -670,8 +670,8 @@ export async function resolveUserLanguage(
       // 2. 질문 언어 감지 (AI 기반) - @모두, @에이전트명 등 시스템 태그 제거
       try {
         // 시스템 태그 제거하여 순수한 사용자 메시지만 추출
-        let cleanMessage = userMessage.replace(/@(모두|모든|everyone|all)\s*/gi, '').trim();
-        cleanMessage = cleanMessage.replace(/@[가-힣\w\s]+\s*/g, '').trim(); // @에이전트명 제거
+        let cleanMessage = userMessage.replace(/@(모두|모든|everyone|all)`[TEST] Gemini records: before=${before}, after=${after}`s*/gi, '').trim();
+        cleanMessage = cleanMessage.replace(/@[가-힣`[TEST] Gemini records: before=${before}, after=${after}`w`[TEST] Gemini records: before=${before}, after=${after}`s]+`[TEST] Gemini records: before=${before}, after=${after}`s*/g, '').trim(); // @에이전트명 제거
         
         // 빈 메시지가 되면 원본 메시지 사용
         if (!cleanMessage) {
@@ -852,8 +852,8 @@ function calculateRelevanceScore(question: string, agent: any): number {
   
   // 설명과의 매칭
   if (agent.description) {
-    const descWords = agent.description.toLowerCase().split(/\s+/);
-    const questionWords = questionLower.split(/\s+/);
+    const descWords = agent.description.toLowerCase().split(/`[TEST] Gemini records: before=${before}, after=${after}`s+/);
+    const questionWords = questionLower.split(/`[TEST] Gemini records: before=${before}, after=${after}`s+/);
     const matchingWords = questionWords.filter((qWord: string) => 
       descWords.some((dWord: string) => dWord.includes(qWord) || qWord.includes(dWord))
     );
@@ -1044,8 +1044,8 @@ function filterBotResponse(response: string): string {
   // 핵심적인 설정값만 필터링 (응답 보존 우선)
   const unwantedPatterns = [
     // 마크다운 패턴만 제거
-    /\*\*([^*]+)\*\*/g,  // **텍스트** -> 텍스트
-    /\*([^*]+)\*/g,      // *텍스트* -> 텍스트
+    /`[TEST] Gemini records: before=${before}, after=${after}`*`[TEST] Gemini records: before=${before}, after=${after}`*([^*]+)`[TEST] Gemini records: before=${before}, after=${after}`*`[TEST] Gemini records: before=${before}, after=${after}`*/g,  // **텍스트** -> 텍스트
+    /`[TEST] Gemini records: before=${before}, after=${after}`*([^*]+)`[TEST] Gemini records: before=${before}, after=${after}`*/g,      // *텍스트* -> 텍스트
     
     // 명확한 설정값만 필터링
     /네 가치관.*$/gm,   // 가치관 설정
@@ -1059,8 +1059,8 @@ function filterBotResponse(response: string): string {
   
   // 패턴별로 필터링 (마크다운은 내용만 보존)
   filteredResponse = filteredResponse
-    .replace(/\*\*([^*]+)\*\*/g, '$1')  // **텍스트** -> 텍스트
-    .replace(/\*([^*]+)\*/g, '$1');     // *텍스트* -> 텍스트
+    .replace(/`[TEST] Gemini records: before=${before}, after=${after}`*`[TEST] Gemini records: before=${before}, after=${after}`*([^*]+)`[TEST] Gemini records: before=${before}, after=${after}`*`[TEST] Gemini records: before=${before}, after=${after}`*/g, '$1')  // **텍스트** -> 텍스트
+    .replace(/`[TEST] Gemini records: before=${before}, after=${after}`*([^*]+)`[TEST] Gemini records: before=${before}, after=${after}`*/g, '$1');     // *텍스트* -> 텍스트
   
   // 설정값만 제거
   const settingPatterns = [
@@ -1077,9 +1077,9 @@ function filterBotResponse(response: string): string {
   
   // 추가 정리 작업
   filteredResponse = filteredResponse
-    .replace(/\n\s*\n/g, '\n')  // 여러 줄바꿈을 하나로 정리
-    .replace(/^\s+|\s+$/g, '')  // 앞뒤 공백 제거
-    .replace(/^[.\s]*$/gm, '')  // 점이나 공백만 있는 줄 제거
+    .replace(/`[TEST] Gemini records: before=${before}, after=${after}`n`[TEST] Gemini records: before=${before}, after=${after}`s*`[TEST] Gemini records: before=${before}, after=${after}`n/g, '`[TEST] Gemini records: before=${before}, after=${after}`n')  // 여러 줄바꿈을 하나로 정리
+    .replace(/^`[TEST] Gemini records: before=${before}, after=${after}`s+|`[TEST] Gemini records: before=${before}, after=${after}`s+$/g, '')  // 앞뒤 공백 제거
+    .replace(/^[.`[TEST] Gemini records: before=${before}, after=${after}`s]*$/gm, '')  // 점이나 공백만 있는 줄 제거
     .trim();
   
   // 완전히 비어있는 경우만 복구 시도 (매우 관대한 조건)
@@ -1129,10 +1129,10 @@ function safeDecodeFilename(filename: string): string {
     // Decode from latin1 to UTF-8
     const decoded = Buffer.from(filename, 'latin1').toString('utf8');
     // Remove null bytes and other problematic characters
-    return decoded.replace(/\x00/g, '').trim();
+    return decoded.replace(/`[TEST] Gemini records: before=${before}, after=${after}`x00/g, '').trim();
   } catch (error) {
     // Fallback: just remove null bytes from original
-    return filename.replace(/\x00/g, '').trim();
+    return filename.replace(/`[TEST] Gemini records: before=${before}, after=${after}`x00/g, '').trim();
   }
 }
 
@@ -1316,6 +1316,40 @@ export async function registerRoutes(app: Express): Promise<Server> {
     }
   });
 
+
+  // 🧪 DEBUG: Test endpoint for Gemini logging verification
+  app.get('/api/test-gemini-log', async (req, res) => {
+    const { logGeminiUsage } = await import('./utils/tokenLogger');
+    
+    console.log('[TEST] Starting Gemini logging test...');
+    const beforeCount = await db.execute(sql`SELECT COUNT(*) as cnt FROM token_usage WHERE model LIKE 'gemini%'`);
+    
+    try {
+      await logGeminiUsage({
+        model: 'gemini-2.0-flash',
+        promptTokens: 100,
+        completionTokens: 50,
+        feature: 'test-logging',
+        requestStartTime: Date.now() - 500,
+      });
+      
+      const afterCount = await db.execute(sql`SELECT COUNT(*) as cnt FROM token_usage WHERE model LIKE 'gemini%'`);
+      const before = Number(beforeCount.rows?.[0]?.cnt || 0);
+      const after = Number(afterCount.rows?.[0]?.cnt || 0);
+      
+      console.log('[TEST] Gemini records: before=' + before + ', after=' + after);
+      
+      res.json({
+        success: after > before,
+        before,
+        after,
+        message: after > before ? 'Gemini logging works!' : 'Logging failed - no new record created'
+      });
+    } catch (error: any) {
+      console.error('[TEST] Gemini logging test failed:', error);
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
   // 🚫 DISABLED: Google News cache initialization (뉴스 기능 비활성화)
   // initializeNewsCache().catch(err => {
   //   console.error('[GoogleNews] Failed to initialize cache:', err);
@@ -1484,7 +1518,7 @@ JSON 형식으로 응답하세요:
       
       // JSON 추출 (```json ... ``` 형식 처리)
       if (responseText.startsWith('```')) {
-        responseText = responseText.replace(/```json?\n?/g, '').replace(/```$/g, '').trim();
+        responseText = responseText.replace(/```json?`[TEST] Gemini records: before=${before}, after=${after}`n?/g, '').replace(/```$/g, '').trim();
       }
       
       let parsedCards;
@@ -2776,7 +2810,7 @@ JSON 형식으로 응답하세요:
 
       // 전문성 강화 프롬프트 생성
       const professionalPrompt = generateProfessionalPrompt(enhancedPersona);
-      const enhancedAdditionalPrompt = additionalPrompt ? `${additionalPrompt}\n\n${professionalPrompt}` : professionalPrompt;
+      const enhancedAdditionalPrompt = additionalPrompt ? `${additionalPrompt}`[TEST] Gemini records: before=${before}, after=${after}`n`[TEST] Gemini records: before=${before}, after=${after}`n${professionalPrompt}` : professionalPrompt;
 
       // Get user's language preference from request body or default to Korean
       const userLanguage = req.body.userLanguage || "ko";
@@ -3190,8 +3224,8 @@ JSON 형식으로 응답하세요:
       const messages = await storage.getGroupChatMessages(groupChatIdNum, 50);
       
       // VERDICT 메시지에서 발언자 정보 추출 (** 이모지 이름** 패턴)
-      const speakerPattern = /^\*\*([^\s\*]+)\s+([^*]+)\*\*/;
-      const titlePattern = /\(([^)]+)\)/;
+      const speakerPattern = /^`[TEST] Gemini records: before=${before}, after=${after}`*`[TEST] Gemini records: before=${before}, after=${after}`*([^`[TEST] Gemini records: before=${before}, after=${after}`s`[TEST] Gemini records: before=${before}, after=${after}`*]+)`[TEST] Gemini records: before=${before}, after=${after}`s+([^*]+)`[TEST] Gemini records: before=${before}, after=${after}`*`[TEST] Gemini records: before=${before}, after=${after}`*/;
+      const titlePattern = /`[TEST] Gemini records: before=${before}, after=${after}`(([^)]+)`[TEST] Gemini records: before=${before}, after=${after}`)/;
       
       const existingSpeakers: Array<{ name: string; title: string; role: string; messageCount: number }> = [];
       const speakerCounts: Record<string, number> = {};
@@ -3519,7 +3553,7 @@ JSON 형식으로 응답하세요:
             .slice(0, 5)
             .map((s: any) => `- ${s.title || ''}: ${(s.snippet || '').slice(0, 150)}`);
           if (validSources.length > 0) {
-            searchContext = validSources.join('\n');
+            searchContext = validSources.join('`[TEST] Gemini records: before=${before}, after=${after}`n');
           }
         }
         
@@ -3527,7 +3561,7 @@ JSON 형식으로 응답하세요:
         if (msg.content && previousDialogue.length < 8) {
           const content = msg.content;
           // VERDICT 메시지에서 이름 추출 또는 모든 AI 메시지 수집
-          if (msg.agentName || content.match(/^\*\*[^\*]+\*\*/)) {
+          if (msg.agentName || content.match(/^`[TEST] Gemini records: before=${before}, after=${after}`*`[TEST] Gemini records: before=${before}, after=${after}`*[^`[TEST] Gemini records: before=${before}, after=${after}`*]+`[TEST] Gemini records: before=${before}, after=${after}`*`[TEST] Gemini records: before=${before}, after=${after}`*/)) {
             previousDialogue.push(content.slice(0, 300));
           }
         }
@@ -3538,7 +3572,7 @@ JSON 형식으로 응답하세요:
         originalQuestion = "이 주제에 대한 토론";
       }
       
-      const previousContext = previousDialogue.join('\n\n---\n\n');
+      const previousContext = previousDialogue.join('`[TEST] Gemini records: before=${before}, after=${after}`n`[TEST] Gemini records: before=${before}, after=${after}`n---`[TEST] Gemini records: before=${before}, after=${after}`n`[TEST] Gemini records: before=${before}, after=${after}`n');
       
       console.log(`[🎭 EXPAND SPEAKER] ${speakerName} (${speakerTitle}) - hasSpokenBefore: ${isExisting !== false}, question: "${originalQuestion?.slice(0, 50) || 'N/A'}...", context: ${previousDialogue.length} messages`);
       
@@ -3613,7 +3647,7 @@ JSON 형식으로 응답하세요:
         evidenceContext = verifiedEvidence
           .slice(0, 3)
           .map((e, i) => `📰 발언 ${i+1}: "${e.quote.slice(0, 200)}..." (출처: ${e.source})`)
-          .join('\n');
+          .join('`[TEST] Gemini records: before=${before}, after=${after}`n');
       }
       
       // 🎯 Step 77: 증거 없는 새 발언자는 Inference Mode로 진행
@@ -3670,7 +3704,7 @@ JSON 형식으로 응답하세요:
       const speakerDisplay = expandedResponse.title 
         ? `${expandedResponse.name} (${expandedResponse.title})`
         : expandedResponse.name;
-      const turnContent = `**${expandedResponse.speaker_icon} ${speakerDisplay}**\n\n${expandedResponse.message}`;
+      const turnContent = `**${expandedResponse.speaker_icon} ${speakerDisplay}**`[TEST] Gemini records: before=${before}, after=${after}`n`[TEST] Gemini records: before=${before}, after=${after}`n${expandedResponse.message}`;
       
       // 🎯 Step 49 v3 Fix: 확장 발언에 출처 추가 (수집된 출처 중 상위 3개)
       const expandedSources = collectedSources.length > 0 
@@ -4039,7 +4073,7 @@ JSON 형식으로 응답하세요:
       
       if (fs.existsSync(filePath)) {
         // Serve the original file
-        const safeFilename = document.originalName.replace(/[^\w\s.-]/g, '_');
+        const safeFilename = document.originalName.replace(/[^`[TEST] Gemini records: before=${before}, after=${after}`w`[TEST] Gemini records: before=${before}, after=${after}`s.-]/g, '_');
         const encodedFilename = encodeURIComponent(document.originalName);
         
         res.setHeader('Content-Type', document.mimeType);
@@ -4047,7 +4081,7 @@ JSON 형식으로 응답하세요:
         res.sendFile(path.resolve(filePath));
       } else {
         // Fallback to extracted content
-        const safeFilename = document.originalName.replace(/[^\w\s.-]/g, '_');
+        const safeFilename = document.originalName.replace(/[^`[TEST] Gemini records: before=${before}, after=${after}`w`[TEST] Gemini records: before=${before}, after=${after}`s.-]/g, '_');
         const encodedFilename = encodeURIComponent(document.originalName);
 
         res.setHeader('Content-Type', 'text/plain; charset=utf-8');
@@ -4211,12 +4245,12 @@ JSON 형식으로 응답하세요:
       let textAnalysis = currentDescription;
       
       // If already has Vision analysis, extract only the text part
-      const textAnalysisMatch = currentDescription.match(/\[텍스트 분석\]\n([\s\S]*?)(?:\n\n\[시각적 분석\]|$)/);
+      const textAnalysisMatch = currentDescription.match(/`[TEST] Gemini records: before=${before}, after=${after}`[텍스트 분석`[TEST] Gemini records: before=${before}, after=${after}`]`[TEST] Gemini records: before=${before}, after=${after}`n([`[TEST] Gemini records: before=${before}, after=${after}`s`[TEST] Gemini records: before=${before}, after=${after}`S]*?)(?:`[TEST] Gemini records: before=${before}, after=${after}`n`[TEST] Gemini records: before=${before}, after=${after}`n`[TEST] Gemini records: before=${before}, after=${after}`[시각적 분석`[TEST] Gemini records: before=${before}, after=${after}`]|$)/);
       if (textAnalysisMatch) {
         textAnalysis = textAnalysisMatch[1];
       }
       
-      const updatedDescription = `[텍스트 분석]\n${textAnalysis}\n\n[시각적 분석]\n${visionResult}`;
+      const updatedDescription = `[텍스트 분석]`[TEST] Gemini records: before=${before}, after=${after}`n${textAnalysis}`[TEST] Gemini records: before=${before}, after=${after}`n`[TEST] Gemini records: before=${before}, after=${after}`n[시각적 분석]`[TEST] Gemini records: before=${before}, after=${after}`n${visionResult}`;
       
       // Update visionAnalysis to mark as processed and add benefits
       const visionAnalysis: any = document.visionAnalysis || {};
@@ -4892,7 +4926,7 @@ JSON 형식으로 응답하세요:
         const additionalPersona = persona.trim();
         if (additionalPersona) {
           if (currentDescription) {
-            updateData.description = `${currentDescription}\n\n[추가 설정]: ${additionalPersona}`;
+            updateData.description = `${currentDescription}`[TEST] Gemini records: before=${before}, after=${after}`n`[TEST] Gemini records: before=${before}, after=${after}`n[추가 설정]: ${additionalPersona}`;
           } else {
             updateData.description = additionalPersona;
           }
@@ -5523,8 +5557,8 @@ export async function setupDocumentFix(app: Express) {
               if (doc.mimeType.includes('text/plain')) {
                 const textContent = fs.readFileSync(filePath, 'utf-8');
                 extractedText = textContent
-                  .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F]/g, '')
-                  .replace(/\uFFFD/g, '')
+                  .replace(/[`[TEST] Gemini records: before=${before}, after=${after}`x00-`[TEST] Gemini records: before=${before}, after=${after}`x08`[TEST] Gemini records: before=${before}, after=${after}`x0B`[TEST] Gemini records: before=${before}, after=${after}`x0C`[TEST] Gemini records: before=${before}, after=${after}`x0E-`[TEST] Gemini records: before=${before}, after=${after}`x1F`[TEST] Gemini records: before=${before}, after=${after}`x7F-`[TEST] Gemini records: before=${before}, after=${after}`x9F]/g, '')
+                  .replace(/`[TEST] Gemini records: before=${before}, after=${after}`uFFFD/g, '')
                   .trim();
               }
               // DOCX 파일 처리
@@ -5532,15 +5566,15 @@ export async function setupDocumentFix(app: Express) {
                        doc.mimeType.includes('application/msword')) {
                 const result = await mammoth.extractRawText({ path: filePath });
                 extractedText = result.value
-                  .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F]/g, '')
-                  .replace(/\uFFFD/g, '')
+                  .replace(/[`[TEST] Gemini records: before=${before}, after=${after}`x00-`[TEST] Gemini records: before=${before}, after=${after}`x08`[TEST] Gemini records: before=${before}, after=${after}`x0B`[TEST] Gemini records: before=${before}, after=${after}`x0C`[TEST] Gemini records: before=${before}, after=${after}`x0E-`[TEST] Gemini records: before=${before}, after=${after}`x1F`[TEST] Gemini records: before=${before}, after=${after}`x7F-`[TEST] Gemini records: before=${before}, after=${after}`x9F]/g, '')
+                  .replace(/`[TEST] Gemini records: before=${before}, after=${after}`uFFFD/g, '')
                   .trim();
               }
               // TXT 파일 처리
               else if (doc.mimeType.includes('text/plain')) {
                 extractedText = fs.readFileSync(filePath, 'utf-8')
-                  .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F]/g, '')
-                  .replace(/\uFFFD/g, '')
+                  .replace(/[`[TEST] Gemini records: before=${before}, after=${after}`x00-`[TEST] Gemini records: before=${before}, after=${after}`x08`[TEST] Gemini records: before=${before}, after=${after}`x0B`[TEST] Gemini records: before=${before}, after=${after}`x0C`[TEST] Gemini records: before=${before}, after=${after}`x0E-`[TEST] Gemini records: before=${before}, after=${after}`x1F`[TEST] Gemini records: before=${before}, after=${after}`x7F-`[TEST] Gemini records: before=${before}, after=${after}`x9F]/g, '')
+                  .replace(/`[TEST] Gemini records: before=${before}, after=${after}`uFFFD/g, '')
                   .trim();
               }
               
@@ -6004,7 +6038,7 @@ export async function setupDocumentFix(app: Express) {
           if (existingChats.length > 0) {
             const duplicateCount = existingChats.filter((chat: { title: string }) => 
               chat.title === proposedTitle || 
-              /^.+ \(\d+\)$/.test(chat.title || '')
+              /^.+ `[TEST] Gemini records: before=${before}, after=${after}`(`[TEST] Gemini records: before=${before}, after=${after}`d+`[TEST] Gemini records: before=${before}, after=${after}`)$/.test(chat.title || '')
             ).length;
             
             if (duplicateCount > 0) {
@@ -6110,7 +6144,7 @@ export async function setupDocumentFix(app: Express) {
       }
 
       // 환영 메시지 생성 (시스템 메시지)
-      const welcomeMessage = `🎉 "${title}" 대화방이 생성되었습니다!\n\n👥 참여자들과 함께 즐거운 대화를 나누어보세요. 챗봇들에게 @를 붙여서 질문하거나, 자유롭게 대화를 시작할 수 있습니다.`;
+      const welcomeMessage = `🎉 "${title}" 대화방이 생성되었습니다!`[TEST] Gemini records: before=${before}, after=${after}`n`[TEST] Gemini records: before=${before}, after=${after}`n👥 참여자들과 함께 즐거운 대화를 나누어보세요. 챗봇들에게 @를 붙여서 질문하거나, 자유롭게 대화를 시작할 수 있습니다.`;
       
       await storage.createGroupChatMessage({
         groupChatId: groupChat.id,
@@ -6635,7 +6669,7 @@ export async function setupDocumentFix(app: Express) {
           } catch (error) {
             console.error(`[🌐 언어 감지 오류]`, error);
             // fallback: 간단한 휴리스틱
-            const koreanRegex = /[\uAC00-\uD7AF\u1100-\u11FF\u3130-\u318F]/;
+            const koreanRegex = /[`[TEST] Gemini records: before=${before}, after=${after}`uAC00-`[TEST] Gemini records: before=${before}, after=${after}`uD7AF`[TEST] Gemini records: before=${before}, after=${after}`u1100-`[TEST] Gemini records: before=${before}, after=${after}`u11FF`[TEST] Gemini records: before=${before}, after=${after}`u3130-`[TEST] Gemini records: before=${before}, after=${after}`u318F]/;
             detectedLanguage = koreanRegex.test(content.trim()) ? 'ko' : 'en';
           }
 
@@ -6730,7 +6764,7 @@ export async function setupDocumentFix(app: Express) {
                         basis: p.basis || '',
                         linkedReceiptIds: p.linkedReceiptIds || [],
                         supportive_indices: p.supportive_indices || [], // 🎯 V74.0i: 원본 indices 보존
-                        speakerId: p.speakerId || p.name.replace(/\s+/g, '_').toLowerCase()
+                        speakerId: p.speakerId || p.name.replace(/`[TEST] Gemini records: before=${before}, after=${after}`s+/g, '_').toLowerCase()
                         // 🎯 V74.0i: _remapped는 저장 시점에 설정하지 않음 (재매핑 전이므로)
                       })),
                       hookPerspectivesSavedAt: Date.now()
@@ -6762,7 +6796,7 @@ export async function setupDocumentFix(app: Express) {
                   basis: p.basis || '',
                   linkedReceiptIds: p.linkedReceiptIds || [],
                   supportive_indices: p.supportive_indices || [], // 🎯 V74.0i: 원본 indices 보존
-                  speakerId: p.speakerId || p.name.replace(/\s+/g, '_').toLowerCase()
+                  speakerId: p.speakerId || p.name.replace(/`[TEST] Gemini records: before=${before}, after=${after}`s+/g, '_').toLowerCase()
                   // 🎯 V74.0i: _remapped는 Watch에서 재매핑 후 설정
                 }))
               };
@@ -6820,8 +6854,8 @@ export async function setupDocumentFix(app: Express) {
                   }
                   
                   // 언어 감지 (품질 게이트 전에 필요)
-                  const hasKorean = /[\uAC00-\uD7AF\u1100-\u11FF\u3130-\u318F]/.test(content.trim());
-                  const hasJapanese = /[\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FFF]/.test(content.trim());
+                  const hasKorean = /[`[TEST] Gemini records: before=${before}, after=${after}`uAC00-`[TEST] Gemini records: before=${before}, after=${after}`uD7AF`[TEST] Gemini records: before=${before}, after=${after}`u1100-`[TEST] Gemini records: before=${before}, after=${after}`u11FF`[TEST] Gemini records: before=${before}, after=${after}`u3130-`[TEST] Gemini records: before=${before}, after=${after}`u318F]/.test(content.trim());
+                  const hasJapanese = /[`[TEST] Gemini records: before=${before}, after=${after}`u3040-`[TEST] Gemini records: before=${before}, after=${after}`u309F`[TEST] Gemini records: before=${before}, after=${after}`u30A0-`[TEST] Gemini records: before=${before}, after=${after}`u30FF`[TEST] Gemini records: before=${before}, after=${after}`u4E00-`[TEST] Gemini records: before=${before}, after=${after}`u9FFF]/.test(content.trim());
                   const watchLang: 'ko' | 'en' | 'ja' = hasKorean ? 'ko' : hasJapanese ? 'ja' : 'en';
                   
                   // 🎯 CP1: 개념형 질문 감지 및 쿼리 플랜 로그
@@ -6856,7 +6890,7 @@ export async function setupDocumentFix(app: Express) {
                   // 🎯 V67.0: searchResults → watchFullCatalog 변환 로그
                   console.log(`[ONESHOT_TO_CATALOG] TRACE=${watchTraceId} q="${content.trim().slice(0, 50)}..." source=${catalogSourceLabel} raw=${rawCatalog.length} filtered=${watchFullCatalog.length} removed=${removed.length}`);
                   watchFullCatalog.slice(0, 15).forEach((r: any, idx: number) => {
-                    console.log(`  [SR#${idx + 1}] title="${(r.title || 'N/A').slice(0, 40)}" source=${r.source || r.displayLink || 'unknown'} snippet="${(r.snippet || '').slice(0, 60).replace(/\n/g, ' ')}..."`);
+                    console.log(`  [SR#${idx + 1}] title="${(r.title || 'N/A').slice(0, 40)}" source=${r.source || r.displayLink || 'unknown'} snippet="${(r.snippet || '').slice(0, 60).replace(/`[TEST] Gemini records: before=${before}, after=${after}`n/g, ' ')}..."`);
                   });
                   
                   // 초기 4턴 구성 (perspectives에서 가져오기)
@@ -6977,15 +7011,15 @@ export async function setupDocumentFix(app: Express) {
                   // 🎯 V75.0c: generic label 패턴 (정규화 + regex로 모든 변형 포함)
                   const isGenericLabel = (label: string): boolean => {
                     if (!label) return true;
-                    const normalized = label.trim().replace(/\s+/g, ' ');
+                    const normalized = label.trim().replace(/`[TEST] Gemini records: before=${before}, after=${after}`s+/g, ' ');
                     if (normalized === '') return true;
                     // 정확한 일치
                     const exactGeneric = new Set(['참여자', 'Participant', 'Speaker', '패널', '관계자', 'Unknown', '화자', 'Guest']);
                     if (exactGeneric.has(normalized)) return true;
                     // 패턴 매칭: "패널 1", "참여자12", "Speaker 11", "화자A1" 등 모든 suffix
-                    if (/^(참여자|Participant|Speaker|패널|관계자|화자|Guest)[\s\-_.0-9A-Za-z]*$/i.test(normalized)) return true;
+                    if (/^(참여자|Participant|Speaker|패널|관계자|화자|Guest)[`[TEST] Gemini records: before=${before}, after=${after}`s`[TEST] Gemini records: before=${before}, after=${after}`-_.0-9A-Za-z]*$/i.test(normalized)) return true;
                     // 역할 템플릿: "speaker_a", "speaker_b", "speaker_1" 등
-                    if (/^speaker[\s_\-]?[a-z0-9]+$/i.test(normalized)) return true;
+                    if (/^speaker[`[TEST] Gemini records: before=${before}, after=${after}`s_`[TEST] Gemini records: before=${before}, after=${after}`-]?[a-z0-9]+$/i.test(normalized)) return true;
                     return false;
                   };
                   
@@ -7026,7 +7060,7 @@ export async function setupDocumentFix(app: Express) {
                   // 🎯 V80.2: watchPerspectives 풀네임으로 덮어쓰기 (최우선 - 대화방 표시용)
                   for (const p of watchPerspectives) {
                     if (p.name && !isGenericLabel(p.name)) {
-                      const speakerId = p.speakerId || p.name.replace(/\s+/g, '_').toLowerCase();
+                      const speakerId = p.speakerId || p.name.replace(/`[TEST] Gemini records: before=${before}, after=${after}`s+/g, '_').toLowerCase();
                       // perspectives의 풀네임이 스크립트 축약명보다 우선 (덮어쓰기)
                       speakerIdToLabelMap[speakerId] = p.name.trim();
                     }
@@ -7821,11 +7855,11 @@ BBC, NHK, KBS 스페셜급의 심층 다큐멘터리를 제작해온 경력 20�
       
       // 🎬 V103.0: Fact Guard - 실명 인물 사용 시 제한 (팬픽 제외)
       const realPeoplePatterns = [
-        /trump|biden|obama|clinton|bush|putin|zelensky|xi\s*jinping|macron|merkel|modi|netanyahu|maduro|bolsonaro/i,
+        /trump|biden|obama|clinton|bush|putin|zelensky|xi`[TEST] Gemini records: before=${before}, after=${after}`s*jinping|macron|merkel|modi|netanyahu|maduro|bolsonaro/i,
         /트럼프|마두로|바이든|시진핑|푸틴|젤렌스키|윤석열|이재명|김정은|오바마|클린턴|마크롱|메르켈|모디/i,
-        /elon|musk|bezos|zuckerberg|gates|cook|pichai|nadella|altman|sam\s*bankman|warren\s*buffett/i,
+        /elon|musk|bezos|zuckerberg|gates|cook|pichai|nadella|altman|sam`[TEST] Gemini records: before=${before}, after=${after}`s*bankman|warren`[TEST] Gemini records: before=${before}, after=${after}`s*buffett/i,
         /일론|머스크|베조스|저커버그|게이츠|쿡|알트만|이재용|정의선|최태원|김범수/i,
-        /taylor\s*swift|kanye|kardashian|bts|blackpink|손흥민|류현진|이강인|손석희|유재석/i
+        /taylor`[TEST] Gemini records: before=${before}, after=${after}`s*swift|kanye|kardashian|bts|blackpink|손흥민|류현진|이강인|손석희|유재석/i
       ];
       const isRealPeopleLikely = characters.some((c: string) => 
         realPeoplePatterns.some(pattern => pattern.test(c))
@@ -7999,7 +8033,7 @@ JSON 형식으로 응답해주세요:
       const responseText = result.response.text();
       
       // JSON 추출
-      const jsonMatch = responseText.match(/\{[\s\S]*\}/);
+      const jsonMatch = responseText.match(/`[TEST] Gemini records: before=${before}, after=${after}`{[`[TEST] Gemini records: before=${before}, after=${after}`s`[TEST] Gemini records: before=${before}, after=${after}`S]*`[TEST] Gemini records: before=${before}, after=${after}`}/);
       if (!jsonMatch) {
         throw new Error('Failed to parse AI response');
       }
@@ -8052,7 +8086,7 @@ JSON 형식으로 응답해주세요:
       const existingInfo = Object.entries(existingFields || {})
         .filter(([_, v]) => v)
         .map(([k, v]) => `- ${k}: ${v}`)
-        .join('\n');
+        .join('`[TEST] Gemini records: before=${before}, after=${after}`n');
       
       // 장르별 페르소나
       const genrePersonas: Record<string, string> = {
@@ -8076,7 +8110,7 @@ JSON 형식으로 응답해주세요:
       
       const fieldsToGenerate = emptyFields
         .map((f: string) => fieldDescriptions[f] || f)
-        .join('\n');
+        .join('`[TEST] Gemini records: before=${before}, after=${after}`n');
       
       const prompt = `${selectedPersona}
 
@@ -8084,7 +8118,7 @@ JSON 형식으로 응답해주세요:
 참여 인물: ${characterList}
 핵심 상황: ${topicDesc}
 장르: ${genre || '일반'}
-${existingInfo ? `\n[사용자가 이미 입력한 설정 - 이 내용과 개연성 있게 연결하세요]\n${existingInfo}` : ''}
+${existingInfo ? ``[TEST] Gemini records: before=${before}, after=${after}`n[사용자가 이미 입력한 설정 - 이 내용과 개연성 있게 연결하세요]`[TEST] Gemini records: before=${before}, after=${after}`n${existingInfo}` : ''}
 
 [작성 요청]
 다음 빈 필드만 채워주세요. 사용자가 이미 입력한 내용과 자연스럽게 연결되도록 작성하세요:
@@ -8092,7 +8126,7 @@ ${fieldsToGenerate}
 
 JSON 형식으로 응답:
 {
-${emptyFields.map((f: string) => `  "${f}": "..."`).join(',\n')}
+${emptyFields.map((f: string) => `  "${f}": "..."`).join(',`[TEST] Gemini records: before=${before}, after=${after}`n')}
 }`;
 
       // Gemini API 호출
@@ -8104,7 +8138,7 @@ ${emptyFields.map((f: string) => `  "${f}": "..."`).join(',\n')}
       const responseText = result.response.text();
       
       // JSON 추출
-      const jsonMatch = responseText.match(/\{[\s\S]*\}/);
+      const jsonMatch = responseText.match(/`[TEST] Gemini records: before=${before}, after=${after}`{[`[TEST] Gemini records: before=${before}, after=${after}`s`[TEST] Gemini records: before=${before}, after=${after}`S]*`[TEST] Gemini records: before=${before}, after=${after}`}/);
       if (!jsonMatch) {
         throw new Error('Failed to parse AI response');
       }
@@ -8147,7 +8181,7 @@ ${emptyFields.map((f: string) => `  "${f}": "..."`).join(',\n')}
       }
       
       // 대화 내용 정리
-      const dialogueText = messages.map((m: any) => `${m.speaker}: ${m.content}`).join('\n');
+      const dialogueText = messages.map((m: any) => `${m.speaker}: ${m.content}`).join('`[TEST] Gemini records: before=${before}, after=${after}`n');
       
       const prompt = `당신은 숙련된 **TV 드라마 시나리오 작가**입니다. 
 
@@ -8163,7 +8197,7 @@ Scene 번호: ${sceneNumber}
 - 세계관: ${currentSettings?.worldview || '미정'}
 - 플롯: ${currentSettings?.plot || '미정'}
 
-${previousSceneSummary ? `[이전 Scene 요약]\n${previousSceneSummary}\n` : ''}
+${previousSceneSummary ? `[이전 Scene 요약]`[TEST] Gemini records: before=${before}, after=${after}`n${previousSceneSummary}`[TEST] Gemini records: before=${before}, after=${after}`n` : ''}
 
 [대화 내용]
 ${dialogueText.slice(0, 3000)}
@@ -8188,7 +8222,7 @@ ${dialogueText.slice(0, 3000)}
       const responseText = result.response.text();
       
       // JSON 추출
-      const jsonMatch = responseText.match(/\{[\s\S]*\}/);
+      const jsonMatch = responseText.match(/`[TEST] Gemini records: before=${before}, after=${after}`{[`[TEST] Gemini records: before=${before}, after=${after}`s`[TEST] Gemini records: before=${before}, after=${after}`S]*`[TEST] Gemini records: before=${before}, after=${after}`}/);
       if (!jsonMatch) {
         throw new Error('Failed to parse scene summary');
       }
@@ -8292,8 +8326,8 @@ ${dialogueText.slice(0, 3000)}
       if (previousScenes && previousScenes.length > 0) {
         const recentScenes = previousScenes.slice(-3); // 최근 3개 Scene만
         previousScenesContext = recentScenes.map((scene: any) => 
-          `Scene ${scene.sceneNumber}: ${scene.summary || '진행 중'}\n  - 핵심갈등: ${scene.keyConflict || '없음'}\n  - 클리프행어: ${scene.cliffhanger || '없음'}\n  - 시간: ${scene.settings?.time || '미정'}\n  - 장소: ${scene.settings?.location || '미정'}`
-        ).join('\n\n');
+          `Scene ${scene.sceneNumber}: ${scene.summary || '진행 중'}`[TEST] Gemini records: before=${before}, after=${after}`n  - 핵심갈등: ${scene.keyConflict || '없음'}`[TEST] Gemini records: before=${before}, after=${after}`n  - 클리프행어: ${scene.cliffhanger || '없음'}`[TEST] Gemini records: before=${before}, after=${after}`n  - 시간: ${scene.settings?.time || '미정'}`[TEST] Gemini records: before=${before}, after=${after}`n  - 장소: ${scene.settings?.location || '미정'}`
+        ).join('`[TEST] Gemini records: before=${before}, after=${after}`n`[TEST] Gemini records: before=${before}, after=${after}`n');
         
         // 🎬 Step 3: 마지막 씬 결말 정보 (Scene Bridge 생성용)
         const lastScene = previousScenes[previousScenes.length - 1];
@@ -8338,7 +8372,7 @@ ${genreHint}
 [현재 맥락]
 ${currentContext || '새로운 시나리오 시작'}
 
-${previousScenesContext ? `[이전 Scene 요약]\n${previousScenesContext}\n` : ''}
+${previousScenesContext ? `[이전 Scene 요약]`[TEST] Gemini records: before=${before}, after=${after}`n${previousScenesContext}`[TEST] Gemini records: before=${before}, after=${after}`n` : ''}
 ${lastSceneEnding}
 [이번 Scene 번호]
 Scene ${currentSceneNumber || 1}
@@ -8346,7 +8380,7 @@ Scene ${currentSceneNumber || 1}
 [이번 Scene 턴 수]
 ${targetTokens ? Math.floor(targetTokens / 400) : 10}턴 (토큰: ${targetTokens || 4000})
 
-${coreSituation?.trim() ? `[사용자가 원하는 핵심 상황]\n${coreSituation}` : '[사용자가 핵심 상황을 지정하지 않음 - 전개 방식에 맞는 상황 추천]'}
+${coreSituation?.trim() ? `[사용자가 원하는 핵심 상황]`[TEST] Gemini records: before=${before}, after=${after}`n${coreSituation}` : '[사용자가 핵심 상황을 지정하지 않음 - 전개 방식에 맞는 상황 추천]'}
 
 위 정보와 **${modeConfig.name}** 전개 방식을 바탕으로 가장 어울리는 연출 요소를 JSON 형식으로 추천하세요:
 
@@ -8370,7 +8404,7 @@ ${coreSituation?.trim() ? `[사용자가 원하는 핵심 상황]\n${coreSituati
       const responseText = result.response.text();
       
       // JSON 추출
-      const jsonMatch = responseText.match(/\{[\s\S]*\}/);
+      const jsonMatch = responseText.match(/`[TEST] Gemini records: before=${before}, after=${after}`{[`[TEST] Gemini records: before=${before}, after=${after}`s`[TEST] Gemini records: before=${before}, after=${after}`S]*`[TEST] Gemini records: before=${before}, after=${after}`}/);
       if (!jsonMatch) {
         throw new Error('Failed to parse AI recommendation');
       }
@@ -8412,7 +8446,7 @@ ${coreSituation?.trim() ? `[사용자가 원하는 핵심 상황]\n${coreSituati
       
       const contextSummary = recentScenes.map((s: any) => 
         `Scene ${s.sceneNumber}: ${s.summary} (핵심갈등: ${s.keyConflict})`
-      ).join('\n');
+      ).join('`[TEST] Gemini records: before=${before}, after=${after}`n');
       
       const prompt = `당신은 시나리오 연결 전문가입니다.
 
@@ -8504,7 +8538,7 @@ ${lastScene.cliffhanger}
       // 🎯 Step 16v2: DEEPDIVE 프리픽스 파싱 (단일 노드 응답용)
       let deepDiveNodeId: string | null = null;
       let cleanQuestion = question.trim();
-      const deepDiveMatch = cleanQuestion.match(/^\[DEEPDIVE:(\w+)\]\s*(.+)$/);
+      const deepDiveMatch = cleanQuestion.match(/^`[TEST] Gemini records: before=${before}, after=${after}`[DEEPDIVE:(`[TEST] Gemini records: before=${before}, after=${after}`w+)`[TEST] Gemini records: before=${before}, after=${after}`]`[TEST] Gemini records: before=${before}, after=${after}`s*(.+)$/);
       if (deepDiveMatch) {
         deepDiveNodeId = deepDiveMatch[1];
         cleanQuestion = deepDiveMatch[2];
@@ -8603,7 +8637,7 @@ ${lastScene.cliffhanger}
       // 메타데이터 패턴 감지 및 정리
       if (displayQuestion.includes('Target_Entity:') || displayQuestion.includes('**Target_Entity:**')) {
         // Verdict_Question만 추출 (가장 중요한 질문 부분)
-        const verdictMatch = displayQuestion.match(/(?:\*\*)?Verdict[_\s]*Question(?:\*\*)?[:：]\s*(.+?)(?:$|\n)/i);
+        const verdictMatch = displayQuestion.match(/(?:`[TEST] Gemini records: before=${before}, after=${after}`*`[TEST] Gemini records: before=${before}, after=${after}`*)?Verdict[_`[TEST] Gemini records: before=${before}, after=${after}`s]*Question(?:`[TEST] Gemini records: before=${before}, after=${after}`*`[TEST] Gemini records: before=${before}, after=${after}`*)?[:：]`[TEST] Gemini records: before=${before}, after=${after}`s*(.+?)(?:$|`[TEST] Gemini records: before=${before}, after=${after}`n)/i);
         if (verdictMatch) {
           displayQuestion = verdictMatch[1].trim();
           console.log(`[🎯 Step 212] Extracted Verdict_Question from metadata: "${displayQuestion.substring(0, 50)}..."`);
@@ -8755,7 +8789,7 @@ ${lastScene.cliffhanger}
               
               // 🎯 Step 100b Fix: 라이브 스트리밍과 동일한 VERDICT 형식으로 content 포맷팅
               // 프론트엔드가 **아이콘 이름 (역할)** 형식을 보고 말풍선 스타일로 렌더링함
-              const formattedContent = `**${speakerIcon} ${displayName}**\n\n${msg.content || ''}`;
+              const formattedContent = `**${speakerIcon} ${displayName}**`[TEST] Gemini records: before=${before}, after=${after}`n`[TEST] Gemini records: before=${before}, after=${after}`n${msg.content || ''}`;
               
               // 메시지 저장
               // 🎯 Step 100b Fix: 첫 번째 메시지에 questionAsked 설정 (speakers API에서 originalQuestion 찾기 위해)
@@ -9117,7 +9151,7 @@ ${lastScene.cliffhanger}
       let dbBackgroundSummary = rawBackgroundSummary;
       if (rawBackgroundSummary && (rawBackgroundSummary.includes('Target_Entity:') || rawBackgroundSummary.includes('**Target_Entity:**'))) {
         // News_Summary 부분 추출
-        const summaryMatch = rawBackgroundSummary.match(/(?:\*\*)?News[_\s]*Summary(?:\*\*)?[:：]\s*(.+?)(?=\s*(?:\*\*)?Verdict[_\s]*Question|\s*$)/i);
+        const summaryMatch = rawBackgroundSummary.match(/(?:`[TEST] Gemini records: before=${before}, after=${after}`*`[TEST] Gemini records: before=${before}, after=${after}`*)?News[_`[TEST] Gemini records: before=${before}, after=${after}`s]*Summary(?:`[TEST] Gemini records: before=${before}, after=${after}`*`[TEST] Gemini records: before=${before}, after=${after}`*)?[:：]`[TEST] Gemini records: before=${before}, after=${after}`s*(.+?)(?=`[TEST] Gemini records: before=${before}, after=${after}`s*(?:`[TEST] Gemini records: before=${before}, after=${after}`*`[TEST] Gemini records: before=${before}, after=${after}`*)?Verdict[_`[TEST] Gemini records: before=${before}, after=${after}`s]*Question|`[TEST] Gemini records: before=${before}, after=${after}`s*$)/i);
         if (summaryMatch) {
           dbBackgroundSummary = summaryMatch[1].trim();
           console.log(`[🎯 Step 212] Extracted News_Summary for anchor teaser: "${dbBackgroundSummary.substring(0, 50)}..."`);
@@ -9428,7 +9462,7 @@ ${lastScene.cliffhanger}
               const confidence = langDetectResult?.confidence || 0;
               
               if (detectedLang && confidence >= 0.5) {
-                const normalizedLang = detectedLang.toLowerCase().split(/[\s\(\-]/)[0].trim();
+                const normalizedLang = detectedLang.toLowerCase().split(/[`[TEST] Gemini records: before=${before}, after=${after}`s`[TEST] Gemini records: before=${before}, after=${after}`(`[TEST] Gemini records: before=${before}, after=${after}`-]/)[0].trim();
                 
                 const langMap: Record<string, string> = {
                   'english': 'en', 'en': 'en',
@@ -9607,7 +9641,7 @@ ${lastScene.cliffhanger}
                 const isPoliticianByPattern = politicianPatterns.some(p => combinedText.includes(p.toLowerCase()));
                 
                 // 블랙리스트 체크
-                const turnNameNormalized = turn.name.replace(/\s+/g, '');
+                const turnNameNormalized = turn.name.replace(/`[TEST] Gemini records: before=${before}, after=${after}`s+/g, '');
                 const isPoliticianByBlacklist = koreanPoliticianBlacklist.some(pol => 
                   turnNameNormalized.includes(pol)
                 );
@@ -9646,38 +9680,38 @@ ${lastScene.cliffhanger}
               const originalMessage = turn.message;
               let cleanedMessage = turn.message
                 // 🎯 V89.2: 가드레일 태그 제거
-                .replace(/\s*\[확인 필요:[^\]]*\]\s*/g, '')
-                .replace(/\s*\[Needs verification:[^\]]*\]\s*/g, '')
-                .replace(/\s*\[要確認:[^\]]*\]\s*/g, '')
-                .replace(/\s*\(확인 필요\)\s*/g, '')
-                .replace(/\s*\(아직 근거 부족\)\s*/g, '')
-                .replace(/\s*\(추정\)\s*/g, '')
-                .replace(/\s*\(가능성\)\s*/g, '')
-                .replace(/\s*\(출처 불분명\)\s*/g, '')
-                .replace(/\s*\(추정\/미확인\)\s*/g, '')
-                .replace(/\s*\(Unverified\)\s*/gi, '')
-                .replace(/\s*\(推定\/未確認\)\s*/g, '')
+                .replace(/`[TEST] Gemini records: before=${before}, after=${after}`s*`[TEST] Gemini records: before=${before}, after=${after}`[확인 필요:[^`[TEST] Gemini records: before=${before}, after=${after}`]]*`[TEST] Gemini records: before=${before}, after=${after}`]`[TEST] Gemini records: before=${before}, after=${after}`s*/g, '')
+                .replace(/`[TEST] Gemini records: before=${before}, after=${after}`s*`[TEST] Gemini records: before=${before}, after=${after}`[Needs verification:[^`[TEST] Gemini records: before=${before}, after=${after}`]]*`[TEST] Gemini records: before=${before}, after=${after}`]`[TEST] Gemini records: before=${before}, after=${after}`s*/g, '')
+                .replace(/`[TEST] Gemini records: before=${before}, after=${after}`s*`[TEST] Gemini records: before=${before}, after=${after}`[要確認:[^`[TEST] Gemini records: before=${before}, after=${after}`]]*`[TEST] Gemini records: before=${before}, after=${after}`]`[TEST] Gemini records: before=${before}, after=${after}`s*/g, '')
+                .replace(/`[TEST] Gemini records: before=${before}, after=${after}`s*`[TEST] Gemini records: before=${before}, after=${after}`(확인 필요`[TEST] Gemini records: before=${before}, after=${after}`)`[TEST] Gemini records: before=${before}, after=${after}`s*/g, '')
+                .replace(/`[TEST] Gemini records: before=${before}, after=${after}`s*`[TEST] Gemini records: before=${before}, after=${after}`(아직 근거 부족`[TEST] Gemini records: before=${before}, after=${after}`)`[TEST] Gemini records: before=${before}, after=${after}`s*/g, '')
+                .replace(/`[TEST] Gemini records: before=${before}, after=${after}`s*`[TEST] Gemini records: before=${before}, after=${after}`(추정`[TEST] Gemini records: before=${before}, after=${after}`)`[TEST] Gemini records: before=${before}, after=${after}`s*/g, '')
+                .replace(/`[TEST] Gemini records: before=${before}, after=${after}`s*`[TEST] Gemini records: before=${before}, after=${after}`(가능성`[TEST] Gemini records: before=${before}, after=${after}`)`[TEST] Gemini records: before=${before}, after=${after}`s*/g, '')
+                .replace(/`[TEST] Gemini records: before=${before}, after=${after}`s*`[TEST] Gemini records: before=${before}, after=${after}`(출처 불분명`[TEST] Gemini records: before=${before}, after=${after}`)`[TEST] Gemini records: before=${before}, after=${after}`s*/g, '')
+                .replace(/`[TEST] Gemini records: before=${before}, after=${after}`s*`[TEST] Gemini records: before=${before}, after=${after}`(추정`[TEST] Gemini records: before=${before}, after=${after}`/미확인`[TEST] Gemini records: before=${before}, after=${after}`)`[TEST] Gemini records: before=${before}, after=${after}`s*/g, '')
+                .replace(/`[TEST] Gemini records: before=${before}, after=${after}`s*`[TEST] Gemini records: before=${before}, after=${after}`(Unverified`[TEST] Gemini records: before=${before}, after=${after}`)`[TEST] Gemini records: before=${before}, after=${after}`s*/gi, '')
+                .replace(/`[TEST] Gemini records: before=${before}, after=${after}`s*`[TEST] Gemini records: before=${before}, after=${after}`(推定`[TEST] Gemini records: before=${before}, after=${after}`/未確認`[TEST] Gemini records: before=${before}, after=${after}`)`[TEST] Gemini records: before=${before}, after=${after}`s*/g, '')
                 // 🎯 V89.5: AI 면피성 발언 제거 (한국어)
-                .replace(/이 부분은 사실과 다를 수 있어요\.?\s*/gi, '')
-                .replace(/그 부분은 사실과 다를 수 있어요\.?\s*/gi, '')
-                .replace(/사실과 다를 수 있습니다\.?\s*/gi, '')
-                .replace(/AI로서 답변드리(면|자면)[\s,]*/gi, '')
-                .replace(/제가 AI(이기 때문에|라서)[\s,]*/gi, '')
-                .replace(/정확하지 않을 수 있습니다\.?\s*/gi, '')
-                .replace(/확인이 필요합니다\.?\s*/gi, '')
-                .replace(/이 부분은 검증이 필요해요\.?\s*/gi, '')
+                .replace(/이 부분은 사실과 다를 수 있어요`[TEST] Gemini records: before=${before}, after=${after}`.?`[TEST] Gemini records: before=${before}, after=${after}`s*/gi, '')
+                .replace(/그 부분은 사실과 다를 수 있어요`[TEST] Gemini records: before=${before}, after=${after}`.?`[TEST] Gemini records: before=${before}, after=${after}`s*/gi, '')
+                .replace(/사실과 다를 수 있습니다`[TEST] Gemini records: before=${before}, after=${after}`.?`[TEST] Gemini records: before=${before}, after=${after}`s*/gi, '')
+                .replace(/AI로서 답변드리(면|자면)[`[TEST] Gemini records: before=${before}, after=${after}`s,]*/gi, '')
+                .replace(/제가 AI(이기 때문에|라서)[`[TEST] Gemini records: before=${before}, after=${after}`s,]*/gi, '')
+                .replace(/정확하지 않을 수 있습니다`[TEST] Gemini records: before=${before}, after=${after}`.?`[TEST] Gemini records: before=${before}, after=${after}`s*/gi, '')
+                .replace(/확인이 필요합니다`[TEST] Gemini records: before=${before}, after=${after}`.?`[TEST] Gemini records: before=${before}, after=${after}`s*/gi, '')
+                .replace(/이 부분은 검증이 필요해요`[TEST] Gemini records: before=${before}, after=${after}`.?`[TEST] Gemini records: before=${before}, after=${after}`s*/gi, '')
                 // 🎯 V89.5: AI 면피성 발언 제거 (영어)
-                .replace(/As an AI,?\s*/gi, '')
-                .replace(/This may not be accurate\.?\s*/gi, '')
-                .replace(/I should note that\s*/gi, '')
-                .replace(/Please verify this\.?\s*/gi, '')
-                .replace(/I cannot confirm\.?\s*/gi, '')
-                .replace(/This is just my understanding\.?\s*/gi, '')
+                .replace(/As an AI,?`[TEST] Gemini records: before=${before}, after=${after}`s*/gi, '')
+                .replace(/This may not be accurate`[TEST] Gemini records: before=${before}, after=${after}`.?`[TEST] Gemini records: before=${before}, after=${after}`s*/gi, '')
+                .replace(/I should note that`[TEST] Gemini records: before=${before}, after=${after}`s*/gi, '')
+                .replace(/Please verify this`[TEST] Gemini records: before=${before}, after=${after}`.?`[TEST] Gemini records: before=${before}, after=${after}`s*/gi, '')
+                .replace(/I cannot confirm`[TEST] Gemini records: before=${before}, after=${after}`.?`[TEST] Gemini records: before=${before}, after=${after}`s*/gi, '')
+                .replace(/This is just my understanding`[TEST] Gemini records: before=${before}, after=${after}`.?`[TEST] Gemini records: before=${before}, after=${after}`s*/gi, '')
                 // 🎯 V89.5: CEO/공인 부적절 슬랭 필터링
-                .replace(/\bBruh,?\s*/gi, '')
-                .replace(/\bLmao,?\s*/gi, '')
-                .replace(/\bLol,?\s*/gi, '')
-                .replace(/\s+/g, ' ').trim();
+                .replace(/`[TEST] Gemini records: before=${before}, after=${after}`bBruh,?`[TEST] Gemini records: before=${before}, after=${after}`s*/gi, '')
+                .replace(/`[TEST] Gemini records: before=${before}, after=${after}`bLmao,?`[TEST] Gemini records: before=${before}, after=${after}`s*/gi, '')
+                .replace(/`[TEST] Gemini records: before=${before}, after=${after}`bLol,?`[TEST] Gemini records: before=${before}, after=${after}`s*/gi, '')
+                .replace(/`[TEST] Gemini records: before=${before}, after=${after}`s+/g, ' ').trim();
               
               if (cleanedMessage !== originalMessage) {
                 console.log(`[🧹 V89.5] 턴 텍스트 정리: "${turn.name}" - 가드레일/면피/슬랭 제거`);
@@ -9706,21 +9740,21 @@ ${lastScene.cliffhanger}
             // 마두로 한국어 패턴 추가 - "마두로 정권을 무너뜨리고 민주주의를 회복해야 합니다" 탐지
             const createPersonaSuicidePatterns = () => [
               // 마두로 관련 (한국어 패턴 강화)
-              { speaker: /마두로|maduro|nicolás|니콜라스/i, forbiddenSrc: '마두로\\s*정권을?\\s*무너뜨려|마두로\\s*정권\\s*붕괴', replacement: '미국의 내정간섭을 규탄합니다' },
-              { speaker: /마두로|maduro|nicolás|니콜라스/i, forbiddenSrc: '민주주의를?\\s*회복해야', replacement: '베네수엘라는 이미 민주주의 국가입니다' },
-              { speaker: /마두로|maduro|nicolás|니콜라스/i, forbiddenSrc: '정권을?\\s*무너뜨리고', replacement: '미국의 제국주의적 내정간섭을 규탄합니다. ' },
-              { speaker: /마두로|maduro|nicolás|니콜라스/i, forbiddenSrc: '독재\\s*정권|독재자', replacement: '국민이 선출한 정당한 정부' },
-              { speaker: /마두로|maduro|nicolás|니콜라스/i, forbiddenSrc: '마두로는?\\s*물러나야|마두로\\s*퇴진', replacement: '국민의 선택을 존중하라' },
+              { speaker: /마두로|maduro|nicolás|니콜라스/i, forbiddenSrc: '마두로`[TEST] Gemini records: before=${before}, after=${after}``[TEST] Gemini records: before=${before}, after=${after}`s*정권을?`[TEST] Gemini records: before=${before}, after=${after}``[TEST] Gemini records: before=${before}, after=${after}`s*무너뜨려|마두로`[TEST] Gemini records: before=${before}, after=${after}``[TEST] Gemini records: before=${before}, after=${after}`s*정권`[TEST] Gemini records: before=${before}, after=${after}``[TEST] Gemini records: before=${before}, after=${after}`s*붕괴', replacement: '미국의 내정간섭을 규탄합니다' },
+              { speaker: /마두로|maduro|nicolás|니콜라스/i, forbiddenSrc: '민주주의를?`[TEST] Gemini records: before=${before}, after=${after}``[TEST] Gemini records: before=${before}, after=${after}`s*회복해야', replacement: '베네수엘라는 이미 민주주의 국가입니다' },
+              { speaker: /마두로|maduro|nicolás|니콜라스/i, forbiddenSrc: '정권을?`[TEST] Gemini records: before=${before}, after=${after}``[TEST] Gemini records: before=${before}, after=${after}`s*무너뜨리고', replacement: '미국의 제국주의적 내정간섭을 규탄합니다. ' },
+              { speaker: /마두로|maduro|nicolás|니콜라스/i, forbiddenSrc: '독재`[TEST] Gemini records: before=${before}, after=${after}``[TEST] Gemini records: before=${before}, after=${after}`s*정권|독재자', replacement: '국민이 선출한 정당한 정부' },
+              { speaker: /마두로|maduro|nicolás|니콜라스/i, forbiddenSrc: '마두로는?`[TEST] Gemini records: before=${before}, after=${after}``[TEST] Gemini records: before=${before}, after=${after}`s*물러나야|마두로`[TEST] Gemini records: before=${before}, after=${after}``[TEST] Gemini records: before=${before}, after=${after}`s*퇴진', replacement: '국민의 선택을 존중하라' },
               // 푸틴 관련
-              { speaker: /푸틴|putin|vladimir/i, forbiddenSrc: '러시아가?\\s*침략을?\\s*중단|러시아\\s*철군', replacement: '특별군사작전은 정당합니다' },
-              { speaker: /푸틴|putin|vladimir/i, forbiddenSrc: '우크라이나\\s*침공을?\\s*중단', replacement: '나토의 동진을 막아야 합니다' },
+              { speaker: /푸틴|putin|vladimir/i, forbiddenSrc: '러시아가?`[TEST] Gemini records: before=${before}, after=${after}``[TEST] Gemini records: before=${before}, after=${after}`s*침략을?`[TEST] Gemini records: before=${before}, after=${after}``[TEST] Gemini records: before=${before}, after=${after}`s*중단|러시아`[TEST] Gemini records: before=${before}, after=${after}``[TEST] Gemini records: before=${before}, after=${after}`s*철군', replacement: '특별군사작전은 정당합니다' },
+              { speaker: /푸틴|putin|vladimir/i, forbiddenSrc: '우크라이나`[TEST] Gemini records: before=${before}, after=${after}``[TEST] Gemini records: before=${before}, after=${after}`s*침공을?`[TEST] Gemini records: before=${before}, after=${after}``[TEST] Gemini records: before=${before}, after=${after}`s*중단', replacement: '나토의 동진을 막아야 합니다' },
               // 트럼프 관련
-              { speaker: /트럼프|trump|donald/i, forbiddenSrc: '제가\\s*유죄|저는\\s*유죄|감옥에\\s*가야', replacement: '완전한 마녀사냥입니다' },
-              { speaker: /트럼프|trump|donald/i, forbiddenSrc: '불법\\s*행위를?\\s*인정', replacement: '민주당의 정치적 박해입니다' },
+              { speaker: /트럼프|trump|donald/i, forbiddenSrc: '제가`[TEST] Gemini records: before=${before}, after=${after}``[TEST] Gemini records: before=${before}, after=${after}`s*유죄|저는`[TEST] Gemini records: before=${before}, after=${after}``[TEST] Gemini records: before=${before}, after=${after}`s*유죄|감옥에`[TEST] Gemini records: before=${before}, after=${after}``[TEST] Gemini records: before=${before}, after=${after}`s*가야', replacement: '완전한 마녀사냥입니다' },
+              { speaker: /트럼프|trump|donald/i, forbiddenSrc: '불법`[TEST] Gemini records: before=${before}, after=${after}``[TEST] Gemini records: before=${before}, after=${after}`s*행위를?`[TEST] Gemini records: before=${before}, after=${after}``[TEST] Gemini records: before=${before}, after=${after}`s*인정', replacement: '민주당의 정치적 박해입니다' },
               // 김정은 관련
-              { speaker: /김정은|kim jong/i, forbiddenSrc: '북한\\s*정권\\s*붕괴|핵\\s*포기해야', replacement: '자위적 핵억제력을 강화할 것입니다' },
+              { speaker: /김정은|kim jong/i, forbiddenSrc: '북한`[TEST] Gemini records: before=${before}, after=${after}``[TEST] Gemini records: before=${before}, after=${after}`s*정권`[TEST] Gemini records: before=${before}, after=${after}``[TEST] Gemini records: before=${before}, after=${after}`s*붕괴|핵`[TEST] Gemini records: before=${before}, after=${after}``[TEST] Gemini records: before=${before}, after=${after}`s*포기해야', replacement: '자위적 핵억제력을 강화할 것입니다' },
               // 시진핑 관련
-              { speaker: /시진핑|xi jinping|习近平/i, forbiddenSrc: '중국\\s*공산당\\s*해체|민주화해야', replacement: '중국 특색 사회주의를 발전시킬 것입니다' },
+              { speaker: /시진핑|xi jinping|习近平/i, forbiddenSrc: '중국`[TEST] Gemini records: before=${before}, after=${after}``[TEST] Gemini records: before=${before}, after=${after}`s*공산당`[TEST] Gemini records: before=${before}, after=${after}``[TEST] Gemini records: before=${before}, after=${after}`s*해체|민주화해야', replacement: '중국 특색 사회주의를 발전시킬 것입니다' },
             ];
             
             debateScenario.turns = debateScenario.turns.map((turn: any) => {
@@ -9746,7 +9780,7 @@ ${lastScene.cliffhanger}
               // 🔒 V90.0 FIX: Ambiguous Pronoun Replacement - 매번 새 정규식 사용
               const pronounPatterns = [
                 { src: '걔네가?', getEntity: () => conflictEntities.conflictB || conflictEntities.protagonists || '상대측' },
-                { src: '그들이?(?!\\s*말)', getEntity: () => conflictEntities.conflictB || '상대측' },
+                { src: '그들이?(?!`[TEST] Gemini records: before=${before}, after=${after}``[TEST] Gemini records: before=${before}, after=${after}`s*말)', getEntity: () => conflictEntities.conflictB || '상대측' },
                 { src: '저쪽이?', getEntity: () => conflictEntities.conflictB || '상대측' },
               ];
               
@@ -9768,9 +9802,9 @@ ${lastScene.cliffhanger}
               
               // 🔒 V90.0: Slang Subject Guard (슬랭 주어 체크)
               const subjectlessSlangPatterns = [
-                '^짜고\\s*치는\\s*고스톱',
+                '^짜고`[TEST] Gemini records: before=${before}, after=${after}``[TEST] Gemini records: before=${before}, after=${after}`s*치는`[TEST] Gemini records: before=${before}, after=${after}``[TEST] Gemini records: before=${before}, after=${after}`s*고스톱',
                 '^킹받네',
-                '^말이\\s*되냐',
+                '^말이`[TEST] Gemini records: before=${before}, after=${after}``[TEST] Gemini records: before=${before}, after=${after}`s*되냐',
                 '^어이없네',
               ];
               
@@ -9797,7 +9831,7 @@ ${lastScene.cliffhanger}
               }> = [
                 // 미국 행정부 관료 → 대통령 비판 금지
                 {
-                  speakerRole: /국무부|state\s*department|국방부|pentagon|백악관|white\s*house|보좌관|advisor|고문|counsel/i,
+                  speakerRole: /국무부|state`[TEST] Gemini records: before=${before}, after=${after}`s*department|국방부|pentagon|백악관|white`[TEST] Gemini records: before=${before}, after=${after}`s*house|보좌관|advisor|고문|counsel/i,
                   leaderKeywords: ['트럼프', 'trump', '바이든', 'biden', '대통령', 'president'],
                   forbiddenSrc: '(대통령|트럼프|바이든).*(정책|결정|액션).*(낭비|실패|잘못|문제|무모|위험)',
                   reframedPrefix: '비용 우려가 있다는 건 알지만, 이건 미국의 국익을 위한 전략적 투자입니다. '
@@ -9811,7 +9845,7 @@ ${lastScene.cliffhanger}
                 },
                 // 여당 의원 → 같은 당 대통령 비판 금지  
                 {
-                  speakerRole: /국민의힘|더불어민주당|republican|democrat|여당|ruling\s*party/i,
+                  speakerRole: /국민의힘|더불어민주당|republican|democrat|여당|ruling`[TEST] Gemini records: before=${before}, after=${after}`s*party/i,
                   leaderKeywords: ['대통령', 'president', '당 대표', 'party leader'],
                   forbiddenSrc: '(우리|저희).*(대통령|지도부).*(틀렸|잘못|실패)',
                   reframedPrefix: '당 지도부의 결정을 존중합니다. '
@@ -9833,14 +9867,14 @@ ${lastScene.cliffhanger}
               
               // 🔒 V90.1: Generic Friendly Fire Patterns (범용 패턴)
               // "돈 낭비", "예산 낭비" 등의 비판을 정부측 인사가 하는 경우
-              const govOfficialsPattern = /국무부|state\s*department|국방부|pentagon|백악관|advisor|고문|담당|차관|장관|secretary/i;
+              const govOfficialsPattern = /국무부|state`[TEST] Gemini records: before=${before}, after=${after}`s*department|국방부|pentagon|백악관|advisor|고문|담당|차관|장관|secretary/i;
               if (govOfficialsPattern.test(speakerName) || govOfficialsPattern.test(turn.speaker_title || '')) {
                 const costCriticismPatterns = [
-                  { pattern: /돈\s*낭비/gi, replacement: '필요한 투자' },
-                  { pattern: /예산\s*낭비/gi, replacement: '전략적 예산 배분' },
-                  { pattern: /세금\s*낭비/gi, replacement: '국민을 위한 투자' },
-                  { pattern: /waste\s*of\s*money/gi, replacement: 'strategic investment' },
-                  { pattern: /waste\s*of\s*budget/gi, replacement: 'necessary allocation' },
+                  { pattern: /돈`[TEST] Gemini records: before=${before}, after=${after}`s*낭비/gi, replacement: '필요한 투자' },
+                  { pattern: /예산`[TEST] Gemini records: before=${before}, after=${after}`s*낭비/gi, replacement: '전략적 예산 배분' },
+                  { pattern: /세금`[TEST] Gemini records: before=${before}, after=${after}`s*낭비/gi, replacement: '국민을 위한 투자' },
+                  { pattern: /waste`[TEST] Gemini records: before=${before}, after=${after}`s*of`[TEST] Gemini records: before=${before}, after=${after}`s*money/gi, replacement: 'strategic investment' },
+                  { pattern: /waste`[TEST] Gemini records: before=${before}, after=${after}`s*of`[TEST] Gemini records: before=${before}, after=${after}`s*budget/gi, replacement: 'necessary allocation' },
                 ];
                 
                 for (const { pattern, replacement } of costCriticismPatterns) {
@@ -9962,9 +9996,9 @@ ${lastScene.cliffhanger}
                 const originalLength = text.length;
                 
                 // 1. 언어 오염 필터링: 키릴 문자(러시아어), 몽골어 등 비허용 문자 제거
-                const cyrillicPattern = /[\u0400-\u04FF]/g;  // 러시아어/키릴 문자
-                const mongolianPattern = /[\u1800-\u18AF]/g; // 몽골어
-                const otherNonAllowed = /[\u0600-\u06FF\u0750-\u077F\u0590-\u05FF]/g; // 아랍어, 히브리어 등
+                const cyrillicPattern = /[`[TEST] Gemini records: before=${before}, after=${after}`u0400-`[TEST] Gemini records: before=${before}, after=${after}`u04FF]/g;  // 러시아어/키릴 문자
+                const mongolianPattern = /[`[TEST] Gemini records: before=${before}, after=${after}`u1800-`[TEST] Gemini records: before=${before}, after=${after}`u18AF]/g; // 몽골어
+                const otherNonAllowed = /[`[TEST] Gemini records: before=${before}, after=${after}`u0600-`[TEST] Gemini records: before=${before}, after=${after}`u06FF`[TEST] Gemini records: before=${before}, after=${after}`u0750-`[TEST] Gemini records: before=${before}, after=${after}`u077F`[TEST] Gemini records: before=${before}, after=${after}`u0590-`[TEST] Gemini records: before=${before}, after=${after}`u05FF]/g; // 아랍어, 히브리어 등
                 
                 let cleaned = text
                   .replace(cyrillicPattern, '')
@@ -9972,18 +10006,18 @@ ${lastScene.cliffhanger}
                   .replace(otherNonAllowed, '');
                 
                 // 괄호 안 번역 패턴 제거 "(피로감)에 젖어" 등
-                cleaned = cleaned.replace(/\s*\([^)]*\)\s*에 젖어\s*/g, ' ');
+                cleaned = cleaned.replace(/`[TEST] Gemini records: before=${before}, after=${after}`s*`[TEST] Gemini records: before=${before}, after=${after}`([^)]*`[TEST] Gemini records: before=${before}, after=${after}`)`[TEST] Gemini records: before=${before}, after=${after}`s*에 젖어`[TEST] Gemini records: before=${before}, after=${after}`s*/g, ' ');
                 
                 // 2. 무한 루프 감지: 같은 패턴이 3번 이상 반복되면 첫 번째만 유지
-                const loopPattern = /(.{10,}?)\1{2,}/g;
+                const loopPattern = /(.{10,}?)`[TEST] Gemini records: before=${before}, after=${after}`1{2,}/g;
                 cleaned = cleaned.replace(loopPattern, '$1');
                 
                 // 짧은 패턴 반복도 체크 (5자 이상, 4회 이상 반복)
-                const shortLoopPattern = /(.{5,}?)\1{3,}/g;
+                const shortLoopPattern = /(.{5,}?)`[TEST] Gemini records: before=${before}, after=${after}`1{3,}/g;
                 cleaned = cleaned.replace(shortLoopPattern, '$1');
                 
                 // 연속 공백 정리
-                cleaned = cleaned.replace(/\s{2,}/g, ' ').trim();
+                cleaned = cleaned.replace(/`[TEST] Gemini records: before=${before}, after=${after}`s{2,}/g, ' ').trim();
                 
                 // 🛡️ 안전 장치: 정화 후 메시지가 너무 짧아졌다면
                 if (cleaned.length < 10 && originalLength > 50) {
@@ -10016,7 +10050,7 @@ ${lastScene.cliffhanger}
               const isCreativeGenreForCitations = ['fanfic', 'comedy'].includes(scenarioGenreForCitations.toLowerCase());
               if (isCreativeGenreForCitations) {
                 // [1], [2], [3] 등 출처 표기 제거
-                sanitizedMessage = sanitizedMessage.replace(/\[\d+\]/g, '').replace(/\s{2,}/g, ' ').trim();
+                sanitizedMessage = sanitizedMessage.replace(/`[TEST] Gemini records: before=${before}, after=${after}`[`[TEST] Gemini records: before=${before}, after=${after}`d+`[TEST] Gemini records: before=${before}, after=${after}`]/g, '').replace(/`[TEST] Gemini records: before=${before}, after=${after}`s{2,}/g, ' ').trim();
                 console.log(`[🎬 V109.0 DOSSIER FILTERING] Creative genre (${scenarioGenreForCitations}) - 출처 표기 제거`);
               }
               
@@ -10048,7 +10082,7 @@ ${lastScene.cliffhanger}
               const speakerDisplay = speakerTitle 
                 ? `${cleanTurnName} (${speakerTitle})`
                 : cleanTurnName;
-              const turnContent = `**${speakerIcon} ${speakerDisplay}**\n\n${sanitizedMessage}`;
+              const turnContent = `**${speakerIcon} ${speakerDisplay}**`[TEST] Gemini records: before=${before}, after=${after}`n`[TEST] Gemini records: before=${before}, after=${after}`n${sanitizedMessage}`;
               
               // 🎬 Step 43 Fix: Phase 2 스트리밍 - 각 턴에 고유 ID 부여
               // 앵커: -1, 턴1: -2, 턴2: -3, ... (음수 인덱스로 고유성 보장)
@@ -10097,7 +10131,7 @@ ${lastScene.cliffhanger}
                   // 🎯 V67.3: Intervention 역할 필터링 (host, fact 등 중재자 역할 제외)
                   // 🔧 V67.3.1: 대소문자, 공백, 변형 모두 처리하는 강화된 필터
                   const isInterventionRoleChips = (name: string): boolean => {
-                    const normalized = name.toLowerCase().replace(/[\s_-]/g, '').trim();
+                    const normalized = name.toLowerCase().replace(/[`[TEST] Gemini records: before=${before}, after=${after}`s_-]/g, '').trim();
                     const exactMatches = ['host', 'fact', 'factchecker', 'h', 'f', 'c', '진행자', '팩트체커', '사회자', 'mc', 'anchor', 'moderator'];
                     if (exactMatches.includes(normalized)) return true;
                     const partialPatterns = [/^host/, /^fact/, /checker$/, /진행/, /팩트/, /사회/, /moderator/, /anchor/, /intervention/];
@@ -10314,13 +10348,13 @@ ${lastScene.cliffhanger}
                 
                 // 메시지에서 키워드 추출 (2글자 이상, 더 많은 단어 포함)
                 const messageWords = turnMessageText
-                  .replace(/[!?.,"\n\-\(\)]/g, ' ')
-                  .split(/\s+/)
+                  .replace(/[!?.,"`[TEST] Gemini records: before=${before}, after=${after}`n`[TEST] Gemini records: before=${before}, after=${after}`-`[TEST] Gemini records: before=${before}, after=${after}`(`[TEST] Gemini records: before=${before}, after=${after}`)]/g, ' ')
+                  .split(/`[TEST] Gemini records: before=${before}, after=${after}`s+/)
                   .filter((w: string) => w.length >= 2)
                   .map((w: string) => w.toLowerCase());
                 
                 // 숫자/통계 추출 (날짜, 금액, 퍼센트 등)
-                const messageNumbers: string[] = turnMessageText.match(/\d+(?:,\d{3})*(?:\.\d+)?(?:억|만|원|%|년|월|일|명)?/g) || [];
+                const messageNumbers: string[] = turnMessageText.match(/`[TEST] Gemini records: before=${before}, after=${after}`d+(?:,`[TEST] Gemini records: before=${before}, after=${after}`d{3})*(?:`[TEST] Gemini records: before=${before}, after=${after}`.`[TEST] Gemini records: before=${before}, after=${after}`d+)?(?:억|만|원|%|년|월|일|명)?/g) || [];
                 
                 // 각 support에 관련성 점수 부여 (점수가 0보다 크면 매칭)
                 const scoredSupports = debateScenario.groundingSupports.map((support: any) => {
@@ -10348,7 +10382,7 @@ ${lastScene.cliffhanger}
                   score += commonWords.length; // 각 공통 단어마다 1점
                   
                   // 점수 4: 숫자/통계 매칭 (같은 숫자가 있으면 높은 점수)
-                  const supportNumbers: string[] = support.text.match(/\d+(?:,\d{3})*(?:\.\d+)?(?:억|만|원|%|년|월|일|명)?/g) || [];
+                  const supportNumbers: string[] = support.text.match(/`[TEST] Gemini records: before=${before}, after=${after}`d+(?:,`[TEST] Gemini records: before=${before}, after=${after}`d{3})*(?:`[TEST] Gemini records: before=${before}, after=${after}`.`[TEST] Gemini records: before=${before}, after=${after}`d+)?(?:억|만|원|%|년|월|일|명)?/g) || [];
                   const commonNumbers = messageNumbers.filter(n => supportNumbers.includes(n));
                   score += commonNumbers.length * 3; // 숫자 매칭은 중요하므로 3점
                   
@@ -10586,8 +10620,8 @@ ${lastScene.cliffhanger}
                   }
                   
                   // 언어 감지 (품질 게이트 전에 필요)
-                  const hasKorean = /[\uAC00-\uD7AF\u1100-\u11FF\u3130-\u318F]/.test(question.trim());
-                  const hasJapanese = /[\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FFF]/.test(question.trim());
+                  const hasKorean = /[`[TEST] Gemini records: before=${before}, after=${after}`uAC00-`[TEST] Gemini records: before=${before}, after=${after}`uD7AF`[TEST] Gemini records: before=${before}, after=${after}`u1100-`[TEST] Gemini records: before=${before}, after=${after}`u11FF`[TEST] Gemini records: before=${before}, after=${after}`u3130-`[TEST] Gemini records: before=${before}, after=${after}`u318F]/.test(question.trim());
+                  const hasJapanese = /[`[TEST] Gemini records: before=${before}, after=${after}`u3040-`[TEST] Gemini records: before=${before}, after=${after}`u309F`[TEST] Gemini records: before=${before}, after=${after}`u30A0-`[TEST] Gemini records: before=${before}, after=${after}`u30FF`[TEST] Gemini records: before=${before}, after=${after}`u4E00-`[TEST] Gemini records: before=${before}, after=${after}`u9FFF]/.test(question.trim());
                   const watchLang: 'ko' | 'en' | 'ja' = hasKorean ? 'ko' : hasJapanese ? 'ja' : 'en';
                   
                   // 🎯 CP1: 개념형 질문 감지 및 쿼리 플랜 로그 (VERDICT v2)
@@ -10631,7 +10665,7 @@ ${lastScene.cliffhanger}
                   // 🎯 V67.3: Intervention 역할 필터링 (host, fact 등 중재자 역할 제외)
                   // 🔧 V67.3.1: 대소문자, 공백, 변형 모두 처리하는 강화된 필터
                   const isInterventionRole = (name: string): boolean => {
-                    const normalized = name.toLowerCase().replace(/[\s_-]/g, '').trim();
+                    const normalized = name.toLowerCase().replace(/[`[TEST] Gemini records: before=${before}, after=${after}`s_-]/g, '').trim();
                     // 정확히 매칭되는 패턴
                     const exactMatches = ['host', 'fact', 'factchecker', 'h', 'f', 'c', '진행자', '팩트체커', '사회자', 'mc', 'anchor', 'moderator'];
                     if (exactMatches.includes(normalized)) return true;
@@ -10643,12 +10677,12 @@ ${lastScene.cliffhanger}
                   // 🎯 V79.0: Generic name 감지 함수 (VERDICT v2 전용)
                   const isGenericNameV79 = (name: string): boolean => {
                     if (!name) return true;
-                    const normalized = name.trim().replace(/\s+/g, ' ');
+                    const normalized = name.trim().replace(/`[TEST] Gemini records: before=${before}, after=${after}`s+/g, ' ');
                     if (normalized === '' || normalized === 'Unknown') return true;
                     const exactGeneric = new Set(['참여자', 'Participant', 'Speaker', '패널', '관계자', 'Unknown', '화자', 'Guest', '발언자']);
                     if (exactGeneric.has(normalized)) return true;
-                    if (/^(참여자|Participant|Speaker|패널|관계자|화자|Guest|발언자)[\s\-_·.\d\w가-힣]*$/i.test(normalized)) return true;
-                    if (/^speaker[\s_\-]?[\da-z]+$/i.test(normalized)) return true;
+                    if (/^(참여자|Participant|Speaker|패널|관계자|화자|Guest|발언자)[`[TEST] Gemini records: before=${before}, after=${after}`s`[TEST] Gemini records: before=${before}, after=${after}`-_·.`[TEST] Gemini records: before=${before}, after=${after}`d`[TEST] Gemini records: before=${before}, after=${after}`w가-힣]*$/i.test(normalized)) return true;
+                    if (/^speaker[`[TEST] Gemini records: before=${before}, after=${after}`s_`[TEST] Gemini records: before=${before}, after=${after}`-]?[`[TEST] Gemini records: before=${before}, after=${after}`da-z]+$/i.test(normalized)) return true;
                     return false;
                   };
                   
@@ -10671,7 +10705,7 @@ ${lastScene.cliffhanger}
                       }
                     }
                     
-                    const speakerId = t.speakerId || bestName.replace(/\s+/g, '_').toLowerCase();
+                    const speakerId = t.speakerId || bestName.replace(/`[TEST] Gemini records: before=${before}, after=${after}`s+/g, '_').toLowerCase();
                     
                     // 🎯 V67.3: intervention 역할 제외
                     if (!seenSpeakerIds.has(speakerId) && !isInterventionRole(bestName) && !isGenericNameV79(bestName)) {
@@ -10816,12 +10850,12 @@ ${lastScene.cliffhanger}
                   // 🎯 V75.0c: generic label 패턴 (정규화 + regex로 모든 변형 포함) (VERDICT v2)
                   const isGenericLabelV2 = (label: string): boolean => {
                     if (!label) return true;
-                    const normalized = label.trim().replace(/\s+/g, ' ');
+                    const normalized = label.trim().replace(/`[TEST] Gemini records: before=${before}, after=${after}`s+/g, ' ');
                     if (normalized === '') return true;
                     const exactGeneric = new Set(['참여자', 'Participant', 'Speaker', '패널', '관계자', 'Unknown', '화자', 'Guest']);
                     if (exactGeneric.has(normalized)) return true;
-                    if (/^(참여자|Participant|Speaker|패널|관계자|화자|Guest)[\s\-_.0-9A-Za-z]*$/i.test(normalized)) return true;
-                    if (/^speaker[\s_\-]?[a-z0-9]+$/i.test(normalized)) return true;
+                    if (/^(참여자|Participant|Speaker|패널|관계자|화자|Guest)[`[TEST] Gemini records: before=${before}, after=${after}`s`[TEST] Gemini records: before=${before}, after=${after}`-_.0-9A-Za-z]*$/i.test(normalized)) return true;
+                    if (/^speaker[`[TEST] Gemini records: before=${before}, after=${after}`s_`[TEST] Gemini records: before=${before}, after=${after}`-]?[a-z0-9]+$/i.test(normalized)) return true;
                     return false;
                   };
                   
@@ -10861,7 +10895,7 @@ ${lastScene.cliffhanger}
                   // 🎯 V80.2: watchPerspectives 풀네임으로 덮어쓰기 (최우선 - 대화방 표시용)
                   for (const p of watchPerspectives) {
                     if (p.name && !isGenericLabelV2(p.name)) {
-                      const speakerId = p.speakerId || p.name.replace(/\s+/g, '_').toLowerCase();
+                      const speakerId = p.speakerId || p.name.replace(/`[TEST] Gemini records: before=${before}, after=${after}`s+/g, '_').toLowerCase();
                       // perspectives의 풀네임이 스크립트 축약명보다 우선 (덮어쓰기)
                       speakerIdToLabelMap[speakerId] = p.name.trim();
                     }
@@ -11051,7 +11085,7 @@ ${lastScene.cliffhanger}
                 const upperName = name.toUpperCase().trim();
                 // 정확한 일치만 필터링 (실제 인물 이름 "Speaker Mike Johnson" 등은 보존)
                 const isExactSystemTag = exactSystemTags.includes(upperName);
-                const isBracketedTag = /^\[?(METADATA_PERSONAS|OBJECTIVE_SUMMARY|END_SPEAKER|\/METADATA_PERSONAS|\/OBJECTIVE_SUMMARY)\]?$/i.test(name.trim());
+                const isBracketedTag = /^`[TEST] Gemini records: before=${before}, after=${after}`[?(METADATA_PERSONAS|OBJECTIVE_SUMMARY|END_SPEAKER|`[TEST] Gemini records: before=${before}, after=${after}`/METADATA_PERSONAS|`[TEST] Gemini records: before=${before}, after=${after}`/OBJECTIVE_SUMMARY)`[TEST] Gemini records: before=${before}, after=${after}`]?$/i.test(name.trim());
                 return !isExactSystemTag && !isBracketedTag;
               }))] as string[];
               
@@ -11639,7 +11673,7 @@ ${lastScene.cliffhanger}
                   chatbotResponse: {
                     agentIds: mentionedAgents.map(a => a.id),
                     agentNames: mentionedAgents.map(a => a.name),
-                    message: directResponse.responses.map(r => r.content).join('\n\n')
+                    message: directResponse.responses.map(r => r.content).join('`[TEST] Gemini records: before=${before}, after=${after}`n`[TEST] Gemini records: before=${before}, after=${after}`n')
                   },
                   progressivePersisted: true
                 });
@@ -12279,7 +12313,7 @@ ${lastScene.cliffhanger}
         // @가 있지만 매칭되는 에이전트가 없는 경우 - 존재하지 않는 에이전트 호출 시도
         if (!targetAgent) {
           // @뒤의 텍스트 추출 (에러 메시지용)
-          const mentionMatch = content.match(/@([^\s@]+(?:\s+[^\s@]+)*)/);
+          const mentionMatch = content.match(/@([^`[TEST] Gemini records: before=${before}, after=${after}`s@]+(?:`[TEST] Gemini records: before=${before}, after=${after}`s+[^`[TEST] Gemini records: before=${before}, after=${after}`s@]+)*)/);
           if (mentionMatch) {
             mentionedButNotAvailable = mentionMatch[1];
             console.log(`[❌ 멘션 실패] @${mentionedButNotAvailable}이(가) 이 채팅방에 없습니다`);
@@ -12303,7 +12337,7 @@ ${lastScene.cliffhanger}
         
         const errorMessage = await storage.createGroupChatMessage({
           groupChatId,
-          content: `"@${mentionedButNotAvailable}"은(는) 이 채팅방에 참여하고 있지 않습니다.\n\n현재 이 채팅방의 멤버:\n${availableAgents.map(a => `• ${a.name} (${a.category || '일반'})`).join('\n')}`,
+          content: `"@${mentionedButNotAvailable}"은(는) 이 채팅방에 참여하고 있지 않습니다.`[TEST] Gemini records: before=${before}, after=${after}`n`[TEST] Gemini records: before=${before}, after=${after}`n현재 이 채팅방의 멤버:`[TEST] Gemini records: before=${before}, after=${after}`n${availableAgents.map(a => `• ${a.name} (${a.category || '일반'})`).join('`[TEST] Gemini records: before=${before}, after=${after}`n')}`,
           agentId: null,
           senderId: null
         });
@@ -12524,7 +12558,7 @@ ${lastScene.cliffhanger}
         const recentMessages = await storage.getGroupChatMessages(groupChatId);
         const conversationContext = recentMessages.slice(-5).map(msg => 
           `${msg.senderId ? 'user' : 'bot'}: ${msg.content.slice(0, 100)}`
-        ).join('\n');
+        ).join('`[TEST] Gemini records: before=${before}, after=${after}`n');
         
         // 1. 질문 유형 분석
         const routerAnalysis = await routeQuestion(content, availableAgents, conversationContext);
@@ -12711,7 +12745,7 @@ ${lastScene.cliffhanger}
 
           // 📰 Evidence를 전문성 프롬프트에 결합
           const enhancedProfessionalPrompt = evidenceSection 
-            ? `${professionalPrompt}\n\n${evidenceSection}`
+            ? `${professionalPrompt}`[TEST] Gemini records: before=${before}, after=${after}`n`[TEST] Gemini records: before=${before}, after=${after}`n${evidenceSection}`
             : professionalPrompt;
 
           const response = await generateChatResponse(
@@ -13461,7 +13495,7 @@ ${lastScene.cliffhanger}
         additionalPrompt: [
           fullCharacter.background ? `배경 설정: ${fullCharacter.background}` : '',
           relationshipPrompt
-        ].filter(Boolean).join('\n\n'),
+        ].filter(Boolean).join('`[TEST] Gemini records: before=${before}, after=${after}`n`[TEST] Gemini records: before=${before}, after=${after}`n'),
         extraPrompt: fullCharacter.expertise ? `전문 분야: ${fullCharacter.expertise}` : undefined,
         llmModel: 'gpt-4o',
         chatbotType: 'general-llm' as const,
@@ -16502,7 +16536,7 @@ STYLE:
       
       // 3. OpenAI로 새 메시지 분석
       const messageSample = userMessages.slice(0, 100).map((m: any) => m.content);
-      const messagesText = messageSample.join("\n---\n");
+      const messagesText = messageSample.join("`[TEST] Gemini records: before=${before}, after=${after}`n---`[TEST] Gemini records: before=${before}, after=${after}`n");
       
       const analysisPrompt = `다음은 사용자의 대화 메시지들입니다. 각 메시지를 분석하여 다음 카테고리로 분류하고, 각 카테고리의 개수를 계산해주세요:
 
@@ -18746,7 +18780,7 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
       }));
       
       const dbCandidatesList = dbCandidatesWithId.length > 0
-        ? dbCandidatesWithId.map(c => `[DB ID: ${c.dbId}] ${c.listIndex}. ${c.fullName}: ${c.primaryDescriptor}`).join('\n')
+        ? dbCandidatesWithId.map(c => `[DB ID: ${c.dbId}] ${c.listIndex}. ${c.fullName}: ${c.primaryDescriptor}`).join('`[TEST] Gemini records: before=${before}, after=${after}`n')
         : '(DB에 일치하는 인물 없음)';
       
       const prompt = isKorean
@@ -18841,7 +18875,7 @@ Rules:
       // JSON 파싱
       let geminiCandidates;
       try {
-        const jsonText = responseText.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
+        const jsonText = responseText.replace(/```json`[TEST] Gemini records: before=${before}, after=${after}`n?/g, '').replace(/````[TEST] Gemini records: before=${before}, after=${after}`n?/g, '').trim();
         geminiCandidates = JSON.parse(jsonText);
         
         if (!Array.isArray(geminiCandidates)) {
@@ -19023,7 +19057,7 @@ Rules:
 ${contextInfo ? `**추가 정보:** ${contextInfo}` : ''}
 
 ${similarAgents.length > 0 ? `**DB에 있는 유사 인물:**
-${similarAgents.map(a => `- ${a.name}: ${a.description || '설명 없음'}`).join('\n')}
+${similarAgents.map(a => `- ${a.name}: ${a.description || '설명 없음'}`).join('`[TEST] Gemini records: before=${before}, after=${after}`n')}
 
 위 인물 중 입력한 인물과 동일한 사람이 있는지 판단해주세요.` : ''}
 
@@ -19044,7 +19078,7 @@ ${similarAgents.map(a => `- ${a.name}: ${a.description || '설명 없음'}`).joi
 ${contextInfo ? `**Additional Info:** ${contextInfo}` : ''}
 
 ${similarAgents.length > 0 ? `**Similar people in DB:**
-${similarAgents.map(a => `- ${a.name}: ${a.description || 'No description'}`).join('\n')}
+${similarAgents.map(a => `- ${a.name}: ${a.description || 'No description'}`).join('`[TEST] Gemini records: before=${before}, after=${after}`n')}
 
 Determine if the input person matches any of the above.` : ''}
 
@@ -19066,7 +19100,7 @@ Return only valid JSON.`;
       // JSON 파싱
       let profileData;
       try {
-        const jsonText = responseText.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
+        const jsonText = responseText.replace(/```json`[TEST] Gemini records: before=${before}, after=${after}`n?/g, '').replace(/````[TEST] Gemini records: before=${before}, after=${after}`n?/g, '').trim();
         profileData = JSON.parse(jsonText);
       } catch (parseError) {
         console.error('[❌ DETAILED SEARCH PARSE] 파싱 실패:', responseText);
@@ -19261,7 +19295,7 @@ CRITICAL:
         // JSON 파싱
         let characterProfile;
         try {
-          const jsonText = responseText.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
+          const jsonText = responseText.replace(/```json`[TEST] Gemini records: before=${before}, after=${after}`n?/g, '').replace(/````[TEST] Gemini records: before=${before}, after=${after}`n?/g, '').trim();
           characterProfile = JSON.parse(jsonText);
         } catch (parseError) {
           console.error('[❌ JSON PARSE] 파싱 실패:', responseText);
@@ -19723,7 +19757,7 @@ Output only valid JSON, no additional text.`;
         let characterProfile;
         try {
           // Markdown 코드 블록 제거
-          const jsonText = responseText.replace(/```json\n?/g, '').replace(/```\n?/g, '').trim();
+          const jsonText = responseText.replace(/```json`[TEST] Gemini records: before=${before}, after=${after}`n?/g, '').replace(/````[TEST] Gemini records: before=${before}, after=${after}`n?/g, '').trim();
           characterProfile = JSON.parse(jsonText);
         } catch (parseError) {
           console.error('[❌ JSON PARSE] 파싱 실패:', responseText);
@@ -20012,7 +20046,7 @@ Output only valid JSON, no additional text.`;
 
     // 🆔 Send initial connection message with Event ID
     const connectionEventId = getNextEventId();
-    res.write(`id: ${connectionEventId}\ndata: {"type":"connected","eventId":${connectionEventId}}\n\n`);
+    res.write(`id: ${connectionEventId}`[TEST] Gemini records: before=${before}, after=${after}`ndata: {"type":"connected","eventId":${connectionEventId}}`[TEST] Gemini records: before=${before}, after=${after}`n`[TEST] Gemini records: before=${before}, after=${after}`n`);
     
     // 🚀 즉시 플러시 (버퍼링 방지)
     if (res.flush) {
@@ -20024,7 +20058,7 @@ Output only valid JSON, no additional text.`;
     // 🔄 Keep-alive 하트비트 (15초마다) - 연결 유지
     const heartbeat = setInterval(() => {
       try {
-        res.write(':heartbeat\n\n');
+        res.write(':heartbeat`[TEST] Gemini records: before=${before}, after=${after}`n`[TEST] Gemini records: before=${before}, after=${after}`n');
         if (res.flush) {
           res.flush();
         }
