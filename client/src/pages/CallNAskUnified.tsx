@@ -3366,11 +3366,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const { persona: userPersona, hasPersona, getPersonaForAI } = useUserPersona();
   const [showUserPersonaModal, setShowUserPersonaModal] = useState(false);
   
-  // 📖 V151.0: 5-Tier Fanfic Options System - 복수 선택 지원 (최대 2개)
-  type FanficToneValue = 'fluff' | 'angst' | 'crack' | 'romantic' | 'dramatic' | 'sensual';
-  type FanficStyleValue = 'descriptive' | 'dialogue' | 'internal' | 'cinematic' | 'poetic';
-  type FanficPlotValue = 'slice_of_life' | 'conflict' | 'reunion' | 'confession' | 'misunderstanding';
-  type FanficTropeValue = 'hurt_comfort' | 'fake_dating' | 'jealousy' | 'childhood_friends' | 'love_triangle';
+  // 📖 V151.0 + V520.0: 5-Tier Fanfic Options System - 대폭 확장 + AI 자율 선택
+  type FanficToneValue = 'fluff' | 'angst' | 'crack' | 'romantic' | 'dramatic' | 'sensual' | 'dark' | 'eerie' | 'absurd' | 'melancholic' | 'hopeful' | 'tense';
+  type FanficStyleValue = 'descriptive' | 'dialogue' | 'internal' | 'cinematic' | 'poetic' | 'observer' | 'first_person' | 'fast_paced' | 'slow_burn' | 'epistolary' | 'stream_of_consciousness';
+  type FanficPlotValue = 'slice_of_life' | 'conflict' | 'reunion' | 'confession' | 'misunderstanding' | 'redemption' | 'tragedy' | 'growth' | 'adventure' | 'mystery' | 'revenge';
+  type FanficTropeValue = 'hurt_comfort' | 'fake_dating' | 'jealousy' | 'childhood_friends' | 'love_triangle' | 'enemies_to_lovers' | 'amnesia' | 'terminal_illness' | 'misunderstanding_breakup' | 'secret_identity' | 'forbidden_love' | 'second_chance' | 'forced_proximity' | 'slow_burn_romance';
   interface FanficOptions {
     tone?: FanficToneValue | FanficToneValue[];  // V151.0: 복수 선택 지원
     style?: FanficStyleValue | FanficStyleValue[];  // V151.0: 복수 선택 지원
@@ -3378,7 +3378,18 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     trope?: FanficTropeValue | FanficTropeValue[];  // V151.0: 복수 선택 지원
     adultContent?: boolean;
   }
+  // 🎯 V520.0: isFixed 상태 관리 - 유저 수동 선택 vs AI 자율 선택 구분
+  interface FanficOptionsFixed {
+    tone: Set<FanficToneValue>;
+    style: Set<FanficStyleValue>;
+    plot: Set<FanficPlotValue>;
+    trope: Set<FanficTropeValue>;
+  }
   const [fanficOptions, setFanficOptions] = useState<FanficOptions>({});
+  const [fanficOptionsFixed, setFanficOptionsFixed] = useState<FanficOptionsFixed>({
+    tone: new Set(), style: new Set(), plot: new Set(), trope: new Set()
+  });
+  const [isAutoFillingOptions, setIsAutoFillingOptions] = useState(false);
   
   // 🎬 V160.0: 팬픽 저장 및 불러오기 시스템
   // 🎬 V160.10: 확장된 턴 인터페이스 - 색상/위치 정보 포함
@@ -9775,13 +9786,15 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         </div>
       )}
       
-      {/* 📖 V144.0: 5-Tier Fanfic Options - 팬픽/코미디 장르 전용 */}
+      {/* 📖 V144.0 + V520.0: 창작 옵션 대폭 확장 + AI 자율 선택 */}
       {!isFollowUp && selectedGenre && ['romance', 'regression', 'office', 'school', 'comedy'].includes(selectedGenre) && (
         <div className="space-y-3 p-3 bg-slate-800/50 rounded-lg border border-purple-500/30">
-          <label className="text-sm text-purple-400 font-medium">📖 창작 옵션 (V144.0)</label>
+          <div className="flex items-center justify-between">
+            <label className="text-sm text-purple-400 font-medium">📖 창작 옵션 (V520.0)</label>
+            <span className="text-xs text-slate-500">🤖 AI 추천 = <span className="bg-violet-500/30 px-1 rounded">보라색</span></span>
+          </div>
           
-          {/* 🎯 V151.0: 복수 선택 지원 헬퍼 함수 */}
-          {/* Tone 선택 (복수 선택 가능 - 최대 2개) */}
+          {/* Tone 선택 (복수 선택 가능 - 최대 2개) - V520.0 확장 */}
           <div className="space-y-1">
             <span className="text-xs text-slate-500">분위기 (Tone) <span className="text-purple-400">최대 2개</span></span>
             <div className="flex flex-wrap gap-1.5">
@@ -9792,25 +9805,43 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 { id: 'romantic' as FanficToneValue, label: '로맨틱', icon: '💗' },
                 { id: 'dramatic' as FanficToneValue, label: '극적인', icon: '🎭' },
                 { id: 'sensual' as FanficToneValue, label: '관능적', icon: '🔥' },
+                { id: 'dark' as FanficToneValue, label: '피폐한', icon: '🖤' },
+                { id: 'eerie' as FanficToneValue, label: '으스스한', icon: '👻' },
+                { id: 'absurd' as FanficToneValue, label: '병맛인', icon: '🤪' },
+                { id: 'melancholic' as FanficToneValue, label: '우울한', icon: '🌧️' },
+                { id: 'hopeful' as FanficToneValue, label: '희망찬', icon: '🌟' },
+                { id: 'tense' as FanficToneValue, label: '긴장감', icon: '⚡' },
               ].map((opt) => {
                 const currentTones: FanficToneValue[] = Array.isArray(fanficOptions.tone) ? fanficOptions.tone : (fanficOptions.tone ? [fanficOptions.tone] : []);
                 const isSelected = currentTones.includes(opt.id);
+                const isFixed = fanficOptionsFixed.tone.has(opt.id);
+                const isAiSelected = isSelected && !isFixed;
                 return (
                   <button
                     key={opt.id}
                     type="button"
-                    onClick={() => setFanficOptions(prev => {
-                      const current: FanficToneValue[] = Array.isArray(prev.tone) ? prev.tone : (prev.tone ? [prev.tone] : []);
-                      if (current.includes(opt.id)) {
-                        const filtered = current.filter(t => t !== opt.id);
-                        return { ...prev, tone: filtered.length > 0 ? filtered : undefined };
-                      } else if (current.length < 2) {
-                        return { ...prev, tone: [...current, opt.id] as FanficToneValue[] };
-                      }
-                      return prev;
-                    })}
+                    onClick={() => {
+                      setFanficOptions(prev => {
+                        const current: FanficToneValue[] = Array.isArray(prev.tone) ? prev.tone : (prev.tone ? [prev.tone] : []);
+                        if (current.includes(opt.id)) {
+                          const filtered = current.filter(t => t !== opt.id);
+                          return { ...prev, tone: filtered.length > 0 ? filtered : undefined };
+                        } else if (current.length < 2) {
+                          return { ...prev, tone: [...current, opt.id] as FanficToneValue[] };
+                        }
+                        return prev;
+                      });
+                      setFanficOptionsFixed(prev => {
+                        const newSet = new Set(prev.tone);
+                        if (newSet.has(opt.id)) newSet.delete(opt.id);
+                        else newSet.add(opt.id);
+                        return { ...prev, tone: newSet };
+                      });
+                    }}
                     className={`px-2 py-1 rounded text-xs transition-all ${
-                      isSelected
+                      isAiSelected
+                        ? 'bg-violet-500/40 text-violet-100 ring-1 ring-violet-400/60'
+                        : isSelected
                         ? 'bg-purple-600 text-white ring-1 ring-purple-400'
                         : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
                     }`}
@@ -9823,7 +9854,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             </div>
           </div>
           
-          {/* Style 선택 (복수 선택 가능 - 최대 2개) */}
+          {/* Style 선택 (복수 선택 가능 - 최대 2개) - V520.0 확장 */}
           <div className="space-y-1">
             <span className="text-xs text-slate-500">서술방식 (Style) <span className="text-purple-400">최대 2개</span></span>
             <div className="flex flex-wrap gap-1.5">
@@ -9833,25 +9864,43 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 { id: 'internal' as FanficStyleValue, label: '내면 독백', icon: '🧠' },
                 { id: 'cinematic' as FanficStyleValue, label: '영화적', icon: '🎬' },
                 { id: 'poetic' as FanficStyleValue, label: '시적', icon: '✨' },
+                { id: 'observer' as FanficStyleValue, label: '관찰자 시점', icon: '👁️' },
+                { id: 'first_person' as FanficStyleValue, label: '1인칭', icon: '🎤' },
+                { id: 'fast_paced' as FanficStyleValue, label: '빠른 전개', icon: '🏃' },
+                { id: 'slow_burn' as FanficStyleValue, label: '느린 전개', icon: '🐢' },
+                { id: 'epistolary' as FanficStyleValue, label: '서간체', icon: '✉️' },
+                { id: 'stream_of_consciousness' as FanficStyleValue, label: '의식의 흐름', icon: '🌊' },
               ].map((opt) => {
                 const currentStyles: FanficStyleValue[] = Array.isArray(fanficOptions.style) ? fanficOptions.style : (fanficOptions.style ? [fanficOptions.style] : []);
                 const isSelected = currentStyles.includes(opt.id);
+                const isFixed = fanficOptionsFixed.style.has(opt.id);
+                const isAiSelected = isSelected && !isFixed;
                 return (
                   <button
                     key={opt.id}
                     type="button"
-                    onClick={() => setFanficOptions(prev => {
-                      const current: FanficStyleValue[] = Array.isArray(prev.style) ? prev.style : (prev.style ? [prev.style] : []);
-                      if (current.includes(opt.id)) {
-                        const filtered = current.filter(s => s !== opt.id);
-                        return { ...prev, style: filtered.length > 0 ? filtered : undefined };
-                      } else if (current.length < 2) {
-                        return { ...prev, style: [...current, opt.id] as FanficStyleValue[] };
-                      }
-                      return prev;
-                    })}
+                    onClick={() => {
+                      setFanficOptions(prev => {
+                        const current: FanficStyleValue[] = Array.isArray(prev.style) ? prev.style : (prev.style ? [prev.style] : []);
+                        if (current.includes(opt.id)) {
+                          const filtered = current.filter(s => s !== opt.id);
+                          return { ...prev, style: filtered.length > 0 ? filtered : undefined };
+                        } else if (current.length < 2) {
+                          return { ...prev, style: [...current, opt.id] as FanficStyleValue[] };
+                        }
+                        return prev;
+                      });
+                      setFanficOptionsFixed(prev => {
+                        const newSet = new Set(prev.style);
+                        if (newSet.has(opt.id)) newSet.delete(opt.id);
+                        else newSet.add(opt.id);
+                        return { ...prev, style: newSet };
+                      });
+                    }}
                     className={`px-2 py-1 rounded text-xs transition-all ${
-                      isSelected
+                      isAiSelected
+                        ? 'bg-violet-500/40 text-violet-100 ring-1 ring-violet-400/60'
+                        : isSelected
                         ? 'bg-purple-600 text-white ring-1 ring-purple-400'
                         : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
                     }`}
@@ -9864,7 +9913,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             </div>
           </div>
           
-          {/* Plot 선택 (복수 선택 가능 - 최대 2개) */}
+          {/* Plot 선택 (복수 선택 가능 - 최대 2개) - V520.0 확장 */}
           <div className="space-y-1">
             <span className="text-xs text-slate-500">플롯구조 (Plot) <span className="text-purple-400">최대 2개</span></span>
             <div className="flex flex-wrap gap-1.5">
@@ -9874,25 +9923,43 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 { id: 'reunion' as FanficPlotValue, label: '재회', icon: '🔄' },
                 { id: 'confession' as FanficPlotValue, label: '고백', icon: '💌' },
                 { id: 'misunderstanding' as FanficPlotValue, label: '오해-화해', icon: '🤝' },
+                { id: 'redemption' as FanficPlotValue, label: '속죄', icon: '🙏' },
+                { id: 'tragedy' as FanficPlotValue, label: '비극', icon: '💀' },
+                { id: 'growth' as FanficPlotValue, label: '성장', icon: '🌱' },
+                { id: 'adventure' as FanficPlotValue, label: '모험', icon: '🗺️' },
+                { id: 'mystery' as FanficPlotValue, label: '미스터리', icon: '🔍' },
+                { id: 'revenge' as FanficPlotValue, label: '복수', icon: '🔪' },
               ].map((opt) => {
                 const currentPlots: FanficPlotValue[] = Array.isArray(fanficOptions.plot) ? fanficOptions.plot : (fanficOptions.plot ? [fanficOptions.plot] : []);
                 const isSelected = currentPlots.includes(opt.id);
+                const isFixed = fanficOptionsFixed.plot.has(opt.id);
+                const isAiSelected = isSelected && !isFixed;
                 return (
                   <button
                     key={opt.id}
                     type="button"
-                    onClick={() => setFanficOptions(prev => {
-                      const current: FanficPlotValue[] = Array.isArray(prev.plot) ? prev.plot : (prev.plot ? [prev.plot] : []);
-                      if (current.includes(opt.id)) {
-                        const filtered = current.filter(p => p !== opt.id);
-                        return { ...prev, plot: filtered.length > 0 ? filtered : undefined };
-                      } else if (current.length < 2) {
-                        return { ...prev, plot: [...current, opt.id] as FanficPlotValue[] };
-                      }
-                      return prev;
-                    })}
+                    onClick={() => {
+                      setFanficOptions(prev => {
+                        const current: FanficPlotValue[] = Array.isArray(prev.plot) ? prev.plot : (prev.plot ? [prev.plot] : []);
+                        if (current.includes(opt.id)) {
+                          const filtered = current.filter(p => p !== opt.id);
+                          return { ...prev, plot: filtered.length > 0 ? filtered : undefined };
+                        } else if (current.length < 2) {
+                          return { ...prev, plot: [...current, opt.id] as FanficPlotValue[] };
+                        }
+                        return prev;
+                      });
+                      setFanficOptionsFixed(prev => {
+                        const newSet = new Set(prev.plot);
+                        if (newSet.has(opt.id)) newSet.delete(opt.id);
+                        else newSet.add(opt.id);
+                        return { ...prev, plot: newSet };
+                      });
+                    }}
                     className={`px-2 py-1 rounded text-xs transition-all ${
-                      isSelected
+                      isAiSelected
+                        ? 'bg-violet-500/40 text-violet-100 ring-1 ring-violet-400/60'
+                        : isSelected
                         ? 'bg-purple-600 text-white ring-1 ring-purple-400'
                         : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
                     }`}
@@ -9905,7 +9972,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             </div>
           </div>
           
-          {/* Trope 선택 (복수 선택 가능 - 최대 2개) */}
+          {/* Trope 선택 (복수 선택 가능 - 최대 2개) - V520.0 확장 */}
           <div className="space-y-1">
             <span className="text-xs text-slate-500">클리셰 (Trope) <span className="text-purple-400">최대 2개</span></span>
             <div className="flex flex-wrap gap-1.5">
@@ -9915,25 +9982,46 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 { id: 'jealousy' as FanficTropeValue, label: '질투', icon: '😤' },
                 { id: 'childhood_friends' as FanficTropeValue, label: '소꿉친구', icon: '👫' },
                 { id: 'love_triangle' as FanficTropeValue, label: '삼각관계', icon: '💔' },
+                { id: 'enemies_to_lovers' as FanficTropeValue, label: '혐관→사랑', icon: '⚔️💕' },
+                { id: 'amnesia' as FanficTropeValue, label: '기억상실', icon: '🤕' },
+                { id: 'terminal_illness' as FanficTropeValue, label: '시한부', icon: '⏳' },
+                { id: 'misunderstanding_breakup' as FanficTropeValue, label: '오해로 파국', icon: '💥' },
+                { id: 'secret_identity' as FanficTropeValue, label: '정체 숨김', icon: '🎭' },
+                { id: 'forbidden_love' as FanficTropeValue, label: '금지된 사랑', icon: '🚫❤️' },
+                { id: 'second_chance' as FanficTropeValue, label: '두 번째 기회', icon: '🔁' },
+                { id: 'forced_proximity' as FanficTropeValue, label: '강제 동거', icon: '🏠' },
+                { id: 'slow_burn_romance' as FanficTropeValue, label: '슬로우 번', icon: '🔥🐢' },
               ].map((opt) => {
                 const currentTropes: FanficTropeValue[] = Array.isArray(fanficOptions.trope) ? fanficOptions.trope : (fanficOptions.trope ? [fanficOptions.trope] : []);
                 const isSelected = currentTropes.includes(opt.id);
+                const isFixed = fanficOptionsFixed.trope.has(opt.id);
+                const isAiSelected = isSelected && !isFixed;
                 return (
                   <button
                     key={opt.id}
                     type="button"
-                    onClick={() => setFanficOptions(prev => {
-                      const current: FanficTropeValue[] = Array.isArray(prev.trope) ? prev.trope : (prev.trope ? [prev.trope] : []);
-                      if (current.includes(opt.id)) {
-                        const filtered = current.filter(t => t !== opt.id);
-                        return { ...prev, trope: filtered.length > 0 ? filtered : undefined };
-                      } else if (current.length < 2) {
-                        return { ...prev, trope: [...current, opt.id] as FanficTropeValue[] };
-                      }
-                      return prev;
-                    })}
+                    onClick={() => {
+                      setFanficOptions(prev => {
+                        const current: FanficTropeValue[] = Array.isArray(prev.trope) ? prev.trope : (prev.trope ? [prev.trope] : []);
+                        if (current.includes(opt.id)) {
+                          const filtered = current.filter(t => t !== opt.id);
+                          return { ...prev, trope: filtered.length > 0 ? filtered : undefined };
+                        } else if (current.length < 2) {
+                          return { ...prev, trope: [...current, opt.id] as FanficTropeValue[] };
+                        }
+                        return prev;
+                      });
+                      setFanficOptionsFixed(prev => {
+                        const newSet = new Set(prev.trope);
+                        if (newSet.has(opt.id)) newSet.delete(opt.id);
+                        else newSet.add(opt.id);
+                        return { ...prev, trope: newSet };
+                      });
+                    }}
                     className={`px-2 py-1 rounded text-xs transition-all ${
-                      isSelected
+                      isAiSelected
+                        ? 'bg-violet-500/40 text-violet-100 ring-1 ring-violet-400/60'
+                        : isSelected
                         ? 'bg-purple-600 text-white ring-1 ring-purple-400'
                         : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
                     }`}
@@ -9946,7 +10034,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             </div>
           </div>
           
-          {/* Adult Content Toggle */}
+          {/* Adult Content Toggle + AI Auto-fill Button */}
           <div className="flex items-center gap-2 pt-2 border-t border-slate-600">
             <button
               type="button"

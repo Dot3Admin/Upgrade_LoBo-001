@@ -17572,6 +17572,30 @@ JSON 형식으로 응답:
     }
   });
 
+
+  // 🎬 V520.0: POST /api/summon/auto-fill-options - 빈 카테고리 AI 자율 선택
+  app.post("/api/summon/auto-fill-options", async (req, res) => {
+    try {
+      const { characters, genre, fixedOptions } = req.body as { characters: string[]; genre: string; fixedOptions: { tone?: string[]; style?: string[]; plot?: string[]; trope?: string[] } };
+      if (!characters || characters.length === 0) { return res.status(400).json({ success: false, message: "인물이 필요합니다." }); }
+      console.log(`[🎬 V520.0] Auto-fill Options 요청:`, { characters, genre, fixedOptions });
+      const apiKey = process.env.GOOGLE_GEMINI_API_KEY || "";
+      if (!apiKey) { return res.status(500).json({ success: false, message: "API 키가 없습니다." }); }
+      const { GoogleGenerativeAI } = await import("@google/generative-ai");
+      const genAI = new GoogleGenerativeAI(apiKey);
+      const model = genAI.getGenerativeModel({ model: "gemini-2.0-flash-lite" });
+      const needsTone = !fixedOptions.tone || fixedOptions.tone.length === 0;
+      const needsStyle = !fixedOptions.style || fixedOptions.style.length === 0;
+      const needsPlot = !fixedOptions.plot || fixedOptions.plot.length === 0;
+      const needsTrope = !fixedOptions.trope || fixedOptions.trope.length === 0;
+      const prompt = `당신은 웹소설 창작 전문가입니다. 인물: ${characters.join(", ")}, 장르: ${genre}. 비어있는 카테고리만 채우세요. tone: ${needsTone ? "fluff/angst/crack/romantic/dramatic/sensual/dark/eerie/absurd/melancholic/hopeful/tense 중 1개" : "이미 선택됨"}, style: ${needsStyle ? "descriptive/dialogue/internal/cinematic/poetic/observer/first_person/fast_paced/slow_burn/epistolary/stream_of_consciousness 중 1개" : "이미 선택됨"}, plot: ${needsPlot ? "slice_of_life/conflict/reunion/confession/misunderstanding/redemption/tragedy/growth/adventure/mystery/revenge 중 1개" : "이미 선택됨"}, trope: ${needsTrope ? "hurt_comfort/fake_dating/jealousy/childhood_friends/love_triangle/enemies_to_lovers/amnesia/terminal_illness/misunderstanding_breakup/secret_identity/forbidden_love/second_chance/forced_proximity/slow_burn_romance 중 1개" : "이미 선택됨"}. JSON 형식: {"tone":"값","style":"값","plot":"값","trope":"값","reason":"이유"}`;
+      const result = await model.generateContent(prompt);
+      const text = result.response?.text() || "";
+      const jsonMatch = text.match(/\{[\s\S]*\}/);
+      if (jsonMatch) { const parsed = JSON.parse(jsonMatch[0]); console.log(`[🎬 V520.0] Auto-fill Options 결과:`, parsed); return res.json({ success: true, recommendation: parsed }); }
+      return res.json({ success: true, recommendation: { reason: "분석 실패" } });
+    } catch (error) { console.error("[🎬 V520.0] Auto-fill Options 오류:", error); return res.status(500).json({ success: false, message: "옵션 추천 중 오류가 발생했습니다." }); }
+  });
   // 🔄 POST /api/callnask/rooms/:roomId/clone - CallNAsk 템플릿 채팅방 복사 (각 사용자마다 독립된 채팅방 생성)
   app.post('/api/callnask/rooms/:roomId/clone', async (req, res) => {
     try {
