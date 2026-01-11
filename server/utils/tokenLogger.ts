@@ -54,6 +54,7 @@ export function calculateCost(model: string, promptTokens: number, completionTok
 export interface LLMAnalyticsData {
   visitorId?: string | null;
   sessionId?: string | null;
+  ipHash?: string | null; // 🎯 V405: IP 해시 (관리자 제외 필터링용)
   ipCountry?: string | null;
   ipCity?: string | null;
   ipRegion?: string | null;
@@ -94,6 +95,7 @@ export async function logTokenUsage(params: {
       groupChatId: params.groupChatId || null,
       visitorId: analytics.visitorId || null,
       sessionId: analytics.sessionId || null,
+      ipHash: analytics.ipHash || null, // 🎯 V405: IP 해시 추가
       ipCountry: analytics.ipCountry || null,
       ipCity: analytics.ipCity || null,
       ipRegion: analytics.ipRegion || null,

@@ -1815,6 +1815,7 @@ export const tokenUsage = pgTable("token_usage", {
   // 🌍 Step 1: 방문자/세션 정보 (Analytics 통합)
   visitorId: varchar("visitor_id", { length: 64 }), // 익명 방문자 식별자
   sessionId: varchar("session_id", { length: 64 }), // 세션 ID
+  ipHash: varchar("ip_hash", { length: 64 }), // 🎯 V405: IP 해시 (관리자 제외 필터링용)
   
   // 🌍 Step 1: 지역 정보 (서버사이드 IP 감지)
   ipCountry: varchar("ip_country", { length: 10 }), // ISO 국가 코드 (KR, US, JP 등)

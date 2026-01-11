@@ -5,6 +5,7 @@ import { UAParser } from "ua-parser-js";
 export interface LLMAnalyticsContext {
   visitorId: string | null;
   sessionId: string | null;
+  ipHash: string | null; // 🎯 V405: IP 해시 (관리자 제외 필터링용)
   ipCountry: string | null;
   ipCity: string | null;
   ipRegion: string | null;
@@ -89,6 +90,7 @@ export async function llmAnalyticsMiddleware(
     req.llmAnalytics = {
       visitorId,
       sessionId,
+      ipHash: geoData?.ipHash || null, // 🎯 V405: IP 해시 추가
       ipCountry: geoData?.country || null,
       ipCity: geoData?.city || null,
       ipRegion: geoData?.region || null,
@@ -106,6 +108,7 @@ export async function llmAnalyticsMiddleware(
     req.llmAnalytics = {
       visitorId: null,
       sessionId: null,
+      ipHash: null,
       ipCountry: null,
       ipCity: null,
       ipRegion: null,
@@ -124,6 +127,7 @@ export function extractLLMAnalytics(req: Request): LLMAnalyticsContext {
   return req.llmAnalytics || {
     visitorId: null,
     sessionId: null,
+    ipHash: null,
     ipCountry: null,
     ipCity: null,
     ipRegion: null,
