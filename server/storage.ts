@@ -4803,27 +4803,27 @@ export class DatabaseStorage implements IStorage {
       
       const countryTotals = await db
         .select({
-          country: sql<string>`COALESCE(${tokenUsage.ipCountry}, 'Unknown')`,
+          country: sql<string>`CASE WHEN NULLIF(TRIM(${tokenUsage.ipCountry}), '') IS NULL OR ${tokenUsage.ipCountry} = 'XX' THEN 'Unknown' ELSE ${tokenUsage.ipCountry} END`,
           totalCost: sql<number>`COALESCE(SUM(CAST(${tokenUsage.estimatedCost} AS DECIMAL)), 0)`,
           totalTokens: sql<number>`COALESCE(SUM(${tokenUsage.totalTokens}), 0)`,
           apiCalls: sql<number>`COUNT(*)`,
         })
         .from(tokenUsage)
         .where(sql`${tokenUsage.timestamp} >= ${cutoffTime}`)
-        .groupBy(sql`COALESCE(${tokenUsage.ipCountry}, 'Unknown')`)
+        .groupBy(sql`CASE WHEN NULLIF(TRIM(${tokenUsage.ipCountry}), '') IS NULL OR ${tokenUsage.ipCountry} = 'XX' THEN 'Unknown' ELSE ${tokenUsage.ipCountry} END`)
         .orderBy(sql`SUM(CAST(${tokenUsage.estimatedCost} AS DECIMAL)) DESC`)
         .limit(20);
 
       const countryModels = await db
         .select({
-          country: sql<string>`COALESCE(${tokenUsage.ipCountry}, 'Unknown')`,
+          country: sql<string>`CASE WHEN NULLIF(TRIM(${tokenUsage.ipCountry}), '') IS NULL OR ${tokenUsage.ipCountry} = 'XX' THEN 'Unknown' ELSE ${tokenUsage.ipCountry} END`,
           model: tokenUsage.model,
           cost: sql<number>`COALESCE(SUM(CAST(${tokenUsage.estimatedCost} AS DECIMAL)), 0)`,
           calls: sql<number>`COUNT(*)`,
         })
         .from(tokenUsage)
         .where(sql`${tokenUsage.timestamp} >= ${cutoffTime}`)
-        .groupBy(sql`COALESCE(${tokenUsage.ipCountry}, 'Unknown')`, tokenUsage.model);
+        .groupBy(sql`CASE WHEN NULLIF(TRIM(${tokenUsage.ipCountry}), '') IS NULL OR ${tokenUsage.ipCountry} = 'XX' THEN 'Unknown' ELSE ${tokenUsage.ipCountry} END`, tokenUsage.model);
 
       const modelsByCountry = new Map<string, Array<{ model: string; cost: number; calls: number }>>();
       countryModels.forEach(row => {
@@ -4880,13 +4880,13 @@ export class DatabaseStorage implements IStorage {
       const modelCountries = await db
         .select({
           model: tokenUsage.model,
-          country: sql<string>`COALESCE(${tokenUsage.ipCountry}, 'Unknown')`,
+          country: sql<string>`CASE WHEN NULLIF(TRIM(${tokenUsage.ipCountry}), '') IS NULL OR ${tokenUsage.ipCountry} = 'XX' THEN 'Unknown' ELSE ${tokenUsage.ipCountry} END`,
           cost: sql<number>`COALESCE(SUM(CAST(${tokenUsage.estimatedCost} AS DECIMAL)), 0)`,
           calls: sql<number>`COUNT(*)`,
         })
         .from(tokenUsage)
         .where(sql`${tokenUsage.timestamp} >= ${cutoffTime}`)
-        .groupBy(tokenUsage.model, sql`COALESCE(${tokenUsage.ipCountry}, 'Unknown')`);
+        .groupBy(tokenUsage.model, sql`CASE WHEN NULLIF(TRIM(${tokenUsage.ipCountry}), '') IS NULL OR ${tokenUsage.ipCountry} = 'XX' THEN 'Unknown' ELSE ${tokenUsage.ipCountry} END`);
 
       const countriesByModel = new Map<string, Array<{ country: string; cost: number; calls: number }>>();
       modelCountries.forEach(row => {
@@ -4943,13 +4943,13 @@ export class DatabaseStorage implements IStorage {
 
       const byCountry = await db
         .select({
-          country: sql<string>`COALESCE(${tokenUsage.ipCountry}, 'Unknown')`,
+          country: sql<string>`CASE WHEN NULLIF(TRIM(${tokenUsage.ipCountry}), '') IS NULL OR ${tokenUsage.ipCountry} = 'XX' THEN 'Unknown' ELSE ${tokenUsage.ipCountry} END`,
           cost: sql<number>`COALESCE(SUM(CAST(${tokenUsage.estimatedCost} AS DECIMAL)), 0)`,
           calls: sql<number>`COUNT(*)`,
         })
         .from(tokenUsage)
         .where(sql`${tokenUsage.timestamp} >= ${cutoffTime}`)
-        .groupBy(sql`COALESCE(${tokenUsage.ipCountry}, 'Unknown')`)
+        .groupBy(sql`CASE WHEN NULLIF(TRIM(${tokenUsage.ipCountry}), '') IS NULL OR ${tokenUsage.ipCountry} = 'XX' THEN 'Unknown' ELSE ${tokenUsage.ipCountry} END`)
         .orderBy(sql`SUM(CAST(${tokenUsage.estimatedCost} AS DECIMAL)) DESC`)
         .limit(10);
 
@@ -5074,12 +5074,12 @@ export class DatabaseStorage implements IStorage {
       // 국가별 비용 데이터 (tokenUsage) - 국가 코드로만 그룹화
       const countryCostData = await db
         .select({
-          country: sql<string>`COALESCE(${tokenUsage.ipCountry}, 'Unknown')`,
+          country: sql<string>`CASE WHEN NULLIF(TRIM(${tokenUsage.ipCountry}), '') IS NULL OR ${tokenUsage.ipCountry} = 'XX' THEN 'Unknown' ELSE ${tokenUsage.ipCountry} END`,
           cost: sql<number>`COALESCE(SUM(CAST(${tokenUsage.estimatedCost} AS DECIMAL)), 0)`,
         })
         .from(tokenUsage)
         .where(costWhereClause)
-        .groupBy(sql`COALESCE(${tokenUsage.ipCountry}, 'Unknown')`);
+        .groupBy(sql`CASE WHEN NULLIF(TRIM(${tokenUsage.ipCountry}), '') IS NULL OR ${tokenUsage.ipCountry} = 'XX' THEN 'Unknown' ELSE ${tokenUsage.ipCountry} END`);
 
       // 방문자와 비용 데이터 병합 (국가 기준)
       const costMap = new Map(countryCostData.map(c => [String(c.country), Number(c.cost) || 0]));
@@ -5321,9 +5321,14 @@ export class DatabaseStorage implements IStorage {
     try {
       const { startDate = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000), endDate = new Date(), countryFilter } = params;
 
-      const whereConditions = countryFilter && countryFilter !== 'all'
-        ? sql`${tokenUsage.timestamp} >= ${startDate} AND ${tokenUsage.timestamp} <= ${endDate} AND ${tokenUsage.ipCountry} = ${countryFilter}`
-        : sql`${tokenUsage.timestamp} >= ${startDate} AND ${tokenUsage.timestamp} <= ${endDate}`;
+      let whereConditions = sql`${tokenUsage.timestamp} >= ${startDate} AND ${tokenUsage.timestamp} <= ${endDate}`;
+      if (countryFilter && countryFilter !== 'all') {
+        if (countryFilter === 'Unknown') {
+          whereConditions = sql`${whereConditions} AND (${tokenUsage.ipCountry} IS NULL OR NULLIF(TRIM(${tokenUsage.ipCountry}), '') IS NULL OR ${tokenUsage.ipCountry} = 'Unknown' OR ${tokenUsage.ipCountry} = 'XX')`;
+        } else {
+          whereConditions = sql`${whereConditions} AND ${tokenUsage.ipCountry} = ${countryFilter}`;
+        }
+      }
 
       const [totalCount] = await db
         .select({ count: sql<number>`COUNT(*)` })
@@ -5439,14 +5444,14 @@ export class DatabaseStorage implements IStorage {
 
       const result = await db
         .select({
-          country: sql<string>`COALESCE(${tokenUsage.ipCountry}, 'Unknown')`,
+          country: sql<string>`CASE WHEN NULLIF(TRIM(${tokenUsage.ipCountry}), '') IS NULL OR ${tokenUsage.ipCountry} = 'XX' THEN 'Unknown' ELSE ${tokenUsage.ipCountry} END`,
           totalCost: sql<number>`SUM(COALESCE(${tokenUsage.estimatedCost}, 0))`,
           uniqueVisitors: sql<number>`COUNT(DISTINCT ${tokenUsage.visitorId})`,
           requests: sql<number>`COUNT(*)`,
         })
         .from(tokenUsage)
         .where(sql`${tokenUsage.timestamp} >= ${sinceDate}`)
-        .groupBy(sql`COALESCE(${tokenUsage.ipCountry}, 'Unknown')`)
+        .groupBy(sql`CASE WHEN NULLIF(TRIM(${tokenUsage.ipCountry}), '') IS NULL OR ${tokenUsage.ipCountry} = 'XX' THEN 'Unknown' ELSE ${tokenUsage.ipCountry} END`)
         .orderBy(sql`SUM(COALESCE(${tokenUsage.estimatedCost}, 0)) DESC`);
 
       return result.map(r => ({
@@ -5631,7 +5636,11 @@ export class DatabaseStorage implements IStorage {
       if (!excludeLegacy) {
         let legacyTokenWhere = sql`${tokenUsage.timestamp} >= ${startDate} AND ${tokenUsage.timestamp} <= ${endDate} AND ${tokenUsage.deviceType} IS NULL`;
         if (countryFilter && countryFilter !== 'all') {
-          legacyTokenWhere = sql`${legacyTokenWhere} AND ${tokenUsage.ipCountry} = ${countryFilter}`;
+          if (countryFilter === 'Unknown') {
+            legacyTokenWhere = sql`${legacyTokenWhere} AND (${tokenUsage.ipCountry} IS NULL OR NULLIF(TRIM(${tokenUsage.ipCountry}), '') IS NULL OR ${tokenUsage.ipCountry} = 'Unknown' OR ${tokenUsage.ipCountry} = 'XX')`;
+          } else {
+            legacyTokenWhere = sql`${legacyTokenWhere} AND ${tokenUsage.ipCountry} = ${countryFilter}`;
+          }
         }
         const [legacyResult] = await db
           .select({ count: sql<number>`COUNT(DISTINCT ${tokenUsage.visitorId})` })
