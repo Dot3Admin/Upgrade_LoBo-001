@@ -11606,73 +11606,19 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               </div>
             )}
             
-            {/* 📖 V133.0: 시나리오 모드 Initial Stage Direction (Scene 1 + TIME/LOCATION) */}
+            {/* 📖 V510.2: 시나리오 모드 Initial Scene Header - "SCENE 1"만 표시, 바로 본문 */}
             {/* V160.8: watchModeTurns 또는 displayedMessages 중 하나라도 있으면 Scene 박스 표시 */}
-            {selectedGenre && (displayedMessages.length > 0 || watchModeTurns.length > 0) && (() => {
-              const scene1 = sceneHistory[0];
-              const time = scene1?.settings?.time || scenarioFields.time || '';
-              const location = scene1?.settings?.location || scenarioFields.location || '';
-              const worldview = scene1?.settings?.worldview || scenarioFields.worldview || '';
-              const coreSituation = scene1?.settings?.coreSituation || scenarioFields.coreSituation || '';
-              
-              // Scene 1 정보가 있을 때만 표시
-              if (!time && !location && !worldview && !coreSituation) return null;
-              
-              return (
-                <div 
-                  className={`${NOVEL_STYLE.container} ${NOVEL_STYLE.sceneHeader}`}
-                  data-testid="initial-stage-direction"
-                >
-                  {/* Scene Title: SCENE 1 */}
-                  <div className={NOVEL_STYLE.sceneTitle}>
-                    SCENE 1
-                  </div>
-                  
-                  {/* Scene Meta Box: [TIME] / [LOCATION] + Summary */}
-                  <div className={NOVEL_STYLE.sceneMeta}>
-                    {time && (
-                      <div className={NOVEL_STYLE.sceneMetaText}>
-                        <span className={NOVEL_STYLE.sceneMetaTag}>[TIME]</span> {time}
-                      </div>
-                    )}
-                    {location && (
-                      <div className={NOVEL_STYLE.sceneMetaText}>
-                        <span className={NOVEL_STYLE.sceneMetaTag}>[LOCATION]</span> {location}
-                      </div>
-                    )}
-                    {(worldview || coreSituation) && (
-                      <div className={NOVEL_STYLE.sceneMetaSummary}>{coreSituation || worldview}</div>
-                    )}
-                  </div>
-                  
-                  {/* Decorative Divider: ---✦--- */}
-                  <div className={NOVEL_STYLE.divider}>
-                    <div className={NOVEL_STYLE.dividerLine} />
-                    <span className={NOVEL_STYLE.dividerStar}>✦</span>
-                    <div className={NOVEL_STYLE.dividerLine} />
-                  </div>
-                  
-                  {/* 🎬 V155.2: 시나리오 제목 표시 (Director Mode에서 편집 가능) */}
-                  {/* Director Mode에서는 빈 제목이어도 입력 필드 표시 */}
-                  {(scenarioFields.title || isDirectorMode) && (
-                    <div className={NOVEL_STYLE.scenarioTitle} data-testid="scenario-title-container">
-                      {isDirectorMode ? (
-                        <input
-                          type="text"
-                          value={scenarioFields.title}
-                          onChange={(e) => setScenarioFields(prev => ({ ...prev, title: e.target.value }))}
-                          placeholder="시나리오 제목 입력..."
-                          className={`${NOVEL_STYLE.scenarioTitleEditable} w-full max-w-md mx-auto block text-slate-200 placeholder:text-slate-500`}
-                          data-testid="input-scenario-title"
-                        />
-                      ) : (
-                        <span data-testid="text-scenario-title">{scenarioFields.title}</span>
-                      )}
-                    </div>
-                  )}
+            {selectedGenre && (displayedMessages.length > 0 || watchModeTurns.length > 0) && (
+              <div 
+                className={`${NOVEL_STYLE.container} ${NOVEL_STYLE.sceneHeader}`}
+                data-testid="initial-stage-direction"
+              >
+                {/* Scene Title: SCENE 1 only - V510.2 simplified */}
+                <div className={NOVEL_STYLE.sceneTitle}>
+                  SCENE 1
                 </div>
-              );
-            })()}
+              </div>
+            )}
             
             {/* 🎯 Step 225: Objective Summary 카드는 메시지 리스트 내에서 렌더링됨 (첫 번째 AI 응답 전에) */}
             
@@ -12680,35 +12626,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                             if (idx >= 0) handleFocusScene(idx);
                           }}
                         >
-                          {/* Scene Title: SCENE N */}
+                          {/* Scene Title: SCENE N only - V510.2 simplified */}
                           <div className={NOVEL_STYLE.sceneTitle}>
                             SCENE {sceneNumber}
-                          </div>
-                          
-                          {/* Scene Meta Box: [TIME] / [LOCATION] + Summary */}
-                          {(time || location || summary) && (
-                            <div className={NOVEL_STYLE.sceneMeta}>
-                              {time && (
-                                <div className={NOVEL_STYLE.sceneMetaText}>
-                                  <span className={NOVEL_STYLE.sceneMetaTag}>[TIME]</span> {time}
-                                </div>
-                              )}
-                              {location && (
-                                <div className={NOVEL_STYLE.sceneMetaText}>
-                                  <span className={NOVEL_STYLE.sceneMetaTag}>[LOCATION]</span> {location}
-                                </div>
-                              )}
-                              {summary && (
-                                <div className={NOVEL_STYLE.sceneMetaSummary}>{summary}</div>
-                              )}
-                            </div>
-                          )}
-                          
-                          {/* Decorative Divider: ---✦--- */}
-                          <div className={NOVEL_STYLE.divider}>
-                            <div className={NOVEL_STYLE.dividerLine} />
-                            <span className={NOVEL_STYLE.dividerStar}>✦</span>
-                            <div className={NOVEL_STYLE.dividerLine} />
                           </div>
                         </div>
                       );
