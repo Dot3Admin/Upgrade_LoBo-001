@@ -5037,20 +5037,20 @@ export class DatabaseStorage implements IStorage {
       let sessionWhereClause = sql`${analyticsSessions.sessionStartAt} >= ${normalizedStartDate} AND ${analyticsSessions.sessionStartAt} <= ${normalizedEndDate}`;
       if (countryFilter && countryFilter !== 'all') {
         if (countryFilter === 'Unknown') {
-          sessionWhereClause = sql`${sessionWhereClause} AND (${analyticsSessions.ipCountry} IS NULL OR NULLIF(TRIM(${analyticsSessions.ipCountry}), '') IS NULL OR ${analyticsSessions.ipCountry} = 'Unknown')`;
+          sessionWhereClause = sql`${sessionWhereClause} AND (${analyticsSessions.ipCountry} IS NULL OR NULLIF(TRIM(${analyticsSessions.ipCountry}), '') IS NULL OR ${analyticsSessions.ipCountry} = 'Unknown' OR ${analyticsSessions.ipCountry} = 'XX')`;
         } else {
           sessionWhereClause = sql`${sessionWhereClause} AND ${analyticsSessions.ipCountry} = ${countryFilter}`;
         }
       }
 
       // 비용 조건 (tokenUsage) - excludeLegacy 반영, 정규화된 날짜 사용
-      // 🎯 V402-FIX: Unknown 필터 시 NULL, 빈 문자열, 'Unknown' 문자열 모두 매칭
+      // 🎯 V402-FIX: Unknown 필터 시 NULL, 빈 문자열, 'Unknown', 'XX' 문자열 모두 매칭
       let costWhereClause = excludeLegacy
         ? sql`${tokenUsage.timestamp} >= ${normalizedStartDate} AND ${tokenUsage.timestamp} <= ${normalizedEndDate} AND ${tokenUsage.deviceType} IS NOT NULL`
         : sql`${tokenUsage.timestamp} >= ${normalizedStartDate} AND ${tokenUsage.timestamp} <= ${normalizedEndDate}`;
       if (countryFilter && countryFilter !== 'all') {
         if (countryFilter === 'Unknown') {
-          costWhereClause = sql`${costWhereClause} AND (${tokenUsage.ipCountry} IS NULL OR NULLIF(TRIM(${tokenUsage.ipCountry}), '') IS NULL OR ${tokenUsage.ipCountry} = 'Unknown')`;
+          costWhereClause = sql`${costWhereClause} AND (${tokenUsage.ipCountry} IS NULL OR NULLIF(TRIM(${tokenUsage.ipCountry}), '') IS NULL OR ${tokenUsage.ipCountry} = 'Unknown' OR ${tokenUsage.ipCountry} = 'XX')`;
         } else {
           costWhereClause = sql`${costWhereClause} AND ${tokenUsage.ipCountry} = ${countryFilter}`;
         }
@@ -5062,12 +5062,12 @@ export class DatabaseStorage implements IStorage {
       
       const countryVisitorData = await db
         .select({
-          country: sql<string>`CASE WHEN NULLIF(TRIM(${analyticsSessions.ipCountry}), '') IS NULL THEN 'Unknown' ELSE ${analyticsSessions.ipCountry} END`,
+          country: sql<string>`CASE WHEN NULLIF(TRIM(${analyticsSessions.ipCountry}), '') IS NULL OR ${analyticsSessions.ipCountry} = 'XX' THEN 'Unknown' ELSE ${analyticsSessions.ipCountry} END`,
           visitors: sql<number>`COUNT(DISTINCT COALESCE(${analyticsSessions.ipHash}, ${analyticsSessions.visitorId}))`,
         })
         .from(analyticsSessions)
         .where(botFilteredWhereClause)
-        .groupBy(sql`CASE WHEN NULLIF(TRIM(${analyticsSessions.ipCountry}), '') IS NULL THEN 'Unknown' ELSE ${analyticsSessions.ipCountry} END`)
+        .groupBy(sql`CASE WHEN NULLIF(TRIM(${analyticsSessions.ipCountry}), '') IS NULL OR ${analyticsSessions.ipCountry} = 'XX' THEN 'Unknown' ELSE ${analyticsSessions.ipCountry} END`)
         .orderBy(sql`COUNT(DISTINCT COALESCE(${analyticsSessions.ipHash}, ${analyticsSessions.visitorId})) DESC`)
         .limit(20);
 
@@ -5100,7 +5100,7 @@ export class DatabaseStorage implements IStorage {
       let modelWhereClause = sql`${tokenUsage.timestamp} >= ${normalizedStartDate} AND ${tokenUsage.timestamp} <= ${normalizedEndDate}`;
       if (countryFilter && countryFilter !== 'all') {
         if (countryFilter === 'Unknown') {
-          modelWhereClause = sql`${modelWhereClause} AND (${tokenUsage.ipCountry} IS NULL OR NULLIF(TRIM(${tokenUsage.ipCountry}), '') IS NULL OR ${tokenUsage.ipCountry} = 'Unknown')`;
+          modelWhereClause = sql`${modelWhereClause} AND (${tokenUsage.ipCountry} IS NULL OR NULLIF(TRIM(${tokenUsage.ipCountry}), '') IS NULL OR ${tokenUsage.ipCountry} = 'Unknown' OR ${tokenUsage.ipCountry} = 'XX')`;
         } else {
           modelWhereClause = sql`${modelWhereClause} AND ${tokenUsage.ipCountry} = ${countryFilter}`;
         }
@@ -5252,7 +5252,7 @@ export class DatabaseStorage implements IStorage {
       
       if (countryFilter && countryFilter !== 'all') {
         if (countryFilter === 'Unknown') {
-          whereConditions = sql`${whereConditions} AND (${tokenUsage.ipCountry} IS NULL OR NULLIF(TRIM(${tokenUsage.ipCountry}), '') IS NULL OR ${tokenUsage.ipCountry} = 'Unknown')`;
+          whereConditions = sql`${whereConditions} AND (${tokenUsage.ipCountry} IS NULL OR NULLIF(TRIM(${tokenUsage.ipCountry}), '') IS NULL OR ${tokenUsage.ipCountry} = 'Unknown' OR ${tokenUsage.ipCountry} = 'XX')`;
         } else {
           whereConditions = sql`${whereConditions} AND ${tokenUsage.ipCountry} = ${countryFilter}`;
         }
@@ -5406,12 +5406,12 @@ export class DatabaseStorage implements IStorage {
       // analyticsSessions 기반으로 변경 (V401+ 데이터만)
       const countries = await db
         .select({
-          code: sql<string>`CASE WHEN NULLIF(TRIM(${analyticsSessions.ipCountry}), '') IS NULL THEN 'Unknown' ELSE ${analyticsSessions.ipCountry} END`,
+          code: sql<string>`CASE WHEN NULLIF(TRIM(${analyticsSessions.ipCountry}), '') IS NULL OR ${analyticsSessions.ipCountry} = 'XX' THEN 'Unknown' ELSE ${analyticsSessions.ipCountry} END`,
           count: sql<number>`COUNT(DISTINCT ${analyticsSessions.visitorId})`,
         })
         .from(analyticsSessions)
         .where(whereClause)
-        .groupBy(sql`CASE WHEN NULLIF(TRIM(${analyticsSessions.ipCountry}), '') IS NULL THEN 'Unknown' ELSE ${analyticsSessions.ipCountry} END`)
+        .groupBy(sql`CASE WHEN NULLIF(TRIM(${analyticsSessions.ipCountry}), '') IS NULL OR ${analyticsSessions.ipCountry} = 'XX' THEN 'Unknown' ELSE ${analyticsSessions.ipCountry} END`)
         .orderBy(sql`COUNT(DISTINCT ${analyticsSessions.visitorId}) DESC`);
 
       return countries.map(c => ({
@@ -5515,12 +5515,12 @@ export class DatabaseStorage implements IStorage {
       }
 
       // 🎯 V401-B: 방문자 수는 analyticsSessions에서 계산 (UTC 정규화 적용)
-      // 🎯 V402-FIX: Unknown 필터 시 NULL, 빈 문자열, 'Unknown' 문자열 모두 매칭
+      // 🎯 V402-FIX: Unknown 필터 시 NULL, 빈 문자열, 'Unknown', 'XX' 문자열 모두 매칭
       let sessionWhereClause = sql`${analyticsSessions.sessionStartAt} >= ${normalizedStartDate} AND ${analyticsSessions.sessionStartAt} <= ${normalizedEndDate}`;
       
       if (countryFilter && countryFilter !== 'all') {
         if (countryFilter === 'Unknown') {
-          sessionWhereClause = sql`${sessionWhereClause} AND (${analyticsSessions.ipCountry} IS NULL OR NULLIF(TRIM(${analyticsSessions.ipCountry}), '') IS NULL OR ${analyticsSessions.ipCountry} = 'Unknown')`;
+          sessionWhereClause = sql`${sessionWhereClause} AND (${analyticsSessions.ipCountry} IS NULL OR NULLIF(TRIM(${analyticsSessions.ipCountry}), '') IS NULL OR ${analyticsSessions.ipCountry} = 'Unknown' OR ${analyticsSessions.ipCountry} = 'XX')`;
         } else {
           sessionWhereClause = sql`${sessionWhereClause} AND ${analyticsSessions.ipCountry} = ${countryFilter}`;
         }
@@ -5533,14 +5533,14 @@ export class DatabaseStorage implements IStorage {
 
       // 🎯 V401-B: 비용은 tokenUsage에서 계산 (UTC 정규화 적용)
       // excludeLegacy가 true이면 V401 데이터만 (deviceType IS NOT NULL)
-      // 🎯 V402-FIX: Unknown 필터 시 NULL, 빈 문자열, 'Unknown' 문자열 모두 매칭
+      // 🎯 V402-FIX: Unknown 필터 시 NULL, 빈 문자열, 'Unknown', 'XX' 문자열 모두 매칭
       let costWhereClause = excludeLegacy
         ? sql`${tokenUsage.timestamp} >= ${normalizedStartDate} AND ${tokenUsage.timestamp} <= ${normalizedEndDate} AND ${tokenUsage.deviceType} IS NOT NULL`
         : sql`${tokenUsage.timestamp} >= ${normalizedStartDate} AND ${tokenUsage.timestamp} <= ${normalizedEndDate}`;
       
       if (countryFilter && countryFilter !== 'all') {
         if (countryFilter === 'Unknown') {
-          costWhereClause = sql`${costWhereClause} AND (${tokenUsage.ipCountry} IS NULL OR NULLIF(TRIM(${tokenUsage.ipCountry}), '') IS NULL OR ${tokenUsage.ipCountry} = 'Unknown')`;
+          costWhereClause = sql`${costWhereClause} AND (${tokenUsage.ipCountry} IS NULL OR NULLIF(TRIM(${tokenUsage.ipCountry}), '') IS NULL OR ${tokenUsage.ipCountry} = 'Unknown' OR ${tokenUsage.ipCountry} = 'XX')`;
         } else {
           costWhereClause = sql`${costWhereClause} AND ${tokenUsage.ipCountry} = ${countryFilter}`;
         }
@@ -5614,12 +5614,12 @@ export class DatabaseStorage implements IStorage {
       const { startDate = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000), endDate = new Date(), countryFilter, excludeLegacy = false } = params;
 
       // 🎯 V401-B: analyticsSessions에서 디바이스 통계 가져오기
-      // 🎯 V402-FIX: Unknown 필터 시 NULL, 빈 문자열, 'Unknown' 문자열 모두 매칭
+      // 🎯 V402-FIX: Unknown 필터 시 NULL, 빈 문자열, 'Unknown', 'XX' 문자열 모두 매칭
       let sessionWhere = sql`${analyticsSessions.sessionStartAt} >= ${startDate} AND ${analyticsSessions.sessionStartAt} <= ${endDate}`;
       
       if (countryFilter && countryFilter !== 'all') {
         if (countryFilter === 'Unknown') {
-          sessionWhere = sql`${sessionWhere} AND (${analyticsSessions.ipCountry} IS NULL OR NULLIF(TRIM(${analyticsSessions.ipCountry}), '') IS NULL OR ${analyticsSessions.ipCountry} = 'Unknown')`;
+          sessionWhere = sql`${sessionWhere} AND (${analyticsSessions.ipCountry} IS NULL OR NULLIF(TRIM(${analyticsSessions.ipCountry}), '') IS NULL OR ${analyticsSessions.ipCountry} = 'Unknown' OR ${analyticsSessions.ipCountry} = 'XX')`;
         } else {
           sessionWhere = sql`${sessionWhere} AND ${analyticsSessions.ipCountry} = ${countryFilter}`;
         }
