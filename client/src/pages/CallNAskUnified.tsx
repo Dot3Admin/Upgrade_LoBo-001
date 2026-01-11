@@ -10035,7 +10035,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           </div>
           
           {/* Adult Content Toggle + AI Auto-fill Button */}
-          <div className="flex items-center gap-2 pt-2 border-t border-slate-600">
+          <div className="flex items-center gap-2 pt-2 border-t border-slate-600 flex-wrap">
             <button
               type="button"
               onClick={() => setFanficOptions(prev => ({ ...prev, adultContent: !prev.adultContent }))}
@@ -10052,6 +10052,56 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             {fanficOptions.adultContent && (
               <span className="text-xs text-red-400">성인 콘텐츠가 활성화됩니다</span>
             )}
+            <div className="flex-1" />
+            {/* 🎬 V520.0: AI 자동 채우기 버튼 */}
+            <button
+              type="button"
+              disabled={isAutoFillingOptions || characterInputChips.length === 0}
+              onClick={async () => {
+                if (characterInputChips.length === 0) return;
+                setIsAutoFillingOptions(true);
+                try {
+                  const fixedOptions = {
+                    tone: Array.from(fanficOptionsFixed.tone),
+                    style: Array.from(fanficOptionsFixed.style),
+                    plot: Array.from(fanficOptionsFixed.plot),
+                    trope: Array.from(fanficOptionsFixed.trope),
+                  };
+                  const response = await fetch('/api/summon/auto-fill-options', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ characters: characterInputChips, genre: selectedGenre, fixedOptions }),
+                  });
+                  const data = await response.json();
+                  if (data.success && data.recommendation) {
+                    const rec = data.recommendation;
+                    setFanficOptions(prev => ({
+                      ...prev,
+                      tone: rec.tone && !fixedOptions.tone.length ? [rec.tone as FanficToneValue] : prev.tone,
+                      style: rec.style && !fixedOptions.style.length ? [rec.style as FanficStyleValue] : prev.style,
+                      plot: rec.plot && !fixedOptions.plot.length ? [rec.plot as FanficPlotValue] : prev.plot,
+                      trope: rec.trope && !fixedOptions.trope.length ? [rec.trope as FanficTropeValue] : prev.trope,
+                    }));
+                    console.log('[V520.0] AI 자동 채우기 완료:', rec.reason);
+                  }
+                } catch (error) {
+                  console.error('[V520.0] AI 자동 채우기 실패:', error);
+                } finally {
+                  setIsAutoFillingOptions(false);
+                }
+              }}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium transition-all ${
+                isAutoFillingOptions
+                  ? 'bg-violet-600 text-white animate-pulse'
+                  : characterInputChips.length === 0
+                  ? 'bg-slate-800 text-slate-600 cursor-not-allowed'
+                  : 'bg-gradient-to-r from-violet-600 to-purple-600 text-white hover:from-violet-500 hover:to-purple-500 ring-1 ring-violet-400/50'
+              }`}
+              data-testid="button-auto-fill-options"
+            >
+              <span>{isAutoFillingOptions ? '✨' : '🤖'}</span>
+              <span>{isAutoFillingOptions ? 'AI 분석 중...' : 'AI 자동 채우기'}</span>
+            </button>
           </div>
         </div>
       )}
