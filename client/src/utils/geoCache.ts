@@ -26,6 +26,14 @@ export function getCachedGeo(): GeoCache | null {
       return null;
     }
 
+    // 🎯 V405-FIX: 캐시된 값이 유효하지 않으면 무시하고 삭제
+    const invalidCountryCodes = ['XX', 'Unknown', '', 'null', 'undefined'];
+    if (invalidCountryCodes.includes(data.country)) {
+      localStorage.removeItem(GEO_CACHE_KEY);
+      console.log("[Location] Cleared invalid cached country:", data.country);
+      return null;
+    }
+
     console.log("[Location] Loaded from Cache:", data.country);
     return data;
   } catch {
@@ -35,6 +43,14 @@ export function getCachedGeo(): GeoCache | null {
 
 export function setCachedGeo(country: string, city?: string, source: "api" | "timezone" = "api"): void {
   try {
+    // 🎯 V405-FIX: 유효하지 않은 국가 코드는 캐싱하지 않음
+    // 'XX', 'Unknown', 빈 문자열 등은 캐싱하면 잘못된 위치 정보가 반복 사용됨
+    const invalidCountryCodes = ['XX', 'Unknown', '', 'null', 'undefined'];
+    if (invalidCountryCodes.includes(country)) {
+      console.log("[Location] Skipped caching invalid country code:", country);
+      return;
+    }
+    
     const data: GeoCache = {
       country,
       city,

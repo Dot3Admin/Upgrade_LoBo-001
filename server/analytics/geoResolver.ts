@@ -502,10 +502,15 @@ function estimateCountryFromHints(hints: ClientHints): CountryEstimation | null 
   }
   
   // 2. Combine with timezone for higher confidence
-  if (timezone) {
+  // 🎯 V405-FIX: UTC/GMT 타임존은 비특정적이므로 국가 추정에서 제외
+  // 이 경우 로케일 기반 추정을 우선 사용
+  const nonSpecificTimezones = ['UTC', 'GMT', 'Etc/UTC', 'Etc/GMT'];
+  const isNonSpecificTimezone = timezone && nonSpecificTimezones.includes(timezone);
+  
+  if (timezone && !isNonSpecificTimezone) {
     const tzCountry = TIMEZONE_COUNTRY_MAP[timezone];
     
-    if (tzCountry) {
+    if (tzCountry && tzCountry !== 'XX') {
       // If locale matches timezone country, boost confidence
       if (bestMatch && bestMatch.country === tzCountry) {
         bestMatch.confidence = Math.min(85, bestMatch.confidence + 20);
@@ -524,6 +529,9 @@ function estimateCountryFromHints(hints: ClientHints): CountryEstimation | null 
       }
     }
   }
+  
+  // 🎯 V405-FIX: UTC 타임존이지만 로케일이 있으면 로케일 결과 사용 (기존 bestMatch 유지)
+  // 로케일이 없고 UTC인 경우에만 null 반환 (이후 단계에서 Unknown 처리)
   
   // 3. Fall back to lang if no better match
   if (!bestMatch && lang) {

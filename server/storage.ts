@@ -5032,8 +5032,29 @@ export class DatabaseStorage implements IStorage {
       const periodVisitors = dailyBreakdown.reduce((sum, d) => sum + d.visitors, 0);
       const periodCost = dailyBreakdown.reduce((sum, d) => sum + d.totalCost, 0);
 
+      // 🎯 V405-FIX: 관리자 visitorId 제외 목록 조회 (getDailyBreakdown과 동일 로직)
+      let adminVisitorIds: string[] = [];
+      let adminIpHashes: string[] = [];
+      if (excludeAdminIp) {
+        const adminCandidates = await db
+          .select({
+            visitorId: analyticsSessions.visitorId,
+            ipHash: analyticsSessions.ipHash,
+            sessionCount: sql<number>`COUNT(*)`,
+          })
+          .from(analyticsSessions)
+          .where(sql`${analyticsSessions.sessionStartAt} >= ${normalizedStartDate} AND ${analyticsSessions.sessionStartAt} <= ${normalizedEndDate}`)
+          .groupBy(analyticsSessions.visitorId, analyticsSessions.ipHash)
+          .having(sql`COUNT(*) >= 10`);
+        
+        adminVisitorIds = adminCandidates.map(a => a.visitorId).filter(Boolean);
+        adminIpHashes = adminCandidates.map(a => a.ipHash).filter(Boolean) as string[];
+        if (adminVisitorIds.length > 0 || adminIpHashes.length > 0) {
+          console.log(`[V405] Excluding ${adminVisitorIds.length} admin visitorIds and ${adminIpHashes.length} ipHashes from country stats`);
+        }
+      }
+
       // 🎯 V401-E: 국가별 데이터 (analyticsSessions 기반) - 정규화된 날짜 사용
-      // 🎯 V402-FIX: Unknown 필터 시 NULL 값도 매칭되도록 COALESCE 사용
       let sessionWhereClause = sql`${analyticsSessions.sessionStartAt} >= ${normalizedStartDate} AND ${analyticsSessions.sessionStartAt} <= ${normalizedEndDate}`;
       if (countryFilter && countryFilter !== 'all') {
         if (countryFilter === 'Unknown') {
@@ -5042,11 +5063,23 @@ export class DatabaseStorage implements IStorage {
           sessionWhereClause = sql`${sessionWhereClause} AND ${analyticsSessions.ipCountry} = ${countryFilter}`;
         }
       }
+      
+      // 🎯 V405-FIX: 관리자 visitorId 및 ipHash 제외 (국가별 방문자 쿼리)
+      // NULL visitorId/ipHash는 관리자가 아니므로 제외하지 않음 (IS NULL OR 조건 필수)
+      if (excludeAdminIp && (adminVisitorIds.length > 0 || adminIpHashes.length > 0)) {
+        if (adminVisitorIds.length > 0 && adminIpHashes.length > 0) {
+          sessionWhereClause = sql`${sessionWhereClause} AND (${analyticsSessions.visitorId} IS NULL OR ${analyticsSessions.visitorId} NOT IN (${sql.join(adminVisitorIds.map(id => sql`${id}`), sql`, `)})) AND (${analyticsSessions.ipHash} IS NULL OR ${analyticsSessions.ipHash} NOT IN (${sql.join(adminIpHashes.map(h => sql`${h}`), sql`, `)}))`;
+        } else if (adminVisitorIds.length > 0) {
+          sessionWhereClause = sql`${sessionWhereClause} AND (${analyticsSessions.visitorId} IS NULL OR ${analyticsSessions.visitorId} NOT IN (${sql.join(adminVisitorIds.map(id => sql`${id}`), sql`, `)}))`;
+        } else if (adminIpHashes.length > 0) {
+          sessionWhereClause = sql`${sessionWhereClause} AND (${analyticsSessions.ipHash} IS NULL OR ${analyticsSessions.ipHash} NOT IN (${sql.join(adminIpHashes.map(h => sql`${h}`), sql`, `)}))`;
+        }
+      }
 
       // 비용 조건 (tokenUsage) - excludeLegacy 반영, 정규화된 날짜 사용
-      // 🎯 V402-FIX: Unknown 필터 시 NULL, 빈 문자열, 'Unknown', 'XX' 문자열 모두 매칭
+      // 🎯 V405-FIX: excludeLegacy 기준을 deviceType에서 analytics_version으로 변경
       let costWhereClause = excludeLegacy
-        ? sql`${tokenUsage.timestamp} >= ${normalizedStartDate} AND ${tokenUsage.timestamp} <= ${normalizedEndDate} AND ${tokenUsage.deviceType} IS NOT NULL`
+        ? sql`${tokenUsage.timestamp} >= ${normalizedStartDate} AND ${tokenUsage.timestamp} <= ${normalizedEndDate} AND COALESCE(${tokenUsage.analyticsVersion}, 0) >= 401`
         : sql`${tokenUsage.timestamp} >= ${normalizedStartDate} AND ${tokenUsage.timestamp} <= ${normalizedEndDate}`;
       if (countryFilter && countryFilter !== 'all') {
         if (countryFilter === 'Unknown') {
@@ -5055,9 +5088,20 @@ export class DatabaseStorage implements IStorage {
           costWhereClause = sql`${costWhereClause} AND ${tokenUsage.ipCountry} = ${countryFilter}`;
         }
       }
+      
+      // 🎯 V405-FIX: 관리자 visitorId 및 ipHash 제외 (국가별 비용 쿼리)
+      // NULL visitorId/ipHash는 관리자가 아니므로 제외하지 않음 (IS NULL OR 조건 필수)
+      if (excludeAdminIp && (adminVisitorIds.length > 0 || adminIpHashes.length > 0)) {
+        if (adminVisitorIds.length > 0 && adminIpHashes.length > 0) {
+          costWhereClause = sql`${costWhereClause} AND (${tokenUsage.visitorId} IS NULL OR ${tokenUsage.visitorId} NOT IN (${sql.join(adminVisitorIds.map(id => sql`${id}`), sql`, `)})) AND (${tokenUsage.ipHash} IS NULL OR ${tokenUsage.ipHash} NOT IN (${sql.join(adminIpHashes.map(h => sql`${h}`), sql`, `)}))`;
+        } else if (adminVisitorIds.length > 0) {
+          costWhereClause = sql`${costWhereClause} AND (${tokenUsage.visitorId} IS NULL OR ${tokenUsage.visitorId} NOT IN (${sql.join(adminVisitorIds.map(id => sql`${id}`), sql`, `)}))`;
+        } else if (adminIpHashes.length > 0) {
+          costWhereClause = sql`${costWhereClause} AND (${tokenUsage.ipHash} IS NULL OR ${tokenUsage.ipHash} NOT IN (${sql.join(adminIpHashes.map(h => sql`${h}`), sql`, `)}))`;
+        }
+      }
 
       // 🎯 V402: 국가별 방문자 데이터 - ip_hash 기준으로 카운트 (봇 제외)
-      // ip_hash가 없으면 visitorId로 폴백
       const botFilteredWhereClause = sql`${sessionWhereClause} AND ${analyticsSessions.trafficQuality} != 'bot_suspicious'`;
       
       const countryVisitorData = await db
@@ -5499,23 +5543,26 @@ export class DatabaseStorage implements IStorage {
       const normalizedEndDate = new Date(endDate);
       normalizedEndDate.setUTCHours(23, 59, 59, 999);
 
-      // 🎯 V402: 관리자 visitorId 제외 목록 조회 (세션 수가 많은 활성 테스터 식별)
+      // 🎯 V405-FIX: 관리자 visitorId 및 ipHash 제외 목록 조회 (getSecretAdminDashboard와 동일)
       let adminVisitorIds: string[] = [];
+      let adminIpHashes: string[] = [];
       if (excludeAdminIp) {
-        // 하루에 10개 이상 세션을 생성한 visitorId를 관리자로 간주
+        // 하루에 10개 이상 세션을 생성한 visitorId/ipHash 조합을 관리자로 간주
         const adminCandidates = await db
           .select({
             visitorId: analyticsSessions.visitorId,
+            ipHash: analyticsSessions.ipHash,
             sessionCount: sql<number>`COUNT(*)`,
           })
           .from(analyticsSessions)
           .where(sql`${analyticsSessions.sessionStartAt} >= ${normalizedStartDate} AND ${analyticsSessions.sessionStartAt} <= ${normalizedEndDate}`)
-          .groupBy(analyticsSessions.visitorId)
+          .groupBy(analyticsSessions.visitorId, analyticsSessions.ipHash)
           .having(sql`COUNT(*) >= 10`);
         
-        adminVisitorIds = adminCandidates.map(a => a.visitorId);
-        if (adminVisitorIds.length > 0) {
-          console.log(`[V402] Excluding ${adminVisitorIds.length} admin visitorIds from statistics`);
+        adminVisitorIds = adminCandidates.map(a => a.visitorId).filter(Boolean);
+        adminIpHashes = adminCandidates.map(a => a.ipHash).filter(Boolean) as string[];
+        if (adminVisitorIds.length > 0 || adminIpHashes.length > 0) {
+          console.log(`[V405] Excluding ${adminVisitorIds.length} admin visitorIds and ${adminIpHashes.length} ipHashes from daily breakdown`);
         }
       }
 
@@ -5531,16 +5578,24 @@ export class DatabaseStorage implements IStorage {
         }
       }
       
-      // 🎯 V402: 관리자 visitorId 제외
-      if (excludeAdminIp && adminVisitorIds.length > 0) {
-        sessionWhereClause = sql`${sessionWhereClause} AND ${analyticsSessions.visitorId} NOT IN (${sql.join(adminVisitorIds.map(id => sql`${id}`), sql`, `)})`;
+      // 🎯 V405-FIX: 관리자 visitorId 및 ipHash 제외 (일별 방문자 쿼리)
+      // NULL visitorId/ipHash는 관리자가 아니므로 제외하지 않음 (IS NULL OR 조건 필수)
+      // getSecretAdminDashboard와 동일한 로직 적용
+      if (excludeAdminIp && (adminVisitorIds.length > 0 || adminIpHashes.length > 0)) {
+        if (adminVisitorIds.length > 0 && adminIpHashes.length > 0) {
+          sessionWhereClause = sql`${sessionWhereClause} AND (${analyticsSessions.visitorId} IS NULL OR ${analyticsSessions.visitorId} NOT IN (${sql.join(adminVisitorIds.map(id => sql`${id}`), sql`, `)})) AND (${analyticsSessions.ipHash} IS NULL OR ${analyticsSessions.ipHash} NOT IN (${sql.join(adminIpHashes.map(h => sql`${h}`), sql`, `)}))`;
+        } else if (adminVisitorIds.length > 0) {
+          sessionWhereClause = sql`${sessionWhereClause} AND (${analyticsSessions.visitorId} IS NULL OR ${analyticsSessions.visitorId} NOT IN (${sql.join(adminVisitorIds.map(id => sql`${id}`), sql`, `)}))`;
+        } else if (adminIpHashes.length > 0) {
+          sessionWhereClause = sql`${sessionWhereClause} AND (${analyticsSessions.ipHash} IS NULL OR ${analyticsSessions.ipHash} NOT IN (${sql.join(adminIpHashes.map(h => sql`${h}`), sql`, `)}))`;
+        }
       }
 
       // 🎯 V401-B: 비용은 tokenUsage에서 계산 (UTC 정규화 적용)
-      // excludeLegacy가 true이면 V401 데이터만 (deviceType IS NOT NULL)
-      // 🎯 V402-FIX: Unknown 필터 시 NULL, 빈 문자열, 'Unknown', 'XX' 문자열 모두 매칭
+      // 🎯 V405-FIX: excludeLegacy 기준을 deviceType에서 analytics_version으로 변경
+      // V404 Gemini 로깅 등 analytics 없이 호출된 로그도 포함되도록 개선
       let costWhereClause = excludeLegacy
-        ? sql`${tokenUsage.timestamp} >= ${normalizedStartDate} AND ${tokenUsage.timestamp} <= ${normalizedEndDate} AND ${tokenUsage.deviceType} IS NOT NULL`
+        ? sql`${tokenUsage.timestamp} >= ${normalizedStartDate} AND ${tokenUsage.timestamp} <= ${normalizedEndDate} AND COALESCE(${tokenUsage.analyticsVersion}, 0) >= 401`
         : sql`${tokenUsage.timestamp} >= ${normalizedStartDate} AND ${tokenUsage.timestamp} <= ${normalizedEndDate}`;
       
       if (countryFilter && countryFilter !== 'all') {
@@ -5551,9 +5606,17 @@ export class DatabaseStorage implements IStorage {
         }
       }
       
-      // 🎯 V402: 관리자 visitorId 비용 데이터에서도 제외
-      if (excludeAdminIp && adminVisitorIds.length > 0) {
-        costWhereClause = sql`${costWhereClause} AND (${tokenUsage.visitorId} IS NULL OR ${tokenUsage.visitorId} NOT IN (${sql.join(adminVisitorIds.map(id => sql`${id}`), sql`, `)}))`;
+      // 🎯 V405-FIX: 관리자 visitorId 및 ipHash 비용 데이터에서도 제외
+      // NULL visitorId/ipHash는 관리자가 아니므로 제외하지 않음 (IS NULL OR 조건 필수)
+      // getSecretAdminDashboard와 동일한 로직 적용
+      if (excludeAdminIp && (adminVisitorIds.length > 0 || adminIpHashes.length > 0)) {
+        if (adminVisitorIds.length > 0 && adminIpHashes.length > 0) {
+          costWhereClause = sql`${costWhereClause} AND (${tokenUsage.visitorId} IS NULL OR ${tokenUsage.visitorId} NOT IN (${sql.join(adminVisitorIds.map(id => sql`${id}`), sql`, `)})) AND (${tokenUsage.ipHash} IS NULL OR ${tokenUsage.ipHash} NOT IN (${sql.join(adminIpHashes.map(h => sql`${h}`), sql`, `)}))`;
+        } else if (adminVisitorIds.length > 0) {
+          costWhereClause = sql`${costWhereClause} AND (${tokenUsage.visitorId} IS NULL OR ${tokenUsage.visitorId} NOT IN (${sql.join(adminVisitorIds.map(id => sql`${id}`), sql`, `)}))`;
+        } else if (adminIpHashes.length > 0) {
+          costWhereClause = sql`${costWhereClause} AND (${tokenUsage.ipHash} IS NULL OR ${tokenUsage.ipHash} NOT IN (${sql.join(adminIpHashes.map(h => sql`${h}`), sql`, `)}))`;
+        }
       }
 
       // 🎯 V402: 방문자 일별 데이터 - ip_hash 기준으로 카운트 (봇 제외, UTC 시간대)
