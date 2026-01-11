@@ -7836,7 +7836,7 @@ BBC, NHK, KBS 스페셜급의 심층 다큐멘터리를 제작해온 경력 20�
       // 팬픽/코미디 장르에서는 팩트 가드 완전 비활성화
       
       // 🎬 V104.0: Smart Clean Filter 지침 (창작 장르용)
-      const isCreativeGenre = genre === 'fanfic' || genre === 'comedy';
+      const isCreativeGenre = ['romance', 'regression', 'office', 'school', 'comedy', 'fanfic'].includes(genre.toLowerCase());
       const smartCleanDirective = isCreativeGenre ? `
 📝 Smart Clean (서사 정제):
 - 뉴스 출처 URL, 각주 [1][2], 공문서 표현은 모두 제거하세요.
