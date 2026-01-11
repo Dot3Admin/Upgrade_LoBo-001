@@ -44,7 +44,12 @@ import { GoogleGenerativeAI } from '@google/generative-ai';
 import { UAParser } from 'ua-parser-js';
 import { getAllNews, getNewsBySection, getCacheStatus, initializeNewsCache, isUpdating, SECTION_NAMES, fetchInternationalNews } from './googleNewsService';
 import { aiNewsService } from './services/aiNewsService';
-import { debateCacheService } from './services/debateCacheService';
+// debateCacheService removed - debate feature disabled
+const debateCacheService = {
+  get: async () => null,
+  save: async () => {},
+  clearLanguageLock: () => {}
+};
 import { seedTranslations, getTranslations, getAllTranslations, upsertTranslation, deleteTranslation, clearTranslationCache } from './services/translationService';
 import { newsAnalysisService } from './services/newsAnalysisService';
 import { 
