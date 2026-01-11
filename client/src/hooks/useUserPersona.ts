@@ -79,7 +79,10 @@ export function useUserPersona() {
   };
 }
 
+// 브라우저 환경에서만 작동 (서버 사이드에서는 null 반환)
 export function getUserPersonaFromStorage(): UserPersona | null {
+  if (typeof window === 'undefined') return null;
+  
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
     if (stored) {
