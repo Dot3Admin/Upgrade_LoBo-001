@@ -5103,7 +5103,8 @@ export class DatabaseStorage implements IStorage {
       }
 
       // 🎯 V402: 국가별 방문자 데이터 - ip_hash 기준으로 카운트 (봇 제외)
-      const botFilteredWhereClause = sql`${sessionWhereClause} AND ${analyticsSessions.trafficQuality} != 'bot_suspicious'`;
+      // 🎯 V408: bot_suspicious와 internal_dev 모두 제외
+      const botFilteredWhereClause = sql`${sessionWhereClause} AND ${analyticsSessions.trafficQuality} NOT IN ('bot_suspicious', 'internal_dev')`;
       
       const countryVisitorData = await db
         .select({
@@ -5457,30 +5458,59 @@ export class DatabaseStorage implements IStorage {
 
   // 🔐 Step 2: 사용 가능한 국가 목록
   // 🎯 V401-F: 국가 드랍다운에 선택 기간 내 국가별 수치만 표시
-  async getAvailableCountries(params: { startDate?: Date; endDate?: Date } = {}): Promise<Array<{ code: string; name: string; count: number }>> {
+  // 🎯 V408: UV 기준으로 통일 + excludeAdminIp 필터 추가
+  async getAvailableCountries(params: { startDate?: Date; endDate?: Date; excludeAdminIp?: boolean } = {}): Promise<Array<{ code: string; name: string; count: number }>> {
     try {
-      const { startDate, endDate } = params;
+      const { startDate, endDate, excludeAdminIp = false } = params;
       
       // 날짜 범위가 제공되면 해당 기간만 필터
-      let whereClause = sql`1=1`;
-      if (startDate && endDate) {
-        const normalizedStartDate = new Date(startDate);
-        normalizedStartDate.setUTCHours(0, 0, 0, 0);
-        const normalizedEndDate = new Date(endDate);
-        normalizedEndDate.setUTCHours(23, 59, 59, 999);
-        whereClause = sql`${analyticsSessions.sessionStartAt} >= ${normalizedStartDate} AND ${analyticsSessions.sessionStartAt} <= ${normalizedEndDate}`;
+      const normalizedStartDate = startDate ? new Date(startDate) : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+      normalizedStartDate.setUTCHours(0, 0, 0, 0);
+      const normalizedEndDate = endDate ? new Date(endDate) : new Date();
+      normalizedEndDate.setUTCHours(23, 59, 59, 999);
+      
+      let whereClause = sql`${analyticsSessions.sessionStartAt} >= ${normalizedStartDate} AND ${analyticsSessions.sessionStartAt} <= ${normalizedEndDate}`;
+      
+      // 🎯 V408: bot_suspicious와 internal_dev 모두 제외 (getSecretAdminDashboard와 동일)
+      whereClause = sql`${whereClause} AND ${analyticsSessions.trafficQuality} NOT IN ('bot_suspicious', 'internal_dev')`;
+      
+      // 🎯 V408: excludeAdminIp 필터 - 10+ 세션 가진 visitorId/ipHash 제외
+      let adminVisitorIds: string[] = [];
+      let adminIpHashes: string[] = [];
+      if (excludeAdminIp) {
+        const adminCandidates = await db
+          .select({
+            visitorId: analyticsSessions.visitorId,
+            ipHash: analyticsSessions.ipHash,
+            sessionCount: sql<number>`COUNT(*)`,
+          })
+          .from(analyticsSessions)
+          .where(sql`${analyticsSessions.sessionStartAt} >= ${normalizedStartDate} AND ${analyticsSessions.sessionStartAt} <= ${normalizedEndDate}`)
+          .groupBy(analyticsSessions.visitorId, analyticsSessions.ipHash)
+          .having(sql`COUNT(*) >= 10`);
+        
+        adminVisitorIds = adminCandidates.map(a => a.visitorId).filter(Boolean);
+        adminIpHashes = adminCandidates.map(a => a.ipHash).filter(Boolean) as string[];
+        
+        if (adminVisitorIds.length > 0 && adminIpHashes.length > 0) {
+          whereClause = sql`${whereClause} AND (${analyticsSessions.visitorId} IS NULL OR ${analyticsSessions.visitorId} NOT IN (${sql.join(adminVisitorIds.map(id => sql`${id}`), sql`, `)})) AND (${analyticsSessions.ipHash} IS NULL OR ${analyticsSessions.ipHash} NOT IN (${sql.join(adminIpHashes.map(h => sql`${h}`), sql`, `)}))`;
+        } else if (adminVisitorIds.length > 0) {
+          whereClause = sql`${whereClause} AND (${analyticsSessions.visitorId} IS NULL OR ${analyticsSessions.visitorId} NOT IN (${sql.join(adminVisitorIds.map(id => sql`${id}`), sql`, `)}))`;
+        } else if (adminIpHashes.length > 0) {
+          whereClause = sql`${whereClause} AND (${analyticsSessions.ipHash} IS NULL OR ${analyticsSessions.ipHash} NOT IN (${sql.join(adminIpHashes.map(h => sql`${h}`), sql`, `)}))`;
+        }
       }
       
-      // analyticsSessions 기반으로 변경 (V401+ 데이터만)
+      // 🎯 V408: UV 기준 (COALESCE(ip_hash, visitor_id)) - getSecretAdminDashboard와 동일
       const countries = await db
         .select({
           code: sql<string>`CASE WHEN NULLIF(TRIM(${analyticsSessions.ipCountry}), '') IS NULL OR ${analyticsSessions.ipCountry} = 'XX' THEN 'Unknown' ELSE ${analyticsSessions.ipCountry} END`,
-          count: sql<number>`COUNT(DISTINCT ${analyticsSessions.visitorId})`,
+          count: sql<number>`COUNT(DISTINCT COALESCE(${analyticsSessions.ipHash}, ${analyticsSessions.visitorId}))`,
         })
         .from(analyticsSessions)
         .where(whereClause)
         .groupBy(sql`CASE WHEN NULLIF(TRIM(${analyticsSessions.ipCountry}), '') IS NULL OR ${analyticsSessions.ipCountry} = 'XX' THEN 'Unknown' ELSE ${analyticsSessions.ipCountry} END`)
-        .orderBy(sql`COUNT(DISTINCT ${analyticsSessions.visitorId}) DESC`);
+        .orderBy(sql`COUNT(DISTINCT COALESCE(${analyticsSessions.ipHash}, ${analyticsSessions.visitorId})) DESC`);
 
       return countries.map(c => ({
         code: String(c.code),
@@ -5639,7 +5669,8 @@ export class DatabaseStorage implements IStorage {
       }
 
       // 🎯 V402: 방문자 일별 데이터 - ip_hash 기준으로 카운트 (봇 제외, UTC 시간대)
-      const botFilteredSessionWhere = sql`${sessionWhereClause} AND ${analyticsSessions.trafficQuality} != 'bot_suspicious'`;
+      // 🎯 V408: bot_suspicious와 internal_dev 모두 제외
+      const botFilteredSessionWhere = sql`${sessionWhereClause} AND ${analyticsSessions.trafficQuality} NOT IN ('bot_suspicious', 'internal_dev')`;
       
       const visitorData = await db
         .select({

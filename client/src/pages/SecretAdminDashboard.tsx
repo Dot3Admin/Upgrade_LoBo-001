@@ -101,11 +101,12 @@ export default function SecretAdminDashboard() {
       const dateParams = `startDate=${startDate}&endDate=${endDate}`;
 
       const legacyParam = `&excludeLegacy=${excludeLegacy}&excludeAdminIp=${excludeAdminIp}`;
+      // 🎯 V408: countries API에도 excludeAdminIp 파라미터 추가
       const [dashboardRes, trendsRes, deviceRes, countriesRes, dailyRes] = await Promise.all([
         fetch(`/api/secret-admin/${secretPath}/dashboard?${dateParams}${countryParam}${legacyParam}`, { headers }),
         fetch(`/api/secret-admin/${secretPath}/daily-trends?${dateParams}${countryParam}${legacyParam}`, { headers }),
         fetch(`/api/secret-admin/${secretPath}/device-stats?${dateParams}${countryParam}${legacyParam}&v401=true`, { headers }),
-        fetch(`/api/secret-admin/${secretPath}/countries?${dateParams}`, { headers }),
+        fetch(`/api/secret-admin/${secretPath}/countries?${dateParams}${legacyParam}`, { headers }),
         fetch(`/api/secret-admin/${secretPath}/daily-breakdown?${dateParams}${countryParam}${legacyParam}`, { headers }),
       ]);
 

@@ -17115,13 +17115,15 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
   });
 
   // 🎯 V401-F: 국가 목록 (필터용) - 선택 기간 내 수치만 표시
+  // 🎯 V408: excludeAdminIp 파라미터 추가 - UV 기준 통일
   app.get("/api/secret-admin/:secretPath/countries", validateAdminPath, validateAdminToken, async (req, res) => {
     try {
-      const { startDate, endDate } = req.query;
-      const params: { startDate?: Date; endDate?: Date } = {};
+      const { startDate, endDate, excludeAdminIp } = req.query;
+      const params: { startDate?: Date; endDate?: Date; excludeAdminIp?: boolean } = {};
       
       if (startDate) params.startDate = new Date(startDate as string);
       if (endDate) params.endDate = new Date(endDate as string);
+      params.excludeAdminIp = excludeAdminIp === 'true';
       
       const countries = await storage.getAvailableCountries(params);
       res.json(countries);

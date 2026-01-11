@@ -15,6 +15,72 @@ export interface LLMAnalyticsContext {
   browser: string | null;
   os: string | null;
   clientIp: string | null;
+  isInternalDev: boolean; // 🎯 V408: Replit 개발환경 내부 트래픽 여부
+}
+
+// 🎯 V408: Replit 내부 트래픽 감지 헬퍼
+// Replit 개발환경에서 오는 요청을 식별하여 analytics에서 제외
+const REPLIT_INTERNAL_IP_RANGES = [
+  '35.186.160.0/20',  // Google Cloud (Replit)
+  '35.194.0.0/16',    // Google Cloud (Replit)
+  '104.196.0.0/14',   // Google Cloud (Replit)
+  '127.0.0.1',        // localhost
+  '::1',              // localhost IPv6
+];
+
+export function identifyInternalTraffic(req: Request): { isInternal: boolean; reason: string | null } {
+  const headers = req.headers;
+  const userAgent = (headers['user-agent'] || '').toLowerCase();
+  const clientIp = getClientIp(req);
+  
+  // 1. Replit 관련 헤더 체크
+  if (headers['x-replit-user-id'] || 
+      headers['x-replit-user-name'] || 
+      headers['x-replit-session-id'] ||
+      headers['x-replit-user-roles'] ||
+      headers['x-cluster-name']) {
+    return { isInternal: true, reason: 'replit_headers' };
+  }
+  
+  // 2. User-Agent 패턴 체크 (Replit 내부 도구)
+  if (userAgent.includes('replit') || 
+      userAgent.includes('pyodide') ||
+      userAgent.includes('deno/') ||
+      userAgent.includes('node-fetch') ||
+      userAgent.includes('undici')) {
+    return { isInternal: true, reason: 'internal_ua' };
+  }
+  
+  // 3. localhost/내부 IP 체크
+  if (clientIp === '127.0.0.1' || 
+      clientIp === '::1' || 
+      clientIp === 'localhost' ||
+      clientIp?.startsWith('10.') ||
+      clientIp?.startsWith('192.168.') ||
+      clientIp?.startsWith('172.16.')) {
+    return { isInternal: true, reason: 'internal_ip' };
+  }
+  
+  // 4. Replit 내부 IP 대역 체크 (간단한 체크)
+  if (clientIp) {
+    const octets = clientIp.split('.').map(Number);
+    if (octets.length === 4) {
+      // 35.186.160.0/20 (35.186.160.0 - 35.186.175.255)
+      if (octets[0] === 35 && octets[1] === 186 && octets[2] >= 160 && octets[2] <= 175) {
+        return { isInternal: true, reason: 'replit_ip_range' };
+      }
+      // 35.194.0.0/16 (35.194.0.0 - 35.194.255.255)
+      if (octets[0] === 35 && octets[1] === 194) {
+        return { isInternal: true, reason: 'replit_ip_range' };
+      }
+      // 104.196.0.0/14 (104.196.0.0 - 104.199.255.255)
+      if (octets[0] === 104 && octets[1] >= 196 && octets[1] <= 199) {
+        return { isInternal: true, reason: 'replit_ip_range' };
+      }
+    }
+  }
+  
+  return { isInternal: false, reason: null };
 }
 
 declare global {
@@ -101,6 +167,12 @@ export async function llmAnalyticsMiddleware(
       }
     }
     
+    // 🎯 V408: 내부 트래픽 감지
+    const internalCheck = identifyInternalTraffic(req);
+    if (internalCheck.isInternal) {
+      console.log("[LLM Analytics] Internal traffic detected:", internalCheck.reason);
+    }
+    
     req.llmAnalytics = {
       visitorId,
       sessionId,
@@ -114,6 +186,7 @@ export async function llmAnalyticsMiddleware(
       browser: uaResult.browser?.name || null,
       os: uaResult.os?.name || null,
       clientIp: getClientIp(req),
+      isInternalDev: internalCheck.isInternal, // 🎯 V408: 내부 트래픽 여부
     };
     
     next();
@@ -132,6 +205,7 @@ export async function llmAnalyticsMiddleware(
       browser: null,
       os: null,
       clientIp: null,
+      isInternalDev: false,
     };
     next();
   }
@@ -151,5 +225,6 @@ export function extractLLMAnalytics(req: Request): LLMAnalyticsContext {
     browser: null,
     os: null,
     clientIp: null,
+    isInternalDev: false,
   };
 }

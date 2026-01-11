@@ -3128,6 +3128,7 @@ export const TRAFFIC_QUALITY = [
   "engaged_human",    // duration >= 5s OR interactions >= 1
   "human",            // 봇 아님, engagement 미달
   "bot_suspicious",   // UA 봇 or too_fast 등 증거 기반
+  "internal_dev",     // 🎯 V408: Replit 개발환경 내부 트래픽
   "all_traffic"       // 집계용 전체
 ] as const;
 export type TrafficQuality = typeof TRAFFIC_QUALITY[number];

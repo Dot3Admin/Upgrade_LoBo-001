@@ -250,7 +250,9 @@ export async function collectEvent(
   await db.insert(analyticsEvents).values(eventData);
   
   // 6. Lightweight session update with geo
-  await updateSessionOnEvent(visitorId, eventData, riskFlags, geoResult);
+  // 🎯 V408: Replit 개발환경 내부 트래픽 여부 체크
+  const isInternalDev = context.req.llmAnalytics?.isInternalDev ?? false;
+  await updateSessionOnEvent(visitorId, eventData, riskFlags, geoResult, isInternalDev);
   
   // 7. 응답
   const qualityHint = riskFlags.some(f => ["bot_ua", "too_fast"].includes(f)) 
@@ -273,7 +275,8 @@ async function updateSessionOnEvent(
   visitorId: string,
   event: InsertAnalyticsEvent,
   riskFlags: string[],
-  geoResult?: GeoResult
+  geoResult?: GeoResult,
+  isInternalDev: boolean = false // 🎯 V408: Replit 개발환경 내부 트래픽 여부
 ): Promise<void> {
   const eventTs = event.ts instanceof Date ? event.ts : new Date(event.ts || Date.now());
   
@@ -293,13 +296,18 @@ async function updateSessionOnEvent(
   
   if (shouldCreateNewSession) {
     // 새 세션 생성 with geo v2 fields (국가 검증은 상단 validateCountry 함수 사용)
+    // 🎯 V408: 개발환경 트래픽은 'internal_dev'로 분류
+    const sessionTrafficQuality = isInternalDev 
+      ? 'internal_dev' as TrafficQuality 
+      : determineTrafficQuality(riskFlags, 0, 0);
+    
     const newSession: InsertAnalyticsSession = {
       visitorId,
       userId: event.userId || null,
       sessionStartAt: eventTs,
       lastSeenAt: eventTs,
       durationSec: 0,
-      trafficQuality: determineTrafficQuality(riskFlags, 0, 0),
+      trafficQuality: sessionTrafficQuality,
       isBounce: true, // 시작 시점에는 bounce로 시작
       ipCountry: validateCountry(geoResult?.country) || validateCountry(event.ipCountry),
       ipRegion: geoResult?.region || event.ipRegion,
@@ -343,7 +351,12 @@ async function updateSessionOnEvent(
     // 기존 세션 업데이트
     const durationSec = Math.floor((eventTs.getTime() - new Date(lastSession.sessionStartAt).getTime()) / 1000);
     const newInteractions = lastSession.interactions + (isInteractionEvent(event.eventName) ? 1 : 0);
-    const trafficQuality = determineTrafficQuality(riskFlags.length > 0 ? riskFlags : (lastSession.riskFlags as string[]) || [], durationSec, newInteractions);
+    
+    // 🎯 V408-FIX: internal_dev 세션은 항상 internal_dev로 유지
+    // 기존 세션이 internal_dev이거나 현재 요청이 내부 트래픽이면 internal_dev 유지
+    const trafficQuality = (lastSession.trafficQuality === 'internal_dev' || isInternalDev)
+      ? 'internal_dev' as TrafficQuality
+      : determineTrafficQuality(riskFlags.length > 0 ? riskFlags : (lastSession.riskFlags as string[]) || [], durationSec, newInteractions);
     const isBounce = durationSec < 5 && newInteractions === 0;
     
     // Geo upgrade logic: only upgrade if new geo is better
