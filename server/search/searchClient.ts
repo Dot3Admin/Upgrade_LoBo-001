@@ -10606,6 +10606,45 @@ Previous response FAILED turn count validation!
     
     // 🚀 Step 100b: Raw Text 파싱 - "|||" 구분자로 턴 분리 (JSON 제거)
     console.log(`[🚀 Step 100b] Raw Text 파싱 시작...`);
+    
+    // 🎬 V510.2: 창작 장르 우회 - 턴 파싱 없이 단일 서술 블록으로 반환
+    if (isCreativeGenreGlobal) {
+      console.log(`[📖 V510.2 CREATIVE BYPASS] 창작 장르 (${scenarioGenre}) - 턴 파싱 우회, 순수 서술체 유지`);
+      const narrativeText = dialoguePart.trim();
+      // 🎬 V510.2 FIX: 클라이언트가 'protagonist'를 사용자 메시지로 처리하므로 'authority'를 사용
+      // 'authority' 또는 'antagonist' = AI 메시지로 처리됨
+      const creativeNarrativeTurns: DebateTurn[] = [{
+        role: 'authority',
+        name: '',  // 빈 이름 = 화자 라벨 없음
+        message: narrativeText,
+        speaker_icon: '',
+        metadata: { type: 'creative_narrative' }
+      }];
+      
+      // 창작 장르용 간소화된 시나리오 반환
+      return {
+        analysis: {
+          topic_category: 'Creative',
+          identified_authority: '',
+          reasoning: `V510.2 Creative Narrative Mode (${scenarioGenre})`
+        },
+        target: '',
+        targetDescription: '',
+        oppositionMembers: [],
+        supporterMembers: [],
+        turns: creativeNarrativeTurns,
+        verdict: { winner: '', reason: '' },
+        suggestion_chips: [],
+        searchResults,
+        sourcesCatalog: [],
+        fullCatalog: [],
+        objectiveSummary: undefined,
+        suggestedQuestions: [],
+        title: options?.searchQuery || question.substring(0, 30),
+        waitingPersonas: []
+      };
+    }
+
     const rawTurns = dialoguePart.split('|||').map((t: string) => t.trim()).filter((t: string) => t.length > 0);
     console.log(`[📝 Step 100b] Raw 턴 파싱: ${rawTurns.length}개 발견`);
     

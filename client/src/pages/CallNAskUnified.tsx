@@ -3694,7 +3694,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   // 홈으로 가기 전 저장 확인
   const handleGoHomeWithCheck = useCallback(() => {
     const hasContent = watchModeTurns.length >= 1 || displayedMessages.length >= 1;
-    if (hasUnsavedChanges && hasContent && ['fanfic', 'comedy'].includes(selectedGenre || '')) {
+    if (hasUnsavedChanges && hasContent && ['romance', 'regression', 'office', 'school', 'comedy', 'fanfic'].includes(selectedGenre || '')) {
       setShowSaveConfirmDialog(true);
     } else {
       // 저장할 변경 사항 없으면 바로 홈으로
@@ -5649,8 +5649,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           }
           
           // 📖 V136.11: webNovelFormat 플래그 보존/설정
-          // 우선순위: 1) 현재 장르가 fanfic/comedy 2) 기존 메시지에 webNovelFormat 플래그가 있는 경우 보존
-          const isWebNovelGenre = selectedGenre && ['fanfic', 'comedy'].includes(selectedGenre.toLowerCase());
+          // 우선순위: 1) 현재 장르가 창작 장르 2) 기존 메시지에 webNovelFormat 플래그가 있는 경우 보존
+          // 📖 V510.2: 6개 창작 장르 전체 지원 (romance, regression, office, school, comedy, fanfic)
+          const isWebNovelGenre = selectedGenre && ['romance', 'regression', 'office', 'school', 'comedy', 'fanfic'].includes(selectedGenre.toLowerCase());
           const existingWebNovelFormat = (originalMsg?.metadata as any)?.webNovelFormat;
           if (isWebNovelGenre || existingWebNovelFormat === true) {
             enrichedEdit.webNovelFormat = true;
@@ -5727,7 +5728,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               textColor: edit.textColor ?? (msg as any).metadata?.textColor, // 📖 V136.6: 웹소설 포맷 대사 색상 보존
               narrationColor: edit.narrationColor ?? (msg as any).metadata?.narrationColor, // 📖 V136.14: 웹소설 포맷 지문 색상 보존
               // 📖 V136.11: webNovelFormat 플래그 보존/설정 - 장르 또는 기존 플래그 기준
-              webNovelFormat: (selectedGenre && ['fanfic', 'comedy'].includes(selectedGenre.toLowerCase())) 
+              // 📖 V510.2: 6개 창작 장르 전체 지원
+              webNovelFormat: (selectedGenre && ['romance', 'regression', 'office', 'school', 'comedy', 'fanfic'].includes(selectedGenre.toLowerCase())) 
                 || (msg as any).metadata?.webNovelFormat === true 
                 ? true 
                 : (msg as any).metadata?.webNovelFormat,
@@ -11750,9 +11752,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               const isContextBriefing = cleanedMessage.isContextBriefing === true;
               
               // 🎯 Step 206 Fix: isContextBriefing이면 verdict 추출 스킵
-              // 📖 V136.11: fanfic/comedy 장르에서는 senderName이 있어도 캐릭터 메시지로 처리
+              // 📖 V136.11: 창작 장르에서는 senderName이 있어도 캐릭터 메시지로 처리
               // 편집 후 senderName이 설정되어도 웹소설 포맷 렌더링이 유지되어야 함
-              const isWebNovelGenre = selectedGenre && ['fanfic', 'comedy'].includes(selectedGenre.toLowerCase());
+              // 📖 V510.2: 6개 창작 장르 전체 지원 (romance, regression, office, school, comedy, fanfic)
+              const isWebNovelGenre = selectedGenre && ['romance', 'regression', 'office', 'school', 'comedy', 'fanfic'].includes(selectedGenre.toLowerCase());
               const hasWebNovelFormatFlag = (cleanedMessage.metadata as any)?.webNovelFormat === true;
               const extractedCharName = !isContextBriefing ? extractCharacterNameFromMessage(cleanedMessage.content) : null;
               // 웹소설 장르/플래그인 경우: senderName 또는 추출된 이름 사용
@@ -12216,9 +12219,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       // 말풍선, 아바타, 하트 아이콘 제거, 대사 형식으로 변환
                       // 🎬 V160.16: isWebNovelFormat일 때는 모든 콘텐츠를 WebNovelContent로 통일 (스타일 일관성)
                       if (selectedGenre) {
-                        // 📖 V136.0: fanfic/comedy 장르는 웹소설 포맷 (화자 라벨 숨김 + 지문/대사 분리)
+                        // 📖 V136.0: 창작 장르는 웹소설 포맷 (화자 라벨 숨김 + 지문/대사 분리)
                         // 📖 V136.10: metadata.webNovelFormat 플래그로 편집 후에도 웹소설 렌더링 유지
-                        const isWebNovelFormat = ['fanfic', 'comedy'].includes(selectedGenre.toLowerCase()) 
+                        // 📖 V510.2: 6개 창작 장르 전체 지원
+                        const isWebNovelFormat = ['romance', 'regression', 'office', 'school', 'comedy', 'fanfic'].includes(selectedGenre.toLowerCase()) 
                           || (message.metadata as any)?.webNovelFormat === true;
                         
                         // 📖 V131.1: 확장된 지문/내레이션 감지 패턴
@@ -12989,10 +12993,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   // 🎬 V128.0: 시나리오 모드 판별 및 파스텔 색상 사용
                   const isScenarioMode = !!selectedGenre;
                   
-                  // 📖 V136.0: 웹소설 포맷 엔진 - fanfic/comedy 장르에서 화자 라벨 숨기고 서술+대사 분리 표시
+                  // 📖 V136.0: 웹소설 포맷 엔진 - 창작 장르에서 화자 라벨 숨기고 서술+대사 분리 표시
                   // V136.4: 웹소설 포맷 감지 개선 - 대괄호 유무와 관계없이 감지
                   // 웹소설 포맷 특징: 서술문(주어가 화자) + 따옴표 대사 (분리 레이아웃)
                   // 토론 포맷 특징: 메타데이터 + 대사가 한 줄에 붙어있음
+                  // 📖 V510.2: 6개 창작 장르 전체 지원
                   const hasQuotedDialogue = /"[^"]+"|"[^"]+"|「[^」]+」/.test(turn.text);
                   const lines = turn.text.split('\n').filter(l => l.trim());
                   // 메타데이터 패턴: [name::icon::role] 또는 name::icon::role (대괄호 없음)
@@ -13005,7 +13010,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     !lines[0].startsWith('"') &&
                     (firstLineIsMetadataOnly || /^[가-힣A-Za-z]/.test(lines[0]));
                   const isWebNovelFormat = selectedGenre 
-                    ? ['fanfic', 'comedy'].includes(selectedGenre.toLowerCase())
+                    ? ['romance', 'regression', 'office', 'school', 'comedy', 'fanfic'].includes(selectedGenre.toLowerCase())
                     : (hasNarrationStyle && hasQuotedDialogue);
                   
                   // 🎬 V129.0: 첫 번째 발화자(주인공)는 오른쪽, 나머지는 왼쪽
