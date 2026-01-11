@@ -3351,12 +3351,16 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const [activatedSpeakers, setActivatedSpeakers] = useState<Set<string>>(new Set());
   const [searchingSpeaker, setSearchingSpeaker] = useState<string | null>(null);
   
-  // 🎬 V100.0: Scenario Studio Interface - 캐릭터 + 장르 선택 시스템
-  type ScenarioGenre = 'fanfic' | 'comedy' | 'debate' | 'documentary';
+  // 🎬 V100.0 + V510.0: Scenario Studio Interface - Genre 2.0 라인업
+  // V510.0: 팬픽 최적화 장르 개편 - 끝장토론/다큐멘터리 → 빙의회귀/오피스/학원물
+  type ScenarioGenre = 'romance' | 'regression' | 'office' | 'school' | 'comedy';
   const [selectedGenre, setSelectedGenre] = useState<ScenarioGenre | null>(null);
   const [characterInputChips, setCharacterInputChips] = useState<string[]>([]); // 캐릭터 칩 목록
   const [characterInputValue, setCharacterInputValue] = useState(''); // 현재 입력 중인 캐릭터
   const [showScenarioSettings, setShowScenarioSettings] = useState(false); // 상세 설정 아코디언 표시
+  // 🎬 V510.0: Auto-fill - 인물 기반 장르 자동 추천
+  const [isAutoFilling, setIsAutoFilling] = useState(false);
+  const [autoFillRecommendation, setAutoFillRecommendation] = useState<{ genre: string; reason: string; keywords: string[] } | null>(null);
   
   // 🎭 V500.0: Phase 5 - 유저 프로필 시스템 ("나" 기능)
   const { persona: userPersona, hasPersona, getPersonaForAI } = useUserPersona();
@@ -3538,7 +3542,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   
   // 변경 사항 감지: watchModeTurns 또는 displayedMessages 길이가 변경되면 unsaved로 표시
   useEffect(() => {
-    if (!selectedGenre || !['fanfic', 'comedy'].includes(selectedGenre)) return;
+    if (!selectedGenre || !['romance', 'regression', 'office', 'school', 'comedy'].includes(selectedGenre)) return;
     const currentContentCount = watchModeTurns.length > 0 ? watchModeTurns.length : displayedMessages.length;
     if (currentContentCount > lastSavedContentCountRef.current) {
       setHasUnsavedChanges(true);
@@ -5153,7 +5157,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   
   // 🎬 V160.0: 팬픽 저장 핸들러
   const handleSaveFanfic = useCallback(() => {
-    if (!selectedGenre || !['fanfic', 'comedy'].includes(selectedGenre)) {
+    if (!selectedGenre || !['romance', 'regression', 'office', 'school', 'comedy'].includes(selectedGenre)) {
       toast({
         title: "저장 불가",
         description: "팬픽/코미디 장르에서만 저장할 수 있습니다.",
@@ -9197,7 +9201,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         coreSituation: activeSituation, // 🎬 V116.0: Director's Situation Priority
         targetTokens: scenarioTargetTokens, // 🎬 V265.0: 토큰 기반 분량 (1000-8000)
         // 📖 V146.0: 5-Tier Fanfic Options - adultContent 하나만 켜도 무조건 전송
-        fanficOptions: (selectedGenre && ['fanfic', 'comedy'].includes(selectedGenre) && (fanficOptions.adultContent || Object.keys(fanficOptions).some(k => (fanficOptions as any)[k]))) 
+        fanficOptions: (selectedGenre && ['romance', 'regression', 'office', 'school', 'comedy'].includes(selectedGenre) && (fanficOptions.adultContent || Object.keys(fanficOptions).some(k => (fanficOptions as any)[k]))) 
           ? fanficOptions 
           : undefined,
         // 🎬 Step 1: 이전 씬 마지막 컨텐츠 (반복 방지용)
@@ -9746,10 +9750,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           <label className="text-sm text-slate-400 font-medium">🎬 Genre (장르)</label>
           <div className="flex flex-wrap gap-2">
             {[
-              { id: 'fanfic' as ScenarioGenre, label: '팬픽', icon: '💕', color: 'from-pink-600/30 to-rose-600/30 border-pink-500/50' },
-              { id: 'comedy' as ScenarioGenre, label: '코미디', icon: '😂', color: 'from-yellow-600/30 to-amber-600/30 border-yellow-500/50' },
-              { id: 'debate' as ScenarioGenre, label: '끝장 토론', icon: '⚔️', color: 'from-red-600/30 to-orange-600/30 border-red-500/50' },
-              { id: 'documentary' as ScenarioGenre, label: '다큐멘터리', icon: '🎥', color: 'from-blue-600/30 to-cyan-600/30 border-blue-500/50' },
+              { id: 'romance' as ScenarioGenre, label: '로맨스', icon: '💕', color: 'from-pink-600/30 to-rose-600/30 border-pink-500/50' },
+              { id: 'regression' as ScenarioGenre, label: '빙의/회귀', icon: '🔄', color: 'from-purple-600/30 to-violet-600/30 border-purple-500/50' },
+              { id: 'office' as ScenarioGenre, label: '오피스', icon: '🏢', color: 'from-slate-600/30 to-gray-600/30 border-slate-500/50' },
+              { id: 'school' as ScenarioGenre, label: '학원물', icon: '🏫', color: 'from-blue-600/30 to-cyan-600/30 border-blue-500/50' },
+              { id: 'comedy' as ScenarioGenre, label: '만담/코미디', icon: '😂', color: 'from-yellow-600/30 to-amber-600/30 border-yellow-500/50' },
             ].map((genre) => (
               <button
                 key={genre.id}
@@ -9771,7 +9776,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       )}
       
       {/* 📖 V144.0: 5-Tier Fanfic Options - 팬픽/코미디 장르 전용 */}
-      {!isFollowUp && selectedGenre && ['fanfic', 'comedy'].includes(selectedGenre) && (
+      {!isFollowUp && selectedGenre && ['romance', 'regression', 'office', 'school', 'comedy'].includes(selectedGenre) && (
         <div className="space-y-3 p-3 bg-slate-800/50 rounded-lg border border-purple-500/30">
           <label className="text-sm text-purple-400 font-medium">📖 창작 옵션 (V144.0)</label>
           
@@ -10528,7 +10533,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     type="button"
                     disabled={!hasMinChars || !hasGenre}
                     onClick={() => {
-                      const genreLabel = selectedGenre === 'fanfic' ? '팬픽' : selectedGenre === 'comedy' ? '코미디' : selectedGenre === 'debate' ? '끝장토론' : '다큐멘터리';
+                      const genreLabel = selectedGenre === 'romance' ? '로맨스' : selectedGenre === 'regression' ? '빙의/회귀' : selectedGenre === 'office' ? '오피스' : selectedGenre === 'school' ? '학원물' : '만담/코미디';
                       const topic = messageInput.trim() || `${characterInputChips.join(' vs ')} ${genreLabel}`;
                       console.log('[V128.0] NEXT clicked - starting scenario directly:', { characters: characterInputChips, genre: selectedGenre, topic });
                       setScenarioFields(prev => ({ ...prev, title: topic }));
@@ -10870,7 +10875,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   </button>
                   
                   {/* 🎬 V160.0: 팬픽 저장 버튼 (팬픽/코미디 장르에서만) */}
-                  {selectedGenre && ['fanfic', 'comedy'].includes(selectedGenre) && (
+                  {selectedGenre && ['romance', 'regression', 'office', 'school', 'comedy'].includes(selectedGenre) && (
                     <button
                       onClick={handleSaveFanfic}
                       className="flex-shrink-0 flex items-center gap-1.5 px-3 py-3 text-sm font-medium text-pink-400 bg-pink-900/30 border border-pink-700/50 rounded-lg hover:bg-pink-900/50 hover:border-pink-600 transition-colors"
@@ -10899,7 +10904,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   </button>
                   
                   {/* 🎬 V160.4: 수동 저장 버튼 (팬픽/코미디 + 콘텐츠 있을 때) */}
-                  {selectedGenre && ['fanfic', 'comedy'].includes(selectedGenre) && (watchModeTurns.length >= 1 || displayedMessages.length >= 1) && (
+                  {selectedGenre && ['romance', 'regression', 'office', 'school', 'comedy'].includes(selectedGenre) && (watchModeTurns.length >= 1 || displayedMessages.length >= 1) && (
                     <button
                       onClick={() => {
                         const success = handleManualSave();
@@ -10940,7 +10945,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   </button>
                   
                   {/* 🎬 V160.0: 팬픽 라이브러리 버튼 (팬픽/코미디 장르에서만) */}
-                  {selectedGenre && ['fanfic', 'comedy'].includes(selectedGenre) && savedFanficsList.length > 0 && (
+                  {selectedGenre && ['romance', 'regression', 'office', 'school', 'comedy'].includes(selectedGenre) && savedFanficsList.length > 0 && (
                     <button
                       onClick={() => setShowFanficLibrary(true)}
                       className="flex-shrink-0 flex items-center gap-1.5 px-3 py-3 text-sm font-medium text-pink-400 bg-pink-900/30 border border-pink-700/50 rounded-lg hover:bg-pink-900/50 hover:border-pink-600 transition-colors"
@@ -11001,7 +11006,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                               createdAt: new Date().toISOString(),
                               // 🎬 V165.2: 웹소설 포맷 감지를 위한 장르 및 시나리오 컨텍스트 추가
                               genre: selectedGenre || undefined,
-                              isWebNovel: !!selectedGenre && ['fanfic', 'comedy'].includes(selectedGenre),
+                              isWebNovel: !!selectedGenre && ['romance', 'regression', 'office', 'school', 'comedy'].includes(selectedGenre),
                               scenarioContext: selectedGenre ? {
                                 time: scenarioFields.time,
                                 location: scenarioFields.location,
@@ -14222,10 +14227,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   </div>
                   <div className="flex flex-wrap gap-2">
                     {[
-                      { id: 'fanfic' as ScenarioGenre, label: '팬픽', icon: '💕', color: 'from-pink-600/30 to-rose-600/30 border-pink-500/50' },
-                      { id: 'comedy' as ScenarioGenre, label: '코미디', icon: '😂', color: 'from-yellow-600/30 to-amber-600/30 border-yellow-500/50' },
-                      { id: 'debate' as ScenarioGenre, label: '끝장 토론', icon: '⚔️', color: 'from-red-600/30 to-orange-600/30 border-red-500/50' },
-                      { id: 'documentary' as ScenarioGenre, label: '다큐멘터리', icon: '🎥', color: 'from-blue-600/30 to-cyan-600/30 border-blue-500/50' },
+                      { id: 'romance' as ScenarioGenre, label: '로맨스', icon: '💕', color: 'from-pink-600/30 to-rose-600/30 border-pink-500/50' },
+                      { id: 'regression' as ScenarioGenre, label: '빙의/회귀', icon: '🔄', color: 'from-purple-600/30 to-violet-600/30 border-purple-500/50' },
+                      { id: 'office' as ScenarioGenre, label: '오피스', icon: '🏢', color: 'from-slate-600/30 to-gray-600/30 border-slate-500/50' },
+                      { id: 'school' as ScenarioGenre, label: '학원물', icon: '🏫', color: 'from-blue-600/30 to-cyan-600/30 border-blue-500/50' },
+                      { id: 'comedy' as ScenarioGenre, label: '만담/코미디', icon: '😂', color: 'from-yellow-600/30 to-amber-600/30 border-yellow-500/50' },
                     ].map((genre) => (
                       <button
                         key={genre.id}
@@ -14246,7 +14252,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 </div>
                 
                 {/* 🎬 V161.0: Fanfic Options (팬픽/코미디 전용) - 5-Tier System */}
-                {selectedGenre && ['fanfic', 'comedy'].includes(selectedGenre) && (
+                {selectedGenre && ['romance', 'regression', 'office', 'school', 'comedy'].includes(selectedGenre) && (
                   <div className="space-y-3 p-3 bg-slate-800/50 rounded-lg border border-purple-500/30">
                     <div className="flex items-center gap-2">
                       <span className="text-purple-400 font-semibold text-sm">📖 창작 옵션</span>
@@ -15273,7 +15279,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       {/* 장르 + 등장인물 */}
                       <div className="flex items-center gap-2 mt-2 flex-wrap">
                         <Badge variant="outline" className="text-xs border-pink-700/50 text-pink-400">
-                          {fanfic.genre === 'fanfic' ? '💕 팬픽' : fanfic.genre === 'comedy' ? '😂 코미디' : fanfic.genre === 'debate' ? '⚔️ 토론' : '🎥 다큐'}
+                          {fanfic.genre === 'romance' ? '💕 로맨스' : fanfic.genre === 'regression' ? '🔄 빙의/회귀' : fanfic.genre === 'office' ? '🏢 오피스' : fanfic.genre === 'school' ? '🏫 학원물' : '😂 코미디'}
                         </Badge>
                         {fanfic.characters.map((char, i) => (
                           <Badge key={i} variant="outline" className="text-xs border-cyan-700/50 text-cyan-400">

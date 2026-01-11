@@ -17517,6 +17517,61 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
     }
   });
   
+  // 🎬 V510.0: POST /api/summon/auto-fill - 인물 분석 기반 장르 자동 추천
+  app.post('/api/summon/auto-fill', async (req, res) => {
+    try {
+      const { characters } = req.body as { characters: string[] };
+      
+      if (!characters || characters.length === 0) {
+        return res.status(400).json({ success: false, message: '인물이 필요합니다.' });
+      }
+      
+      console.log(`[🎬 V510.0] Auto-fill 요청:`, characters);
+      
+      const apiKey = process.env.GOOGLE_GEMINI_API_KEY || '';
+      if (!apiKey) {
+        return res.status(500).json({ success: false, message: 'API 키가 없습니다.' });
+      }
+      
+      const { GoogleGenerativeAI } = await import('@google/generative-ai');
+      const genAI = new GoogleGenerativeAI(apiKey);
+      const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash-lite' });
+      
+      const prompt = `당신은 팬픽 장르 분석가입니다. 주어진 인물들의 관계를 분석하여 가장 적합한 장르 하나를 추천하세요.
+
+인물 목록: ${characters.join(', ')}
+
+가능한 장르:
+1. romance (로맨스) - 설렘, 갈등, 고백, 삼각관계
+2. regression (빙의/회귀) - 환생, 미래 지식, 신분 변화
+3. office (오피스) - 상사-부하, 사내 연애, 전문직
+4. school (학원물) - 첫사랑, 소꿉친구, 청춘
+5. comedy (만담/코미디) - 풍자, 슬랩스틱, 티키타카
+
+JSON 형식으로 응답:
+{
+  "genre": "romance" | "regression" | "office" | "school" | "comedy",
+  "reason": "추천 이유 (1문장)",
+  "keywords": ["핵심 키워드 3개"]
+}`;
+
+      const result = await model.generateContent(prompt);
+      const text = result.response?.text() || '';
+      
+      const jsonMatch = text.match(/\{[\s\S]*\}/);
+      if (jsonMatch) {
+        const parsed = JSON.parse(jsonMatch[0]);
+        console.log(`[🎬 V510.0] Auto-fill 결과:`, parsed);
+        return res.json({ success: true, recommendation: parsed });
+      }
+      
+      return res.json({ success: true, recommendation: { genre: 'romance', reason: '기본 추천', keywords: ['로맨스'] } });
+    } catch (error) {
+      console.error('[🎬 V510.0] Auto-fill 오류:', error);
+      return res.status(500).json({ success: false, message: '장르 추천 중 오류가 발생했습니다.' });
+    }
+  });
+
   // 🔄 POST /api/callnask/rooms/:roomId/clone - CallNAsk 템플릿 채팅방 복사 (각 사용자마다 독립된 채팅방 생성)
   app.post('/api/callnask/rooms/:roomId/clone', async (req, res) => {
     try {

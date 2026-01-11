@@ -8278,11 +8278,116 @@ export async function generateDebateScenario(
   
   // 🎬 V136.0: 웹소설 포맷 엔진 - 창작 장르 감지 (함수 스코프 레벨)
   const scenarioGenre = options?.scenarioContext?.genre || '';
-  const isCreativeGenreGlobal = ['fanfic', 'comedy'].includes(scenarioGenre.toLowerCase());
+  // V510.0: Genre 2.0 - 모든 팬픽 장르는 창작 장르로 처리
+  const isCreativeGenreGlobal = ['romance', 'regression', 'office', 'school', 'comedy', 'fanfic'].includes(scenarioGenre.toLowerCase());
   
   // 📖 V140.0: 5-Tier Fanfic Options 추출 및 동적 프롬프트 생성
   const fanficOptions: FanficOptions = options?.scenarioContext?.fanficOptions || {};
   const dynamicFanficPrompt = isCreativeGenreGlobal ? buildFanficPrompt(fanficOptions) : '';
+  
+  // 🎬 V510.0: Genre 2.0 - 장르별 프롬프트 스니펫 (LLM 문법 지침)
+  const genrePromptSnippets: Record<string, string> = {
+    romance: `【🎬 V510.0 장르 가이드: 💕 로맨스】
+═══════════════════════════════════════════════════════════════════════════════
+🌸 **핵심 키워드**: 설렘, 갈등, 고백, 삼각관계
+
+**필수 문법:**
+1. **심장 두근거림 묘사**: 시선 교차, 손끝 접촉, 우연한 근접 상황 등 로맨틱 텐션 극대화
+2. **밀당 구조**: 가까워졌다 멀어지는 감정선, 오해와 화해의 반복
+3. **고백/키스 빌드업**: 감정이 폭발하기 전 충분한 분위기 조성
+4. **삼각관계 활용**: 질투, 견제, 선택의 순간 연출
+
+**금지 사항:**
+❌ 첫 만남에서 바로 사랑 고백
+❌ 갈등 없는 밋밋한 전개
+❌ 감정 묘사 없이 대사만 나열
+═══════════════════════════════════════════════════════════════════════════════`,
+    
+    regression: `【🎬 V510.0 장르 가이드: 🔄 빙의/회귀】
+═══════════════════════════════════════════════════════════════════════════════
+⏳ **핵심 키워드**: 환생, 미래 지식, 신분 변화, 복수
+
+**필수 문법:**
+1. **전생 기억 활용**: 미래 지식으로 위기 회피, "전에는 이랬는데..." 독백
+2. **운명 변경**: 원래 비극이었던 상황을 막으려는 시도
+3. **신분 갭**: 빙의 전후의 사회적 지위 차이로 인한 갈등
+4. **복선 회수**: 전생에서 알던 정보가 현재에 영향
+
+**분위기 지침:**
+✅ "이번 생에서는 절대..."라는 다짐
+✅ 미래를 아는 자의 고독함 묘사
+✅ 버터플라이 이펙트 - 작은 변화가 큰 결과로
+
+**금지 사항:**
+❌ 미래 지식 과용으로 긴장감 상실
+❌ 너무 쉬운 복수/성공
+═══════════════════════════════════════════════════════════════════════════════`,
+    
+    office: `【🎬 V510.0 장르 가이드: 🏢 오피스】
+═══════════════════════════════════════════════════════════════════════════════
+💼 **핵심 키워드**: 상사-부하, 사내 연애, 전문직, 비밀 관계
+
+**필수 문법:**
+1. **직장 내 계급**: 상사/부하, 선후배, 갑을 관계의 긴장감
+2. **공과 사 분리**: 회의실에서는 차갑게 → 단둘이 있을 때 다르게
+3. **사내 눈치**: 동료들의 시선, 소문, 비밀 연애 스릴
+4. **전문성 표현**: 업무 관련 대화로 캐릭터 깊이 부여
+
+**분위기 지침:**
+✅ 야근 중 우연한 단둘 상황
+✅ 출장/워크숍에서의 일탈
+✅ "회사에서는 OO님이라고 불러" 같은 선 긋기
+
+**금지 사항:**
+❌ 비현실적인 직장 묘사
+❌ 성희롱/파워 하라스먼트 미화
+═══════════════════════════════════════════════════════════════════════════════`,
+    
+    school: `【🎬 V510.0 장르 가이드: 🏫 학원물】
+═══════════════════════════════════════════════════════════════════════════════
+📚 **핵심 키워드**: 첫사랑, 소꿉친구, 청춘, 성장
+
+**필수 문법:**
+1. **학교 공간 활용**: 교실, 옥상, 체육관 창고, 도서관 등 장소별 분위기
+2. **학교 이벤트**: 축제, 수학여행, 체육대회 등 설레는 상황
+3. **청춘 감성**: 순수함, 어설픔, 풋풋한 고백
+4. **소꿉친구 클리셰**: 어릴 때부터 알던 사이의 미묘한 변화
+
+**분위기 지침:**
+✅ "너 언제부터 이렇게 컸어?" 성장 인식 순간
+✅ 등하굣길 동행, 책상 짝꿍
+✅ 고백 쪽지, 우산 나눠쓰기 등 클래식 연출
+
+**금지 사항:**
+❌ 학생에게 어울리지 않는 성인향 묘사
+❌ 학교폭력 미화
+═══════════════════════════════════════════════════════════════════════════════`,
+    
+    comedy: `【🎬 V510.0 장르 가이드: 😂 만담/코미디】
+═══════════════════════════════════════════════════════════════════════════════
+🎭 **핵심 키워드**: 풍자, 슬랩스틱, 티키타카, 개그
+
+**필수 문법:**
+1. **티키타카 대화**: 빠른 핑퐁 대화, 재치있는 응수
+2. **과장된 리액션**: 멘붕, 황당함, 어이없음의 극대화
+3. **상황 코미디**: 오해, 사고, 민망한 순간 밀어붙이기
+4. **풍자와 패러디**: 시사/유행 패러디, 셀프 디스
+
+**분위기 지침:**
+✅ "어 이게 왜 이러지...?" 하며 점점 꼬이는 상황
+✅ 진지한 척 하다가 깨지는 순간
+✅ 캐릭터별 특유의 개그 패턴
+
+**금지 사항:**
+❌ 폭력적/혐오적 유머
+❌ 설명하는 개그 (웃기다고 설명하면 안 웃김)
+═══════════════════════════════════════════════════════════════════════════════`,
+    
+    // 기존 장르 호환성 (레거시)
+    fanfic: '', // 기존 fanfic은 별도 처리
+  };
+  
+  const genreSnippet = genrePromptSnippets[scenarioGenre.toLowerCase()] || '';
   
   // 📖 V152.0: Final Creative Engine - 프롬프트 모듈화 + 장르 격리
   const scenarioCharacters = options?.scenarioContext?.characters || [];
@@ -8747,7 +8852,8 @@ ${conversationHistory.slice(-3).map((turn, i) => {
       // 🎬 V109.0 + V113.0 + V310.0: 창작 장르 + 캐릭터 격리 강화 + 캐릭터 설정 파싱
       const genre = options?.scenarioContext?.genre || '';
       const characters = options?.scenarioContext?.characters || [];
-      const isCreativeGenre = ['fanfic', 'comedy'].includes(genre.toLowerCase());
+      // V510.0: Genre 2.0 - 모든 팬픽 장르는 창작 장르로 처리
+      const isCreativeGenre = ['romance', 'regression', 'office', 'school', 'comedy', 'fanfic'].includes(genre.toLowerCase());
       const hasExplicitCast = characters.length > 0;
       
       // 🎭 V310.0: Parse character inputs - "이름(설정)" → displayName + characterTrait
@@ -9270,6 +9376,7 @@ ${plot ? `- **줄거리**: ${plot}` : ''}
 - 인물들의 전문 지식은 검색 결과(Dossier)를 참고하되, 설정에 맞게 해석하세요
 - Director Mode 설정이 Dossier보다 우선합니다 (사용자 커스텀 우선)
 ${temporalGuard}
+${genreSnippet}
 ${characterIsolationRule}
 ${characterTraitInjection}
 ${userPersonaInjection}
@@ -9295,6 +9402,7 @@ ${plot ? `- **Plot**: ${plot}` : ''}
 - Use search results (Dossier) for character expertise, but interpret within the setting
 - Director Mode settings take priority over Dossier (user customization first)
 ${temporalGuard}
+${genreSnippet}
 ${characterIsolationRule}
 ${characterTraitInjection}
 ${userPersonaInjection}
