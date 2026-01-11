@@ -123,6 +123,21 @@ interface CollectEventRequest {
   lang?: string;
   device?: {
     type?: string;
+    maxTouchPoints?: number;
+    platform?: string;
+  };
+  // V403: Enhanced client hints for geo fallback
+  intl?: {
+    locale?: string;
+    calendar?: string;
+    timeZone?: string;
+    numberingSystem?: string;
+  };
+  deviceHints?: {
+    maxTouchPoints?: number;
+    platform?: string;
+    deviceMemory?: number;
+    hardwareConcurrency?: number;
   };
   properties?: Record<string, any>;
 }
@@ -183,11 +198,15 @@ export async function collectEvent(
     requestHistory
   );
   
-  // 3. Geo resolution with 3-tier fallback (CF → ipapi.co → self-reported)
+  // 3. Geo resolution with 3-tier fallback (CF → ipapi.co → timezone+locale estimation)
+  // V403: Include enhanced client hints for smart fallback mapping
   const clientHints: ClientHints = {
-    timezone: request.timezone,
+    timezone: request.timezone || request.intl?.timeZone,
     lang: request.lang || request.locale,
     selectedCountry: request.selectedCountry,
+    locale: request.locale || request.intl?.locale,
+    intl: request.intl,
+    deviceHints: request.deviceHints,
   };
   const geoResult = await resolveGeo(context.req, clientHints);
   
@@ -291,6 +310,7 @@ async function updateSessionOnEvent(
       geoSource: geoResult?.geoSource || "none",
       geoConfidence: geoResult?.geoConfidence || "low",
       geoConfidenceScore: geoResult?.confidence || 0,
+      isGeoEstimated: geoResult?.isEstimated || false, // V403: Mark if country is derived from fallback
       isDatacenter: geoResult?.isDatacenter || false,
       ipHash: geoResult?.ipHash || crypto.createHash('sha256').update(visitorId).digest('hex').slice(0, 16),
       geoLastUpdatedAt: eventTs,
@@ -364,6 +384,7 @@ async function updateSessionOnEvent(
       updateData.geoSource = geoResult.geoSource;
       updateData.geoConfidence = geoResult.geoConfidence;
       updateData.geoConfidenceScore = geoResult.confidence;
+      updateData.isGeoEstimated = geoResult.isEstimated; // V403: Update estimated flag on geo upgrade
       updateData.isDatacenter = geoResult.isDatacenter;
       updateData.geoLastUpdatedAt = eventTs;
       updateData.geoMeta = geoResult.geoMeta;

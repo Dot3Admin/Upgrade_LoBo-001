@@ -21275,7 +21275,7 @@ Output only valid JSON, no additional text.`;
     try {
       const { 
         visitorId, sessionHintId, userId, eventName, ts, path, referrer,
-        utm, selectedCountry, locale, timezone, lang, device, properties 
+        utm, selectedCountry, locale, timezone, lang, device, intl, deviceHints, properties 
       } = req.body;
 
       if (!eventName) {
@@ -21297,6 +21297,8 @@ Output only valid JSON, no additional text.`;
           timezone,
           lang,
           device,
+          intl,
+          deviceHints,
           properties,
         },
         {

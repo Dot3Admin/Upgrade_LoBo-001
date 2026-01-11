@@ -9,13 +9,32 @@ import { eq, and, gt, sql } from "drizzle-orm";
 // ============================================================
 // CF헤더 → 메모리캐시 → DB캐시 → ipapi.co → self-reported → unknown
 
-export type GeoSource = "cf" | "ipapi" | "self" | "unknown" | "quota_guard";
+export type GeoSource = "cf" | "ipapi" | "self" | "unknown" | "quota_guard" | "estimated";
 export type GeoConfidence = "high" | "medium" | "low";
+
+// V403: Enhanced client hints from frontend
+export interface IntlInfo {
+  locale?: string;
+  calendar?: string;
+  timeZone?: string;
+  numberingSystem?: string;
+}
+
+export interface DeviceHints {
+  maxTouchPoints?: number;
+  platform?: string;
+  deviceMemory?: number;
+  hardwareConcurrency?: number;
+}
 
 export interface ClientHints {
   timezone?: string;
   lang?: string;
   selectedCountry?: string;
+  // V403: Enhanced hints
+  intl?: IntlInfo;
+  deviceHints?: DeviceHints;
+  locale?: string;
 }
 
 export interface GeoResult {
@@ -33,6 +52,7 @@ export interface GeoResult {
   geoConfidence: GeoConfidence;
   confidence: number;
   isDatacenter: boolean;
+  isEstimated: boolean; // V403: true if country derived from fallback mapping
   geoMeta: Record<string, unknown>;
 }
 
@@ -380,6 +400,7 @@ async function callIpApiCom(ip: string, ipHash: string): Promise<GeoResult | nul
       geoConfidence: "high",
       confidence: 80,
       isDatacenter,
+      isEstimated: false,
       geoMeta,
     };
   } catch (error) {
@@ -387,6 +408,132 @@ async function callIpApiCom(ip: string, ipHash: string): Promise<GeoResult | nul
     console.warn("[GeoResolver] ip-api.com call failed:", error);
     return null;
   }
+}
+
+// ============================================================
+// V403: Enhanced Country Estimation from Timezone + Locale + Language
+// ============================================================
+
+interface CountryEstimation {
+  country: string;
+  confidence: number;
+  method: string;
+}
+
+// Locale prefix to country mapping (high confidence single-country locales)
+// V403: Priority countries (CL, PH, BR, KR, JP, US) must have complete coverage
+const LOCALE_COUNTRY_MAP: Record<string, string> = {
+  // Priority countries - CL, PH, BR, KR, JP, US
+  'ko': 'KR', 'ko-KR': 'KR',
+  'ja': 'JP', 'ja-JP': 'JP',
+  'pt-BR': 'BR', 'pt': 'BR', // Portuguese defaults to Brazil
+  'es-CL': 'CL',
+  'fil': 'PH', 'tl': 'PH', 'fil-PH': 'PH', 'en-PH': 'PH',
+  'en-US': 'US', 'en': 'US', // English defaults to US
+  // Other Asian countries
+  'zh-TW': 'TW', 'zh-HK': 'HK', 'zh-CN': 'CN', 'zh-SG': 'SG', 'zh': 'CN',
+  'th': 'TH', 'th-TH': 'TH',
+  'vi': 'VN', 'vi-VN': 'VN',
+  'id': 'ID', 'id-ID': 'ID',
+  'ms': 'MY', 'ms-MY': 'MY',
+  // Latin America
+  'es-MX': 'MX', 'es-AR': 'AR', 'es-CO': 'CO', 'es-PE': 'PE', 'es-VE': 'VE',
+  'pt-PT': 'PT',
+  // Europe
+  'de-DE': 'DE', 'de-AT': 'AT', 'de-CH': 'CH', 'de': 'DE',
+  'fr-FR': 'FR', 'fr-CA': 'CA', 'fr-BE': 'BE', 'fr-CH': 'CH', 'fr': 'FR',
+  'it': 'IT', 'it-IT': 'IT',
+  'nl': 'NL', 'nl-NL': 'NL', 'nl-BE': 'BE',
+  'pl': 'PL', 'pl-PL': 'PL',
+  'ru': 'RU', 'ru-RU': 'RU',
+  'uk': 'UA', 'uk-UA': 'UA',
+  'tr': 'TR', 'tr-TR': 'TR',
+  'sv': 'SE', 'sv-SE': 'SE',
+  'da': 'DK', 'da-DK': 'DK',
+  'no': 'NO', 'nb': 'NO', 'nn': 'NO',
+  'fi': 'FI', 'fi-FI': 'FI',
+  'el': 'GR', 'el-GR': 'GR',
+  'cs': 'CZ', 'cs-CZ': 'CZ',
+  'hu': 'HU', 'hu-HU': 'HU',
+  'ro': 'RO', 'ro-RO': 'RO',
+  // Middle East
+  'ar-SA': 'SA', 'ar-AE': 'AE', 'ar-EG': 'EG',
+  'he': 'IL', 'he-IL': 'IL',
+  // South Asia
+  'hi': 'IN', 'hi-IN': 'IN',
+  'bn': 'BD', 'bn-BD': 'BD', 'bn-IN': 'IN',
+  'ta': 'IN', 'te': 'IN',
+  // English variants
+  'en-GB': 'GB', 'en-AU': 'AU', 'en-CA': 'CA', 'en-NZ': 'NZ', 'en-IN': 'IN',
+};
+
+// Timezone prefix patterns for multi-timezone countries
+const TIMEZONE_LOCALE_BOOST: Record<string, Record<string, number>> = {
+  'America/': { 'en-US': 10, 'es-MX': 8, 'pt-BR': 8, 'es-': 5 },
+  'Asia/': { 'ko': 15, 'ja': 15, 'zh': 10, 'th': 10, 'vi': 10, 'id': 10 },
+  'Europe/': { 'de': 10, 'fr': 10, 'it': 10, 'es': 8, 'pl': 10, 'ru': 8 },
+};
+
+function estimateCountryFromHints(hints: ClientHints): CountryEstimation | null {
+  const timezone = hints.timezone || hints.intl?.timeZone;
+  const locale = hints.locale || hints.intl?.locale;
+  const lang = hints.lang;
+  
+  if (!timezone && !locale && !lang) return null;
+  
+  let bestMatch: CountryEstimation | null = null;
+  
+  // 1. Try exact locale match first (highest confidence)
+  if (locale) {
+    const normalizedLocale = locale.replace('_', '-');
+    
+    // Exact match
+    if (LOCALE_COUNTRY_MAP[normalizedLocale]) {
+      const country = LOCALE_COUNTRY_MAP[normalizedLocale];
+      bestMatch = { country, confidence: 70, method: 'locale_exact' };
+    }
+    // Language prefix match
+    else {
+      const langPrefix = normalizedLocale.split('-')[0];
+      if (LOCALE_COUNTRY_MAP[langPrefix]) {
+        bestMatch = { country: LOCALE_COUNTRY_MAP[langPrefix], confidence: 55, method: 'locale_prefix' };
+      }
+    }
+  }
+  
+  // 2. Combine with timezone for higher confidence
+  if (timezone) {
+    const tzCountry = TIMEZONE_COUNTRY_MAP[timezone];
+    
+    if (tzCountry) {
+      // If locale matches timezone country, boost confidence
+      if (bestMatch && bestMatch.country === tzCountry) {
+        bestMatch.confidence = Math.min(85, bestMatch.confidence + 20);
+        bestMatch.method = 'timezone_locale_match';
+      } 
+      // If no locale match, use timezone alone
+      else if (!bestMatch) {
+        bestMatch = { country: tzCountry, confidence: 50, method: 'timezone_only' };
+      }
+      // If locale and timezone disagree, prefer timezone for unique timezones
+      else {
+        const uniqueTzCountries = ['JP', 'KR', 'IL', 'TH', 'VN', 'PH', 'NZ'];
+        if (uniqueTzCountries.includes(tzCountry)) {
+          bestMatch = { country: tzCountry, confidence: 65, method: 'timezone_unique' };
+        }
+      }
+    }
+  }
+  
+  // 3. Fall back to lang if no better match
+  if (!bestMatch && lang) {
+    const langPrefix = lang.split('-')[0];
+    if (LOCALE_COUNTRY_MAP[langPrefix]) {
+      bestMatch = { country: LOCALE_COUNTRY_MAP[langPrefix], confidence: 40, method: 'lang_fallback' };
+    }
+  }
+  
+  return bestMatch;
 }
 
 export function getClientIp(req: Request): string | null {
@@ -495,6 +642,7 @@ async function callIpapi(ip: string, ipHash: string): Promise<GeoResult> {
         geoConfidence: "low",
         confidence: 10,
         isDatacenter: false,
+        isEstimated: false,
         geoMeta,
       };
     }
@@ -520,6 +668,7 @@ async function callIpapi(ip: string, ipHash: string): Promise<GeoResult> {
       geoConfidence: "high",
       confidence: 85,
       isDatacenter,
+      isEstimated: false,
       geoMeta,
     };
   } catch (error) {
@@ -541,6 +690,7 @@ async function callIpapi(ip: string, ipHash: string): Promise<GeoResult> {
       geoConfidence: "low",
       confidence: 10,
       isDatacenter: false,
+      isEstimated: false,
       geoMeta,
     };
   }
@@ -575,6 +725,7 @@ async function getFromDbCache(cacheKey: string): Promise<GeoResult | null> {
       geoConfidence: confidenceToLevel(row.confidence),
       confidence: row.confidence,
       isDatacenter: row.isDatacenter,
+      isEstimated: row.geoSource === "estimated",
       geoMeta: { fromCache: "db" },
     };
   } catch (error) {
@@ -695,6 +846,7 @@ export async function resolveGeo(req: Request, hints: ClientHints = {}): Promise
       geoConfidence: cfGeo.city ? "high" : "medium",
       confidence: 90,
       isDatacenter: false,
+      isEstimated: false,
       geoMeta: { ...geoMeta, resolvedBy: "cloudflare" },
     };
     
@@ -723,6 +875,7 @@ export async function resolveGeo(req: Request, hints: ClientHints = {}): Promise
       geoConfidence: vercelCity ? "high" : "medium",
       confidence: 88,
       isDatacenter: false,
+      isEstimated: false,
       geoMeta: { ...geoMeta, resolvedBy: "vercel" },
     };
     
@@ -785,27 +938,38 @@ export async function resolveGeo(req: Request, hints: ClientHints = {}): Promise
     }
   }
 
-  // 6. Try timezone-based country detection
-  const timezoneCountry = getCountryFromTimezone(hints.timezone);
-  if (timezoneCountry) {
-    geoLog("Timezone Fallback", timezoneCountry, { timezone: hints.timezone });
+  // 6. V403: Try enhanced timezone+locale+language fallback mapping
+  const estimatedCountry = estimateCountryFromHints(hints);
+  if (estimatedCountry) {
+    geoLog("Estimated Fallback (V403)", estimatedCountry.country, { 
+      timezone: hints.timezone, 
+      locale: hints.locale,
+      confidence: estimatedCountry.confidence 
+    });
     
     const result: GeoResult = {
       ipHash,
-      country: timezoneCountry,
+      country: estimatedCountry.country,
       region: null,
       city: null,
-      timezone: hints.timezone || null,
+      timezone: hints.timezone || hints.intl?.timeZone || null,
       latitude: null,
       longitude: null,
       org: null,
       asn: null,
       lang: hints.lang || null,
-      geoSource: "self",
-      geoConfidence: "medium",
-      confidence: 50,
+      geoSource: "estimated",
+      geoConfidence: estimatedCountry.confidence >= 60 ? "medium" : "low",
+      confidence: estimatedCountry.confidence,
       isDatacenter: false,
-      geoMeta: { ...geoMeta, resolvedBy: "timezone" },
+      isEstimated: true,
+      geoMeta: { 
+        ...geoMeta, 
+        resolvedBy: "timezone_locale_estimate",
+        estimationMethod: estimatedCountry.method,
+        rawLocale: hints.locale || hints.intl?.locale,
+        rawTimezone: hints.timezone || hints.intl?.timeZone,
+      },
     };
     
     memCache.set(cacheKey, { value: result, expiresAt: now + 12 * 60 * 60 * 1000 });
@@ -825,7 +989,7 @@ export async function resolveGeo(req: Request, hints: ClientHints = {}): Promise
     country: hints.selectedCountry || null,
     region: null,
     city: null,
-    timezone: hints.timezone || null,
+    timezone: hints.timezone || hints.intl?.timeZone || null,
     latitude: null,
     longitude: null,
     org: null,
@@ -835,6 +999,7 @@ export async function resolveGeo(req: Request, hints: ClientHints = {}): Promise
     geoConfidence: "low",
     confidence,
     isDatacenter: false,
+    isEstimated: false, // V403: self-reported (user selected) is NOT estimated, only fallback estimation is
     geoMeta: { ...geoMeta, resolvedBy: geoSource },
   };
   
@@ -848,8 +1013,9 @@ export async function resolveGeo(req: Request, hints: ClientHints = {}): Promise
 // Legacy compatibility functions
 export function geoRank(source: GeoSource, confidence: GeoConfidence): number {
   const sourceRank: Record<GeoSource, number> = {
-    cf: 4,
-    ipapi: 3,
+    cf: 5,
+    ipapi: 4,
+    estimated: 2, // V403: timezone+locale estimation
     self: 2,
     quota_guard: 1,
     unknown: 0,

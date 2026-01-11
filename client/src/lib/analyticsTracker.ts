@@ -1,7 +1,7 @@
 // ============================================================
-// 📊 SUMMON Analytics v2 - Frontend Event Tracker
+// 📊 SUMMON Analytics v3 - Frontend Event Tracker
 // ============================================================
-// visitorId 단일 소스, sendBeacon 지원, hand_shown 디바운스
+// V403: Enhanced geo-intelligence with Intl, maxTouchPoints, LocalStorage UUID
 
 const STORAGE_KEY_VISITOR = 'summon_analytics_visitor_id';
 const STORAGE_KEY_SESSION = 'summon_session_hint';
@@ -10,7 +10,63 @@ const SESSION_PING_INTERVAL = 60000; // 60초 (서버 부하 감소)
 const HAND_SHOWN_DEBOUNCE = 10000; // 10초
 
 // ============================================================
-// Visitor ID 관리 (단일 소스)
+// V403: Enhanced Client Hints Collection
+// ============================================================
+
+interface IntlInfo {
+  locale: string;
+  calendar: string;
+  timeZone: string;
+  numberingSystem?: string;
+}
+
+interface DeviceHints {
+  maxTouchPoints: number;
+  platform: string;
+  deviceMemory?: number;
+  hardwareConcurrency?: number;
+}
+
+let cachedIntlInfo: IntlInfo | null = null;
+let cachedDeviceHints: DeviceHints | null = null;
+
+function getIntlInfo(): IntlInfo {
+  if (cachedIntlInfo) return cachedIntlInfo;
+  
+  try {
+    const options = Intl.DateTimeFormat().resolvedOptions();
+    cachedIntlInfo = {
+      locale: options.locale || navigator.language,
+      calendar: options.calendar || 'gregory',
+      timeZone: options.timeZone || 'UTC',
+      numberingSystem: options.numberingSystem,
+    };
+  } catch (e) {
+    cachedIntlInfo = {
+      locale: navigator.language,
+      calendar: 'gregory',
+      timeZone: 'UTC',
+    };
+  }
+  
+  return cachedIntlInfo;
+}
+
+function getDeviceHints(): DeviceHints {
+  if (cachedDeviceHints) return cachedDeviceHints;
+  
+  cachedDeviceHints = {
+    maxTouchPoints: navigator.maxTouchPoints || 0,
+    platform: navigator.platform || 'Unknown',
+    deviceMemory: (navigator as any).deviceMemory,
+    hardwareConcurrency: navigator.hardwareConcurrency,
+  };
+  
+  return cachedDeviceHints;
+}
+
+// ============================================================
+// Visitor ID 관리 (단일 소스 - LocalStorage UUID)
 // ============================================================
 
 let cachedVisitorId: string | null = null;
@@ -29,7 +85,7 @@ export function getVisitorId(): string {
     // localStorage 접근 불가 (private browsing 등)
   }
   
-  // 새로 생성
+  // 새로 생성 (UUID v4 기반 고유 식별자)
   const newId = `v_${crypto.randomUUID()}`;
   cachedVisitorId = newId;
   
@@ -79,6 +135,10 @@ interface TrackEventOptions {
 export async function trackEvent(options: TrackEventOptions): Promise<void> {
   const { eventName, properties = {}, useBeacon = false } = options;
   
+  // V403: Enhanced geo-intelligence data collection
+  const intlInfo = getIntlInfo();
+  const deviceHints = getDeviceHints();
+  
   const payload = {
     visitorId: getVisitorId(),
     sessionHintId: getSessionHint(),
@@ -89,10 +149,25 @@ export async function trackEvent(options: TrackEventOptions): Promise<void> {
     utm: getUtmParams(),
     selectedCountry: getSelectedCountry(),
     locale: navigator.language,
-    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+    timezone: intlInfo.timeZone,
     lang: document.documentElement.lang || 'ko',
     device: {
       type: getDeviceType(),
+      maxTouchPoints: deviceHints.maxTouchPoints,
+      platform: deviceHints.platform,
+    },
+    // V403: Enhanced client hints for geo fallback & device detection
+    intl: {
+      locale: intlInfo.locale,
+      calendar: intlInfo.calendar,
+      timeZone: intlInfo.timeZone,
+      numberingSystem: intlInfo.numberingSystem,
+    },
+    deviceHints: {
+      maxTouchPoints: deviceHints.maxTouchPoints,
+      platform: deviceHints.platform,
+      deviceMemory: deviceHints.deviceMemory,
+      hardwareConcurrency: deviceHints.hardwareConcurrency,
     },
     properties,
   };
