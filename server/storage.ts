@@ -3874,12 +3874,43 @@ export class DatabaseStorage implements IStorage {
         allDates.push(date.toISOString().split('T')[0]);
       }
 
-      // 데이터 병합 (빈 날짜는 0으로 채움)
+      // V402: 예상 모델/기능 목록 (미사용 시 0으로 표시)
+      const EXPECTED_MODELS = [
+        'gemini-2.0-flash-lite',
+        'gemini-2.0-flash', 
+        'gemini-2.5-flash',
+        'google-custom-search'
+      ];
+      const EXPECTED_FEATURES = [
+        'auto-fill',
+        'character-profile',
+        'scenario-generation',
+        'debate',
+        'search-metadata',
+        'intelligence-brief',
+        'custom-search',
+        'gemini-chat',
+        'gemini-structured'
+      ];
+      const ZERO_STAT = { cost: 0, tokens: 0, calls: 0 };
+
+      // 데이터 병합 (빈 날짜는 0으로 채움, 모든 모델/기능 포함)
       const result = allDates.map(date => {
         const dayData = dailyTotals.find(d => d.date === date);
+        
+        // 모든 예상 모델을 0으로 초기화
         const byModel: Record<string, { cost: number; tokens: number; calls: number }> = {};
+        EXPECTED_MODELS.forEach(model => {
+          byModel[model] = { ...ZERO_STAT };
+        });
+        
+        // 모든 예상 기능을 0으로 초기화  
         const byFeature: Record<string, { cost: number; tokens: number; calls: number }> = {};
+        EXPECTED_FEATURES.forEach(feature => {
+          byFeature[feature] = { ...ZERO_STAT };
+        });
 
+        // 실제 데이터로 덮어쓰기
         byModelData
           .filter(m => m.date === date)
           .forEach(m => {
@@ -5086,6 +5117,79 @@ export class DatabaseStorage implements IStorage {
         .groupBy(tokenUsage.feature, tokenUsage.model)
         .orderBy(sql`SUM(CAST(${tokenUsage.estimatedCost} AS DECIMAL)) DESC`);
 
+      // V402: 예상 모델 목록 (미사용 시 0으로 표시)
+      const EXPECTED_MODELS = [
+        'gemini-2.0-flash-lite',
+        'gemini-2.0-flash', 
+        'gemini-2.5-flash',
+        'google-custom-search'
+      ];
+      
+      // V402: 예상 기능-모델 매핑 (SUMMON 아키텍처 기반)
+      const EXPECTED_FEATURE_MODELS: Array<{feature: string; model: string; description: string}> = [
+        { feature: 'auto-fill', model: 'gemini-2.0-flash-lite', description: '빈 필드 AI 채우기' },
+        { feature: 'character-profile', model: 'gemini-2.0-flash-lite', description: '캐릭터 프로필 생성' },
+        { feature: 'scenario-generation', model: 'gemini-2.0-flash', description: '시나리오/팬픽 생성' },
+        { feature: 'debate', model: 'gemini-2.5-flash', description: '끝장 토론' },
+        { feature: 'search-metadata', model: 'gemini-2.0-flash', description: '검색 메타데이터' },
+        { feature: 'intelligence-brief', model: 'gemini-2.0-flash-lite', description: 'Intelligence Brief' },
+        { feature: 'custom-search', model: 'google-custom-search', description: 'Google 검색' },
+        { feature: 'gemini-chat', model: 'gemini-2.0-flash', description: 'Gemini 채팅' },
+        { feature: 'gemini-structured', model: 'gemini-2.0-flash', description: 'Gemini 구조화 응답' },
+      ];
+
+      // 실제 데이터로 Map 생성
+      const actualModelMap = new Map(modelData.map(m => [m.model, m]));
+      const actualFeatureMap = new Map(featureData.map(f => [`${f.feature}-${f.model}`, f]));
+
+      // 모든 예상 모델 포함 (미사용 시 0)
+      const byModelResult = EXPECTED_MODELS.map(model => {
+        const actual = actualModelMap.get(model);
+        return {
+          model,
+          tokens: actual ? Number(actual.tokens) : 0,
+          cost: actual ? Number(actual.cost) : 0,
+          calls: actual ? Number(actual.calls) : 0,
+        };
+      });
+      // 예상 목록에 없는 실제 데이터도 추가
+      modelData.forEach(m => {
+        if (!EXPECTED_MODELS.includes(m.model || '')) {
+          byModelResult.push({
+            model: m.model || 'Unknown',
+            tokens: Number(m.tokens),
+            cost: Number(m.cost),
+            calls: Number(m.calls),
+          });
+        }
+      });
+
+      // 모든 예상 기능-모델 조합 포함 (미사용 시 0)
+      const byFeatureResult = EXPECTED_FEATURE_MODELS.map(({ feature, model }) => {
+        const key = `${feature}-${model}`;
+        const actual = actualFeatureMap.get(key);
+        return {
+          feature,
+          model,
+          calls: actual ? Number(actual.calls) : 0,
+          tokens: actual ? Number(actual.tokens) : 0,
+          cost: actual ? Number(actual.cost) : 0,
+        };
+      });
+      // 예상 목록에 없는 실제 데이터도 추가
+      featureData.forEach(f => {
+        const key = `${f.feature}-${f.model}`;
+        if (!EXPECTED_FEATURE_MODELS.some(e => `${e.feature}-${e.model}` === key)) {
+          byFeatureResult.push({
+            feature: f.feature || 'Unknown',
+            model: f.model || 'Unknown',
+            calls: Number(f.calls),
+            tokens: Number(f.tokens),
+            cost: Number(f.cost),
+          });
+        }
+      });
+
       return {
         periodVisitors,
         periodCost,
@@ -5096,19 +5200,8 @@ export class DatabaseStorage implements IStorage {
           cost: c.cost,
           percentage: v401VisitorTotal > 0 ? Math.round((c.visitors / v401VisitorTotal) * 100) : 0,
         })),
-        byModel: modelData.map(m => ({
-          model: m.model || 'Unknown',
-          tokens: Number(m.tokens),
-          cost: Number(m.cost),
-          calls: Number(m.calls),
-        })),
-        byFeature: featureData.map(f => ({
-          feature: f.feature || 'Unknown',
-          model: f.model || 'Unknown',
-          calls: Number(f.calls),
-          tokens: Number(f.tokens),
-          cost: Number(f.cost),
-        })),
+        byModel: byModelResult,
+        byFeature: byFeatureResult,
       };
     } catch (error) {
       console.error('[SecretAdmin] getSecretAdminDashboard error:', error);
@@ -5158,23 +5251,40 @@ export class DatabaseStorage implements IStorage {
         .groupBy(sql`DATE(${tokenUsage.timestamp} AT TIME ZONE 'UTC'), ${tokenUsage.model}`)
         .orderBy(sql`DATE(${tokenUsage.timestamp} AT TIME ZONE 'UTC') ASC`);
 
-      const groupedByDate = new Map<string, Array<{ model: string; tokens: number; cost: number }>>();
+      // V402: 예상 모델 목록 (차트에 모든 모델 표시)
+      const EXPECTED_MODELS = [
+        'gemini-2.0-flash-lite',
+        'gemini-2.0-flash', 
+        'gemini-2.5-flash',
+        'google-custom-search'
+      ];
+
+      const groupedByDate = new Map<string, Map<string, { tokens: number; cost: number }>>();
       
       for (const row of dailyData) {
         const dateStr = String(row.date);
         if (!groupedByDate.has(dateStr)) {
-          groupedByDate.set(dateStr, []);
+          // 모든 예상 모델을 0으로 초기화
+          const modelMap = new Map<string, { tokens: number; cost: number }>();
+          EXPECTED_MODELS.forEach(m => modelMap.set(m, { tokens: 0, cost: 0 }));
+          groupedByDate.set(dateStr, modelMap);
         }
-        groupedByDate.get(dateStr)!.push({
-          model: row.model || 'Unknown',
-          tokens: Number(row.tokens),
-          cost: Number(row.cost),
+        const modelMap = groupedByDate.get(dateStr)!;
+        const model = row.model || 'Unknown';
+        const existing = modelMap.get(model) || { tokens: 0, cost: 0 };
+        modelMap.set(model, {
+          tokens: existing.tokens + Number(row.tokens),
+          cost: existing.cost + Number(row.cost),
         });
       }
 
-      return Array.from(groupedByDate.entries()).map(([date, models]) => ({
+      return Array.from(groupedByDate.entries()).map(([date, modelMap]) => ({
         date,
-        models,
+        models: Array.from(modelMap.entries()).map(([model, data]) => ({
+          model,
+          tokens: data.tokens,
+          cost: data.cost,
+        })),
       }));
     } catch (error) {
       console.error('[SecretAdmin] getDailyModelTrends error:', error);
