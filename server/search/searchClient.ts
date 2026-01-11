@@ -5,7 +5,7 @@ import { db } from '../db';
 import { searchCache as searchCacheTable, entityProfiles } from '@shared/schema';
 import { isInvalidPersonaName } from '@shared/constants';
 import { eq, and, gt } from 'drizzle-orm';
-import { logSearchUsage, logGeminiUsage } from '../utils/tokenLogger';
+import { logSearchUsage, logGeminiUsage, type LLMAnalyticsData } from '../utils/tokenLogger';
 import { 
   classifyAndAnswer, 
   hasTimeKeywords, 
@@ -1220,14 +1220,16 @@ export function extractUSTickerFromTopic(topic: string): string | null {
  * @param query 검색 쿼리
  * @param numResults 결과 개수 (최대 10)
  * @param locale 검색 언어/지역 ('en' | 'ko')
+ * @param analytics 🎯 V405: LLM Analytics 데이터 (ipHash 포함)
  * @returns SearchChunk 배열
  */
 export async function executeCustomSearch(
   query: string,
   numResults: number = 10,
-  locale?: 'en' | 'ko'
+  locale?: 'en' | 'ko',
+  analytics?: LLMAnalyticsData
 ): Promise<SearchChunk[]> {
-  return executeCustomSearchWithStart(query, numResults, 1, locale);
+  return executeCustomSearchWithStart(query, numResults, 1, locale, analytics);
 }
 
 /**
@@ -1237,13 +1239,15 @@ export async function executeCustomSearch(
  * @param numResults 결과 개수 (최대 10)
  * @param startIndex 시작 인덱스 (1-based)
  * @param locale 검색 언어/지역 ('en' = 영어 결과 우선, 'ko' = 한국어 결과 우선)
+ * @param analytics 🎯 V405: LLM Analytics 데이터 (ipHash 포함)
  * @returns SearchChunk 배열
  */
 export async function executeCustomSearchWithStart(
   query: string,
   numResults: number = 10,
   startIndex: number = 1,
-  locale?: 'en' | 'ko'
+  locale?: 'en' | 'ko',
+  analytics?: LLMAnalyticsData
 ): Promise<SearchChunk[]> {
   const apiKey = process.env.GOOGLE_CUSTOM_SEARCH_API_KEY;
   const searchEngineId = process.env.GOOGLE_CUSTOM_SEARCH_ENGINE_ID;
@@ -1367,12 +1371,13 @@ export async function executeCustomSearchWithStart(
       console.log(`[🔍 Custom Search] "${query.substring(0, 50)}..." → ${data.items?.length || 0}개 (${elapsed}ms)`);
     }
     
-    // 비용 로깅
+    // 🎯 V405: 비용 로깅 (analytics 포함)
     logSearchUsage({
       feature: 'custom-search',
       searchQuery: query,
       resultCount: data.items?.length || 0,
       requestStartTime: startTime,
+      analytics, // V405: ipHash 포함
     }).catch(() => {});
     
     if (!data.items || data.items.length === 0) {
@@ -3962,6 +3967,8 @@ JSON 응답:`;
  * @param normalizedQuestion 정규화된 질문
  * @param existingSources 기존 메시지의 sources (재사용)
  * @param originalAnswer 메인 답변 (시나리오 작가 모드용)
+ * @param agentName 에이전트 이름
+ * @param analytics 🎯 V405: LLM Analytics 데이터 (ipHash 포함)
  * @returns 검색 결과 및 관점 인물 리스트 + dialogue
  */
 export async function searchWithPerspectives(
@@ -3970,7 +3977,8 @@ export async function searchWithPerspectives(
   normalizedQuestion: string,
   existingSources?: any[],
   originalAnswer?: string,
-  agentName?: string
+  agentName?: string,
+  analytics?: LLMAnalyticsData
 ): Promise<PerspectiveSearchResult> {
   const cacheKey = generateCacheKey(topic, agentName);
   const now = new Date();

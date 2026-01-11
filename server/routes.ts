@@ -3056,7 +3056,7 @@ JSON 형식으로 응답하세요:
   });
 
   // Get perspectives for a topic (perspective-based search) - PUBLIC (guest access allowed)
-  app.post('/api/search/perspectives', async (req: any, res) => {
+  app.post('/api/search/perspectives', llmAnalyticsMiddleware, async (req: any, res) => {
     try {
       const { topic, question, agentId, messageId, originalAnswer, agentName } = req.body;
 
@@ -3116,7 +3116,7 @@ JSON 형식으로 응답하세요:
       );
       
       const result = await Promise.race([
-        searchWithPerspectives(agentIdNum, topic, question, existingSources || undefined, originalAnswer, agentName),
+        searchWithPerspectives(agentIdNum, topic, question, existingSources || undefined, originalAnswer, agentName, req.llmAnalytics),
         timeoutPromise
       ]);
 
@@ -7204,7 +7204,8 @@ export async function setupDocumentFix(app: Express) {
                   content.trim(), // normalizedQuestion
                   undefined, // existingSources (will search fresh)
                   undefined, // originalAnswer (not available yet)
-                  firstAgentName
+                  firstAgentName,
+                  req.llmAnalytics
                 );
                 
                 console.log(`[✅ 관점 병렬 추출] ${perspectiveData.perspectives.length}명 관점 생성됨`);

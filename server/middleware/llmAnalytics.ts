@@ -77,6 +77,7 @@ export async function llmAnalyticsMiddleware(
         geoConfidence: "medium",
         confidence: 70,
         isDatacenter: false,
+        isEstimated: false,
         geoMeta: { resolvedBy: "client_cache" },
       };
     } else {
