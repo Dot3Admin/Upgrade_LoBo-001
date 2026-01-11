@@ -792,9 +792,24 @@ export interface GrowthStatsResponse {
     dau: number;
     wau: number;
     mau: number;
-    stickiness: number; // DAU/MAU
+    stickiness: number;
     stickinessPercent: string;
   };
+  sessionMetrics: {
+    totalSessions: number;
+    avgDurationSec: number;
+    avgDurationFormatted: string;
+    bounceRate: number;
+    bounceRatePercent: string;
+    bounceSessions: number;
+  };
+  dailyActiveUsersTrend: Array<{
+    date: string;
+    dau: number;
+    wau: number;
+    mau: number;
+    stickiness: number;
+  }>;
   userSegmentation: {
     newUsers: number;
     returningUsers: number;
@@ -989,6 +1004,112 @@ async function calculateReferrerAnalysis(from: Date, to: Date): Promise<GrowthSt
 }
 
 /**
+ * 세션 지표 계산 (체류시간, 이탈률)
+ */
+async function calculateSessionMetrics(from: Date, to: Date): Promise<GrowthStatsResponse['sessionMetrics']> {
+  const result = await db
+    .select({
+      totalSessions: sql<number>`COUNT(*)`,
+      avgDuration: sql<number>`AVG(${analyticsSessions.durationSec})`,
+      bounceSessions: sql<number>`SUM(CASE WHEN ${analyticsSessions.isBounce} THEN 1 ELSE 0 END)`,
+    })
+    .from(analyticsSessions)
+    .where(and(
+      gte(analyticsSessions.sessionStartAt, from),
+      lte(analyticsSessions.sessionStartAt, to),
+      sql`${analyticsSessions.trafficQuality} != 'internal_dev'`
+    ));
+  
+  const totalSessions = Number(result[0]?.totalSessions) || 0;
+  const avgDurationSec = Number(result[0]?.avgDuration) || 0;
+  const bounceSessions = Number(result[0]?.bounceSessions) || 0;
+  const bounceRate = totalSessions > 0 ? bounceSessions / totalSessions : 0;
+  
+  const formatDuration = (sec: number) => {
+    if (sec < 60) return `${Math.round(sec)}초`;
+    if (sec < 3600) return `${Math.round(sec / 60)}분`;
+    return `${Math.round(sec / 3600)}시간`;
+  };
+  
+  return {
+    totalSessions,
+    avgDurationSec: Math.round(avgDurationSec),
+    avgDurationFormatted: formatDuration(avgDurationSec),
+    bounceRate: Math.round(bounceRate * 10000) / 10000,
+    bounceRatePercent: `${(bounceRate * 100).toFixed(2)}%`,
+    bounceSessions,
+  };
+}
+
+/**
+ * 일별 활성 사용자 추이 + Stickiness (DAU/MAU)
+ * 각 날짜에 대해 해당 날짜의 DAU, 7일 WAU, 30일 MAU 및 stickiness 계산
+ * 🎯 V410-FIX: SQL DATE 연산을 사용하여 시간대 문제 해결
+ */
+async function calculateDailyActiveUsersTrend(from: Date, to: Date): Promise<GrowthStatsResponse['dailyActiveUsersTrend']> {
+  const uvPattern = sql`COALESCE(${analyticsSessions.ipHash}, ${analyticsSessions.visitorId})`;
+  
+  // 날짜별 DAU 조회
+  const dailyResult = await db
+    .select({
+      date: sql<string>`DATE(${analyticsSessions.sessionStartAt})`,
+      dau: sql<number>`COUNT(DISTINCT ${uvPattern})`,
+    })
+    .from(analyticsSessions)
+    .where(and(
+      gte(analyticsSessions.sessionStartAt, from),
+      lte(analyticsSessions.sessionStartAt, to),
+      sql`${analyticsSessions.trafficQuality} != 'internal_dev'`
+    ))
+    .groupBy(sql`DATE(${analyticsSessions.sessionStartAt})`)
+    .orderBy(sql`DATE(${analyticsSessions.sessionStartAt})`);
+  
+  // 각 날짜에 대해 rolling WAU (7일) 및 MAU (30일) 계산
+  // SQL DATE 연산 사용하여 정확한 일자 범위 계산
+  const trendData: GrowthStatsResponse['dailyActiveUsersTrend'] = [];
+  
+  for (const dayData of dailyResult) {
+    const currentDateStr = String(dayData.date);
+    
+    // SQL DATE 연산을 사용하여 rolling 기간 계산 (시간대 문제 방지)
+    // Rolling WAU (7일간 고유 방문자): DATE(session_start_at)가 해당 날짜 범위 내에 있는지 검사
+    const wauResult = await db
+      .select({ count: sql<number>`COUNT(DISTINCT ${uvPattern})` })
+      .from(analyticsSessions)
+      .where(and(
+        sql`DATE(${analyticsSessions.sessionStartAt}) >= DATE('${sql.raw(currentDateStr)}') - INTERVAL '6 days'`,
+        sql`DATE(${analyticsSessions.sessionStartAt}) <= DATE('${sql.raw(currentDateStr)}')`,
+        sql`${analyticsSessions.trafficQuality} != 'internal_dev'`
+      ));
+    
+    // Rolling MAU (30일간 고유 방문자)
+    const mauResult = await db
+      .select({ count: sql<number>`COUNT(DISTINCT ${uvPattern})` })
+      .from(analyticsSessions)
+      .where(and(
+        sql`DATE(${analyticsSessions.sessionStartAt}) >= DATE('${sql.raw(currentDateStr)}') - INTERVAL '29 days'`,
+        sql`DATE(${analyticsSessions.sessionStartAt}) <= DATE('${sql.raw(currentDateStr)}')`,
+        sql`${analyticsSessions.trafficQuality} != 'internal_dev'`
+      ));
+    
+    const dau = Number(dayData.dau) || 0;
+    const wau = Number(wauResult[0]?.count) || 0;
+    const mau = Number(mauResult[0]?.count) || 0;
+    const stickiness = mau > 0 ? Math.round((dau / mau) * 10000) / 100 : 0;
+    
+    trendData.push({
+      date: currentDateStr,
+      dau,
+      wau,
+      mau,
+      stickiness,
+    });
+  }
+  
+  return trendData;
+}
+
+/**
  * Creator 전환율 및 콘텐츠 생산성 지표
  * 🎯 V410-FIX: COALESCE 패턴 + internal_dev 제외
  */
@@ -1092,15 +1213,22 @@ async function calculateCreatorMetrics(from: Date, to: Date): Promise<GrowthStat
 
 /**
  * 통합 Growth Stats API
+ * 🎯 V410 Phase 4-3: 세션 지표 및 일별 추이 추가
+ * 🎯 V410-FIX: days 파라미터를 정확하게 처리 (1일 = 오늘만, 7일 = 오늘 + 6일 전)
  */
 export async function getGrowthStats(days: number = 30): Promise<GrowthStatsResponse> {
+  const effectiveDays = Math.max(1, days);
   const now = new Date();
   const to = new Date(now);
+  to.setHours(23, 59, 59, 999);
   const from = new Date(now);
-  from.setDate(from.getDate() - days);
+  from.setHours(0, 0, 0, 0);
+  from.setDate(from.getDate() - (effectiveDays - 1));
   
-  const [activeUsers, userSegmentation, referrerAnalysis, creatorMetrics] = await Promise.all([
+  const [activeUsers, sessionMetrics, dailyActiveUsersTrend, userSegmentation, referrerAnalysis, creatorMetrics] = await Promise.all([
     calculateActiveUsers(now),
+    calculateSessionMetrics(from, to),
+    calculateDailyActiveUsersTrend(from, to),
     calculateUserSegmentation(from, to),
     calculateReferrerAnalysis(from, to),
     calculateCreatorMetrics(from, to),
@@ -1108,13 +1236,15 @@ export async function getGrowthStats(days: number = 30): Promise<GrowthStatsResp
   
   return {
     activeUsers,
+    sessionMetrics,
+    dailyActiveUsersTrend,
     userSegmentation,
     referrerAnalysis,
     creatorMetrics,
     period: {
       from: from.toISOString().split('T')[0],
       to: to.toISOString().split('T')[0],
-      days,
+      days: effectiveDays,
     },
   };
 }

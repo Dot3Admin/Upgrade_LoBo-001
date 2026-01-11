@@ -7,15 +7,17 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Checkbox } from '@/components/ui/checkbox';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { format, subDays, startOfDay, endOfDay } from 'date-fns';
 import { ko } from 'date-fns/locale';
 import { 
   RefreshCw, Users, DollarSign, Globe, Monitor, UserX, 
-  Lock, Eye, EyeOff, TrendingUp, Smartphone, Laptop, CalendarIcon
+  Lock, Eye, EyeOff, TrendingUp, Smartphone, Laptop, CalendarIcon,
+  Clock, LogOut, Sparkles, Share2, MousePointerClick, BarChart3
 } from 'lucide-react';
 import {
   LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer,
-  PieChart, Pie, Cell
+  PieChart, Pie, Cell, BarChart, Bar
 } from 'recharts';
 
 interface DashboardData {
@@ -53,7 +55,67 @@ interface DailyBreakdown {
   requests: number;
 }
 
+interface GrowthStats {
+  activeUsers: {
+    dau: number;
+    wau: number;
+    mau: number;
+    stickiness: number;
+    stickinessPercent: string;
+  };
+  sessionMetrics: {
+    totalSessions: number;
+    avgDurationSec: number;
+    avgDurationFormatted: string;
+    bounceRate: number;
+    bounceRatePercent: string;
+    bounceSessions: number;
+  };
+  dailyActiveUsersTrend: Array<{
+    date: string;
+    dau: number;
+    wau: number;
+    mau: number;
+    stickiness: number;
+  }>;
+  userSegmentation: {
+    newUsers: number;
+    returningUsers: number;
+    newUserPercent: string;
+    returningUserPercent: string;
+    totalUniqueVisitors: number;
+  };
+  referrerAnalysis: {
+    sharePageUsers: number;
+    directUsers: number;
+    sharePageRetention: number;
+    directRetention: number;
+    sharePageRetentionPercent: string;
+    directRetentionPercent: string;
+  };
+  creatorMetrics: {
+    totalVisitors: number;
+    totalCreators: number;
+    conversionRate: number;
+    conversionRatePercent: string;
+    avgContentPerUser: number;
+    avgContentPerCreator: number;
+    dailyCreatorStats: Array<{
+      date: string;
+      creators: number;
+      contentCount: number;
+      avgPerCreator: number;
+    }>;
+  };
+  period: {
+    from: string;
+    to: string;
+    days: number;
+  };
+}
+
 const COLORS = ['#0088FE', '#00C49F', '#FFBB28', '#FF8042', '#8884d8', '#82ca9d', '#ffc658', '#8dd1e1'];
+const GROWTH_COLORS = ['#10b981', '#f59e0b', '#3b82f6', '#ef4444', '#8b5cf6', '#06b6d4'];
 
 export default function SecretAdminDashboard() {
   const params = useParams<{ secretPath: string }>();
@@ -80,13 +142,15 @@ export default function SecretAdminDashboard() {
   const [deviceStats, setDeviceStats] = useState<DeviceStats | null>(null);
   const [countries, setCountries] = useState<Country[]>([]);
   const [dailyBreakdown, setDailyBreakdown] = useState<DailyBreakdown[]>([]);
+  const [growthStats, setGrowthStats] = useState<GrowthStats | null>(null);
+  const [activeTab, setActiveTab] = useState('analytics');
   const [selectedCountry, setSelectedCountry] = useState('all');
   const [dateRange, setDateRange] = useState<{ from: Date; to: Date }>({
     from: subDays(new Date(), 30),
     to: new Date(),
   });
   const [excludeLegacy, setExcludeLegacy] = useState(false);
-  const [excludeAdminIp, setExcludeAdminIp] = useState(true); // 🎯 V402: 관리자 IP 제외 (기본값: 켜짐)
+  const [excludeAdminIp, setExcludeAdminIp] = useState(true);
 
   const fetchData = useCallback(async () => {
     if (!token) return;
@@ -140,11 +204,36 @@ export default function SecretAdminDashboard() {
     }
   }, [token, secretPath, selectedCountry, dateRange, excludeLegacy, excludeAdminIp]);
 
+  const fetchGrowthStats = useCallback(async () => {
+    if (!token) return;
+    setIsLoading(true);
+    try {
+      const headers = { Authorization: `Bearer ${token}` };
+      const diffMs = dateRange.to.getTime() - dateRange.from.getTime();
+      const days = Math.max(1, Math.ceil(diffMs / (1000 * 60 * 60 * 24)));
+      const res = await fetch(`/api/secret-admin/${secretPath}/growth-stats?days=${days}`, { headers });
+      if (res.ok) {
+        const data = await res.json();
+        setGrowthStats(data);
+      }
+    } catch (error) {
+      console.error('Growth stats 조회 실패:', error);
+    } finally {
+      setIsLoading(false);
+    }
+  }, [token, secretPath, dateRange]);
+
   useEffect(() => {
     if (isAuthenticated && token) {
       fetchData();
     }
   }, [isAuthenticated, token, fetchData]);
+
+  useEffect(() => {
+    if (isAuthenticated && token && activeTab === 'growth') {
+      fetchGrowthStats();
+    }
+  }, [isAuthenticated, token, activeTab, fetchGrowthStats]);
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -258,6 +347,29 @@ export default function SecretAdminDashboard() {
     );
   }
 
+  const formatDuration = (seconds: number) => {
+    if (seconds < 60) return `${Math.round(seconds)}초`;
+    if (seconds < 3600) return `${Math.round(seconds / 60)}분`;
+    return `${Math.round(seconds / 3600)}시간`;
+  };
+
+  const prepareReferrerChartData = () => {
+    if (!growthStats) return [];
+    return [
+      { name: '공유링크 유입', value: growthStats.referrerAnalysis.sharePageUsers, fill: GROWTH_COLORS[0] },
+      { name: '직접 유입', value: growthStats.referrerAnalysis.directUsers, fill: GROWTH_COLORS[1] },
+    ];
+  };
+
+  const prepareCreatorPieData = () => {
+    if (!growthStats) return [];
+    const nonCreators = growthStats.creatorMetrics.totalVisitors - growthStats.creatorMetrics.totalCreators;
+    return [
+      { name: 'Creator', value: growthStats.creatorMetrics.totalCreators, fill: GROWTH_COLORS[2] },
+      { name: '일반 방문자', value: nonCreators > 0 ? nonCreators : 0, fill: GROWTH_COLORS[3] },
+    ];
+  };
+
   return (
     <div className="min-h-screen bg-slate-900 p-4 md:p-6" data-testid="dashboard-container">
       <div className="max-w-7xl mx-auto space-y-6">
@@ -359,7 +471,7 @@ export default function SecretAdminDashboard() {
               </label>
             </div>
             <Button
-              onClick={fetchData}
+              onClick={activeTab === 'growth' ? fetchGrowthStats : fetchData}
               variant="outline"
               className="border-slate-700 text-slate-300 hover:bg-slate-800"
               disabled={isLoading}
@@ -371,7 +483,20 @@ export default function SecretAdminDashboard() {
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-4">
+        <Tabs value={activeTab} onValueChange={setActiveTab} className="w-full">
+          <TabsList className="bg-slate-800 border-slate-700 mb-4">
+            <TabsTrigger value="analytics" className="data-[state=active]:bg-slate-700 text-white" data-testid="tab-analytics">
+              <BarChart3 className="w-4 h-4 mr-2" />
+              Analytics
+            </TabsTrigger>
+            <TabsTrigger value="growth" className="data-[state=active]:bg-slate-700 text-white" data-testid="tab-growth">
+              <TrendingUp className="w-4 h-4 mr-2" />
+              Growth
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="analytics" className="space-y-6">
+            <div className="grid grid-cols-2 gap-4">
           <Card className="bg-slate-800 border-slate-700" data-testid="card-period-visitors">
             <CardContent className="p-4">
               <div className="flex items-center justify-between">
@@ -698,6 +823,287 @@ export default function SecretAdminDashboard() {
             </div>
           </CardContent>
         </Card>
+          </TabsContent>
+
+          <TabsContent value="growth" className="space-y-6">
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
+              <Card className="bg-slate-800 border-slate-700" data-testid="card-dau">
+                <CardContent className="p-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-slate-400 text-xs">DAU (일간)</p>
+                      <p className="text-xl font-bold text-white">{formatNumber(growthStats?.activeUsers.dau || 0)}</p>
+                    </div>
+                    <Users className="w-6 h-6 text-emerald-400" />
+                  </div>
+                </CardContent>
+              </Card>
+              <Card className="bg-slate-800 border-slate-700" data-testid="card-wau">
+                <CardContent className="p-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-slate-400 text-xs">WAU (주간)</p>
+                      <p className="text-xl font-bold text-white">{formatNumber(growthStats?.activeUsers.wau || 0)}</p>
+                    </div>
+                    <Users className="w-6 h-6 text-blue-400" />
+                  </div>
+                </CardContent>
+              </Card>
+              <Card className="bg-slate-800 border-slate-700" data-testid="card-mau">
+                <CardContent className="p-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-slate-400 text-xs">MAU (월간)</p>
+                      <p className="text-xl font-bold text-white">{formatNumber(growthStats?.activeUsers.mau || 0)}</p>
+                    </div>
+                    <Users className="w-6 h-6 text-purple-400" />
+                  </div>
+                </CardContent>
+              </Card>
+              <Card className="bg-slate-800 border-slate-700" data-testid="card-stickiness">
+                <CardContent className="p-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-slate-400 text-xs">Stickiness</p>
+                      <p className="text-xl font-bold text-white">{growthStats?.activeUsers.stickinessPercent || '0%'}</p>
+                    </div>
+                    <TrendingUp className="w-6 h-6 text-amber-400" />
+                  </div>
+                </CardContent>
+              </Card>
+              <Card className="bg-slate-800 border-slate-700" data-testid="card-avg-duration">
+                <CardContent className="p-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-slate-400 text-xs">평균 체류시간</p>
+                      <p className="text-xl font-bold text-white">{growthStats?.sessionMetrics.avgDurationFormatted || '0초'}</p>
+                    </div>
+                    <Clock className="w-6 h-6 text-cyan-400" />
+                  </div>
+                </CardContent>
+              </Card>
+              <Card className="bg-slate-800 border-slate-700" data-testid="card-bounce-rate">
+                <CardContent className="p-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-slate-400 text-xs">이탈률</p>
+                      <p className="text-xl font-bold text-white">{growthStats?.sessionMetrics.bounceRatePercent || '0%'}</p>
+                    </div>
+                    <LogOut className="w-6 h-6 text-red-400" />
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+
+            <Card className="bg-slate-800 border-slate-700" data-testid="card-stickiness-trend">
+              <CardHeader>
+                <CardTitle className="text-white text-lg flex items-center gap-2">
+                  <TrendingUp className="w-5 h-5 text-amber-400" />
+                  Stickiness 추이 (DAU/MAU %)
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                {growthStats?.dailyActiveUsersTrend.length ? (
+                  <div className="h-64">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <LineChart data={growthStats.dailyActiveUsersTrend}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#475569" />
+                        <XAxis dataKey="date" stroke="#94a3b8" fontSize={12} tickFormatter={(v) => v.slice(5)} />
+                        <YAxis stroke="#94a3b8" fontSize={12} tickFormatter={(v) => `${v}%`} />
+                        <Tooltip
+                          contentStyle={{ backgroundColor: '#1e293b', border: '1px solid #475569' }}
+                          labelStyle={{ color: '#fff' }}
+                          formatter={(value: number, name: string) => [
+                            name === 'stickiness' ? `${value}%` : formatNumber(value),
+                            name === 'stickiness' ? 'Stickiness' : name === 'dau' ? 'DAU' : name === 'wau' ? 'WAU' : 'MAU'
+                          ]}
+                        />
+                        <Legend formatter={(value) => value === 'stickiness' ? 'Stickiness (%)' : value.toUpperCase()} />
+                        <Line type="monotone" dataKey="stickiness" stroke="#f59e0b" strokeWidth={2} dot={{ r: 2 }} />
+                        <Line type="monotone" dataKey="dau" stroke="#10b981" strokeWidth={1} dot={false} />
+                      </LineChart>
+                    </ResponsiveContainer>
+                  </div>
+                ) : (
+                  <div className="h-64 flex items-center justify-center text-slate-500">
+                    데이터가 없습니다
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+              <Card className="bg-slate-800 border-slate-700" data-testid="card-creator-pie">
+                <CardHeader>
+                  <CardTitle className="text-white text-lg flex items-center gap-2">
+                    <Sparkles className="w-5 h-5 text-blue-400" />
+                    Creator 전환율
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {growthStats ? (
+                    <div className="h-64">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <PieChart>
+                          <Pie
+                            data={prepareCreatorPieData()}
+                            dataKey="value"
+                            nameKey="name"
+                            cx="50%"
+                            cy="50%"
+                            outerRadius={80}
+                            label={({ name, percent }) => `${name} (${(percent * 100).toFixed(1)}%)`}
+                          >
+                            {prepareCreatorPieData().map((entry, index) => (
+                              <Cell key={`cell-${index}`} fill={entry.fill} />
+                            ))}
+                          </Pie>
+                          <Tooltip
+                            contentStyle={{ backgroundColor: '#1e293b', border: '1px solid #475569' }}
+                            formatter={(value: number) => [`${formatNumber(value)}명`, '']}
+                          />
+                        </PieChart>
+                      </ResponsiveContainer>
+                      <div className="text-center mt-2">
+                        <span className="text-slate-400 text-sm">전환율: </span>
+                        <span className="text-blue-400 font-bold">{growthStats.creatorMetrics.conversionRatePercent}</span>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="h-64 flex items-center justify-center text-slate-500">
+                      데이터가 없습니다
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+
+              <Card className="bg-slate-800 border-slate-700" data-testid="card-referrer-bar">
+                <CardHeader>
+                  <CardTitle className="text-white text-lg flex items-center gap-2">
+                    <Share2 className="w-5 h-5 text-emerald-400" />
+                    유입 경로 분석
+                  </CardTitle>
+                </CardHeader>
+                <CardContent>
+                  {growthStats ? (
+                    <div className="h-64">
+                      <ResponsiveContainer width="100%" height="100%">
+                        <BarChart data={prepareReferrerChartData()} layout="vertical">
+                          <CartesianGrid strokeDasharray="3 3" stroke="#475569" />
+                          <XAxis type="number" stroke="#94a3b8" fontSize={12} />
+                          <YAxis dataKey="name" type="category" stroke="#94a3b8" fontSize={12} width={100} />
+                          <Tooltip
+                            contentStyle={{ backgroundColor: '#1e293b', border: '1px solid #475569' }}
+                            formatter={(value: number) => [`${formatNumber(value)}명`, '']}
+                          />
+                          <Bar dataKey="value" fill="#10b981" radius={[0, 4, 4, 0]}>
+                            {prepareReferrerChartData().map((entry, index) => (
+                              <Cell key={`cell-${index}`} fill={entry.fill} />
+                            ))}
+                          </Bar>
+                        </BarChart>
+                      </ResponsiveContainer>
+                      <div className="flex justify-between mt-2 text-sm">
+                        <span className="text-slate-400">공유링크 재방문율: <span className="text-emerald-400">{growthStats.referrerAnalysis.sharePageRetentionPercent}</span></span>
+                        <span className="text-slate-400">직접유입 재방문율: <span className="text-amber-400">{growthStats.referrerAnalysis.directRetentionPercent}</span></span>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="h-64 flex items-center justify-center text-slate-500">
+                      데이터가 없습니다
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </div>
+
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              <Card className="bg-slate-800 border-slate-700" data-testid="card-new-users">
+                <CardContent className="p-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-slate-400 text-xs">신규 방문자</p>
+                      <p className="text-2xl font-bold text-white">{formatNumber(growthStats?.userSegmentation.newUsers || 0)}</p>
+                      <p className="text-emerald-400 text-xs">{growthStats?.userSegmentation.newUserPercent || '0%'}</p>
+                    </div>
+                    <MousePointerClick className="w-8 h-8 text-emerald-400" />
+                  </div>
+                </CardContent>
+              </Card>
+              <Card className="bg-slate-800 border-slate-700" data-testid="card-returning-users">
+                <CardContent className="p-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-slate-400 text-xs">재방문자</p>
+                      <p className="text-2xl font-bold text-white">{formatNumber(growthStats?.userSegmentation.returningUsers || 0)}</p>
+                      <p className="text-blue-400 text-xs">{growthStats?.userSegmentation.returningUserPercent || '0%'}</p>
+                    </div>
+                    <Users className="w-8 h-8 text-blue-400" />
+                  </div>
+                </CardContent>
+              </Card>
+              <Card className="bg-slate-800 border-slate-700" data-testid="card-avg-content-per-user">
+                <CardContent className="p-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-slate-400 text-xs">인당 평균 콘텐츠</p>
+                      <p className="text-2xl font-bold text-white">{growthStats?.creatorMetrics.avgContentPerUser?.toFixed(2) || '0'}</p>
+                    </div>
+                    <Sparkles className="w-8 h-8 text-purple-400" />
+                  </div>
+                </CardContent>
+              </Card>
+              <Card className="bg-slate-800 border-slate-700" data-testid="card-avg-content-per-creator">
+                <CardContent className="p-4">
+                  <div className="flex items-center justify-between">
+                    <div>
+                      <p className="text-slate-400 text-xs">Creator당 평균 콘텐츠</p>
+                      <p className="text-2xl font-bold text-white">{growthStats?.creatorMetrics.avgContentPerCreator?.toFixed(2) || '0'}</p>
+                    </div>
+                    <TrendingUp className="w-8 h-8 text-cyan-400" />
+                  </div>
+                </CardContent>
+              </Card>
+            </div>
+
+            <Card className="bg-slate-800 border-slate-700" data-testid="card-daily-production">
+              <CardHeader>
+                <CardTitle className="text-white text-lg flex items-center gap-2">
+                  <TrendingUp className="w-5 h-5 text-cyan-400" />
+                  일별 콘텐츠 생산량
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                {growthStats?.creatorMetrics.dailyCreatorStats.length ? (
+                  <div className="h-64">
+                    <ResponsiveContainer width="100%" height="100%">
+                      <LineChart data={growthStats.creatorMetrics.dailyCreatorStats}>
+                        <CartesianGrid strokeDasharray="3 3" stroke="#475569" />
+                        <XAxis dataKey="date" stroke="#94a3b8" fontSize={12} tickFormatter={(v) => v.slice(5)} />
+                        <YAxis stroke="#94a3b8" fontSize={12} />
+                        <Tooltip
+                          contentStyle={{ backgroundColor: '#1e293b', border: '1px solid #475569' }}
+                          labelStyle={{ color: '#fff' }}
+                          formatter={(value: number, name: string) => [
+                            formatNumber(value),
+                            name === 'contentCount' ? '콘텐츠 수' : name === 'creators' ? 'Creator 수' : '평균'
+                          ]}
+                        />
+                        <Legend formatter={(value) => value === 'contentCount' ? '콘텐츠 수' : value === 'creators' ? 'Creator 수' : value} />
+                        <Line type="monotone" dataKey="contentCount" stroke="#10b981" strokeWidth={2} name="contentCount" />
+                        <Line type="monotone" dataKey="creators" stroke="#3b82f6" strokeWidth={2} name="creators" />
+                      </LineChart>
+                    </ResponsiveContainer>
+                  </div>
+                ) : (
+                  <div className="h-64 flex items-center justify-center text-slate-500">
+                    데이터가 없습니다
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
       </div>
     </div>
   );
