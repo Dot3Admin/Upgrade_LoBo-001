@@ -290,6 +290,9 @@ async function updateSessionOnEvent(
   
   const lastSession = recentSessions[0];
   
+  // 🎯 V410: 신규 사용자 판별 (이전에 세션이 전혀 없었던 경우)
+  const isNewUser = !lastSession;
+  
   // 2. 30분 inactivity 체크
   const shouldCreateNewSession = !lastSession || 
     (eventTs.getTime() - new Date(lastSession.lastSeenAt).getTime()) > SESSION_TIMEOUT_MS;
@@ -344,6 +347,8 @@ async function updateSessionOnEvent(
       suggestedSubmit: event.eventName === "suggested_question_submit" ? 1 : 0,
       primaryTab: (event.properties as any)?.tab || null,
       riskFlags,
+      isNewUser, // 🎯 V410: 신규 사용자 여부
+      isCreator: false, // 🎯 V410: 콘텐츠 제작자 여부 (토큰 사용 시 업데이트)
     };
     
     await db.insert(analyticsSessions).values(newSession);
@@ -429,6 +434,53 @@ function isInteractionEvent(eventName: string): boolean {
     "bet_click", "persona_switch", "scroll"
   ];
   return interactionEvents.includes(eventName);
+}
+
+// ============================================================
+// 🎯 V410: Content Creator Tracking
+// ============================================================
+
+/**
+ * 토큰 사용 발생 시 해당 세션을 Creator로 마킹
+ * visitorId 또는 sessionId를 기준으로 현재 세션 찾아서 isCreator = true로 업데이트
+ */
+export async function markSessionAsCreator(visitorId: string | null, sessionId?: string | null): Promise<void> {
+  // visitorId나 sessionId 둘 중 하나는 있어야 함
+  if (!visitorId && !sessionId) return;
+  
+  try {
+    let recentSession: { id: string; isCreator: boolean }[] = [];
+    
+    // 1. visitorId로 먼저 시도
+    if (visitorId) {
+      recentSession = await db
+        .select({ id: analyticsSessions.id, isCreator: analyticsSessions.isCreator })
+        .from(analyticsSessions)
+        .where(eq(analyticsSessions.visitorId, visitorId))
+        .orderBy(desc(analyticsSessions.lastSeenAt))
+        .limit(1);
+    }
+    
+    // 2. visitorId로 찾지 못했고 sessionId가 있으면 sessionId로 폴백
+    if (!recentSession[0] && sessionId) {
+      recentSession = await db
+        .select({ id: analyticsSessions.id, isCreator: analyticsSessions.isCreator })
+        .from(analyticsSessions)
+        .where(eq(analyticsSessions.id, sessionId))
+        .limit(1);
+    }
+    
+    if (recentSession[0] && !recentSession[0].isCreator) {
+      await db
+        .update(analyticsSessions)
+        .set({ isCreator: true, updatedAt: new Date() })
+        .where(eq(analyticsSessions.id, recentSession[0].id));
+      
+      console.log(`[Analytics V410] Session ${recentSession[0].id} marked as Creator (visitor: ${visitorId || 'n/a'}, session: ${sessionId || 'n/a'})`);
+    }
+  } catch (error) {
+    console.error("[Analytics V410] Failed to mark session as creator:", error);
+  }
 }
 
 // ============================================================

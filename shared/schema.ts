@@ -3265,6 +3265,10 @@ export const analyticsSessions = pgTable("analytics_sessions", {
   // 봇 증거
   riskFlags: jsonb("risk_flags").default(sql`'[]'::jsonb`).notNull(),
   
+  // 🎯 V410 Phase 4: 비즈니스 분석 필드
+  isNewUser: boolean("is_new_user").default(false).notNull(), // 신규 방문자 여부
+  isCreator: boolean("is_creator").default(false).notNull(), // 콘텐츠 제작자 (토큰 사용 발생)
+  
   createdAt: timestamp("created_at").defaultNow().notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 }, (table) => ({

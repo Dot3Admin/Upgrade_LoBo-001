@@ -1,5 +1,6 @@
 import { storage } from '../storage';
 import type { InsertTokenUsage } from '@shared/schema';
+import { markSessionAsCreator } from '../analyticsV2Service';
 
 // GPT 모델별 비용 (USD per 1K tokens)
 const MODEL_COSTS: Record<string, { prompt: number; completion: number }> = {
@@ -116,6 +117,14 @@ export async function logTokenUsage(params: {
     };
 
     await storage.logTokenUsage(tokenUsageData);
+    
+    // 🎯 V410: 토큰 사용 발생 시 세션을 Creator로 마킹
+    // visitorId 또는 sessionId 중 하나만 있어도 작동
+    if (analytics.visitorId || analytics.sessionId) {
+      markSessionAsCreator(analytics.visitorId || null, analytics.sessionId).catch(err => {
+        console.error('[V410] Failed to mark creator:', err);
+      });
+    }
   } catch (error) {
     console.error('[🔥 토큰 로깅 실패]:', error);
   }
