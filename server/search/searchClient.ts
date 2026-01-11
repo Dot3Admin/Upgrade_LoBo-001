@@ -5,7 +5,7 @@ import { db } from '../db';
 import { searchCache as searchCacheTable, entityProfiles } from '@shared/schema';
 import { isInvalidPersonaName } from '@shared/constants';
 import { eq, and, gt } from 'drizzle-orm';
-import { logSearchUsage } from '../utils/tokenLogger';
+import { logSearchUsage, logGeminiUsage } from '../utils/tokenLogger';
 import { 
   classifyAndAnswer, 
   hasTimeKeywords, 
@@ -1818,6 +1818,17 @@ Only include persons with identifiable roles/titles. Skip generic mentions witho
     
     const responseText = result.response.text();
     
+    // V402: Gemini 사용량 로깅
+    const usageMetadata1 = (result.response as any).usageMetadata;
+    if (usageMetadata1) {
+      logGeminiUsage({
+        model: 'gemini-2.0-flash-lite',
+        promptTokens: usageMetadata1.promptTokenCount || 0,
+        completionTokens: usageMetadata1.candidatesTokenCount || 0,
+        feature: 'search-metadata',
+      }).catch(err => console.error('[V402] Person info logging failed:', err));
+    }
+    
     const jsonMatch = responseText.match(/\{[\s\S]*\}/);
     if (!jsonMatch) {
       console.log('[⚠️ Step 109] JSON 파싱 실패 - 빈 배열 반환');
@@ -3230,6 +3241,17 @@ NOW GENERATE THE JSON:`;
     const result = await model.generateContent(prompt);
     const response = result.response;
     
+    // V402: Gemini 사용량 로깅
+    const usageMetadata2 = (response as any).usageMetadata;
+    if (usageMetadata2) {
+      logGeminiUsage({
+        model: 'gemini-2.0-flash',
+        promptTokens: usageMetadata2.promptTokenCount || 0,
+        completionTokens: usageMetadata2.candidatesTokenCount || 0,
+        feature: 'search-metadata',
+      }).catch(err => console.error('[V402] Composite query logging failed:', err));
+    }
+    
     // 🔍 Safety Filter 디버깅
     console.log('[🔍 Gemini Finish Reason]:', response.candidates?.[0]?.finishReason);
     console.log('[🔍 Gemini Safety Ratings]:', JSON.stringify(response.promptFeedback?.safetyRatings));
@@ -3747,6 +3769,17 @@ JSON 응답:`;
     const response = result.response;
     let text = response.text().trim();
     
+    // V402: Gemini 사용량 로깅
+    const usageMetadata3 = (response as any).usageMetadata;
+    if (usageMetadata3) {
+      logGeminiUsage({
+        model: 'gemini-2.0-flash',
+        promptTokens: usageMetadata3.promptTokenCount || 0,
+        completionTokens: usageMetadata3.candidatesTokenCount || 0,
+        feature: 'search-metadata',
+      }).catch(err => console.error('[V402] Perspective logging failed:', err));
+    }
+    
     // ✅ 방어: Markdown 코드 블록 제거 (```json ... ```)
     if (text.startsWith('```')) {
       text = text.replace(/^```(?:json)?\s*\n/, '').replace(/\n```\s*$/, '');
@@ -4260,6 +4293,17 @@ Year:`;
           
           const result = await model.generateContent(yearPrompt);
           extractedYear = result.response.text().trim().match(/\b(19|20)\d{2}\b/)?.[0];
+          
+          // V402: Gemini 사용량 로깅
+          const usageMetadata4 = (result.response as any).usageMetadata;
+          if (usageMetadata4) {
+            logGeminiUsage({
+              model: 'gemini-2.5-flash',
+              promptTokens: usageMetadata4.promptTokenCount || 0,
+              completionTokens: usageMetadata4.candidatesTokenCount || 0,
+              feature: 'search-metadata',
+            }).catch(err => console.error('[V402] Year extraction logging failed:', err));
+          }
           
           if (extractedYear) {
             console.log(`[🤖 LLM Year Extraction] "${userQuestion}" → Year: ${extractedYear}`);
@@ -5787,6 +5831,17 @@ CRITICAL: Output ONLY the JSON object. No markdown, no extra text.`;
     
     const responseText = result.response.text().trim();
     
+    // V402: Gemini 사용량 로깅
+    const usageMetadata5 = (result.response as any).usageMetadata;
+    if (usageMetadata5) {
+      logGeminiUsage({
+        model: 'gemini-2.0-flash',
+        promptTokens: usageMetadata5.promptTokenCount || 0,
+        completionTokens: usageMetadata5.candidatesTokenCount || 0,
+        feature: 'debate',
+      }).catch(err => console.error('[V402] Anchor teaser logging failed:', err));
+    }
+    
     const elapsed = Date.now() - startTime;
     console.log(`[🎙️ Step 38] API 응답 완료 (${elapsed}ms)`);
     
@@ -6140,6 +6195,17 @@ JSON 형식으로만 응답:
     const result = await model.generateContent(prompt);
     const responseText = result.response.text().trim();
     
+    // V402: Gemini 사용량 로깅
+    const usageMetadata6 = (result.response as any).usageMetadata;
+    if (usageMetadata6) {
+      logGeminiUsage({
+        model: modelName,
+        promptTokens: usageMetadata6.promptTokenCount || 0,
+        completionTokens: usageMetadata6.candidatesTokenCount || 0,
+        feature: 'debate',
+      }).catch(err => console.error('[V402] First debate turn logging failed:', err));
+    }
+    
     // JSON 파싱
     let jsonStr = responseText;
     const jsonMatch = responseText.match(/```json\s*([\s\S]*?)\s*```/) || 
@@ -6291,6 +6357,17 @@ JSON 형식으로만 응답:
   try {
     const result = await model.generateContent(prompt);
     const responseText = result.response.text().trim();
+    
+    // V402: Gemini 사용량 로깅
+    const usageMetadata7 = (result.response as any).usageMetadata;
+    if (usageMetadata7) {
+      logGeminiUsage({
+        model: modelName,
+        promptTokens: usageMetadata7.promptTokenCount || 0,
+        completionTokens: usageMetadata7.candidatesTokenCount || 0,
+        feature: 'debate',
+      }).catch(err => console.error('[V402] Remaining debate turns logging failed:', err));
+    }
     
     let jsonStr = responseText;
     const jsonMatch = responseText.match(/```json\s*([\s\S]*?)\s*```/) || 
@@ -10293,6 +10370,17 @@ Previous response FAILED turn count validation!
         try {
           console.log(`[🔄 v4.0] API 호출 시도 ${attempt}/${apiMaxRetries}...`);
           result = await model.generateContent(actualPrompt);
+          
+          // V402: Gemini 사용량 로깅
+          const usageMetadata8 = (result.response as any).usageMetadata;
+          if (usageMetadata8) {
+            logGeminiUsage({
+              model: 'gemini-2.0-flash',
+              promptTokens: usageMetadata8.promptTokenCount || 0,
+              completionTokens: usageMetadata8.candidatesTokenCount || 0,
+              feature: 'debate',
+            }).catch(err => console.error('[V402] Debate main logging failed:', err));
+          }
           break;
         } catch (apiError: any) {
           lastError = apiError;
@@ -11148,6 +11236,17 @@ Previous response FAILED turn count validation!
       const anchorResult = await anchorModel.generateContent(anchorPrompt);
       const anchorResponse = anchorResult.response.text().trim();
       
+      // V402: Gemini 사용량 로깅
+      const usageMetadata9 = (anchorResult.response as any).usageMetadata;
+      if (usageMetadata9) {
+        logGeminiUsage({
+          model: 'gemini-2.0-flash',
+          promptTokens: usageMetadata9.promptTokenCount || 0,
+          completionTokens: usageMetadata9.candidatesTokenCount || 0,
+          feature: 'debate',
+        }).catch(err => console.error('[V402] Anchor LLM logging failed:', err));
+      }
+      
       // 생성된 텍스트가 3문장 이상인지 검증
       const sentenceCount = (anchorResponse.match(/[.!?。！？]/g) || []).length;
       if (sentenceCount >= 2 && anchorResponse.length > 50) {
@@ -11836,6 +11935,17 @@ ${useInferenceMode ? `- INFERENCE MODE: Use subjunctive/hypothetical language ("
     const response = result.response;
     let text = response.text().trim();
     
+    // V402: Gemini 사용량 로깅
+    const usageMetadata10 = (response as any).usageMetadata;
+    if (usageMetadata10) {
+      logGeminiUsage({
+        model: modelName,
+        promptTokens: usageMetadata10.promptTokenCount || 0,
+        completionTokens: usageMetadata10.candidatesTokenCount || 0,
+        feature: 'debate',
+      }).catch(err => console.error('[V402] Speaker expansion logging failed:', err));
+    }
+    
     // Markdown 코드 블록 제거
     if (text.startsWith('```')) {
       text = text.replace(/^```(?:json)?\s*\n/, '').replace(/\n```\s*$/, '');
@@ -12134,6 +12244,17 @@ Icons: ⚖️ (authority/법조), 📊 (analyst), 🎤 (spokesperson), 👔 (exe
     const result = await model.generateContent(systemPrompt);
     const response = result.response;
     let text = response.text().trim();
+    
+    // V402: Gemini 사용량 로깅
+    const usageMetadata11 = (response as any).usageMetadata;
+    if (usageMetadata11) {
+      logGeminiUsage({
+        model: modelName,
+        promptTokens: usageMetadata11.promptTokenCount || 0,
+        completionTokens: usageMetadata11.candidatesTokenCount || 0,
+        feature: 'debate',
+      }).catch(err => console.error('[V402] Speaker suggestion logging failed:', err));
+    }
     
     // Markdown 코드 블록 제거
     if (text.startsWith('```')) {

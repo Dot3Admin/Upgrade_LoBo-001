@@ -19,6 +19,7 @@ import { GoogleGenerativeAI, HarmCategory, HarmBlockThreshold } from '@google/ge
 import crypto from 'crypto';
 import { suggestFamousExperts, EnrichedPerson } from './entityHarvest';
 import { checkWatchCancellation, WatchCancellationError } from '../watchCancellation';
+import { logGeminiUsage } from '../utils/tokenLogger';
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
 
@@ -1808,6 +1809,17 @@ RULES:
     const responseText = result.response.text();
     console.log(`[STANCE] TRACE=${traceId} response_length=${responseText.length}`);
     
+    // V402: Gemini 사용량 로깅
+    const usageMetadata = (result.response as any).usageMetadata;
+    if (usageMetadata) {
+      logGeminiUsage({
+        model: 'gemini-2.0-flash',
+        promptTokens: usageMetadata.promptTokenCount || 0,
+        completionTokens: usageMetadata.candidatesTokenCount || 0,
+        feature: 'scenario-generation',
+      }).catch(err => console.error('[V402] Watch stance logging failed:', err));
+    }
+    
     // Parse JSON from response
     const jsonMatch = responseText.match(/\{[\s\S]*\}/);
     if (!jsonMatch) {
@@ -2000,6 +2012,17 @@ JSON only. No markdown. No explanations.`;
     
     const responseText = result.response.text();
     console.log(`[BLOCK3] TRACE=${traceId} response_length=${responseText.length}`);
+    
+    // V402: Gemini 사용량 로깅
+    const usageMetadata = (result.response as any).usageMetadata;
+    if (usageMetadata) {
+      logGeminiUsage({
+        model: 'gemini-2.0-flash',
+        promptTokens: usageMetadata.promptTokenCount || 0,
+        completionTokens: usageMetadata.candidatesTokenCount || 0,
+        feature: 'scenario-generation',
+      }).catch(err => console.error('[V402] Watch block3 logging failed:', err));
+    }
     
     // Parse JSON from response
     const jsonMatch = responseText.match(/\{[\s\S]*\}/);
@@ -3374,6 +3397,17 @@ JSON 오브젝트만 출력 (배열 아님!):`;
     
     const responseText = result.response.text();
     
+    // V402: Gemini 사용량 로깅
+    const mainUsageMetadata = (result.response as any).usageMetadata;
+    if (mainUsageMetadata) {
+      logGeminiUsage({
+        model: 'gemini-2.0-flash',
+        promptTokens: mainUsageMetadata.promptTokenCount || 0,
+        completionTokens: mainUsageMetadata.candidatesTokenCount || 0,
+        feature: 'scenario-generation',
+      }).catch(err => console.error('[V402] Watch main logging failed:', err));
+    }
+    
     // 🎯 CP1: LLM raw 로깅 (첫 200자 + 마지막 200자)
     const rawFirst200 = responseText.slice(0, 200).replace(/\n/g, '\\n');
     const rawLast200 = responseText.slice(-200).replace(/\n/g, '\\n');
@@ -4141,6 +4175,17 @@ JSON 오브젝트 출력:
         
         const retryText = retryResult.response.text();
         console.log(`[WATCH_JSON_RETRY] TRACE=${traceId} retry_response_length=${retryText.length}`);
+        
+        // V402: Gemini 사용량 로깅 (재시도)
+        const retryUsageMetadata = (retryResult.response as any).usageMetadata;
+        if (retryUsageMetadata) {
+          logGeminiUsage({
+            model: 'gemini-2.0-flash',
+            promptTokens: retryUsageMetadata.promptTokenCount || 0,
+            completionTokens: retryUsageMetadata.candidatesTokenCount || 0,
+            feature: 'scenario-generation',
+          }).catch(err => console.error('[V402] Watch retry logging failed:', err));
+        }
         
         // 재시도 파싱
         const retryJsonMatch = retryText.match(/\{[\s\S]*\}/);
@@ -5375,6 +5420,17 @@ JSON 배열로 출력:
     const result = await model.generateContent(prompt);
     const responseText = result.response.text();
     
+    // V402: Gemini 사용량 로깅 (백필)
+    const backfillUsageMetadata = (result.response as any).usageMetadata;
+    if (backfillUsageMetadata) {
+      logGeminiUsage({
+        model: 'gemini-2.0-flash',
+        promptTokens: backfillUsageMetadata.promptTokenCount || 0,
+        completionTokens: backfillUsageMetadata.candidatesTokenCount || 0,
+        feature: 'scenario-generation',
+      }).catch(err => console.error('[V402] Watch backfill logging failed:', err));
+    }
+    
     const jsonMatch = responseText.match(/\[[\s\S]*\]/);
     if (!jsonMatch) {
       throw new Error('No JSON in backfill response');
@@ -5564,6 +5620,17 @@ async function enhanceSingleDramaTurn(
     const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash' });
     const result = await model.generateContent(prompt);
     const enhancedText = result.response.text().trim();
+    
+    // V402: Gemini 사용량 로깅 (향상)
+    const enhanceUsageMetadata = (result.response as any).usageMetadata;
+    if (enhanceUsageMetadata) {
+      logGeminiUsage({
+        model: 'gemini-2.0-flash',
+        promptTokens: enhanceUsageMetadata.promptTokenCount || 0,
+        completionTokens: enhanceUsageMetadata.candidatesTokenCount || 0,
+        feature: 'scenario-generation',
+      }).catch(err => console.error('[V402] Watch enhance logging failed:', err));
+    }
     
     // 기본 검증
     if (enhancedText.length > 10 && enhancedText.length < 400) {
