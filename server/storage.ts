@@ -5033,17 +5033,27 @@ export class DatabaseStorage implements IStorage {
       const periodCost = dailyBreakdown.reduce((sum, d) => sum + d.totalCost, 0);
 
       // 🎯 V401-E: 국가별 데이터 (analyticsSessions 기반) - 정규화된 날짜 사용
+      // 🎯 V402-FIX: Unknown 필터 시 NULL 값도 매칭되도록 COALESCE 사용
       let sessionWhereClause = sql`${analyticsSessions.sessionStartAt} >= ${normalizedStartDate} AND ${analyticsSessions.sessionStartAt} <= ${normalizedEndDate}`;
       if (countryFilter && countryFilter !== 'all') {
-        sessionWhereClause = sql`${sessionWhereClause} AND ${analyticsSessions.ipCountry} = ${countryFilter}`;
+        if (countryFilter === 'Unknown') {
+          sessionWhereClause = sql`${sessionWhereClause} AND (${analyticsSessions.ipCountry} IS NULL OR NULLIF(TRIM(${analyticsSessions.ipCountry}), '') IS NULL OR ${analyticsSessions.ipCountry} = 'Unknown')`;
+        } else {
+          sessionWhereClause = sql`${sessionWhereClause} AND ${analyticsSessions.ipCountry} = ${countryFilter}`;
+        }
       }
 
       // 비용 조건 (tokenUsage) - excludeLegacy 반영, 정규화된 날짜 사용
+      // 🎯 V402-FIX: Unknown 필터 시 NULL, 빈 문자열, 'Unknown' 문자열 모두 매칭
       let costWhereClause = excludeLegacy
         ? sql`${tokenUsage.timestamp} >= ${normalizedStartDate} AND ${tokenUsage.timestamp} <= ${normalizedEndDate} AND ${tokenUsage.deviceType} IS NOT NULL`
         : sql`${tokenUsage.timestamp} >= ${normalizedStartDate} AND ${tokenUsage.timestamp} <= ${normalizedEndDate}`;
       if (countryFilter && countryFilter !== 'all') {
-        costWhereClause = sql`${costWhereClause} AND ${tokenUsage.ipCountry} = ${countryFilter}`;
+        if (countryFilter === 'Unknown') {
+          costWhereClause = sql`${costWhereClause} AND (${tokenUsage.ipCountry} IS NULL OR NULLIF(TRIM(${tokenUsage.ipCountry}), '') IS NULL OR ${tokenUsage.ipCountry} = 'Unknown')`;
+        } else {
+          costWhereClause = sql`${costWhereClause} AND ${tokenUsage.ipCountry} = ${countryFilter}`;
+        }
       }
 
       // 🎯 V402: 국가별 방문자 데이터 - ip_hash 기준으로 카운트 (봇 제외)
@@ -5086,9 +5096,14 @@ export class DatabaseStorage implements IStorage {
 
       // 🎯 V401-F: 모델별 비용 데이터 - deviceType 필터 없이 모든 모델 포함 (LLM 포함)
       // excludeLegacy가 true여도 모델 통계에는 deviceType 필터 적용하지 않음
+      // 🎯 V402-FIX: Unknown 필터 시 NULL 값도 매칭되도록 COALESCE 사용
       let modelWhereClause = sql`${tokenUsage.timestamp} >= ${normalizedStartDate} AND ${tokenUsage.timestamp} <= ${normalizedEndDate}`;
       if (countryFilter && countryFilter !== 'all') {
-        modelWhereClause = sql`${modelWhereClause} AND ${tokenUsage.ipCountry} = ${countryFilter}`;
+        if (countryFilter === 'Unknown') {
+          modelWhereClause = sql`${modelWhereClause} AND (${tokenUsage.ipCountry} IS NULL OR NULLIF(TRIM(${tokenUsage.ipCountry}), '') IS NULL OR ${tokenUsage.ipCountry} = 'Unknown')`;
+        } else {
+          modelWhereClause = sql`${modelWhereClause} AND ${tokenUsage.ipCountry} = ${countryFilter}`;
+        }
       }
       
       const modelData = await db
@@ -5230,12 +5245,17 @@ export class DatabaseStorage implements IStorage {
       normalizedEndDate.setUTCHours(23, 59, 59, 999);
 
       // 🎯 V401-D: excludeLegacy 반영 (UTC 정규화 적용)
+      // 🎯 V402-FIX: Unknown 필터 시 NULL, 빈 문자열, 'Unknown' 문자열 모두 매칭
       let whereConditions = excludeLegacy
         ? sql`${tokenUsage.timestamp} >= ${normalizedStartDate} AND ${tokenUsage.timestamp} <= ${normalizedEndDate} AND ${tokenUsage.deviceType} IS NOT NULL`
         : sql`${tokenUsage.timestamp} >= ${normalizedStartDate} AND ${tokenUsage.timestamp} <= ${normalizedEndDate}`;
       
       if (countryFilter && countryFilter !== 'all') {
-        whereConditions = sql`${whereConditions} AND ${tokenUsage.ipCountry} = ${countryFilter}`;
+        if (countryFilter === 'Unknown') {
+          whereConditions = sql`${whereConditions} AND (${tokenUsage.ipCountry} IS NULL OR NULLIF(TRIM(${tokenUsage.ipCountry}), '') IS NULL OR ${tokenUsage.ipCountry} = 'Unknown')`;
+        } else {
+          whereConditions = sql`${whereConditions} AND ${tokenUsage.ipCountry} = ${countryFilter}`;
+        }
       }
 
       // 🎯 V401-E: UTC 시간대 명시하여 쿼리
@@ -5495,10 +5515,15 @@ export class DatabaseStorage implements IStorage {
       }
 
       // 🎯 V401-B: 방문자 수는 analyticsSessions에서 계산 (UTC 정규화 적용)
+      // 🎯 V402-FIX: Unknown 필터 시 NULL, 빈 문자열, 'Unknown' 문자열 모두 매칭
       let sessionWhereClause = sql`${analyticsSessions.sessionStartAt} >= ${normalizedStartDate} AND ${analyticsSessions.sessionStartAt} <= ${normalizedEndDate}`;
       
       if (countryFilter && countryFilter !== 'all') {
-        sessionWhereClause = sql`${sessionWhereClause} AND ${analyticsSessions.ipCountry} = ${countryFilter}`;
+        if (countryFilter === 'Unknown') {
+          sessionWhereClause = sql`${sessionWhereClause} AND (${analyticsSessions.ipCountry} IS NULL OR NULLIF(TRIM(${analyticsSessions.ipCountry}), '') IS NULL OR ${analyticsSessions.ipCountry} = 'Unknown')`;
+        } else {
+          sessionWhereClause = sql`${sessionWhereClause} AND ${analyticsSessions.ipCountry} = ${countryFilter}`;
+        }
       }
       
       // 🎯 V402: 관리자 visitorId 제외
@@ -5508,12 +5533,17 @@ export class DatabaseStorage implements IStorage {
 
       // 🎯 V401-B: 비용은 tokenUsage에서 계산 (UTC 정규화 적용)
       // excludeLegacy가 true이면 V401 데이터만 (deviceType IS NOT NULL)
+      // 🎯 V402-FIX: Unknown 필터 시 NULL, 빈 문자열, 'Unknown' 문자열 모두 매칭
       let costWhereClause = excludeLegacy
         ? sql`${tokenUsage.timestamp} >= ${normalizedStartDate} AND ${tokenUsage.timestamp} <= ${normalizedEndDate} AND ${tokenUsage.deviceType} IS NOT NULL`
         : sql`${tokenUsage.timestamp} >= ${normalizedStartDate} AND ${tokenUsage.timestamp} <= ${normalizedEndDate}`;
       
       if (countryFilter && countryFilter !== 'all') {
-        costWhereClause = sql`${costWhereClause} AND ${tokenUsage.ipCountry} = ${countryFilter}`;
+        if (countryFilter === 'Unknown') {
+          costWhereClause = sql`${costWhereClause} AND (${tokenUsage.ipCountry} IS NULL OR NULLIF(TRIM(${tokenUsage.ipCountry}), '') IS NULL OR ${tokenUsage.ipCountry} = 'Unknown')`;
+        } else {
+          costWhereClause = sql`${costWhereClause} AND ${tokenUsage.ipCountry} = ${countryFilter}`;
+        }
       }
       
       // 🎯 V402: 관리자 visitorId 비용 데이터에서도 제외
@@ -5584,10 +5614,15 @@ export class DatabaseStorage implements IStorage {
       const { startDate = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000), endDate = new Date(), countryFilter, excludeLegacy = false } = params;
 
       // 🎯 V401-B: analyticsSessions에서 디바이스 통계 가져오기
+      // 🎯 V402-FIX: Unknown 필터 시 NULL, 빈 문자열, 'Unknown' 문자열 모두 매칭
       let sessionWhere = sql`${analyticsSessions.sessionStartAt} >= ${startDate} AND ${analyticsSessions.sessionStartAt} <= ${endDate}`;
       
       if (countryFilter && countryFilter !== 'all') {
-        sessionWhere = sql`${sessionWhere} AND ${analyticsSessions.ipCountry} = ${countryFilter}`;
+        if (countryFilter === 'Unknown') {
+          sessionWhere = sql`${sessionWhere} AND (${analyticsSessions.ipCountry} IS NULL OR NULLIF(TRIM(${analyticsSessions.ipCountry}), '') IS NULL OR ${analyticsSessions.ipCountry} = 'Unknown')`;
+        } else {
+          sessionWhere = sql`${sessionWhere} AND ${analyticsSessions.ipCountry} = ${countryFilter}`;
+        }
       }
 
       // Legacy (tokenUsage에서 deviceType이 NULL인 것만) vs V401 (analyticsSessions) 카운트

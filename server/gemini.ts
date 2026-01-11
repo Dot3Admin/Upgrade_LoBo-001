@@ -729,7 +729,16 @@ export async function generateNaturalRefusal(
 거절 메시지만 출력하세요 (다른 설명 없이):`;
 
   try {
-    const result = await model.generateContent(systemPrompt);
+    const geminiModel = genAI.getGenerativeModel({
+      model: "gemini-2.0-flash-lite",
+      generationConfig: {
+        temperature: 0.7,
+        maxOutputTokens: 256,
+      },
+      safetySettings,
+    });
+    
+    const result = await geminiModel.generateContent(systemPrompt);
     const refusalMessage = result.response?.text()?.trim() || '';
     
     console.log(`[🚫 자연스러운 거절] ${agentName}: "${refusalMessage}"`);
@@ -1016,7 +1025,7 @@ ${briefingNote}
     // Safety enforcement: unverified sources MUST have Reporter or Bystander
     // Insert at front to survive slicing when galleryCount is low
     if (sourceTier === "unverified_buzz") {
-      const hasFactChecker = galleryResult.some(r => r.role === "Reporter" || r.role === "Bystander");
+      const hasFactChecker = galleryResult.some((r: { role: string; text: string; intensity: number }) => r.role === "Reporter" || r.role === "Bystander");
       if (!hasFactChecker) {
         console.log(`[🔥 Chaos Safety] Injecting fact-checker at front for unverified source`);
         galleryResult.unshift({
@@ -1043,7 +1052,7 @@ ${briefingNote}
       let rawSummary = (ob.summary || "").slice(0, 300);
       
       // [Master Patch] Validate 2 Golden Rules
-      const sentences = rawSummary.split(/[.。!?]+/).filter(s => s.trim().length > 0);
+      const sentences = rawSummary.split(/[.。!?]+/).filter((s: string) => s.trim().length > 0);
       const triggerTokens = ['발언', '발표', '공지', '보고서', '캡처', '영상', '후기', '기사', '유출', '트윗', '커뮤니티 글', '헤드라인', 'SNS 반응', '인터뷰', '자료', '공유된 글', '댓글', '스크린샷'];
       const fearWords = ['IMF', '뱅크런', '폭망', '나락', '헬게이트', '위기', '붕괴', '파산', '폭락'];
       
