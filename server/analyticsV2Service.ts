@@ -783,6 +783,342 @@ export async function runDailyAggregation(targetDate?: Date): Promise<void> {
   console.log(`[Analytics v2] Daily aggregation complete for ${date.toISOString().split('T')[0]}`);
 }
 
+// ============================================================
+// 🎯 V410 Phase 4-2: Growth Stats & Business Metrics
+// ============================================================
+
+export interface GrowthStatsResponse {
+  activeUsers: {
+    dau: number;
+    wau: number;
+    mau: number;
+    stickiness: number; // DAU/MAU
+    stickinessPercent: string;
+  };
+  userSegmentation: {
+    newUsers: number;
+    returningUsers: number;
+    newUserPercent: string;
+    returningUserPercent: string;
+    totalUniqueVisitors: number;
+  };
+  referrerAnalysis: {
+    sharePageUsers: number;
+    directUsers: number;
+    sharePageRetention: number;
+    directRetention: number;
+    sharePageRetentionPercent: string;
+    directRetentionPercent: string;
+  };
+  creatorMetrics: {
+    totalVisitors: number;
+    totalCreators: number;
+    conversionRate: number;
+    conversionRatePercent: string;
+    avgContentPerUser: number;
+    avgContentPerCreator: number;
+    dailyCreatorStats: Array<{
+      date: string;
+      creators: number;
+      contentCount: number;
+      avgPerCreator: number;
+    }>;
+  };
+  period: {
+    from: string;
+    to: string;
+    days: number;
+  };
+}
+
+/**
+ * DAU/WAU/MAU 및 Stickiness 계산
+ * 🎯 V410-FIX: COALESCE(ip_hash, visitor_id)로 일관된 UV 계산
+ */
+async function calculateActiveUsers(referenceDate: Date = new Date()): Promise<GrowthStatsResponse['activeUsers']> {
+  const today = new Date(referenceDate);
+  today.setHours(0, 0, 0, 0);
+  
+  const dayStart = new Date(today);
+  const weekStart = new Date(today);
+  weekStart.setDate(today.getDate() - 7);
+  const monthStart = new Date(today);
+  monthStart.setDate(today.getDate() - 30);
+  
+  // 🎯 V410-FIX: COALESCE(ip_hash, visitor_id) 패턴으로 UV 계산 (프로젝트 표준)
+  const uvPattern = sql`COALESCE(${analyticsSessions.ipHash}, ${analyticsSessions.visitorId})`;
+  
+  // DAU: 오늘 고유 방문자
+  const dauResult = await db
+    .select({ count: sql<number>`COUNT(DISTINCT ${uvPattern})` })
+    .from(analyticsSessions)
+    .where(and(
+      gte(analyticsSessions.sessionStartAt, dayStart),
+      sql`${analyticsSessions.trafficQuality} != 'internal_dev'`
+    ));
+  
+  // WAU: 지난 7일 고유 방문자
+  const wauResult = await db
+    .select({ count: sql<number>`COUNT(DISTINCT ${uvPattern})` })
+    .from(analyticsSessions)
+    .where(and(
+      gte(analyticsSessions.sessionStartAt, weekStart),
+      sql`${analyticsSessions.trafficQuality} != 'internal_dev'`
+    ));
+  
+  // MAU: 지난 30일 고유 방문자
+  const mauResult = await db
+    .select({ count: sql<number>`COUNT(DISTINCT ${uvPattern})` })
+    .from(analyticsSessions)
+    .where(and(
+      gte(analyticsSessions.sessionStartAt, monthStart),
+      sql`${analyticsSessions.trafficQuality} != 'internal_dev'`
+    ));
+  
+  const dau = Number(dauResult[0]?.count) || 0;
+  const wau = Number(wauResult[0]?.count) || 0;
+  const mau = Number(mauResult[0]?.count) || 0;
+  
+  // Stickiness = DAU / MAU
+  const stickiness = mau > 0 ? dau / mau : 0;
+  
+  return {
+    dau,
+    wau,
+    mau,
+    stickiness: Math.round(stickiness * 10000) / 10000,
+    stickinessPercent: `${(stickiness * 100).toFixed(2)}%`,
+  };
+}
+
+/**
+ * 신규/재방문자 분리 계산
+ * 🎯 V410-FIX: 방문자별로 한 번만 분류 (중복 카운트 방지)
+ * 신규 = 해당 기간에 is_new_user=true 세션이 있는 방문자
+ * 재방문 = 해당 기간에 is_new_user=true 세션이 없는 방문자 (모든 세션이 returning)
+ */
+async function calculateUserSegmentation(from: Date, to: Date): Promise<GrowthStatsResponse['userSegmentation']> {
+  const uvPattern = sql`COALESCE(${analyticsSessions.ipHash}, ${analyticsSessions.visitorId})`;
+  
+  // 방문자별 집계: 각 방문자가 기간 내 신규인지 재방문인지 한 번만 판별
+  // 신규 = is_new_user=true 세션이 하나라도 있으면 신규
+  const visitorAggResult = await db
+    .select({
+      uvKey: uvPattern,
+      hasNewSession: sql<boolean>`BOOL_OR(${analyticsSessions.isNewUser})`,
+    })
+    .from(analyticsSessions)
+    .where(and(
+      gte(analyticsSessions.sessionStartAt, from),
+      lte(analyticsSessions.sessionStartAt, to),
+      sql`${analyticsSessions.trafficQuality} != 'internal_dev'`
+    ))
+    .groupBy(uvPattern);
+  
+  const newUsers = visitorAggResult.filter(v => v.hasNewSession === true).length;
+  const returningUsers = visitorAggResult.filter(v => v.hasNewSession === false).length;
+  const total = visitorAggResult.length;
+  
+  return {
+    newUsers,
+    returningUsers,
+    newUserPercent: total > 0 ? `${((newUsers / total) * 100).toFixed(2)}%` : '0%',
+    returningUserPercent: total > 0 ? `${((returningUsers / total) * 100).toFixed(2)}%` : '0%',
+    totalUniqueVisitors: total,
+  };
+}
+
+/**
+ * 유입 경로별 재방문율 분석
+ * 🎯 V410-FIX: COALESCE(ip_hash, visitor_id) 패턴 사용
+ */
+async function calculateReferrerAnalysis(from: Date, to: Date): Promise<GrowthStatsResponse['referrerAnalysis']> {
+  const uvPattern = sql`COALESCE(${analyticsSessions.ipHash}, ${analyticsSessions.visitorId})`;
+  
+  // 공유 페이지 유입: referrer에 '/share/' 포함
+  const sharePageResult = await db
+    .select({ 
+      uvKey: uvPattern,
+      sessionCount: sql<number>`COUNT(*)` 
+    })
+    .from(analyticsSessions)
+    .where(and(
+      gte(analyticsSessions.sessionStartAt, from),
+      lte(analyticsSessions.sessionStartAt, to),
+      sql`${analyticsSessions.referrer} LIKE '%/share/%' OR ${analyticsSessions.entryPath} LIKE '%/share/%'`,
+      sql`${analyticsSessions.trafficQuality} != 'internal_dev'`
+    ))
+    .groupBy(uvPattern);
+  
+  // 직접 유입: referrer가 없거나 비어있음
+  const directResult = await db
+    .select({ 
+      uvKey: uvPattern,
+      sessionCount: sql<number>`COUNT(*)` 
+    })
+    .from(analyticsSessions)
+    .where(and(
+      gte(analyticsSessions.sessionStartAt, from),
+      lte(analyticsSessions.sessionStartAt, to),
+      or(
+        isNull(analyticsSessions.referrer),
+        sql`TRIM(${analyticsSessions.referrer}) = ''`
+      ),
+      sql`${analyticsSessions.trafficQuality} != 'internal_dev'`
+    ))
+    .groupBy(uvPattern);
+  
+  const sharePageUsers = sharePageResult.length;
+  const directUsers = directResult.length;
+  
+  // 재방문율: 2회 이상 세션을 가진 유저 비율
+  const sharePageReturning = sharePageResult.filter(r => Number(r.sessionCount) >= 2).length;
+  const directReturning = directResult.filter(r => Number(r.sessionCount) >= 2).length;
+  
+  const sharePageRetention = sharePageUsers > 0 ? sharePageReturning / sharePageUsers : 0;
+  const directRetention = directUsers > 0 ? directReturning / directUsers : 0;
+  
+  return {
+    sharePageUsers,
+    directUsers,
+    sharePageRetention: Math.round(sharePageRetention * 10000) / 10000,
+    directRetention: Math.round(directRetention * 10000) / 10000,
+    sharePageRetentionPercent: `${(sharePageRetention * 100).toFixed(2)}%`,
+    directRetentionPercent: `${(directRetention * 100).toFixed(2)}%`,
+  };
+}
+
+/**
+ * Creator 전환율 및 콘텐츠 생산성 지표
+ * 🎯 V410-FIX: COALESCE 패턴 + internal_dev 제외
+ */
+async function calculateCreatorMetrics(from: Date, to: Date): Promise<GrowthStatsResponse['creatorMetrics']> {
+  const uvPattern = sql`COALESCE(${analyticsSessions.ipHash}, ${analyticsSessions.visitorId})`;
+  
+  // 전체 방문자 수 (COALESCE 패턴)
+  const totalVisitorsResult = await db
+    .select({ count: sql<number>`COUNT(DISTINCT ${uvPattern})` })
+    .from(analyticsSessions)
+    .where(and(
+      gte(analyticsSessions.sessionStartAt, from),
+      lte(analyticsSessions.sessionStartAt, to),
+      sql`${analyticsSessions.trafficQuality} != 'internal_dev'`
+    ));
+  
+  // Creator 수 (is_creator = true, COALESCE 패턴)
+  const creatorsResult = await db
+    .select({ count: sql<number>`COUNT(DISTINCT ${uvPattern})` })
+    .from(analyticsSessions)
+    .where(and(
+      gte(analyticsSessions.sessionStartAt, from),
+      lte(analyticsSessions.sessionStartAt, to),
+      sql`${analyticsSessions.isCreator} = true`,
+      sql`${analyticsSessions.trafficQuality} != 'internal_dev'`
+    ));
+  
+  const totalVisitors = Number(totalVisitorsResult[0]?.count) || 0;
+  const totalCreators = Number(creatorsResult[0]?.count) || 0;
+  const conversionRate = totalVisitors > 0 ? totalCreators / totalVisitors : 0;
+  
+  // 🎯 V410-FIX: token_usage에서 internal_dev 세션 제외
+  // analytics_sessions와 조인하여 internal_dev 트래픽 필터링
+  const { tokenUsage } = await import("@shared/schema");
+  
+  // 검증된 방문자 ID 목록 (internal_dev 제외)
+  const validVisitorIds = await db
+    .select({ visitorId: analyticsSessions.visitorId })
+    .from(analyticsSessions)
+    .where(and(
+      gte(analyticsSessions.sessionStartAt, from),
+      lte(analyticsSessions.sessionStartAt, to),
+      sql`${analyticsSessions.trafficQuality} != 'internal_dev'`,
+      sql`${analyticsSessions.visitorId} IS NOT NULL`
+    ));
+  
+  const validVisitorIdSet = new Set(validVisitorIds.map(v => v.visitorId));
+  
+  // 토큰 사용 조회 (전체)
+  const allTokenUsage = await db
+    .select({
+      visitorId: tokenUsage.visitorId,
+      timestamp: tokenUsage.timestamp,
+    })
+    .from(tokenUsage)
+    .where(and(
+      gte(tokenUsage.timestamp, from),
+      lte(tokenUsage.timestamp, to),
+      sql`${tokenUsage.visitorId} IS NOT NULL`
+    ));
+  
+  // 검증된 방문자의 토큰 사용만 필터
+  const filteredTokenUsage = allTokenUsage.filter(t => 
+    t.visitorId && validVisitorIdSet.has(t.visitorId)
+  );
+  
+  const totalContent = filteredTokenUsage.length;
+  const uniqueCreators = new Set(filteredTokenUsage.map(t => t.visitorId)).size;
+  
+  // 일별 통계 (필터링된 데이터로 계산)
+  const dailyMap = new Map<string, { creators: Set<string>; count: number }>();
+  for (const t of filteredTokenUsage) {
+    const dateKey = t.timestamp.toISOString().split('T')[0];
+    if (!dailyMap.has(dateKey)) {
+      dailyMap.set(dateKey, { creators: new Set(), count: 0 });
+    }
+    const day = dailyMap.get(dateKey)!;
+    if (t.visitorId) day.creators.add(t.visitorId);
+    day.count++;
+  }
+  
+  const dailyCreatorStats = Array.from(dailyMap.entries())
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([date, data]) => ({
+      date,
+      creators: data.creators.size,
+      contentCount: data.count,
+      avgPerCreator: data.creators.size > 0 ? Math.round((data.count / data.creators.size) * 100) / 100 : 0,
+    }));
+  
+  return {
+    totalVisitors,
+    totalCreators,
+    conversionRate: Math.round(conversionRate * 10000) / 10000,
+    conversionRatePercent: `${(conversionRate * 100).toFixed(2)}%`,
+    avgContentPerUser: totalVisitors > 0 ? Math.round((totalContent / totalVisitors) * 100) / 100 : 0,
+    avgContentPerCreator: totalCreators > 0 ? Math.round((totalContent / totalCreators) * 100) / 100 : 0,
+    dailyCreatorStats,
+  };
+}
+
+/**
+ * 통합 Growth Stats API
+ */
+export async function getGrowthStats(days: number = 30): Promise<GrowthStatsResponse> {
+  const now = new Date();
+  const to = new Date(now);
+  const from = new Date(now);
+  from.setDate(from.getDate() - days);
+  
+  const [activeUsers, userSegmentation, referrerAnalysis, creatorMetrics] = await Promise.all([
+    calculateActiveUsers(now),
+    calculateUserSegmentation(from, to),
+    calculateReferrerAnalysis(from, to),
+    calculateCreatorMetrics(from, to),
+  ]);
+  
+  return {
+    activeUsers,
+    userSegmentation,
+    referrerAnalysis,
+    creatorMetrics,
+    period: {
+      from: from.toISOString().split('T')[0],
+      to: to.toISOString().split('T')[0],
+      days,
+    },
+  };
+}
+
 function calculateMetrics(sessions: AnalyticsSession[], geoMode: GeoMode): object {
   const uniqueVisitors = new Set(sessions.map(s => s.visitorId)).size;
   const totalSessions = sessions.length;

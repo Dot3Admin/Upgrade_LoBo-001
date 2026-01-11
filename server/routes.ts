@@ -16986,6 +16986,19 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
     }
   });
 
+  // 🎯 V410 Phase 4-2: Growth Stats API (비즈니스 지표)
+  app.get("/api/admin/growth-stats", isAdmin, async (req, res) => {
+    try {
+      const days = req.query.days ? parseInt(req.query.days as string) : 30;
+      const { getGrowthStats } = await import("./analyticsV2Service");
+      const stats = await getGrowthStats(days);
+      res.json(stats);
+    } catch (error) {
+      console.error('[🔥 Growth Stats 조회 실패]:', error);
+      res.status(500).json({ message: "Growth Stats 조회 중 오류가 발생했습니다." });
+    }
+  });
+
   // ==================== 🔐 Step 2: 비밀 관리자 대시보드 API ====================
   
   // 비밀번호 인증 엔드포인트
@@ -17187,6 +17200,19 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
     } catch (error) {
       console.error('[🔥 국가별 1인당 비용 조회 실패]:', error);
       res.status(500).json({ message: "국가별 1인당 비용 조회 중 오류가 발생했습니다." });
+    }
+  });
+
+  // 🎯 V410 Phase 4-2: Growth Stats API (Secret Admin)
+  app.get("/api/secret-admin/:secretPath/growth-stats", validateAdminPath, validateAdminToken, async (req, res) => {
+    try {
+      const days = req.query.days ? parseInt(req.query.days as string) : 30;
+      const { getGrowthStats } = await import("./analyticsV2Service");
+      const stats = await getGrowthStats(days);
+      res.json(stats);
+    } catch (error) {
+      console.error('[🔥 Growth Stats 조회 실패]:', error);
+      res.status(500).json({ message: "Growth Stats 조회 중 오류가 발생했습니다." });
     }
   });
 
