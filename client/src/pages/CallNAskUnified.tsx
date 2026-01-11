@@ -59,6 +59,8 @@ import {
 import { SYSTEM_TAGS, SYSTEM_TAG_NAMES, isInvalidPersonaName } from "@/constants/summonConfig";
 import { cleanAgentName, sanitizeMessageContent } from "@/utils/streamParser";
 import { ensureAuthorUuid, useSummonAuthor } from "@/hooks/useSummonAuthor";
+import { useUserPersona, getUserPersonaFromStorage } from "@/hooks/useUserPersona";
+import { UserPersonaModal } from "@/components/UserPersonaModal";
 
 // 🎭 V310.0: Character Trait Parsing - "이름(설정)" → displayName + characterTrait
 function parseCharacterDisplayName(input: string): string {
@@ -3355,6 +3357,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const [characterInputChips, setCharacterInputChips] = useState<string[]>([]); // 캐릭터 칩 목록
   const [characterInputValue, setCharacterInputValue] = useState(''); // 현재 입력 중인 캐릭터
   const [showScenarioSettings, setShowScenarioSettings] = useState(false); // 상세 설정 아코디언 표시
+  
+  // 🎭 V500.0: Phase 5 - 유저 프로필 시스템 ("나" 기능)
+  const { persona: userPersona, hasPersona, getPersonaForAI } = useUserPersona();
+  const [showUserPersonaModal, setShowUserPersonaModal] = useState(false);
   
   // 📖 V151.0: 5-Tier Fanfic Options System - 복수 선택 지원 (최대 2개)
   type FanficToneValue = 'fluff' | 'angst' | 'crack' | 'romantic' | 'dramatic' | 'sensual';
@@ -9177,6 +9183,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         }
       }
       
+      // 🎭 V500.0: Phase 5 - "나" 포함 여부 확인 및 유저 프로필 주입
+      const hasMeCharacter = selectedCharactersForContext.some(c => c.startsWith('나('));
+      const userPersonaInfo = hasMeCharacter && hasPersona ? getPersonaForAI() : undefined;
+      
       const scenarioContext = {
         time: scenarioFields.time || undefined,
         location: scenarioFields.location || undefined,
@@ -9193,7 +9203,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         // 🎬 Step 1: 이전 씬 마지막 컨텐츠 (반복 방지용)
         previousSceneLastContent,
         // 🎬 Step 1: Scene 라벨 (연장 추적용)
-        currentSceneLabel
+        currentSceneLabel,
+        // 🎭 V500.0: Phase 5 - 유저 프로필 ("나" 인물 정보)
+        userPersonaInfo
       };
       
       scenarioMutation.mutate({ 
@@ -10008,6 +10020,32 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               className="flex-1 min-w-[120px] px-3 py-1.5 bg-slate-800 border border-slate-600 rounded-full text-sm text-white placeholder-slate-500 focus:border-purple-500 focus:outline-none"
               data-testid="input-character"
             />
+            {/* 🎭 V500.0: Phase 5 - "나 추가" 버튼 */}
+            <button
+              type="button"
+              onClick={() => {
+                if (!hasPersona) {
+                  setShowUserPersonaModal(true);
+                  return;
+                }
+                const meLabel = `나(${userPersona.alias})`;
+                if (!characterInputChips.includes(meLabel) && !characterInputChips.some(c => c.startsWith('나('))) {
+                  setCharacterInputChips(prev => [...prev, meLabel]);
+                }
+              }}
+              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium transition-all ${
+                hasPersona && characterInputChips.some(c => c.startsWith('나('))
+                  ? 'bg-cyan-600/30 border border-cyan-500/50 text-cyan-400 cursor-not-allowed'
+                  : hasPersona
+                    ? 'bg-gradient-to-r from-cyan-600/30 to-blue-600/30 border border-cyan-500/50 text-cyan-400 hover:from-cyan-500/40 hover:to-blue-500/40'
+                    : 'bg-slate-700 border border-slate-600 text-slate-400 hover:bg-slate-600'
+              }`}
+              disabled={hasPersona && characterInputChips.some(c => c.startsWith('나('))}
+              data-testid="button-add-me"
+            >
+              <User className="w-3.5 h-3.5" />
+              <span>{hasPersona ? '나 추가' : '내 프로필 설정'}</span>
+            </button>
           </div>
         </div>
       )}
@@ -10539,6 +10577,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     <>
       {/* 🎭 Onboarding Modal - First-time visitor welcome */}
       <OnboardingModal />
+      
+      {/* 🎭 V500.0: Phase 5 - 유저 프로필(나) 설정 모달 */}
+      <UserPersonaModal open={showUserPersonaModal} onOpenChange={setShowUserPersonaModal} />
       
       {/* 🎭 V2.0: 필명(닉네임) 설정 모달 */}
       <Dialog open={showNicknameModal} onOpenChange={setShowNicknameModal}>
