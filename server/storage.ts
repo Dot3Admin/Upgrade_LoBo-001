@@ -3703,7 +3703,7 @@ export class DatabaseStorage implements IStorage {
       const query = db
         .select({
           totalTokens: sql<number>`COALESCE(SUM(${tokenUsage.totalTokens}), 0)`,
-          totalCost: sql<number>`COALESCE(SUM(${tokenUsage.estimatedCost}), 0)`,
+          totalCost: sql<number>`ROUND(COALESCE(SUM(${tokenUsage.estimatedCost}), 0)::numeric, 6)`,
           promptTokens: sql<number>`COALESCE(SUM(${tokenUsage.promptTokens}), 0)`,
           completionTokens: sql<number>`COALESCE(SUM(${tokenUsage.completionTokens}), 0)`,
           requestCount: sql<number>`COUNT(*)`,
@@ -3743,7 +3743,7 @@ export class DatabaseStorage implements IStorage {
         .select({
           timestamp: sql<Date>`date_trunc('hour', ${tokenUsage.timestamp})`,
           totalTokens: sql<number>`COALESCE(SUM(${tokenUsage.totalTokens}), 0)`,
-          totalCost: sql<number>`COALESCE(SUM(${tokenUsage.estimatedCost}), 0)`,
+          totalCost: sql<number>`ROUND(COALESCE(SUM(${tokenUsage.estimatedCost}), 0)::numeric, 6)`,
           requestCount: sql<number>`COUNT(*)`,
         })
         .from(tokenUsage)
@@ -3790,7 +3790,7 @@ export class DatabaseStorage implements IStorage {
         .select({
           feature: tokenUsage.feature,
           totalTokens: sql<number>`COALESCE(SUM(${tokenUsage.totalTokens}), 0)`,
-          totalCost: sql<number>`COALESCE(SUM(${tokenUsage.estimatedCost}), 0)`,
+          totalCost: sql<number>`ROUND(COALESCE(SUM(${tokenUsage.estimatedCost}), 0)::numeric, 6)`,
           requestCount: sql<number>`COUNT(*)`,
         })
         .from(tokenUsage)
@@ -3830,7 +3830,7 @@ export class DatabaseStorage implements IStorage {
       const dailyTotals = await db
         .select({
           date: sql<string>`DATE(${tokenUsage.timestamp})::text`,
-          totalCost: sql<number>`COALESCE(SUM(CAST(${tokenUsage.estimatedCost} AS DECIMAL)), 0)`,
+          totalCost: sql<number>`ROUND(COALESCE(SUM(${tokenUsage.estimatedCost}), 0)::numeric, 6)`,
           totalTokens: sql<number>`COALESCE(SUM(${tokenUsage.totalTokens}), 0)`,
           apiCalls: sql<number>`COUNT(*)`,
         })
@@ -3844,7 +3844,7 @@ export class DatabaseStorage implements IStorage {
         .select({
           date: sql<string>`DATE(${tokenUsage.timestamp})::text`,
           model: tokenUsage.model,
-          cost: sql<number>`COALESCE(SUM(CAST(${tokenUsage.estimatedCost} AS DECIMAL)), 0)`,
+          cost: sql<number>`ROUND(COALESCE(SUM(${tokenUsage.estimatedCost}), 0)::numeric, 6)`,
           tokens: sql<number>`COALESCE(SUM(${tokenUsage.totalTokens}), 0)`,
           calls: sql<number>`COUNT(*)`,
         })
@@ -3857,7 +3857,7 @@ export class DatabaseStorage implements IStorage {
         .select({
           date: sql<string>`DATE(${tokenUsage.timestamp})::text`,
           feature: tokenUsage.feature,
-          cost: sql<number>`COALESCE(SUM(CAST(${tokenUsage.estimatedCost} AS DECIMAL)), 0)`,
+          cost: sql<number>`ROUND(COALESCE(SUM(${tokenUsage.estimatedCost}), 0)::numeric, 6)`,
           tokens: sql<number>`COALESCE(SUM(${tokenUsage.totalTokens}), 0)`,
           calls: sql<number>`COUNT(*)`,
         })
@@ -4804,21 +4804,21 @@ export class DatabaseStorage implements IStorage {
       const countryTotals = await db
         .select({
           country: sql<string>`CASE WHEN NULLIF(TRIM(${tokenUsage.ipCountry}), '') IS NULL OR ${tokenUsage.ipCountry} = 'XX' THEN 'Unknown' ELSE ${tokenUsage.ipCountry} END`,
-          totalCost: sql<number>`COALESCE(SUM(CAST(${tokenUsage.estimatedCost} AS DECIMAL)), 0)`,
+          totalCost: sql<number>`ROUND(COALESCE(SUM(${tokenUsage.estimatedCost}), 0)::numeric, 6)`,
           totalTokens: sql<number>`COALESCE(SUM(${tokenUsage.totalTokens}), 0)`,
           apiCalls: sql<number>`COUNT(*)`,
         })
         .from(tokenUsage)
         .where(sql`${tokenUsage.timestamp} >= ${cutoffTime}`)
         .groupBy(sql`CASE WHEN NULLIF(TRIM(${tokenUsage.ipCountry}), '') IS NULL OR ${tokenUsage.ipCountry} = 'XX' THEN 'Unknown' ELSE ${tokenUsage.ipCountry} END`)
-        .orderBy(sql`SUM(CAST(${tokenUsage.estimatedCost} AS DECIMAL)) DESC`)
+        .orderBy(sql`ROUND(COALESCE(SUM(${tokenUsage.estimatedCost}), 0)::numeric, 6) DESC`)
         .limit(20);
 
       const countryModels = await db
         .select({
           country: sql<string>`CASE WHEN NULLIF(TRIM(${tokenUsage.ipCountry}), '') IS NULL OR ${tokenUsage.ipCountry} = 'XX' THEN 'Unknown' ELSE ${tokenUsage.ipCountry} END`,
           model: tokenUsage.model,
-          cost: sql<number>`COALESCE(SUM(CAST(${tokenUsage.estimatedCost} AS DECIMAL)), 0)`,
+          cost: sql<number>`ROUND(COALESCE(SUM(${tokenUsage.estimatedCost}), 0)::numeric, 6)`,
           calls: sql<number>`COUNT(*)`,
         })
         .from(tokenUsage)
@@ -4868,20 +4868,20 @@ export class DatabaseStorage implements IStorage {
       const modelTotals = await db
         .select({
           model: tokenUsage.model,
-          totalCost: sql<number>`COALESCE(SUM(CAST(${tokenUsage.estimatedCost} AS DECIMAL)), 0)`,
+          totalCost: sql<number>`ROUND(COALESCE(SUM(${tokenUsage.estimatedCost}), 0)::numeric, 6)`,
           totalTokens: sql<number>`COALESCE(SUM(${tokenUsage.totalTokens}), 0)`,
           apiCalls: sql<number>`COUNT(*)`,
         })
         .from(tokenUsage)
         .where(sql`${tokenUsage.timestamp} >= ${cutoffTime}`)
         .groupBy(tokenUsage.model)
-        .orderBy(sql`SUM(CAST(${tokenUsage.estimatedCost} AS DECIMAL)) DESC`);
+        .orderBy(sql`ROUND(COALESCE(SUM(${tokenUsage.estimatedCost}), 0)::numeric, 6) DESC`);
 
       const modelCountries = await db
         .select({
           model: tokenUsage.model,
           country: sql<string>`CASE WHEN NULLIF(TRIM(${tokenUsage.ipCountry}), '') IS NULL OR ${tokenUsage.ipCountry} = 'XX' THEN 'Unknown' ELSE ${tokenUsage.ipCountry} END`,
-          cost: sql<number>`COALESCE(SUM(CAST(${tokenUsage.estimatedCost} AS DECIMAL)), 0)`,
+          cost: sql<number>`ROUND(COALESCE(SUM(${tokenUsage.estimatedCost}), 0)::numeric, 6)`,
           calls: sql<number>`COUNT(*)`,
         })
         .from(tokenUsage)
@@ -4934,7 +4934,7 @@ export class DatabaseStorage implements IStorage {
       
       const [summaryResult] = await db
         .select({
-          totalCost: sql<number>`COALESCE(SUM(CAST(${tokenUsage.estimatedCost} AS DECIMAL)), 0)`,
+          totalCost: sql<number>`ROUND(COALESCE(SUM(${tokenUsage.estimatedCost}), 0)::numeric, 6)`,
           totalTokens: sql<number>`COALESCE(SUM(${tokenUsage.totalTokens}), 0)`,
           totalCalls: sql<number>`COUNT(*)`,
         })
@@ -4944,31 +4944,31 @@ export class DatabaseStorage implements IStorage {
       const byCountry = await db
         .select({
           country: sql<string>`CASE WHEN NULLIF(TRIM(${tokenUsage.ipCountry}), '') IS NULL OR ${tokenUsage.ipCountry} = 'XX' THEN 'Unknown' ELSE ${tokenUsage.ipCountry} END`,
-          cost: sql<number>`COALESCE(SUM(CAST(${tokenUsage.estimatedCost} AS DECIMAL)), 0)`,
+          cost: sql<number>`ROUND(COALESCE(SUM(${tokenUsage.estimatedCost}), 0)::numeric, 6)`,
           calls: sql<number>`COUNT(*)`,
         })
         .from(tokenUsage)
         .where(sql`${tokenUsage.timestamp} >= ${cutoffTime}`)
         .groupBy(sql`CASE WHEN NULLIF(TRIM(${tokenUsage.ipCountry}), '') IS NULL OR ${tokenUsage.ipCountry} = 'XX' THEN 'Unknown' ELSE ${tokenUsage.ipCountry} END`)
-        .orderBy(sql`SUM(CAST(${tokenUsage.estimatedCost} AS DECIMAL)) DESC`)
+        .orderBy(sql`ROUND(COALESCE(SUM(${tokenUsage.estimatedCost}), 0)::numeric, 6) DESC`)
         .limit(10);
 
       const byModel = await db
         .select({
           model: tokenUsage.model,
-          cost: sql<number>`COALESCE(SUM(CAST(${tokenUsage.estimatedCost} AS DECIMAL)), 0)`,
+          cost: sql<number>`ROUND(COALESCE(SUM(${tokenUsage.estimatedCost}), 0)::numeric, 6)`,
           calls: sql<number>`COUNT(*)`,
         })
         .from(tokenUsage)
         .where(sql`${tokenUsage.timestamp} >= ${cutoffTime}`)
         .groupBy(tokenUsage.model)
-        .orderBy(sql`SUM(CAST(${tokenUsage.estimatedCost} AS DECIMAL)) DESC`)
+        .orderBy(sql`ROUND(COALESCE(SUM(${tokenUsage.estimatedCost}), 0)::numeric, 6) DESC`)
         .limit(10);
 
       const dailyTrend = await db
         .select({
           date: sql<string>`DATE(${tokenUsage.timestamp})::text`,
-          cost: sql<number>`COALESCE(SUM(CAST(${tokenUsage.estimatedCost} AS DECIMAL)), 0)`,
+          cost: sql<number>`ROUND(COALESCE(SUM(${tokenUsage.estimatedCost}), 0)::numeric, 6)`,
           calls: sql<number>`COUNT(*)`,
         })
         .from(tokenUsage)
@@ -5121,7 +5121,7 @@ export class DatabaseStorage implements IStorage {
       const countryCostData = await db
         .select({
           country: sql<string>`CASE WHEN NULLIF(TRIM(${tokenUsage.ipCountry}), '') IS NULL OR ${tokenUsage.ipCountry} = 'XX' THEN 'Unknown' ELSE ${tokenUsage.ipCountry} END`,
-          cost: sql<number>`COALESCE(SUM(CAST(${tokenUsage.estimatedCost} AS DECIMAL)), 0)`,
+          cost: sql<number>`ROUND(COALESCE(SUM(${tokenUsage.estimatedCost}), 0)::numeric, 6)`,
         })
         .from(tokenUsage)
         .where(costWhereClause)
@@ -5142,7 +5142,7 @@ export class DatabaseStorage implements IStorage {
       // 🎯 V406: 기간 전체 비용 (관리자 필터 적용된 costWhereClause 사용)
       const periodCostResult = await db
         .select({
-          totalCost: sql<number>`COALESCE(SUM(CAST(${tokenUsage.estimatedCost} AS DECIMAL)), 0)`,
+          totalCost: sql<number>`ROUND(COALESCE(SUM(${tokenUsage.estimatedCost}), 0)::numeric, 6)`,
         })
         .from(tokenUsage)
         .where(costWhereClause);
@@ -5174,13 +5174,13 @@ export class DatabaseStorage implements IStorage {
         .select({
           model: tokenUsage.model,
           tokens: sql<number>`COALESCE(SUM(${tokenUsage.totalTokens}), 0)`,
-          cost: sql<number>`COALESCE(SUM(CAST(${tokenUsage.estimatedCost} AS DECIMAL)), 0)`,
+          cost: sql<number>`ROUND(COALESCE(SUM(${tokenUsage.estimatedCost}), 0)::numeric, 6)`,
           calls: sql<number>`COUNT(*)`,
         })
         .from(tokenUsage)
         .where(modelWhereClause)
         .groupBy(tokenUsage.model)
-        .orderBy(sql`SUM(CAST(${tokenUsage.estimatedCost} AS DECIMAL)) DESC`);
+        .orderBy(sql`ROUND(COALESCE(SUM(${tokenUsage.estimatedCost}), 0)::numeric, 6) DESC`);
 
       // 🎯 V401-H: SUMMON 기능별 모델 사용량 통계
       const featureData = await db
@@ -5189,12 +5189,12 @@ export class DatabaseStorage implements IStorage {
           model: tokenUsage.model,
           calls: sql<number>`COUNT(*)`,
           tokens: sql<number>`COALESCE(SUM(${tokenUsage.totalTokens}), 0)`,
-          cost: sql<number>`COALESCE(SUM(CAST(${tokenUsage.estimatedCost} AS DECIMAL)), 0)`,
+          cost: sql<number>`ROUND(COALESCE(SUM(${tokenUsage.estimatedCost}), 0)::numeric, 6)`,
         })
         .from(tokenUsage)
         .where(modelWhereClause)
         .groupBy(tokenUsage.feature, tokenUsage.model)
-        .orderBy(sql`SUM(CAST(${tokenUsage.estimatedCost} AS DECIMAL)) DESC`);
+        .orderBy(sql`ROUND(COALESCE(SUM(${tokenUsage.estimatedCost}), 0)::numeric, 6) DESC`);
 
       // V402: 예상 모델 목록 (미사용 시 0으로 표시)
       const EXPECTED_MODELS = [
@@ -5328,7 +5328,7 @@ export class DatabaseStorage implements IStorage {
           date: sql<string>`DATE(${tokenUsage.timestamp} AT TIME ZONE 'UTC')`,
           model: tokenUsage.model,
           tokens: sql<number>`COALESCE(SUM(${tokenUsage.totalTokens}), 0)`,
-          cost: sql<number>`COALESCE(SUM(CAST(${tokenUsage.estimatedCost} AS DECIMAL)), 0)`,
+          cost: sql<number>`ROUND(COALESCE(SUM(${tokenUsage.estimatedCost}), 0)::numeric, 6)`,
         })
         .from(tokenUsage)
         .where(whereConditions)
@@ -5538,14 +5538,14 @@ export class DatabaseStorage implements IStorage {
       const result = await db
         .select({
           country: sql<string>`CASE WHEN NULLIF(TRIM(${tokenUsage.ipCountry}), '') IS NULL OR ${tokenUsage.ipCountry} = 'XX' THEN 'Unknown' ELSE ${tokenUsage.ipCountry} END`,
-          totalCost: sql<number>`SUM(COALESCE(${tokenUsage.estimatedCost}, 0))`,
+          totalCost: sql<number>`ROUND(COALESCE(SUM(${tokenUsage.estimatedCost}), 0)::numeric, 6)`,
           uniqueVisitors: sql<number>`COUNT(DISTINCT ${tokenUsage.visitorId})`,
           requests: sql<number>`COUNT(*)`,
         })
         .from(tokenUsage)
         .where(sql`${tokenUsage.timestamp} >= ${sinceDate}`)
         .groupBy(sql`CASE WHEN NULLIF(TRIM(${tokenUsage.ipCountry}), '') IS NULL OR ${tokenUsage.ipCountry} = 'XX' THEN 'Unknown' ELSE ${tokenUsage.ipCountry} END`)
-        .orderBy(sql`SUM(COALESCE(${tokenUsage.estimatedCost}, 0)) DESC`);
+        .orderBy(sql`ROUND(COALESCE(SUM(${tokenUsage.estimatedCost}), 0)::numeric, 6) DESC`);
 
       return result.map(r => ({
         country: String(r.country),
@@ -5686,7 +5686,7 @@ export class DatabaseStorage implements IStorage {
       const costData = await db
         .select({
           date: sql<string>`DATE(${tokenUsage.timestamp} AT TIME ZONE 'UTC')`,
-          totalCost: sql<number>`COALESCE(SUM(CAST(${tokenUsage.estimatedCost} AS DECIMAL)), 0)`,
+          totalCost: sql<number>`ROUND(COALESCE(SUM(${tokenUsage.estimatedCost}), 0)::numeric, 6)`,
           requests: sql<number>`COUNT(*)`,
         })
         .from(tokenUsage)

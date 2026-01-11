@@ -178,7 +178,9 @@ export default function SecretAdminDashboard() {
   };
 
   const formatCurrency = (value: number) => {
-    return `$${value.toFixed(4)}`;
+    const MIN_DISPLAY = 0.000001;
+    const displayValue = value > 0 && value < MIN_DISPLAY ? MIN_DISPLAY : value;
+    return `$${displayValue.toFixed(6)}`;
   };
 
   const formatNumber = (value: number) => {
@@ -450,7 +452,7 @@ export default function SecretAdminDashboard() {
                     <LineChart data={prepareLineChartData()}>
                       <CartesianGrid strokeDasharray="3 3" stroke="#475569" />
                       <XAxis dataKey="date" stroke="#94a3b8" fontSize={12} />
-                      <YAxis stroke="#94a3b8" fontSize={12} tickFormatter={(v) => `$${v.toFixed(2)}`} />
+                      <YAxis stroke="#94a3b8" fontSize={12} tickFormatter={(v) => `$${Number(v).toFixed(4)}`} />
                       <Tooltip
                         contentStyle={{ backgroundColor: '#1e293b', border: '1px solid #475569' }}
                         labelStyle={{ color: '#fff' }}
