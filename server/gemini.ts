@@ -177,9 +177,13 @@ async function _generateGeminiChatResponseInternal(
   
   // V404: Gemini 사용량 로깅 (usageMetadata 없어도 추정값으로 기록)
   const usageMetadata = (response as any).usageMetadata;
+  // 전체 프롬프트 길이 계산: systemPrompt + history + lastMessage
+  const totalPromptLength = systemPrompt.length + 
+    history.reduce((sum, h) => sum + (h.parts[0]?.text?.length || 0), 0) + 
+    lastMessage.parts.length;
   logGeminiUsage({
     model: model,
-    promptTokens: usageMetadata?.promptTokenCount || Math.ceil(lastMessage.parts.length / 4),
+    promptTokens: usageMetadata?.promptTokenCount || Math.ceil(totalPromptLength / 4),
     completionTokens: usageMetadata?.candidatesTokenCount || Math.ceil(responseText.length / 4),
     feature: 'gemini-chat',
     requestStartTime,
