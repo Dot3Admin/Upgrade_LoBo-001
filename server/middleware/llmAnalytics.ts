@@ -52,15 +52,24 @@ export async function llmAnalyticsMiddleware(
     const cachedCountry = req.headers["x-cached-country"] as string | undefined;
     const cachedCity = req.headers["x-cached-city"] as string | undefined;
     
+    // 🎯 V407-FIX: 유효하지 않은 캐시 값 필터링
+    // XX, Unknown, 빈 문자열 등은 신뢰하지 않고 서버에서 강제 재해석
+    const invalidCountryCodes = ['XX', 'Unknown', '', 'null', 'undefined'];
+    const isValidCachedCountry = cachedCountry && 
+                                  !invalidCountryCodes.includes(cachedCountry) && 
+                                  cachedCountry.length === 2;
+    
     const hints = {
       timezone: req.headers["x-timezone"] as string | undefined,
       lang: req.headers["accept-language"]?.split(",")[0] || undefined,
-      selectedCountry: cachedCountry || req.headers["x-selected-country"] as string | undefined,
+      selectedCountry: isValidCachedCountry ? cachedCountry : req.headers["x-selected-country"] as string | undefined,
+      // 🎯 V407: 로케일 정보도 hints에 포함
+      locale: req.headers["accept-language"]?.split(",")[0]?.split(";")[0] || undefined,
     };
     
     let geoData: GeoResult | null = null;
     
-    if (cachedCountry) {
+    if (isValidCachedCountry) {
       console.log("[LLM Analytics] Using cached geo from client:", cachedCountry, cachedCity || "");
       geoData = {
         ipHash: "",
@@ -81,6 +90,10 @@ export async function llmAnalyticsMiddleware(
         geoMeta: { resolvedBy: "client_cache" },
       };
     } else {
+      // 🎯 V407-FIX: 캐시가 유효하지 않으면 서버에서 강제 Geo-IP 재해석
+      if (cachedCountry && !isValidCachedCountry) {
+        console.log("[LLM Analytics] Invalid cached country, forcing server geo resolution:", cachedCountry);
+      }
       try {
         geoData = await resolveGeo(req, hints);
       } catch (geoError) {

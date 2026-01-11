@@ -261,11 +261,9 @@ const TIMEZONE_COUNTRY_MAP: Record<string, string> = {
   "Africa/Luanda": "AO",
   "Africa/Maputo": "MZ",
   // Middle East (already in Asia section)
-  // UTC/GMT
-  "UTC": "XX",
-  "GMT": "XX",
-  "Etc/UTC": "XX",
-  "Etc/GMT": "XX",
+  // 🎯 V407-FIX: UTC/GMT는 특정 국가에 매핑하지 않음 (XX 대신 null 반환)
+  // 이전: "UTC": "XX" 로 매핑하면 Unknown으로 처리됨
+  // 현재: UTC/GMT를 제외하면 로케일 기반 추정으로 넘어감
 };
 
 // Priority countries for enhanced logging
