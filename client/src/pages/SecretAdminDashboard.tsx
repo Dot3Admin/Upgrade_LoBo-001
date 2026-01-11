@@ -209,9 +209,10 @@ export default function SecretAdminDashboard() {
     setIsLoading(true);
     try {
       const headers = { Authorization: `Bearer ${token}` };
-      const diffMs = dateRange.to.getTime() - dateRange.from.getTime();
-      const days = Math.max(1, Math.ceil(diffMs / (1000 * 60 * 60 * 24)));
-      const res = await fetch(`/api/secret-admin/${secretPath}/growth-stats?days=${days}`, { headers });
+      const startDate = dateRange.from.toISOString().split('T')[0];
+      const endDate = dateRange.to.toISOString().split('T')[0];
+      const countryParam = selectedCountry && selectedCountry !== 'all' ? `&country=${encodeURIComponent(selectedCountry)}` : '';
+      const res = await fetch(`/api/secret-admin/${secretPath}/growth-stats?startDate=${startDate}&endDate=${endDate}${countryParam}`, { headers });
       if (res.ok) {
         const data = await res.json();
         setGrowthStats(data);
@@ -221,7 +222,7 @@ export default function SecretAdminDashboard() {
     } finally {
       setIsLoading(false);
     }
-  }, [token, secretPath, dateRange]);
+  }, [token, secretPath, dateRange, selectedCountry]);
 
   useEffect(() => {
     if (isAuthenticated && token) {

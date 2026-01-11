@@ -849,8 +849,9 @@ export interface GrowthStatsResponse {
 /**
  * DAU/WAU/MAU 및 Stickiness 계산
  * 🎯 V410-FIX: COALESCE(ip_hash, visitor_id)로 일관된 UV 계산
+ * 🎯 V410-FIX: country 필터 지원
  */
-async function calculateActiveUsers(referenceDate: Date = new Date()): Promise<GrowthStatsResponse['activeUsers']> {
+async function calculateActiveUsers(referenceDate: Date = new Date(), country?: string): Promise<GrowthStatsResponse['activeUsers']> {
   const today = new Date(referenceDate);
   today.setHours(0, 0, 0, 0);
   
@@ -863,32 +864,29 @@ async function calculateActiveUsers(referenceDate: Date = new Date()): Promise<G
   // 🎯 V410-FIX: COALESCE(ip_hash, visitor_id) 패턴으로 UV 계산 (프로젝트 표준)
   const uvPattern = sql`COALESCE(${analyticsSessions.ipHash}, ${analyticsSessions.visitorId})`;
   
+  // 기본 필터 조건
+  const baseFilters = [sql`${analyticsSessions.trafficQuality} != 'internal_dev'`];
+  if (country) {
+    baseFilters.push(eq(analyticsSessions.ipCountry, country));
+  }
+  
   // DAU: 오늘 고유 방문자
   const dauResult = await db
     .select({ count: sql<number>`COUNT(DISTINCT ${uvPattern})` })
     .from(analyticsSessions)
-    .where(and(
-      gte(analyticsSessions.sessionStartAt, dayStart),
-      sql`${analyticsSessions.trafficQuality} != 'internal_dev'`
-    ));
+    .where(and(gte(analyticsSessions.sessionStartAt, dayStart), ...baseFilters));
   
   // WAU: 지난 7일 고유 방문자
   const wauResult = await db
     .select({ count: sql<number>`COUNT(DISTINCT ${uvPattern})` })
     .from(analyticsSessions)
-    .where(and(
-      gte(analyticsSessions.sessionStartAt, weekStart),
-      sql`${analyticsSessions.trafficQuality} != 'internal_dev'`
-    ));
+    .where(and(gte(analyticsSessions.sessionStartAt, weekStart), ...baseFilters));
   
   // MAU: 지난 30일 고유 방문자
   const mauResult = await db
     .select({ count: sql<number>`COUNT(DISTINCT ${uvPattern})` })
     .from(analyticsSessions)
-    .where(and(
-      gte(analyticsSessions.sessionStartAt, monthStart),
-      sql`${analyticsSessions.trafficQuality} != 'internal_dev'`
-    ));
+    .where(and(gte(analyticsSessions.sessionStartAt, monthStart), ...baseFilters));
   
   const dau = Number(dauResult[0]?.count) || 0;
   const wau = Number(wauResult[0]?.count) || 0;
@@ -909,11 +907,22 @@ async function calculateActiveUsers(referenceDate: Date = new Date()): Promise<G
 /**
  * 신규/재방문자 분리 계산
  * 🎯 V410-FIX: 방문자별로 한 번만 분류 (중복 카운트 방지)
+ * 🎯 V410-FIX: country 필터 지원
  * 신규 = 해당 기간에 is_new_user=true 세션이 있는 방문자
  * 재방문 = 해당 기간에 is_new_user=true 세션이 없는 방문자 (모든 세션이 returning)
  */
-async function calculateUserSegmentation(from: Date, to: Date): Promise<GrowthStatsResponse['userSegmentation']> {
+async function calculateUserSegmentation(from: Date, to: Date, country?: string): Promise<GrowthStatsResponse['userSegmentation']> {
   const uvPattern = sql`COALESCE(${analyticsSessions.ipHash}, ${analyticsSessions.visitorId})`;
+  
+  // 기본 필터 조건
+  const baseFilters = [
+    gte(analyticsSessions.sessionStartAt, from),
+    lte(analyticsSessions.sessionStartAt, to),
+    sql`${analyticsSessions.trafficQuality} != 'internal_dev'`
+  ];
+  if (country) {
+    baseFilters.push(eq(analyticsSessions.ipCountry, country));
+  }
   
   // 방문자별 집계: 각 방문자가 기간 내 신규인지 재방문인지 한 번만 판별
   // 신규 = is_new_user=true 세션이 하나라도 있으면 신규
@@ -923,11 +932,7 @@ async function calculateUserSegmentation(from: Date, to: Date): Promise<GrowthSt
       hasNewSession: sql<boolean>`BOOL_OR(${analyticsSessions.isNewUser})`,
     })
     .from(analyticsSessions)
-    .where(and(
-      gte(analyticsSessions.sessionStartAt, from),
-      lte(analyticsSessions.sessionStartAt, to),
-      sql`${analyticsSessions.trafficQuality} != 'internal_dev'`
-    ))
+    .where(and(...baseFilters))
     .groupBy(uvPattern);
   
   const newUsers = visitorAggResult.filter(v => v.hasNewSession === true).length;
@@ -946,9 +951,20 @@ async function calculateUserSegmentation(from: Date, to: Date): Promise<GrowthSt
 /**
  * 유입 경로별 재방문율 분석
  * 🎯 V410-FIX: COALESCE(ip_hash, visitor_id) 패턴 사용
+ * 🎯 V410-FIX: country 필터 지원
  */
-async function calculateReferrerAnalysis(from: Date, to: Date): Promise<GrowthStatsResponse['referrerAnalysis']> {
+async function calculateReferrerAnalysis(from: Date, to: Date, country?: string): Promise<GrowthStatsResponse['referrerAnalysis']> {
   const uvPattern = sql`COALESCE(${analyticsSessions.ipHash}, ${analyticsSessions.visitorId})`;
+  
+  // 기본 필터 조건
+  const baseFilters = [
+    gte(analyticsSessions.sessionStartAt, from),
+    lte(analyticsSessions.sessionStartAt, to),
+    sql`${analyticsSessions.trafficQuality} != 'internal_dev'`
+  ];
+  if (country) {
+    baseFilters.push(eq(analyticsSessions.ipCountry, country));
+  }
   
   // 공유 페이지 유입: referrer에 '/share/' 포함
   const sharePageResult = await db
@@ -958,10 +974,8 @@ async function calculateReferrerAnalysis(from: Date, to: Date): Promise<GrowthSt
     })
     .from(analyticsSessions)
     .where(and(
-      gte(analyticsSessions.sessionStartAt, from),
-      lte(analyticsSessions.sessionStartAt, to),
-      sql`${analyticsSessions.referrer} LIKE '%/share/%' OR ${analyticsSessions.entryPath} LIKE '%/share/%'`,
-      sql`${analyticsSessions.trafficQuality} != 'internal_dev'`
+      ...baseFilters,
+      sql`${analyticsSessions.referrer} LIKE '%/share/%' OR ${analyticsSessions.entryPath} LIKE '%/share/%'`
     ))
     .groupBy(uvPattern);
   
@@ -973,13 +987,11 @@ async function calculateReferrerAnalysis(from: Date, to: Date): Promise<GrowthSt
     })
     .from(analyticsSessions)
     .where(and(
-      gte(analyticsSessions.sessionStartAt, from),
-      lte(analyticsSessions.sessionStartAt, to),
+      ...baseFilters,
       or(
         isNull(analyticsSessions.referrer),
         sql`TRIM(${analyticsSessions.referrer}) = ''`
-      ),
-      sql`${analyticsSessions.trafficQuality} != 'internal_dev'`
+      )
     ))
     .groupBy(uvPattern);
   
@@ -1005,8 +1017,19 @@ async function calculateReferrerAnalysis(from: Date, to: Date): Promise<GrowthSt
 
 /**
  * 세션 지표 계산 (체류시간, 이탈률)
+ * 🎯 V410-FIX: country 필터 지원
  */
-async function calculateSessionMetrics(from: Date, to: Date): Promise<GrowthStatsResponse['sessionMetrics']> {
+async function calculateSessionMetrics(from: Date, to: Date, country?: string): Promise<GrowthStatsResponse['sessionMetrics']> {
+  // 기본 필터 조건
+  const baseFilters = [
+    gte(analyticsSessions.sessionStartAt, from),
+    lte(analyticsSessions.sessionStartAt, to),
+    sql`${analyticsSessions.trafficQuality} != 'internal_dev'`
+  ];
+  if (country) {
+    baseFilters.push(eq(analyticsSessions.ipCountry, country));
+  }
+  
   const result = await db
     .select({
       totalSessions: sql<number>`COUNT(*)`,
@@ -1014,11 +1037,7 @@ async function calculateSessionMetrics(from: Date, to: Date): Promise<GrowthStat
       bounceSessions: sql<number>`SUM(CASE WHEN ${analyticsSessions.isBounce} THEN 1 ELSE 0 END)`,
     })
     .from(analyticsSessions)
-    .where(and(
-      gte(analyticsSessions.sessionStartAt, from),
-      lte(analyticsSessions.sessionStartAt, to),
-      sql`${analyticsSessions.trafficQuality} != 'internal_dev'`
-    ));
+    .where(and(...baseFilters));
   
   const totalSessions = Number(result[0]?.totalSessions) || 0;
   const avgDurationSec = Number(result[0]?.avgDuration) || 0;
@@ -1045,9 +1064,20 @@ async function calculateSessionMetrics(from: Date, to: Date): Promise<GrowthStat
  * 일별 활성 사용자 추이 + Stickiness (DAU/MAU)
  * 각 날짜에 대해 해당 날짜의 DAU, 7일 WAU, 30일 MAU 및 stickiness 계산
  * 🎯 V410-FIX: SQL DATE 연산을 사용하여 시간대 문제 해결
+ * 🎯 V410-FIX: country 필터 지원
  */
-async function calculateDailyActiveUsersTrend(from: Date, to: Date): Promise<GrowthStatsResponse['dailyActiveUsersTrend']> {
+async function calculateDailyActiveUsersTrend(from: Date, to: Date, country?: string): Promise<GrowthStatsResponse['dailyActiveUsersTrend']> {
   const uvPattern = sql`COALESCE(${analyticsSessions.ipHash}, ${analyticsSessions.visitorId})`;
+  
+  // 기본 필터 조건
+  const baseFilters = [
+    gte(analyticsSessions.sessionStartAt, from),
+    lte(analyticsSessions.sessionStartAt, to),
+    sql`${analyticsSessions.trafficQuality} != 'internal_dev'`
+  ];
+  if (country) {
+    baseFilters.push(eq(analyticsSessions.ipCountry, country));
+  }
   
   // 날짜별 DAU 조회
   const dailyResult = await db
@@ -1056,11 +1086,7 @@ async function calculateDailyActiveUsersTrend(from: Date, to: Date): Promise<Gro
       dau: sql<number>`COUNT(DISTINCT ${uvPattern})`,
     })
     .from(analyticsSessions)
-    .where(and(
-      gte(analyticsSessions.sessionStartAt, from),
-      lte(analyticsSessions.sessionStartAt, to),
-      sql`${analyticsSessions.trafficQuality} != 'internal_dev'`
-    ))
+    .where(and(...baseFilters))
     .groupBy(sql`DATE(${analyticsSessions.sessionStartAt})`)
     .orderBy(sql`DATE(${analyticsSessions.sessionStartAt})`);
   
@@ -1071,26 +1097,34 @@ async function calculateDailyActiveUsersTrend(from: Date, to: Date): Promise<Gro
   for (const dayData of dailyResult) {
     const currentDateStr = String(dayData.date);
     
-    // SQL DATE 연산을 사용하여 rolling 기간 계산 (시간대 문제 방지)
-    // Rolling WAU (7일간 고유 방문자): DATE(session_start_at)가 해당 날짜 범위 내에 있는지 검사
+    // 🎯 V410-FIX: 파라미터화된 쿼리 사용 (SQL 인젝션 방지)
+    // Rolling WAU (7일간 고유 방문자)
+    const wauFilters = [
+      sql`DATE(${analyticsSessions.sessionStartAt}) >= DATE(${currentDateStr}) - INTERVAL '6 days'`,
+      sql`DATE(${analyticsSessions.sessionStartAt}) <= DATE(${currentDateStr})`,
+      sql`${analyticsSessions.trafficQuality} != 'internal_dev'`
+    ];
+    if (country) {
+      wauFilters.push(eq(analyticsSessions.ipCountry, country));
+    }
     const wauResult = await db
       .select({ count: sql<number>`COUNT(DISTINCT ${uvPattern})` })
       .from(analyticsSessions)
-      .where(and(
-        sql`DATE(${analyticsSessions.sessionStartAt}) >= DATE('${sql.raw(currentDateStr)}') - INTERVAL '6 days'`,
-        sql`DATE(${analyticsSessions.sessionStartAt}) <= DATE('${sql.raw(currentDateStr)}')`,
-        sql`${analyticsSessions.trafficQuality} != 'internal_dev'`
-      ));
+      .where(and(...wauFilters));
     
     // Rolling MAU (30일간 고유 방문자)
+    const mauFilters = [
+      sql`DATE(${analyticsSessions.sessionStartAt}) >= DATE(${currentDateStr}) - INTERVAL '29 days'`,
+      sql`DATE(${analyticsSessions.sessionStartAt}) <= DATE(${currentDateStr})`,
+      sql`${analyticsSessions.trafficQuality} != 'internal_dev'`
+    ];
+    if (country) {
+      mauFilters.push(eq(analyticsSessions.ipCountry, country));
+    }
     const mauResult = await db
       .select({ count: sql<number>`COUNT(DISTINCT ${uvPattern})` })
       .from(analyticsSessions)
-      .where(and(
-        sql`DATE(${analyticsSessions.sessionStartAt}) >= DATE('${sql.raw(currentDateStr)}') - INTERVAL '29 days'`,
-        sql`DATE(${analyticsSessions.sessionStartAt}) <= DATE('${sql.raw(currentDateStr)}')`,
-        sql`${analyticsSessions.trafficQuality} != 'internal_dev'`
-      ));
+      .where(and(...mauFilters));
     
     const dau = Number(dayData.dau) || 0;
     const wau = Number(wauResult[0]?.count) || 0;
@@ -1112,30 +1146,32 @@ async function calculateDailyActiveUsersTrend(from: Date, to: Date): Promise<Gro
 /**
  * Creator 전환율 및 콘텐츠 생산성 지표
  * 🎯 V410-FIX: COALESCE 패턴 + internal_dev 제외
+ * 🎯 V410-FIX: country 필터 지원
  */
-async function calculateCreatorMetrics(from: Date, to: Date): Promise<GrowthStatsResponse['creatorMetrics']> {
+async function calculateCreatorMetrics(from: Date, to: Date, country?: string): Promise<GrowthStatsResponse['creatorMetrics']> {
   const uvPattern = sql`COALESCE(${analyticsSessions.ipHash}, ${analyticsSessions.visitorId})`;
+  
+  // 기본 필터 조건
+  const baseFilters = [
+    gte(analyticsSessions.sessionStartAt, from),
+    lte(analyticsSessions.sessionStartAt, to),
+    sql`${analyticsSessions.trafficQuality} != 'internal_dev'`
+  ];
+  if (country) {
+    baseFilters.push(eq(analyticsSessions.ipCountry, country));
+  }
   
   // 전체 방문자 수 (COALESCE 패턴)
   const totalVisitorsResult = await db
     .select({ count: sql<number>`COUNT(DISTINCT ${uvPattern})` })
     .from(analyticsSessions)
-    .where(and(
-      gte(analyticsSessions.sessionStartAt, from),
-      lte(analyticsSessions.sessionStartAt, to),
-      sql`${analyticsSessions.trafficQuality} != 'internal_dev'`
-    ));
+    .where(and(...baseFilters));
   
   // Creator 수 (is_creator = true, COALESCE 패턴)
   const creatorsResult = await db
     .select({ count: sql<number>`COUNT(DISTINCT ${uvPattern})` })
     .from(analyticsSessions)
-    .where(and(
-      gte(analyticsSessions.sessionStartAt, from),
-      lte(analyticsSessions.sessionStartAt, to),
-      sql`${analyticsSessions.isCreator} = true`,
-      sql`${analyticsSessions.trafficQuality} != 'internal_dev'`
-    ));
+    .where(and(...baseFilters, sql`${analyticsSessions.isCreator} = true`));
   
   const totalVisitors = Number(totalVisitorsResult[0]?.count) || 0;
   const totalCreators = Number(creatorsResult[0]?.count) || 0;
@@ -1145,16 +1181,11 @@ async function calculateCreatorMetrics(from: Date, to: Date): Promise<GrowthStat
   // analytics_sessions와 조인하여 internal_dev 트래픽 필터링
   const { tokenUsage } = await import("@shared/schema");
   
-  // 검증된 방문자 ID 목록 (internal_dev 제외)
+  // 검증된 방문자 ID 목록 (internal_dev 제외 + country 필터)
   const validVisitorIds = await db
     .select({ visitorId: analyticsSessions.visitorId })
     .from(analyticsSessions)
-    .where(and(
-      gte(analyticsSessions.sessionStartAt, from),
-      lte(analyticsSessions.sessionStartAt, to),
-      sql`${analyticsSessions.trafficQuality} != 'internal_dev'`,
-      sql`${analyticsSessions.visitorId} IS NOT NULL`
-    ));
+    .where(and(...baseFilters, sql`${analyticsSessions.visitorId} IS NOT NULL`));
   
   const validVisitorIdSet = new Set(validVisitorIds.map(v => v.visitorId));
   
@@ -1214,24 +1245,22 @@ async function calculateCreatorMetrics(from: Date, to: Date): Promise<GrowthStat
 /**
  * 통합 Growth Stats API
  * 🎯 V410 Phase 4-3: 세션 지표 및 일별 추이 추가
- * 🎯 V410-FIX: days 파라미터를 정확하게 처리 (1일 = 오늘만, 7일 = 오늘 + 6일 전)
+ * 🎯 V410-FIX: startDate/endDate/country 파라미터 지원
  */
-export async function getGrowthStats(days: number = 30): Promise<GrowthStatsResponse> {
-  const effectiveDays = Math.max(1, days);
-  const now = new Date();
-  const to = new Date(now);
-  to.setHours(23, 59, 59, 999);
-  const from = new Date(now);
+export async function getGrowthStats(startDate: Date, endDate: Date, country?: string): Promise<GrowthStatsResponse> {
+  const from = new Date(startDate);
   from.setHours(0, 0, 0, 0);
-  from.setDate(from.getDate() - (effectiveDays - 1));
+  const to = new Date(endDate);
+  to.setHours(23, 59, 59, 999);
+  const effectiveDays = Math.max(1, Math.ceil((to.getTime() - from.getTime()) / (1000 * 60 * 60 * 24)));
   
   const [activeUsers, sessionMetrics, dailyActiveUsersTrend, userSegmentation, referrerAnalysis, creatorMetrics] = await Promise.all([
-    calculateActiveUsers(now),
-    calculateSessionMetrics(from, to),
-    calculateDailyActiveUsersTrend(from, to),
-    calculateUserSegmentation(from, to),
-    calculateReferrerAnalysis(from, to),
-    calculateCreatorMetrics(from, to),
+    calculateActiveUsers(to, country),
+    calculateSessionMetrics(from, to, country),
+    calculateDailyActiveUsersTrend(from, to, country),
+    calculateUserSegmentation(from, to, country),
+    calculateReferrerAnalysis(from, to, country),
+    calculateCreatorMetrics(from, to, country),
   ]);
   
   return {
