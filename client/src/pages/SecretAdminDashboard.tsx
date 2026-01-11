@@ -4,12 +4,13 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { format, subDays, startOfDay, endOfDay } from 'date-fns';
 import { ko } from 'date-fns/locale';
 import { 
-  RefreshCw, Users, DollarSign, Globe, Monitor, 
+  RefreshCw, Users, DollarSign, Globe, Monitor, UserX, 
   Lock, Eye, EyeOff, TrendingUp, Smartphone, Laptop, CalendarIcon
 } from 'lucide-react';
 import {
@@ -76,6 +77,7 @@ export default function SecretAdminDashboard() {
     to: new Date(),
   });
   const [excludeLegacy, setExcludeLegacy] = useState(false);
+  const [excludeAdminIp, setExcludeAdminIp] = useState(true); // 🎯 V402: 관리자 IP 제외 (기본값: 켜짐)
 
   const fetchData = useCallback(async () => {
     if (!token) return;
@@ -89,7 +91,7 @@ export default function SecretAdminDashboard() {
       const endDate = endOfDay(dateRange.to).toISOString();
       const dateParams = `startDate=${startDate}&endDate=${endDate}`;
 
-      const legacyParam = `&excludeLegacy=${excludeLegacy}`;
+      const legacyParam = `&excludeLegacy=${excludeLegacy}&excludeAdminIp=${excludeAdminIp}`;
       const [dashboardRes, trendsRes, deviceRes, countriesRes, dailyRes] = await Promise.all([
         fetch(`/api/secret-admin/${secretPath}/dashboard?${dateParams}${countryParam}${legacyParam}`, { headers }),
         fetch(`/api/secret-admin/${secretPath}/daily-trends?${dateParams}${countryParam}${legacyParam}`, { headers }),
@@ -125,7 +127,7 @@ export default function SecretAdminDashboard() {
     } finally {
       setIsLoading(false);
     }
-  }, [token, secretPath, selectedCountry, dateRange, excludeLegacy]);
+  }, [token, secretPath, selectedCountry, dateRange, excludeLegacy, excludeAdminIp]);
 
   useEffect(() => {
     if (isAuthenticated && token) {
@@ -329,6 +331,18 @@ export default function SecretAdminDashboard() {
                 />
               </PopoverContent>
             </Popover>
+            <div className="flex items-center gap-2 mr-4">
+              <Checkbox 
+                id="excludeAdminIp"
+                checked={excludeAdminIp}
+                onCheckedChange={(checked) => setExcludeAdminIp(!!checked)}
+                className="border-slate-600"
+              />
+              <label htmlFor="excludeAdminIp" className="text-sm text-slate-400 cursor-pointer flex items-center gap-1">
+                <UserX className="w-3 h-3" />
+                관리자 제외
+              </label>
+            </div>
             <Button
               onClick={fetchData}
               variant="outline"

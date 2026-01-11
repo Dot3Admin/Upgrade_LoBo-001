@@ -17010,8 +17010,9 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
       }
       const countryFilter = req.query.country as string | undefined;
       const excludeLegacy = req.query.excludeLegacy === 'true';
+      const excludeAdminIp = req.query.excludeAdminIp === 'true';
       
-      const dashboard = await storage.getSecretAdminDashboard({ startDate, endDate, countryFilter, excludeLegacy });
+      const dashboard = await storage.getSecretAdminDashboard({ startDate, endDate, countryFilter, excludeLegacy, excludeAdminIp });
       res.json(dashboard);
     } catch (error) {
       console.error('[🔥 비밀 대시보드 조회 실패]:', error);

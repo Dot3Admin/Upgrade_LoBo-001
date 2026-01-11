@@ -732,16 +732,17 @@ export async function resolveGeo(req: Request, hints: ClientHints = {}): Promise
     return result;
   }
 
-  // 3. Check DB cache
+  // 3. Check DB cache - ONLY use if country is resolved
   const dbCached = await getFromDbCache(cacheKey);
-  if (dbCached) {
-    geoLog("Loaded from Cache", dbCached.country || "Unknown", { source: "db" });
+  if (dbCached && dbCached.country) {
+    geoLog("Loaded from Cache", dbCached.country, { source: "db" });
     geoMeta.resolvedBy = "db_cache";
     memCache.set(cacheKey, { value: dbCached, expiresAt: now + GEO_CACHE_TTL_HOURS * 60 * 60 * 1000 });
     return { ...dbCached, geoMeta };
   }
+  // 🔧 FIX: Skip bad cache entries with no country, continue to fresh resolution
 
-  // 4. Try ipapi.co (with daily guard)
+  // 4. Try ipapi.co (with daily guard) - ONLY return if country is resolved
   if (ip !== "0.0.0.0" && !isPrivateIp(ip)) {
     const canCall = await canCallIpapiToday();
     
@@ -750,14 +751,19 @@ export async function resolveGeo(req: Request, hints: ClientHints = {}): Promise
       await incrementIpapiUsage();
       
       geoLog("API Called (ipapi.co)", ipapiResult.country || "Unknown", { city: ipapiResult.city });
-      if (ipapiResult.country) logPriorityCountry(ipapiResult.country, ipapiResult.city, "Syncing to DB (ipapi.co)");
-      geoMeta.resolvedBy = "ipapi.co";
-      const result = { ...ipapiResult, lang: hints.lang || null, geoMeta: { ...geoMeta, ...ipapiResult.geoMeta } };
       
-      memCache.set(cacheKey, { value: result, expiresAt: now + GEO_CACHE_TTL_HOURS * 60 * 60 * 1000 });
-      await saveToDbCache(cacheKey, ipHash, dayDate, result);
-      
-      return result;
+      // 🔧 FIX: Only return and cache if country is successfully resolved
+      if (ipapiResult.country) {
+        logPriorityCountry(ipapiResult.country, ipapiResult.city, "Syncing to DB (ipapi.co)");
+        geoMeta.resolvedBy = "ipapi.co";
+        const result = { ...ipapiResult, lang: hints.lang || null, geoMeta: { ...geoMeta, ...ipapiResult.geoMeta } };
+        
+        memCache.set(cacheKey, { value: result, expiresAt: now + GEO_CACHE_TTL_HOURS * 60 * 60 * 1000 });
+        await saveToDbCache(cacheKey, ipHash, dayDate, result);
+        
+        return result;
+      }
+      // If country is null, continue to next fallback
     } else {
       geoMeta.quotaExceeded = true;
     }

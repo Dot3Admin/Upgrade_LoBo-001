@@ -4971,7 +4971,8 @@ export class DatabaseStorage implements IStorage {
 
   // 🔐 Step 2: 비밀 관리자 대시보드 - 종합 통계
   // 🎯 V401-G: 기간 내 총합으로 단순화 (오늘/총 카드 제거)
-  async getSecretAdminDashboard(params: { startDate?: Date; endDate?: Date; countryFilter?: string; excludeLegacy?: boolean } = {}): Promise<{
+  // 🎯 V402: excludeAdminIp 옵션 추가 - 특정 IP 제외
+  async getSecretAdminDashboard(params: { startDate?: Date; endDate?: Date; countryFilter?: string; excludeLegacy?: boolean; excludeAdminIp?: boolean } = {}): Promise<{
     periodVisitors: number;
     periodCost: number;
     byCountry: Array<{ country: string; city: string; visitors: number; cost: number; percentage: number }>;
@@ -4979,7 +4980,7 @@ export class DatabaseStorage implements IStorage {
     byFeature: Array<{ feature: string; model: string; calls: number; tokens: number; cost: number }>;
   }> {
     try {
-      const { startDate = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000), endDate = new Date(), countryFilter, excludeLegacy = false } = params;
+      const { startDate = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000), endDate = new Date(), countryFilter, excludeLegacy = false, excludeAdminIp = false } = params;
       
       // 🎯 V401-E: UTC 기준 날짜 정규화 (시간대 불일치 방지)
       const normalizedStartDate = new Date(startDate);
@@ -4992,7 +4993,8 @@ export class DatabaseStorage implements IStorage {
         startDate: normalizedStartDate, 
         endDate: normalizedEndDate, 
         countryFilter, 
-        excludeLegacy 
+        excludeLegacy,
+        excludeAdminIp
       });
       
       // 🎯 V401-G: 기간 내 총합만 계산 (오늘/총 분리 삭제)
@@ -5330,11 +5332,13 @@ export class DatabaseStorage implements IStorage {
   }
 
   // 🌍 V401: 일별 상세 통계 (Daily Breakdown)
+  // 🎯 V402: excludeAdminIp 옵션 추가 - 특정 IP 제외
   async getDailyBreakdown(params: {
     startDate?: Date;
     endDate?: Date;
     countryFilter?: string;
     excludeLegacy?: boolean;
+    excludeAdminIp?: boolean;
   } = {}): Promise<Array<{
     date: string;
     visitors: number;
@@ -5348,6 +5352,7 @@ export class DatabaseStorage implements IStorage {
         endDate = new Date(),
         countryFilter,
         excludeLegacy = false,
+        excludeAdminIp = false,
       } = params;
 
       // 🎯 V401-E: UTC 기준 날짜 정규화 (시간대 불일치 방지)
@@ -5356,11 +5361,36 @@ export class DatabaseStorage implements IStorage {
       const normalizedEndDate = new Date(endDate);
       normalizedEndDate.setUTCHours(23, 59, 59, 999);
 
+      // 🎯 V402: 관리자 visitorId 제외 목록 조회 (세션 수가 많은 활성 테스터 식별)
+      let adminVisitorIds: string[] = [];
+      if (excludeAdminIp) {
+        // 하루에 10개 이상 세션을 생성한 visitorId를 관리자로 간주
+        const adminCandidates = await db
+          .select({
+            visitorId: analyticsSessions.visitorId,
+            sessionCount: sql<number>`COUNT(*)`,
+          })
+          .from(analyticsSessions)
+          .where(sql`${analyticsSessions.sessionStartAt} >= ${normalizedStartDate} AND ${analyticsSessions.sessionStartAt} <= ${normalizedEndDate}`)
+          .groupBy(analyticsSessions.visitorId)
+          .having(sql`COUNT(*) >= 10`);
+        
+        adminVisitorIds = adminCandidates.map(a => a.visitorId);
+        if (adminVisitorIds.length > 0) {
+          console.log(`[V402] Excluding ${adminVisitorIds.length} admin visitorIds from statistics`);
+        }
+      }
+
       // 🎯 V401-B: 방문자 수는 analyticsSessions에서 계산 (UTC 정규화 적용)
       let sessionWhereClause = sql`${analyticsSessions.sessionStartAt} >= ${normalizedStartDate} AND ${analyticsSessions.sessionStartAt} <= ${normalizedEndDate}`;
       
       if (countryFilter && countryFilter !== 'all') {
         sessionWhereClause = sql`${sessionWhereClause} AND ${analyticsSessions.ipCountry} = ${countryFilter}`;
+      }
+      
+      // 🎯 V402: 관리자 visitorId 제외
+      if (excludeAdminIp && adminVisitorIds.length > 0) {
+        sessionWhereClause = sql`${sessionWhereClause} AND ${analyticsSessions.visitorId} NOT IN (${sql.join(adminVisitorIds.map(id => sql`${id}`), sql`, `)})`;
       }
 
       // 🎯 V401-B: 비용은 tokenUsage에서 계산 (UTC 정규화 적용)
@@ -5371,6 +5401,11 @@ export class DatabaseStorage implements IStorage {
       
       if (countryFilter && countryFilter !== 'all') {
         costWhereClause = sql`${costWhereClause} AND ${tokenUsage.ipCountry} = ${countryFilter}`;
+      }
+      
+      // 🎯 V402: 관리자 visitorId 비용 데이터에서도 제외
+      if (excludeAdminIp && adminVisitorIds.length > 0) {
+        costWhereClause = sql`${costWhereClause} AND (${tokenUsage.visitorId} IS NULL OR ${tokenUsage.visitorId} NOT IN (${sql.join(adminVisitorIds.map(id => sql`${id}`), sql`, `)}))`;
       }
 
       // 🎯 V401-E: 방문자 일별 데이터 (UTC 시간대 명시)
