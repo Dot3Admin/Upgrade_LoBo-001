@@ -66,6 +66,15 @@ export default function SecretAdminDashboard() {
   const [token, setToken] = useState('');
   const [isLoading, setIsLoading] = useState(false);
 
+  // 페이지 새로고침 시 저장된 토큰 복원
+  useEffect(() => {
+    const savedToken = sessionStorage.getItem(`admin_token_${secretPath}`);
+    if (savedToken) {
+      setToken(savedToken);
+      setIsAuthenticated(true);
+    }
+  }, [secretPath]);
+
   const [dashboard, setDashboard] = useState<DashboardData | null>(null);
   const [dailyTrends, setDailyTrends] = useState<DailyTrend[]>([]);
   const [deviceStats, setDeviceStats] = useState<DeviceStats | null>(null);
@@ -104,6 +113,7 @@ export default function SecretAdminDashboard() {
         if (dashboardRes.status === 401) {
           setIsAuthenticated(false);
           setToken('');
+          sessionStorage.removeItem(`admin_token_${secretPath}`);
           return;
         }
         throw new Error('API 요청 실패');
@@ -152,6 +162,8 @@ export default function SecretAdminDashboard() {
         setToken(data.token);
         setIsAuthenticated(true);
         setPassword('');
+        // 토큰을 sessionStorage에 저장하여 새로고침 후에도 유지
+        sessionStorage.setItem(`admin_token_${secretPath}`, data.token);
       } else if (res.status === 404) {
         window.location.href = '/';
       } else {
