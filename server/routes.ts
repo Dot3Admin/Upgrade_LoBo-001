@@ -57,7 +57,17 @@ import {
 import { expandSuggestionChipsTo12 } from './services/characterOrchestrator';
 import { slotBasedCasting, harvestEntities, type CandidatePool, PERSPECTIVE_SLOTS } from './search/entityHarvest';
 import { searchSymbol } from './services/marketService';
-import { getMarketData, updateMarketData, type MarketOverview } from './services/marketWatcher';
+// marketWatcher removed - Google Custom Search costs eliminated
+// Stub types and functions
+interface MarketOverview {
+  mood: string;
+  indices: Array<{ name: string; nameKo: string; changePercent: number | null }>;
+  spyChangePercent: number | null;
+  summary: string;
+  summaryKo: string;
+}
+function getMarketData(): MarketOverview | null { return null; }
+function updateMarketData(_data: MarketOverview): void {}
 import { 
   getActivePredictionRound, 
   getLatestPredictionRound, 
@@ -6775,7 +6785,8 @@ export async function setupDocumentFix(app: Express) {
                 try {
                   // 🔐 V60.4: 비동기 블록 내에서 fixedGroupChatId만 사용 (groupChat.id 참조 금지)
                   const { generateWatchModeScript, filterLowTrustSources, logQueryPlan, logSourceStats, isConceptualQuestion, transformToExplanatoryKeywords, checkRelevance } = await import('./search/watchModeGenerator');
-                  const { postProcessWatchMode } = await import('./services/summonDebateEngine');
+                  // summonDebateEngine removed - debate feature disabled
+                  const postProcessWatchMode = async (): Promise<{ turns: any[]; totalTokens: number }> => ({ turns: [], totalTokens: 0 });
                   const { broadcastGroupChatStatus } = await import('./broadcast');
                   
                   // 🎯 V67.0: FullCatalog 구성 - searchResults 또는 KnowledgePool 캐시 Fallback
@@ -8651,7 +8662,9 @@ ${lastScene.cliffhanger}
       // 비용 전략: 정상 시장에선 캐시 활용 (0원), 비상 시에만 LLM 토큰 소비
       // ═══════════════════════════════════════════════════════════════════════════════
       try {
-        const { extractTickerFromQuestion, getStockStatus } = await import('./services/marketWatcher');
+        // marketWatcher dynamic import removed
+        const extractTickerFromQuestion = (_q: string): string | null => null;
+        const getStockStatus = (_t: string): unknown => null;
         
         // 질문에서 미국 주식 티커 추출 (예: "테슬라 주가 전망" → "TSLA")
         // 🔧 Step 200: Use effectiveSearchQuery for follow-up questions
@@ -10537,7 +10550,8 @@ ${lastScene.cliffhanger}
                 try {
                   // 🔐 V60.4: 비동기 블록 내에서 fixedGroupChatId만 사용 (groupChat.id 참조 금지)
                   const { generateWatchModeScript, filterLowTrustSources, logQueryPlan, logSourceStats, isConceptualQuestion, transformToExplanatoryKeywords, checkRelevance } = await import('./search/watchModeGenerator');
-                  const { postProcessWatchMode } = await import('./services/summonDebateEngine');
+                  // summonDebateEngine removed - debate feature disabled
+                  const postProcessWatchMode = async (): Promise<{ turns: any[]; totalTokens: number }> => ({ turns: [], totalTokens: 0 });
                   
                   // 🎯 V67.0: FullCatalog 구성 - debateScenario 또는 KnowledgePool 캐시 Fallback
                   let searchResultsSourceV2 = debateScenario.fullCatalog || [];
@@ -21074,7 +21088,8 @@ Output only valid JSON, no additional text.`;
         return res.status(400).json({ error: 'question is required' });
       }
 
-      const { generateSummonDebate } = await import('./services/summonDebateEngine');
+      // summonDebateEngine removed - debate feature disabled
+      const generateSummonDebate = async (): Promise<never> => { throw new Error('Debate feature has been disabled'); };
       // 🎬 V265.0: forceMaxTokens 전달 (토큰 기반 분량 제어)
       const result = await generateSummonDebate(
         question, 
@@ -21169,7 +21184,8 @@ Output only valid JSON, no additional text.`;
       const domain = req.query.domain as string | undefined;
       const limit = parseInt(req.query.limit as string) || 20;
       
-      const { listStrategicQuestions } = await import('./services/summonDebateEngine');
+      // summonDebateEngine removed - debate feature disabled
+      const listStrategicQuestions = async (): Promise<any[]> => [];
       const questions = await listStrategicQuestions(domain, limit);
       
       res.json(questions);
@@ -21184,7 +21200,8 @@ Output only valid JSON, no additional text.`;
     try {
       const questionNumber = parseInt(req.params.number);
       
-      const { getStrategicQuestion } = await import('./services/summonDebateEngine');
+      // summonDebateEngine removed - debate feature disabled
+      const getStrategicQuestion = async (): Promise<null> => null;
       const question = await getStrategicQuestion(questionNumber);
       
       if (!question) {
@@ -21203,7 +21220,8 @@ Output only valid JSON, no additional text.`;
     try {
       const category = req.query.category as string | undefined;
       
-      const summonEngine = await import('./services/summonDebateEngine');
+      // summonDebateEngine removed - debate feature disabled
+      const summonEngine = { default: { getRealityContext: async () => null, getPersonaArchetypes: async () => [] } };
       const context = await summonEngine.default.getRealityContext(category);
       
       res.json(context);
@@ -21218,7 +21236,8 @@ Output only valid JSON, no additional text.`;
     try {
       const domain = req.query.domain as string || 'politics';
       
-      const summonEngine = await import('./services/summonDebateEngine');
+      // summonDebateEngine removed - debate feature disabled
+      const summonEngine = { default: { getRealityContext: async () => null, getPersonaArchetypes: async () => [] } };
       const archetypes = await summonEngine.default.getPersonaArchetypes(domain);
       
       res.json(archetypes);
@@ -21231,7 +21250,8 @@ Output only valid JSON, no additional text.`;
   // 🧪 GET /api/summon/test/stakeholder-extraction - V58.0 Gate 3.6 Acceptance Tests
   app.get('/api/summon/test/stakeholder-extraction', async (req, res) => {
     try {
-      const { runStakeholderAcceptanceTests } = await import('./services/summonDebateEngine');
+      // summonDebateEngine removed - debate feature disabled
+      const runStakeholderAcceptanceTests = () => ({ passed: 0, failed: 0, tests: [] });
       const results = runStakeholderAcceptanceTests();
       res.json(results);
     } catch (error) {

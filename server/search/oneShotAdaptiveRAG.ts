@@ -9,7 +9,17 @@ import {
   generateStanceInstruction, 
   applyStanceGuard 
 } from '../services/stanceGuard';
-import { type Stakeholder } from '../services/summonDebateEngine';
+// summonDebateEngine removed - debate feature disabled
+
+// Define Stakeholder type locally (minimal interface for backward compatibility)
+export interface Stakeholder {
+  name: string;
+  role: string;
+  stance?: string;
+  kind?: 'platform' | 'agency' | 'person' | 'organization' | 'regulator' | 'expert' | 'victim' | 'industry' | 'public';
+  source?: string;
+  mustInclude?: boolean;
+}
 
 // ============================================================
 // 🎯 V58.1: Perspectives Minimum Guarantee System

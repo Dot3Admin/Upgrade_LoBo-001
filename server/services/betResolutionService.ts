@@ -41,6 +41,9 @@ export class BetResolutionService {
   }
 
   async searchForEvidence(query: string, maxResults: number = 5): Promise<SearchResult[]> {
+    // 🚫 DISABLED: Google Custom Search API calls disabled to eliminate costs
+    console.log('[🚫 SEARCH DISABLED] searchForEvidence disabled - returning empty results');
+    return [];
     if (!GOOGLE_CUSTOM_SEARCH_API_KEY || !GOOGLE_CUSTOM_SEARCH_CX) {
       console.warn('[BetResolution] No Google Custom Search credentials, skipping search');
       return [];

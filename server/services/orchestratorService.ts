@@ -21,7 +21,21 @@ import {
   type InsightCard,
   type SearchMode
 } from './newsService.js';
-import { getMarketData, checkOutperformance, isSurging, type MarketOverview } from './marketWatcher.js';
+// marketWatcher.js removed - Google Custom Search costs eliminated
+
+// Stub types and functions (market watcher disabled)
+export interface MarketOverview {
+  mood: string;
+  indices: Array<{ name: string; nameKo: string; changePercent: number | null }>;
+  spyChangePercent: number | null;
+  summary: string;
+  summaryKo: string;
+}
+function getMarketData(): MarketOverview | null { return null; }
+function checkOutperformance(_stockChange: number): { isOutperforming: boolean; outperformance: number; marketChange: number } {
+  return { isOutperforming: false, outperformance: 0, marketChange: 0 };
+}
+function isSurging(_stockChange: number): boolean { return false; }
 
 export type { InsightCard, SearchMode } from './newsService.js';
 

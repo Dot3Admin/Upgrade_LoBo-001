@@ -21,12 +21,27 @@ import {
   calculateAdaptiveTTL,
   type UltimateResponse
 } from './oneShotAdaptiveRAG.js';
-import { 
-  extractStakeholdersFromContext, 
-  applyWatchModePipeline,
-  type Stakeholder,
-  type VerdictDialogueTurn as WatchModeVerdictTurn
-} from '../services/summonDebateEngine.js';
+// summonDebateEngine removed - debate feature disabled
+// Define minimal types locally for backward compatibility
+export interface Stakeholder {
+  name: string;
+  role?: string;
+  stance?: string;
+  kind?: 'platform' | 'agency' | 'person' | 'organization';
+  source?: string;
+  mustInclude?: boolean;
+}
+type WatchModeVerdictTurn = { speaker: string; content: string; };
+
+// Stub: extractStakeholdersFromContext - returns empty (search disabled)
+function extractStakeholdersFromContext(
+  _question: string,
+  _catalog: Array<{ title: string; url: string; snippet: string; source: string }>,
+  _lang: 'ko' | 'en'
+): Stakeholder[] {
+  console.log('[extractStakeholdersFromContext] Disabled - returning empty array');
+  return [];
+}
 import { type ProvokerMetadata } from '../services/stanceGuard.js';
 import {
   getCachedResults,
@@ -36,7 +51,16 @@ import {
 } from './persistentKnowledgePool.js';
 import { getTranslations } from '../services/translationService.js';
 import { detectVIPsFromNews, type VIPParticipant } from '../services/characterOrchestrator.js';
-import { getMarketData, checkOutperformance, isSurging } from '../services/marketWatcher.js';
+// marketWatcher.js removed - Google Custom Search costs eliminated
+// Stub types and functions (market watcher disabled)
+interface MarketOverview {
+  mood: string;
+  indices: Array<{ name: string; nameKo: string; changePercent: number | null }>;
+  spyChangePercent: number | null;
+  summary: string;
+  summaryKo: string;
+}
+function getMarketData(): MarketOverview | null { return null; }
 import { storage } from '../storage.js';
 import { enforcePingPongTurns } from '../utils/v49PingPongGuard.js';
 import PQueue from 'p-queue';

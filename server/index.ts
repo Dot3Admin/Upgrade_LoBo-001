@@ -10,7 +10,7 @@ import { setupVite, serveStatic, log } from "./vite";
 // import { initializeSampleUsers, initializeSampleOrganizations } from "./initialize-sample-users";
 // import { initializeLiveNews, runScheduledNewsUpdate } from "./googleNewsService";
 // import { betResolutionService } from "./services/betResolutionService";
-// import { startMarketWatcher } from "./services/marketWatcher";
+// marketWatcher.ts removed - Google Custom Search costs eliminated
 
 // 🚀 Re-export broadcast functions from separate module (순환 참조 방지)
 export {
