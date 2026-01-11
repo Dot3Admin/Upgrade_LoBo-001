@@ -1818,16 +1818,14 @@ Only include persons with identifiable roles/titles. Skip generic mentions witho
     
     const responseText = result.response.text();
     
-    // V402: Gemini 사용량 로깅
+    // V404: Gemini 사용량 로깅 (usageMetadata 없어도 기록)
     const usageMetadata1 = (result.response as any).usageMetadata;
-    if (usageMetadata1) {
-      logGeminiUsage({
-        model: 'gemini-2.0-flash-lite',
-        promptTokens: usageMetadata1.promptTokenCount || 0,
-        completionTokens: usageMetadata1.candidatesTokenCount || 0,
-        feature: 'search-metadata',
-      }).catch(err => console.error('[V402] Person info logging failed:', err));
-    }
+    logGeminiUsage({
+      model: 'gemini-2.0-flash-lite',
+      promptTokens: usageMetadata1?.promptTokenCount || Math.ceil(prompt.length / 4),
+      completionTokens: usageMetadata1?.candidatesTokenCount || Math.ceil(responseText.length / 4),
+      feature: 'search-metadata',
+    }).catch(err => console.error('[V404] Person info logging failed:', err));
     
     const jsonMatch = responseText.match(/\{[\s\S]*\}/);
     if (!jsonMatch) {
@@ -3243,11 +3241,12 @@ NOW GENERATE THE JSON:`;
     
     // V402: Gemini 사용량 로깅
     const usageMetadata2 = (response as any).usageMetadata;
-    if (usageMetadata2) {
+    // V404: Always log Gemini usage
+    {
       logGeminiUsage({
         model: 'gemini-2.0-flash',
-        promptTokens: usageMetadata2.promptTokenCount || 0,
-        completionTokens: usageMetadata2.candidatesTokenCount || 0,
+        promptTokens: usageMetadata2?.promptTokenCount || 0,
+        completionTokens: usageMetadata2?.candidatesTokenCount || 0,
         feature: 'search-metadata',
       }).catch(err => console.error('[V402] Composite query logging failed:', err));
     }
@@ -3771,11 +3770,12 @@ JSON 응답:`;
     
     // V402: Gemini 사용량 로깅
     const usageMetadata3 = (response as any).usageMetadata;
-    if (usageMetadata3) {
+    // V404: Always log Gemini usage
+    {
       logGeminiUsage({
         model: 'gemini-2.0-flash',
-        promptTokens: usageMetadata3.promptTokenCount || 0,
-        completionTokens: usageMetadata3.candidatesTokenCount || 0,
+        promptTokens: usageMetadata3?.promptTokenCount || 0,
+        completionTokens: usageMetadata3?.candidatesTokenCount || 0,
         feature: 'search-metadata',
       }).catch(err => console.error('[V402] Perspective logging failed:', err));
     }
@@ -4296,11 +4296,12 @@ Year:`;
           
           // V402: Gemini 사용량 로깅
           const usageMetadata4 = (result.response as any).usageMetadata;
-          if (usageMetadata4) {
+          // V404: Always log
+          {
             logGeminiUsage({
               model: 'gemini-2.5-flash',
-              promptTokens: usageMetadata4.promptTokenCount || 0,
-              completionTokens: usageMetadata4.candidatesTokenCount || 0,
+              promptTokens: usageMetadata4?.promptTokenCount || 0,
+              completionTokens: usageMetadata4?.candidatesTokenCount || 0,
               feature: 'search-metadata',
             }).catch(err => console.error('[V402] Year extraction logging failed:', err));
           }
@@ -5833,11 +5834,12 @@ CRITICAL: Output ONLY the JSON object. No markdown, no extra text.`;
     
     // V402: Gemini 사용량 로깅
     const usageMetadata5 = (result.response as any).usageMetadata;
-    if (usageMetadata5) {
+    // V404: Always log
+    {
       logGeminiUsage({
         model: 'gemini-2.0-flash',
-        promptTokens: usageMetadata5.promptTokenCount || 0,
-        completionTokens: usageMetadata5.candidatesTokenCount || 0,
+        promptTokens: usageMetadata5?.promptTokenCount || 0,
+        completionTokens: usageMetadata5?.candidatesTokenCount || 0,
         feature: 'debate',
       }).catch(err => console.error('[V402] Anchor teaser logging failed:', err));
     }
@@ -6197,11 +6199,12 @@ JSON 형식으로만 응답:
     
     // V402: Gemini 사용량 로깅
     const usageMetadata6 = (result.response as any).usageMetadata;
-    if (usageMetadata6) {
+    // V404: Always log
+    {
       logGeminiUsage({
         model: modelName,
-        promptTokens: usageMetadata6.promptTokenCount || 0,
-        completionTokens: usageMetadata6.candidatesTokenCount || 0,
+        promptTokens: usageMetadata6?.promptTokenCount || 0,
+        completionTokens: usageMetadata6?.candidatesTokenCount || 0,
         feature: 'debate',
       }).catch(err => console.error('[V402] First debate turn logging failed:', err));
     }
@@ -6360,11 +6363,12 @@ JSON 형식으로만 응답:
     
     // V402: Gemini 사용량 로깅
     const usageMetadata7 = (result.response as any).usageMetadata;
-    if (usageMetadata7) {
+    // V404: Always log
+    {
       logGeminiUsage({
         model: modelName,
-        promptTokens: usageMetadata7.promptTokenCount || 0,
-        completionTokens: usageMetadata7.candidatesTokenCount || 0,
+        promptTokens: usageMetadata7?.promptTokenCount || 0,
+        completionTokens: usageMetadata7?.candidatesTokenCount || 0,
         feature: 'debate',
       }).catch(err => console.error('[V402] Remaining debate turns logging failed:', err));
     }
@@ -10373,11 +10377,12 @@ Previous response FAILED turn count validation!
           
           // V402: Gemini 사용량 로깅
           const usageMetadata8 = (result.response as any).usageMetadata;
-          if (usageMetadata8) {
+          // V404: Always log
+          {
             logGeminiUsage({
               model: 'gemini-2.0-flash',
-              promptTokens: usageMetadata8.promptTokenCount || 0,
-              completionTokens: usageMetadata8.candidatesTokenCount || 0,
+              promptTokens: usageMetadata8?.promptTokenCount || 0,
+              completionTokens: usageMetadata8?.candidatesTokenCount || 0,
               feature: 'debate',
             }).catch(err => console.error('[V402] Debate main logging failed:', err));
           }
@@ -11238,11 +11243,12 @@ Previous response FAILED turn count validation!
       
       // V402: Gemini 사용량 로깅
       const usageMetadata9 = (anchorResult.response as any).usageMetadata;
-      if (usageMetadata9) {
+      // V404: Always log
+      {
         logGeminiUsage({
           model: 'gemini-2.0-flash',
-          promptTokens: usageMetadata9.promptTokenCount || 0,
-          completionTokens: usageMetadata9.candidatesTokenCount || 0,
+          promptTokens: usageMetadata9?.promptTokenCount || 0,
+          completionTokens: usageMetadata9?.candidatesTokenCount || 0,
           feature: 'debate',
         }).catch(err => console.error('[V402] Anchor LLM logging failed:', err));
       }
@@ -11937,11 +11943,12 @@ ${useInferenceMode ? `- INFERENCE MODE: Use subjunctive/hypothetical language ("
     
     // V402: Gemini 사용량 로깅
     const usageMetadata10 = (response as any).usageMetadata;
-    if (usageMetadata10) {
+    // V404: Always log
+    {
       logGeminiUsage({
         model: modelName,
-        promptTokens: usageMetadata10.promptTokenCount || 0,
-        completionTokens: usageMetadata10.candidatesTokenCount || 0,
+        promptTokens: usageMetadata10?.promptTokenCount || 0,
+        completionTokens: usageMetadata10?.candidatesTokenCount || 0,
         feature: 'debate',
       }).catch(err => console.error('[V402] Speaker expansion logging failed:', err));
     }
@@ -12247,7 +12254,8 @@ Icons: ⚖️ (authority/법조), 📊 (analyst), 🎤 (spokesperson), 👔 (exe
     
     // V402: Gemini 사용량 로깅
     const usageMetadata11 = (response as any).usageMetadata;
-    if (usageMetadata11) {
+    // V404: Always log
+    {
       logGeminiUsage({
         model: modelName,
         promptTokens: usageMetadata11.promptTokenCount || 0,

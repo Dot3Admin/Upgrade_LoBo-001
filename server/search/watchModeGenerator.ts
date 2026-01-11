@@ -1809,16 +1809,14 @@ RULES:
     const responseText = result.response.text();
     console.log(`[STANCE] TRACE=${traceId} response_length=${responseText.length}`);
     
-    // V402: Gemini 사용량 로깅
+    // V404: Gemini 사용량 로깅 (usageMetadata 없어도 추정값으로 기록)
     const usageMetadata = (result.response as any).usageMetadata;
-    if (usageMetadata) {
-      logGeminiUsage({
-        model: 'gemini-2.0-flash',
-        promptTokens: usageMetadata.promptTokenCount || 0,
-        completionTokens: usageMetadata.candidatesTokenCount || 0,
-        feature: 'scenario-generation',
-      }).catch(err => console.error('[V402] Watch stance logging failed:', err));
-    }
+    logGeminiUsage({
+      model: 'gemini-2.0-flash',
+      promptTokens: usageMetadata?.promptTokenCount || Math.ceil(systemPrompt.length / 4),
+      completionTokens: usageMetadata?.candidatesTokenCount || Math.ceil(responseText.length / 4),
+      feature: 'scenario-generation',
+    }).catch(err => console.error('[V404] Watch stance logging failed:', err));
     
     // Parse JSON from response
     const jsonMatch = responseText.match(/\{[\s\S]*\}/);
@@ -2013,16 +2011,14 @@ JSON only. No markdown. No explanations.`;
     const responseText = result.response.text();
     console.log(`[BLOCK3] TRACE=${traceId} response_length=${responseText.length}`);
     
-    // V402: Gemini 사용량 로깅
+    // V404: Gemini 사용량 로깅 (usageMetadata 없어도 추정값으로 기록)
     const usageMetadata = (result.response as any).usageMetadata;
-    if (usageMetadata) {
-      logGeminiUsage({
-        model: 'gemini-2.0-flash',
-        promptTokens: usageMetadata.promptTokenCount || 0,
-        completionTokens: usageMetadata.candidatesTokenCount || 0,
-        feature: 'scenario-generation',
-      }).catch(err => console.error('[V402] Watch block3 logging failed:', err));
-    }
+    logGeminiUsage({
+      model: 'gemini-2.0-flash',
+      promptTokens: usageMetadata?.promptTokenCount || Math.ceil(systemPrompt.length / 4),
+      completionTokens: usageMetadata?.candidatesTokenCount || Math.ceil(responseText.length / 4),
+      feature: 'scenario-generation',
+    }).catch(err => console.error('[V404] Watch block3 logging failed:', err));
     
     // Parse JSON from response
     const jsonMatch = responseText.match(/\{[\s\S]*\}/);

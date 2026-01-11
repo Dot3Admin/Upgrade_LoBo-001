@@ -175,17 +175,15 @@ async function _generateGeminiChatResponseInternal(
   const responseText = response.text();
   console.log(`[🤖 GEMINI RESPONSE] Length: ${responseText.length} chars`);
   
-  // V402: Gemini 사용량 로깅
+  // V404: Gemini 사용량 로깅 (usageMetadata 없어도 추정값으로 기록)
   const usageMetadata = (response as any).usageMetadata;
-  if (usageMetadata) {
-    logGeminiUsage({
-      model: model,
-      promptTokens: usageMetadata.promptTokenCount || 0,
-      completionTokens: usageMetadata.candidatesTokenCount || 0,
-      feature: 'gemini-chat',
-      requestStartTime,
-    }).catch(err => console.error('[V402] Gemini logging failed:', err));
-  }
+  logGeminiUsage({
+    model: model,
+    promptTokens: usageMetadata?.promptTokenCount || Math.ceil(lastMessage.parts.length / 4),
+    completionTokens: usageMetadata?.candidatesTokenCount || Math.ceil(responseText.length / 4),
+    feature: 'gemini-chat',
+    requestStartTime,
+  }).catch(err => console.error('[V404] Gemini logging failed:', err));
   
   if (responseText.length === 0) {
     console.error(`[❌ EMPTY RESPONSE] Gemini returned empty text!`);
@@ -596,17 +594,15 @@ export async function generateGeminiStructuredResponse<T>(
     const response = result.response;
     const text = response.text();
 
-    // V402: Gemini 사용량 로깅
+    // V404: Gemini 사용량 로깅 (usageMetadata 없어도 추정값으로 기록)
     const usageMetadata = (response as any).usageMetadata;
-    if (usageMetadata) {
-      logGeminiUsage({
-        model,
-        promptTokens: usageMetadata.promptTokenCount || 0,
-        completionTokens: usageMetadata.candidatesTokenCount || 0,
-        feature: 'gemini-structured',
-        requestStartTime,
-      }).catch(err => console.error('[V402] Gemini logging failed:', err));
-    }
+    logGeminiUsage({
+      model,
+      promptTokens: usageMetadata?.promptTokenCount || Math.ceil(userPrompt.length / 4),
+      completionTokens: usageMetadata?.candidatesTokenCount || Math.ceil(text.length / 4),
+      feature: 'gemini-structured',
+      requestStartTime,
+    }).catch(err => console.error('[V404] Gemini logging failed:', err));
 
     // JSON 파싱
     const parsedData = JSON.parse(text);
