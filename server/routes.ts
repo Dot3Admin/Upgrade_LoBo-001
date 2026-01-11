@@ -23464,4 +23464,64 @@ ${message || `Tell me about ${ticker}.`}
     }
   });
 
+  // 🧪 V406: Gemini 로깅 테스트 엔드포인트
+  app.get('/api/test/gemini-logging', async (req: any, res) => {
+    try {
+      const { logGeminiUsage } = await import('./utils/tokenLogger');
+      
+      const apiKey = process.env.GEMINI_API_KEY;
+      if (!apiKey) {
+        return res.status(500).json({ success: false, error: 'GEMINI_API_KEY not configured' });
+      }
+      
+      const genAI = new GoogleGenerativeAI(apiKey);
+      const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash-lite' });
+      
+      const requestStartTime = Date.now();
+      const prompt = 'Say "Hello, logging test!" in exactly 5 words.';
+      
+      console.log('[🧪 TEST] Starting Gemini logging test...');
+      
+      const result = await model.generateContent(prompt);
+      const text = result.response?.text() || '';
+      const usageMetadata = (result.response as any).usageMetadata;
+      
+      console.log('[🧪 TEST] Gemini response:', text);
+      console.log('[🧪 TEST] Usage metadata:', usageMetadata);
+      
+      // 로깅 실행
+      await logGeminiUsage({
+        model: 'gemini-2.0-flash-lite',
+        promptTokens: usageMetadata?.promptTokenCount || Math.ceil(prompt.length / 4),
+        completionTokens: usageMetadata?.candidatesTokenCount || Math.ceil(text.length / 4),
+        feature: 'test-gemini-logging',
+        requestStartTime,
+        metadata: { test: true, prompt, response: text }
+      });
+      
+      console.log('[🧪 TEST] Logging call completed');
+      
+      // DB에 레코드가 생성되었는지 확인
+      const recentRecords = await db.select()
+        .from(tokenUsage)
+        .where(eq(tokenUsage.feature, 'test-gemini-logging'))
+        .orderBy(sql`timestamp DESC`)
+        .limit(1);
+      
+      const dbVerified = recentRecords.length > 0;
+      console.log('[🧪 TEST] DB verification:', dbVerified ? 'SUCCESS' : 'FAILED');
+      
+      res.json({
+        success: true,
+        geminiResponse: text,
+        usageMetadata,
+        dbVerified,
+        dbRecord: recentRecords[0] || null
+      });
+    } catch (error: any) {
+      console.error('[🧪 TEST] Gemini logging test failed:', error);
+      res.status(500).json({ success: false, error: error.message, stack: error.stack });
+    }
+  });
+
 }
