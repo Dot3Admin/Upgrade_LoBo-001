@@ -125,9 +125,21 @@ Analyze the evidence and determine which side won:
 Be objective. If evidence is insufficient, choose "VOID".`;
 
     try {
+      const requestStartTime = Date.now();
       const result = await this.model.generateContent(prompt);
       const response = await result.response;
       const text = response.text().trim();
+      
+      // V404: Bet Resolution 로깅
+      await logGeminiUsage({
+        model: 'gemini-2.0-flash-lite',
+        promptTokens: Math.ceil(prompt.length / 4),
+        completionTokens: Math.ceil(text.length / 4),
+        feature: 'bet-resolution',
+        requestStartTime,
+      }).catch(err => console.error('[V404] Bet resolution logging failed:', err));
+      console.log(`[V404] bet-resolution 로깅 완료`);
+      
       const parsed = JSON.parse(text);
 
       const validWinners = ['A', 'B', 'DRAW', 'VOID'];

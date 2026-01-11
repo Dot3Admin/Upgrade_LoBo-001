@@ -8,6 +8,7 @@
 
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { enforcePingPongTurns } from '../utils/v49PingPongGuard.js';
+import { logGeminiUsage } from '../utils/tokenLogger';
 // V46.0: transformToSavageMode 후처리 제거 - LLM이 직접 Savage 톤 생성
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
@@ -571,8 +572,19 @@ export async function detectVIPsFromNews(
 
     console.log(`[🎭 VIP Detection] Analyzing news for ${ticker} (${language})...`);
     
+    const requestStartTime = Date.now();
     const result = await model.generateContent(prompt);
     const text = result.response.text();
+    
+    // V404: VIP Detection 로깅
+    await logGeminiUsage({
+      model: 'gemini-2.0-flash-lite',
+      promptTokens: Math.ceil(prompt.length / 4),
+      completionTokens: Math.ceil(text.length / 4),
+      feature: 'vip-detection',
+      requestStartTime,
+    }).catch(err => console.error('[V404] VIP detection logging failed:', err));
+    console.log(`[V404] vip-detection 로깅 완료`);
     
     const parsed = safeParseJSON(text);
     
@@ -912,8 +924,19 @@ async function generateDebateDialogue(
       ? buildKoreanDialoguePrompt(newsContent, ticker, participantList, stockContext, hasGuests, guestNames)
       : buildEnglishDialoguePrompt(newsContent, ticker, participantList, stockContext, hasGuests, guestNames);
 
+    const requestStartTime = Date.now();
     const result = await model.generateContent(prompt);
     const text = result.response.text();
+    
+    // V404: Debate Dialogue 로깅
+    await logGeminiUsage({
+      model: 'gemini-2.0-flash-lite',
+      promptTokens: Math.ceil(prompt.length / 4),
+      completionTokens: Math.ceil(text.length / 4),
+      feature: 'debate-dialogue',
+      requestStartTime,
+    }).catch(err => console.error('[V404] Debate dialogue logging failed:', err));
+    console.log(`[V404] debate-dialogue 로깅 완료`);
     
     const parsed = safeParseJSON(text);
     
@@ -1304,8 +1327,20 @@ async function generateCategoryDebateDialogue(
     
     console.log(`[CATEGORY DEBATE] Generating dialogue for ${category} (Shadow: ${isShadow})...`);
     
+    const requestStartTime = Date.now();
     const result = await model.generateContent(prompt);
     const text = result.response.text();
+    
+    // V404: Category Debate 로깅
+    await logGeminiUsage({
+      model: 'gemini-2.0-flash-lite',
+      promptTokens: Math.ceil(prompt.length / 4),
+      completionTokens: Math.ceil(text.length / 4),
+      feature: 'category-debate',
+      requestStartTime,
+    }).catch(err => console.error('[V404] Category debate logging failed:', err));
+    console.log(`[V404] category-debate 로깅 완료`);
+    
     const parsed = safeParseJSON(text);
 
     // 🏓 V47.0: dialogue_turns (신규) 또는 chat_log (하위 호환) 지원
@@ -1694,8 +1729,19 @@ Response format (JSON only):
 
 If search results are unrelated or insufficient, set isUnknown: true.`;
 
+    const requestStartTime = Date.now();
     const result = await model.generateContent(prompt);
     const text = result.response.text();
+    
+    // V404: Search Person Info 로깅
+    await logGeminiUsage({
+      model: 'gemini-2.0-flash-lite',
+      promptTokens: Math.ceil(prompt.length / 4),
+      completionTokens: Math.ceil(text.length / 4),
+      feature: 'search-person-info',
+      requestStartTime,
+    }).catch(err => console.error('[V404] Search person info logging failed:', err));
+    console.log(`[V404] search-person-info 로깅 완료`);
     
     // JSON 파싱
     const jsonMatch = text.match(/\{[\s\S]*\}/);
@@ -1760,8 +1806,19 @@ Response format (JSON only):
   "isUnknown": false
 }`;
 
+    const requestStartTime = Date.now();
     const result = await model.generateContent(prompt);
     const text = result.response.text();
+    
+    // V404: LLM Person Info 로깅
+    await logGeminiUsage({
+      model: 'gemini-2.0-flash-lite',
+      promptTokens: Math.ceil(prompt.length / 4),
+      completionTokens: Math.ceil(text.length / 4),
+      feature: 'llm-person-info',
+      requestStartTime,
+    }).catch(err => console.error('[V404] LLM person info logging failed:', err));
+    console.log(`[V404] llm-person-info 로깅 완료`);
     
     const jsonMatch = text.match(/\{[\s\S]*\}/);
     if (jsonMatch) {

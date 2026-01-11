@@ -4,7 +4,7 @@ import { eq, desc, and, sql } from 'drizzle-orm';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import cron from 'node-cron';
 import { detectVIPsFromNews, VIPParticipant } from './characterOrchestrator';
-import { logSearchUsage } from '../utils/tokenLogger';
+import { logSearchUsage, logGeminiUsage } from '../utils/tokenLogger';
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
 
@@ -419,8 +419,19 @@ JSON 배열만 반환:
   {"speaker": "${secondSpeaker.name}", "role": "${secondSpeaker.role}", "message": "..."}
 ]`;
 
+    const requestStartTime = Date.now();
     const result = await model.generateContent(prompt);
     const text = result.response.text();
+    
+    // V404: Palantir Dialogue 로깅
+    await logGeminiUsage({
+      model: 'gemini-2.0-flash-lite',
+      promptTokens: Math.ceil(prompt.length / 4),
+      completionTokens: Math.ceil(text.length / 4),
+      feature: 'palantir-dialogue',
+      requestStartTime,
+    }).catch(err => console.error('[V404] Palantir dialogue logging failed:', err));
+    console.log(`[V404] palantir-dialogue 로깅 완료`);
     
     const jsonMatch = text.match(/\[[\s\S]*\]/);
     if (!jsonMatch) {
@@ -753,8 +764,19 @@ JSON 배열만 반환:
 ["사실1", "사실2", ...]`;
 
   try {
+    const requestStartTime = Date.now();
     const result = await model.generateContent(prompt);
     const text = result.response.text();
+    
+    // V404: Palantir Fact Extraction 로깅
+    await logGeminiUsage({
+      model: 'gemini-2.0-flash-lite',
+      promptTokens: Math.ceil(prompt.length / 4),
+      completionTokens: Math.ceil(text.length / 4),
+      feature: 'palantir-fact-extraction',
+      requestStartTime,
+    }).catch(err => console.error('[V404] Palantir fact extraction logging failed:', err));
+    console.log(`[V404] palantir-fact-extraction 로깅 완료`);
     
     const jsonMatch = text.match(/\[[\s\S]*\]/);
     if (!jsonMatch) return [];

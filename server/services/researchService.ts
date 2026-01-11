@@ -8,6 +8,7 @@
 
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { executeCustomSearch } from '../search/searchClient';
+import { logGeminiUsage } from '../utils/tokenLogger';
 
 // ═══════════════════════════════════════════════════════════════════════════
 // 📋 타입 정의
@@ -86,8 +87,20 @@ Return JSON:
   ]
 }`;
 
+    const requestStartTime = Date.now();
     const result = await model.generateContent(prompt);
     const text = result.response.text().trim();
+    
+    // V404: Research Query Generation 로깅
+    await logGeminiUsage({
+      model: 'gemini-2.0-flash-lite',
+      promptTokens: Math.ceil(prompt.length / 4),
+      completionTokens: Math.ceil(text.length / 4),
+      feature: 'research-query-generation',
+      requestStartTime,
+    }).catch(err => console.error('[V404] Research query generation logging failed:', err));
+    console.log(`[V404] research-query-generation 로깅 완료`);
+    
     const parsed = JSON.parse(text);
 
     if (parsed.queries && Array.isArray(parsed.queries)) {
@@ -203,8 +216,19 @@ Important:
 Return ONLY valid JSON.`;
 
     console.log('[ResearchService] Structuring data with LLM...');
+    const requestStartTime = Date.now();
     const result = await model.generateContent(prompt);
     const text = result.response.text().trim();
+    
+    // V404: Research Data Structuring 로깅
+    await logGeminiUsage({
+      model: 'gemini-2.0-flash',
+      promptTokens: Math.ceil(prompt.length / 4),
+      completionTokens: Math.ceil(text.length / 4),
+      feature: 'research-data-structuring',
+      requestStartTime,
+    }).catch(err => console.error('[V404] Research data structuring logging failed:', err));
+    console.log(`[V404] research-data-structuring 로깅 완료`);
     
     const parsed = JSON.parse(text);
 

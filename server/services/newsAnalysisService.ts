@@ -1,4 +1,5 @@
 import { GoogleGenerativeAI } from '@google/generative-ai';
+import { logGeminiUsage } from '../utils/tokenLogger';
 
 type AnalysisType = 'risk' | 'history' | 'sentiment';
 
@@ -90,9 +91,20 @@ JSON 형식으로 출력:
     const prompt = prompts[analysisType];
     
     try {
+      const requestStartTime = Date.now();
       const result = await model.generateContent(prompt);
       const response = await result.response;
       const text = response.text();
+      
+      // V404: News Analysis 로깅
+      await logGeminiUsage({
+        model: 'gemini-2.0-flash-lite',
+        promptTokens: Math.ceil(prompt.length / 4),
+        completionTokens: Math.ceil(text.length / 4),
+        feature: 'news-analysis',
+        requestStartTime,
+      }).catch(err => console.error('[V404] News analysis logging failed:', err));
+      console.log(`[V404] news-analysis 로깅 완료`);
       
       const parsed = JSON.parse(text);
       

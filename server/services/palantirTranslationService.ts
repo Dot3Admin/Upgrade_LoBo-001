@@ -3,6 +3,7 @@ import { translationCache, type ChatHistoryEntry } from '@shared/schema';
 import { eq, and } from 'drizzle-orm';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import crypto from 'crypto';
+import { logGeminiUsage } from '../utils/tokenLogger';
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
 
@@ -51,8 +52,19 @@ async function translateWithGemini(text: string, targetLang: string): Promise<st
 Text to translate:
 ${text}`;
 
+    const requestStartTime = Date.now();
     const result = await model.generateContent(prompt);
     const translated = result.response.text().trim();
+    
+    // V404: Translation 로깅
+    await logGeminiUsage({
+      model: 'gemini-2.0-flash-lite',
+      promptTokens: Math.ceil(prompt.length / 4),
+      completionTokens: Math.ceil(translated.length / 4),
+      feature: 'palantir-translation',
+      requestStartTime,
+    }).catch(err => console.error('[V404] Palantir translation logging failed:', err));
+    console.log(`[V404] palantir-translation 로깅 완료`);
     
     return translated;
   } catch (error) {

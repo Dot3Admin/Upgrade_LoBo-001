@@ -21,6 +21,7 @@ import {
   type InsightCard,
   type SearchMode
 } from './newsService.js';
+import { logGeminiUsage } from '../utils/tokenLogger';
 // marketWatcher.js removed - Google Custom Search costs eliminated
 
 // Stub types and functions (market watcher disabled)
@@ -235,8 +236,19 @@ JSON array:`;
       generationConfig: { temperature: 0.1, maxOutputTokens: 256 }
     });
     
+    const requestStartTime = Date.now();
     const result = await model.generateContent(prompt);
     const text = result.response.text();
+    
+    // V404: VIP Extraction 로깅
+    await logGeminiUsage({
+      model: 'gemini-2.0-flash-lite',
+      promptTokens: Math.ceil(prompt.length / 4),
+      completionTokens: Math.ceil(text.length / 4),
+      feature: 'vip-extraction',
+      requestStartTime,
+    }).catch(err => console.error('[V404] VIP extraction logging failed:', err));
+    console.log(`[V404] vip-extraction 로깅 완료`);
     
     const match = text.match(/\[[\s\S]*?\]/);
     if (match) {
@@ -598,8 +610,19 @@ export async function generateDebateScript(
     });
     
     console.log(`[Orchestrator] 🤖 Calling Gemini API...`);
+    const requestStartTime = Date.now();
     const result = await model.generateContent(systemPrompt);
     const responseText = result.response.text();
+    
+    // V404: Stock Debate 로깅
+    await logGeminiUsage({
+      model: 'gemini-2.0-flash',
+      promptTokens: Math.ceil(systemPrompt.length / 4),
+      completionTokens: Math.ceil(responseText.length / 4),
+      feature: 'stock-debate',
+      requestStartTime,
+    }).catch(err => console.error('[V404] Stock debate logging failed:', err));
+    console.log(`[V404] stock-debate 로깅 완료`);
     
     const parsed = safeParseJSON(responseText);
     

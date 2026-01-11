@@ -28,6 +28,7 @@ import {
 } from '@shared/schema';
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import crypto from 'crypto';
+import { logGeminiUsage } from '../utils/tokenLogger';
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
 
@@ -714,8 +715,19 @@ Respond in JSON format only:
       }
     });
     
+    const requestStartTime = Date.now();
     const result = await model.generateContent(prompt);
     const responseText = result.response?.text() || '';
+    
+    // V404: Intelligence Brief 로깅
+    await logGeminiUsage({
+      model: 'gemini-2.0-flash-lite',
+      promptTokens: Math.ceil(prompt.length / 4),
+      completionTokens: Math.ceil(responseText.length / 4),
+      feature: 'intelligence-brief',
+      requestStartTime,
+    }).catch(err => console.error('[V404] Intelligence brief logging failed:', err));
+    console.log(`[V404] intelligence-brief 로깅 완료`);
     
     try {
       const parsed = JSON.parse(responseText);

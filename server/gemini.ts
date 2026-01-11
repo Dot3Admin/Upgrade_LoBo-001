@@ -367,6 +367,17 @@ export async function searchMessageSources(params: {
 
     console.log(`[✅ SEARCH] Found ${sources.length}개 출처 in ${totalTime}ms`);
     
+    // V404: Search grounding 사용량 로깅
+    const responseText = response.text?.() || '';
+    await logGeminiUsage({
+      model: 'gemini-2.0-flash',
+      promptTokens: Math.ceil((queries.primary.length + queries.fallback.length) / 4),
+      completionTokens: Math.ceil(responseText.length / 4),
+      feature: 'search-grounding',
+      requestStartTime: startTime,
+    }).catch(err => console.error('[V404] Search grounding logging failed:', err));
+    console.log(`[V404] search-grounding 로깅 완료`);
+    
     return { success: true, sources };
   } catch (error: any) {
     console.error("[❌ SEARCH ERROR]", error);
@@ -738,8 +749,19 @@ export async function generateNaturalRefusal(
       safetySettings,
     });
     
+    const requestStartTime = Date.now();
     const result = await geminiModel.generateContent(systemPrompt);
     const refusalMessage = result.response?.text()?.trim() || '';
+    
+    // V404: 거절 메시지 생성 로깅
+    await logGeminiUsage({
+      model: 'gemini-2.0-flash-lite',
+      promptTokens: Math.ceil(systemPrompt.length / 4),
+      completionTokens: Math.ceil(refusalMessage.length / 4),
+      feature: 'natural-refusal',
+      requestStartTime,
+    }).catch(err => console.error('[V404] Natural refusal logging failed:', err));
+    console.log(`[V404] natural-refusal 로깅 완료`);
     
     console.log(`[🚫 자연스러운 거절] ${agentName}: "${refusalMessage}"`);
     return refusalMessage;
@@ -991,9 +1013,22 @@ ${briefingNote}
       safetySettings,
     });
 
+    const requestStartTime = Date.now();
     const result = await geminiModel.generateContent(userPrompt);
     const response = result.response;
     const text = response.text();
+    
+    // V404: Chaos 응답 로깅
+    const usageMetadata = (response as any).usageMetadata;
+    const totalPromptLength = systemPrompt.length + userPrompt.length;
+    await logGeminiUsage({
+      model: 'gemini-2.0-flash',
+      promptTokens: usageMetadata?.promptTokenCount || Math.ceil(totalPromptLength / 4),
+      completionTokens: usageMetadata?.candidatesTokenCount || Math.ceil(text.length / 4),
+      feature: 'chaos-response',
+      requestStartTime,
+    }).catch(err => console.error('[V404] Chaos response logging failed:', err));
+    console.log(`[V404] chaos-response 로깅 완료`);
     
     const parsed = JSON.parse(text);
     

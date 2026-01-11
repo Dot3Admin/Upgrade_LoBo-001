@@ -3,7 +3,7 @@ import { GoogleGenerativeAI } from '@google/generative-ai';
 import { db } from '../db';
 import { verdictConflicts, InsertVerdictConflict, VerdictTitleType, BETTING_TYPES, BettingType } from '@shared/schema';
 import { eq } from 'drizzle-orm';
-import { logRssUsage } from '../utils/tokenLogger';
+import { logRssUsage, logGeminiUsage } from '../utils/tokenLogger';
 
 const parser = new Parser();
 
@@ -173,12 +173,27 @@ Low controversy (NONE):
 
     for (let attempt = 0; attempt < retries; attempt++) {
       try {
+        const userPrompt = `뉴스 헤드라인: ${title}\n설명: ${description || '설명 없음'}`;
+        const totalPromptLength = systemPrompt.length + userPrompt.length;
+        const requestStartTime = Date.now();
+        
         const result = await this.model.generateContent([
           { text: systemPrompt },
-          { text: `뉴스 헤드라인: ${title}\n설명: ${description || '설명 없음'}` }
+          { text: userPrompt }
         ]);
         
         let response = result.response.text().trim();
+        
+        // V404: AI News Conflict 로깅
+        await logGeminiUsage({
+          model: 'gemini-2.0-flash-lite',
+          promptTokens: Math.ceil(totalPromptLength / 4),
+          completionTokens: Math.ceil(response.length / 4),
+          feature: 'ai-news-conflict',
+          requestStartTime,
+        }).catch(err => console.error('[V404] AI news conflict logging failed:', err));
+        console.log(`[V404] ai-news-conflict 로깅 완료`);
+        
         console.log(`[AiNewsService] Raw Gemini response: ${response.substring(0, 300)}...`);
         
         // Remove markdown fencing if present
@@ -255,12 +270,26 @@ Low controversy (NONE):
           // Try fallback model on rate limit
           console.log(`[AiNewsService] Rate limited on primary, trying fallback model...`);
           try {
+            const fallbackUserPrompt = `뉴스 헤드라인: ${title}\n설명: ${description || '설명 없음'}`;
+            const fallbackTotalPromptLength = systemPrompt.length + fallbackUserPrompt.length;
+            const fallbackStartTime = Date.now();
+            
             const fallbackResult = await this.fallbackModel.generateContent([
               { text: systemPrompt },
-              { text: `뉴스 헤드라인: ${title}\n설명: ${description || '설명 없음'}` }
+              { text: fallbackUserPrompt }
             ]);
             
             let response = fallbackResult.response.text().trim();
+            
+            // V404: AI News Conflict Fallback 로깅
+            await logGeminiUsage({
+              model: 'gemini-1.5-flash',
+              promptTokens: Math.ceil(fallbackTotalPromptLength / 4),
+              completionTokens: Math.ceil(response.length / 4),
+              feature: 'ai-news-conflict-fallback',
+              requestStartTime: fallbackStartTime,
+            }).catch(err => console.error('[V404] AI news conflict fallback logging failed:', err));
+            console.log(`[V404] ai-news-conflict-fallback 로깅 완료`);
             response = response.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '');
             const jsonMatch = response.match(/\{[\s\S]*\}/);
             
