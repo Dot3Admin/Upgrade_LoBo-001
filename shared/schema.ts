@@ -3222,6 +3222,7 @@ export const analyticsSessions = pgTable("analytics_sessions", {
   geoConfidence: text("geo_confidence").default("low").notNull(), // high, medium, low
   geoConfidenceScore: integer("geo_confidence_score").default(0).notNull(), // 0-100 numeric
   isDatacenter: boolean("is_datacenter").default(false).notNull(),
+  ipHash: text("ip_hash"), // V402: hashed IP for unique visitor counting
   geoFirstEventId: text("geo_first_event_id"), // traceability
   geoLastUpdatedAt: timestamp("geo_last_updated_at"),
   geoMeta: jsonb("geo_meta"),

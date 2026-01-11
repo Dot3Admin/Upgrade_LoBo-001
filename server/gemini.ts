@@ -1,6 +1,7 @@
 import { GoogleGenerativeAI, HarmCategory, HarmBlockThreshold } from "@google/generative-ai";
 import type { AgentHumor } from "@shared/schema";
 import { buildHumorTonePrompt, type ContextType } from "./utils/HumorToneController.js";
+import { logGeminiUsage, type LLMAnalyticsData } from "./utils/tokenLogger";
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || "");
 
@@ -166,12 +167,25 @@ async function _generateGeminiChatResponseInternal(
   });
 
   // 메시지 전송 및 응답 받기
+  const requestStartTime = Date.now();
   const result = await chat.sendMessage(lastMessage.parts);
   const response = result.response;
   
   // 응답 텍스트 가져오기
   const responseText = response.text();
   console.log(`[🤖 GEMINI RESPONSE] Length: ${responseText.length} chars`);
+  
+  // V402: Gemini 사용량 로깅
+  const usageMetadata = (response as any).usageMetadata;
+  if (usageMetadata) {
+    logGeminiUsage({
+      model: model,
+      promptTokens: usageMetadata.promptTokenCount || 0,
+      completionTokens: usageMetadata.candidatesTokenCount || 0,
+      feature: 'gemini-chat',
+      requestStartTime,
+    }).catch(err => console.error('[V402] Gemini logging failed:', err));
+  }
   
   if (responseText.length === 0) {
     console.error(`[❌ EMPTY RESPONSE] Gemini returned empty text!`);
@@ -577,9 +591,22 @@ export async function generateGeminiStructuredResponse<T>(
       safetySettings,
     });
 
+    const requestStartTime = Date.now();
     const result = await geminiModel.generateContent(userPrompt);
     const response = result.response;
     const text = response.text();
+
+    // V402: Gemini 사용량 로깅
+    const usageMetadata = (response as any).usageMetadata;
+    if (usageMetadata) {
+      logGeminiUsage({
+        model,
+        promptTokens: usageMetadata.promptTokenCount || 0,
+        completionTokens: usageMetadata.candidatesTokenCount || 0,
+        feature: 'gemini-structured',
+        requestStartTime,
+      }).catch(err => console.error('[V402] Gemini logging failed:', err));
+    }
 
     // JSON 파싱
     const parsedData = JSON.parse(text);

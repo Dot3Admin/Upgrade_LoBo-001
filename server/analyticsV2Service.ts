@@ -292,6 +292,7 @@ async function updateSessionOnEvent(
       geoConfidence: geoResult?.geoConfidence || "low",
       geoConfidenceScore: geoResult?.confidence || 0,
       isDatacenter: geoResult?.isDatacenter || false,
+      ipHash: geoResult?.ipHash || crypto.createHash('sha256').update(visitorId).digest('hex').slice(0, 16),
       geoLastUpdatedAt: eventTs,
       geoMeta: geoResult?.geoMeta || null,
       deviceType: event.deviceType,
@@ -366,6 +367,18 @@ async function updateSessionOnEvent(
       updateData.isDatacenter = geoResult.isDatacenter;
       updateData.geoLastUpdatedAt = eventTs;
       updateData.geoMeta = geoResult.geoMeta;
+      if (geoResult.ipHash) {
+        updateData.ipHash = geoResult.ipHash;
+      }
+    }
+    
+    // V402: ipHash 업데이트 로직
+    // 1. geoResult.ipHash가 있으면 항상 업데이트 (기존 합성 해시 대체)
+    // 2. 없고 세션에도 없으면 visitorId 해시로 폴백
+    if (geoResult?.ipHash) {
+      updateData.ipHash = geoResult.ipHash;
+    } else if (!lastSession.ipHash) {
+      updateData.ipHash = crypto.createHash('sha256').update(visitorId).digest('hex').slice(0, 16);
     }
     
     await db

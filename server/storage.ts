@@ -5015,16 +5015,19 @@ export class DatabaseStorage implements IStorage {
         costWhereClause = sql`${costWhereClause} AND ${tokenUsage.ipCountry} = ${countryFilter}`;
       }
 
-      // 🎯 V401-E: 국가별 방문자 데이터 - NULL/빈문자열 모두 'Unknown'으로 처리
+      // 🎯 V402: 국가별 방문자 데이터 - ip_hash 기준으로 카운트 (봇 제외)
+      // ip_hash가 없으면 visitorId로 폴백
+      const botFilteredWhereClause = sql`${sessionWhereClause} AND ${analyticsSessions.trafficQuality} != 'bot_suspicious'`;
+      
       const countryVisitorData = await db
         .select({
           country: sql<string>`CASE WHEN NULLIF(TRIM(${analyticsSessions.ipCountry}), '') IS NULL THEN 'Unknown' ELSE ${analyticsSessions.ipCountry} END`,
-          visitors: sql<number>`COUNT(DISTINCT ${analyticsSessions.visitorId})`,
+          visitors: sql<number>`COUNT(DISTINCT COALESCE(${analyticsSessions.ipHash}, ${analyticsSessions.visitorId}))`,
         })
         .from(analyticsSessions)
-        .where(sessionWhereClause)
+        .where(botFilteredWhereClause)
         .groupBy(sql`CASE WHEN NULLIF(TRIM(${analyticsSessions.ipCountry}), '') IS NULL THEN 'Unknown' ELSE ${analyticsSessions.ipCountry} END`)
-        .orderBy(sql`COUNT(DISTINCT ${analyticsSessions.visitorId}) DESC`)
+        .orderBy(sql`COUNT(DISTINCT COALESCE(${analyticsSessions.ipHash}, ${analyticsSessions.visitorId})) DESC`)
         .limit(20);
 
       // 국가별 비용 데이터 (tokenUsage) - 국가 코드로만 그룹화
@@ -5408,14 +5411,16 @@ export class DatabaseStorage implements IStorage {
         costWhereClause = sql`${costWhereClause} AND (${tokenUsage.visitorId} IS NULL OR ${tokenUsage.visitorId} NOT IN (${sql.join(adminVisitorIds.map(id => sql`${id}`), sql`, `)}))`;
       }
 
-      // 🎯 V401-E: 방문자 일별 데이터 (UTC 시간대 명시)
+      // 🎯 V402: 방문자 일별 데이터 - ip_hash 기준으로 카운트 (봇 제외, UTC 시간대)
+      const botFilteredSessionWhere = sql`${sessionWhereClause} AND ${analyticsSessions.trafficQuality} != 'bot_suspicious'`;
+      
       const visitorData = await db
         .select({
           date: sql<string>`DATE(${analyticsSessions.sessionStartAt} AT TIME ZONE 'UTC')`,
-          visitors: sql<number>`COUNT(DISTINCT ${analyticsSessions.visitorId})`,
+          visitors: sql<number>`COUNT(DISTINCT COALESCE(${analyticsSessions.ipHash}, ${analyticsSessions.visitorId}))`,
         })
         .from(analyticsSessions)
-        .where(sessionWhereClause)
+        .where(botFilteredSessionWhere)
         .groupBy(sql`DATE(${analyticsSessions.sessionStartAt} AT TIME ZONE 'UTC')`)
         .orderBy(sql`DATE(${analyticsSessions.sessionStartAt} AT TIME ZONE 'UTC') DESC`);
 
@@ -5539,30 +5544,30 @@ export class DatabaseStorage implements IStorage {
         .orderBy(sql`COUNT(DISTINCT ${analyticsSessions.visitorId}) DESC`)
         .limit(10);
 
-      // OS 통계 (userAgent에서 추출)
+      // OS 통계 (userAgent에서 추출) - V402: iPhone/iPad를 Mac OS보다 먼저 체크
       const osData = await db
         .select({
           name: sql<string>`
             CASE 
-              WHEN ${analyticsSessions.userAgent} ILIKE '%Windows%' THEN 'Windows'
-              WHEN ${analyticsSessions.userAgent} ILIKE '%Mac OS%' THEN 'macOS'
               WHEN ${analyticsSessions.userAgent} ILIKE '%iPhone%' OR ${analyticsSessions.userAgent} ILIKE '%iPad%' THEN 'iOS'
               WHEN ${analyticsSessions.userAgent} ILIKE '%Android%' THEN 'Android'
-              WHEN ${analyticsSessions.userAgent} ILIKE '%Linux%' THEN 'Linux'
+              WHEN ${analyticsSessions.userAgent} ILIKE '%Windows%' THEN 'Windows'
+              WHEN ${analyticsSessions.userAgent} ILIKE '%Macintosh%' THEN 'macOS'
+              WHEN ${analyticsSessions.userAgent} ILIKE '%Linux%' AND ${analyticsSessions.userAgent} NOT ILIKE '%Android%' THEN 'Linux'
               ELSE 'Other'
             END
           `,
-          count: sql<number>`COUNT(DISTINCT ${analyticsSessions.visitorId})`,
+          count: sql<number>`COUNT(DISTINCT COALESCE(${analyticsSessions.ipHash}, ${analyticsSessions.visitorId}))`,
         })
         .from(analyticsSessions)
         .where(sessionWhere)
         .groupBy(sql`
           CASE 
-            WHEN ${analyticsSessions.userAgent} ILIKE '%Windows%' THEN 'Windows'
-            WHEN ${analyticsSessions.userAgent} ILIKE '%Mac OS%' THEN 'macOS'
             WHEN ${analyticsSessions.userAgent} ILIKE '%iPhone%' OR ${analyticsSessions.userAgent} ILIKE '%iPad%' THEN 'iOS'
             WHEN ${analyticsSessions.userAgent} ILIKE '%Android%' THEN 'Android'
-            WHEN ${analyticsSessions.userAgent} ILIKE '%Linux%' THEN 'Linux'
+            WHEN ${analyticsSessions.userAgent} ILIKE '%Windows%' THEN 'Windows'
+            WHEN ${analyticsSessions.userAgent} ILIKE '%Macintosh%' THEN 'macOS'
+            WHEN ${analyticsSessions.userAgent} ILIKE '%Linux%' AND ${analyticsSessions.userAgent} NOT ILIKE '%Android%' THEN 'Linux'
             ELSE 'Other'
           END
         `)
