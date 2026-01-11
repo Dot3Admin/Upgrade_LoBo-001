@@ -474,7 +474,7 @@ export default function SecretAdminDashboard() {
             <Button
               onClick={activeTab === 'growth' ? fetchGrowthStats : fetchData}
               variant="outline"
-              className="border-slate-700 text-slate-300 hover:bg-slate-800"
+              className="border-cyan-600 bg-cyan-600/10 text-cyan-400 hover:bg-cyan-600/20 hover:text-cyan-300 font-medium"
               disabled={isLoading}
               data-testid="button-refresh"
             >
