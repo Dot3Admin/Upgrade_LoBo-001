@@ -13288,16 +13288,30 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                         const rawWatchContent = directorEditedMessages[watchMessageId]?.content ?? turn.text;
                         let watchContent = stripRoleLabelAndMetadata(rawWatchContent);
                         
-                        // 📖 V520.8: 첫 번째 턴에서 제목 줄 제거 (헤더에 이미 표시되므로 중복 방지)
+                        // 📖 V520.13: 첫 번째 턴에서 제목 중복 제거 (전체 텍스트 또는 첫 줄 비교)
                         if (idx === 0 && scenarioFields.title) {
                           const titleLine = scenarioFields.title.trim();
-                          const lines = watchContent.split('\n');
-                          // 첫 번째 비어있지 않은 줄이 제목과 일치하면 제거
-                          const firstNonEmptyIdx = lines.findIndex(l => l.trim().length > 0);
-                          if (firstNonEmptyIdx >= 0 && lines[firstNonEmptyIdx].trim() === titleLine) {
-                            lines.splice(firstNonEmptyIdx, 1);
-                            watchContent = lines.join('\n').trimStart();
+                          const normalizeForCompare = (s: string) => s.replace(/[\s.,!?·\-_:;'"]+/g, '').toLowerCase();
+                          const normalizedTitle = normalizeForCompare(titleLine);
+                          const normalizedContent = normalizeForCompare(watchContent);
+                          
+                          // 전체 텍스트가 제목과 동일하면 렌더링 스킵 (빈 문자열로 설정)
+                          if (normalizedTitle.length > 5 && normalizedContent === normalizedTitle) {
+                            watchContent = '';
+                          } else {
+                            const lines = watchContent.split('\n');
+                            // 첫 번째 비어있지 않은 줄이 제목과 일치하면 제거
+                            const firstNonEmptyIdx = lines.findIndex(l => l.trim().length > 0);
+                            if (firstNonEmptyIdx >= 0 && normalizeForCompare(lines[firstNonEmptyIdx]) === normalizedTitle) {
+                              lines.splice(firstNonEmptyIdx, 1);
+                              watchContent = lines.join('\n').trimStart();
+                            }
                           }
+                        }
+                        
+                        // 🔥 V520.13: 빈 텍스트면 렌더링 스킵
+                        if (!watchContent.trim()) {
+                          return null;
                         }
                         
                         return (
