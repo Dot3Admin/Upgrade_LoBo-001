@@ -10306,7 +10306,6 @@ ${literaryEnrichment}
 각 발언을 아래 형식으로 출력하고, 발언이 끝나면 반드시 "|||"로 구분하세요:
 
 [이름::직책::아이콘::역할] 발언 내용 |||
-`}
 
 **[PART 2: PERSONAS]** - 대기자 9-10명 (발언하지 않는 나머지)
 "###PERSONAS###" 태그 뒤에 나머지 9-10명의 대기 페르소나를 나열하세요:
@@ -10317,6 +10316,7 @@ ${literaryEnrichment}
 ###END_PERSONAS###
 
 stance 값: support, oppose, neutral, authority 중 하나
+`}
 
 ${!isCreativeGenreGlobal ? `
 ═══════════════════════════════════════════════════════════════════════════════
