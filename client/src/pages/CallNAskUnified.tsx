@@ -581,19 +581,23 @@ const WebNovelContent = ({
   // [이름] 태그는 화면에서 숨기고, 대사에 화자별 고유 색상 적용
   const segments: { type: 'narration' | 'dialogue'; text: string; speaker?: string }[] = [];
   
-  // 🔥 V520.14: 이중 따옴표 "" → 단일 따옴표 " 정규화 (DB에서 ""로 저장되는 문제 해결)
-  let normalizedContent = cleanedContent.replace(/""/g, '"');
+  // 🔥 V520.20: 모든 따옴표 형식 정규화 - 이스케이프/스마트 따옴표 → 일반 따옴표
+  let normalizedContent = cleanedContent
+    .replace(/\\"/g, '"')           // 이스케이프된 따옴표 \" → "
+    .replace(/&quot;/g, '"')        // HTML 엔티티 &quot; → "
+    .replace(/""/g, '"')            // 이중 따옴표 "" → "
+    .replace(/[""]/g, '"');         // 스마트 따옴표 "" → "
   
-  // 🔥 V520.14: [이름] + 따옴표 패턴 감지 (단일/이중 모두 지원)
-  const hasVisualNarrative = /\[[^\]]+\]\s*[""]/.test(normalizedContent);
+  // 🔥 V520.20: [이름] + 따옴표 패턴 감지 (정규화 후 단순 패턴)
+  const hasVisualNarrative = /\[[^\]]+\]\s*"/.test(normalizedContent);
   
   if (hasVisualNarrative) {
-    // 🔥 V520.14: Visual Narrative 모드 - [이름] 먼저 읽어 색상 할당, 그 후 [이름] 태그 숨김
+    // 🔥 V520.20: Visual Narrative 모드 - [이름] 먼저 읽어 색상 할당, 그 후 [이름] 태그 숨김
     let lastIndex = 0;
     let currentSpeaker: string | undefined;
     
-    // 🔥 V520.14: 단일 따옴표 " 와 유니코드 "" 모두 지원
-    const dialoguePattern = /\[([^\]]+)\]\s*[""]([^""]+)[""]?/g;
+    // 🔥 V520.20: 정규화 후 단순 패턴 - 모든 따옴표가 " 로 통일됨
+    const dialoguePattern = /\[([^\]]+)\]\s*"([^"]+)"?/g;
     let match;
     
     while ((match = dialoguePattern.exec(normalizedContent)) !== null) {
@@ -636,26 +640,38 @@ const WebNovelContent = ({
     }
     
   } else {
+    // 🔥 V520.20: fallback 경로 - [화자] 태그 제거 헬퍼
+    const cleanSpeakerTags = (text: string) => text.replace(/\[[가-힣A-Za-z0-9\s]+\]\s*/g, '').trim();
+    
     // 기존 로직: 줄바꿈 문단 우선 + 따옴표 패턴 폴백
     const paragraphs = normalizedContent.split(/\n\n+/).map(p => p.trim()).filter(p => p);
     
     if (paragraphs.length > 1) {
       paragraphs.forEach(paragraph => {
-        const isDialogue = /^[""].*[""]$|^「.*」$/.test(paragraph.trim());
-        segments.push({ 
-          type: isDialogue ? 'dialogue' : 'narration', 
-          text: paragraph 
-        });
+        const isDialogue = /^[""].*[""]$|^".*"$|^「.*」$/.test(paragraph.trim());
+        // 🔥 V520.20: 지문에서 [화자] 태그 제거
+        const cleanParagraph = isDialogue ? paragraph : cleanSpeakerTags(paragraph);
+        if (cleanParagraph) {
+          segments.push({ 
+            type: isDialogue ? 'dialogue' : 'narration', 
+            text: cleanParagraph 
+          });
+        }
       });
     } else {
-      const dialoguePattern = /[""]([^""]+)[""]|「([^」]+)」/g;
+      // 🔥 V520.20: 정규화된 따옴표 패턴 사용
+      const dialoguePattern = /"([^"]+)"|「([^」]+)」/g;
       let lastIndex = 0;
       let match;
       
       while ((match = dialoguePattern.exec(normalizedContent)) !== null) {
         const narrationBefore = normalizedContent.slice(lastIndex, match.index).trim();
         if (narrationBefore) {
-          segments.push({ type: 'narration', text: narrationBefore });
+          // 🔥 V520.20: 지문에서 [화자] 태그 제거
+          const cleanNarration = cleanSpeakerTags(narrationBefore);
+          if (cleanNarration) {
+            segments.push({ type: 'narration', text: cleanNarration });
+          }
         }
         segments.push({ type: 'dialogue', text: match[0] });
         lastIndex = match.index + match[0].length;
@@ -663,7 +679,11 @@ const WebNovelContent = ({
       
       const remainingNarration = normalizedContent.slice(lastIndex).trim();
       if (remainingNarration) {
-        segments.push({ type: 'narration', text: remainingNarration });
+        // 🔥 V520.20: 마지막 지문에서도 [화자] 태그 제거
+        const cleanRemaining = cleanSpeakerTags(remainingNarration);
+        if (cleanRemaining) {
+          segments.push({ type: 'narration', text: cleanRemaining });
+        }
       }
     }
   }
