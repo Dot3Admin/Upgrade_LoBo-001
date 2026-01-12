@@ -8376,13 +8376,6 @@ ${coreSituation?.trim() ? `[사용자가 원하는 핵심 상황]\n${coreSituati
       }
       
       const recommendation = JSON.parse(jsonMatch[0]);
-      // 🎬 V520.8: coreSituation이 없으면 기본값 설정 (AI가 누락했을 경우 대비)
-      if (!recommendation.coreSituation) {
-        recommendation.coreSituation = recommendation.plot 
-          ? `${recommendation.plot.substring(0, 80)}...` 
-          : '새로운 전개가 시작되는 장면';
-        console.log('[🎬 V520.8] coreSituation was missing, using fallback from plot or default');
-      }
       
       console.log(`[🎬 Step 2] AI Recommendation generated (${developmentMode || 'extend'}):`, {
         coreSituation: recommendation.coreSituation?.substring(0, 30),
@@ -9651,14 +9644,6 @@ ${lastScene.cliffhanger}
             debateScenario.turns = debateScenario.turns.map((turn: any) => {
               if (!turn.message) return turn;
               const originalMessage = turn.message;
-              // 🔥 V520.12: **⚖️ __NARRATOR__** 및 ###PERSONAS### 태그 백엔드에서 완전 제거 (줄 앞 공백 허용)
-              turn.message = turn.message
-                .replace(/^\s*\*\*[\u2696]\uFE0F?\s*__NARRATOR__\s*\*\*\s*/gmi, "")
-                .replace(/^\s*\*\*⚖️\s*__NARRATOR__\s*\*\*\s*/gmi, "")
-                .replace(/\*\*/g, "")
-                .replace(/###PERSONAS###[\s\S]*?###END_PERSONAS###/g, "")
-                .replace(/###PERSONAS###[\s\S]*$/g, "")
-                .replace(/\|\|\|###PERSONAS###[\s\S]*/g, "");
               let cleanedMessage = turn.message
                 // 🎯 V89.2: 가드레일 태그 제거
                 .replace(/\s*\[확인 필요:[^\]]*\]\s*/g, '')

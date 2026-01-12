@@ -1617,17 +1617,10 @@ export class DatabaseStorage implements IStorage {
       const rawContent = data.content?.trim() || '';
       
       // Unicode NFC 정규화 + zero-width/invisible 문자 제거 + 내부 공백 정규화
-      // 🔥 V520.13: **⚖️ __NARRATOR__** 및 PERSONAS 메타데이터만 제거 (일반 bold는 유지)
       const normalizedContent = rawContent
         .normalize('NFC')  // 한국어 조합형 통일
         .replace(/[\u200B-\u200D\uFEFF]/g, '')  // zero-width chars 제거
         .replace(/[^\S\n]+/g, ' ')  // 줄바꿈 제외한 내부 공백 정규화 (표 형식 보존)
-        .replace(/^\s*\*\*[\u2696]\uFE0F?\s*__NARRATOR__\s*\*\*\s*/gmi, '')  // NARRATOR 태그 제거 (유니코드 변형)
-        .replace(/^\s*\*\*⚖️\s*__NARRATOR__\s*\*\*\s*/gmi, '')  // NARRATOR 태그 제거 (이모지)
-        .replace(/\*\*\s*__NARRATOR__\s*\*\*\s*/gi, '')  // NARRATOR 태그 제거 (위치 무관)
-        .replace(/###PERSONAS###[\s\S]*?###END_PERSONAS###/g, '')  // PERSONAS 블록 제거
-        .replace(/###PERSONAS###[\s\S]*$/g, '')  // PERSONAS 끝까지 제거
-        .replace(/\|\|\|###PERSONAS###[\s\S]*/g, '')  // ||| PERSONAS 제거
         .trim();
       
       // 🔑 userTurnId 기반 강력한 idempotency (재시작/다중인스턴스 안전)

@@ -519,28 +519,21 @@ const stripRoleLabelAndMetadata = (text: string): string => {
   }
   
   return result
-    // 🔥 V520.12: **⚖️ __NARRATOR__** 시작 패턴 완벽 제거 (줄 앞 공백 허용 + 유니코드 변형 포함)
-    // ⚖️ = U+2696 + optional U+FE0F (variation selector)
-    .replace(/^\s*\*\*[\u2696]\uFE0F?\s*__NARRATOR__\s*\*\*\s*/gmi, '')
-    .replace(/^\s*\*\*⚖️\s*__NARRATOR__\s*\*\*\s*/gmi, '')
-    .replace(/^\s*\*\*⚖️[^*]*\*\*\s*/gmi, '')
-    .replace(/^\s*\*\*[\u2696]\uFE0F?[^*]*\*\*\s*/gmi, '')
-    // 🔥 V520.12: __NARRATOR__ 라벨 제거 (위치 무관)
-    .replace(/\*\*\s*__NARRATOR__\s*\*\*\s*/gi, '')
-    // V520.5: 기타 bold 역할 헤더 제거 (줄 앞 공백 허용)
-    .replace(/^\s*\*\*[⚖️\u{1F5E3}\uFE0F💬🎭🎤👤🧑‍🎤🎬📢🎯✨🔊📣💡🌟⭐🎪🎨🎶🎵📖✍️🖊️]+\s*[^*\n]*\*\*\s*/gmu, '')
-    // **💬 💬 토론자** 형식 완전 제거 (이모지 + 역할명) - 줄 앞 공백 허용
-    .replace(/^\s*\*\*[\u{1F5E3}\uFE0F💬🎭🎤👤🧑‍🎤🎬📢🎯✨🔊📣💡🌟⭐🎪🎨🎶🎵]+\s*[\u{1F5E3}\uFE0F💬🎭🎤👤🧑‍🎤🎬📢🎯✨🔊📣💡🌟⭐🎪🎨🎶🎵]*\s*[^*\n]+\*\*\s*/gmu, '')
-    // [name::icon::role] 메타데이터 제거 (줄 앞 공백 허용)
-    .replace(/^\s*\[?[^:\[\]\n]+::[^:\[\]\n]+::[^:\[\]\n]*\]?\s*/gm, '')
+    // 🔥 V520.7: **⚖️ __NARRATOR__** 시작 패턴 완벽 제거
+    .replace(/^\*\*⚖️\s*__NARRATOR__\s*\*\*\s*/gm, '')
+    .replace(/^\*\*⚖️[^*]*\*\*\s*/gm, '')
+    // V520.5: 기타 bold 역할 헤더 제거
+    .replace(/^\*\*[⚖️\u{1F5E3}\uFE0F💬🎭🎤👤🧑‍🎤🎬📢🎯✨🔊📣💡🌟⭐🎪🎨🎶🎵📖✍️🖊️]+\s*[^*\n]*\*\*\s*/gmu, '')
+    // **💬 💬 토론자** 형식 완전 제거 (이모지 + 역할명) - 줄 시작에서만
+    .replace(/^\*\*[\u{1F5E3}\uFE0F💬🎭🎤👤🧑‍🎤🎬📢🎯✨🔊📣💡🌟⭐🎪🎨🎶🎵]+\s*[\u{1F5E3}\uFE0F💬🎭🎤👤🧑‍🎤🎬📢🎯✨🔊📣💡🌟⭐🎪🎨🎶🎵]*\s*[^*\n]+\*\*\s*/gmu, '')
+    // [name::icon::role] 메타데이터 제거 (줄 시작)
+    .replace(/^\[?[^:\[\]\n]+::[^:\[\]\n]+::[^:\[\]\n]*\]?\s*/gm, '')
     // 중간의 메타데이터 제거
     .replace(/\[([^\[\]]+)::([^\[\]]+)::([^\[\]]*)\]\s*/g, '')
     // V520.4: ||| 턴 구분자 제거 (줄 시작/끝/독립)
     .replace(/^\|\|\|\s*/gm, '')
     .replace(/\s*\|\|\|\s*$/gm, '')
     .replace(/\s*\|\|\|/g, '')
-    // 🔥 V520.12: 모든 ** 기호 완전 제거 (사용자 요청)
-    .replace(/\*\*/g, '')
     .trim();
 };
 
@@ -581,31 +574,25 @@ const WebNovelContent = ({
   // [이름] 태그는 화면에서 숨기고, 대사에 화자별 고유 색상 적용
   const segments: { type: 'narration' | 'dialogue'; text: string; speaker?: string }[] = [];
   
-  // 🔥 V520.20: 모든 따옴표 형식 정규화 - 이스케이프/스마트 따옴표 → 일반 따옴표
-  let normalizedContent = cleanedContent
-    .replace(/\\"/g, '"')           // 이스케이프된 따옴표 \" → "
-    .replace(/&quot;/g, '"')        // HTML 엔티티 &quot; → "
-    .replace(/""/g, '"')            // 이중 따옴표 "" → "
-    .replace(/[""]/g, '"');         // 스마트 따옴표 "" → "
-  
-  // 🔥 V520.20: [이름] + 따옴표 패턴 감지 (정규화 후 단순 패턴)
-  const hasVisualNarrative = /\[[^\]]+\]\s*"/.test(normalizedContent);
+  // 🔥 V520.7: 간결한 [이름] "대사" 패턴만 지원 - 대괄호 + 단일 큰따옴표만 허용
+  // 사용자 요청: const regex = /\[([^\]]+)\]\s*"([^"]+)"/g;
+  const hasVisualNarrative = /\[[^\]]+\]\s*"/.test(cleanedContent);
   
   if (hasVisualNarrative) {
-    // 🔥 V520.20: Visual Narrative 모드 - [이름] 먼저 읽어 색상 할당, 그 후 [이름] 태그 숨김
+    // 🔥 V520.7: Visual Narrative 모드 - [이름] 먼저 읽어 색상 할당, 그 후 [이름] 태그 숨김
     let lastIndex = 0;
     let currentSpeaker: string | undefined;
     
-    // 🔥 V520.20: 정규화 후 단순 패턴 - 모든 따옴표가 " 로 통일됨
-    const dialoguePattern = /\[([^\]]+)\]\s*"([^"]+)"?/g;
+    // 🔥 V520.7: 단순화된 정규식 - [화자] + "대사" (단일 큰따옴표만)
+    const dialoguePattern = /\[([^\]]+)\]\s*"([^"]+)"/g;
     let match;
     
-    while ((match = dialoguePattern.exec(normalizedContent)) !== null) {
+    while ((match = dialoguePattern.exec(cleanedContent)) !== null) {
       // 대사 앞의 지문 추가
-      const narrationBefore = normalizedContent.slice(lastIndex, match.index).trim();
+      const narrationBefore = cleanedContent.slice(lastIndex, match.index).trim();
       if (narrationBefore) {
-        // 🔥 V520.19: 지문에서 매칭되지 않은 [화자] 태그 제거 (대사 패턴 실패 시 보호)
-        const cleanNarration = narrationBefore.replace(/\[[가-힣A-Za-z0-9\s]+\]\s*/g, '').trim();
+        // 지문에서 [이름] 마커 제거
+        const cleanNarration = narrationBefore.replace(/\s*\[[^\]]+\]\s*$/, '').trim();
         if (cleanNarration) {
           segments.push({ type: 'narration', text: cleanNarration });
         }
@@ -630,67 +617,46 @@ const WebNovelContent = ({
     }
     
     // 마지막 대사 이후의 지문 추가
-    const remainingNarration = normalizedContent.slice(lastIndex).trim();
+    const remainingNarration = cleanedContent.slice(lastIndex).trim();
     if (remainingNarration) {
-      // 🔥 V520.19: 마지막 지문에서도 [화자] 태그 제거
-      const cleanRemaining = remainingNarration.replace(/\[[가-힣A-Za-z0-9\s]+\]\s*/g, '').trim();
-      if (cleanRemaining) {
-        segments.push({ type: 'narration', text: cleanRemaining });
-      }
+      segments.push({ type: 'narration', text: remainingNarration });
     }
-    
   } else {
-    // 🔥 V520.20: fallback 경로 - [화자] 태그 제거 헬퍼
-    const cleanSpeakerTags = (text: string) => text.replace(/\[[가-힣A-Za-z0-9\s]+\]\s*/g, '').trim();
-    
     // 기존 로직: 줄바꿈 문단 우선 + 따옴표 패턴 폴백
-    const paragraphs = normalizedContent.split(/\n\n+/).map(p => p.trim()).filter(p => p);
+    const paragraphs = cleanedContent.split(/\n\n+/).map(p => p.trim()).filter(p => p);
     
     if (paragraphs.length > 1) {
       paragraphs.forEach(paragraph => {
-        const isDialogue = /^[""].*[""]$|^".*"$|^「.*」$/.test(paragraph.trim());
-        // 🔥 V520.20: 지문에서 [화자] 태그 제거
-        const cleanParagraph = isDialogue ? paragraph : cleanSpeakerTags(paragraph);
-        if (cleanParagraph) {
-          segments.push({ 
-            type: isDialogue ? 'dialogue' : 'narration', 
-            text: cleanParagraph 
-          });
-        }
+        const isDialogue = /^[""].*[""]$|^「.*」$/.test(paragraph.trim());
+        segments.push({ 
+          type: isDialogue ? 'dialogue' : 'narration', 
+          text: paragraph 
+        });
       });
     } else {
-      // 🔥 V520.20: 정규화된 따옴표 패턴 사용
-      const dialoguePattern = /"([^"]+)"|「([^」]+)」/g;
+      const dialoguePattern = /[""]([^""]+)[""]|「([^」]+)」/g;
       let lastIndex = 0;
       let match;
       
-      while ((match = dialoguePattern.exec(normalizedContent)) !== null) {
-        const narrationBefore = normalizedContent.slice(lastIndex, match.index).trim();
+      while ((match = dialoguePattern.exec(cleanedContent)) !== null) {
+        const narrationBefore = cleanedContent.slice(lastIndex, match.index).trim();
         if (narrationBefore) {
-          // 🔥 V520.20: 지문에서 [화자] 태그 제거
-          const cleanNarration = cleanSpeakerTags(narrationBefore);
-          if (cleanNarration) {
-            segments.push({ type: 'narration', text: cleanNarration });
-          }
+          segments.push({ type: 'narration', text: narrationBefore });
         }
         segments.push({ type: 'dialogue', text: match[0] });
         lastIndex = match.index + match[0].length;
       }
       
-      const remainingNarration = normalizedContent.slice(lastIndex).trim();
+      const remainingNarration = cleanedContent.slice(lastIndex).trim();
       if (remainingNarration) {
-        // 🔥 V520.20: 마지막 지문에서도 [화자] 태그 제거
-        const cleanRemaining = cleanSpeakerTags(remainingNarration);
-        if (cleanRemaining) {
-          segments.push({ type: 'narration', text: cleanRemaining });
-        }
+        segments.push({ type: 'narration', text: remainingNarration });
       }
     }
   }
   
   // 대사가 없으면 전체를 지문으로 처리
   if (segments.length === 0) {
-    segments.push({ type: 'narration', text: normalizedContent });
+    segments.push({ type: 'narration', text: cleanedContent });
   }
 
   // 📖 V136.13: 편집 모드 - 각 세그먼트별로 개별 편집 가능
@@ -2623,7 +2589,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               turnIndex: turn.i,
               speakerId: turn.speakerId,
               speakerLabel: turn.speakerLabel,
-              text: stripRoleLabelAndMetadata(turn.text),
+              text: turn.text,
               linkedReceiptIds: turn.linkedReceiptIds,
               references: turn.references  // 🎯 V86.0: AI 추론 근거 전달
             }]);
@@ -7035,40 +7001,15 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         // 🎬 V162.3: 기존 watchModeTurns 메타데이터 유지 + 새 턴만 추가
         // 기존 라이브러리 턴의 메타데이터(색상, 위치 등)를 보존하면서 새 콘텐츠 추가
         const existingTurnsCount = watchModeTurns.length;
-        const newTurns = newPositiveIds.map((m, idx) => {
-          const rawContent = m.content || '';
-          const cleanedText = stripRoleLabelAndMetadata(rawContent);
-          
-          // 🔥 V520.14: 정규식 디버깅 로그 - 매칭 여부 확인
-          const hasNarratorTag = /\*\*.*__NARRATOR__.*\*\*/i.test(rawContent);
-          const hasPersonasTag = /###PERSONAS###/.test(rawContent);
-          const hasDoubleBoldMarker = /\*\*/.test(rawContent);
-          const hasVisualNarrative = /\[[^\]]+\]\s*"/.test(cleanedText);
-          const hasDoubleQuoteDialogue = /\[[^\]]+\]\s*""[^"]+""/.test(cleanedText);
-          
-          console.table({
-            messageId: m.id,
-            originalLength: rawContent.length,
-            cleanedLength: cleanedText.length,
-            hasNarratorTag,
-            hasPersonasTag,
-            hasDoubleBoldMarker,
-            hasVisualNarrative,
-            hasDoubleQuoteDialogue,
-            originalFirst100: rawContent.substring(0, 100),
-            cleanedFirst100: cleanedText.substring(0, 100),
-          });
-          
-          return {
-            turnIndex: existingTurnsCount + idx,
-            speakerId: m.senderName || m.agentName || '화자',
-            speakerLabel: m.senderName || m.agentName || '화자',
-            text: cleanedText,
-            linkedReceiptIds: undefined,
-            references: undefined,
-            speakerPosition: m.position as 'left' | 'right' | undefined,
-          };
-        });
+        const newTurns = newPositiveIds.map((m, idx) => ({
+          turnIndex: existingTurnsCount + idx,
+          speakerId: m.senderName || m.agentName || '화자',
+          speakerLabel: m.senderName || m.agentName || '화자',
+          text: m.content,
+          linkedReceiptIds: undefined,
+          references: undefined,
+          speakerPosition: m.position as 'left' | 'right' | undefined,
+        }));
         setWatchModeTurns(prev => [...prev, ...newTurns]);
         console.log(`[🎬 V162.3] watchModeTurns extended: ${existingTurnsCount} existing + ${newTurns.length} new = ${existingTurnsCount + newTurns.length} total`);
       }
@@ -11657,19 +11598,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           /* 🎯 Step 204: 스크롤 컨테이너 ref 추가 - 사용자 스크롤 감지용 */
           /* 🎯 Step 205 v3: Grid 레이아웃에서 중앙 영역 스크롤 컨테이너 */
           /* 📖 V133.0: 시나리오 모드 - 중앙 정렬 너비 조정 */
-          (<div ref={messagesContainerRef} className="h-full px-2 sm:px-4 py-4 relative">
-            {/* 📖 V520.8: 작가가 쓰는 중 - 중앙 로딩 인디케이터 (Director's Note 제출 시) */}
-            {isWaitingForResponse && selectedGenre && (
-              <div className="fixed inset-0 z-50 flex items-center justify-center pointer-events-none">
-                <div className="flex items-center gap-3 px-6 py-4 bg-slate-900/95 border border-amber-500/50 rounded-xl shadow-2xl backdrop-blur-sm">
-                  <svg className="w-5 h-5 text-amber-400 animate-spin" viewBox="0 0 24 24" fill="none">
-                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3"/>
-                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
-                  </svg>
-                  <span className="text-amber-300 font-medium text-base">작가가 쓰는 중...</span>
-                </div>
-              </div>
-            )}
+          (<div ref={messagesContainerRef} className="h-full px-2 sm:px-4 py-4">
             <div className={`space-y-3 sm:space-y-4 ${selectedGenre ? 'max-w-3xl' : 'max-w-4xl'} mx-auto`}>
               {/* 🎯 Step 213: Current NODE 박스 제거됨 - 데스크탑 상단 바에 법적 고지 통합 */}
               
@@ -11698,43 +11627,23 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               
               {/* 📖 V520.8: 시나리오 모드 Initial Scene Header - 제목 먼저, SCENE 1 아래 */}
               {/* V160.8: watchModeTurns 또는 displayedMessages 중 하나라도 있으면 Scene 박스 표시 */}
-              {/* 🔥 V520.11: scenarioFields.title과 watchModeTurns[0].text 중복 시 헤더 영역 숨김 (정규화 비교) */}
-              {selectedGenre && (displayedMessages.length > 0 || watchModeTurns.length > 0) && (() => {
-                const firstTurnText = (watchModeTurns[0]?.text || '').trim();
-                const titleText = (scenarioFields.title || '').trim();
-                
-                // 정규화된 비교: 공백, 문장부호 제거 후 비교
-                const normalize = (s: string) => s.replace(/[\s.,!?·\-_:;'"]+/g, '').toLowerCase();
-                const normalizedTitle = normalize(titleText);
-                const normalizedFirst = normalize(firstTurnText);
-                
-                // 🔥 V520.12: 중복 조건 완화 - 글자 수 제한 5자로 낮춤 (짧은 제목도 중복 체크)
-                const isTitleDuplicate = normalizedTitle.length > 5 && normalizedFirst.length > 5 && 
-                  (normalizedTitle === normalizedFirst || 
-                   (normalizedFirst.length > 30 && normalizedFirst.startsWith(normalizedTitle)));
-                
-                return (
-                  <div 
-                    className={`${NOVEL_STYLE.container} ${NOVEL_STYLE.sceneHeader}`}
-                    data-testid="initial-stage-direction"
-                  >
-                    {/* 🔴 V520.14 TEST_MARKER - 화면 렌더링 확인용 */}
-                    <h1 style={{ color: 'red', fontSize: '24px', fontWeight: 'bold', marginBottom: '10px' }} data-testid="test-marker">
-                      TEST_MARKER
-                    </h1>
-                    {/* 📖 V520.11: 중복되지 않을 때만 제목 표시 */}
-                    {scenarioFields.title && !isTitleDuplicate && (
-                      <div className="text-base sm:text-lg font-medium text-slate-300 mb-3" data-testid="scenario-title">
-                        {scenarioFields.title}
-                      </div>
-                    )}
-                    {/* Scene Title: SCENE 1 - V520.8 moved below title */}
-                    <div className={NOVEL_STYLE.sceneTitle}>
-                      SCENE 1
+              {selectedGenre && (displayedMessages.length > 0 || watchModeTurns.length > 0) && (
+                <div 
+                  className={`${NOVEL_STYLE.container} ${NOVEL_STYLE.sceneHeader}`}
+                  data-testid="initial-stage-direction"
+                >
+                  {/* 📖 V520.8: 제목을 SCENE 1 위에 표시 */}
+                  {scenarioFields.title && (
+                    <div className="text-base sm:text-lg font-medium text-slate-300 mb-3" data-testid="scenario-title">
+                      {scenarioFields.title}
                     </div>
+                  )}
+                  {/* Scene Title: SCENE 1 - V520.8 moved below title */}
+                  <div className={NOVEL_STYLE.sceneTitle}>
+                    SCENE 1
                   </div>
-                );
-              })()}
+                </div>
+              )}
               
               {/* 🎯 Step 225: Objective Summary 카드는 메시지 리스트 내에서 렌더링됨 (첫 번째 AI 응답 전에) */}
               
@@ -12194,25 +12103,24 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                           // 메시지 내용 정리
                           // 🎬 V132.5: Director 편집 내용이 있으면 우선 적용 (편집 후에도 입력 유지)
                           let cleanContent = directorEditedMessages[message.id]?.content ?? message.content;
-                          
-                          // 📖 V520.9: stripRoleLabelAndMetadata를 무조건 적용 (조건문 바깥으로 이동)
-                          // Director's Note 콘텐츠든 일반 메시지든 모두 NARRATOR/PERSONAS 태그 제거
-                          cleanContent = stripRoleLabelAndMetadata(cleanContent);
-                          cleanContent = cleanContent
-                            .replace(new RegExp(`${SYSTEM_TAGS.OBJECTIVE_SUMMARY_START.replace(/[[\]]/g, '\\$&')}[\\s\\S]*?${SYSTEM_TAGS.OBJECTIVE_SUMMARY_END.replace(/[[\]]/g, '\\$&')}`, 'g'), '')
-                            .replace(new RegExp(SYSTEM_TAGS.OBJECTIVE_SUMMARY_END.replace(/[[\]]/g, '\\$&'), 'g'), '')
-                            .replace(new RegExp(SYSTEM_TAGS.OBJECTIVE_SUMMARY_START.replace(/[[\]]/g, '\\$&'), 'g'), '')
-                            .replace(/\[[^\]]+::[^\]]+::[^\]]+::[^\]]+\]/g, '') // [Name::Title::Icon::Role] 패턴 제거
-                            .replace(/\[[^\]]+::[^\]]+::[^\]]+\]/g, '') // [Name::Title::Role] 패턴 제거
-                            .replace(/\[[^\]]+::[^\]]+\]/g, ''); // [Name::Role] 패턴 제거
-                          cleanContent = cleanContent.replace(/^\*\*[^\s\*]+\s*[^\*]+\*\*\s*\n*/m, '');
-                          
-                          // 🎬 V118.0: 시나리오 모드에서 뉴스 주석([1], [2] 등) 완벽 필터링
-                          if (selectedGenre) {
-                            cleanContent = cleanContent.replace(/\[\d+\]/g, ''); // [1], [2], [3] 등 제거
-                            cleanContent = cleanContent.replace(/\s+/g, ' '); // 연속 공백 정리
+                          // 🎯 Step 225 Fix: 시스템 태그 완전 제거 (Director 편집이 없을 때만 정제)
+                          if (!directorEditedMessages[message.id]?.content) {
+                            cleanContent = cleanContent
+                              .replace(new RegExp(`${SYSTEM_TAGS.OBJECTIVE_SUMMARY_START.replace(/[[\]]/g, '\\$&')}[\\s\\S]*?${SYSTEM_TAGS.OBJECTIVE_SUMMARY_END.replace(/[[\]]/g, '\\$&')}`, 'g'), '')
+                              .replace(new RegExp(SYSTEM_TAGS.OBJECTIVE_SUMMARY_END.replace(/[[\]]/g, '\\$&'), 'g'), '')
+                              .replace(new RegExp(SYSTEM_TAGS.OBJECTIVE_SUMMARY_START.replace(/[[\]]/g, '\\$&'), 'g'), '')
+                              .replace(/\[[^\]]+::[^\]]+::[^\]]+::[^\]]+\]/g, '') // [Name::Title::Icon::Role] 패턴 제거
+                              .replace(/\[[^\]]+::[^\]]+::[^\]]+\]/g, '') // [Name::Title::Role] 패턴 제거
+                              .replace(/\[[^\]]+::[^\]]+\]/g, ''); // [Name::Role] 패턴 제거
+                            cleanContent = cleanContent.replace(/^\*\*[^\s\*]+\s*[^\*]+\*\*\s*\n*/m, '');
+                            
+                            // 🎬 V118.0: 시나리오 모드에서 뉴스 주석([1], [2] 등) 완벽 필터링
+                            if (selectedGenre) {
+                              cleanContent = cleanContent.replace(/\[\d+\]/g, ''); // [1], [2], [3] 등 제거
+                              cleanContent = cleanContent.replace(/\s+/g, ' '); // 연속 공백 정리
+                            }
+                            cleanContent = cleanContent.trim();
                           }
-                          cleanContent = cleanContent.trim();
                           
                           // 🎯 의미 기반 분할 로직
                           const computeSemanticChunks = (text: string): string[] => {
@@ -12342,10 +12250,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                             
                             // 📖 V131.1: 확장된 지문/내레이션 감지 패턴
                             // 🎬 V160.16: isWebNovelFormat이 아닌 시나리오 모드에서만 사용 (debate/documentary)
-                            // 📖 V520.8: /^\*/ 패턴을 /^\*[^*]/ 으로 수정 (단일 *, **bold** 제외)
                             const narrationPatterns = [
                               /^\(/, // (지문)
-                              /^\*[^*]/, // *액션* (단일 * - **bold** 제외)
+                              /^\*/, // *액션*
                               /^\[장면/, /^\[지문/, /^\[시간\]/, /^\[장소\]/, /^\[배경\]/, /^\[분위기\]/, /^\[상황\]/,
                               /^\[time\]/i, /^\[location\]/i, /^\[setting\]/i, /^\[scene\]/i, /^\[mood\]/i, /^\[place\]/i,
                               /^\[늦은/, /^\[어느/, /^\[오후/, /^\[오전/, /^\[아침/, /^\[저녁/, /^\[밤/, /^\[새벽/,
@@ -13228,9 +13135,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       if (isScenarioMode && (isSceneTitle || isStageDirection || isSceneIntro)) {
                         const isSceneBoxDeleted = directorEditedMessages[watchMessageId]?.deleted;
                         // 🎬 V134.0: contentEditable 사용으로 normalizeSoftBreaks 불필요
-                        // 📖 V520.9: Scene box 콘텐츠도 stripRoleLabelAndMetadata 적용 (NARRATOR 태그 제거)
-                        const rawSceneBoxContent = directorEditedMessages[watchMessageId]?.content ?? turn.text;
-                        const sceneBoxContent = stripRoleLabelAndMetadata(rawSceneBoxContent);
+                        const sceneBoxContent = directorEditedMessages[watchMessageId]?.content ?? turn.text;
                         
                         // 삭제된 Scene 박스는 표시하지 않음
                         if (isSceneBoxDeleted && !isDirectorMode) {
@@ -13324,9 +13229,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       if ((isScenarioMode && selectedGenre) || isWebNovelFormat) {
                         // 📖 V131.1: 확장된 지문/내레이션 감지 패턴 (메인 렌더링과 동일)
                         // 🎬 V160.16: isWebNovelFormat이 아닌 시나리오 모드에서만 사용 (debate/documentary)
-                        // 📖 V520.8: /^\*/ 패턴을 /^\*[^*]/ 으로 수정 (단일 *, **bold** 제외)
                         const narrationPatterns = [
-                          /^\(/, /^\*[^*]/,
+                          /^\(/, /^\*/,
                           /^\[장면/, /^\[지문/, /^\[시간\]/, /^\[장소\]/, /^\[배경\]/, /^\[분위기\]/, /^\[상황\]/,
                           /^\[time\]/i, /^\[location\]/i, /^\[setting\]/i, /^\[scene\]/i, /^\[mood\]/i, /^\[place\]/i,
                           /^\[늦은/, /^\[어느/, /^\[오후/, /^\[오전/, /^\[아침/, /^\[저녁/, /^\[밤/, /^\[새벽/,
@@ -13339,30 +13243,16 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                         const rawWatchContent = directorEditedMessages[watchMessageId]?.content ?? turn.text;
                         let watchContent = stripRoleLabelAndMetadata(rawWatchContent);
                         
-                        // 📖 V520.13: 첫 번째 턴에서 제목 중복 제거 (전체 텍스트 또는 첫 줄 비교)
+                        // 📖 V520.8: 첫 번째 턴에서 제목 줄 제거 (헤더에 이미 표시되므로 중복 방지)
                         if (idx === 0 && scenarioFields.title) {
                           const titleLine = scenarioFields.title.trim();
-                          const normalizeForCompare = (s: string) => s.replace(/[\s.,!?·\-_:;'"]+/g, '').toLowerCase();
-                          const normalizedTitle = normalizeForCompare(titleLine);
-                          const normalizedContent = normalizeForCompare(watchContent);
-                          
-                          // 전체 텍스트가 제목과 동일하면 렌더링 스킵 (빈 문자열로 설정)
-                          if (normalizedTitle.length > 5 && normalizedContent === normalizedTitle) {
-                            watchContent = '';
-                          } else {
-                            const lines = watchContent.split('\n');
-                            // 첫 번째 비어있지 않은 줄이 제목과 일치하면 제거
-                            const firstNonEmptyIdx = lines.findIndex(l => l.trim().length > 0);
-                            if (firstNonEmptyIdx >= 0 && normalizeForCompare(lines[firstNonEmptyIdx]) === normalizedTitle) {
-                              lines.splice(firstNonEmptyIdx, 1);
-                              watchContent = lines.join('\n').trimStart();
-                            }
+                          const lines = watchContent.split('\n');
+                          // 첫 번째 비어있지 않은 줄이 제목과 일치하면 제거
+                          const firstNonEmptyIdx = lines.findIndex(l => l.trim().length > 0);
+                          if (firstNonEmptyIdx >= 0 && lines[firstNonEmptyIdx].trim() === titleLine) {
+                            lines.splice(firstNonEmptyIdx, 1);
+                            watchContent = lines.join('\n').trimStart();
                           }
-                        }
-                        
-                        // 🔥 V520.13: 빈 텍스트면 렌더링 스킵
-                        if (!watchContent.trim()) {
-                          return null;
                         }
                         
                         return (
@@ -13508,10 +13398,6 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       }
                       
                       // 일반 Watch Mode - 기존 말풍선 스타일
-                      // 📖 V520.9: 일반 Watch Mode에서도 콘텐츠 정제 적용
-                      const rawBubbleContent = directorEditedMessages[watchMessageId]?.content ?? turn.text;
-                      const cleanBubbleContent = stripRoleLabelAndMetadata(rawBubbleContent);
-                      
                       return (
                         <div key={`watch-${idx}-${watchMessageId}`} className={`flex ${isScenarioMode && isRightAligned ? 'justify-end' : (editedPosition === 'right' ? 'justify-end' : 'justify-start')} animate-fadeIn`} data-testid={`watch-turn-${idx}`}>
                           {/* 🎬 V129.0: 모바일 최적화 - 80% 너비 제한 */}
@@ -13653,15 +13539,14 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                         className={`${BUBBLE_STYLE.text} ${BUBBLE_STYLE.editable}`}
                                         data-testid={`editable-bubble-content-${idx}`}
                                         dangerouslySetInnerHTML={{ 
-                                          __html: textToSafeHtml(cleanBubbleContent)
+                                          __html: textToSafeHtml(directorEditedMessages[watchMessageId]?.content ?? turn.text)
                                         }}
                                       />
                                     ) : (
                                       /* 🎬 V128.0: 시나리오 모드에서 citation/heart 숨김 */
-                                      /* 📖 V520.9: cleanBubbleContent 사용 (NARRATOR 태그 제거됨) */
                                       (<div className={`${BUBBLE_STYLE.text} [&_p]:text-slate-100 [&_li]:text-slate-100 [&_span]:text-slate-100`}>
                                         <CitationContent
-                                          content={cleanBubbleContent}
+                                          content={directorEditedMessages[watchMessageId]?.content ?? turn.text}
                                           languageCode={countryConfig.languageCode}
                                           sources={undefined}
                                           metadata={{ type: 'inferred', referenceSources: turn.linkedReceiptIds || [] }}
@@ -14132,26 +14017,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 </DrawerTitle>
                 <p className="text-xs text-slate-400 mt-1">장면과 인물을 연출하세요</p>
                 
-                {/* 🎬 V520.8: Mode Toggle - 버튼 위치 교환 (기존 Scene 먼저, 새 Scene 다음) */}
+                {/* 🎬 V117.0: Mode Toggle */}
+                {/* 🎬 V161.0: 새 Scene 버튼 클릭 시 가장 최근 Scene 설정 상속 (genre, fanficOptions 포함) */}
                 <div className="flex justify-center gap-2 mt-3">
-                  <button
-                    onClick={() => {
-                      if (sceneHistory.length > 0) {
-                        handleFocusScene(sceneHistory.length - 1);
-                      }
-                    }}
-                    disabled={sceneHistory.length === 0}
-                    className={`px-3 py-1.5 text-xs rounded-full transition-all ${
-                      directorsNoteMode === 'edit' 
-                        ? 'bg-amber-600 text-white' 
-                        : 'bg-slate-700 text-slate-400 hover:bg-slate-600 disabled:opacity-50 disabled:cursor-not-allowed'
-                    }`}
-                    data-testid="button-mode-edit-scene"
-                  >
-                    {focusedSceneIndex !== null && sceneHistory[focusedSceneIndex] 
-                      ? `Scene ${sceneHistory[focusedSceneIndex].sceneNumber} 수정` 
-                      : '기존 Scene 수정'}
-                  </button>
                   <button
                     onClick={() => {
                       setDirectorsNoteMode('new');
@@ -14182,6 +14050,24 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   >
                     + 새 Scene
                   </button>
+                  <button
+                    onClick={() => {
+                      if (sceneHistory.length > 0) {
+                        handleFocusScene(sceneHistory.length - 1);
+                      }
+                    }}
+                    disabled={sceneHistory.length === 0}
+                    className={`px-3 py-1.5 text-xs rounded-full transition-all ${
+                      directorsNoteMode === 'edit' 
+                        ? 'bg-amber-600 text-white' 
+                        : 'bg-slate-700 text-slate-400 hover:bg-slate-600 disabled:opacity-50 disabled:cursor-not-allowed'
+                    }`}
+                    data-testid="button-mode-edit-scene"
+                  >
+                    {focusedSceneIndex !== null && sceneHistory[focusedSceneIndex] 
+                      ? `Scene ${sceneHistory[focusedSceneIndex].sceneNumber} 수정` 
+                      : '기존 Scene 수정'}
+                  </button>
                 </div>
                 
                 {/* 🎬 V117.0: Scene Selector (Edit 모드에서만 표시) */}
@@ -14206,7 +14092,232 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               </DrawerHeader>
               
               <div className="flex-1 overflow-y-auto p-4 space-y-5">
-                {/* 📍 V520.8 Section 1: Casting (인물 관리) - 맨 위로 이동 */}
+                {/* 🎬 V161.0: Genre Selection (장르 선택) - 홈페이지와 동일 */}
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    <span className="text-amber-400 font-semibold text-sm">GENRE</span>
+                    <div className="flex-1 h-px bg-slate-700" />
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {[
+                      { id: 'romance' as ScenarioGenre, label: '로맨스', icon: '💕', color: 'from-pink-600/30 to-rose-600/30 border-pink-500/50' },
+                      { id: 'regression' as ScenarioGenre, label: '빙의/회귀', icon: '🔄', color: 'from-purple-600/30 to-violet-600/30 border-purple-500/50' },
+                      { id: 'office' as ScenarioGenre, label: '오피스', icon: '🏢', color: 'from-slate-600/30 to-gray-600/30 border-slate-500/50' },
+                      { id: 'school' as ScenarioGenre, label: '학원물', icon: '🏫', color: 'from-blue-600/30 to-cyan-600/30 border-blue-500/50' },
+                      { id: 'comedy' as ScenarioGenre, label: '만담/코미디', icon: '😂', color: 'from-yellow-600/30 to-amber-600/30 border-yellow-500/50' },
+                      { id: 'fanfic' as ScenarioGenre, label: '팬픽', icon: '📝', color: 'from-emerald-600/30 to-teal-600/30 border-emerald-500/50' },
+                    ].map((genre) => (
+                      <button
+                        key={genre.id}
+                        type="button"
+                        onClick={() => setSelectedGenre(prev => prev === genre.id ? null : genre.id)}
+                        className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium transition-all ${
+                          selectedGenre === genre.id
+                            ? `bg-gradient-to-r ${genre.color} text-white ring-2 ring-white/30`
+                            : 'bg-slate-800 border border-slate-600 text-slate-300 hover:bg-slate-700'
+                        }`}
+                        data-testid={`directors-note-genre-${genre.id}`}
+                      >
+                        <span>{genre.icon}</span>
+                        <span>{genre.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                
+                {/* 🎬 V161.0: Fanfic Options (팬픽/코미디 전용) - 5-Tier System */}
+                {selectedGenre && ['romance', 'regression', 'office', 'fantasy', 'comedy', 'fanfic'].includes(selectedGenre) && (
+                  <div className="space-y-3 p-3 bg-slate-800/50 rounded-lg border border-purple-500/30">
+                    <div className="flex items-center gap-2">
+                      <span className="text-purple-400 font-semibold text-sm">📖 창작 옵션</span>
+                      <div className="flex-1 h-px bg-slate-700" />
+                    </div>
+                    
+                    {/* Tone 선택 (최대 2개) */}
+                    <div className="space-y-1">
+                      <span className="text-xs text-slate-500">분위기 (Tone) <span className="text-purple-400">최대 2개</span></span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {[
+                          { id: 'fluff' as FanficToneValue, label: '달달한', icon: '🍬' },
+                          { id: 'angst' as FanficToneValue, label: '슬픈', icon: '💔' },
+                          { id: 'crack' as FanficToneValue, label: '유쾌한', icon: '🤣' },
+                          { id: 'romantic' as FanficToneValue, label: '로맨틱', icon: '💗' },
+                          { id: 'dramatic' as FanficToneValue, label: '극적인', icon: '🎭' },
+                          { id: 'sensual' as FanficToneValue, label: '관능적', icon: '🔥' },
+                        ].map((opt) => {
+                          const currentTones: FanficToneValue[] = Array.isArray(fanficOptions.tone) ? fanficOptions.tone : (fanficOptions.tone ? [fanficOptions.tone] : []);
+                          const isSelected = currentTones.includes(opt.id);
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => setFanficOptions(prev => {
+                                const current: FanficToneValue[] = Array.isArray(prev.tone) ? prev.tone : (prev.tone ? [prev.tone] : []);
+                                if (current.includes(opt.id)) {
+                                  const filtered = current.filter(t => t !== opt.id);
+                                  return { ...prev, tone: filtered.length > 0 ? filtered : undefined };
+                                } else if (current.length < 2) {
+                                  return { ...prev, tone: [...current, opt.id] as FanficToneValue[] };
+                                }
+                                return prev;
+                              })}
+                              className={`px-2 py-1 rounded text-xs transition-all ${
+                                isSelected
+                                  ? 'bg-purple-600 text-white ring-1 ring-purple-400'
+                                  : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
+                              }`}
+                              data-testid={`directors-note-tone-${opt.id}`}
+                            >
+                              {opt.icon} {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                    
+                    {/* Style 선택 (최대 2개) */}
+                    <div className="space-y-1">
+                      <span className="text-xs text-slate-500">서술방식 (Style) <span className="text-purple-400">최대 2개</span></span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {[
+                          { id: 'descriptive' as FanficStyleValue, label: '묘사 중심', icon: '📝' },
+                          { id: 'dialogue' as FanficStyleValue, label: '대화 중심', icon: '💬' },
+                          { id: 'internal' as FanficStyleValue, label: '내면 독백', icon: '🧠' },
+                          { id: 'cinematic' as FanficStyleValue, label: '영화적', icon: '🎬' },
+                          { id: 'poetic' as FanficStyleValue, label: '시적', icon: '✨' },
+                        ].map((opt) => {
+                          const currentStyles: FanficStyleValue[] = Array.isArray(fanficOptions.style) ? fanficOptions.style : (fanficOptions.style ? [fanficOptions.style] : []);
+                          const isSelected = currentStyles.includes(opt.id);
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => setFanficOptions(prev => {
+                                const current: FanficStyleValue[] = Array.isArray(prev.style) ? prev.style : (prev.style ? [prev.style] : []);
+                                if (current.includes(opt.id)) {
+                                  const filtered = current.filter(s => s !== opt.id);
+                                  return { ...prev, style: filtered.length > 0 ? filtered : undefined };
+                                } else if (current.length < 2) {
+                                  return { ...prev, style: [...current, opt.id] as FanficStyleValue[] };
+                                }
+                                return prev;
+                              })}
+                              className={`px-2 py-1 rounded text-xs transition-all ${
+                                isSelected
+                                  ? 'bg-purple-600 text-white ring-1 ring-purple-400'
+                                  : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
+                              }`}
+                              data-testid={`directors-note-style-${opt.id}`}
+                            >
+                              {opt.icon} {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                    
+                    {/* Plot 선택 (최대 2개) */}
+                    <div className="space-y-1">
+                      <span className="text-xs text-slate-500">플롯구조 (Plot) <span className="text-purple-400">최대 2개</span></span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {[
+                          { id: 'slice_of_life' as FanficPlotValue, label: '일상', icon: '☕' },
+                          { id: 'conflict' as FanficPlotValue, label: '갈등-해결', icon: '⚔️' },
+                          { id: 'reunion' as FanficPlotValue, label: '재회', icon: '🔄' },
+                          { id: 'confession' as FanficPlotValue, label: '고백', icon: '💌' },
+                          { id: 'misunderstanding' as FanficPlotValue, label: '오해-화해', icon: '🤝' },
+                        ].map((opt) => {
+                          const currentPlots: FanficPlotValue[] = Array.isArray(fanficOptions.plot) ? fanficOptions.plot : (fanficOptions.plot ? [fanficOptions.plot] : []);
+                          const isSelected = currentPlots.includes(opt.id);
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => setFanficOptions(prev => {
+                                const current: FanficPlotValue[] = Array.isArray(prev.plot) ? prev.plot : (prev.plot ? [prev.plot] : []);
+                                if (current.includes(opt.id)) {
+                                  const filtered = current.filter(p => p !== opt.id);
+                                  return { ...prev, plot: filtered.length > 0 ? filtered : undefined };
+                                } else if (current.length < 2) {
+                                  return { ...prev, plot: [...current, opt.id] as FanficPlotValue[] };
+                                }
+                                return prev;
+                              })}
+                              className={`px-2 py-1 rounded text-xs transition-all ${
+                                isSelected
+                                  ? 'bg-purple-600 text-white ring-1 ring-purple-400'
+                                  : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
+                              }`}
+                              data-testid={`directors-note-plot-${opt.id}`}
+                            >
+                              {opt.icon} {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                    
+                    {/* Trope 선택 (최대 2개) */}
+                    <div className="space-y-1">
+                      <span className="text-xs text-slate-500">클리셰 (Trope) <span className="text-purple-400">최대 2개</span></span>
+                      <div className="flex flex-wrap gap-1.5">
+                        {[
+                          { id: 'hurt_comfort' as FanficTropeValue, label: '상처-위로', icon: '🩹' },
+                          { id: 'fake_dating' as FanficTropeValue, label: '가짜 연애', icon: '💍' },
+                          { id: 'jealousy' as FanficTropeValue, label: '질투', icon: '😤' },
+                          { id: 'childhood_friends' as FanficTropeValue, label: '소꿉친구', icon: '👫' },
+                          { id: 'love_triangle' as FanficTropeValue, label: '삼각관계', icon: '💔' },
+                        ].map((opt) => {
+                          const currentTropes: FanficTropeValue[] = Array.isArray(fanficOptions.trope) ? fanficOptions.trope : (fanficOptions.trope ? [fanficOptions.trope] : []);
+                          const isSelected = currentTropes.includes(opt.id);
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => setFanficOptions(prev => {
+                                const current: FanficTropeValue[] = Array.isArray(prev.trope) ? prev.trope : (prev.trope ? [prev.trope] : []);
+                                if (current.includes(opt.id)) {
+                                  const filtered = current.filter(tr => tr !== opt.id);
+                                  return { ...prev, trope: filtered.length > 0 ? filtered : undefined };
+                                } else if (current.length < 2) {
+                                  return { ...prev, trope: [...current, opt.id] as FanficTropeValue[] };
+                                }
+                                return prev;
+                              })}
+                              className={`px-2 py-1 rounded text-xs transition-all ${
+                                isSelected
+                                  ? 'bg-purple-600 text-white ring-1 ring-purple-400'
+                                  : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
+                              }`}
+                              data-testid={`directors-note-trope-${opt.id}`}
+                            >
+                              {opt.icon} {opt.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                    
+                    {/* Adult Content 토글 */}
+                    <div className="flex items-center justify-between pt-2 border-t border-slate-700/50">
+                      <span className="text-xs text-slate-400">🔞 성인 콘텐츠</span>
+                      <button
+                        type="button"
+                        onClick={() => setFanficOptions(prev => ({ ...prev, adultContent: !prev.adultContent }))}
+                        className={`px-3 py-1 rounded text-xs font-medium transition-all ${
+                          fanficOptions.adultContent
+                            ? 'bg-red-600 text-white'
+                            : 'bg-slate-700 text-slate-400 hover:bg-slate-600'
+                        }`}
+                        data-testid="directors-note-adult-toggle"
+                      >
+                        {fanficOptions.adultContent ? 'ON' : 'OFF'}
+                      </button>
+                    </div>
+                  </div>
+                )}
+                
+                {/* 📍 Section 1: Casting (인물 관리) */}
                 <div className="space-y-3">
                   <div className="flex items-center gap-2">
                     <span className="text-amber-400 font-semibold text-sm">CASTING</span>
@@ -14243,13 +14354,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       type="text"
                       value={directorsNoteNewCharacter}
                       onChange={(e) => setDirectorsNoteNewCharacter(e.target.value)}
-                      onKeyDown={(e) => {
-                        // 🎬 V520.8: 한글 IME 조합 중 Enter 무시 (마지막 글자 중복 방지)
-                        if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
-                          e.preventDefault();
-                          handleDirectorsNoteAddCharacter();
-                        }
-                      }}
+                      onKeyDown={(e) => e.key === 'Enter' && handleDirectorsNoteAddCharacter()}
                       placeholder="예: 윤아(소녀시대 멤버)"
                       className="flex-1 px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-sm text-white placeholder:text-slate-500 focus:border-purple-500 focus:outline-none"
                       data-testid="input-new-character"
@@ -14265,7 +14370,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   </div>
                 </div>
                 
-                {/* 📍 V520.8 Section 2: Content Length Slider (분량 조절) */}
+                {/* 📍 Section 1.5: Content Length Slider (분량 조절) - V265.0 */}
                 <div className="space-y-3">
                   <div className="flex items-center gap-2">
                     <span className="text-amber-400 font-semibold text-sm">CONTENT LENGTH</span>
@@ -14296,44 +14401,146 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   </div>
                 </div>
                 
-                {/* 📍 V520.8 Section 3: Genre Selection (장르 선택) */}
+                {/* 📍 Section 2: Scene Direction (장면 연출) */}
                 <div className="space-y-3">
+                  {/* 🎬 V325: SCENE DIRECTION 타이틀 + AI 추천 (드롭다운 통합) + 리셋 버튼 */}
                   <div className="flex items-center gap-2">
-                    <span className="text-amber-400 font-semibold text-sm">GENRE</span>
+                    <span className="text-amber-400 font-semibold text-sm">SCENE DIRECTION</span>
                     <div className="flex-1 h-px bg-slate-700" />
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    {[
-                      { id: 'romance' as ScenarioGenre, label: '로맨스', icon: '💕', color: 'from-pink-600/30 to-rose-600/30 border-pink-500/50' },
-                      { id: 'regression' as ScenarioGenre, label: '빙의/회귀', icon: '🔄', color: 'from-purple-600/30 to-violet-600/30 border-purple-500/50' },
-                      { id: 'office' as ScenarioGenre, label: '오피스', icon: '🏢', color: 'from-slate-600/30 to-gray-600/30 border-slate-500/50' },
-                      { id: 'school' as ScenarioGenre, label: '학원물', icon: '🏫', color: 'from-blue-600/30 to-cyan-600/30 border-blue-500/50' },
-                      { id: 'comedy' as ScenarioGenre, label: '만담/코미디', icon: '😂', color: 'from-yellow-600/30 to-amber-600/30 border-yellow-500/50' },
-                      { id: 'fanfic' as ScenarioGenre, label: '팬픽', icon: '📝', color: 'from-emerald-600/30 to-teal-600/30 border-emerald-500/50' },
-                    ].map((genre) => (
-                      <button
-                        key={genre.id}
-                        type="button"
-                        onClick={() => setSelectedGenre(prev => prev === genre.id ? null : genre.id)}
-                        className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium transition-all ${
-                          selectedGenre === genre.id
-                            ? `bg-gradient-to-r ${genre.color} text-white ring-2 ring-white/30`
-                            : 'bg-slate-800 border border-slate-600 text-slate-300 hover:bg-slate-700'
-                        }`}
-                        data-testid={`directors-note-genre-${genre.id}`}
-                      >
-                        <span>{genre.icon}</span>
-                        <span>{genre.label}</span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                
-                {/* 📍 V520.8 Section 4: AI가 추천하는 자동 전개 (단일 버튼 드롭다운) */}
-                <div className="space-y-3">
-                  <div className="flex items-center gap-2">
-                    <span className="text-amber-400 font-semibold text-sm">AI가 추천하는 자동 전개</span>
-                    <div className="flex-1 h-px bg-slate-700" />
+                    <div className="relative">
+                      {/* 🎬 V325 Fixed: Split Button - 메인 클릭 = 현재 모드로 실행, 화살표 = 모드 선택 */}
+                      <div className={`flex items-center rounded-md overflow-hidden ${showAIRecommendOptions ? 'ring-2 ring-cyan-400 ring-offset-1 ring-offset-slate-900' : ''}`}>
+                        <button
+                          onClick={() => handleDirectorsNoteAIRecommend()}
+                          disabled={isDirectorsNoteAILoading}
+                          className="px-2 py-1 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 disabled:from-slate-700 disabled:to-slate-700 text-white text-xs transition-all whitespace-nowrap flex items-center gap-1"
+                          data-testid="button-ai-recommend"
+                        >
+                          {isDirectorsNoteAILoading ? (
+                            <>
+                              <svg className="w-3 h-3 animate-spin" viewBox="0 0 24 24" fill="none">
+                                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
+                                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
+                              </svg>
+                              AI...
+                            </>
+                          ) : (
+                            <>
+                              <svg xmlns="http://www.w3.org/2000/svg" className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
+                              </svg>
+                              AI 추천
+                            </>
+                          )}
+                        </button>
+                        <button
+                          onClick={() => setShowAIRecommendOptions(!showAIRecommendOptions)}
+                          disabled={isDirectorsNoteAILoading}
+                          className="px-1 py-1 bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-500 hover:to-blue-600 disabled:from-slate-700 disabled:to-slate-700 text-white border-l border-cyan-500/50 transition-all"
+                          data-testid="button-ai-recommend-options"
+                        >
+                          <svg xmlns="http://www.w3.org/2000/svg" className={`w-3 h-3 transition-transform ${showAIRecommendOptions ? 'rotate-180' : ''}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                            <path d="M6 9l6 6 6-6"/>
+                          </svg>
+                        </button>
+                      </div>
+                      
+                      {/* 🎬 V325: AI 추천 옵션 드롭다운 (One-Click Flow) */}
+                      {showAIRecommendOptions && !isDirectorsNoteAILoading && (
+                        <div className="absolute right-0 top-full mt-2 w-64 bg-gradient-to-b from-slate-800 to-slate-900 border border-cyan-500/50 rounded-lg shadow-xl shadow-cyan-500/10 z-50 overflow-hidden">
+                          <div className="px-3 py-2 bg-gradient-to-r from-cyan-600/20 to-blue-600/20 border-b border-cyan-500/30">
+                            <span className="text-xs font-medium text-cyan-300">전개 방식 선택</span>
+                          </div>
+                          <div className="p-2 space-y-1">
+                            <button
+                              onClick={() => handleDirectorsNoteAIRecommend('extend')}
+                              className={`w-full px-3 py-2.5 rounded-lg text-left transition-all ${
+                                sceneDevelopmentMode === 'extend'
+                                  ? 'bg-cyan-600/30 border border-cyan-500 text-cyan-300'
+                                  : 'bg-slate-800/50 border border-transparent text-slate-300 hover:bg-slate-700/50 hover:border-slate-600'
+                              }`}
+                              data-testid="button-mode-extend"
+                            >
+                              <div className="flex items-center gap-2">
+                                <div className={`w-6 h-6 rounded-full flex items-center justify-center ${sceneDevelopmentMode === 'extend' ? 'bg-cyan-500' : 'bg-slate-700'}`}>
+                                  <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                    <path d="M12 5v14M5 12h14"/>
+                                  </svg>
+                                </div>
+                                <div>
+                                  <span className="text-sm font-medium">장면 연장</span>
+                                  <p className="text-[10px] text-slate-500">현재 장소/시간 유지, 감정 심화</p>
+                                </div>
+                              </div>
+                            </button>
+                            <button
+                              onClick={() => handleDirectorsNoteAIRecommend('transition')}
+                              className={`w-full px-3 py-2.5 rounded-lg text-left transition-all ${
+                                sceneDevelopmentMode === 'transition'
+                                  ? 'bg-purple-600/30 border border-purple-500 text-purple-300'
+                                  : 'bg-slate-800/50 border border-transparent text-slate-300 hover:bg-slate-700/50 hover:border-slate-600'
+                              }`}
+                              data-testid="button-mode-transition"
+                            >
+                              <div className="flex items-center gap-2">
+                                <div className={`w-6 h-6 rounded-full flex items-center justify-center ${sceneDevelopmentMode === 'transition' ? 'bg-purple-500' : 'bg-slate-700'}`}>
+                                  <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                    <path d="M5 12h14M12 5l7 7-7 7"/>
+                                  </svg>
+                                </div>
+                                <div>
+                                  <span className="text-sm font-medium">장면 전환</span>
+                                  <p className="text-[10px] text-slate-500">시간 흐름/장소 이동 반영</p>
+                                </div>
+                              </div>
+                            </button>
+                            <button
+                              onClick={() => handleDirectorsNoteAIRecommend('event')}
+                              className={`w-full px-3 py-2.5 rounded-lg text-left transition-all ${
+                                sceneDevelopmentMode === 'event'
+                                  ? 'bg-red-600/30 border border-red-500 text-red-300'
+                                  : 'bg-slate-800/50 border border-transparent text-slate-300 hover:bg-slate-700/50 hover:border-slate-600'
+                              }`}
+                              data-testid="button-mode-event"
+                            >
+                              <div className="flex items-center gap-2">
+                                <div className={`w-6 h-6 rounded-full flex items-center justify-center ${sceneDevelopmentMode === 'event' ? 'bg-red-500' : 'bg-slate-700'}`}>
+                                  <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                    <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
+                                  </svg>
+                                </div>
+                                <div>
+                                  <span className="text-sm font-medium">사건 발생</span>
+                                  <p className="text-[10px] text-slate-500">새로운 갈등/인물 등장</p>
+                                </div>
+                              </div>
+                            </button>
+                            <button
+                              onClick={() => handleDirectorsNoteAIRecommend('perspective')}
+                              className={`w-full px-3 py-2.5 rounded-lg text-left transition-all ${
+                                sceneDevelopmentMode === 'perspective'
+                                  ? 'bg-amber-600/30 border border-amber-500 text-amber-300'
+                                  : 'bg-slate-800/50 border border-transparent text-slate-300 hover:bg-slate-700/50 hover:border-slate-600'
+                              }`}
+                              data-testid="button-mode-perspective"
+                            >
+                              <div className="flex items-center gap-2">
+                                <div className={`w-6 h-6 rounded-full flex items-center justify-center ${sceneDevelopmentMode === 'perspective' ? 'bg-amber-500' : 'bg-slate-700'}`}>
+                                  <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                    <circle cx="12" cy="12" r="3"/>
+                                    <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7z"/>
+                                  </svg>
+                                </div>
+                                <div>
+                                  <span className="text-sm font-medium">시점 변경</span>
+                                  <p className="text-[10px] text-slate-500">다른 캐릭터 시선으로 재해석</p>
+                                </div>
+                              </div>
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
                     <button
                       onClick={handleDirectorsNoteReset}
                       disabled={isDirectorsNoteAILoading}
@@ -14343,468 +14550,86 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       리셋
                     </button>
                   </div>
-                  <div className="relative">
-                    {/* 🎬 V520.8: 단일 버튼 드롭다운 - 클릭하면 옵션 목록 표시 */}
-                    <button
-                      onClick={() => setShowAIRecommendOptions(!showAIRecommendOptions)}
-                      disabled={isDirectorsNoteAILoading}
-                      className={`w-full px-4 py-2.5 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 disabled:from-slate-700 disabled:to-slate-700 text-white text-sm rounded-lg transition-all flex items-center justify-between ${showAIRecommendOptions ? 'ring-2 ring-cyan-400/50' : ''}`}
-                      data-testid="button-ai-recommend"
-                    >
-                      <div className="flex items-center gap-2">
-                        {isDirectorsNoteAILoading ? (
-                          <>
-                            <svg className="w-4 h-4 animate-spin" viewBox="0 0 24 24" fill="none">
-                              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
-                              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
-                            </svg>
-                            <span>AI 추천 중...</span>
-                          </>
-                        ) : (
-                          <>
-                            <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                              <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
-                            </svg>
-                            <span>전개 방식을 선택하세요</span>
-                          </>
-                        )}
-                      </div>
-                      <svg xmlns="http://www.w3.org/2000/svg" className={`w-4 h-4 transition-transform ${showAIRecommendOptions ? 'rotate-180' : ''}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                        <path d="M6 9l6 6 6-6"/>
-                      </svg>
-                    </button>
-                    
-                    {/* AI 추천 옵션 드롭다운 */}
-                    {showAIRecommendOptions && !isDirectorsNoteAILoading && (
-                      <div className="absolute left-0 right-0 top-full mt-2 bg-gradient-to-b from-slate-800 to-slate-900 border border-cyan-500/50 rounded-lg shadow-xl shadow-cyan-500/10 z-50 overflow-hidden">
-                        <div className="p-2 space-y-1">
-                          <button
-                            onClick={() => handleDirectorsNoteAIRecommend('extend')}
-                            className={`w-full px-3 py-2.5 rounded-lg text-left transition-all ${
-                              sceneDevelopmentMode === 'extend'
-                                ? 'bg-cyan-600/30 border border-cyan-500 text-cyan-300'
-                                : 'bg-slate-800/50 border border-transparent text-slate-300 hover:bg-slate-700/50 hover:border-slate-600'
-                            }`}
-                            data-testid="button-mode-extend"
-                          >
-                            <div className="flex items-center gap-2">
-                              <div className={`w-6 h-6 rounded-full flex items-center justify-center ${sceneDevelopmentMode === 'extend' ? 'bg-cyan-500' : 'bg-slate-700'}`}>
-                                <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                                  <path d="M12 5v14M5 12h14"/>
-                                </svg>
-                              </div>
-                              <div>
-                                <span className="text-sm font-medium">장면 연장</span>
-                                <p className="text-[10px] text-slate-500">현재 장소/시간 유지, 감정 심화</p>
-                              </div>
-                            </div>
-                          </button>
-                          <button
-                            onClick={() => handleDirectorsNoteAIRecommend('transition')}
-                            className={`w-full px-3 py-2.5 rounded-lg text-left transition-all ${
-                              sceneDevelopmentMode === 'transition'
-                                ? 'bg-purple-600/30 border border-purple-500 text-purple-300'
-                                : 'bg-slate-800/50 border border-transparent text-slate-300 hover:bg-slate-700/50 hover:border-slate-600'
-                            }`}
-                            data-testid="button-mode-transition"
-                          >
-                            <div className="flex items-center gap-2">
-                              <div className={`w-6 h-6 rounded-full flex items-center justify-center ${sceneDevelopmentMode === 'transition' ? 'bg-purple-500' : 'bg-slate-700'}`}>
-                                <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                                  <path d="M5 12h14M12 5l7 7-7 7"/>
-                                </svg>
-                              </div>
-                              <div>
-                                <span className="text-sm font-medium">장면 전환</span>
-                                <p className="text-[10px] text-slate-500">시간 흐름/장소 이동 반영</p>
-                              </div>
-                            </div>
-                          </button>
-                          <button
-                            onClick={() => handleDirectorsNoteAIRecommend('event')}
-                            className={`w-full px-3 py-2.5 rounded-lg text-left transition-all ${
-                              sceneDevelopmentMode === 'event'
-                                ? 'bg-red-600/30 border border-red-500 text-red-300'
-                                : 'bg-slate-800/50 border border-transparent text-slate-300 hover:bg-slate-700/50 hover:border-slate-600'
-                            }`}
-                            data-testid="button-mode-event"
-                          >
-                            <div className="flex items-center gap-2">
-                              <div className={`w-6 h-6 rounded-full flex items-center justify-center ${sceneDevelopmentMode === 'event' ? 'bg-red-500' : 'bg-slate-700'}`}>
-                                <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                                  <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
-                                </svg>
-                              </div>
-                              <div>
-                                <span className="text-sm font-medium">사건 발생</span>
-                                <p className="text-[10px] text-slate-500">새로운 갈등/인물 등장</p>
-                              </div>
-                            </div>
-                          </button>
-                          <button
-                            onClick={() => handleDirectorsNoteAIRecommend('perspective')}
-                            className={`w-full px-3 py-2.5 rounded-lg text-left transition-all ${
-                              sceneDevelopmentMode === 'perspective'
-                                ? 'bg-amber-600/30 border border-amber-500 text-amber-300'
-                                : 'bg-slate-800/50 border border-transparent text-slate-300 hover:bg-slate-700/50 hover:border-slate-600'
-                            }`}
-                            data-testid="button-mode-perspective"
-                          >
-                            <div className="flex items-center gap-2">
-                              <div className={`w-6 h-6 rounded-full flex items-center justify-center ${sceneDevelopmentMode === 'perspective' ? 'bg-amber-500' : 'bg-slate-700'}`}>
-                                <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                                  <circle cx="12" cy="12" r="3"/>
-                                  <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7z"/>
-                                </svg>
-                              </div>
-                              <div>
-                                <span className="text-sm font-medium">시점 변경</span>
-                                <p className="text-[10px] text-slate-500">다른 캐릭터 시선으로 재해석</p>
-                              </div>
-                            </div>
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                </div>
-                
-                {/* 📍 V520.8 Section 5: Advance (창작옵션 - Select Box) */}
-                {selectedGenre && ['romance', 'regression', 'office', 'fantasy', 'comedy', 'fanfic'].includes(selectedGenre) && (
-                  <div className="space-y-3">
-                    <div className="flex items-center gap-2">
-                      <span className="text-amber-400 font-semibold text-sm">ADVANCE</span>
-                      <div className="flex-1 h-px bg-slate-700" />
-                    </div>
-                    
-                    {/* Select Box 스타일의 확장 가능 섹션 */}
-                    <details className="group bg-slate-800/50 rounded-lg border border-purple-500/30 overflow-hidden">
-                      <summary className="px-4 py-3 cursor-pointer flex items-center justify-between hover:bg-slate-700/50 transition-colors list-none">
-                        <div className="flex items-center gap-2">
-                          <span className="text-purple-400 text-sm font-medium">창작 옵션 설정</span>
-                          {/* 선택된 옵션 개수 표시 */}
-                          {(() => {
-                            const count = 
-                              (Array.isArray(fanficOptions.tone) ? fanficOptions.tone.length : fanficOptions.tone ? 1 : 0) +
-                              (Array.isArray(fanficOptions.style) ? fanficOptions.style.length : fanficOptions.style ? 1 : 0) +
-                              (Array.isArray(fanficOptions.plot) ? fanficOptions.plot.length : fanficOptions.plot ? 1 : 0) +
-                              (Array.isArray(fanficOptions.trope) ? fanficOptions.trope.length : fanficOptions.trope ? 1 : 0) +
-                              (fanficOptions.adultContent ? 1 : 0);
-                            return count > 0 ? (
-                              <span className="px-2 py-0.5 bg-purple-600 text-white text-xs rounded-full">{count}</span>
-                            ) : null;
-                          })()}
-                        </div>
-                        <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4 text-slate-400 transition-transform group-open:rotate-180" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                          <path d="M6 9l6 6 6-6"/>
+                  
+                  {/* 🎬 Step 3: 이전 씬 요약 툴팁 (새 Scene 모드에서만 표시, 메모이제이션된 값 사용) */}
+                  {focusedSceneIndex === null && previousSceneSummary && (
+                    <div className="p-2.5 bg-slate-800/80 border border-cyan-500/30 rounded-lg">
+                      <div className="flex items-start gap-2">
+                        <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4 text-cyan-400 flex-shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                          <circle cx="12" cy="12" r="10"/>
+                          <line x1="12" y1="16" x2="12" y2="12"/>
+                          <line x1="12" y1="8" x2="12.01" y2="8"/>
                         </svg>
-                      </summary>
-                      
-                      <div className="p-3 space-y-3 border-t border-purple-500/20">
-                        {/* Tone 선택 (최대 2개) */}
-                        <div className="space-y-1">
-                          <span className="text-xs text-slate-500">분위기 (Tone) <span className="text-purple-400">최대 2개</span></span>
-                          <div className="flex flex-wrap gap-1.5">
-                            {[
-                              { id: 'fluff' as FanficToneValue, label: '달달한', icon: '🍬' },
-                              { id: 'angst' as FanficToneValue, label: '슬픈', icon: '💔' },
-                              { id: 'crack' as FanficToneValue, label: '유쾌한', icon: '🤣' },
-                              { id: 'romantic' as FanficToneValue, label: '로맨틱', icon: '💗' },
-                              { id: 'dramatic' as FanficToneValue, label: '극적인', icon: '🎭' },
-                              { id: 'sensual' as FanficToneValue, label: '관능적', icon: '🔥' },
-                            ].map((opt) => {
-                              const currentTones: FanficToneValue[] = Array.isArray(fanficOptions.tone) ? fanficOptions.tone : (fanficOptions.tone ? [fanficOptions.tone] : []);
-                              const isSelected = currentTones.includes(opt.id);
-                              return (
-                                <button
-                                  key={opt.id}
-                                  type="button"
-                                  onClick={() => setFanficOptions(prev => {
-                                    const current: FanficToneValue[] = Array.isArray(prev.tone) ? prev.tone : (prev.tone ? [prev.tone] : []);
-                                    if (current.includes(opt.id)) {
-                                      const filtered = current.filter(t => t !== opt.id);
-                                      return { ...prev, tone: filtered.length > 0 ? filtered : undefined };
-                                    } else if (current.length < 2) {
-                                      return { ...prev, tone: [...current, opt.id] as FanficToneValue[] };
-                                    }
-                                    return prev;
-                                  })}
-                                  className={`px-2 py-1 rounded text-xs transition-all ${
-                                    isSelected
-                                      ? 'bg-purple-600 text-white ring-1 ring-purple-400'
-                                      : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
-                                  }`}
-                                  data-testid={`directors-note-tone-${opt.id}`}
-                                >
-                                  {opt.icon} {opt.label}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-                        
-                        {/* Style 선택 (최대 2개) */}
-                        <div className="space-y-1">
-                          <span className="text-xs text-slate-500">서술방식 (Style) <span className="text-purple-400">최대 2개</span></span>
-                          <div className="flex flex-wrap gap-1.5">
-                            {[
-                              { id: 'descriptive' as FanficStyleValue, label: '묘사 중심', icon: '📝' },
-                              { id: 'dialogue' as FanficStyleValue, label: '대화 중심', icon: '💬' },
-                              { id: 'internal' as FanficStyleValue, label: '내면 독백', icon: '🧠' },
-                              { id: 'cinematic' as FanficStyleValue, label: '영화적', icon: '🎬' },
-                              { id: 'poetic' as FanficStyleValue, label: '시적', icon: '✨' },
-                            ].map((opt) => {
-                              const currentStyles: FanficStyleValue[] = Array.isArray(fanficOptions.style) ? fanficOptions.style : (fanficOptions.style ? [fanficOptions.style] : []);
-                              const isSelected = currentStyles.includes(opt.id);
-                              return (
-                                <button
-                                  key={opt.id}
-                                  type="button"
-                                  onClick={() => setFanficOptions(prev => {
-                                    const current: FanficStyleValue[] = Array.isArray(prev.style) ? prev.style : (prev.style ? [prev.style] : []);
-                                    if (current.includes(opt.id)) {
-                                      const filtered = current.filter(s => s !== opt.id);
-                                      return { ...prev, style: filtered.length > 0 ? filtered : undefined };
-                                    } else if (current.length < 2) {
-                                      return { ...prev, style: [...current, opt.id] as FanficStyleValue[] };
-                                    }
-                                    return prev;
-                                  })}
-                                  className={`px-2 py-1 rounded text-xs transition-all ${
-                                    isSelected
-                                      ? 'bg-purple-600 text-white ring-1 ring-purple-400'
-                                      : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
-                                  }`}
-                                  data-testid={`directors-note-style-${opt.id}`}
-                                >
-                                  {opt.icon} {opt.label}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-                        
-                        {/* Plot 선택 (최대 2개) */}
-                        <div className="space-y-1">
-                          <span className="text-xs text-slate-500">플롯구조 (Plot) <span className="text-purple-400">최대 2개</span></span>
-                          <div className="flex flex-wrap gap-1.5">
-                            {[
-                              { id: 'slice_of_life' as FanficPlotValue, label: '일상', icon: '☕' },
-                              { id: 'conflict' as FanficPlotValue, label: '갈등-해결', icon: '⚔️' },
-                              { id: 'reunion' as FanficPlotValue, label: '재회', icon: '🔄' },
-                              { id: 'confession' as FanficPlotValue, label: '고백', icon: '💌' },
-                              { id: 'misunderstanding' as FanficPlotValue, label: '오해-화해', icon: '🤝' },
-                            ].map((opt) => {
-                              const currentPlots: FanficPlotValue[] = Array.isArray(fanficOptions.plot) ? fanficOptions.plot : (fanficOptions.plot ? [fanficOptions.plot] : []);
-                              const isSelected = currentPlots.includes(opt.id);
-                              return (
-                                <button
-                                  key={opt.id}
-                                  type="button"
-                                  onClick={() => setFanficOptions(prev => {
-                                    const current: FanficPlotValue[] = Array.isArray(prev.plot) ? prev.plot : (prev.plot ? [prev.plot] : []);
-                                    if (current.includes(opt.id)) {
-                                      const filtered = current.filter(p => p !== opt.id);
-                                      return { ...prev, plot: filtered.length > 0 ? filtered : undefined };
-                                    } else if (current.length < 2) {
-                                      return { ...prev, plot: [...current, opt.id] as FanficPlotValue[] };
-                                    }
-                                    return prev;
-                                  })}
-                                  className={`px-2 py-1 rounded text-xs transition-all ${
-                                    isSelected
-                                      ? 'bg-purple-600 text-white ring-1 ring-purple-400'
-                                      : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
-                                  }`}
-                                  data-testid={`directors-note-plot-${opt.id}`}
-                                >
-                                  {opt.icon} {opt.label}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-                        
-                        {/* Trope 선택 (최대 2개) */}
-                        <div className="space-y-1">
-                          <span className="text-xs text-slate-500">클리셰 (Trope) <span className="text-purple-400">최대 2개</span></span>
-                          <div className="flex flex-wrap gap-1.5">
-                            {[
-                              { id: 'hurt_comfort' as FanficTropeValue, label: '상처-위로', icon: '🩹' },
-                              { id: 'fake_dating' as FanficTropeValue, label: '가짜 연애', icon: '💍' },
-                              { id: 'jealousy' as FanficTropeValue, label: '질투', icon: '😤' },
-                              { id: 'childhood_friends' as FanficTropeValue, label: '소꿉친구', icon: '👫' },
-                              { id: 'love_triangle' as FanficTropeValue, label: '삼각관계', icon: '💔' },
-                            ].map((opt) => {
-                              const currentTropes: FanficTropeValue[] = Array.isArray(fanficOptions.trope) ? fanficOptions.trope : (fanficOptions.trope ? [fanficOptions.trope] : []);
-                              const isSelected = currentTropes.includes(opt.id);
-                              return (
-                                <button
-                                  key={opt.id}
-                                  type="button"
-                                  onClick={() => setFanficOptions(prev => {
-                                    const current: FanficTropeValue[] = Array.isArray(prev.trope) ? prev.trope : (prev.trope ? [prev.trope] : []);
-                                    if (current.includes(opt.id)) {
-                                      const filtered = current.filter(tr => tr !== opt.id);
-                                      return { ...prev, trope: filtered.length > 0 ? filtered : undefined };
-                                    } else if (current.length < 2) {
-                                      return { ...prev, trope: [...current, opt.id] as FanficTropeValue[] };
-                                    }
-                                    return prev;
-                                  })}
-                                  className={`px-2 py-1 rounded text-xs transition-all ${
-                                    isSelected
-                                      ? 'bg-purple-600 text-white ring-1 ring-purple-400'
-                                      : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
-                                  }`}
-                                  data-testid={`directors-note-trope-${opt.id}`}
-                                >
-                                  {opt.icon} {opt.label}
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-                        
-                        {/* Adult Content 토글 */}
-                        <div className="flex items-center justify-between pt-2 border-t border-slate-700/50">
-                          <span className="text-xs text-slate-400">성인 콘텐츠</span>
-                          <button
-                            type="button"
-                            onClick={() => setFanficOptions(prev => ({ ...prev, adultContent: !prev.adultContent }))}
-                            className={`px-3 py-1 rounded text-xs font-medium transition-all ${
-                              fanficOptions.adultContent
-                                ? 'bg-red-600 text-white'
-                                : 'bg-slate-700 text-slate-400 hover:bg-slate-600'
-                            }`}
-                            data-testid="directors-note-adult-toggle"
-                          >
-                            {fanficOptions.adultContent ? 'ON' : 'OFF'}
-                          </button>
+                        <div className="flex-1 min-w-0">
+                          <p className="text-[10px] text-cyan-400 font-medium mb-0.5">📍 직전 Scene 맥락</p>
+                          <p className="text-[11px] text-slate-400 leading-relaxed truncate" title={previousSceneSummary}>
+                            {previousSceneSummary}
+                          </p>
                         </div>
                       </div>
-                    </details>
-                  </div>
-                )}
-                
-                {/* 📍 V520.8 Section 6: Scene Direction 입력 필드들 (시나리오 설정) */}
-                <div className="space-y-3">
-                  <div className="flex items-center gap-2">
-                    <span className="text-amber-400 font-semibold text-sm">SCENE DIRECTION</span>
-                    <div className="flex-1 h-px bg-slate-700" />
-                  </div>
+                    </div>
+                  )}
                   
                   {/* 핵심 상황 (최상단) */}
                   <div className="space-y-1">
                     <label className="text-xs text-slate-400 font-medium">연출하고 싶은 핵심 상황</label>
                     <textarea
-                      ref={(el) => {
-                        // 🎬 V520.8: 마운트 시 및 값 변경 시 자동 높이 조절
-                        if (el) {
-                          el.style.height = 'auto';
-                          el.style.height = `${el.scrollHeight}px`;
-                        }
-                      }}
                       value={directorsNoteFields.coreSituation}
-                      onChange={(e) => {
-                        setDirectorsNoteFields(prev => ({ ...prev, coreSituation: e.target.value }));
-                        e.target.style.height = 'auto';
-                        e.target.style.height = `${e.target.scrollHeight}px`;
-                      }}
+                      onChange={(e) => setDirectorsNoteFields(prev => ({ ...prev, coreSituation: e.target.value }))}
                       placeholder="예: 두 사람이 처음으로 진심을 털어놓는 장면..."
-                      className="w-full px-3 py-2 bg-slate-800 border border-amber-500/50 rounded-lg text-sm text-white placeholder:text-slate-500 focus:border-amber-400 focus:outline-none resize-none overflow-hidden min-h-[52px]"
+                      className="w-full px-3 py-2 bg-slate-800 border border-amber-500/50 rounded-lg text-sm text-white placeholder:text-slate-500 focus:border-amber-400 focus:outline-none resize-none"
                       rows={2}
                       data-testid="input-core-situation"
                     />
                   </div>
                   
-                  {/* TIME - 🎬 V520.8: input을 textarea로 변환하여 자동 높이 조절 */}
+                  {/* TIME */}
                   <div className="space-y-1">
                     <label className="text-xs text-slate-400">TIME</label>
-                    <textarea
-                      ref={(el) => {
-                        if (el) {
-                          el.style.height = 'auto';
-                          el.style.height = `${el.scrollHeight}px`;
-                        }
-                      }}
+                    <input
+                      type="text"
                       value={directorsNoteFields.time}
-                      onChange={(e) => {
-                        setDirectorsNoteFields(prev => ({ ...prev, time: e.target.value }));
-                        e.target.style.height = 'auto';
-                        e.target.style.height = `${e.target.scrollHeight}px`;
-                      }}
+                      onChange={(e) => setDirectorsNoteFields(prev => ({ ...prev, time: e.target.value }))}
                       placeholder="예: 심야, 새벽 3시..."
-                      className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-sm text-white placeholder:text-slate-500 focus:border-slate-500 focus:outline-none resize-none overflow-hidden min-h-[40px]"
-                      rows={1}
+                      className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-sm text-white placeholder:text-slate-500 focus:border-slate-500 focus:outline-none"
                       data-testid="input-directors-time"
                     />
                   </div>
                   
-                  {/* LOCATION - 🎬 V520.8: input을 textarea로 변환하여 자동 높이 조절 */}
+                  {/* LOCATION */}
                   <div className="space-y-1">
                     <label className="text-xs text-slate-400">LOCATION</label>
-                    <textarea
-                      ref={(el) => {
-                        if (el) {
-                          el.style.height = 'auto';
-                          el.style.height = `${el.scrollHeight}px`;
-                        }
-                      }}
+                    <input
+                      type="text"
                       value={directorsNoteFields.location}
-                      onChange={(e) => {
-                        setDirectorsNoteFields(prev => ({ ...prev, location: e.target.value }));
-                        e.target.style.height = 'auto';
-                        e.target.style.height = `${e.target.scrollHeight}px`;
-                      }}
+                      onChange={(e) => setDirectorsNoteFields(prev => ({ ...prev, location: e.target.value }))}
                       placeholder="예: 빗속의 공원 벤치..."
-                      className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-sm text-white placeholder:text-slate-500 focus:border-slate-500 focus:outline-none resize-none overflow-hidden min-h-[40px]"
-                      rows={1}
+                      className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-sm text-white placeholder:text-slate-500 focus:border-slate-500 focus:outline-none"
                       data-testid="input-directors-location"
                     />
                   </div>
                   
-                  {/* 🎬 V118.0: WORLDVIEW - V520.8: 자동 높이 조절 추가 */}
+                  {/* 🎬 V118.0: WORLDVIEW */}
                   <div className="space-y-1">
                     <label className="text-xs text-slate-400">WORLDVIEW</label>
                     <textarea
-                      ref={(el) => {
-                        if (el) {
-                          el.style.height = 'auto';
-                          el.style.height = `${el.scrollHeight}px`;
-                        }
-                      }}
                       value={directorsNoteFields.worldview}
-                      onChange={(e) => {
-                        setDirectorsNoteFields(prev => ({ ...prev, worldview: e.target.value }));
-                        e.target.style.height = 'auto';
-                        e.target.style.height = `${e.target.scrollHeight}px`;
-                      }}
+                      onChange={(e) => setDirectorsNoteFields(prev => ({ ...prev, worldview: e.target.value }))}
                       placeholder="예: 현실 세계에서 마법이 갑자기 발현된 2025년..."
-                      className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-sm text-white placeholder:text-slate-500 focus:border-slate-500 focus:outline-none resize-none overflow-hidden min-h-[52px]"
+                      className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-sm text-white placeholder:text-slate-500 focus:border-slate-500 focus:outline-none resize-none"
                       rows={2}
                       data-testid="input-directors-worldview"
                     />
                   </div>
                   
-                  {/* PLOT - 🎬 V520.8: 자동 높이 조절 추가 */}
+                  {/* PLOT */}
                   <div className="space-y-1">
                     <label className="text-xs text-slate-400">PLOT</label>
                     <textarea
-                      ref={(el) => {
-                        if (el) {
-                          el.style.height = 'auto';
-                          el.style.height = `${el.scrollHeight}px`;
-                        }
-                      }}
                       value={directorsNoteFields.plot}
-                      onChange={(e) => {
-                        setDirectorsNoteFields(prev => ({ ...prev, plot: e.target.value }));
-                        e.target.style.height = 'auto';
-                        e.target.style.height = `${e.target.scrollHeight}px`;
-                      }}
+                      onChange={(e) => setDirectorsNoteFields(prev => ({ ...prev, plot: e.target.value }))}
                       placeholder="예: 숨겨온 비밀이 드러나며 관계가 시험대에 오른다..."
-                      className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-sm text-white placeholder:text-slate-500 focus:border-slate-500 focus:outline-none resize-none overflow-hidden min-h-[52px]"
+                      className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-sm text-white placeholder:text-slate-500 focus:border-slate-500 focus:outline-none resize-none"
                       rows={2}
                       data-testid="input-directors-plot"
                     />
