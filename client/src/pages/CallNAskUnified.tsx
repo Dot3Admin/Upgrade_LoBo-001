@@ -552,44 +552,45 @@ const WebNovelContent = ({
     cleanedContent = cleanedContent.slice(1, -1).trim();
   }
   
-  // 📖 V520.1: Visual Narrative 파싱 개선 - 단일 통합 패턴 사용
-  // (이름)은 숨기되 색상에 활용, 지문은 기본 색상 유지
+  // 📖 V520.4: Visual Narrative 파싱 - [이름] 태그 숨김 + 화자별 색상
+  // [이름] 태그는 화면에서 숨기고, 대사에 화자별 고유 색상 적용
   const segments: { type: 'narration' | 'dialogue'; text: string; speaker?: string }[] = [];
   
-  // V520.2: 단일 패턴으로 통합 - (이름) "대사" 또는 (이름) 「대사」 모두 처리
-  // 패턴: 선택적 (화자) + 따옴표 또는 꺾쇠 대사
-  const hasVisualNarrative = /\([^)]+\)\s*(?:[""]|「)/.test(cleanedContent);
+  // V520.4: [이름] 또는 (이름) 형식 모두 지원 (호환성 유지)
+  // 패턴: 선택적 [화자] 또는 (화자) + 따옴표 또는 꺾쇠 대사
+  const hasVisualNarrative = /(?:\[[^\]]+\]|\([^)]+\))\s*(?:[""]|「)/.test(cleanedContent);
   
   if (hasVisualNarrative) {
-    // V520.1: Visual Narrative 모드 - 단일 패턴으로 순차 파싱
+    // V520.4: Visual Narrative 모드 - [이름] 태그 파싱 후 숨김
     let lastIndex = 0;
     let currentSpeaker: string | undefined;
     
-    // 통합 패턴: (화자) "대사" 또는 단독 "대사" 또는 「대사」
-    const unifiedPattern = /(?:\(([^)]+)\)\s*)?(?:[""]([^""]+)[""]|「([^」]+)」)/g;
+    // 통합 패턴: [화자] 또는 (화자) + "대사" 또는 「대사」
+    const unifiedPattern = /(?:\[([^\]]+)\]|\(([^)]+)\))\s*(?:[""]([^""]+)[""]|「([^」]+)」)/g;
     let match;
     
     while ((match = unifiedPattern.exec(cleanedContent)) !== null) {
       // 대사 앞의 지문 추가
       const narrationBefore = cleanedContent.slice(lastIndex, match.index).trim();
       if (narrationBefore) {
-        // 지문에서 중간의 (이름) 마커도 제거
-        const cleanNarration = narrationBefore.replace(/\s*\([^)]+\)\s*$/, '').trim();
+        // 지문에서 중간의 [이름] 또는 (이름) 마커도 제거
+        const cleanNarration = narrationBefore.replace(/\s*(?:\[[^\]]+\]|\([^)]+\))\s*$/, '').trim();
         if (cleanNarration) {
           segments.push({ type: 'narration', text: cleanNarration });
         }
       }
       
-      // 화자 추출 - 새 화자가 있으면 업데이트, 없으면 이전 화자 유지
-      if (match[1]) {
-        currentSpeaker = match[1].trim();
+      // V520.4: 화자 추출 - [이름] (match[1]) 또는 (이름) (match[2])
+      const extractedSpeaker = match[1] || match[2];
+      if (extractedSpeaker) {
+        currentSpeaker = extractedSpeaker.trim();
       }
       
-      // 대사 텍스트 추출 (쌍따옴표 또는 꺾쇠)
-      const dialogueContent = match[2] || match[3];
+      // V520.4: 대사 텍스트 추출 - "대사" (match[3]) 또는 「대사」 (match[4])
+      const dialogueContent = match[3] || match[4];
       if (dialogueContent) {
-        const quoteChar = match[2] ? '"' : '「';
-        const endQuoteChar = match[2] ? '"' : '」';
+        const quoteChar = match[3] ? '"' : '「';
+        const endQuoteChar = match[3] ? '"' : '」';
         segments.push({ 
           type: 'dialogue', 
           text: `${quoteChar}${dialogueContent}${endQuoteChar}`, 
