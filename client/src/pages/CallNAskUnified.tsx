@@ -14602,10 +14602,16 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   <div className="space-y-1">
                     <label className="text-xs text-slate-400 font-medium">연출하고 싶은 핵심 상황</label>
                     <textarea
+                      ref={(el) => {
+                        // 🎬 V520.8: 마운트 시 및 값 변경 시 자동 높이 조절
+                        if (el) {
+                          el.style.height = 'auto';
+                          el.style.height = `${el.scrollHeight}px`;
+                        }
+                      }}
                       value={directorsNoteFields.coreSituation}
                       onChange={(e) => {
                         setDirectorsNoteFields(prev => ({ ...prev, coreSituation: e.target.value }));
-                        // 🎬 V520.8: 자동 높이 조절
                         e.target.style.height = 'auto';
                         e.target.style.height = `${e.target.scrollHeight}px`;
                       }}
@@ -14620,6 +14626,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   <div className="space-y-1">
                     <label className="text-xs text-slate-400">TIME</label>
                     <textarea
+                      ref={(el) => {
+                        if (el) {
+                          el.style.height = 'auto';
+                          el.style.height = `${el.scrollHeight}px`;
+                        }
+                      }}
                       value={directorsNoteFields.time}
                       onChange={(e) => {
                         setDirectorsNoteFields(prev => ({ ...prev, time: e.target.value }));
@@ -14637,6 +14649,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   <div className="space-y-1">
                     <label className="text-xs text-slate-400">LOCATION</label>
                     <textarea
+                      ref={(el) => {
+                        if (el) {
+                          el.style.height = 'auto';
+                          el.style.height = `${el.scrollHeight}px`;
+                        }
+                      }}
                       value={directorsNoteFields.location}
                       onChange={(e) => {
                         setDirectorsNoteFields(prev => ({ ...prev, location: e.target.value }));
@@ -14654,6 +14672,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   <div className="space-y-1">
                     <label className="text-xs text-slate-400">WORLDVIEW</label>
                     <textarea
+                      ref={(el) => {
+                        if (el) {
+                          el.style.height = 'auto';
+                          el.style.height = `${el.scrollHeight}px`;
+                        }
+                      }}
                       value={directorsNoteFields.worldview}
                       onChange={(e) => {
                         setDirectorsNoteFields(prev => ({ ...prev, worldview: e.target.value }));
@@ -14671,6 +14695,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   <div className="space-y-1">
                     <label className="text-xs text-slate-400">PLOT</label>
                     <textarea
+                      ref={(el) => {
+                        if (el) {
+                          el.style.height = 'auto';
+                          el.style.height = `${el.scrollHeight}px`;
+                        }
+                      }}
                       value={directorsNoteFields.plot}
                       onChange={(e) => {
                         setDirectorsNoteFields(prev => ({ ...prev, plot: e.target.value }));
