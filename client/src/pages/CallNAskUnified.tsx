@@ -560,17 +560,18 @@ const WebNovelContent = ({
   // [이름] 태그는 화면에서 숨기고, 대사에 화자별 고유 색상 적용
   const segments: { type: 'narration' | 'dialogue'; text: string; speaker?: string }[] = [];
   
-  // V520.4: [이름] 또는 (이름) 형식 모두 지원 (호환성 유지)
-  // 패턴: 선택적 [화자] 또는 (화자) + 따옴표 또는 꺾쇠 대사
-  const hasVisualNarrative = /(?:\[[^\]]+\]|\([^)]+\))\s*(?:[""]|「)/.test(cleanedContent);
+  // V520.5: [이름] 또는 (이름) 형식 모두 지원 + 이중 따옴표("") 호환
+  // 패턴: [화자] 또는 (화자) + 단일/이중 따옴표 또는 꺾쇠 대사
+  const hasVisualNarrative = /(?:\[[^\]]+\]|\([^)]+\))\s*(?:""+|[""]|「)/.test(cleanedContent);
   
   if (hasVisualNarrative) {
-    // V520.4: Visual Narrative 모드 - [이름] 태그 파싱 후 숨김
+    // V520.5: Visual Narrative 모드 - [이름] 태그 파싱 후 숨김
     let lastIndex = 0;
     let currentSpeaker: string | undefined;
     
-    // 통합 패턴: [화자] 또는 (화자) + "대사" 또는 「대사」
-    const unifiedPattern = /(?:\[([^\]]+)\]|\(([^)]+)\))\s*(?:[""]([^""]+)[""]|「([^」]+)」)/g;
+    // V520.5: 이중 따옴표("") 및 단일 따옴표(") 모두 지원
+    // 패턴: [화자] 또는 (화자) + ""대사"" 또는 "대사" 또는 「대사」
+    const unifiedPattern = /(?:\[([^\]]+)\]|\(([^)]+)\))\s*(?:""+([^"]+)""+|[""]([^""]+)[""]|「([^」]+)」)/g;
     let match;
     
     while ((match = unifiedPattern.exec(cleanedContent)) !== null) {
@@ -584,17 +585,17 @@ const WebNovelContent = ({
         }
       }
       
-      // V520.4: 화자 추출 - [이름] (match[1]) 또는 (이름) (match[2])
+      // V520.5: 화자 추출 - [이름] (match[1]) 또는 (이름) (match[2])
       const extractedSpeaker = match[1] || match[2];
       if (extractedSpeaker) {
         currentSpeaker = extractedSpeaker.trim();
       }
       
-      // V520.4: 대사 텍스트 추출 - "대사" (match[3]) 또는 「대사」 (match[4])
-      const dialogueContent = match[3] || match[4];
+      // V520.5: 대사 텍스트 추출 - ""대사"" (match[3]) 또는 "대사" (match[4]) 또는 「대사」 (match[5])
+      const dialogueContent = match[3] || match[4] || match[5];
       if (dialogueContent) {
-        const quoteChar = match[3] ? '"' : '「';
-        const endQuoteChar = match[3] ? '"' : '」';
+        const quoteChar = match[5] ? '「' : '"';
+        const endQuoteChar = match[5] ? '」' : '"';
         segments.push({ 
           type: 'dialogue', 
           text: `${quoteChar}${dialogueContent}${endQuoteChar}`, 
