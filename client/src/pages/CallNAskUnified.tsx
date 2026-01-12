@@ -7087,6 +7087,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     
     console.log(`[🎬 Step 44] 새 메시지 ${newMessages.length}개 발견, 큐에 추가`);
     
+    // 🔍 V520.6 DEBUG: Raw AI 응답 데이터 로깅 (파싱 전 원본)
+    newMessages.forEach((msg, idx) => {
+      console.log(`[🔍 RAW_AI_DATA #${idx + 1}] agentName="${msg.agentName || ''}", content:`, msg.content);
+    });
+    
     // 새 메시지 ID 기록
     newMessages.forEach(m => queuedIdsRef.current.add(m.id));
     
