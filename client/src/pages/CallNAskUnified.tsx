@@ -14579,25 +14579,6 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     <div className="flex-1 h-px bg-slate-700" />
                   </div>
                   
-                  {/* 🎬 Step 3: 이전 씬 요약 툴팁 (새 Scene 모드에서만 표시, 메모이제이션된 값 사용) */}
-                  {focusedSceneIndex === null && previousSceneSummary && (
-                    <div className="p-2.5 bg-slate-800/80 border border-cyan-500/30 rounded-lg">
-                      <div className="flex items-start gap-2">
-                        <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4 text-cyan-400 flex-shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                          <circle cx="12" cy="12" r="10"/>
-                          <line x1="12" y1="16" x2="12" y2="12"/>
-                          <line x1="12" y1="8" x2="12.01" y2="8"/>
-                        </svg>
-                        <div className="flex-1 min-w-0">
-                          <p className="text-[10px] text-cyan-400 font-medium mb-0.5">📍 직전 Scene 맥락</p>
-                          <p className="text-[11px] text-slate-400 leading-relaxed truncate" title={previousSceneSummary}>
-                            {previousSceneSummary}
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                  
                   {/* 핵심 상황 (최상단) */}
                   <div className="space-y-1">
                     <label className="text-xs text-slate-400 font-medium">연출하고 싶은 핵심 상황</label>
