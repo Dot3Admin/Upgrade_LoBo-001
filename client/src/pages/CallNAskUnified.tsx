@@ -525,6 +525,8 @@ const stripRoleLabelAndMetadata = (text: string): string => {
     .replace(/^\*\*⚖️\s*__NARRATOR__\s*\*\*\s*/gm, '')
     .replace(/^\*\*⚖️[^*]*\*\*\s*/gm, '')
     .replace(/^\*\*[\u2696]\uFE0F?[^*]*\*\*\s*/gm, '')
+    // 🔥 V520.11: __NARRATOR__ 라벨만 bold 제거 (일반 **굵은텍스트**는 보존)
+    .replace(/\*\*\s*__NARRATOR__\s*\*\*\s*/gi, '')
     // V520.5: 기타 bold 역할 헤더 제거
     .replace(/^\*\*[⚖️\u{1F5E3}\uFE0F💬🎭🎤👤🧑‍🎤🎬📢🎯✨🔊📣💡🌟⭐🎪🎨🎶🎵📖✍️🖊️]+\s*[^*\n]*\*\*\s*/gmu, '')
     // **💬 💬 토론자** 형식 완전 제거 (이모지 + 역할명) - 줄 시작에서만
@@ -2592,7 +2594,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               turnIndex: turn.i,
               speakerId: turn.speakerId,
               speakerLabel: turn.speakerLabel,
-              text: turn.text,
+              text: stripRoleLabelAndMetadata(turn.text),
               linkedReceiptIds: turn.linkedReceiptIds,
               references: turn.references  // 🎯 V86.0: AI 추론 근거 전달
             }]);
@@ -7008,7 +7010,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           turnIndex: existingTurnsCount + idx,
           speakerId: m.senderName || m.agentName || '화자',
           speakerLabel: m.senderName || m.agentName || '화자',
-          text: m.content,
+          text: stripRoleLabelAndMetadata(m.content),
           linkedReceiptIds: undefined,
           references: undefined,
           speakerPosition: m.position as 'left' | 'right' | undefined,
@@ -11642,23 +11644,39 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               
               {/* 📖 V520.8: 시나리오 모드 Initial Scene Header - 제목 먼저, SCENE 1 아래 */}
               {/* V160.8: watchModeTurns 또는 displayedMessages 중 하나라도 있으면 Scene 박스 표시 */}
-              {selectedGenre && (displayedMessages.length > 0 || watchModeTurns.length > 0) && (
-                <div 
-                  className={`${NOVEL_STYLE.container} ${NOVEL_STYLE.sceneHeader}`}
-                  data-testid="initial-stage-direction"
-                >
-                  {/* 📖 V520.8: 제목을 SCENE 1 위에 표시 */}
-                  {scenarioFields.title && (
-                    <div className="text-base sm:text-lg font-medium text-slate-300 mb-3" data-testid="scenario-title">
-                      {scenarioFields.title}
+              {/* 🔥 V520.11: scenarioFields.title과 watchModeTurns[0].text 중복 시 헤더 영역 숨김 (정규화 비교) */}
+              {selectedGenre && (displayedMessages.length > 0 || watchModeTurns.length > 0) && (() => {
+                const firstTurnText = (watchModeTurns[0]?.text || '').trim();
+                const titleText = (scenarioFields.title || '').trim();
+                
+                // 정규화된 비교: 공백, 문장부호 제거 후 비교
+                const normalize = (s: string) => s.replace(/[\s.,!?·\-_:;'"]+/g, '').toLowerCase();
+                const normalizedTitle = normalize(titleText);
+                const normalizedFirst = normalize(firstTurnText);
+                
+                // 중복 조건: 빈 문자열이 아니고, 정규화 후 동일하거나 한쪽이 다른쪽을 완전히 포함
+                const isTitleDuplicate = normalizedTitle.length > 10 && normalizedFirst.length > 10 && 
+                  (normalizedTitle === normalizedFirst || 
+                   (normalizedFirst.length > 50 && normalizedFirst.startsWith(normalizedTitle)));
+                
+                return (
+                  <div 
+                    className={`${NOVEL_STYLE.container} ${NOVEL_STYLE.sceneHeader}`}
+                    data-testid="initial-stage-direction"
+                  >
+                    {/* 📖 V520.11: 중복되지 않을 때만 제목 표시 */}
+                    {scenarioFields.title && !isTitleDuplicate && (
+                      <div className="text-base sm:text-lg font-medium text-slate-300 mb-3" data-testid="scenario-title">
+                        {scenarioFields.title}
+                      </div>
+                    )}
+                    {/* Scene Title: SCENE 1 - V520.8 moved below title */}
+                    <div className={NOVEL_STYLE.sceneTitle}>
+                      SCENE 1
                     </div>
-                  )}
-                  {/* Scene Title: SCENE 1 - V520.8 moved below title */}
-                  <div className={NOVEL_STYLE.sceneTitle}>
-                    SCENE 1
                   </div>
-                </div>
-              )}
+                );
+              })()}
               
               {/* 🎯 Step 225: Objective Summary 카드는 메시지 리스트 내에서 렌더링됨 (첫 번째 AI 응답 전에) */}
               
