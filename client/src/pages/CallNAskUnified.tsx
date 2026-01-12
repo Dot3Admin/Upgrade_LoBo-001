@@ -10995,10 +10995,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   <h1 
                     className="text-3xl md:text-4xl font-bold text-white tracking-tight mb-1"
                     data-testid="text-logo"
-                  >MyDelu</h1>
-                  <p className="text-xs font-mono font-medium text-cyan-500 tracking-tight" style={{ wordSpacing: '-0.15em' }}>
-                    이슈를 소환해 플레이하라. AI 시나리오 스튜디오
-                  </p>
+                  >myDelu</h1>
+                  <p className="text-xs font-mono font-medium text-cyan-500 tracking-tight" style={{ wordSpacing: '-0.15em' }}>Interactive AI Fan-fic & Story Simulation</p>
                 </div>
                 <div className="flex-1 flex justify-end items-center gap-2">
                   {/* 🎭 V2.0: 닉네임 설정 버튼 */}
@@ -13262,8 +13260,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       // 지문 패턴: (지문 텍스트), *액션*, [배경 설명]
                       const isStageDirection = isScenarioMode && isMultilateralConversation && (
                         (// *액션*
-                        /^\(.*\)$/.test(turn.text.trim()) || // (지문)
-                        /^\*.*\*$/.test(turn.text.trim()) || /^\[.*\]$/.test(turn.text.trim()))    // [배경 설명]
+                        (/^\(.*\)$/.test(turn.text.trim()) || // (지문)
+                        /^\*.*\*$/.test(turn.text.trim()) || /^\[.*\]$/.test(turn.text.trim())))    // [배경 설명]
                       );
                       
                       // 🎬 V131.0: Scene 소개/내레이션 감지 (개선된 패턴 매칭)
