@@ -7836,7 +7836,7 @@ BBC, NHK, KBS 스페셜급의 심층 다큐멘터리를 제작해온 경력 20�
       // 팬픽/코미디 장르에서는 팩트 가드 완전 비활성화
       
       // 🎬 V104.0: Smart Clean Filter 지침 (창작 장르용)
-      const isCreativeGenre = ['romance', 'regression', 'office', 'school', 'comedy', 'fanfic'].includes(genre.toLowerCase());
+      const isCreativeGenre = ['romance', 'regression', 'office', 'fantasy', 'comedy', 'fanfic'].includes(genre.toLowerCase());
       const smartCleanDirective = isCreativeGenre ? `
 📝 Smart Clean (서사 정제):
 - 뉴스 출처 URL, 각주 [1][2], 공문서 표현은 모두 제거하세요.
@@ -9890,7 +9890,7 @@ ${lastScene.cliffhanger}
           // NOTE: 메타데이터 저장은 턴 처리 후에 수행 (기존 위치 유지 - race condition 방지)
           // 🎬 V109.2: Dossier Context Lockdown - 창작 장르에서는 뉴스 출처 완전 제거
           const scenarioGenreForSources = scenarioContext?.genre || '';
-          const isCreativeGenreForSources = ['romance', 'regression', 'office', 'school', 'comedy', 'fanfic'].includes(scenarioGenreForSources.toLowerCase());
+          const isCreativeGenreForSources = ['romance', 'regression', 'office', 'fantasy', 'comedy', 'fanfic'].includes(scenarioGenreForSources.toLowerCase());
           
           if (debateScenario.anchorTeaser || debateScenario.sourcesCatalog || debateScenario.fullCatalog) {
             // 🎬 V109.2: 창작 장르에서는 sourcesCatalog와 fullCatalog를 빈 배열로 전송
@@ -10021,7 +10021,7 @@ ${lastScene.cliffhanger}
               
               // 🎬 V109.0: Dossier Filtering - 창작 장르에서는 [n] 출처 표기 제거
               const scenarioGenreForCitations = scenarioContext?.genre || '';
-              const isCreativeGenreForCitations = ['romance', 'regression', 'office', 'school', 'comedy', 'fanfic'].includes(scenarioGenreForCitations.toLowerCase());
+              const isCreativeGenreForCitations = ['romance', 'regression', 'office', 'fantasy', 'comedy', 'fanfic'].includes(scenarioGenreForCitations.toLowerCase());
               if (isCreativeGenreForCitations) {
                 // [1], [2], [3] 등 출처 표기 제거
                 sanitizedMessage = sanitizedMessage.replace(/\[\d+\]/g, '').replace(/\s{2,}/g, ' ').trim();
@@ -10270,7 +10270,7 @@ ${lastScene.cliffhanger}
                 // 🎬 V109.0: Character Isolation - 창작 장르에서는 12개 확장 스킵
                 // fanfic/comedy 장르는 사용자가 캐스팅한 인물만 사용
                 const scenarioGenreForChips = scenarioContext?.genre || '';
-                const isCreativeGenreForChips = ['romance', 'regression', 'office', 'school', 'comedy', 'fanfic'].includes(scenarioGenreForChips.toLowerCase());
+                const isCreativeGenreForChips = ['romance', 'regression', 'office', 'fantasy', 'comedy', 'fanfic'].includes(scenarioGenreForChips.toLowerCase());
                 
                 const lang = (effectiveLanguageCode === 'ko' ? 'ko' : 'en') as 'ko' | 'en';
                 

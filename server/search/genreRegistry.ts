@@ -17,7 +17,7 @@ import type { FanficOptions, FanficTone } from '../services/fanficTypes';
 // 📋 Type Definitions
 // ═══════════════════════════════════════════════════════════════════════════
 
-export type GenreKey = 'fanfic' | 'comedy' | 'drama' | 'thriller' | 'romance' | 'fantasy';
+export type GenreKey = 'fanfic' | 'comedy' | 'drama' | 'thriller' | 'romance' | 'fantasy' | 'regression' | 'office';
 
 export interface GenreModule {
   key: GenreKey;
@@ -86,6 +86,13 @@ const BASE_WRITER_PERSONA = `
 ✅ 유진은 특유의 도도한 몸짓으로 고개를 휙 돌리며 정국의 시선을 외면했다.
 ✅ 심장이 쿵쾅거렸다. '어떡하지.'
 ✅ 유진의 목소리가 미세하게 떨렸다. "그래, 그냥... 잠깐 얘기 좀 하려고 했어."
+
+【🎨 V520.0 Visual Narrative - 대사 화자 마킹】
+대사 직전에 (화자이름) 형식으로 화자를 표시해라. 프런트엔드가 이를 숨기고 색상을 입힌다.
+✅ 지문 서술... (정국) "대사 내용"
+✅ 유진은 고개를 끄덕였다. (유진) "알겠어."
+❌ 정국: 대사 (콜론 형식 금지)
+❌ **정국** 대사 (볼드 형식 금지)
 
 【절대 원칙: Show, Don't Tell】
 ❌ "그는 슬펐다." → Tell, 설명

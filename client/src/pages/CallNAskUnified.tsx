@@ -441,7 +441,26 @@ const NOVEL_STYLE = {
 // 📖 V136.14: 지문/대사 독립 색상 관리
 // 📖 V155.0: 화자별 대사 색상 차별화 - 서술문에서 화자 감지 후 대사에 고유 색상 적용
 
-// V155.0: 화자별 대사 색상 팔레트
+// V520.0: HSLA 해시 기반 화자별 대사 색상 - 이름 해시로 고유 색상 생성
+// 장점: 인물 수가 늘어나도 색상 충돌 최소화
+const generateHSLAColorFromName = (name: string): string => {
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) {
+    hash = name.charCodeAt(i) + ((hash << 5) - hash);
+    hash = hash & hash; // Convert to 32bit integer
+  }
+  
+  // Hue: 0-360 (전체 색상 범위, 단 너무 어둡거나 밝은 색상 제외)
+  const hue = Math.abs(hash) % 360;
+  // Saturation: 65-85% (충분히 생생한 색상)
+  const saturation = 65 + (Math.abs(hash >> 8) % 20);
+  // Lightness: 55-70% (어두운 배경에서 가독성 확보)
+  const lightness = 55 + (Math.abs(hash >> 16) % 15);
+  
+  return `hsl(${hue}, ${saturation}%, ${lightness}%)`;
+};
+
+// V155.0: 화자별 대사 색상 팔레트 (fallback용)
 const DIALOGUE_SPEAKER_COLORS = [
   '#4ade80', // Green
   '#60a5fa', // Blue
@@ -453,7 +472,7 @@ const DIALOGUE_SPEAKER_COLORS = [
   '#34d399', // Emerald
 ];
 
-// V155.0: 화자별 색상 캐시 (모듈 레벨)
+// V520.0: 화자별 HSLA 색상 캐시 (성능 최적화)
 const dialogueSpeakerColorCache: Record<string, string> = {};
 let dialogueSpeakerColorIndex = 0;
 
@@ -474,14 +493,14 @@ const extractSpeakerFromNarration = (narration: string): string | null => {
   return null;
 };
 
-// V155.0: 화자별 고유 색상 반환
+// V520.0: 화자별 HSLA 해시 기반 고유 색상 반환
 const getDialogueSpeakerColor = (speakerName: string): string => {
   if (dialogueSpeakerColorCache[speakerName]) {
     return dialogueSpeakerColorCache[speakerName];
   }
-  const color = DIALOGUE_SPEAKER_COLORS[dialogueSpeakerColorIndex % DIALOGUE_SPEAKER_COLORS.length];
+  // V520.0: HSLA 해시 사용 - 이름 기반 고유 색상
+  const color = generateHSLAColorFromName(speakerName);
   dialogueSpeakerColorCache[speakerName] = color;
-  dialogueSpeakerColorIndex++;
   return color;
 };
 
@@ -533,37 +552,50 @@ const WebNovelContent = ({
     cleanedContent = cleanedContent.slice(1, -1).trim();
   }
   
-  // 📖 V136.12: 지문과 대사 분리 개선 - 줄바꿈 문단 우선 + 따옴표 패턴 폴백
-  // 패턴 1: 줄바꿈으로 구분된 문단 (편집 후 저장된 경우)
-  // 패턴 2: 지문 "대사" 또는 지문 「대사」 (원본 LLM 출력)
-  const segments: { type: 'narration' | 'dialogue'; text: string }[] = [];
+  // 📖 V520.1: Visual Narrative 파싱 개선 - 단일 통합 패턴 사용
+  // (이름)은 숨기되 색상에 활용, 지문은 기본 색상 유지
+  const segments: { type: 'narration' | 'dialogue'; text: string; speaker?: string }[] = [];
   
-  // 먼저 줄바꿈으로 문단 분리 시도 (편집 후 저장된 형식)
-  const paragraphs = cleanedContent.split(/\n\n+/).map(p => p.trim()).filter(p => p);
+  // V520.2: 단일 패턴으로 통합 - (이름) "대사" 또는 (이름) 「대사」 모두 처리
+  // 패턴: 선택적 (화자) + 따옴표 또는 꺾쇠 대사
+  const hasVisualNarrative = /\([^)]+\)\s*(?:[""]|「)/.test(cleanedContent);
   
-  if (paragraphs.length > 1) {
-    // 줄바꿈으로 구분된 경우 - 각 문단을 따옴표 유무로 판별
-    paragraphs.forEach(paragraph => {
-      const isDialogue = /^[""].*[""]$|^「.*」$/.test(paragraph.trim());
-      segments.push({ 
-        type: isDialogue ? 'dialogue' : 'narration', 
-        text: paragraph 
-      });
-    });
-  } else {
-    // 단일 문단 - 따옴표 패턴으로 분리
-    const dialoguePattern = /[""]([^""]+)[""]|「([^」]+)」/g;
+  if (hasVisualNarrative) {
+    // V520.1: Visual Narrative 모드 - 단일 패턴으로 순차 파싱
     let lastIndex = 0;
+    let currentSpeaker: string | undefined;
+    
+    // 통합 패턴: (화자) "대사" 또는 단독 "대사" 또는 「대사」
+    const unifiedPattern = /(?:\(([^)]+)\)\s*)?(?:[""]([^""]+)[""]|「([^」]+)」)/g;
     let match;
     
-    while ((match = dialoguePattern.exec(cleanedContent)) !== null) {
+    while ((match = unifiedPattern.exec(cleanedContent)) !== null) {
       // 대사 앞의 지문 추가
       const narrationBefore = cleanedContent.slice(lastIndex, match.index).trim();
       if (narrationBefore) {
-        segments.push({ type: 'narration', text: narrationBefore });
+        // 지문에서 중간의 (이름) 마커도 제거
+        const cleanNarration = narrationBefore.replace(/\s*\([^)]+\)\s*$/, '').trim();
+        if (cleanNarration) {
+          segments.push({ type: 'narration', text: cleanNarration });
+        }
       }
-      // 대사 추가 (따옴표 포함)
-      segments.push({ type: 'dialogue', text: match[0] });
+      
+      // 화자 추출 - 새 화자가 있으면 업데이트, 없으면 이전 화자 유지
+      if (match[1]) {
+        currentSpeaker = match[1].trim();
+      }
+      
+      // 대사 텍스트 추출 (쌍따옴표 또는 꺾쇠)
+      const dialogueContent = match[2] || match[3];
+      if (dialogueContent) {
+        const quoteChar = match[2] ? '"' : '「';
+        const endQuoteChar = match[2] ? '"' : '」';
+        segments.push({ 
+          type: 'dialogue', 
+          text: `${quoteChar}${dialogueContent}${endQuoteChar}`, 
+          speaker: currentSpeaker 
+        });
+      }
       lastIndex = match.index + match[0].length;
     }
     
@@ -571,6 +603,37 @@ const WebNovelContent = ({
     const remainingNarration = cleanedContent.slice(lastIndex).trim();
     if (remainingNarration) {
       segments.push({ type: 'narration', text: remainingNarration });
+    }
+  } else {
+    // 기존 로직: 줄바꿈 문단 우선 + 따옴표 패턴 폴백
+    const paragraphs = cleanedContent.split(/\n\n+/).map(p => p.trim()).filter(p => p);
+    
+    if (paragraphs.length > 1) {
+      paragraphs.forEach(paragraph => {
+        const isDialogue = /^[""].*[""]$|^「.*」$/.test(paragraph.trim());
+        segments.push({ 
+          type: isDialogue ? 'dialogue' : 'narration', 
+          text: paragraph 
+        });
+      });
+    } else {
+      const dialoguePattern = /[""]([^""]+)[""]|「([^」]+)」/g;
+      let lastIndex = 0;
+      let match;
+      
+      while ((match = dialoguePattern.exec(cleanedContent)) !== null) {
+        const narrationBefore = cleanedContent.slice(lastIndex, match.index).trim();
+        if (narrationBefore) {
+          segments.push({ type: 'narration', text: narrationBefore });
+        }
+        segments.push({ type: 'dialogue', text: match[0] });
+        lastIndex = match.index + match[0].length;
+      }
+      
+      const remainingNarration = cleanedContent.slice(lastIndex).trim();
+      if (remainingNarration) {
+        segments.push({ type: 'narration', text: remainingNarration });
+      }
     }
   }
   
@@ -583,7 +646,7 @@ const WebNovelContent = ({
   // 📖 V155.0: 화자별 대사 색상 차별화 (편집 모드에서도 적용)
   // 대사에는 색상 피커 표시, 지문에는 표시하지 않음
   if (isEditable) {
-    // V155.0: 편집 모드용 화자 정보 + 대사 인덱스 추적
+    // V520.1: Visual Narrative speaker 우선, 없으면 지문에서 추출
     let editCurrentSpeaker: string | null = null;
     let editDialogueIndex = 0;
     const editSegmentsWithSpeaker = segments.map((segment) => {
@@ -596,7 +659,9 @@ const WebNovelContent = ({
       } else {
         const thisDialogueIdx = editDialogueIndex;
         editDialogueIndex++;
-        return { ...segment, speaker: editCurrentSpeaker, dialogueIdx: thisDialogueIdx };
+        // V520.1: Visual Narrative에서 파싱된 speaker를 우선 사용
+        const resolvedSpeaker = segment.speaker || editCurrentSpeaker;
+        return { ...segment, speaker: resolvedSpeaker, dialogueIdx: thisDialogueIdx };
       }
     });
     
@@ -715,7 +780,7 @@ const WebNovelContent = ({
   // 전략 2: 화자 감지 실패 시 대사 인덱스 기반 색상 순환 (각 대사마다 다른 색상)
   const currentNarrationColor = narrationColor || '#cbd5e1'; // 기본값: slate-300
   
-  // V155.0: 각 세그먼트에 화자 정보 추가 + 대사 인덱스 추적
+  // V520.1: Visual Narrative speaker 우선, 없으면 서술문에서 감지
   let currentSpeaker: string | null = null;
   let dialogueIndex = 0;
   const segmentsWithSpeaker = segments.map((segment) => {
@@ -727,10 +792,11 @@ const WebNovelContent = ({
       }
       return { ...segment, speaker: null, dialogueIdx: -1 };
     } else {
-      // 대사: 화자 정보 + 대사 인덱스 할당
+      // 대사: Visual Narrative speaker 우선, 없으면 감지된 화자 사용
       const thisDialogueIdx = dialogueIndex;
       dialogueIndex++;
-      return { ...segment, speaker: currentSpeaker, dialogueIdx: thisDialogueIdx };
+      const resolvedSpeaker = segment.speaker || currentSpeaker;
+      return { ...segment, speaker: resolvedSpeaker, dialogueIdx: thisDialogueIdx };
     }
   });
   
@@ -3354,7 +3420,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   
   // 🎬 V100.0 + V510.0: Scenario Studio Interface - Genre 2.0 라인업
   // V510.1: 팬픽 장르 복구 - 모든 장르가 동일한 팬픽 형식 사용
-  type ScenarioGenre = 'romance' | 'regression' | 'office' | 'school' | 'comedy' | 'fanfic';
+  type ScenarioGenre = 'romance' | 'regression' | 'office' | 'fantasy' | 'comedy' | 'fanfic';
   const [selectedGenre, setSelectedGenre] = useState<ScenarioGenre | null>(null);
   const [characterInputChips, setCharacterInputChips] = useState<string[]>([]); // 캐릭터 칩 목록
   const [characterInputValue, setCharacterInputValue] = useState(''); // 현재 입력 중인 캐릭터
@@ -3367,17 +3433,24 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const { persona: userPersona, hasPersona, getPersonaForAI } = useUserPersona();
   const [showUserPersonaModal, setShowUserPersonaModal] = useState(false);
   
-  // 📖 V151.0: 5-Tier Fanfic Options System - 복수 선택 지원 (최대 2개)
-  type FanficToneValue = 'fluff' | 'angst' | 'crack' | 'romantic' | 'dramatic' | 'sensual';
-  type FanficStyleValue = 'descriptive' | 'dialogue' | 'internal' | 'cinematic' | 'poetic';
-  type FanficPlotValue = 'slice_of_life' | 'conflict' | 'reunion' | 'confession' | 'misunderstanding';
-  type FanficTropeValue = 'hurt_comfort' | 'fake_dating' | 'jealousy' | 'childhood_friends' | 'love_triangle';
+  // 📖 V520.0: 5-Tier Fanfic Options System - 확장된 옵션 (각 10개+)
+  type FanficToneValue = 'fluff' | 'angst' | 'crack' | 'romantic' | 'dramatic' | 'sensual' | 'melancholy' | 'chaotic' | 'tender' | 'bittersweet' | 'suspenseful' | 'whimsical';
+  type FanficStyleValue = 'descriptive' | 'dialogue' | 'internal' | 'cinematic' | 'poetic' | 'minimalist' | 'epistolary' | 'stream_of_consciousness' | 'retrospective' | 'omniscient' | 'first_person';
+  type FanficPlotValue = 'slice_of_life' | 'conflict' | 'reunion' | 'confession' | 'misunderstanding' | 'revelation' | 'farewell' | 'arranged_marriage' | 'revenge' | 'rescue' | 'betrayal' | 'redemption';
+  type FanficTropeValue = 'hurt_comfort' | 'fake_dating' | 'jealousy' | 'childhood_friends' | 'love_triangle' | 'hate_to_love' | 'forbidden_love' | 'second_chance' | 'forced_proximity' | 'mutual_pining' | 'enemies_to_lovers' | 'contract_relationship';
   interface FanficOptions {
     tone?: FanficToneValue | FanficToneValue[];  // V151.0: 복수 선택 지원
     style?: FanficStyleValue | FanficStyleValue[];  // V151.0: 복수 선택 지원
     plot?: FanficPlotValue | FanficPlotValue[];  // V151.0: 복수 선택 지원
     trope?: FanficTropeValue | FanficTropeValue[];  // V151.0: 복수 선택 지원
     adultContent?: boolean;
+    // 🎨 V520.0: 스마트 AI 채우기 - AI가 채운 필드 추적
+    aiSuggested?: {
+      tone?: FanficToneValue[];
+      style?: FanficStyleValue[];
+      plot?: FanficPlotValue[];
+      trope?: FanficTropeValue[];
+    };
   }
   const [fanficOptions, setFanficOptions] = useState<FanficOptions>({});
   
@@ -3543,7 +3616,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   
   // 변경 사항 감지: watchModeTurns 또는 displayedMessages 길이가 변경되면 unsaved로 표시
   useEffect(() => {
-    if (!selectedGenre || !['romance', 'regression', 'office', 'school', 'comedy', 'fanfic'].includes(selectedGenre)) return;
+    if (!selectedGenre || !['romance', 'regression', 'office', 'fantasy', 'comedy', 'fanfic'].includes(selectedGenre)) return;
     const currentContentCount = watchModeTurns.length > 0 ? watchModeTurns.length : displayedMessages.length;
     if (currentContentCount > lastSavedContentCountRef.current) {
       setHasUnsavedChanges(true);
@@ -3694,7 +3767,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   // 홈으로 가기 전 저장 확인
   const handleGoHomeWithCheck = useCallback(() => {
     const hasContent = watchModeTurns.length >= 1 || displayedMessages.length >= 1;
-    if (hasUnsavedChanges && hasContent && ['romance', 'regression', 'office', 'school', 'comedy', 'fanfic'].includes(selectedGenre || '')) {
+    if (hasUnsavedChanges && hasContent && ['romance', 'regression', 'office', 'fantasy', 'comedy', 'fanfic'].includes(selectedGenre || '')) {
       setShowSaveConfirmDialog(true);
     } else {
       // 저장할 변경 사항 없으면 바로 홈으로
@@ -5161,7 +5234,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   
   // 🎬 V160.0: 팬픽 저장 핸들러
   const handleSaveFanfic = useCallback(() => {
-    if (!selectedGenre || !['romance', 'regression', 'office', 'school', 'comedy', 'fanfic'].includes(selectedGenre)) {
+    if (!selectedGenre || !['romance', 'regression', 'office', 'fantasy', 'comedy', 'fanfic'].includes(selectedGenre)) {
       toast({
         title: "저장 불가",
         description: "팬픽/코미디 장르에서만 저장할 수 있습니다.",
@@ -5654,7 +5727,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           // 📖 V136.11: webNovelFormat 플래그 보존/설정
           // 우선순위: 1) 현재 장르가 창작 장르 2) 기존 메시지에 webNovelFormat 플래그가 있는 경우 보존
           // 📖 V510.2: 6개 창작 장르 전체 지원 (romance, regression, office, school, comedy, fanfic)
-          const isWebNovelGenre = selectedGenre && ['romance', 'regression', 'office', 'school', 'comedy', 'fanfic'].includes(selectedGenre.toLowerCase());
+          const isWebNovelGenre = selectedGenre && ['romance', 'regression', 'office', 'fantasy', 'comedy', 'fanfic'].includes(selectedGenre.toLowerCase());
           const existingWebNovelFormat = (originalMsg?.metadata as any)?.webNovelFormat;
           if (isWebNovelGenre || existingWebNovelFormat === true) {
             enrichedEdit.webNovelFormat = true;
@@ -5732,7 +5805,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               narrationColor: edit.narrationColor ?? (msg as any).metadata?.narrationColor, // 📖 V136.14: 웹소설 포맷 지문 색상 보존
               // 📖 V136.11: webNovelFormat 플래그 보존/설정 - 장르 또는 기존 플래그 기준
               // 📖 V510.2: 6개 창작 장르 전체 지원
-              webNovelFormat: (selectedGenre && ['romance', 'regression', 'office', 'school', 'comedy', 'fanfic'].includes(selectedGenre.toLowerCase())) 
+              webNovelFormat: (selectedGenre && ['romance', 'regression', 'office', 'fantasy', 'comedy', 'fanfic'].includes(selectedGenre.toLowerCase())) 
                 || (msg as any).metadata?.webNovelFormat === true 
                 ? true 
                 : (msg as any).metadata?.webNovelFormat,
@@ -9207,7 +9280,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         coreSituation: activeSituation, // 🎬 V116.0: Director's Situation Priority
         targetTokens: scenarioTargetTokens, // 🎬 V265.0: 토큰 기반 분량 (1000-8000)
         // 📖 V146.0: 5-Tier Fanfic Options - adultContent 하나만 켜도 무조건 전송
-        fanficOptions: (selectedGenre && ['romance', 'regression', 'office', 'school', 'comedy', 'fanfic'].includes(selectedGenre) && (fanficOptions.adultContent || Object.keys(fanficOptions).some(k => (fanficOptions as any)[k]))) 
+        fanficOptions: (selectedGenre && ['romance', 'regression', 'office', 'fantasy', 'comedy', 'fanfic'].includes(selectedGenre) && (fanficOptions.adultContent || Object.keys(fanficOptions).some(k => (fanficOptions as any)[k]))) 
           ? fanficOptions 
           : undefined,
         // 🎬 Step 1: 이전 씬 마지막 컨텐츠 (반복 방지용)
@@ -9759,8 +9832,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               { id: 'romance' as ScenarioGenre, label: '로맨스', icon: '💕', color: 'from-pink-600/30 to-rose-600/30 border-pink-500/50' },
               { id: 'regression' as ScenarioGenre, label: '빙의/회귀', icon: '🔄', color: 'from-purple-600/30 to-violet-600/30 border-purple-500/50' },
               { id: 'office' as ScenarioGenre, label: '오피스', icon: '🏢', color: 'from-slate-600/30 to-gray-600/30 border-slate-500/50' },
-              { id: 'school' as ScenarioGenre, label: '학원물', icon: '🏫', color: 'from-blue-600/30 to-cyan-600/30 border-blue-500/50' },
-              { id: 'comedy' as ScenarioGenre, label: '만담/코미디', icon: '😂', color: 'from-yellow-600/30 to-amber-600/30 border-yellow-500/50' },
+              { id: 'fantasy' as ScenarioGenre, label: '판타지', icon: '🧙', color: 'from-indigo-600/30 to-blue-600/30 border-indigo-500/50' },
+              { id: 'comedy' as ScenarioGenre, label: '코미디', icon: '😂', color: 'from-yellow-600/30 to-amber-600/30 border-yellow-500/50' },
               { id: 'fanfic' as ScenarioGenre, label: '팬픽', icon: '📝', color: 'from-emerald-600/30 to-teal-600/30 border-emerald-500/50' },
             ].map((genre) => (
               <button
@@ -9783,9 +9856,81 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       )}
       
       {/* 📖 V144.0: 5-Tier Fanfic Options - 팬픽/코미디 장르 전용 */}
-      {!isFollowUp && selectedGenre && ['romance', 'regression', 'office', 'school', 'comedy', 'fanfic'].includes(selectedGenre) && (
+      {!isFollowUp && selectedGenre && ['romance', 'regression', 'office', 'fantasy', 'comedy', 'fanfic'].includes(selectedGenre) && (
         <div className="space-y-3 p-3 bg-slate-800/50 rounded-lg border border-purple-500/30">
-          <label className="text-sm text-purple-400 font-medium">📖 창작 옵션 (V144.0)</label>
+          <div className="flex items-center justify-between">
+            <label className="text-sm text-purple-400 font-medium">📖 창작 옵션 (V520.0)</label>
+            {/* 🎨 V520.1: 스마트 AI 채우기 버튼 - 빈 필드만 채움 */}
+            <button
+              type="button"
+              onClick={() => {
+                // 빈 필드가 있는지 확인
+                const hasTone = fanficOptions.tone && (Array.isArray(fanficOptions.tone) ? fanficOptions.tone.length > 0 : true);
+                const hasStyle = fanficOptions.style && (Array.isArray(fanficOptions.style) ? fanficOptions.style.length > 0 : true);
+                const hasPlot = fanficOptions.plot && (Array.isArray(fanficOptions.plot) ? fanficOptions.plot.length > 0 : true);
+                const hasTrope = fanficOptions.trope && (Array.isArray(fanficOptions.trope) ? fanficOptions.trope.length > 0 : true);
+                
+                // 모든 필드가 채워져 있으면 아무것도 하지 않음
+                if (hasTone && hasStyle && hasPlot && hasTrope) {
+                  return;
+                }
+                
+                // AI 추천 - 빈 필드만 채움
+                const suggestions: FanficOptions['aiSuggested'] = { ...fanficOptions.aiSuggested };
+                const newOptions = { ...fanficOptions };
+                
+                // 장르별 추천 로직
+                const genrePresets: Record<ScenarioGenre, { tone: FanficToneValue; style: FanficStyleValue; plot: FanficPlotValue; trope: FanficTropeValue }> = {
+                  romance: { tone: 'romantic', style: 'dialogue', plot: 'confession', trope: 'mutual_pining' },
+                  regression: { tone: 'dramatic', style: 'internal', plot: 'revenge', trope: 'second_chance' },
+                  office: { tone: 'tender', style: 'cinematic', plot: 'misunderstanding', trope: 'fake_dating' },
+                  fantasy: { tone: 'suspenseful', style: 'descriptive', plot: 'revelation', trope: 'forbidden_love' },
+                  comedy: { tone: 'chaotic', style: 'dialogue', plot: 'misunderstanding', trope: 'fake_dating' },
+                  fanfic: { tone: 'fluff', style: 'descriptive', plot: 'slice_of_life', trope: 'hurt_comfort' },
+                };
+                
+                const preset = genrePresets[selectedGenre];
+                
+                // 빈 필드만 채움
+                if (!hasTone) {
+                  newOptions.tone = [preset.tone];
+                  suggestions.tone = [preset.tone];
+                }
+                if (!hasStyle) {
+                  newOptions.style = [preset.style];
+                  suggestions.style = [preset.style];
+                }
+                if (!hasPlot) {
+                  newOptions.plot = [preset.plot];
+                  suggestions.plot = [preset.plot];
+                }
+                if (!hasTrope) {
+                  newOptions.trope = [preset.trope];
+                  suggestions.trope = [preset.trope];
+                }
+                
+                newOptions.aiSuggested = suggestions;
+                setFanficOptions(newOptions);
+              }}
+              disabled={
+                (fanficOptions.tone && (Array.isArray(fanficOptions.tone) ? fanficOptions.tone.length > 0 : true)) &&
+                (fanficOptions.style && (Array.isArray(fanficOptions.style) ? fanficOptions.style.length > 0 : true)) &&
+                (fanficOptions.plot && (Array.isArray(fanficOptions.plot) ? fanficOptions.plot.length > 0 : true)) &&
+                (fanficOptions.trope && (Array.isArray(fanficOptions.trope) ? fanficOptions.trope.length > 0 : true))
+              }
+              className={`px-2 py-1 text-xs rounded border transition-all ${
+                (fanficOptions.tone && (Array.isArray(fanficOptions.tone) ? fanficOptions.tone.length > 0 : true)) &&
+                (fanficOptions.style && (Array.isArray(fanficOptions.style) ? fanficOptions.style.length > 0 : true)) &&
+                (fanficOptions.plot && (Array.isArray(fanficOptions.plot) ? fanficOptions.plot.length > 0 : true)) &&
+                (fanficOptions.trope && (Array.isArray(fanficOptions.trope) ? fanficOptions.trope.length > 0 : true))
+                  ? 'bg-slate-700/30 text-slate-500 border-slate-600/30 cursor-not-allowed'
+                  : 'bg-violet-600/30 hover:bg-violet-600/50 text-violet-300 border-violet-500/50'
+              }`}
+              data-testid="button-ai-autofill"
+            >
+              ✨ AI 채우기
+            </button>
+          </div>
           
           {/* 🎯 V151.0: 복수 선택 지원 헬퍼 함수 */}
           {/* Tone 선택 (복수 선택 가능 - 최대 2개) */}
@@ -9799,6 +9944,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 { id: 'romantic' as FanficToneValue, label: '로맨틱', icon: '💗' },
                 { id: 'dramatic' as FanficToneValue, label: '극적인', icon: '🎭' },
                 { id: 'sensual' as FanficToneValue, label: '관능적', icon: '🔥' },
+                { id: 'melancholy' as FanficToneValue, label: '피폐한', icon: '🥀' },
+                { id: 'chaotic' as FanficToneValue, label: '병맛', icon: '🤪' },
+                { id: 'tender' as FanficToneValue, label: '애틋한', icon: '🌸' },
+                { id: 'bittersweet' as FanficToneValue, label: '씁쓸한', icon: '🍂' },
+                { id: 'suspenseful' as FanficToneValue, label: '긴장감', icon: '😰' },
+                { id: 'whimsical' as FanficToneValue, label: '몽환적', icon: '🌙' },
               ].map((opt) => {
                 const currentTones: FanficToneValue[] = Array.isArray(fanficOptions.tone) ? fanficOptions.tone : (fanficOptions.tone ? [fanficOptions.tone] : []);
                 const isSelected = currentTones.includes(opt.id);
@@ -9808,18 +9959,24 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     type="button"
                     onClick={() => setFanficOptions(prev => {
                       const current: FanficToneValue[] = Array.isArray(prev.tone) ? prev.tone : (prev.tone ? [prev.tone] : []);
+                      // V520.1: 사용자 클릭 시 해당 필드의 AI 마커 제거
+                      const newAiSuggested = prev.aiSuggested ? { ...prev.aiSuggested, tone: undefined } : undefined;
                       if (current.includes(opt.id)) {
                         const filtered = current.filter(t => t !== opt.id);
-                        return { ...prev, tone: filtered.length > 0 ? filtered : undefined };
+                        return { ...prev, tone: filtered.length > 0 ? filtered : undefined, aiSuggested: newAiSuggested };
                       } else if (current.length < 2) {
-                        return { ...prev, tone: [...current, opt.id] as FanficToneValue[] };
+                        return { ...prev, tone: [...current, opt.id] as FanficToneValue[], aiSuggested: newAiSuggested };
                       }
                       return prev;
                     })}
                     className={`px-2 py-1 rounded text-xs transition-all ${
                       isSelected
-                        ? 'bg-purple-600 text-white ring-1 ring-purple-400'
-                        : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
+                        ? fanficOptions.aiSuggested?.tone?.includes(opt.id)
+                          ? 'bg-violet-600 text-white ring-2 ring-violet-400 shadow-violet-500/30 shadow-lg'
+                          : 'bg-purple-600 text-white ring-1 ring-purple-400'
+                        : fanficOptions.aiSuggested?.tone?.includes(opt.id)
+                          ? 'bg-slate-700 text-violet-300 ring-1 ring-violet-500/50 hover:bg-slate-600'
+                          : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
                     }`}
                     data-testid={`button-tone-${opt.id}`}
                   >
@@ -9840,6 +9997,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 { id: 'internal' as FanficStyleValue, label: '내면 독백', icon: '🧠' },
                 { id: 'cinematic' as FanficStyleValue, label: '영화적', icon: '🎬' },
                 { id: 'poetic' as FanficStyleValue, label: '시적', icon: '✨' },
+                { id: 'minimalist' as FanficStyleValue, label: '미니멀', icon: '🔲' },
+                { id: 'epistolary' as FanficStyleValue, label: '서간체', icon: '✉️' },
+                { id: 'stream_of_consciousness' as FanficStyleValue, label: '의식의 흐름', icon: '🌊' },
+                { id: 'retrospective' as FanficStyleValue, label: '회상체', icon: '⏪' },
+                { id: 'omniscient' as FanficStyleValue, label: '전지적', icon: '👁️' },
+                { id: 'first_person' as FanficStyleValue, label: '1인칭', icon: '👤' },
               ].map((opt) => {
                 const currentStyles: FanficStyleValue[] = Array.isArray(fanficOptions.style) ? fanficOptions.style : (fanficOptions.style ? [fanficOptions.style] : []);
                 const isSelected = currentStyles.includes(opt.id);
@@ -9849,18 +10012,24 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     type="button"
                     onClick={() => setFanficOptions(prev => {
                       const current: FanficStyleValue[] = Array.isArray(prev.style) ? prev.style : (prev.style ? [prev.style] : []);
+                      // V520.1: 사용자 클릭 시 해당 필드의 AI 마커 제거
+                      const newAiSuggested = prev.aiSuggested ? { ...prev.aiSuggested, style: undefined } : undefined;
                       if (current.includes(opt.id)) {
                         const filtered = current.filter(s => s !== opt.id);
-                        return { ...prev, style: filtered.length > 0 ? filtered : undefined };
+                        return { ...prev, style: filtered.length > 0 ? filtered : undefined, aiSuggested: newAiSuggested };
                       } else if (current.length < 2) {
-                        return { ...prev, style: [...current, opt.id] as FanficStyleValue[] };
+                        return { ...prev, style: [...current, opt.id] as FanficStyleValue[], aiSuggested: newAiSuggested };
                       }
                       return prev;
                     })}
                     className={`px-2 py-1 rounded text-xs transition-all ${
                       isSelected
-                        ? 'bg-purple-600 text-white ring-1 ring-purple-400'
-                        : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
+                        ? fanficOptions.aiSuggested?.style?.includes(opt.id)
+                          ? 'bg-violet-600 text-white ring-2 ring-violet-400 shadow-violet-500/30 shadow-lg'
+                          : 'bg-purple-600 text-white ring-1 ring-purple-400'
+                        : fanficOptions.aiSuggested?.style?.includes(opt.id)
+                          ? 'bg-slate-700 text-violet-300 ring-1 ring-violet-500/50 hover:bg-slate-600'
+                          : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
                     }`}
                     data-testid={`button-style-${opt.id}`}
                   >
@@ -9881,6 +10050,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 { id: 'reunion' as FanficPlotValue, label: '재회', icon: '🔄' },
                 { id: 'confession' as FanficPlotValue, label: '고백', icon: '💌' },
                 { id: 'misunderstanding' as FanficPlotValue, label: '오해-화해', icon: '🤝' },
+                { id: 'revelation' as FanficPlotValue, label: '비밀폭로', icon: '🔓' },
+                { id: 'farewell' as FanficPlotValue, label: '이별', icon: '👋' },
+                { id: 'arranged_marriage' as FanficPlotValue, label: '정략결혼', icon: '💒' },
+                { id: 'revenge' as FanficPlotValue, label: '복수', icon: '🗡️' },
+                { id: 'rescue' as FanficPlotValue, label: '구출', icon: '🦸' },
+                { id: 'betrayal' as FanficPlotValue, label: '배신', icon: '🗡️' },
+                { id: 'redemption' as FanficPlotValue, label: '속죄', icon: '🙏' },
               ].map((opt) => {
                 const currentPlots: FanficPlotValue[] = Array.isArray(fanficOptions.plot) ? fanficOptions.plot : (fanficOptions.plot ? [fanficOptions.plot] : []);
                 const isSelected = currentPlots.includes(opt.id);
@@ -9890,18 +10066,24 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     type="button"
                     onClick={() => setFanficOptions(prev => {
                       const current: FanficPlotValue[] = Array.isArray(prev.plot) ? prev.plot : (prev.plot ? [prev.plot] : []);
+                      // V520.1: 사용자 클릭 시 해당 필드의 AI 마커 제거
+                      const newAiSuggested = prev.aiSuggested ? { ...prev.aiSuggested, plot: undefined } : undefined;
                       if (current.includes(opt.id)) {
                         const filtered = current.filter(p => p !== opt.id);
-                        return { ...prev, plot: filtered.length > 0 ? filtered : undefined };
+                        return { ...prev, plot: filtered.length > 0 ? filtered : undefined, aiSuggested: newAiSuggested };
                       } else if (current.length < 2) {
-                        return { ...prev, plot: [...current, opt.id] as FanficPlotValue[] };
+                        return { ...prev, plot: [...current, opt.id] as FanficPlotValue[], aiSuggested: newAiSuggested };
                       }
                       return prev;
                     })}
                     className={`px-2 py-1 rounded text-xs transition-all ${
                       isSelected
-                        ? 'bg-purple-600 text-white ring-1 ring-purple-400'
-                        : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
+                        ? fanficOptions.aiSuggested?.plot?.includes(opt.id)
+                          ? 'bg-violet-600 text-white ring-2 ring-violet-400 shadow-violet-500/30 shadow-lg'
+                          : 'bg-purple-600 text-white ring-1 ring-purple-400'
+                        : fanficOptions.aiSuggested?.plot?.includes(opt.id)
+                          ? 'bg-slate-700 text-violet-300 ring-1 ring-violet-500/50 hover:bg-slate-600'
+                          : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
                     }`}
                     data-testid={`button-plot-${opt.id}`}
                   >
@@ -9922,6 +10104,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 { id: 'jealousy' as FanficTropeValue, label: '질투', icon: '😤' },
                 { id: 'childhood_friends' as FanficTropeValue, label: '소꿉친구', icon: '👫' },
                 { id: 'love_triangle' as FanficTropeValue, label: '삼각관계', icon: '💔' },
+                { id: 'hate_to_love' as FanficTropeValue, label: '혐관', icon: '😠' },
+                { id: 'forbidden_love' as FanficTropeValue, label: '금지된 사랑', icon: '🚫' },
+                { id: 'second_chance' as FanficTropeValue, label: '두번째 기회', icon: '🔁' },
+                { id: 'forced_proximity' as FanficTropeValue, label: '강제 동거', icon: '🏠' },
+                { id: 'mutual_pining' as FanficTropeValue, label: '짝사랑', icon: '💭' },
+                { id: 'enemies_to_lovers' as FanficTropeValue, label: '원수→연인', icon: '⚔️💕' },
+                { id: 'contract_relationship' as FanficTropeValue, label: '계약 관계', icon: '📜' },
               ].map((opt) => {
                 const currentTropes: FanficTropeValue[] = Array.isArray(fanficOptions.trope) ? fanficOptions.trope : (fanficOptions.trope ? [fanficOptions.trope] : []);
                 const isSelected = currentTropes.includes(opt.id);
@@ -9931,18 +10120,24 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     type="button"
                     onClick={() => setFanficOptions(prev => {
                       const current: FanficTropeValue[] = Array.isArray(prev.trope) ? prev.trope : (prev.trope ? [prev.trope] : []);
+                      // V520.1: 사용자 클릭 시 해당 필드의 AI 마커 제거
+                      const newAiSuggested = prev.aiSuggested ? { ...prev.aiSuggested, trope: undefined } : undefined;
                       if (current.includes(opt.id)) {
                         const filtered = current.filter(t => t !== opt.id);
-                        return { ...prev, trope: filtered.length > 0 ? filtered : undefined };
+                        return { ...prev, trope: filtered.length > 0 ? filtered : undefined, aiSuggested: newAiSuggested };
                       } else if (current.length < 2) {
-                        return { ...prev, trope: [...current, opt.id] as FanficTropeValue[] };
+                        return { ...prev, trope: [...current, opt.id] as FanficTropeValue[], aiSuggested: newAiSuggested };
                       }
                       return prev;
                     })}
                     className={`px-2 py-1 rounded text-xs transition-all ${
                       isSelected
-                        ? 'bg-purple-600 text-white ring-1 ring-purple-400'
-                        : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
+                        ? fanficOptions.aiSuggested?.trope?.includes(opt.id)
+                          ? 'bg-violet-600 text-white ring-2 ring-violet-400 shadow-violet-500/30 shadow-lg'
+                          : 'bg-purple-600 text-white ring-1 ring-purple-400'
+                        : fanficOptions.aiSuggested?.trope?.includes(opt.id)
+                          ? 'bg-slate-700 text-violet-300 ring-1 ring-violet-500/50 hover:bg-slate-600'
+                          : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
                     }`}
                     data-testid={`button-trope-${opt.id}`}
                   >
@@ -10882,7 +11077,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   </button>
                   
                   {/* 🎬 V160.0: 팬픽 저장 버튼 (팬픽/코미디 장르에서만) */}
-                  {selectedGenre && ['romance', 'regression', 'office', 'school', 'comedy', 'fanfic'].includes(selectedGenre) && (
+                  {selectedGenre && ['romance', 'regression', 'office', 'fantasy', 'comedy', 'fanfic'].includes(selectedGenre) && (
                     <button
                       onClick={handleSaveFanfic}
                       className="flex-shrink-0 flex items-center gap-1.5 px-3 py-3 text-sm font-medium text-pink-400 bg-pink-900/30 border border-pink-700/50 rounded-lg hover:bg-pink-900/50 hover:border-pink-600 transition-colors"
@@ -10911,7 +11106,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   </button>
                   
                   {/* 🎬 V160.4: 수동 저장 버튼 (팬픽/코미디 + 콘텐츠 있을 때) */}
-                  {selectedGenre && ['romance', 'regression', 'office', 'school', 'comedy', 'fanfic'].includes(selectedGenre) && (watchModeTurns.length >= 1 || displayedMessages.length >= 1) && (
+                  {selectedGenre && ['romance', 'regression', 'office', 'fantasy', 'comedy', 'fanfic'].includes(selectedGenre) && (watchModeTurns.length >= 1 || displayedMessages.length >= 1) && (
                     <button
                       onClick={() => {
                         const success = handleManualSave();
@@ -10952,7 +11147,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   </button>
                   
                   {/* 🎬 V160.0: 팬픽 라이브러리 버튼 (팬픽/코미디 장르에서만) */}
-                  {selectedGenre && ['romance', 'regression', 'office', 'school', 'comedy', 'fanfic'].includes(selectedGenre) && savedFanficsList.length > 0 && (
+                  {selectedGenre && ['romance', 'regression', 'office', 'fantasy', 'comedy', 'fanfic'].includes(selectedGenre) && savedFanficsList.length > 0 && (
                     <button
                       onClick={() => setShowFanficLibrary(true)}
                       className="flex-shrink-0 flex items-center gap-1.5 px-3 py-3 text-sm font-medium text-pink-400 bg-pink-900/30 border border-pink-700/50 rounded-lg hover:bg-pink-900/50 hover:border-pink-600 transition-colors"
@@ -11013,7 +11208,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                               createdAt: new Date().toISOString(),
                               // 🎬 V165.2: 웹소설 포맷 감지를 위한 장르 및 시나리오 컨텍스트 추가
                               genre: selectedGenre || undefined,
-                              isWebNovel: !!selectedGenre && ['romance', 'regression', 'office', 'school', 'comedy', 'fanfic'].includes(selectedGenre),
+                              isWebNovel: !!selectedGenre && ['romance', 'regression', 'office', 'fantasy', 'comedy', 'fanfic'].includes(selectedGenre),
                               scenarioContext: selectedGenre ? {
                                 time: scenarioFields.time,
                                 location: scenarioFields.location,
@@ -11758,7 +11953,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               // 📖 V136.11: 창작 장르에서는 senderName이 있어도 캐릭터 메시지로 처리
               // 편집 후 senderName이 설정되어도 웹소설 포맷 렌더링이 유지되어야 함
               // 📖 V510.2: 6개 창작 장르 전체 지원 (romance, regression, office, school, comedy, fanfic)
-              const isWebNovelGenre = selectedGenre && ['romance', 'regression', 'office', 'school', 'comedy', 'fanfic'].includes(selectedGenre.toLowerCase());
+              const isWebNovelGenre = selectedGenre && ['romance', 'regression', 'office', 'fantasy', 'comedy', 'fanfic'].includes(selectedGenre.toLowerCase());
               const hasWebNovelFormatFlag = (cleanedMessage.metadata as any)?.webNovelFormat === true;
               const extractedCharName = !isContextBriefing ? extractCharacterNameFromMessage(cleanedMessage.content) : null;
               // 웹소설 장르/플래그인 경우: senderName 또는 추출된 이름 사용
@@ -12225,7 +12420,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                         // 📖 V136.0: 창작 장르는 웹소설 포맷 (화자 라벨 숨김 + 지문/대사 분리)
                         // 📖 V136.10: metadata.webNovelFormat 플래그로 편집 후에도 웹소설 렌더링 유지
                         // 📖 V510.2: 6개 창작 장르 전체 지원
-                        const isWebNovelFormat = ['romance', 'regression', 'office', 'school', 'comedy', 'fanfic'].includes(selectedGenre.toLowerCase()) 
+                        const isWebNovelFormat = ['romance', 'regression', 'office', 'fantasy', 'comedy', 'fanfic'].includes(selectedGenre.toLowerCase()) 
                           || (message.metadata as any)?.webNovelFormat === true;
                         
                         // 📖 V131.1: 확장된 지문/내레이션 감지 패턴
@@ -13013,7 +13208,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     !lines[0].startsWith('"') &&
                     (firstLineIsMetadataOnly || /^[가-힣A-Za-z]/.test(lines[0]));
                   const isWebNovelFormat = selectedGenre 
-                    ? ['romance', 'regression', 'office', 'school', 'comedy', 'fanfic'].includes(selectedGenre.toLowerCase())
+                    ? ['romance', 'regression', 'office', 'fantasy', 'comedy', 'fanfic'].includes(selectedGenre.toLowerCase())
                     : (hasNarrationStyle && hasQuotedDialogue);
                   
                   // 🎬 V129.0: 첫 번째 발화자(주인공)는 오른쪽, 나머지는 왼쪽
@@ -14183,7 +14378,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 </div>
                 
                 {/* 🎬 V161.0: Fanfic Options (팬픽/코미디 전용) - 5-Tier System */}
-                {selectedGenre && ['romance', 'regression', 'office', 'school', 'comedy', 'fanfic'].includes(selectedGenre) && (
+                {selectedGenre && ['romance', 'regression', 'office', 'fantasy', 'comedy', 'fanfic'].includes(selectedGenre) && (
                   <div className="space-y-3 p-3 bg-slate-800/50 rounded-lg border border-purple-500/30">
                     <div className="flex items-center gap-2">
                       <span className="text-purple-400 font-semibold text-sm">📖 창작 옵션</span>
