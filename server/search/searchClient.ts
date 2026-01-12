@@ -9151,6 +9151,10 @@ ${displayNames.map((name: string, i: number) => `  ${i + 1}. ${name}`).join('\n'
 3. ✅ **진전 집중**: 상황의 진전이나 인물의 새로운 반응에 집중하라!
 4. ✅ **연결 자연스럽게**: 첫 문장이 이전 장면과 자연스럽게 연결되어야 한다!
 5. ❌ **처음부터 다시 시작 금지**: 같은 장면을 새로 시작하는 것처럼 쓰지 마라!
+6. 🔴 **줄거리 요약/스포일러 문단 절대 금지!**
+   - ❌ "A는 B를 만나... 갈등은 봉합된다" 같은 플롯 설명문
+   - ❌ 씬 시작 시 전체 이야기를 미리 설명하는 개요/요약
+   - ✅ 바로 장면 속으로 들어가라! 설명 없이 보여줘라!
 
 🎯 **핵심**: 독자가 "이어지는 이야기"로 느끼게 하라! 단절감이나 반복이 있으면 안 된다!
 ═══════════════════════════════════════════════════════════════════════════════`
@@ -9167,6 +9171,10 @@ ${displayNames.map((name: string, i: number) => `  ${i + 1}. ${name}`).join('\n'
 3. ✅ **FOCUS ON PROGRESSION**: Focus on situation advancement or new character reactions!
 4. ✅ **SEAMLESS CONNECTION**: First sentence must connect naturally with the previous scene!
 5. ❌ **NO RESTART**: Do NOT write as if starting the same scene from scratch!
+6. 🔴 **NO PLOT SYNOPSIS/SPOILER PARAGRAPHS!**
+   - ❌ "A meets B and... the conflict is resolved" style plot summaries
+   - ❌ Overview/summary paragraphs at scene start explaining the whole story
+   - ✅ Jump straight into the scene! Show, don't explain!
 
 🎯 **Core**: Make readers feel this is a "continuing story"! No disconnection or repetition allowed!
 ═══════════════════════════════════════════════════════════════════════════════`)
@@ -9213,6 +9221,10 @@ ${displayNames.map((name: string, i: number) => `  ${i + 1}. ${name}`).join('\n'
 ❌ 대사만 연속으로 나열 (A: "..." → B: "..." → A: "...")
 ❌ 괄호 지문 (A가 고개를 저었다)
 ❌ 감정 없는 동작 나열 ("A가 말했다. B가 대답했다.")
+🔴 **줄거리 요약/스포일러 문단 절대 금지!**
+❌ "A는 B를 만나... 갈등은 봉합된다" 같은 플롯 설명문
+❌ 씬 시작 시 전체 이야기를 미리 설명하는 개요/요약
+✅ 바로 장면 속으로 들어가라! 설명 없이 보여줘라!
 
 💡 **핵심: 독자가 "단순한 대화가 아닌 진짜 소설을 읽고 있다"고 느끼게 하라!**
 
