@@ -9706,6 +9706,70 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               >
                 {styleLocked ? '🔒' : '🔓'} {styleLocked ? '잠금' : '고정'}
               </button>
+              {/* 💾 V520.8: 스타일 스냅샷 저장/복원 */}
+              <button
+                type="button"
+                onClick={() => {
+                  try {
+                    const snapshot = {
+                      fanficOptions,
+                      savedAt: new Date().toISOString()
+                    };
+                    localStorage.setItem('lobo_style_snapshot', JSON.stringify(snapshot));
+                    toast({
+                      title: "스타일 저장됨",
+                      description: "현재 창작 옵션이 저장되었습니다.",
+                    });
+                  } catch (e) {
+                    toast({
+                      title: "저장 실패",
+                      description: "스타일을 저장할 수 없습니다.",
+                      variant: "destructive"
+                    });
+                  }
+                }}
+                className="flex items-center gap-1 px-2 py-0.5 text-xs rounded-full bg-blue-600/30 text-blue-300 hover:bg-blue-600/50 transition-all"
+                title="현재 창작 옵션을 저장"
+                data-testid="button-style-save"
+              >
+                💾 저장
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  try {
+                    const saved = localStorage.getItem('lobo_style_snapshot');
+                    if (!saved) {
+                      toast({
+                        title: "저장된 스타일 없음",
+                        description: "먼저 스타일을 저장해주세요.",
+                        variant: "destructive"
+                      });
+                      return;
+                    }
+                    const snapshot = JSON.parse(saved);
+                    if (snapshot.fanficOptions) {
+                      setFanficOptions(snapshot.fanficOptions);
+                      setStyleLocked(true);
+                      toast({
+                        title: "스타일 복원됨",
+                        description: "저장된 창작 옵션이 복원되고 잠금되었습니다.",
+                      });
+                    }
+                  } catch (e) {
+                    toast({
+                      title: "복원 실패",
+                      description: "스타일을 복원할 수 없습니다.",
+                      variant: "destructive"
+                    });
+                  }
+                }}
+                className="flex items-center gap-1 px-2 py-0.5 text-xs rounded-full bg-green-600/30 text-green-300 hover:bg-green-600/50 transition-all"
+                title="저장된 창작 옵션 복원"
+                data-testid="button-style-load"
+              >
+                📂 불러오기
+              </button>
             </div>
             {/* 🎨 V520.1: 스마트 AI 채우기 버튼 - 빈 필드만 채움 */}
             <button
