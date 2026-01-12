@@ -69,13 +69,56 @@ const DIALOGUE_SPEAKER_COLORS = [
   '#34d399', // Emerald
 ];
 
-// 🎬 V165.1: 역할 라벨 및 메타데이터 제거 유틸리티 함수 (CallNAskUnified와 동일)
+// 🔥 V520.7: 화자 이름 기반 HSLA 해시 색상 생성 (CallNAskUnified와 동일)
+const generateHSLAColorFromName = (name: string): string => {
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) {
+    hash = name.charCodeAt(i) + ((hash << 5) - hash);
+    hash = hash & hash;
+  }
+  const hue = Math.abs(hash) % 360;
+  const saturation = 65 + (Math.abs(hash >> 8) % 20);
+  const lightness = 55 + (Math.abs(hash >> 16) % 15);
+  return `hsl(${hue}, ${saturation}%, ${lightness}%)`;
+};
+
+// 🔥 V520.7: 화자별 대사 색상 캐시 및 함수 (CallNAskUnified와 동일)
+const dialogueSpeakerColorCache: Record<string, string> = {};
+const getDialogueSpeakerColor = (speakerName: string): string => {
+  if (dialogueSpeakerColorCache[speakerName]) {
+    return dialogueSpeakerColorCache[speakerName];
+  }
+  const color = generateHSLAColorFromName(speakerName);
+  dialogueSpeakerColorCache[speakerName] = color;
+  return color;
+};
+
+// 🔥 V520.7: 역할 라벨 및 메타데이터 제거 유틸리티 함수 (CallNAskUnified와 동기화)
 const stripRoleLabelAndMetadata = (text: string): string => {
   if (!text) return '';
-  return text
+  
+  let result = text;
+  
+  // 🔥 V520.7: ||| ###PERSONAS### 및 이후 모든 텍스트 완전 제거 (최우선 처리)
+  const personasIndex = result.indexOf('###PERSONAS###');
+  if (personasIndex !== -1) {
+    const beforePersonas = result.substring(0, personasIndex);
+    result = beforePersonas.replace(/\s*\|\|\|\s*$/, '').trim();
+  }
+  
+  return result
+    // 🔥 V520.7: **⚖️ __NARRATOR__** 시작 패턴 완벽 제거
+    .replace(/^\*\*⚖️\s*__NARRATOR__\s*\*\*\s*/gm, '')
+    .replace(/^\*\*⚖️[^*]*\*\*\s*/gm, '')
+    // V520.5: 기타 bold 역할 헤더 제거
+    .replace(/^\*\*[⚖️\u{1F5E3}\uFE0F💬🎭🎤👤🧑‍🎤🎬📢🎯✨🔊📣💡🌟⭐🎪🎨🎶🎵📖✍️🖊️]+\s*[^*\n]*\*\*\s*/gmu, '')
     .replace(/^\*\*[\u{1F5E3}\uFE0F💬🎭🎤👤🧑‍🎤🎬📢🎯✨🔊📣💡🌟⭐🎪🎨🎶🎵]+\s*[\u{1F5E3}\uFE0F💬🎭🎤👤🧑‍🎤🎬📢🎯✨🔊📣💡🌟⭐🎪🎨🎶🎵]*\s*[^*\n]+\*\*\s*/gmu, '')
     .replace(/^\[?[^:\[\]\n]+::[^:\[\]\n]+::[^:\[\]\n]*\]?\s*/gm, '')
     .replace(/\[([^\[\]]+)::([^\[\]]+)::([^\[\]]*)\]\s*/g, '')
+    // V520.4: ||| 턴 구분자 제거
+    .replace(/^\|\|\|\s*/gm, '')
+    .replace(/\s*\|\|\|\s*$/gm, '')
+    .replace(/\s*\|\|\|/g, '')
     .trim();
 };
 
@@ -95,95 +138,156 @@ const extractSpeakerFromNarration = (narration: string): string | null => {
   return null;
 };
 
-// V165.1: 웹소설 포맷 콘텐츠 렌더러 (CallNAskUnified와 동일한 로직)
+// 🔥 V520.7: 웹소설 포맷 콘텐츠 렌더러 (CallNAskUnified와 완전 동기화)
 interface WebNovelContentProps {
   content: string;
   speakerColor: string;
   narrationColor?: string;
-  getSpeakerColor: (name: string) => string;
 }
 
 const WebNovelContent = ({ 
   content, 
   speakerColor,
-  narrationColor = '#cbd5e1',
-  getSpeakerColor
+  narrationColor = '#cbd5e1'
 }: WebNovelContentProps) => {
   if (!content) return null;
   
   let cleanedContent = stripRoleLabelAndMetadata(content);
   
+  // 전체를 감싸는 바깥 따옴표 제거
   if ((cleanedContent.startsWith('"') && cleanedContent.endsWith('"')) ||
       (cleanedContent.startsWith('"') && cleanedContent.endsWith('"'))) {
     cleanedContent = cleanedContent.slice(1, -1).trim();
   }
   
-  const segments: { type: 'narration' | 'dialogue'; text: string; detectedSpeaker?: string }[] = [];
-  const paragraphs = cleanedContent.split(/\n\n+/).map(p => p.trim()).filter(p => p);
+  const segments: { type: 'narration' | 'dialogue'; text: string; speaker?: string }[] = [];
   
-  if (paragraphs.length > 1) {
-    paragraphs.forEach(paragraph => {
-      const isDialogue = /^[""].*[""]$|^「.*」$/.test(paragraph.trim());
-      if (isDialogue) {
-        segments.push({ type: 'dialogue', text: paragraph });
-      } else {
-        const detectedSpeaker = extractSpeakerFromNarration(paragraph);
-        segments.push({ type: 'narration', text: paragraph, detectedSpeaker: detectedSpeaker || undefined });
-      }
-    });
-  } else {
-    const dialoguePattern = /([""][^""]+[""]|「[^」]+」)/g;
+  // 🔥 V520.7: Visual Narrative 시스템 - [이름] "대사" 패턴 우선 처리
+  const visualNarrativePattern = /\[([^\]]+)\]\s*"([^"]+)"/g;
+  const hasVisualNarrative = visualNarrativePattern.test(cleanedContent);
+  visualNarrativePattern.lastIndex = 0;
+  
+  if (hasVisualNarrative) {
     let lastIndex = 0;
     let match;
     
-    while ((match = dialoguePattern.exec(cleanedContent)) !== null) {
-      if (match.index > lastIndex) {
-        const narrationText = cleanedContent.slice(lastIndex, match.index).trim();
-        if (narrationText) {
-          const detectedSpeaker = extractSpeakerFromNarration(narrationText);
-          segments.push({ type: 'narration', text: narrationText, detectedSpeaker: detectedSpeaker || undefined });
-        }
+    while ((match = visualNarrativePattern.exec(cleanedContent)) !== null) {
+      // 대사 앞의 지문 추가
+      const narrationBefore = cleanedContent.slice(lastIndex, match.index).trim();
+      if (narrationBefore) {
+        segments.push({ type: 'narration', text: narrationBefore });
       }
-      segments.push({ type: 'dialogue', text: match[0] });
+      
+      // 🔥 V520.7: [이름] 태그 숨기고 대사만 표시, speaker로 색상 결정
+      const speaker = match[1].trim();
+      const dialogueText = `"${match[2]}"`;
+      segments.push({
+        type: 'dialogue',
+        text: dialogueText,
+        speaker: speaker
+      });
       lastIndex = match.index + match[0].length;
     }
     
-    if (lastIndex < cleanedContent.length) {
-      const remainingText = cleanedContent.slice(lastIndex).trim();
-      if (remainingText) {
-        const detectedSpeaker = extractSpeakerFromNarration(remainingText);
-        segments.push({ type: 'narration', text: remainingText, detectedSpeaker: detectedSpeaker || undefined });
-      }
+    // 마지막 대사 이후의 지문 추가
+    const remainingNarration = cleanedContent.slice(lastIndex).trim();
+    if (remainingNarration) {
+      segments.push({ type: 'narration', text: remainingNarration });
     }
+  } else {
+    // 기존 로직: 줄바꿈 문단 우선 + 따옴표 패턴 폴백
+    const paragraphs = cleanedContent.split(/\n\n+/).map(p => p.trim()).filter(p => p);
     
-    if (segments.length === 0) {
-      segments.push({ type: 'narration', text: cleanedContent });
+    if (paragraphs.length > 1) {
+      paragraphs.forEach(paragraph => {
+        const isDialogue = /^[""].*[""]$|^「.*」$/.test(paragraph.trim());
+        if (isDialogue) {
+          segments.push({ type: 'dialogue', text: paragraph });
+        } else {
+          const detectedSpeaker = extractSpeakerFromNarration(paragraph);
+          segments.push({ type: 'narration', text: paragraph, speaker: detectedSpeaker || undefined });
+        }
+      });
+    } else {
+      const dialoguePattern = /([""][^""]+[""]|「[^」]+」)/g;
+      let lastIndex = 0;
+      let match;
+      
+      while ((match = dialoguePattern.exec(cleanedContent)) !== null) {
+        if (match.index > lastIndex) {
+          const narrationText = cleanedContent.slice(lastIndex, match.index).trim();
+          if (narrationText) {
+            const detectedSpeaker = extractSpeakerFromNarration(narrationText);
+            segments.push({ type: 'narration', text: narrationText, speaker: detectedSpeaker || undefined });
+          }
+        }
+        segments.push({ type: 'dialogue', text: match[0] });
+        lastIndex = match.index + match[0].length;
+      }
+      
+      if (lastIndex < cleanedContent.length) {
+        const remainingText = cleanedContent.slice(lastIndex).trim();
+        if (remainingText) {
+          const detectedSpeaker = extractSpeakerFromNarration(remainingText);
+          segments.push({ type: 'narration', text: remainingText, speaker: detectedSpeaker || undefined });
+        }
+      }
+      
+      if (segments.length === 0) {
+        segments.push({ type: 'narration', text: cleanedContent });
+      }
     }
   }
   
-  // V165.1: 서술문에서 감지된 화자의 색상을 다음 대사에 적용
-  let lastDetectedSpeaker: string | null = null;
+  // 🔥 V520.7: 화자별 색상 적용 - Visual Narrative speaker 우선
+  let currentSpeaker: string | null = null;
+  let dialogueIndex = 0;
+  const segmentsWithSpeaker = segments.map((segment) => {
+    if (segment.type === 'narration') {
+      const detectedSpeaker = segment.speaker || extractSpeakerFromNarration(segment.text);
+      if (detectedSpeaker) {
+        currentSpeaker = detectedSpeaker;
+      }
+      return { ...segment, speaker: null, dialogueIdx: -1 };
+    } else {
+      const thisDialogueIdx = dialogueIndex;
+      dialogueIndex++;
+      const resolvedSpeaker = segment.speaker || currentSpeaker;
+      return { ...segment, speaker: resolvedSpeaker, dialogueIdx: thisDialogueIdx };
+    }
+  });
   
   return (
     <div className={NOVEL_STYLE.webNovelContent}>
-      {segments.map((segment, idx) => {
-        if (segment.type === 'narration' && segment.detectedSpeaker) {
-          lastDetectedSpeaker = segment.detectedSpeaker;
+      {segmentsWithSpeaker.map((segment, idx) => {
+        if (segment.type === 'dialogue') {
+          // 🔥 V520.7: 화자 우선 색상 정책
+          let dialogueColor: string;
+          if (segment.speaker) {
+            dialogueColor = getDialogueSpeakerColor(segment.speaker);
+          } else {
+            dialogueColor = DIALOGUE_SPEAKER_COLORS[segment.dialogueIdx % DIALOGUE_SPEAKER_COLORS.length];
+          }
+          return (
+            <div 
+              key={idx}
+              className={NOVEL_STYLE.webNovelDialogue}
+              style={{ color: dialogueColor }}
+            >
+              {segment.text}
+            </div>
+          );
+        } else {
+          return (
+            <div 
+              key={idx}
+              className={NOVEL_STYLE.webNovelNarration}
+              style={{ color: narrationColor }}
+            >
+              {segment.text}
+            </div>
+          );
         }
-        
-        const dialogueColor = segment.type === 'dialogue' && lastDetectedSpeaker 
-          ? getSpeakerColor(lastDetectedSpeaker)
-          : speakerColor;
-        
-        return (
-          <div 
-            key={idx}
-            className={segment.type === 'dialogue' ? NOVEL_STYLE.webNovelDialogue : NOVEL_STYLE.webNovelNarration}
-            style={{ color: segment.type === 'dialogue' ? dialogueColor : narrationColor }}
-          >
-            {segment.text}
-          </div>
-        );
       })}
     </div>
   );
@@ -618,7 +722,6 @@ export default function SharePage() {
                   content={message.content}
                   speakerColor={speakerColor}
                   narrationColor="#94a3b8"
-                  getSpeakerColor={getSpeakerColor}
                 />
               </div>
             );
