@@ -7009,9 +7009,29 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         // 기존 라이브러리 턴의 메타데이터(색상, 위치 등)를 보존하면서 새 콘텐츠 추가
         const existingTurnsCount = watchModeTurns.length;
         const newTurns = newPositiveIds.map((m, idx) => {
-          const cleanedText = stripRoleLabelAndMetadata(m.content);
-          // 🔥 V520.12: cleanup 결과 확인용 로그
-          console.log(`[🔥 V520.12] watchModeTurns cleanup - original: "${m.content?.substring(0, 100)}..." → cleaned: "${cleanedText.substring(0, 100)}..."`);
+          const rawContent = m.content || '';
+          const cleanedText = stripRoleLabelAndMetadata(rawContent);
+          
+          // 🔥 V520.14: 정규식 디버깅 로그 - 매칭 여부 확인
+          const hasNarratorTag = /\*\*.*__NARRATOR__.*\*\*/i.test(rawContent);
+          const hasPersonasTag = /###PERSONAS###/.test(rawContent);
+          const hasDoubleBoldMarker = /\*\*/.test(rawContent);
+          const hasVisualNarrative = /\[[^\]]+\]\s*"/.test(cleanedText);
+          const hasDoubleQuoteDialogue = /\[[^\]]+\]\s*""[^"]+""/.test(cleanedText);
+          
+          console.table({
+            messageId: m.id,
+            originalLength: rawContent.length,
+            cleanedLength: cleanedText.length,
+            hasNarratorTag,
+            hasPersonasTag,
+            hasDoubleBoldMarker,
+            hasVisualNarrative,
+            hasDoubleQuoteDialogue,
+            originalFirst100: rawContent.substring(0, 100),
+            cleanedFirst100: cleanedText.substring(0, 100),
+          });
+          
           return {
             turnIndex: existingTurnsCount + idx,
             speakerId: m.senderName || m.agentName || '화자',
@@ -11671,6 +11691,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     className={`${NOVEL_STYLE.container} ${NOVEL_STYLE.sceneHeader}`}
                     data-testid="initial-stage-direction"
                   >
+                    {/* 🔴 V520.14 TEST_MARKER - 화면 렌더링 확인용 */}
+                    <h1 style={{ color: 'red', fontSize: '24px', fontWeight: 'bold', marginBottom: '10px' }} data-testid="test-marker">
+                      TEST_MARKER
+                    </h1>
                     {/* 📖 V520.11: 중복되지 않을 때만 제목 표시 */}
                     {scenarioFields.title && !isTitleDuplicate && (
                       <div className="text-base sm:text-lg font-medium text-slate-300 mb-3" data-testid="scenario-title">
