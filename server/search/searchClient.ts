@@ -10436,6 +10436,112 @@ ${isSummonScenario ? `
       console.log(`[🎯 V149.0] RELAXED_MIN_TURNS=${RELAXED_MIN_TURNS} (80% 하한선)`);
     }
     
+    // 🎬 V510.3: 창작 장르 조기 분기 - while 루프(턴 검증) 전에 LLM 호출 후 바로 반환
+    // 창작 장르는 순수 서술체를 생성하므로 "|||" 구분자 없음 → 턴 수 검증 불필요
+    if (isCreativeGenreGlobal) {
+      console.log(`[📖 V510.3 CREATIVE EARLY BRANCH] 창작 장르 (${scenarioGenre}) - 턴 검증 루프 건너뛰기`);
+      
+      // LLM 호출 (1회만)
+      const apiMaxRetries = 3;
+      let creativeResult: any = null;
+      for (let attempt = 1; attempt <= apiMaxRetries; attempt++) {
+        try {
+          console.log(`[🔄 V510.3] 창작 장르 API 호출 시도 ${attempt}/${apiMaxRetries}...`);
+          creativeResult = await model.generateContent(debatePrompt);
+          
+          // V404: Gemini 사용량 로깅
+          const usageMetadata = (creativeResult.response as any).usageMetadata;
+          const responseTextLen = creativeResult.response.text().length;
+          logGeminiUsage({
+            model: 'gemini-2.0-flash',
+            promptTokens: usageMetadata?.promptTokenCount || Math.ceil(debatePrompt.length / 4),
+            completionTokens: usageMetadata?.candidatesTokenCount || Math.ceil(responseTextLen / 4),
+            feature: 'creative_scenario',
+          }).catch(err => console.error('[V404] Creative scenario logging failed:', err));
+          break;
+        } catch (apiError: any) {
+          console.log(`[⚠️ V510.3] 창작 장르 API 시도 ${attempt} 실패: ${apiError.message || apiError}`);
+          if (attempt === apiMaxRetries) throw apiError;
+          await new Promise(resolve => setTimeout(resolve, Math.pow(2, attempt) * 1000));
+        }
+      }
+      
+      if (!creativeResult) {
+        throw new Error('V510.3: Creative genre API call failed');
+      }
+      
+      const creativeResponseText = creativeResult.response.text().trim();
+      console.log(`[✅ V510.3] 창작 장르 응답 생성 완료! 길이: ${creativeResponseText.length}자`);
+      
+      // PERSONAS 블록 분리
+      let narrativeText = creativeResponseText;
+      let waitingPersonas: Array<{ name: string; title: string; icon: string; role: string; stance: string }> = [];
+      const personasMatch = creativeResponseText.match(/###PERSONAS###([\s\S]*?)###END_PERSONAS###/);
+      if (personasMatch) {
+        narrativeText = creativeResponseText.replace(/###PERSONAS###[\s\S]*?###END_PERSONAS###/, '').trim();
+        const personasBlock = personasMatch[1].trim();
+        const personaLines = personasBlock.split('\n').filter((l: string) => l.trim().startsWith('['));
+        for (const line of personaLines) {
+          const match = line.match(/^\[([^:\]]+)::([^:\]]+)::([^:\]]+)::([^:\]]+)::([^\]]+)\]/);
+          if (match) {
+            waitingPersonas.push({
+              name: match[1].trim(),
+              title: match[2].trim(),
+              icon: match[3].trim(),
+              role: match[4].trim(),
+              stance: match[5].trim()
+            });
+          }
+        }
+      }
+      
+      // 창작 장르용 단일 서술 턴 생성 - 빈 응답 안전 처리
+      const finalNarrativeText = (narrativeText || '').trim();
+      if (!finalNarrativeText) {
+        console.log(`[⚠️ V510.3] 창작 장르 응답이 비어있음 - 기본 메시지 사용`);
+      }
+      const creativeNarrativeTurns: DebateTurn[] = [{
+        role: 'authority',  // 클라이언트가 AI 메시지로 처리
+        name: '',           // 빈 이름 = 화자 라벨 없음
+        message: finalNarrativeText || '창작 콘텐츠 생성 중 오류가 발생했습니다.',
+        speaker_icon: '',
+        metadata: { type: 'creative_narrative' }
+      }];
+      
+      // 검색 결과 및 grounding 정보
+      const searchResults: SearchChunk[] = customSearchResults;
+      const groundingSupports: GroundingSupport[] = customSearchResults.map((r, i) => ({
+        startIndex: 0,
+        endIndex: (r.snippet || '').length,
+        text: r.snippet || '',
+        chunkIndices: [i]
+      }));
+      
+      console.log(`[📖 V510.3 CREATIVE RETURN] 창작 장르 시나리오 반환 - 서술 길이: ${narrativeText.length}자`);
+      
+      return {
+        analysis: {
+          topic_category: 'Creative',
+          identified_authority: '',
+          reasoning: `V510.3 Creative Narrative Mode (${scenarioGenre})`
+        },
+        target: '',
+        targetDescription: '',
+        oppositionMembers: [],
+        supporterMembers: [],
+        turns: creativeNarrativeTurns,
+        verdict: { winner: '', reason: '' },
+        suggestion_chips: [],
+        searchResults,
+        sourcesCatalog: [],
+        fullCatalog: [],
+        objectiveSummary: undefined,
+        suggestedQuestions: [],
+        title: options?.searchQuery || question.substring(0, 30),
+        waitingPersonas
+      };
+    }
+    
     while (turnRetryCount < MAX_TURN_RETRIES) {
       turnRetryCount++;
       console.log(`[🔄 V54.0] 턴 생성 시도 ${turnRetryCount}/${MAX_TURN_RETRIES}...`);
@@ -10605,46 +10711,9 @@ Previous response FAILED turn count validation!
     }
     
     // 🚀 Step 100b: Raw Text 파싱 - "|||" 구분자로 턴 분리 (JSON 제거)
+    // 참고: 창작 장르는 V510.3에서 while 루프 전에 조기 반환됨
     console.log(`[🚀 Step 100b] Raw Text 파싱 시작...`);
     
-    // 🎬 V510.2: 창작 장르 우회 - 턴 파싱 없이 단일 서술 블록으로 반환
-    if (isCreativeGenreGlobal) {
-      console.log(`[📖 V510.2 CREATIVE BYPASS] 창작 장르 (${scenarioGenre}) - 턴 파싱 우회, 순수 서술체 유지`);
-      const narrativeText = dialoguePart.trim();
-      // 🎬 V510.2 FIX: 클라이언트가 'protagonist'를 사용자 메시지로 처리하므로 'authority'를 사용
-      // 'authority' 또는 'antagonist' = AI 메시지로 처리됨
-      const creativeNarrativeTurns: DebateTurn[] = [{
-        role: 'authority',
-        name: '',  // 빈 이름 = 화자 라벨 없음
-        message: narrativeText,
-        speaker_icon: '',
-        metadata: { type: 'creative_narrative' }
-      }];
-      
-      // 창작 장르용 간소화된 시나리오 반환
-      return {
-        analysis: {
-          topic_category: 'Creative',
-          identified_authority: '',
-          reasoning: `V510.2 Creative Narrative Mode (${scenarioGenre})`
-        },
-        target: '',
-        targetDescription: '',
-        oppositionMembers: [],
-        supporterMembers: [],
-        turns: creativeNarrativeTurns,
-        verdict: { winner: '', reason: '' },
-        suggestion_chips: [],
-        searchResults,
-        sourcesCatalog: [],
-        fullCatalog: [],
-        objectiveSummary: undefined,
-        suggestedQuestions: [],
-        title: options?.searchQuery || question.substring(0, 30),
-        waitingPersonas: []
-      };
-    }
-
     const rawTurns = dialoguePart.split('|||').map((t: string) => t.trim()).filter((t: string) => t.length > 0);
     console.log(`[📝 Step 100b] Raw 턴 파싱: ${rawTurns.length}개 발견`);
     
