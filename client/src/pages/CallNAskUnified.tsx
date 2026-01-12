@@ -581,22 +581,24 @@ const WebNovelContent = ({
   // [이름] 태그는 화면에서 숨기고, 대사에 화자별 고유 색상 적용
   const segments: { type: 'narration' | 'dialogue'; text: string; speaker?: string }[] = [];
   
-  // 🔥 V520.7: 간결한 [이름] "대사" 패턴만 지원 - 대괄호 + 단일 큰따옴표만 허용
-  // 사용자 요청: const regex = /\[([^\]]+)\]\s*"([^"]+)"/g;
-  const hasVisualNarrative = /\[[^\]]+\]\s*"/.test(cleanedContent);
+  // 🔥 V520.14: 이중 따옴표 "" → 단일 따옴표 " 정규화 (DB에서 ""로 저장되는 문제 해결)
+  let normalizedContent = cleanedContent.replace(/""/g, '"');
+  
+  // 🔥 V520.14: [이름] + 따옴표 패턴 감지 (단일/이중 모두 지원)
+  const hasVisualNarrative = /\[[^\]]+\]\s*[""]/.test(normalizedContent);
   
   if (hasVisualNarrative) {
-    // 🔥 V520.7: Visual Narrative 모드 - [이름] 먼저 읽어 색상 할당, 그 후 [이름] 태그 숨김
+    // 🔥 V520.14: Visual Narrative 모드 - [이름] 먼저 읽어 색상 할당, 그 후 [이름] 태그 숨김
     let lastIndex = 0;
     let currentSpeaker: string | undefined;
     
-    // 🔥 V520.7: 단순화된 정규식 - [화자] + "대사" (단일 큰따옴표만)
-    const dialoguePattern = /\[([^\]]+)\]\s*"([^"]+)"/g;
+    // 🔥 V520.14: 단일 따옴표 " 와 유니코드 "" 모두 지원
+    const dialoguePattern = /\[([^\]]+)\]\s*[""]([^""]+)[""]?/g;
     let match;
     
-    while ((match = dialoguePattern.exec(cleanedContent)) !== null) {
+    while ((match = dialoguePattern.exec(normalizedContent)) !== null) {
       // 대사 앞의 지문 추가
-      const narrationBefore = cleanedContent.slice(lastIndex, match.index).trim();
+      const narrationBefore = normalizedContent.slice(lastIndex, match.index).trim();
       if (narrationBefore) {
         // 지문에서 [이름] 마커 제거
         const cleanNarration = narrationBefore.replace(/\s*\[[^\]]+\]\s*$/, '').trim();
@@ -624,13 +626,13 @@ const WebNovelContent = ({
     }
     
     // 마지막 대사 이후의 지문 추가
-    const remainingNarration = cleanedContent.slice(lastIndex).trim();
+    const remainingNarration = normalizedContent.slice(lastIndex).trim();
     if (remainingNarration) {
       segments.push({ type: 'narration', text: remainingNarration });
     }
   } else {
     // 기존 로직: 줄바꿈 문단 우선 + 따옴표 패턴 폴백
-    const paragraphs = cleanedContent.split(/\n\n+/).map(p => p.trim()).filter(p => p);
+    const paragraphs = normalizedContent.split(/\n\n+/).map(p => p.trim()).filter(p => p);
     
     if (paragraphs.length > 1) {
       paragraphs.forEach(paragraph => {
@@ -645,8 +647,8 @@ const WebNovelContent = ({
       let lastIndex = 0;
       let match;
       
-      while ((match = dialoguePattern.exec(cleanedContent)) !== null) {
-        const narrationBefore = cleanedContent.slice(lastIndex, match.index).trim();
+      while ((match = dialoguePattern.exec(normalizedContent)) !== null) {
+        const narrationBefore = normalizedContent.slice(lastIndex, match.index).trim();
         if (narrationBefore) {
           segments.push({ type: 'narration', text: narrationBefore });
         }
@@ -654,7 +656,7 @@ const WebNovelContent = ({
         lastIndex = match.index + match[0].length;
       }
       
-      const remainingNarration = cleanedContent.slice(lastIndex).trim();
+      const remainingNarration = normalizedContent.slice(lastIndex).trim();
       if (remainingNarration) {
         segments.push({ type: 'narration', text: remainingNarration });
       }
@@ -663,7 +665,7 @@ const WebNovelContent = ({
   
   // 대사가 없으면 전체를 지문으로 처리
   if (segments.length === 0) {
-    segments.push({ type: 'narration', text: cleanedContent });
+    segments.push({ type: 'narration', text: normalizedContent });
   }
 
   // 📖 V136.13: 편집 모드 - 각 세그먼트별로 개별 편집 가능
