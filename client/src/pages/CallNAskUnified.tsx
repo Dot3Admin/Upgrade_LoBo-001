@@ -3455,6 +3455,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     };
   }
   const [fanficOptions, setFanficOptions] = useState<FanficOptions>({});
+  // 🔒 V520.8: 스타일 잠금 - 옵션 변경 방지 및 AI 문체 일관성 유지
+  const [styleLocked, setStyleLocked] = useState(false);
   
   // 🎬 V160.0: 팬픽 저장 및 불러오기 시스템
   // 🎬 V160.10: 확장된 턴 인터페이스 - 색상/위치 정보 포함
@@ -9688,7 +9690,23 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       {!isFollowUp && selectedGenre && ['romance', 'regression', 'office', 'fantasy', 'comedy', 'fanfic'].includes(selectedGenre) && (
         <div className="space-y-3 p-3 bg-slate-800/50 rounded-lg border border-purple-500/30">
           <div className="flex items-center justify-between">
-            <label className="text-sm text-purple-400 font-medium">📖 창작 옵션 (V520.0)</label>
+            <div className="flex items-center gap-2">
+              <label className="text-sm text-purple-400 font-medium">📖 창작 옵션 (V520.0)</label>
+              {/* 🔒 V520.8: 스타일 잠금 토글 */}
+              <button
+                type="button"
+                onClick={() => setStyleLocked(prev => !prev)}
+                className={`flex items-center gap-1 px-2 py-0.5 text-xs rounded-full transition-all ${
+                  styleLocked
+                    ? 'bg-amber-600/50 text-amber-200 ring-1 ring-amber-400/50'
+                    : 'bg-slate-700/50 text-slate-400 hover:bg-slate-600/50'
+                }`}
+                title={styleLocked ? "스타일 잠금 해제" : "현재 스타일 고정 (옵션 변경 방지 + AI 문체 일관성)"}
+                data-testid="button-style-lock"
+              >
+                {styleLocked ? '🔒' : '🔓'} {styleLocked ? '잠금' : '고정'}
+              </button>
+            </div>
             {/* 🎨 V520.1: 스마트 AI 채우기 버튼 - 빈 필드만 채움 */}
             <button
               type="button"
@@ -9786,6 +9804,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   <button
                     key={opt.id}
                     type="button"
+                    disabled={styleLocked}
                     onClick={() => setFanficOptions(prev => {
                       const current: FanficToneValue[] = Array.isArray(prev.tone) ? prev.tone : (prev.tone ? [prev.tone] : []);
                       // V520.1: 사용자 클릭 시 해당 필드의 AI 마커 제거
@@ -9799,6 +9818,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       return prev;
                     })}
                     className={`px-2 py-1 rounded text-xs transition-all ${
+                      styleLocked ? 'opacity-50 cursor-not-allowed' : ''
+                    } ${
                       isSelected
                         ? fanficOptions.aiSuggested?.tone?.includes(opt.id)
                           ? 'bg-violet-600 text-white ring-2 ring-violet-400 shadow-violet-500/30 shadow-lg'
@@ -9839,6 +9860,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   <button
                     key={opt.id}
                     type="button"
+                    disabled={styleLocked}
                     onClick={() => setFanficOptions(prev => {
                       const current: FanficStyleValue[] = Array.isArray(prev.style) ? prev.style : (prev.style ? [prev.style] : []);
                       // V520.1: 사용자 클릭 시 해당 필드의 AI 마커 제거
@@ -9852,6 +9874,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       return prev;
                     })}
                     className={`px-2 py-1 rounded text-xs transition-all ${
+                      styleLocked ? 'opacity-50 cursor-not-allowed' : ''
+                    } ${
                       isSelected
                         ? fanficOptions.aiSuggested?.style?.includes(opt.id)
                           ? 'bg-violet-600 text-white ring-2 ring-violet-400 shadow-violet-500/30 shadow-lg'
@@ -9893,6 +9917,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   <button
                     key={opt.id}
                     type="button"
+                    disabled={styleLocked}
                     onClick={() => setFanficOptions(prev => {
                       const current: FanficPlotValue[] = Array.isArray(prev.plot) ? prev.plot : (prev.plot ? [prev.plot] : []);
                       // V520.1: 사용자 클릭 시 해당 필드의 AI 마커 제거
@@ -9906,6 +9931,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       return prev;
                     })}
                     className={`px-2 py-1 rounded text-xs transition-all ${
+                      styleLocked ? 'opacity-50 cursor-not-allowed' : ''
+                    } ${
                       isSelected
                         ? fanficOptions.aiSuggested?.plot?.includes(opt.id)
                           ? 'bg-violet-600 text-white ring-2 ring-violet-400 shadow-violet-500/30 shadow-lg'
@@ -9947,6 +9974,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   <button
                     key={opt.id}
                     type="button"
+                    disabled={styleLocked}
                     onClick={() => setFanficOptions(prev => {
                       const current: FanficTropeValue[] = Array.isArray(prev.trope) ? prev.trope : (prev.trope ? [prev.trope] : []);
                       // V520.1: 사용자 클릭 시 해당 필드의 AI 마커 제거
@@ -9960,6 +9988,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       return prev;
                     })}
                     className={`px-2 py-1 rounded text-xs transition-all ${
+                      styleLocked ? 'opacity-50 cursor-not-allowed' : ''
+                    } ${
                       isSelected
                         ? fanficOptions.aiSuggested?.trope?.includes(opt.id)
                           ? 'bg-violet-600 text-white ring-2 ring-violet-400 shadow-violet-500/30 shadow-lg'
@@ -9981,8 +10011,11 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           <div className="flex items-center gap-2 pt-2 border-t border-slate-600">
             <button
               type="button"
+              disabled={styleLocked}
               onClick={() => setFanficOptions(prev => ({ ...prev, adultContent: !prev.adultContent }))}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium transition-all ${
+                styleLocked ? 'opacity-50 cursor-not-allowed' : ''
+              } ${
                 fanficOptions.adultContent
                   ? 'bg-red-600 text-white'
                   : 'bg-slate-700 text-slate-400 hover:bg-slate-600'
