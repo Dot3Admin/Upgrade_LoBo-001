@@ -14214,10 +14214,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   </div>
                 </div>
                 
-                {/* 📍 V520.8 Section 4: AI 추천 채우기 드롭다운 */}
+                {/* 📍 V520.8 Section 4: 전개 방식 선택 (단일 버튼 드롭다운) */}
                 <div className="space-y-3">
                   <div className="flex items-center gap-2">
-                    <span className="text-amber-400 font-semibold text-sm">AI 추천 채우기</span>
+                    <span className="text-amber-400 font-semibold text-sm">전개 방식 선택</span>
                     <div className="flex-1 h-px bg-slate-700" />
                     <button
                       onClick={handleDirectorsNoteReset}
@@ -14229,48 +14229,39 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     </button>
                   </div>
                   <div className="relative">
-                    <div className={`flex items-center rounded-lg overflow-hidden border ${showAIRecommendOptions ? 'border-cyan-500 ring-2 ring-cyan-400/30' : 'border-slate-600'}`}>
-                      <button
-                        onClick={() => handleDirectorsNoteAIRecommend()}
-                        disabled={isDirectorsNoteAILoading}
-                        className="flex-1 px-4 py-2.5 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 disabled:from-slate-700 disabled:to-slate-700 text-white text-sm transition-all whitespace-nowrap flex items-center justify-center gap-2"
-                        data-testid="button-ai-recommend"
-                      >
+                    {/* 🎬 V520.8: 단일 버튼 드롭다운 - 클릭하면 옵션 목록 표시 */}
+                    <button
+                      onClick={() => setShowAIRecommendOptions(!showAIRecommendOptions)}
+                      disabled={isDirectorsNoteAILoading}
+                      className={`w-full px-4 py-2.5 bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-500 hover:to-blue-500 disabled:from-slate-700 disabled:to-slate-700 text-white text-sm rounded-lg transition-all flex items-center justify-between ${showAIRecommendOptions ? 'ring-2 ring-cyan-400/50' : ''}`}
+                      data-testid="button-ai-recommend"
+                    >
+                      <div className="flex items-center gap-2">
                         {isDirectorsNoteAILoading ? (
                           <>
                             <svg className="w-4 h-4 animate-spin" viewBox="0 0 24 24" fill="none">
                               <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
                               <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
                             </svg>
-                            AI 추천 중...
+                            <span>AI 추천 중...</span>
                           </>
                         ) : (
                           <>
                             <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                               <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
                             </svg>
-                            AI 추천 실행
+                            <span>전개 방식을 선택하세요</span>
                           </>
                         )}
-                      </button>
-                      <button
-                        onClick={() => setShowAIRecommendOptions(!showAIRecommendOptions)}
-                        disabled={isDirectorsNoteAILoading}
-                        className="px-3 py-2.5 bg-gradient-to-r from-blue-600 to-blue-700 hover:from-blue-500 hover:to-blue-600 disabled:from-slate-700 disabled:to-slate-700 text-white border-l border-cyan-500/50 transition-all"
-                        data-testid="button-ai-recommend-options"
-                      >
-                        <svg xmlns="http://www.w3.org/2000/svg" className={`w-4 h-4 transition-transform ${showAIRecommendOptions ? 'rotate-180' : ''}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                          <path d="M6 9l6 6 6-6"/>
-                        </svg>
-                      </button>
-                    </div>
+                      </div>
+                      <svg xmlns="http://www.w3.org/2000/svg" className={`w-4 h-4 transition-transform ${showAIRecommendOptions ? 'rotate-180' : ''}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <path d="M6 9l6 6 6-6"/>
+                      </svg>
+                    </button>
                     
                     {/* AI 추천 옵션 드롭다운 */}
                     {showAIRecommendOptions && !isDirectorsNoteAILoading && (
                       <div className="absolute left-0 right-0 top-full mt-2 bg-gradient-to-b from-slate-800 to-slate-900 border border-cyan-500/50 rounded-lg shadow-xl shadow-cyan-500/10 z-50 overflow-hidden">
-                        <div className="px-3 py-2 bg-gradient-to-r from-cyan-600/20 to-blue-600/20 border-b border-cyan-500/30">
-                          <span className="text-xs font-medium text-cyan-300">전개 방식 선택</span>
-                        </div>
                         <div className="p-2 space-y-1">
                           <button
                             onClick={() => handleDirectorsNoteAIRecommend('extend')}
