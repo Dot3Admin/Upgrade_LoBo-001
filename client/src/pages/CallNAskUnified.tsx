@@ -822,16 +822,13 @@ const WebNovelContent = ({
     <div className="space-y-2">
       {segmentsWithSpeaker.map((segment, idx) => {
         if (segment.type === 'dialogue') {
-          // V155.0: 화자별 대사 색상 차별화 - 우선순위 시스템
-          // 1순위: 사용자가 수동 설정한 speakerColor (편집 모드에서 선택한 색상)
-          // 2순위: 화자 감지 성공 시 해당 화자의 고유 색상
-          // 3순위: 화자 감지 실패 시 대사 인덱스 기반 색상 순환
+          // 🔥 V520.7: 화자별 대사 색상 차별화 - 화자 우선 정책
+          // 1순위: 화자 감지 성공 시 해당 화자의 고유 HSLA 색상 (핵심!)
+          // 2순위: 화자 감지 실패 시 대사 인덱스 기반 색상 순환
+          // 3순위: 폴백으로 기본 speakerColor 사용
           let dialogueColor: string;
-          if (speakerColor && speakerColor !== '#e2e8f0' && speakerColor !== 'rgb(226, 232, 240)') {
-            // 사용자가 수동 설정한 색상 우선 적용
-            dialogueColor = speakerColor;
-          } else if (segment.speaker) {
-            // 화자 감지 성공: 해당 화자의 고유 색상
+          if (segment.speaker) {
+            // 🔥 V520.7: 화자 감지 성공 시 항상 해당 화자의 고유 HSLA 색상 사용
             dialogueColor = getDialogueSpeakerColor(segment.speaker);
           } else {
             // 화자 감지 실패: 대사 인덱스 기반 색상 순환
