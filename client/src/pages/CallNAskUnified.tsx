@@ -2312,6 +2312,14 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const watchModeSchedulerRef = useRef<NodeJS.Timeout[]>([]);
   const watchStateRef = useRef<'idle' | 'running' | 'stopped'>('idle');
   
+  // 🎬 V520.12: SSE 처리 중 플래그 - DB 병합 차단용
+  // SSE가 watchModeTurns를 업데이트하는 동안 DB 데이터 병합을 방지
+  const sseInflightRef = useRef<boolean>(false);
+  
+  // 🎬 V520.13: 라이브 창작 세션 플래그 - SSE에서 시작된 세션인지 추적
+  // true일 때 DB 콘텐츠 병합 완전 차단 (라이브러리 로드와 구분)
+  const liveCreativeSessionRef = useRef<boolean>(false);
+  
   // 🎬 V59.0: HOME 세션에서 자동 POST 방지 (세션당 1회만)
   const hasAutoPostedWatchModeRef = useRef<boolean>(false);
   
@@ -2327,6 +2335,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     setWatchState('stopped');
     watchStateRef.current = 'stopped';
     setTypingState({ speakerIds: [], speakerLabels: [], visible: false });
+    
+    // 🎬 V520.12: SSE 처리 중단 시에도 플래그 해제 (5초 후)
+    setTimeout(() => {
+      sseInflightRef.current = false;
+      console.log('[🎬 V520.12] SSE inflight flag cleared via stopWatchLoop');
+    }, 5000);
     
     // 2. 🎯 V60.8: 서버에 Watch 취소 요청 (keepalive로 SPA 네비게이션 중에도 안정적 전송)
     if (targetGroupChatId) {
@@ -2451,6 +2465,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         watchStateRef.current = 'running';
         setCurrentTurnIndex(0);
         setWatchModeTurns([]);
+        
+        // 🎬 V520.12: SSE 처리 시작 - DB 병합 차단
+        sseInflightRef.current = true;
+        
+        // 🎬 V520.13: 라이브 창작 세션 시작 - 이 세션 동안 DB 병합 완전 차단
+        liveCreativeSessionRef.current = true;
         
         // 🎯 V60.5 FIX: Watch Mode에서도 viewMode는 'CHAT' 유지 (버튼 표시 유지)
         // watchState로 Watch Mode 상태를 별도 추적
@@ -2608,6 +2628,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 watchStateRef.current = 'idle';
                 console.log('[WATCH] ended naturally');
                 
+                // 🎬 V520.12: SSE 처리 완료 - 5초 후 DB 병합 허용
+                // DB에 데이터가 저장될 시간을 주고, 그 후 병합 가능
+                setTimeout(() => {
+                  sseInflightRef.current = false;
+                  console.log('[🎬 V520.12] SSE inflight flag cleared - DB merge now allowed');
+                }, 5000);
+                
                 if (!watchUserRespondedRef.current) {
                   console.log('[WATCH] Starting 10-minute inactivity timer');
                   watchInactivityTimerRef.current = setTimeout(() => {
@@ -2651,6 +2678,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     return () => {
       window.removeEventListener('groupChatStatus', handleWatchMode as EventListener);
       watchModeSchedulerRef.current.forEach(t => clearTimeout(t));
+      // 🎬 V520.12: cleanup 시 SSE 플래그도 해제
+      sseInflightRef.current = false;
       // 🎬 V59.0: 비활성 타이머도 cleanup
       if (watchInactivityTimerRef.current) {
         clearTimeout(watchInactivityTimerRef.current);
@@ -6998,20 +7027,46 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       if (newPositiveIds.length > 0) {
         setHasUnsavedChanges(true);
         console.log('[🎬 V162.1] Save button enabled - new content merged');
-        // 🎬 V162.3: 기존 watchModeTurns 메타데이터 유지 + 새 턴만 추가
-        // 기존 라이브러리 턴의 메타데이터(색상, 위치 등)를 보존하면서 새 콘텐츠 추가
+        
+        // 🎬 V520.13: 라이브 창작 세션에서는 DB 병합 완전 차단
+        // SSE에서 시작된 세션은 watchModeTurns가 유일한 진실의 원천
+        // DB 콘텐츠는 무시하고 SSE로 전달된 Visual Narrative 포맷 보존
+        if (liveCreativeSessionRef.current) {
+          console.log('[🎬 V520.13] Live creative session - blocking ALL DB merges to protect Visual Narrative format');
+          console.log(`[🎬 V520.13] watchModeTurns: ${watchModeTurns.length} turns, DB: ${newPositiveIds.length} messages`);
+          return;
+        }
+        
+        // 🎬 V520.12: SSE 처리 중에는 DB 병합 스킵 (폴백 가드)
+        if (sseInflightRef.current) {
+          console.log('[🎬 V520.12] SSE inflight - skipping DB merge');
+          return;
+        }
+        
+        // 🎬 V520.10: 라이브러리 로드 케이스만 - DB 콘텐츠 병합
+        // 이 시점에 도달하면 라이브러리에서 로드한 팬픽이므로 DB 데이터 추가 가능
         const existingTurnsCount = watchModeTurns.length;
-        const newTurns = newPositiveIds.map((m, idx) => ({
-          turnIndex: existingTurnsCount + idx,
-          speakerId: m.senderName || m.agentName || '화자',
-          speakerLabel: m.senderName || m.agentName || '화자',
-          text: m.content,
-          linkedReceiptIds: undefined,
-          references: undefined,
-          speakerPosition: m.position as 'left' | 'right' | undefined,
-        }));
-        setWatchModeTurns(prev => [...prev, ...newTurns]);
-        console.log(`[🎬 V162.3] watchModeTurns extended: ${existingTurnsCount} existing + ${newTurns.length} new = ${existingTurnsCount + newTurns.length} total`);
+        const newTurns = newPositiveIds.slice(existingTurnsCount).map((m, idx) => {
+          let speakerLabel = m.senderName || m.agentName || '화자';
+          if (speakerLabel === '__NARRATOR__') {
+            speakerLabel = '서술자';
+          }
+          
+          return {
+            turnIndex: existingTurnsCount + idx,
+            speakerId: speakerLabel,
+            speakerLabel: speakerLabel,
+            text: m.content,
+            linkedReceiptIds: undefined,
+            references: undefined,
+            speakerPosition: m.position as 'left' | 'right' | undefined,
+          };
+        });
+        
+        if (newTurns.length > 0) {
+          setWatchModeTurns(prev => [...prev, ...newTurns]);
+          console.log(`[🎬 V520.10] Library mode - added ${newTurns.length} DB turns`);
+        }
       }
       return;
     } else if (isRoomSwitch && isLibraryLoaded && !hasNegativeIdMessages) {
@@ -7029,6 +7084,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       lastMessageIdsRef.current = currentIdsSignature;
       // 🎬 V160.9: 방 전환 시 라이브러리 로드 상태 클리어
       loadedDisplayedMessagesLengthRef.current = 0;
+      // 🎬 V520.13: 방 전환 시 라이브 창작 세션 플래그 리셋
+      liveCreativeSessionRef.current = false;
       // 🎬 V161.4: 새 채팅방의 메시지를 동기적으로 표시
       console.log(`[🎬 V161.4] 방 전환 후 새 메시지 ${sessionFilteredMessages.length}개 즉시 표시`);
       setDisplayedMessages(sessionFilteredMessages);

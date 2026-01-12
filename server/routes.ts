@@ -10056,7 +10056,11 @@ ${lastScene.cliffhanger}
               const speakerDisplay = speakerTitle 
                 ? `${cleanTurnName} (${speakerTitle})`
                 : cleanTurnName;
-              const turnContent = `**${speakerIcon} ${speakerDisplay}**\n\n${sanitizedMessage}`;
+              // 🎬 V520.9: 창작 장르 턴 저장 시 순수 본문만 저장 (__NARRATOR__ 헤더 제거)
+              // DB에는 클린 콘텐츠만 저장하여 불러올 때 포맷 오염 방지
+              const turnContent = isCreativeNarrative 
+                ? sanitizedMessage  // 창작 장르: 순수 본문만 저장 (**⚖️ __NARRATOR__** 헤더 없이)
+                : `**${speakerIcon} ${speakerDisplay}**\n\n${sanitizedMessage}`;
               
               // 🎬 Step 43 Fix: Phase 2 스트리밍 - 각 턴에 고유 ID 부여
               // 앵커: -1, 턴1: -2, 턴2: -3, ... (음수 인덱스로 고유성 보장)
@@ -10447,7 +10451,7 @@ ${lastScene.cliffhanger}
                 senderId: null,
                 senderName: null,
                 agentId: null,
-                agentName: turn.name,  // 구체적 페르소나 이름
+                agentName: turn.name,  // 구체적 페르소나 이름 (창작 장르: __NARRATOR__)
                 questionAsked: i === 0 ? question.trim() : null,
                 analysisResult: null,
                 debateMode: turn.role,  // 색상 구분용: initiator, target, oppose, support, authority
