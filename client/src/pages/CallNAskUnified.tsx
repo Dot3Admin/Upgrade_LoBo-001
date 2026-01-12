@@ -12116,7 +12116,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                           // 🎬 V132.5: Director 편집 내용이 있으면 우선 적용 (편집 후에도 입력 유지)
                           let cleanContent = directorEditedMessages[message.id]?.content ?? message.content;
                           // 🎯 Step 225 Fix: 시스템 태그 완전 제거 (Director 편집이 없을 때만 정제)
+                          // 📖 V520.8: stripRoleLabelAndMetadata 적용 (NARRATOR 패턴, PERSONAS 태그 제거)
                           if (!directorEditedMessages[message.id]?.content) {
+                            cleanContent = stripRoleLabelAndMetadata(cleanContent);
                             cleanContent = cleanContent
                               .replace(new RegExp(`${SYSTEM_TAGS.OBJECTIVE_SUMMARY_START.replace(/[[\]]/g, '\\$&')}[\\s\\S]*?${SYSTEM_TAGS.OBJECTIVE_SUMMARY_END.replace(/[[\]]/g, '\\$&')}`, 'g'), '')
                               .replace(new RegExp(SYSTEM_TAGS.OBJECTIVE_SUMMARY_END.replace(/[[\]]/g, '\\$&'), 'g'), '')
@@ -12262,9 +12264,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                             
                             // 📖 V131.1: 확장된 지문/내레이션 감지 패턴
                             // 🎬 V160.16: isWebNovelFormat이 아닌 시나리오 모드에서만 사용 (debate/documentary)
+                            // 📖 V520.8: /^\*/ 패턴을 /^\*[^*]/ 으로 수정 (단일 *, **bold** 제외)
                             const narrationPatterns = [
                               /^\(/, // (지문)
-                              /^\*/, // *액션*
+                              /^\*[^*]/, // *액션* (단일 * - **bold** 제외)
                               /^\[장면/, /^\[지문/, /^\[시간\]/, /^\[장소\]/, /^\[배경\]/, /^\[분위기\]/, /^\[상황\]/,
                               /^\[time\]/i, /^\[location\]/i, /^\[setting\]/i, /^\[scene\]/i, /^\[mood\]/i, /^\[place\]/i,
                               /^\[늦은/, /^\[어느/, /^\[오후/, /^\[오전/, /^\[아침/, /^\[저녁/, /^\[밤/, /^\[새벽/,
@@ -13241,8 +13244,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       if ((isScenarioMode && selectedGenre) || isWebNovelFormat) {
                         // 📖 V131.1: 확장된 지문/내레이션 감지 패턴 (메인 렌더링과 동일)
                         // 🎬 V160.16: isWebNovelFormat이 아닌 시나리오 모드에서만 사용 (debate/documentary)
+                        // 📖 V520.8: /^\*/ 패턴을 /^\*[^*]/ 으로 수정 (단일 *, **bold** 제외)
                         const narrationPatterns = [
-                          /^\(/, /^\*/,
+                          /^\(/, /^\*[^*]/,
                           /^\[장면/, /^\[지문/, /^\[시간\]/, /^\[장소\]/, /^\[배경\]/, /^\[분위기\]/, /^\[상황\]/,
                           /^\[time\]/i, /^\[location\]/i, /^\[setting\]/i, /^\[scene\]/i, /^\[mood\]/i, /^\[place\]/i,
                           /^\[늦은/, /^\[어느/, /^\[오후/, /^\[오전/, /^\[아침/, /^\[저녁/, /^\[밤/, /^\[새벽/,
