@@ -509,6 +509,8 @@ const getDialogueSpeakerColor = (speakerName: string): string => {
 const stripRoleLabelAndMetadata = (text: string): string => {
   if (!text) return '';
   return text
+    // V520.5: **⚖️ __NARRATOR__** 등 모든 bold 역할 헤더 제거
+    .replace(/^\*\*[⚖️\u{1F5E3}\uFE0F💬🎭🎤👤🧑‍🎤🎬📢🎯✨🔊📣💡🌟⭐🎪🎨🎶🎵📖✍️🖊️]+\s*[^*\n]*\*\*\s*/gmu, '')
     // **💬 💬 토론자** 형식 완전 제거 (이모지 + 역할명) - 줄 시작에서만
     // 🗣 (U+1F5E3)와 🗣️ (U+1F5E3 U+FE0F) 둘 다 포함
     .replace(/^\*\*[\u{1F5E3}\uFE0F💬🎭🎤👤🧑‍🎤🎬📢🎯✨🔊📣💡🌟⭐🎪🎨🎶🎵]+\s*[\u{1F5E3}\uFE0F💬🎭🎤👤🧑‍🎤🎬📢🎯✨🔊📣💡🌟⭐🎪🎨🎶🎵]*\s*[^*\n]+\*\*\s*/gmu, '')
