@@ -635,11 +635,6 @@ const WebNovelContent = ({
       }
     }
     
-    // 🔥 V520.18 DEBUG: segments 배열 확인
-    console.log('[V520.18 DEBUG] Visual Narrative parsed:', {
-      segmentCount: segments.length,
-      segments: segments.map(s => ({ type: s.type, speaker: s.speaker, textPreview: s.text.slice(0, 40) }))
-    });
   } else {
     // 기존 로직: 줄바꿈 문단 우선 + 따옴표 패턴 폴백
     const paragraphs = normalizedContent.split(/\n\n+/).map(p => p.trim()).filter(p => p);
