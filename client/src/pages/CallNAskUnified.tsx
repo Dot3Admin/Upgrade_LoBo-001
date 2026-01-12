@@ -18,7 +18,6 @@ import { Switch } from "@/components/ui/switch";
 // NodeBar removed - replaced by inline TeaserCarousel (Step 16)
 import { SmartChip, type SmartChipData } from "@/components/SmartChip";
 import { DeepDivePanel } from "@/components/DeepDivePanel";
-import { MessageSummonDial, SummonFAB, InlineSummoningIndicator, type Persona as DialPersona, type SummoningState } from "@/components/MessageSummonDial";
 import { TeaserCarousel, type TeaserCard } from "@/components/TeaserCarousel";
 import { COUNTRY_CONFIGS, type CountryCode } from "@/lib/countryConfig";
 import { useToast } from "@/hooks/use-toast";
@@ -1831,15 +1830,6 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   // counter가 바뀌면 Input key가 변경되어 autoFocus가 다시 트리거됨
   const [replyActivationCounter, setReplyActivationCounter] = useState(0);
   
-  // 🎯 Step 221: MessageSummonDial - 메시지별 페르소나 소환 다이얼
-  const [activeSummonDialMessage, setActiveSummonDialMessage] = useState<{
-    messageId: number;
-    messageContent: string;
-    characterName: string;
-    themeColor: string;
-    triggerRect: { top: number; left: number; right: number; height: number };
-  } | null>(null);
-  const [summoningState, setSummoningState] = useState<SummoningState | null>(null);
   
   // 🎯 Step 208-INLINE v2: Reply 모드 활성화 시 자동 스크롤 + 자동 포커스
   // handleReplyInputFocus에서는 추가 스크롤 하지 않음 (활성화 시 한 번만)
@@ -3070,13 +3060,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const [showQuestionList, setShowQuestionList] = useState(false); // 🎯 Step 16v2: 질문 목록 팝업
   const [showSuggestedQuestionsSheet, setShowSuggestedQuestionsSheet] = useState(false); // 🎯 Step 224: 바텀 시트
   const [isCustomInputMode, setIsCustomInputMode] = useState(false); // 🎯 Step 224: 직접 입력 모드
-  const [isSummonInputMode, setIsSummonInputMode] = useState(false); // 🎯 V55.2: SUMMON 입력 모드
-  const [summonNameInput, setSummonNameInput] = useState(''); // 🎯 V55.2: SUMMON 이름 입력
   const [customQuestionInput, setCustomQuestionInput] = useState(''); // 🎯 Step 224: 직접 입력 텍스트
   
   // 🎯 Step 206: 모바일 UI 개편
   const [showDisclaimerSheet, setShowDisclaimerSheet] = useState(false); // 통합 고지 Bottom Sheet
-  const [showPerspectivesOverlay, setShowPerspectivesOverlay] = useState(false); // 관점 오버레이 (모바일)
   const autoProvokerAnimationRef = useRef<NodeJS.Timeout | null>(null);
   
   // 🎬 V94.0: Director Mode - 편집 모드 상태
@@ -7768,7 +7755,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   
   // fallback 번역 (DB 로드 전 또는 실패 시)
   const fallbackTranslations: Record<string, string> = {
-    tagline: 'Summon the issue and play. Fact Survival SUMMON',
+    tagline: 'Explore perspectives and insights. AI Research Assistant',
     placeholder: 'Enter a debate topic...',
     followUpPlaceholder: '👈 Tap for insights',
     send: 'Send',
@@ -7777,7 +7764,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     liveTopics: 'Live Topics',
     insight: 'INSIGHT',
     recommended: 'Recommended',
-    disclaimer: 'SUMMON is an AI tool that simulates perspectives based on public news. Generated conversations may differ from actual facts and have no legal effect.',
+    disclaimer: 'This is an AI tool that generates perspectives based on public news. Generated conversations may differ from actual facts and have no legal effect.',
     aiInference: 'AI Inference',
     sources: 'Sources',
     loading: 'Loading...',
@@ -8824,184 +8811,6 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     });
   };
   
-  // 🎯 Step 221: MessageSummonDial - 페르소나 선택 핸들러
-  const handleSummonDialSelectPersona = (persona: DialPersona) => {
-    if (!activeSummonDialMessage) return;
-    
-    // 🎯 V60.5: 페르소나 선택 시 워치모드 즉시 정지
-    if (watchStateRef.current === 'running') {
-      console.log('[WATCH] Stopping due to SummonDial persona selection');
-      stopWatchLoop();
-    }
-    
-    // 🛡️ 중복 소환 방지: 동일 인물 소환 중이면 무시
-    if (summonInProgressRef.current === persona.name) {
-      console.log(`[🛡️ DUPLICATE GUARD] ${persona.name} 소환이 이미 진행 중 - 무시`);
-      return;
-    }
-    summonInProgressRef.current = persona.name;
-    
-    const { messageId, messageContent, characterName } = activeSummonDialMessage;
-    
-    console.log(`[🎯 Step 221] Summon dial persona selected: ${persona.name} for message ${messageId}`);
-    
-    // 🎯 V81.5: 사용자 선택 메시지 추가 (오른쪽 말풍선)
-    addUserSelectionMessage(persona.name, persona.title, false);
-    
-    // 다이얼 닫고 로딩 상태 시작 (로딩 오버레이는 summoningState로 표시)
-    setActiveSummonDialMessage(null);
-    setSummoningState({
-      messageId,
-      persona,
-      isLoading: true,
-    });
-    
-    // 기존 speakerChips에서 해당 페르소나 찾기
-    const matchingSpeaker = speakerChips.find(s => s.name === persona.name);
-    
-    if (matchingSpeaker) {
-      // 기존 expandSpeakerMutation 활용
-      setIsWaitingForResponse(true);
-      isWaitingForResponseRef.current = true;
-      userHasScrolledUpRef.current = false;
-      firstResponseReceivedRef.current = false;
-      const lastMsg = messages[messages.length - 1];
-      responseSessionRef.current = { active: true, lastSeenMessageId: lastMsg?.id ?? 0 };
-      isProgrammaticScrollRef.current = false;
-      scrollCountDuringLoadingRef.current = 0;
-      setExpandingSpeaker(matchingSpeaker.name);
-      
-      // 🎯 Step 223: Reply UI 건너뛰기 - 바로 맨 아래로 스크롤
-      // setReplyToMessage 제거 - 이미 읽은 메시지를 다시 보여줄 필요 없음
-      requestAnimationFrame(() => {
-        messagesContainerRef.current?.scrollTo({
-          top: messagesContainerRef.current.scrollHeight,
-          behavior: 'smooth'
-        });
-      });
-      
-      expandSpeakerMutation.mutate(matchingSpeaker, {
-        onSettled: () => {
-          // mutation 완료 후 로딩 상태 해제
-          setSummoningState(null);
-          summonInProgressRef.current = null; // 🛡️ 중복 소환 방지 해제
-        }
-      });
-    } else {
-      // speakerChips에 없는 페르소나: 새로 생성 요청
-      console.log(`[🎯 Step 221] Persona not in speakerChips, creating new response`);
-      const newSpeaker: RecommendedSpeaker = {
-        name: persona.name,
-        title: persona.title,
-        reason: persona.reason || '',
-        stance: persona.stance,
-        speaker_icon: persona.speaker_icon || '',
-        isExisting: false,
-      };
-      
-      setIsWaitingForResponse(true);
-      isWaitingForResponseRef.current = true;
-      userHasScrolledUpRef.current = false;
-      firstResponseReceivedRef.current = false;
-      const lastMsg = messages[messages.length - 1];
-      responseSessionRef.current = { active: true, lastSeenMessageId: lastMsg?.id ?? 0 };
-      isProgrammaticScrollRef.current = false;
-      scrollCountDuringLoadingRef.current = 0;
-      setExpandingSpeaker(persona.name);
-      
-      // 🎯 Step 223: Reply UI 건너뛰기 - 바로 맨 아래로 스크롤
-      requestAnimationFrame(() => {
-        messagesContainerRef.current?.scrollTo({
-          top: messagesContainerRef.current.scrollHeight,
-          behavior: 'smooth'
-        });
-      });
-      
-      expandSpeakerMutation.mutate(newSpeaker, {
-        onSettled: () => {
-          // mutation 완료 후 로딩 상태 해제
-          setSummoningState(null);
-          summonInProgressRef.current = null; // 🛡️ 중복 소환 방지 해제
-        }
-      });
-    }
-  };
-  
-  // 🎯 Step 221: MessageSummonDial - 의견 남기기 핸들러
-  const handleSummonDialWriteOpinion = () => {
-    if (!activeSummonDialMessage) return;
-    
-    const { messageId, messageContent, characterName, themeColor } = activeSummonDialMessage;
-    
-    console.log(`[🎯 Step 221] Write opinion clicked for message ${messageId}`);
-    
-    // 다이얼 닫고 Reply 모드 활성화
-    setActiveSummonDialMessage(null);
-    setReplyActivationCounter(c => c + 1);
-    setReplyToMessage({
-      id: messageId,
-      agentName: characterName,
-      content: messageContent.slice(0, 100),
-      fullContent: messageContent,
-      themeColor: themeColor,
-    });
-    
-    // 데스크톱: 입력창으로 포커스 이동
-    if (window.innerWidth >= 640) {
-      mainInputRef.current?.focus();
-    }
-  };
-
-  // 🔥 사용자 지명 소환 핸들러
-  // 🎯 V81.1: context 파라미터 추가 - 직접 호출 시 lastMessage.content 전달 가능
-  const handleSummonByName = async (name: string, contextOverride?: string): Promise<DialPersona | null> => {
-    // 🎯 V60.5: 이름 소환 시 워치모드 즉시 정지
-    if (watchStateRef.current === 'running') {
-      console.log('[WATCH] Stopping due to handleSummonByName');
-      stopWatchLoop();
-    }
-    
-    try {
-      console.log(`[🔥 SUMMON BY NAME] 소환 요청: ${name}`);
-      
-      // 🎯 V81.1: contextOverride > activeSummonDialMessage > lastMessage 순서로 context 결정
-      const context = contextOverride || activeSummonDialMessage?.messageContent || lastMessage?.content || '';
-      
-      const response = await fetch('/api/summon/by-name', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ 
-          name, 
-          language: countryConfig.languageCode,
-          context
-        }),
-      });
-      
-      const data = await response.json();
-      
-      if (!response.ok) {
-        // 세비지 에러 메시지 표시
-        if (data.isSavageRejection) {
-          console.log(`[🔥 SUMMON REJECTED] ${data.error}`);
-        }
-        throw new Error(data.error || 'Failed to summon');
-      }
-      
-      console.log(`[🔥 SUMMON SUCCESS] ${data.persona.name} (${data.persona.title})`);
-      
-      return {
-        name: data.persona.name,
-        title: data.persona.title,
-        stance: data.persona.stance || 'neutral',
-        reason: data.persona.description,
-        isSummonedByUser: true,
-      };
-    } catch (error: any) {
-      console.error('[🔥 SUMMON ERROR]:', error);
-      throw error;
-    }
-  };
-
   // 📰 Step 47: 핵심 제출 로직 추출 (직접 호출 가능)
   // 🎯 Step 59 Fix: isFromSpeakerChip 플래그 추가 - 스피커 칩에서 온 질문은 Deep Search 리셋 안함
   // 🎯 Step 82: sourceUrl 추가 - URL 기반 캐싱용 뉴스 원본 URL
@@ -11145,7 +10954,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     className="hidden md:flex items-center text-xs text-slate-500 cursor-pointer hover:text-blue-400 transition-colors flex-1 min-w-0"
                     data-testid="button-disclaimer-desktop"
                   >
-                    <span className="truncate">ⓘ SUMMON: AI-Generated Synthetic Perspectives for Research & Analysis • Click for Important Notice</span>
+                    <span className="truncate">ⓘ AI-Generated Synthetic Perspectives for Research & Analysis • Click for Important Notice</span>
                   </button>
                   
                   {/* 🎯 Step 206: 통합 고지 바 (모바일) - 탭하면 Bottom Sheet 열림 */}
@@ -12774,7 +12583,6 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                       )}
                                     </div>
                                     
-                                    {/* 🎯 V55.2: 말풍선 우측 원형 Summon 버튼 제거됨 - 하단 액션 바의 SUMMON 버튼으로 대체 */}
                                   </div>
                                   </div>
                                 </div>
@@ -14011,7 +13819,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             </div>
           )}
 
-          {/* 🎯 V59.0: 하단 액션 바 - Ask + SUMMON (편집 모드에서는 숨김) */}
+          {/* 🎯 V59.0: 하단 액션 바 - Director's Note / Ask (편집 모드에서는 숨김) */}
           {viewMode === 'CHAT' && lastMessage && !isDirectorMode && (
             <div className="pt-2 px-3 pb-3">
               {/* 🎬 V59.0: Watch Mode 팁 말풍선 - 진행률 표시 제거 */}
@@ -14044,7 +13852,6 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     onClick={() => {
                       setShowSuggestedQuestionsSheet(true);
                       setIsCustomInputMode(true);
-                      setIsSummonInputMode(false);
                       setCustomQuestionInput('');
                     }}
                     disabled={sendMessageMutation.isPending || isWaitingForResponse}
@@ -14055,18 +13862,6 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   </button>
                 )}
                 
-                {/* SUMMON 버튼 - 관점목록 + 직접호출 */}
-                <button
-                  onClick={() => {
-                    // 🎬 V59.0: 버튼 클릭만으로는 Watch Mode 중단 안함 (메시지 전송 시에만 중단)
-                    setShowPerspectivesOverlay(true);
-                  }}
-                  disabled={sendMessageMutation.isPending || isWaitingForResponse}
-                  className="flex-1 py-3 bg-purple-600 hover:bg-purple-500 rounded-xl text-white font-medium disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-sm"
-                  data-testid="button-summon"
-                >
-                  SUMMON
-                </button>
               </div>
             </div>
           )}
@@ -14078,95 +13873,21 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               setShowSuggestedQuestionsSheet(open);
               if (!open) {
                 setIsCustomInputMode(false);
-                setIsSummonInputMode(false);
               }
             }}
           >
             <DrawerContent className="bg-slate-900 border-slate-700 pb-safe max-h-[70vh]">
               <DrawerHeader className="text-center pb-2 border-b border-slate-700">
                 <DrawerTitle className="text-lg font-semibold text-white">
-                  {isSummonInputMode 
-                    ? (countryConfig.languageCode === 'ko' ? '인물 소환' : 'Summon Character')
-                    : isCustomInputMode 
-                      ? (countryConfig.languageCode === 'ko' ? '질문 입력' : 'Type your question')
-                      : (countryConfig.languageCode === 'ko' ? '추천 질문' : 'Suggested Questions')}
+                  {isCustomInputMode 
+                    ? (countryConfig.languageCode === 'ko' ? '질문 입력' : 'Type your question')
+                    : (countryConfig.languageCode === 'ko' ? '추천 질문' : 'Suggested Questions')}
                 </DrawerTitle>
               </DrawerHeader>
               
               {/* 컨텐츠 영역 */}
               <div className="flex-1 overflow-y-auto p-4">
-                    {isSummonInputMode ? (
-                      /* 🎯 V55.2: SUMMON 입력 모드 */
-                      (<div className="space-y-4">
-                        <p className="text-sm text-slate-400 text-center">
-                          {countryConfig.languageCode === 'ko' 
-                            ? '소환할 인물의 이름을 입력하세요. 유명인, 전문가, 공인 등을 직접 지목해서 불러올 수 있습니다.'
-                            : 'Enter the name of the person you want to summon. You can summon celebrities, experts, or public figures.'}
-                        </p>
-                        <input
-                          type="text"
-                          value={summonNameInput}
-                          onChange={(e) => setSummonNameInput(e.target.value)}
-                          placeholder={countryConfig.languageCode === 'ko' ? '예: 전현무, 유재석, 일론 머스크...' : 'e.g., Elon Musk, Taylor Swift...'}
-                          className="w-full p-4 bg-slate-800 border border-slate-600 rounded-xl text-white placeholder:text-slate-400 focus:border-purple-500 focus:ring-1 focus:ring-purple-500/20 focus:outline-none"
-                          autoFocus
-                          disabled={sendMessageMutation.isPending || isWaitingForResponse}
-                          onKeyDown={(e) => {
-                            if (e.key === 'Enter' && summonNameInput.trim() && !sendMessageMutation.isPending && !isWaitingForResponse) {
-                              // 소환 실행
-                              if (lastMessage?.id) {
-                                const messageEl = document.querySelector(`[data-testid="message-${lastMessage.id}"]`);
-                                const rect = messageEl?.getBoundingClientRect() || { top: 200, left: 50, right: window.innerWidth - 50, height: 60 };
-                                setActiveSummonDialMessage({
-                                  messageId: lastMessage.id,
-                                  messageContent: lastMessage.content || '',
-                                  characterName: summonNameInput.trim(),
-                                  themeColor: '#818cf8',
-                                  triggerRect: { top: rect.top, left: rect.left, right: rect.right, height: rect.height }
-                                });
-                                setShowSuggestedQuestionsSheet(false);
-                                setIsSummonInputMode(false);
-                                setSummonNameInput('');
-                              }
-                            }
-                          }}
-                        />
-                        <div className="flex gap-3">
-                          <button
-                            onClick={() => {
-                              setIsSummonInputMode(false);
-                              setSummonNameInput('');
-                              setShowSuggestedQuestionsSheet(false);
-                            }}
-                            className="flex-1 py-3 bg-slate-700 hover:bg-slate-600 text-white rounded-xl transition-colors"
-                          >
-                            {countryConfig.languageCode === 'ko' ? '취소' : 'Cancel'}
-                          </button>
-                          <button
-                            onClick={() => {
-                              if (summonNameInput.trim() && lastMessage?.id && !sendMessageMutation.isPending && !isWaitingForResponse) {
-                                const messageEl = document.querySelector(`[data-testid="message-${lastMessage.id}"]`);
-                                const rect = messageEl?.getBoundingClientRect() || { top: 200, left: 50, right: window.innerWidth - 50, height: 60 };
-                                setActiveSummonDialMessage({
-                                  messageId: lastMessage.id,
-                                  messageContent: lastMessage.content || '',
-                                  characterName: summonNameInput.trim(),
-                                  themeColor: '#818cf8',
-                                  triggerRect: { top: rect.top, left: rect.left, right: rect.right, height: rect.height }
-                                });
-                                setShowSuggestedQuestionsSheet(false);
-                                setIsSummonInputMode(false);
-                                setSummonNameInput('');
-                              }
-                            }}
-                            disabled={!summonNameInput.trim() || sendMessageMutation.isPending || isWaitingForResponse}
-                            className="flex-1 py-3 bg-purple-600 hover:bg-purple-500 disabled:bg-slate-700 disabled:text-slate-500 text-white rounded-xl transition-colors font-medium"
-                          >
-                            {countryConfig.languageCode === 'ko' ? '소환하기' : 'Summon'}
-                          </button>
-                        </div>
-                      </div>)
-                    ) : isCustomInputMode ? (
+                    {isCustomInputMode ? (
                       /* 직접 입력 모드 */
                       (<div className="space-y-4">
                         <textarea
@@ -15561,7 +15282,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   </p>
                   <p className="flex gap-2">
                     <span className="text-cyan-400 font-bold">3.</span>
-                    <span>SUMMON is a '<strong className="text-white">Perspective Search Engine</strong>' for analytical purposes. AI-generated inferences are probabilistic and are not confirmed facts.</span>
+                    <span>This is a '<strong className="text-white">Perspective Search Engine</strong>' for analytical purposes. AI-generated inferences are probabilistic and are not confirmed facts.</span>
                   </p>
                   <p className="flex gap-2">
                     <span className="text-cyan-400 font-bold">4.</span>
@@ -15583,285 +15304,6 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         </DrawerContent>
       </Drawer>
 
-      {/* 🎭 Step 206: 관점 오버레이 (모바일) */}
-      <Drawer open={showPerspectivesOverlay} onOpenChange={setShowPerspectivesOverlay}>
-        <DrawerContent className="bg-slate-900 border-slate-700 pb-safe max-h-[70vh] flex flex-col">
-          <DrawerHeader className="text-left pb-2 flex-shrink-0">
-            <DrawerTitle className="text-base font-bold text-white flex items-center gap-2">
-              <Users className="w-4 h-4 text-purple-400" />
-              {countryConfig.languageCode === 'ko' ? '다른 관점 듣기' : 'Other Perspectives'}
-            </DrawerTitle>
-            <p className="text-xs text-slate-500 mt-1">
-              {countryConfig.languageCode === 'ko' ? '아래 인물을 탭하면 해당 관점으로 대화합니다' : 'Tap a person to chat from their perspective'}
-            </p>
-          </DrawerHeader>
-          
-          {/* 🎯 스크롤 가능한 목록 영역 */}
-          <div className="flex-1 px-4 overflow-y-auto min-h-0">
-            <div className="grid grid-cols-2 gap-2 pb-2">
-              {speakerChips
-                .filter(speaker => 
-                  speaker.name !== 'OBJECTIVE_SUMMARY' &&
-                  speaker.name.length >= 2
-                )
-                .map((speaker, idx) => {
-                const stanceColors: Record<string, { bg: string; border: string; text: string }> = {
-                  'support': { bg: 'bg-blue-900/30', border: 'border-blue-700', text: 'text-blue-300' },
-                  'oppose': { bg: 'bg-red-900/30', border: 'border-red-700', text: 'text-red-300' },
-                  'neutral': { bg: 'bg-gray-800', border: 'border-gray-600', text: 'text-gray-300' },
-                  'authority': { bg: 'bg-purple-900/30', border: 'border-purple-700', text: 'text-purple-300' }
-                };
-                const colors = stanceColors[speaker.stance] || stanceColors['neutral'];
-                
-                return (
-                  <button
-                    key={`overlay-speaker-${idx}`}
-                    onClick={() => {
-                      setShowPerspectivesOverlay(false);
-                      handleSpeakerChipClick(speaker);
-                    }}
-                    className={`flex flex-col items-start p-3 rounded-lg border transition-all ${colors.bg} ${colors.border} hover:scale-[1.02] active:scale-[0.98]`}
-                    data-testid={`overlay-speaker-${idx}`}
-                  >
-                    <div className="flex items-center gap-2 w-full">
-                      <span className="text-lg">🎭</span>
-                      <span className={`font-medium text-sm truncate ${colors.text}`}>{speaker.name}</span>
-                    </div>
-                    <div className="flex items-center gap-1.5 mt-1">
-                      {/* 🎯 V38.1: name에 title이 포함되어 있으면 중복 표시 방지 */}
-                      {/* 🎯 V38.2: 대소문자 무시 비교 (case-insensitive) */}
-                      <span className="text-[10px] text-slate-500 line-clamp-1">
-                        {speaker.title && speaker.name && !speaker.name.toLowerCase().includes(speaker.title.toLowerCase()) ? speaker.title : ''}
-                      </span>
-                      {/* ❤️ 캐릭터 누적 좋아요 수 */}
-                      {(characterTotalLikes[speaker.name] || 0) > 0 && (
-                        <span className="text-[10px] text-[#9CA3AF] flex items-center gap-0.5">
-                          <span>♡</span>
-                          <span>{characterTotalLikes[speaker.name]}</span>
-                        </span>
-                      )}
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-          
-          {/* 🎯 V59.0: 직접 호출 입력 섹션 - 하단 고정 */}
-          <div className="flex-shrink-0 px-4 pb-6 pt-4 border-t border-slate-700 bg-slate-900">
-            <p className="text-xs text-slate-500 mb-2">
-              {countryConfig.languageCode === 'ko' ? '직접 호출하고 싶은 인물이 있나요?' : 'Want to summon someone specific?'}
-            </p>
-            <div className="flex gap-2">
-              <input
-                type="text"
-                value={summonNameInput}
-                onChange={(e) => setSummonNameInput(e.target.value)}
-                placeholder={countryConfig.languageCode === 'ko' ? '이름 입력 (예: 일론 머스크)' : 'Enter name (e.g., Elon Musk)'}
-                className="flex-1 p-3 bg-slate-800 border border-slate-600 rounded-xl text-white text-sm placeholder:text-slate-400 focus:border-purple-500 focus:ring-1 focus:ring-purple-500/20 focus:outline-none"
-                onKeyDown={async (e) => {
-                  if (e.key === 'Enter' && summonNameInput.trim() && !sendMessageMutation.isPending && !isWaitingForResponse) {
-                    // 🎯 V60.5: 이름 입력 호출 시 워치모드 즉시 정지
-                    if (watchStateRef.current === 'running') {
-                      console.log('[WATCH] Stopping due to custom summon');
-                      stopWatchLoop();
-                    }
-                    // 🎯 V81.1: 직접 호출 - persona 받아서 expandSpeakerMutation 호출
-                    const nameToSummon = summonNameInput.trim();
-                    
-                    // 🛡️ 중복 소환 방지
-                    if (summonInProgressRef.current === nameToSummon) {
-                      console.log(`[🛡️ DUPLICATE GUARD] ${nameToSummon} 소환이 이미 진행 중 - 무시`);
-                      return;
-                    }
-                    summonInProgressRef.current = nameToSummon;
-                    
-                    // 🎯 V81.5: 사용자 호출 메시지 추가 (오른쪽 말풍선)
-                    addUserSelectionMessage(nameToSummon, undefined, true);
-                    
-                    // 🎯 V81.4: 즉시 로딩 상태 설정 (API 호출 전)
-                    setIsWaitingForResponse(true);
-                    isWaitingForResponseRef.current = true;
-                    userHasScrolledUpRef.current = false;
-                    firstResponseReceivedRef.current = false;
-                    const lastMsg = messages[messages.length - 1];
-                    responseSessionRef.current = { active: true, lastSeenMessageId: lastMsg?.id ?? 0 };
-                    isProgrammaticScrollRef.current = false;
-                    scrollCountDuringLoadingRef.current = 0;
-                    setExpandingSpeaker(nameToSummon);
-                    
-                    setShowPerspectivesOverlay(false);
-                    setSummonNameInput('');
-                    
-                    // 🎯 V81.4: 즉시 맨 아래로 스크롤 (로딩 인디케이터 보이도록)
-                    requestAnimationFrame(() => {
-                      messagesContainerRef.current?.scrollTo({
-                        top: messagesContainerRef.current.scrollHeight,
-                        behavior: 'smooth'
-                      });
-                    });
-                    
-                    try {
-                      const persona = await handleSummonByName(nameToSummon, lastMsg?.content);
-                      if (persona) {
-                        // persona를 RecommendedSpeaker로 변환하여 mutation 호출
-                        const newSpeaker: RecommendedSpeaker = {
-                          name: persona.name,
-                          title: persona.title,
-                          reason: persona.reason || '',
-                          stance: persona.stance,
-                          speaker_icon: '',
-                          isExisting: false,
-                        };
-                        setExpandingSpeaker(persona.name);
-                        
-                        expandSpeakerMutation.mutate(newSpeaker, {
-                          onSettled: () => {
-                            summonInProgressRef.current = null;
-                          }
-                        });
-                      } else {
-                        // persona가 null인 경우 상태 복구
-                        setIsWaitingForResponse(false);
-                        isWaitingForResponseRef.current = false;
-                        setExpandingSpeaker(null);
-                        summonInProgressRef.current = null;
-                      }
-                    } catch (err) {
-                      console.error('[직접 호출 오류]', err);
-                      // 에러 시 상태 복구
-                      setIsWaitingForResponse(false);
-                      isWaitingForResponseRef.current = false;
-                      setExpandingSpeaker(null);
-                      summonInProgressRef.current = null;
-                    }
-                  }
-                }}
-                data-testid="input-summon-name"
-              />
-              <button
-                onClick={async () => {
-                  if (summonNameInput.trim() && !sendMessageMutation.isPending && !isWaitingForResponse) {
-                    // 🎯 V60.5: 호출 버튼 클릭 시 워치모드 즉시 정지
-                    if (watchStateRef.current === 'running') {
-                      console.log('[WATCH] Stopping due to custom summon button');
-                      stopWatchLoop();
-                    }
-                    // 🎯 V81.1: 직접 호출 - persona 받아서 expandSpeakerMutation 호출
-                    const nameToSummon = summonNameInput.trim();
-                    
-                    // 🛡️ 중복 소환 방지
-                    if (summonInProgressRef.current === nameToSummon) {
-                      console.log(`[🛡️ DUPLICATE GUARD] ${nameToSummon} 소환이 이미 진행 중 - 무시`);
-                      return;
-                    }
-                    summonInProgressRef.current = nameToSummon;
-                    
-                    // 🎯 V81.5: 사용자 호출 메시지 추가 (오른쪽 말풍선)
-                    addUserSelectionMessage(nameToSummon, undefined, true);
-                    
-                    // 🎯 V81.4: 즉시 로딩 상태 설정 (API 호출 전)
-                    setIsWaitingForResponse(true);
-                    isWaitingForResponseRef.current = true;
-                    userHasScrolledUpRef.current = false;
-                    firstResponseReceivedRef.current = false;
-                    const lastMsg = messages[messages.length - 1];
-                    responseSessionRef.current = { active: true, lastSeenMessageId: lastMsg?.id ?? 0 };
-                    isProgrammaticScrollRef.current = false;
-                    scrollCountDuringLoadingRef.current = 0;
-                    setExpandingSpeaker(nameToSummon);
-                    
-                    setShowPerspectivesOverlay(false);
-                    setSummonNameInput('');
-                    
-                    // 🎯 V81.4: 즉시 맨 아래로 스크롤 (로딩 인디케이터 보이도록)
-                    requestAnimationFrame(() => {
-                      messagesContainerRef.current?.scrollTo({
-                        top: messagesContainerRef.current.scrollHeight,
-                        behavior: 'smooth'
-                      });
-                    });
-                    
-                    try {
-                      const persona = await handleSummonByName(nameToSummon, lastMsg?.content);
-                      if (persona) {
-                        // persona를 RecommendedSpeaker로 변환하여 mutation 호출
-                        const newSpeaker: RecommendedSpeaker = {
-                          name: persona.name,
-                          title: persona.title,
-                          reason: persona.reason || '',
-                          stance: persona.stance,
-                          speaker_icon: '',
-                          isExisting: false,
-                        };
-                        setExpandingSpeaker(persona.name);
-                        
-                        expandSpeakerMutation.mutate(newSpeaker, {
-                          onSettled: () => {
-                            summonInProgressRef.current = null;
-                          }
-                        });
-                      } else {
-                        // persona가 null인 경우 상태 복구
-                        setIsWaitingForResponse(false);
-                        isWaitingForResponseRef.current = false;
-                        setExpandingSpeaker(null);
-                        summonInProgressRef.current = null;
-                      }
-                    } catch (err) {
-                      console.error('[직접 호출 오류]', err);
-                      // 에러 시 상태 복구
-                      setIsWaitingForResponse(false);
-                      isWaitingForResponseRef.current = false;
-                      setExpandingSpeaker(null);
-                      summonInProgressRef.current = null;
-                    }
-                  }
-                }}
-                disabled={!summonNameInput.trim() || sendMessageMutation.isPending || isWaitingForResponse}
-                className="px-4 py-3 bg-purple-600 hover:bg-purple-500 text-white font-medium rounded-xl disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-sm"
-                data-testid="button-summon-custom"
-              >
-                {countryConfig.languageCode === 'ko' ? '호출' : 'Call'}
-              </button>
-            </div>
-          </div>
-        </DrawerContent>
-      </Drawer>
-
-      {/* 🎯 Step 221: MessageSummonDial - 2D Radial Explosion 페르소나 소환 */}
-      <MessageSummonDial
-        isOpen={!!activeSummonDialMessage}
-        onClose={() => {
-          setActiveSummonDialMessage(null);
-          setSummoningState(null);
-        }}
-        personas={speakerChips.map(s => ({
-          name: s.name,
-          title: s.title,
-          stance: s.stance,
-          reason: s.reason,
-          speaker_icon: s.speaker_icon,
-        }))}
-        messageId={activeSummonDialMessage?.messageId ?? 0}
-        messageContent={activeSummonDialMessage?.messageContent ?? ''}
-        triggerRect={activeSummonDialMessage?.triggerRect ?? null}
-        onSelectPersona={handleSummonDialSelectPersona}
-        onWriteOpinion={handleSummonDialWriteOpinion}
-        onSummonByName={handleSummonByName}
-        languageCode={countryConfig.languageCode}
-        summoningState={summoningState}
-      />
-
-      {/* 🎯 Step 221: 인라인 로딩 상태 - 채팅 하단에 표시 */}
-      {summoningState?.isLoading && (
-        <div className="fixed bottom-24 left-4 right-4 z-[90]">
-          <InlineSummoningIndicator
-            personaName={summoningState.persona.name}
-            languageCode={countryConfig.languageCode}
-          />
-        </div>
-      )}
 
     </div>
     </>
