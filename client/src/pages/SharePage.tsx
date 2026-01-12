@@ -622,6 +622,13 @@ export default function SharePage() {
           {/* 🎬 V165.3: Scene 헤더 (웹소설 포맷인 경우만) - CallNAskUnified와 동일한 구조 */}
           {isWebNovelFormat && (
             <div className={NOVEL_STYLE.sceneHeader}>
+              {/* 📖 V520.8: 제목을 SCENE 1 위에 표시 */}
+              {title && (
+                <div className="text-base sm:text-lg font-medium text-slate-300 mb-3" data-testid="scenario-title">
+                  {title}
+                </div>
+              )}
+              
               {/* 1. SCENE 타이틀 */}
               <div className={NOVEL_STYLE.sceneTitle}>
                 SCENE 1
@@ -658,13 +665,6 @@ export default function SharePage() {
                 <span className={NOVEL_STYLE.dividerStar}>✦</span>
                 <div className={NOVEL_STYLE.dividerLine} />
               </div>
-              
-              {/* 4. 제목 표시 (V165.6: 중앙 정렬, CallNAskUnified와 동일) */}
-              {title && (
-                <div className="text-lg font-semibold text-cyan-300 text-center mb-6">
-                  {title}
-                </div>
-              )}
             </div>
           )}
         

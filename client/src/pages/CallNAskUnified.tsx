@@ -11625,14 +11625,20 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 </div>
               )}
               
-              {/* 📖 V510.2: 시나리오 모드 Initial Scene Header - "SCENE 1"만 표시, 바로 본문 */}
+              {/* 📖 V520.8: 시나리오 모드 Initial Scene Header - 제목 먼저, SCENE 1 아래 */}
               {/* V160.8: watchModeTurns 또는 displayedMessages 중 하나라도 있으면 Scene 박스 표시 */}
               {selectedGenre && (displayedMessages.length > 0 || watchModeTurns.length > 0) && (
                 <div 
                   className={`${NOVEL_STYLE.container} ${NOVEL_STYLE.sceneHeader}`}
                   data-testid="initial-stage-direction"
                 >
-                  {/* Scene Title: SCENE 1 only - V510.2 simplified */}
+                  {/* 📖 V520.8: 제목을 SCENE 1 위에 표시 */}
+                  {scenarioFields.title && (
+                    <div className="text-base sm:text-lg font-medium text-slate-300 mb-3" data-testid="scenario-title">
+                      {scenarioFields.title}
+                    </div>
+                  )}
+                  {/* Scene Title: SCENE 1 - V520.8 moved below title */}
                   <div className={NOVEL_STYLE.sceneTitle}>
                     SCENE 1
                   </div>
@@ -13235,7 +13241,19 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                         
                         // 🎬 V160.12: 역할 라벨 및 메타데이터 제거 적용 (일반 bold/italic 유지)
                         const rawWatchContent = directorEditedMessages[watchMessageId]?.content ?? turn.text;
-                        const watchContent = stripRoleLabelAndMetadata(rawWatchContent);
+                        let watchContent = stripRoleLabelAndMetadata(rawWatchContent);
+                        
+                        // 📖 V520.8: 첫 번째 턴에서 제목 줄 제거 (헤더에 이미 표시되므로 중복 방지)
+                        if (idx === 0 && scenarioFields.title) {
+                          const titleLine = scenarioFields.title.trim();
+                          const lines = watchContent.split('\n');
+                          // 첫 번째 비어있지 않은 줄이 제목과 일치하면 제거
+                          const firstNonEmptyIdx = lines.findIndex(l => l.trim().length > 0);
+                          if (firstNonEmptyIdx >= 0 && lines[firstNonEmptyIdx].trim() === titleLine) {
+                            lines.splice(firstNonEmptyIdx, 1);
+                            watchContent = lines.join('\n').trimStart();
+                          }
+                        }
                         
                         return (
                           <div 
