@@ -8281,6 +8281,9 @@ export async function generateDebateScenario(
   // V510.0: Genre 2.0 - 모든 팬픽 장르는 창작 장르로 처리
   const isCreativeGenreGlobal = ['romance', 'regression', 'office', 'school', 'comedy', 'fanfic'].includes(scenarioGenre.toLowerCase());
   
+  // 🔍 V510.3 DEBUG: 창작 장르 감지 로그
+  console.log(`[🔍 V510.3 DEBUG] scenarioGenre="${scenarioGenre}", isCreativeGenreGlobal=${isCreativeGenreGlobal}, hasScenarioContext=${!!options?.scenarioContext}`);
+  
   // 📖 V140.0: 5-Tier Fanfic Options 추출 및 동적 프롬프트 생성
   const fanficOptions: FanficOptions = options?.scenarioContext?.fanficOptions || {};
   const dynamicFanficPrompt = isCreativeGenreGlobal ? buildFanficPrompt(fanficOptions) : '';
