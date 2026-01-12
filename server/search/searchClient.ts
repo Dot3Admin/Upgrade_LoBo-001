@@ -10507,7 +10507,7 @@ ${isSummonScenario ? `
         }
         const creativeNarrativeTurns: DebateTurn[] = [{
           role: 'authority',  // 클라이언트가 AI 메시지로 처리
-          name: '',           // 빈 이름 = 화자 라벨 없음
+          name: '__NARRATOR__',  // V510.4: 특수 마커 - 클라이언트에서 숨김 처리
           message: finalNarrativeText || '창작 콘텐츠 생성 중 오류가 발생했습니다.',
           speaker_icon: '',
           metadata: { type: 'creative_narrative' }

@@ -9934,7 +9934,8 @@ ${lastScene.cliffhanger}
             // 🧠 Step 51: Agent Lifecycle Check - 세션 질문 카운트 기반 Cooldown 확인
             // NOTE: newTurnCount는 세션의 질문 번호 (1, 2, 3, 4...)
             // Cooldown은 질문 단위로 관리됨 (턴 단위 X)
-            if (activePoolId) {
+            // 🎬 V510.4: 창작 장르는 lifecycle check 완전 스킵
+            if (activePoolId && !isCreativeNarrative) {
               const canSpeak = canAgentSpeak(activePoolId, turn.name);
               if (!canSpeak) {
                 console.log(`[🧠 Step 51] ⏸️ Agent "${turn.name}" is in cooldown/deactivated (question ${newTurnCount}) - skipping turn`);
