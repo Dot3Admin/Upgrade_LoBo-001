@@ -14128,7 +14128,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       type="text"
                       value={directorsNoteNewCharacter}
                       onChange={(e) => setDirectorsNoteNewCharacter(e.target.value)}
-                      onKeyDown={(e) => e.key === 'Enter' && handleDirectorsNoteAddCharacter()}
+                      onKeyDown={(e) => {
+                        // 🎬 V520.8: 한글 IME 조합 중 Enter 무시 (마지막 글자 중복 방지)
+                        if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                          e.preventDefault();
+                          handleDirectorsNoteAddCharacter();
+                        }
+                      }}
                       placeholder="예: 윤아(소녀시대 멤버)"
                       className="flex-1 px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-sm text-white placeholder:text-slate-500 focus:border-purple-500 focus:outline-none"
                       data-testid="input-new-character"
