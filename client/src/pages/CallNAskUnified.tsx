@@ -12115,26 +12115,25 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                           // 메시지 내용 정리
                           // 🎬 V132.5: Director 편집 내용이 있으면 우선 적용 (편집 후에도 입력 유지)
                           let cleanContent = directorEditedMessages[message.id]?.content ?? message.content;
-                          // 🎯 Step 225 Fix: 시스템 태그 완전 제거 (Director 편집이 없을 때만 정제)
-                          // 📖 V520.8: stripRoleLabelAndMetadata 적용 (NARRATOR 패턴, PERSONAS 태그 제거)
-                          if (!directorEditedMessages[message.id]?.content) {
-                            cleanContent = stripRoleLabelAndMetadata(cleanContent);
-                            cleanContent = cleanContent
-                              .replace(new RegExp(`${SYSTEM_TAGS.OBJECTIVE_SUMMARY_START.replace(/[[\]]/g, '\\$&')}[\\s\\S]*?${SYSTEM_TAGS.OBJECTIVE_SUMMARY_END.replace(/[[\]]/g, '\\$&')}`, 'g'), '')
-                              .replace(new RegExp(SYSTEM_TAGS.OBJECTIVE_SUMMARY_END.replace(/[[\]]/g, '\\$&'), 'g'), '')
-                              .replace(new RegExp(SYSTEM_TAGS.OBJECTIVE_SUMMARY_START.replace(/[[\]]/g, '\\$&'), 'g'), '')
-                              .replace(/\[[^\]]+::[^\]]+::[^\]]+::[^\]]+\]/g, '') // [Name::Title::Icon::Role] 패턴 제거
-                              .replace(/\[[^\]]+::[^\]]+::[^\]]+\]/g, '') // [Name::Title::Role] 패턴 제거
-                              .replace(/\[[^\]]+::[^\]]+\]/g, ''); // [Name::Role] 패턴 제거
-                            cleanContent = cleanContent.replace(/^\*\*[^\s\*]+\s*[^\*]+\*\*\s*\n*/m, '');
-                            
-                            // 🎬 V118.0: 시나리오 모드에서 뉴스 주석([1], [2] 등) 완벽 필터링
-                            if (selectedGenre) {
-                              cleanContent = cleanContent.replace(/\[\d+\]/g, ''); // [1], [2], [3] 등 제거
-                              cleanContent = cleanContent.replace(/\s+/g, ' '); // 연속 공백 정리
-                            }
-                            cleanContent = cleanContent.trim();
+                          
+                          // 📖 V520.9: stripRoleLabelAndMetadata를 무조건 적용 (조건문 바깥으로 이동)
+                          // Director's Note 콘텐츠든 일반 메시지든 모두 NARRATOR/PERSONAS 태그 제거
+                          cleanContent = stripRoleLabelAndMetadata(cleanContent);
+                          cleanContent = cleanContent
+                            .replace(new RegExp(`${SYSTEM_TAGS.OBJECTIVE_SUMMARY_START.replace(/[[\]]/g, '\\$&')}[\\s\\S]*?${SYSTEM_TAGS.OBJECTIVE_SUMMARY_END.replace(/[[\]]/g, '\\$&')}`, 'g'), '')
+                            .replace(new RegExp(SYSTEM_TAGS.OBJECTIVE_SUMMARY_END.replace(/[[\]]/g, '\\$&'), 'g'), '')
+                            .replace(new RegExp(SYSTEM_TAGS.OBJECTIVE_SUMMARY_START.replace(/[[\]]/g, '\\$&'), 'g'), '')
+                            .replace(/\[[^\]]+::[^\]]+::[^\]]+::[^\]]+\]/g, '') // [Name::Title::Icon::Role] 패턴 제거
+                            .replace(/\[[^\]]+::[^\]]+::[^\]]+\]/g, '') // [Name::Title::Role] 패턴 제거
+                            .replace(/\[[^\]]+::[^\]]+\]/g, ''); // [Name::Role] 패턴 제거
+                          cleanContent = cleanContent.replace(/^\*\*[^\s\*]+\s*[^\*]+\*\*\s*\n*/m, '');
+                          
+                          // 🎬 V118.0: 시나리오 모드에서 뉴스 주석([1], [2] 등) 완벽 필터링
+                          if (selectedGenre) {
+                            cleanContent = cleanContent.replace(/\[\d+\]/g, ''); // [1], [2], [3] 등 제거
+                            cleanContent = cleanContent.replace(/\s+/g, ' '); // 연속 공백 정리
                           }
+                          cleanContent = cleanContent.trim();
                           
                           // 🎯 의미 기반 분할 로직
                           const computeSemanticChunks = (text: string): string[] => {
