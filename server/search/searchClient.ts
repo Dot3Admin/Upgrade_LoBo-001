@@ -9157,6 +9157,12 @@ ${displayNames.map((name: string, i: number) => `  ${i + 1}. ${name}`).join('\n'
    - ✅ 바로 장면 속으로 들어가라! 설명 없이 보여줘라!
 
 🎯 **핵심**: 독자가 "이어지는 이야기"로 느끼게 하라! 단절감이나 반복이 있으면 안 된다!
+
+🔒 **[STYLE ANCHORING - 문체 일관성 유지]**
+⚠️ 이전 장면에서 확립된 문체/어조를 반드시 유지하라!
+📝 지문 길이, 대사 비율, 감성적 톤을 일관되게 유지!
+❌ 갑자기 문체를 바꾸거나, 다른 스타일로 전환 금지!
+✅ 첫 Scene에서 설정된 서술 방식을 끝까지 유지!
 ═══════════════════════════════════════════════════════════════════════════════`
         : `\n🔄 **[SCENE CONTINUATION GUARD - Prevent Extension Repetition]**
 ═══════════════════════════════════════════════════════════════════════════════
@@ -9177,6 +9183,12 @@ ${displayNames.map((name: string, i: number) => `  ${i + 1}. ${name}`).join('\n'
    - ✅ Jump straight into the scene! Show, don't explain!
 
 🎯 **Core**: Make readers feel this is a "continuing story"! No disconnection or repetition allowed!
+
+🔒 **[STYLE ANCHORING - Maintain Style Consistency]**
+⚠️ You MUST maintain the writing style/tone established in previous scenes!
+📝 Keep consistent: narration length, dialogue ratio, emotional tone!
+❌ DO NOT suddenly change writing style or switch to a different approach!
+✅ Maintain the narrative style set in Scene 1 throughout!
 ═══════════════════════════════════════════════════════════════════════════════`)
       : '';
       
