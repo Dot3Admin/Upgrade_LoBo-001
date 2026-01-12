@@ -9305,6 +9305,10 @@ ${displayNames.map((name: string, i: number) => `  ${i + 1}. ${name}`).join('\n'
 ❌ Only listing dialogues consecutively (A: "..." → B: "..." → A: "...")
 ❌ Parenthetical stage directions (A nodded)
 ❌ Emotionless action listing ("A said. B replied.")
+🔴 **NO PLOT SYNOPSIS/SPOILER PARAGRAPHS!**
+❌ "A meets B and... the conflict is resolved" style plot summaries
+❌ Overview/summary paragraphs at scene start explaining the whole story
+✅ Jump straight into the scene! Show, don't explain!
 
 💡 **Core: Make readers feel they're reading a real NOVEL, not just dialogue!**
 
