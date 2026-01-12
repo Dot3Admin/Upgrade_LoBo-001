@@ -11598,7 +11598,19 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           /* 🎯 Step 204: 스크롤 컨테이너 ref 추가 - 사용자 스크롤 감지용 */
           /* 🎯 Step 205 v3: Grid 레이아웃에서 중앙 영역 스크롤 컨테이너 */
           /* 📖 V133.0: 시나리오 모드 - 중앙 정렬 너비 조정 */
-          (<div ref={messagesContainerRef} className="h-full px-2 sm:px-4 py-4">
+          (<div ref={messagesContainerRef} className="h-full px-2 sm:px-4 py-4 relative">
+            {/* 📖 V520.8: 작가가 쓰는 중 - 중앙 로딩 인디케이터 (Director's Note 제출 시) */}
+            {isWaitingForResponse && selectedGenre && (
+              <div className="fixed inset-0 z-50 flex items-center justify-center pointer-events-none">
+                <div className="flex items-center gap-3 px-6 py-4 bg-slate-900/95 border border-amber-500/50 rounded-xl shadow-2xl backdrop-blur-sm">
+                  <svg className="w-5 h-5 text-amber-400 animate-spin" viewBox="0 0 24 24" fill="none">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="3"/>
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
+                  </svg>
+                  <span className="text-amber-300 font-medium text-base">작가가 쓰는 중...</span>
+                </div>
+              </div>
+            )}
             <div className={`space-y-3 sm:space-y-4 ${selectedGenre ? 'max-w-3xl' : 'max-w-4xl'} mx-auto`}>
               {/* 🎯 Step 213: Current NODE 박스 제거됨 - 데스크탑 상단 바에 법적 고지 통합 */}
               
