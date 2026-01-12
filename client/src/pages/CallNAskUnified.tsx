@@ -14214,10 +14214,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   </div>
                 </div>
                 
-                {/* 📍 V520.8 Section 4: 전개 방식 선택 (단일 버튼 드롭다운) */}
+                {/* 📍 V520.8 Section 4: AI가 추천하는 자동 전개 (단일 버튼 드롭다운) */}
                 <div className="space-y-3">
                   <div className="flex items-center gap-2">
-                    <span className="text-amber-400 font-semibold text-sm">전개 방식 선택</span>
+                    <span className="text-amber-400 font-semibold text-sm">AI가 추천하는 자동 전개</span>
                     <div className="flex-1 h-px bg-slate-700" />
                     <button
                       onClick={handleDirectorsNoteReset}
