@@ -516,6 +516,10 @@ const stripRoleLabelAndMetadata = (text: string): string => {
     .replace(/^\[?[^:\[\]\n]+::[^:\[\]\n]+::[^:\[\]\n]*\]?\s*/gm, '')
     // 중간의 메타데이터 제거
     .replace(/\[([^\[\]]+)::([^\[\]]+)::([^\[\]]*)\]\s*/g, '')
+    // V520.4: ||| 턴 구분자 제거 (줄 시작/끝/독립)
+    .replace(/^\|\|\|\s*/gm, '')
+    .replace(/\s*\|\|\|\s*$/gm, '')
+    .replace(/\s*\|\|\|/g, '')
     .trim();
 };
 
