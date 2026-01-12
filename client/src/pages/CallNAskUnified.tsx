@@ -597,10 +597,14 @@ const WebNovelContent = ({
     let match;
     
     while ((match = dialoguePattern.exec(normalizedContent)) !== null) {
-      // 대사 앞의 지문 추가 - 대사 정규식이 [화자]를 포함하므로 지문에는 화자 태그 없음
+      // 대사 앞의 지문 추가
       const narrationBefore = normalizedContent.slice(lastIndex, match.index).trim();
       if (narrationBefore) {
-        segments.push({ type: 'narration', text: narrationBefore });
+        // 🔥 V520.19: 지문에서 매칭되지 않은 [화자] 태그 제거 (대사 패턴 실패 시 보호)
+        const cleanNarration = narrationBefore.replace(/\[[가-힣A-Za-z0-9\s]+\]\s*/g, '').trim();
+        if (cleanNarration) {
+          segments.push({ type: 'narration', text: cleanNarration });
+        }
       }
       
       // 🔥 V520.7: 화자 추출 - [이름] (match[1])
@@ -624,7 +628,11 @@ const WebNovelContent = ({
     // 마지막 대사 이후의 지문 추가
     const remainingNarration = normalizedContent.slice(lastIndex).trim();
     if (remainingNarration) {
-      segments.push({ type: 'narration', text: remainingNarration });
+      // 🔥 V520.19: 마지막 지문에서도 [화자] 태그 제거
+      const cleanRemaining = remainingNarration.replace(/\[[가-힣A-Za-z0-9\s]+\]\s*/g, '').trim();
+      if (cleanRemaining) {
+        segments.push({ type: 'narration', text: cleanRemaining });
+      }
     }
     
     // 🔥 V520.18 DEBUG: segments 배열 확인
