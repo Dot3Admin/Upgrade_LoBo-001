@@ -10792,10 +10792,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     <>
       {/* 🎭 Onboarding Modal - First-time visitor welcome */}
       <OnboardingModal />
-      
       {/* 🎭 V500.0: Phase 5 - 유저 프로필(나) 설정 모달 */}
       <UserPersonaModal open={showUserPersonaModal} onOpenChange={setShowUserPersonaModal} />
-      
       {/* 🎭 V2.0: 필명(닉네임) 설정 모달 */}
       <Dialog open={showNicknameModal} onOpenChange={setShowNicknameModal}>
         <DialogContent className="bg-slate-900 border-slate-700 max-w-md">
@@ -10896,7 +10894,6 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           </div>
         </DialogContent>
       </Dialog>
-      
       {/* 🎬 V94.0: Director Mode - 캐스케이드 옵션 다이얼로그 */}
       <Dialog open={cascadeDialog !== null} onOpenChange={(open) => !open && setCascadeDialog(null)}>
         <DialogContent className="bg-slate-900 border-slate-700 max-w-md">
@@ -10981,7 +10978,6 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           </div>
         </DialogContent>
       </Dialog>
-      
       {/* 📖 V133.0: 시나리오 모드 루트 래퍼 - 다크 페이퍼 테마 (HOME 제외) */}
       <div className={`h-[100dvh] grid grid-rows-[auto_1fr_auto] overflow-x-hidden ${selectedGenre && viewMode !== 'HOME' ? 'bg-[#0a1929]' : 'bg-slate-950'}`}>
       {/* 1. 상단 Hero 영역 - Terminal Style (고정: 스크롤 영향 없음) */}
@@ -10999,9 +10995,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   <h1 
                     className="text-3xl md:text-4xl font-bold text-white tracking-tight mb-1"
                     data-testid="text-logo"
-                  >
-                    SUMMON
-                  </h1>
+                  >MyDelu</h1>
                   <p className="text-xs font-mono font-medium text-cyan-500 tracking-tight" style={{ wordSpacing: '-0.15em' }}>
                     이슈를 소환해 플레이하라. AI 시나리오 스튜디오
                   </p>
@@ -11054,7 +11048,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
             </>
           ) : (
             /* 채팅 화면: 홈 버튼 + 통합 고지 + 편집/공유 버튼 */
-            <div className="flex items-center gap-2">
+            (<div className="flex items-center gap-2">
               {/* 🎬 V94.0: Director Mode - 취소/저장 버튼 (편집 모드일 때) */}
               {isDirectorMode ? (
                 <>
@@ -11277,7 +11271,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   </button>
                 </>
               )}
-            </div>
+            </div>)
           )}
         </div>
       </div>
@@ -11287,13 +11281,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         {/* 🏠 Step 123: viewMode 기반 렌더링 */}
         {viewMode === 'HOME' ? (
           /* 🎬 V100.0: Scenario Studio Interface */
-          <div className="flex flex-col flex-1 overflow-hidden bg-slate-950">
+          (<div className="flex flex-col flex-1 overflow-hidden bg-slate-950">
             <div className="flex-1 overflow-y-auto px-4 py-6 bg-slate-950">
               <div className="max-w-2xl mx-auto py-8">
                 {/* 🎬 V128.0: 이전 시나리오 설정 아코디언 제거 - 하단 폼에 통합됨 */}
               </div>
             </div>
-            
             {/* Legacy: 뉴스 그리드 영역 숨김 처리 */}
             <div className="hidden flex-1 overflow-y-auto px-4 py-6 bg-slate-950">
               <div className="max-w-6xl mx-auto">
@@ -11605,7 +11598,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       </>
                     ) : (
                       /* 다른 카테고리: 추천 배팅 카드 + 기존 그리드 레이아웃 */
-                      <>
+                      (<>
                         {/* 🎯 Recommended Betting Card for this Category */}
                         {(() => {
                           const recommendedNews = [...currentSectionNews]
@@ -11687,7 +11680,6 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                             </div>
                           );
                         })()}
-                        
                         {/* All News Grid */}
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                           {currentSectionNews.map((news) => {
@@ -11775,691 +11767,1676 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                           );
                           })}
                         </div>
-                      </>
+                      </>)
                     )}
                   </div>
                 ) : null}
               </div>
             </div>
-          </div>
+          </div>)
         ) : (
           /* 대화 기록 - 🎬 Step 44: displayedMessages 사용 (순차 표시) */
           /* 🎯 Step 204: 스크롤 컨테이너 ref 추가 - 사용자 스크롤 감지용 */
           /* 🎯 Step 205 v3: Grid 레이아웃에서 중앙 영역 스크롤 컨테이너 */
           /* 📖 V133.0: 시나리오 모드 - 중앙 정렬 너비 조정 */
-          <div ref={messagesContainerRef} className="h-full px-2 sm:px-4 py-4">
-          <div className={`space-y-3 sm:space-y-4 ${selectedGenre ? 'max-w-3xl' : 'max-w-4xl'} mx-auto`}>
-            {/* 🎯 Step 213: Current NODE 박스 제거됨 - 데스크탑 상단 바에 법적 고지 통합 */}
-            
-            {/* 🎯 V87.7: anchorTeaser 카드를 메시지 리스트 앞에 한 번만 렌더링 (사용자 질문 위치 보존) */}
-            {/* 🎬 V118.0: 시나리오 모드에서는 논쟁 배경 숨김 */}
-            {anchorTeaser && displayedMessages.length > 0 && !selectedGenre && (
-              <div 
-                className="w-full my-4 p-5 bg-gradient-to-r from-slate-900/60 to-slate-800/40 border-l-4 border-emerald-500 rounded-r-lg"
-                data-testid="anchor-teaser-card-top"
-              >
-                <div className="flex items-center gap-2 mb-3">
-                  <span className="text-sm font-medium text-emerald-400">
-                    {countryConfig.languageCode === 'ko' ? '📋 논쟁 배경' : '📋 Discussion Background'}
-                  </span>
-                  {isSimulation && (
-                    <span className="text-xs px-2 py-0.5 bg-amber-500/20 text-amber-400 rounded-full">
-                      {countryConfig.languageCode === 'ko' ? '🎭 AI 시뮬레이션' : '🎭 AI Simulation'}
-                    </span>
-                  )}
-                </div>
-                <div className="text-[15px] leading-relaxed text-slate-200 whitespace-pre-line">
-                  {anchorTeaser}
-                </div>
-              </div>
-            )}
-            
-            {/* 📖 V510.2: 시나리오 모드 Initial Scene Header - "SCENE 1"만 표시, 바로 본문 */}
-            {/* V160.8: watchModeTurns 또는 displayedMessages 중 하나라도 있으면 Scene 박스 표시 */}
-            {selectedGenre && (displayedMessages.length > 0 || watchModeTurns.length > 0) && (
-              <div 
-                className={`${NOVEL_STYLE.container} ${NOVEL_STYLE.sceneHeader}`}
-                data-testid="initial-stage-direction"
-              >
-                {/* Scene Title: SCENE 1 only - V510.2 simplified */}
-                <div className={NOVEL_STYLE.sceneTitle}>
-                  SCENE 1
-                </div>
-              </div>
-            )}
-            
-            {/* 🎯 Step 225: Objective Summary 카드는 메시지 리스트 내에서 렌더링됨 (첫 번째 AI 응답 전에) */}
-            
-            {/* 🎯 Step 208-INLINE: 인라인 Reply 블록은 타겟 메시지 바로 다음에 렌더링됨 (아래 참조) */}
-            {/* 🎬 Step 44: displayedMessages 사용 (순차 표시, sources 보존) */}
-            {/* 🔧 대화 전체에서 모든 검색 소스 수집 (AI 추론 배지용) */}
-            {/* V160.8: watchModeTurns가 있으면 해당 렌더링 사용, displayedMessages 렌더링 건너뜀 */}
-            {watchModeTurns.length === 0 && (() => {
-              // 모든 메시지에서 sources를 추출하여 병합 (URL 기준 중복 제거)
-              const rawSources: SourceChunk[] = displayedMessages.flatMap((msg) => {
-                const msgSources = msg.sources;
-                if (!msgSources) return [];
-                if (Array.isArray(msgSources)) return msgSources;
-                if (msgSources.chunks && Array.isArray(msgSources.chunks)) return msgSources.chunks;
-                return [];
-              });
+          (<div ref={messagesContainerRef} className="h-full px-2 sm:px-4 py-4">
+            <div className={`space-y-3 sm:space-y-4 ${selectedGenre ? 'max-w-3xl' : 'max-w-4xl'} mx-auto`}>
+              {/* 🎯 Step 213: Current NODE 박스 제거됨 - 데스크탑 상단 바에 법적 고지 통합 */}
               
-              // 🎯 V57.0: fullCatalog를 SourceChunk 형식으로 변환 (단일 SourceOfTruth)
-              const fullCatalogAsChunks: SourceChunk[] = fullCatalog.map(c => ({
-                id: c.id,
-                title: c.title,
-                url: c.url,
-                snippet: c.snippet,
-              }));
-              
-              // 🔧 V32.5: sourcesCatalog를 SourceChunk 형식으로 변환 (레거시 fallback용)
-              const catalogAsChunks: SourceChunk[] = sourcesCatalog.map(c => ({
-                id: c.id,
-                title: c.title,
-                url: c.url,
-                snippet: c.snippet,
-              }));
-              
-              // 🎯 V57.0: fullCatalog > rawSources > sourcesCatalog 우선순위
-              const combinedSources = fullCatalogAsChunks.length > 0 
-                ? fullCatalogAsChunks 
-                : (rawSources.length > 0 ? rawSources : catalogAsChunks);
-              
-              // URL 기반 중복 제거
-              const seenUrls = new Set<string>();
-              const allConversationSources = combinedSources.filter((src) => {
-                if (!src.url || seenUrls.has(src.url)) return false;
-                seenUrls.add(src.url);
-                return true;
-              });
-              
-              // 🎯 Step 225: 첫 번째 AI 메시지 index 찾기 (요약 카드 삽입 위치)
-              const firstAiMessageIndex = displayedMessages.findIndex((msg) => {
-                const verdictName = !msg.senderName ? extractCharacterNameFromMessage(msg.content) : null;
-                const isVerdict = !!verdictName;
-                const hasAgent = !!msg.agentId || !!msg.agentName;
-                return isVerdict || hasAgent;
-              });
-              
-              return displayedMessages.map((message, msgIndex) => {
-              // 🎯 Step 225 Revised: 시스템 태그 완전 필터링
-              const agentNameRaw = message.agentName || '';
-              const contentRaw = message.content || '';
-              
-              // 시스템 메시지 체크 (렌더링 스킵)
-              const isMetadataPersonasMessage = 
-                agentNameRaw === 'METADATA_PERSONAS' ||
-                agentNameRaw.includes('METADATA_PERSONAS') ||
-                contentRaw.includes(SYSTEM_TAGS.METADATA_PERSONAS_START) ||
-                contentRaw.includes(SYSTEM_TAGS.METADATA_PERSONAS_END);
-              
-              const isObjectiveSummaryMessage = 
-                agentNameRaw === 'OBJECTIVE_SUMMARY' ||
-                agentNameRaw.includes('OBJECTIVE_SUMMARY') ||
-                contentRaw.includes(SYSTEM_TAGS.OBJECTIVE_SUMMARY_START) ||
-                contentRaw.includes(SYSTEM_TAGS.OBJECTIVE_SUMMARY_END);
-              
-              const isSpeakerTagOnly = 
-                agentNameRaw.startsWith('SPEAKER:') ||
-                agentNameRaw.includes(SYSTEM_TAGS.SPEAKER_PREFIX) ||
-                agentNameRaw.includes(SYSTEM_TAGS.END_SPEAKER);
-              
-              if (isMetadataPersonasMessage || isObjectiveSummaryMessage) {
-                console.log('[🚫 Step 225] 시스템 태그 메시지 렌더링 스킵:', agentNameRaw || contentRaw.slice(0, 30));
-                return null;
-              }
-              
-              // 🎬 V94.5: Director Mode - 삭제된 메시지 완전 숨김
-              // 1. 로컬 편집 상태에서 삭제된 경우
-              // 2. 서버에서 이미 삭제된 경우 (metadata.directorDeleted)
-              // Director Mode에서도 삭제된 메시지는 보이지 않음 (저장 후 영구 삭제)
-              const isLocallyDeleted = directorEditedMessages[message.id]?.deleted;
-              const isPersistedDeleted = (message as any).metadata?.directorDeleted === true;
-              if (isLocallyDeleted || isPersistedDeleted) {
-                return null;
-              }
-              
-              // 🎯 Stage 4: streamParser 함수 사용으로 태그 처리 통합
-              const cleanedAgentName = cleanAgentName(agentNameRaw);
-              
-              // 정리 후 빈 이름이면 스킵
-              if (isSpeakerTagOnly && !cleanedAgentName) {
-                console.log('[🚫 Step 225] 빈 SPEAKER 이름 메시지 스킵');
-                return null;
-              }
-              
-              // 🎯 Stage 4: sanitizeMessageContent로 content 정리
-              const cleanContent = sanitizeMessageContent(contentRaw);
-              
-              // 메시지 객체에 정리된 이름과 content 적용 (렌더링 전용)
-              const getFinalAgentName = (): string => {
-                if (cleanedAgentName && cleanedAgentName.length >= 2) {
-                  return cleanedAgentName;
-                }
-                // 폴백: streamParser 함수로 정리
-                const fallbackName = cleanAgentName(message.agentName || '');
-                if (fallbackName.startsWith('[') || fallbackName.includes('SPEAKER')) {
-                  return '';
-                }
-                return fallbackName;
-              };
-              
-              const cleanedMessage = { 
-                ...message, 
-                agentName: getFinalAgentName(),
-                content: cleanContent || message.content
-              };
-              
-              // 🎯 Step 225: 첫 번째 AI 메시지 바로 앞에 요약 카드 삽입
-              const shouldShowSummaryHere = objectiveSummary && msgIndex === firstAiMessageIndex;
-              
-              // 🎯 Step 225 FIX: 이후 모든 로직에서 cleanedMessage 사용
-              // 🎯 Step 206: 배경 설명 메시지 먼저 감지 (다른 타입 체크 전에)
-              const isContextBriefing = cleanedMessage.isContextBriefing === true;
-              
-              // 🎯 Step 206 Fix: isContextBriefing이면 verdict 추출 스킵
-              // 📖 V136.11: 창작 장르에서는 senderName이 있어도 캐릭터 메시지로 처리
-              // 편집 후 senderName이 설정되어도 웹소설 포맷 렌더링이 유지되어야 함
-              // 📖 V510.2: 6개 창작 장르 전체 지원 (romance, regression, office, school, comedy, fanfic)
-              const isWebNovelGenre = selectedGenre && ['romance', 'regression', 'office', 'fantasy', 'comedy', 'fanfic'].includes(selectedGenre.toLowerCase());
-              const hasWebNovelFormatFlag = (cleanedMessage.metadata as any)?.webNovelFormat === true;
-              const extractedCharName = !isContextBriefing ? extractCharacterNameFromMessage(cleanedMessage.content) : null;
-              // 웹소설 장르/플래그인 경우: senderName 또는 추출된 이름 사용
-              // 일반 모드: 기존 로직 유지 (senderName 없을 때만 추출)
-              const verdictCharacterName = isContextBriefing ? null 
-                : (isWebNovelGenre || hasWebNovelFormatFlag) 
-                  ? (cleanedMessage.senderName || extractedCharName)
-                  : (!cleanedMessage.senderName ? extractedCharName : null);
-              const isVerdictMessage = !!verdictCharacterName;
-              
-              // 🎙️ Step 48: 앵커 티저 감지 - 하이브리드 방식
-              // 앵커는 agentName='🎙️ 진행자'로 식별 (새 메시지)
-              // 레거시 메시지는 content 휴리스틱으로 감지 (senderId/agentId 없음)
-              const hasAnchorMetadata = cleanedMessage.agentName === '🎙️ 진행자';
-              // 레거시: agentName 없고, 사용자 아님(senderId 없음), 에이전트 아님(agentId 없음)
-              const isLegacyAnchorPattern = !cleanedMessage.agentName && !cleanedMessage.senderId && !cleanedMessage.agentId &&
-                cleanedMessage.content && (
-                  cleanedMessage.content.includes('시작합니다') ||
-                  cleanedMessage.content.includes('알아보겠습니다') ||
-                  cleanedMessage.content.includes('따져보겠습니다') ||
-                  cleanedMessage.content.includes('입장을 들어보겠습니다') ||
-                  cleanedMessage.content.includes('검증하겠습니다') ||
-                  cleanedMessage.content.includes('흥미로운 상황입니다') ||
-                  cleanedMessage.content.includes('답변을') ||
-                  cleanedMessage.content.includes('관계자들 입장')
-                );
-              // 새 메시지: agentName 메타데이터로 확정 감지
-              // 레거시: content 패턴 + 메타데이터 부재로 감지
-              const isAnchorTeaser = !isVerdictMessage && 
-                (hasAnchorMetadata || isLegacyAnchorPattern);
-              
-              // 🚫 Step 60: SUMMON_FAILED 시스템 메시지 감지
-              const isSystemMessage = cleanedMessage.agentName === 'System' || 
-                (cleanedMessage.content && cleanedMessage.content.startsWith('🚫'));
-              
-              // 🎬 V118.0: Scene Break 메시지 감지
-              const isSceneBreak = (cleanedMessage as any).senderName === 'Scene Break' || 
-                (cleanedMessage.content && cleanedMessage.content.match(/^---\s*Scene\s+\d+\s*---$/i));
-              
-              const isUser = !cleanedMessage.agentId && !isVerdictMessage && !isAnchorTeaser && !isSystemMessage && !isContextBriefing && !isSceneBreak;
-              
-              // 🎯 Step 16v2: 앵커 티저 감지 헬퍼 함수
-              const checkIsAnchorTeaser = (msg: typeof message) => {
-                const verdictName = !msg.senderName ? extractCharacterNameFromMessage(msg.content) : null;
-                const isVerdict = !!verdictName;
-                const hasAnchorMeta = msg.agentName === '🎙️ 진행자';
-                const isLegacyPattern = !msg.agentName && !msg.senderId && !msg.agentId &&
-                  msg.content && (
-                    msg.content.includes('시작합니다') ||
-                    msg.content.includes('알아보겠습니다') ||
-                    msg.content.includes('따져보겠습니다') ||
-                    msg.content.includes('입장을 들어보겠습니다') ||
-                    msg.content.includes('검증하겠습니다') ||
-                    msg.content.includes('흥미로운 상황입니다') ||
-                    msg.content.includes('답변을') ||
-                    msg.content.includes('관계자들 입장')
-                  );
-                return !isVerdict && (hasAnchorMeta || isLegacyPattern);
-              };
-              
-              const checkIsUserMessage = (msg: typeof message) => {
-                const verdictName = !msg.senderName ? extractCharacterNameFromMessage(msg.content) : null;
-                const isVerdict = !!verdictName;
-                const isTeaserMsg = checkIsAnchorTeaser(msg);
-                const isSystemMsg = msg.agentName === 'System' || (msg.content && msg.content.startsWith('🚫'));
-                return !msg.agentId && !isVerdict && !isTeaserMsg && !isSystemMsg;
-              };
-              
-              // 🎯 Step 16v2 Final: 사용자 질문 → 앵커 티저 교체 로직
-              // 다음 메시지가 앵커 티저라면 현재 사용자 질문은 숨김 (교체 효과)
-              const nextMessage = displayedMessages[msgIndex + 1];
-              const nextIsAnchorTeaser = nextMessage && checkIsAnchorTeaser(nextMessage);
-              // 🎬 V118.0: 시나리오 모드에서 첫 번째 사용자 질문 숨김
-              const isFirstUserMessage = isUser && msgIndex === 0;
-              const hideUserQuestion = isUser && (nextIsAnchorTeaser || (selectedGenre && isFirstUserMessage));
-              
-              const agent = cleanedMessage.agent;
-              const hasPerspectives = cleanedMessage.id && perspectivesByMessage[cleanedMessage.id]?.length > 0;
-              
-              // 🎯 V87.8: 사용자가 선택한 관점 또는 소환한 인물 감지
-              const isUserSelection = cleanedMessage.senderId === 'user-selection';
-              const isUserSummoned = !!(cleanedMessage as any).isSummonedByUser || 
-                (cleanedMessage.analysisResult as any)?.isSummonedByUser === true;
-              
-              // 🎯 V87.8: 오른쪽 정렬 조건 확장
-              // 1. 사용자 질문 (isUser)
-              // 2. 사용자가 선택한 관점 (isUserSelection)
-              // 3. 사용자가 소환한 인물 (isUserSummoned)
-              // 4. 앵커 티저 (isAnchorTeaser)
-              // 단, 배경 설명 메시지(isContextBriefing)는 왼쪽 정렬 유지
-              // 🎬 V132.9: Director Mode - 위치 우선순위: 현재 편집 > 저장된 metadata > 기본 정렬
-              const directorPosition = directorEditedMessages[message.id]?.position;
-              const savedPosition = (message.metadata as any)?.speakerPosition;
-              const defaultAlignment = (isUser || isAnchorTeaser || isUserSelection || isUserSummoned) && !isContextBriefing;
-              const isRightAligned = directorPosition 
-                ? directorPosition === 'right' 
-                : savedPosition 
-                  ? savedPosition === 'right'
-                  : defaultAlignment;
-              
-              // 사용자 질문이 앵커 티저로 교체될 경우 렌더링 건너뛰기
-              if (hideUserQuestion) {
-                return null;
-              }
-              
-              // 🎯 V87.7: anchorTeaser 카드는 메시지 리스트 앞에서 한 번만 렌더링됨 (7498-7518 라인)
-              
-              // 🎯 Step 225 Fix: 요약 카드 - 전체 폭 카드 디자인 (border-l-4)
-              const summaryCard = shouldShowSummaryHere ? (
+              {/* 🎯 V87.7: anchorTeaser 카드를 메시지 리스트 앞에 한 번만 렌더링 (사용자 질문 위치 보존) */}
+              {/* 🎬 V118.0: 시나리오 모드에서는 논쟁 배경 숨김 */}
+              {anchorTeaser && displayedMessages.length > 0 && !selectedGenre && (
                 <div 
-                  key="objective-summary-inline"
-                  className="w-full my-4 p-5 bg-slate-900/40 border-l-4 border-blue-500 rounded-r-lg"
-                  data-testid="objective-summary-card-inline"
+                  className="w-full my-4 p-5 bg-gradient-to-r from-slate-900/60 to-slate-800/40 border-l-4 border-emerald-500 rounded-r-lg"
+                  data-testid="anchor-teaser-card-top"
                 >
-                  <div className="flex items-center gap-2 mb-2">
-                    <span className="text-sm font-medium text-blue-400">💡 Objective Summary</span>
-                  </div>
-                  <p className="text-[15px] leading-relaxed text-slate-200">{objectiveSummary}</p>
-                </div>
-              ) : null;
-              
-              // 🎯 Step 208-INLINE: Reply 모드에서 다른 메시지 dimming (모바일만)
-              const shouldDimMessage = replyToMessage && cleanedMessage.id !== replyToMessage.id;
-              const isReplyTarget = replyToMessage && cleanedMessage.id === replyToMessage.id;
-              
-              // 🎯 Step 208-INLINE: 타겟 메시지 바로 다음에 인라인 reply 블록 렌더링
-              // "Tap to focus" 제거, 자동 포커스로 키보드 즉시 열림
-              const inlineReplyBlock = isReplyTarget ? (
-                <div 
-                  key={`reply-block-${cleanedMessage.id}`}
-                  className="sm:hidden sticky top-0 z-20 my-3 bg-slate-950/98 backdrop-blur-sm rounded-xl border-2 border-cyan-500/60 shadow-xl shadow-cyan-900/30 p-3"
-                  data-testid="inline-reply-block"
-                >
-                  {/* 헤더: 취소 버튼 */}
-                  <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs text-cyan-400 font-medium">
-                      {countryConfig.languageCode === 'ko' ? '💬 답장 작성 중' : '💬 Replying'}
+                  <div className="flex items-center gap-2 mb-3">
+                    <span className="text-sm font-medium text-emerald-400">
+                      {countryConfig.languageCode === 'ko' ? '📋 논쟁 배경' : '📋 Discussion Background'}
                     </span>
-                    <button
-                      type="button"
-                      onClick={() => setReplyToMessage(null)}
-                      className="text-xs text-slate-400 hover:text-slate-200 px-2 py-1 rounded bg-slate-800/80"
-                      data-testid="button-cancel-inline-reply"
-                    >
-                      {countryConfig.languageCode === 'ko' ? '✕ 취소' : '✕ Cancel'}
-                    </button>
-                  </div>
-                  
-                  {/* 압축된 타겟 메시지 미리보기 */}
-                  <div 
-                    className="rounded-lg px-3 py-2 mb-3 border text-slate-300 text-sm max-h-[12vh] overflow-y-auto"
-                    style={{ 
-                      backgroundColor: `${replyToMessage.themeColor ?? '#06b6d4'}08`,
-                      borderColor: `${replyToMessage.themeColor ?? '#06b6d4'}30`
-                    }}
-                  >
-                    <div className="flex items-center gap-1.5 mb-1">
-                      <span 
-                        className="font-bold text-xs"
-                        style={{ color: replyToMessage.themeColor ?? '#06b6d4' }}
-                      >
-                        {replyToMessage.agentName}
+                    {isSimulation && (
+                      <span className="text-xs px-2 py-0.5 bg-amber-500/20 text-amber-400 rounded-full">
+                        {countryConfig.languageCode === 'ko' ? '🎭 AI 시뮬레이션' : '🎭 AI Simulation'}
                       </span>
-                    </div>
-                    <div className="leading-relaxed line-clamp-2">
-                      {replyToMessage.fullContent}
-                    </div>
+                    )}
                   </div>
-                  
-                  {/* 전용 reply 입력 폼 - autoFocus로 키보드 자동 열림, 멀티라인 지원 */}
-                  <form 
-                    onSubmit={(e) => {
-                      e.preventDefault();
-                      if (messageInput.trim() && !sendMessageMutation.isPending && !isWaitingForResponse) {
-                        submitQuestion(messageInput.trim(), true);
-                        setReplyToMessage(null);
-                      }
-                    }}
-                    className="flex gap-2 items-end"
+                  <div className="text-[15px] leading-relaxed text-slate-200 whitespace-pre-line">
+                    {anchorTeaser}
+                  </div>
+                </div>
+              )}
+              
+              {/* 📖 V510.2: 시나리오 모드 Initial Scene Header - "SCENE 1"만 표시, 바로 본문 */}
+              {/* V160.8: watchModeTurns 또는 displayedMessages 중 하나라도 있으면 Scene 박스 표시 */}
+              {selectedGenre && (displayedMessages.length > 0 || watchModeTurns.length > 0) && (
+                <div 
+                  className={`${NOVEL_STYLE.container} ${NOVEL_STYLE.sceneHeader}`}
+                  data-testid="initial-stage-direction"
+                >
+                  {/* Scene Title: SCENE 1 only - V510.2 simplified */}
+                  <div className={NOVEL_STYLE.sceneTitle}>
+                    SCENE 1
+                  </div>
+                </div>
+              )}
+              
+              {/* 🎯 Step 225: Objective Summary 카드는 메시지 리스트 내에서 렌더링됨 (첫 번째 AI 응답 전에) */}
+              
+              {/* 🎯 Step 208-INLINE: 인라인 Reply 블록은 타겟 메시지 바로 다음에 렌더링됨 (아래 참조) */}
+              {/* 🎬 Step 44: displayedMessages 사용 (순차 표시, sources 보존) */}
+              {/* 🔧 대화 전체에서 모든 검색 소스 수집 (AI 추론 배지용) */}
+              {/* V160.8: watchModeTurns가 있으면 해당 렌더링 사용, displayedMessages 렌더링 건너뜀 */}
+              {watchModeTurns.length === 0 && (() => {
+                // 모든 메시지에서 sources를 추출하여 병합 (URL 기준 중복 제거)
+                const rawSources: SourceChunk[] = displayedMessages.flatMap((msg) => {
+                  const msgSources = msg.sources;
+                  if (!msgSources) return [];
+                  if (Array.isArray(msgSources)) return msgSources;
+                  if (msgSources.chunks && Array.isArray(msgSources.chunks)) return msgSources.chunks;
+                  return [];
+                });
+                
+                // 🎯 V57.0: fullCatalog를 SourceChunk 형식으로 변환 (단일 SourceOfTruth)
+                const fullCatalogAsChunks: SourceChunk[] = fullCatalog.map(c => ({
+                  id: c.id,
+                  title: c.title,
+                  url: c.url,
+                  snippet: c.snippet,
+                }));
+                
+                // 🔧 V32.5: sourcesCatalog를 SourceChunk 형식으로 변환 (레거시 fallback용)
+                const catalogAsChunks: SourceChunk[] = sourcesCatalog.map(c => ({
+                  id: c.id,
+                  title: c.title,
+                  url: c.url,
+                  snippet: c.snippet,
+                }));
+                
+                // 🎯 V57.0: fullCatalog > rawSources > sourcesCatalog 우선순위
+                const combinedSources = fullCatalogAsChunks.length > 0 
+                  ? fullCatalogAsChunks 
+                  : (rawSources.length > 0 ? rawSources : catalogAsChunks);
+                
+                // URL 기반 중복 제거
+                const seenUrls = new Set<string>();
+                const allConversationSources = combinedSources.filter((src) => {
+                  if (!src.url || seenUrls.has(src.url)) return false;
+                  seenUrls.add(src.url);
+                  return true;
+                });
+                
+                // 🎯 Step 225: 첫 번째 AI 메시지 index 찾기 (요약 카드 삽입 위치)
+                const firstAiMessageIndex = displayedMessages.findIndex((msg) => {
+                  const verdictName = !msg.senderName ? extractCharacterNameFromMessage(msg.content) : null;
+                  const isVerdict = !!verdictName;
+                  const hasAgent = !!msg.agentId || !!msg.agentName;
+                  return isVerdict || hasAgent;
+                });
+                
+                return displayedMessages.map((message, msgIndex) => {
+                // 🎯 Step 225 Revised: 시스템 태그 완전 필터링
+                const agentNameRaw = message.agentName || '';
+                const contentRaw = message.content || '';
+                
+                // 시스템 메시지 체크 (렌더링 스킵)
+                const isMetadataPersonasMessage = 
+                  agentNameRaw === 'METADATA_PERSONAS' ||
+                  agentNameRaw.includes('METADATA_PERSONAS') ||
+                  contentRaw.includes(SYSTEM_TAGS.METADATA_PERSONAS_START) ||
+                  contentRaw.includes(SYSTEM_TAGS.METADATA_PERSONAS_END);
+                
+                const isObjectiveSummaryMessage = 
+                  agentNameRaw === 'OBJECTIVE_SUMMARY' ||
+                  agentNameRaw.includes('OBJECTIVE_SUMMARY') ||
+                  contentRaw.includes(SYSTEM_TAGS.OBJECTIVE_SUMMARY_START) ||
+                  contentRaw.includes(SYSTEM_TAGS.OBJECTIVE_SUMMARY_END);
+                
+                const isSpeakerTagOnly = 
+                  agentNameRaw.startsWith('SPEAKER:') ||
+                  agentNameRaw.includes(SYSTEM_TAGS.SPEAKER_PREFIX) ||
+                  agentNameRaw.includes(SYSTEM_TAGS.END_SPEAKER);
+                
+                if (isMetadataPersonasMessage || isObjectiveSummaryMessage) {
+                  console.log('[🚫 Step 225] 시스템 태그 메시지 렌더링 스킵:', agentNameRaw || contentRaw.slice(0, 30));
+                  return null;
+                }
+                
+                // 🎬 V94.5: Director Mode - 삭제된 메시지 완전 숨김
+                // 1. 로컬 편집 상태에서 삭제된 경우
+                // 2. 서버에서 이미 삭제된 경우 (metadata.directorDeleted)
+                // Director Mode에서도 삭제된 메시지는 보이지 않음 (저장 후 영구 삭제)
+                const isLocallyDeleted = directorEditedMessages[message.id]?.deleted;
+                const isPersistedDeleted = (message as any).metadata?.directorDeleted === true;
+                if (isLocallyDeleted || isPersistedDeleted) {
+                  return null;
+                }
+                
+                // 🎯 Stage 4: streamParser 함수 사용으로 태그 처리 통합
+                const cleanedAgentName = cleanAgentName(agentNameRaw);
+                
+                // 정리 후 빈 이름이면 스킵
+                if (isSpeakerTagOnly && !cleanedAgentName) {
+                  console.log('[🚫 Step 225] 빈 SPEAKER 이름 메시지 스킵');
+                  return null;
+                }
+                
+                // 🎯 Stage 4: sanitizeMessageContent로 content 정리
+                const cleanContent = sanitizeMessageContent(contentRaw);
+                
+                // 메시지 객체에 정리된 이름과 content 적용 (렌더링 전용)
+                const getFinalAgentName = (): string => {
+                  if (cleanedAgentName && cleanedAgentName.length >= 2) {
+                    return cleanedAgentName;
+                  }
+                  // 폴백: streamParser 함수로 정리
+                  const fallbackName = cleanAgentName(message.agentName || '');
+                  if (fallbackName.startsWith('[') || fallbackName.includes('SPEAKER')) {
+                    return '';
+                  }
+                  return fallbackName;
+                };
+                
+                const cleanedMessage = { 
+                  ...message, 
+                  agentName: getFinalAgentName(),
+                  content: cleanContent || message.content
+                };
+                
+                // 🎯 Step 225: 첫 번째 AI 메시지 바로 앞에 요약 카드 삽입
+                const shouldShowSummaryHere = objectiveSummary && msgIndex === firstAiMessageIndex;
+                
+                // 🎯 Step 225 FIX: 이후 모든 로직에서 cleanedMessage 사용
+                // 🎯 Step 206: 배경 설명 메시지 먼저 감지 (다른 타입 체크 전에)
+                const isContextBriefing = cleanedMessage.isContextBriefing === true;
+                
+                // 🎯 Step 206 Fix: isContextBriefing이면 verdict 추출 스킵
+                // 📖 V136.11: 창작 장르에서는 senderName이 있어도 캐릭터 메시지로 처리
+                // 편집 후 senderName이 설정되어도 웹소설 포맷 렌더링이 유지되어야 함
+                // 📖 V510.2: 6개 창작 장르 전체 지원 (romance, regression, office, school, comedy, fanfic)
+                const isWebNovelGenre = selectedGenre && ['romance', 'regression', 'office', 'fantasy', 'comedy', 'fanfic'].includes(selectedGenre.toLowerCase());
+                const hasWebNovelFormatFlag = (cleanedMessage.metadata as any)?.webNovelFormat === true;
+                const extractedCharName = !isContextBriefing ? extractCharacterNameFromMessage(cleanedMessage.content) : null;
+                // 웹소설 장르/플래그인 경우: senderName 또는 추출된 이름 사용
+                // 일반 모드: 기존 로직 유지 (senderName 없을 때만 추출)
+                const verdictCharacterName = isContextBriefing ? null 
+                  : (isWebNovelGenre || hasWebNovelFormatFlag) 
+                    ? (cleanedMessage.senderName || extractedCharName)
+                    : (!cleanedMessage.senderName ? extractedCharName : null);
+                const isVerdictMessage = !!verdictCharacterName;
+                
+                // 🎙️ Step 48: 앵커 티저 감지 - 하이브리드 방식
+                // 앵커는 agentName='🎙️ 진행자'로 식별 (새 메시지)
+                // 레거시 메시지는 content 휴리스틱으로 감지 (senderId/agentId 없음)
+                const hasAnchorMetadata = cleanedMessage.agentName === '🎙️ 진행자';
+                // 레거시: agentName 없고, 사용자 아님(senderId 없음), 에이전트 아님(agentId 없음)
+                const isLegacyAnchorPattern = !cleanedMessage.agentName && !cleanedMessage.senderId && !cleanedMessage.agentId &&
+                  cleanedMessage.content && (
+                    cleanedMessage.content.includes('시작합니다') ||
+                    cleanedMessage.content.includes('알아보겠습니다') ||
+                    cleanedMessage.content.includes('따져보겠습니다') ||
+                    cleanedMessage.content.includes('입장을 들어보겠습니다') ||
+                    cleanedMessage.content.includes('검증하겠습니다') ||
+                    cleanedMessage.content.includes('흥미로운 상황입니다') ||
+                    cleanedMessage.content.includes('답변을') ||
+                    cleanedMessage.content.includes('관계자들 입장')
+                  );
+                // 새 메시지: agentName 메타데이터로 확정 감지
+                // 레거시: content 패턴 + 메타데이터 부재로 감지
+                const isAnchorTeaser = !isVerdictMessage && 
+                  (hasAnchorMetadata || isLegacyAnchorPattern);
+                
+                // 🚫 Step 60: SUMMON_FAILED 시스템 메시지 감지
+                const isSystemMessage = cleanedMessage.agentName === 'System' || 
+                  (cleanedMessage.content && cleanedMessage.content.startsWith('🚫'));
+                
+                // 🎬 V118.0: Scene Break 메시지 감지
+                const isSceneBreak = (cleanedMessage as any).senderName === 'Scene Break' || 
+                  (cleanedMessage.content && cleanedMessage.content.match(/^---\s*Scene\s+\d+\s*---$/i));
+                
+                const isUser = !cleanedMessage.agentId && !isVerdictMessage && !isAnchorTeaser && !isSystemMessage && !isContextBriefing && !isSceneBreak;
+                
+                // 🎯 Step 16v2: 앵커 티저 감지 헬퍼 함수
+                const checkIsAnchorTeaser = (msg: typeof message) => {
+                  const verdictName = !msg.senderName ? extractCharacterNameFromMessage(msg.content) : null;
+                  const isVerdict = !!verdictName;
+                  const hasAnchorMeta = msg.agentName === '🎙️ 진행자';
+                  const isLegacyPattern = !msg.agentName && !msg.senderId && !msg.agentId &&
+                    msg.content && (
+                      msg.content.includes('시작합니다') ||
+                      msg.content.includes('알아보겠습니다') ||
+                      msg.content.includes('따져보겠습니다') ||
+                      msg.content.includes('입장을 들어보겠습니다') ||
+                      msg.content.includes('검증하겠습니다') ||
+                      msg.content.includes('흥미로운 상황입니다') ||
+                      msg.content.includes('답변을') ||
+                      msg.content.includes('관계자들 입장')
+                    );
+                  return !isVerdict && (hasAnchorMeta || isLegacyPattern);
+                };
+                
+                const checkIsUserMessage = (msg: typeof message) => {
+                  const verdictName = !msg.senderName ? extractCharacterNameFromMessage(msg.content) : null;
+                  const isVerdict = !!verdictName;
+                  const isTeaserMsg = checkIsAnchorTeaser(msg);
+                  const isSystemMsg = msg.agentName === 'System' || (msg.content && msg.content.startsWith('🚫'));
+                  return !msg.agentId && !isVerdict && !isTeaserMsg && !isSystemMsg;
+                };
+                
+                // 🎯 Step 16v2 Final: 사용자 질문 → 앵커 티저 교체 로직
+                // 다음 메시지가 앵커 티저라면 현재 사용자 질문은 숨김 (교체 효과)
+                const nextMessage = displayedMessages[msgIndex + 1];
+                const nextIsAnchorTeaser = nextMessage && checkIsAnchorTeaser(nextMessage);
+                // 🎬 V118.0: 시나리오 모드에서 첫 번째 사용자 질문 숨김
+                const isFirstUserMessage = isUser && msgIndex === 0;
+                const hideUserQuestion = isUser && (nextIsAnchorTeaser || (selectedGenre && isFirstUserMessage));
+                
+                const agent = cleanedMessage.agent;
+                const hasPerspectives = cleanedMessage.id && perspectivesByMessage[cleanedMessage.id]?.length > 0;
+                
+                // 🎯 V87.8: 사용자가 선택한 관점 또는 소환한 인물 감지
+                const isUserSelection = cleanedMessage.senderId === 'user-selection';
+                const isUserSummoned = !!(cleanedMessage as any).isSummonedByUser || 
+                  (cleanedMessage.analysisResult as any)?.isSummonedByUser === true;
+                
+                // 🎯 V87.8: 오른쪽 정렬 조건 확장
+                // 1. 사용자 질문 (isUser)
+                // 2. 사용자가 선택한 관점 (isUserSelection)
+                // 3. 사용자가 소환한 인물 (isUserSummoned)
+                // 4. 앵커 티저 (isAnchorTeaser)
+                // 단, 배경 설명 메시지(isContextBriefing)는 왼쪽 정렬 유지
+                // 🎬 V132.9: Director Mode - 위치 우선순위: 현재 편집 > 저장된 metadata > 기본 정렬
+                const directorPosition = directorEditedMessages[message.id]?.position;
+                const savedPosition = (message.metadata as any)?.speakerPosition;
+                const defaultAlignment = (isUser || isAnchorTeaser || isUserSelection || isUserSummoned) && !isContextBriefing;
+                const isRightAligned = directorPosition 
+                  ? directorPosition === 'right' 
+                  : savedPosition 
+                    ? savedPosition === 'right'
+                    : defaultAlignment;
+                
+                // 사용자 질문이 앵커 티저로 교체될 경우 렌더링 건너뛰기
+                if (hideUserQuestion) {
+                  return null;
+                }
+                
+                // 🎯 V87.7: anchorTeaser 카드는 메시지 리스트 앞에서 한 번만 렌더링됨 (7498-7518 라인)
+                
+                // 🎯 Step 225 Fix: 요약 카드 - 전체 폭 카드 디자인 (border-l-4)
+                const summaryCard = shouldShowSummaryHere ? (
+                  <div 
+                    key="objective-summary-inline"
+                    className="w-full my-4 p-5 bg-slate-900/40 border-l-4 border-blue-500 rounded-r-lg"
+                    data-testid="objective-summary-card-inline"
                   >
-                    <div className="flex-1 min-w-0">
-                      <textarea
-                        key={`reply-input-${replyActivationCounter}`}
-                        ref={replyInputRef}
-                        autoFocus
-                        value={messageInput}
-                        onChange={(e) => {
-                          setMessageInput(e.target.value);
-                          // 🎯 Step 208-MULTI: 동적 높이 조절 (최대 5행)
-                          const textarea = e.target;
-                          textarea.style.height = 'auto';
-                          const lineHeight = 20;
-                          const maxRows = 5;
-                          const maxHeight = lineHeight * maxRows;
-                          textarea.style.height = `${Math.min(textarea.scrollHeight, maxHeight)}px`;
-                        }}
-                        onKeyDown={(e) => {
-                          // Enter로 제출, Shift+Enter로 줄바꿈
-                          if (e.key === 'Enter' && !e.shiftKey) {
-                            e.preventDefault();
-                            if (messageInput.trim() && !sendMessageMutation.isPending && !isWaitingForResponse) {
-                              submitQuestion(messageInput.trim(), true);
-                              setReplyToMessage(null);
+                    <div className="flex items-center gap-2 mb-2">
+                      <span className="text-sm font-medium text-blue-400">💡 Objective Summary</span>
+                    </div>
+                    <p className="text-[15px] leading-relaxed text-slate-200">{objectiveSummary}</p>
+                  </div>
+                ) : null;
+                
+                // 🎯 Step 208-INLINE: Reply 모드에서 다른 메시지 dimming (모바일만)
+                const shouldDimMessage = replyToMessage && cleanedMessage.id !== replyToMessage.id;
+                const isReplyTarget = replyToMessage && cleanedMessage.id === replyToMessage.id;
+                
+                // 🎯 Step 208-INLINE: 타겟 메시지 바로 다음에 인라인 reply 블록 렌더링
+                // "Tap to focus" 제거, 자동 포커스로 키보드 즉시 열림
+                const inlineReplyBlock = isReplyTarget ? (
+                  <div 
+                    key={`reply-block-${cleanedMessage.id}`}
+                    className="sm:hidden sticky top-0 z-20 my-3 bg-slate-950/98 backdrop-blur-sm rounded-xl border-2 border-cyan-500/60 shadow-xl shadow-cyan-900/30 p-3"
+                    data-testid="inline-reply-block"
+                  >
+                    {/* 헤더: 취소 버튼 */}
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-xs text-cyan-400 font-medium">
+                        {countryConfig.languageCode === 'ko' ? '💬 답장 작성 중' : '💬 Replying'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setReplyToMessage(null)}
+                        className="text-xs text-slate-400 hover:text-slate-200 px-2 py-1 rounded bg-slate-800/80"
+                        data-testid="button-cancel-inline-reply"
+                      >
+                        {countryConfig.languageCode === 'ko' ? '✕ 취소' : '✕ Cancel'}
+                      </button>
+                    </div>
+                    
+                    {/* 압축된 타겟 메시지 미리보기 */}
+                    <div 
+                      className="rounded-lg px-3 py-2 mb-3 border text-slate-300 text-sm max-h-[12vh] overflow-y-auto"
+                      style={{ 
+                        backgroundColor: `${replyToMessage.themeColor ?? '#06b6d4'}08`,
+                        borderColor: `${replyToMessage.themeColor ?? '#06b6d4'}30`
+                      }}
+                    >
+                      <div className="flex items-center gap-1.5 mb-1">
+                        <span 
+                          className="font-bold text-xs"
+                          style={{ color: replyToMessage.themeColor ?? '#06b6d4' }}
+                        >
+                          {replyToMessage.agentName}
+                        </span>
+                      </div>
+                      <div className="leading-relaxed line-clamp-2">
+                        {replyToMessage.fullContent}
+                      </div>
+                    </div>
+                    
+                    {/* 전용 reply 입력 폼 - autoFocus로 키보드 자동 열림, 멀티라인 지원 */}
+                    <form 
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        if (messageInput.trim() && !sendMessageMutation.isPending && !isWaitingForResponse) {
+                          submitQuestion(messageInput.trim(), true);
+                          setReplyToMessage(null);
+                        }
+                      }}
+                      className="flex gap-2 items-end"
+                    >
+                      <div className="flex-1 min-w-0">
+                        <textarea
+                          key={`reply-input-${replyActivationCounter}`}
+                          ref={replyInputRef}
+                          autoFocus
+                          value={messageInput}
+                          onChange={(e) => {
+                            setMessageInput(e.target.value);
+                            // 🎯 Step 208-MULTI: 동적 높이 조절 (최대 5행)
+                            const textarea = e.target;
+                            textarea.style.height = 'auto';
+                            const lineHeight = 20;
+                            const maxRows = 5;
+                            const maxHeight = lineHeight * maxRows;
+                            textarea.style.height = `${Math.min(textarea.scrollHeight, maxHeight)}px`;
+                          }}
+                          onKeyDown={(e) => {
+                            // Enter로 제출, Shift+Enter로 줄바꿈
+                            if (e.key === 'Enter' && !e.shiftKey) {
+                              e.preventDefault();
+                              if (messageInput.trim() && !sendMessageMutation.isPending && !isWaitingForResponse) {
+                                submitQuestion(messageInput.trim(), true);
+                                setReplyToMessage(null);
+                              }
+                            }
+                          }}
+                          placeholder={countryConfig.languageCode === 'ko' ? '질문을 입력하세요...' : 'Type your question...'}
+                          disabled={sendMessageMutation.isPending || isWaitingForResponse}
+                          rows={1}
+                          className="w-full min-h-[40px] max-h-[100px] py-2.5 px-3 text-sm bg-slate-800/80 border border-slate-600 rounded-md text-white placeholder:text-slate-500 resize-none focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-transparent"
+                          style={{ 
+                            lineHeight: '20px',
+                            whiteSpace: 'pre-wrap',
+                            wordWrap: 'break-word',
+                            overflowWrap: 'break-word',
+                            wordBreak: 'break-word',
+                            overflowY: 'auto'
+                          }}
+                          data-testid="input-inline-reply"
+                        />
+                      </div>
+                      <Button
+                        type="submit"
+                        disabled={!messageInput.trim() || sendMessageMutation.isPending || isWaitingForResponse}
+                        size="sm"
+                        className="h-10 px-4 bg-cyan-600 hover:bg-cyan-500 flex-shrink-0"
+                        data-testid="button-submit-inline-reply"
+                      >
+                        {sendMessageMutation.isPending || isWaitingForResponse ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <Send className="w-4 h-4" />
+                        )}
+                      </Button>
+                    </form>
+                  </div>
+                ) : null;
+                
+                return (
+                  <Fragment key={`${message.id}-${hasPerspectives ? 'with-perspectives' : 'no-perspectives'}`}>
+                    {/* 🎯 V87.7: anchorTeaser 카드는 메시지 리스트 앞에서 한 번만 렌더링됨 */}
+                    {/* 🎯 Step 225: 첫 번째 AI 메시지 앞에 요약 카드 인라인 렌더링 */}
+                    {summaryCard}
+                    {/* 📖 V131.0: 시나리오 모드 - 중앙 정렬 단일 컬럼 / 일반 모드 - 좌우 정렬 */}
+                    <div
+                      className={`flex ${selectedGenre ? 'justify-center' : (isRightAligned ? 'justify-end' : 'justify-start')} transition-opacity ${shouldDimMessage ? 'opacity-30 sm:opacity-100' : ''}`}
+                      data-testid={`message-${message.id}`}
+                    >
+                      <div className={`${selectedGenre ? 'w-full' : (isRightAligned ? 'max-w-[85%]' : 'max-w-[95%] sm:max-w-[85%]')} ${isRightAligned && !selectedGenre ? '' : 'order-1'}`}>
+                        {/* 🎯 Step 206: 배경 설명 메시지 - 질문 맥락을 AI 응답 전에 표시 */}
+                        {isContextBriefing && (
+                          <div className="flex items-start gap-2 sm:gap-3">
+                            {/* 아이콘 영역 */}
+                            <div className="flex-shrink-0 w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-gradient-to-br from-slate-700 to-slate-800 flex items-center justify-center border border-slate-600">
+                              <span className="text-sm sm:text-base">📰</span>
+                            </div>
+                            
+                            {/* 말풍선 영역 */}
+                            <div className="flex-1">
+                              <div 
+                                className="relative px-3 sm:px-4 py-2 sm:py-3 rounded-xl sm:rounded-2xl border"
+                                style={{
+                                  background: 'linear-gradient(135deg, rgba(51, 65, 85, 0.9) 0%, rgba(30, 41, 59, 0.95) 100%)',
+                                  borderColor: 'rgba(100, 116, 139, 0.4)',
+                                  boxShadow: '0 2px 8px rgba(0, 0, 0, 0.15)',
+                                }}
+                              >
+                                {/* 헤더: Context 라벨 */}
+                                <div className="flex items-center gap-1.5 mb-1.5">
+                                  <span className="text-[10px] sm:text-xs font-medium text-slate-400 uppercase tracking-wider">
+                                    {countryConfig?.languageCode === 'ko' ? '배경' : 'Context'}
+                                  </span>
+                                </div>
+                                {/* 내용 */}
+                                <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                                  {message.content}
+                                </p>
+                              </div>
+                            </div>
+                          </div>
+                        )}
+                        
+                        {/* VERDICT 캐릭터 메시지 - Step 45: 통일된 포맷 + 캐릭터별 색상 */}
+                        {/* 🎯 Step 16v2: 긴 메시지는 의미 기반으로 2-3개 말풍선으로 분할 */}
+                        {isVerdictMessage && verdictCharacterName && (() => {
+                          const charColor = getCharacterColor(verdictCharacterName);
+                          const { displayName: parsedName, role } = parseCharacterForAvatar(verdictCharacterName);
+                          // 🎬 V94.0: Director Mode - 편집된 이름 우선 사용
+                          let displayName = directorEditedMessages[message.id]?.senderName ?? parsedName;
+                          
+                          // 🎬 V118.0: Persona Identity Lockdown - 시나리오 모드에서 Casting 이름으로 100% 강제 치환
+                          if (selectedGenre && characterInputChips.length > 0) {
+                            // Casting 이름과 가장 유사한 이름 찾기 (부분 매칭)
+                            const matchedCastName = characterInputChips.find(castName => {
+                              const castNameNormalized = castName.toLowerCase().trim();
+                              const displayNameNormalized = displayName.toLowerCase().trim();
+                              // 정확 매칭 또는 포함 관계
+                              return castNameNormalized === displayNameNormalized ||
+                                     castNameNormalized.includes(displayNameNormalized) ||
+                                     displayNameNormalized.includes(castNameNormalized);
+                            });
+                            if (matchedCastName) {
+                              displayName = matchedCastName; // Casting 이름으로 치환
+                            } else {
+                              // 🎬 V118.0 Fix: 시스템 페르소나 명칭이면 role에서 힌트 찾기, 없으면 원본 유지
+                              const systemLabels = ['교수', '박사', '전문가', 'professor', 'expert', 'doctor', '연구원', '분석가', '학자'];
+                              const isSystemLabel = systemLabels.some(label => displayName.toLowerCase().includes(label.toLowerCase()));
+                              if (isSystemLabel && role) {
+                                // role에서 캐스팅 매칭 시도
+                                const roleMatchedCast = characterInputChips.find(castName => 
+                                  role.toLowerCase().includes(castName.toLowerCase()) ||
+                                  castName.toLowerCase().includes(role.toLowerCase())
+                                );
+                                if (roleMatchedCast) {
+                                  displayName = roleMatchedCast;
+                                }
+                                // 매칭 안 되면 원본 displayName 유지 (misattribution 방지)
+                              }
                             }
                           }
-                        }}
-                        placeholder={countryConfig.languageCode === 'ko' ? '질문을 입력하세요...' : 'Type your question...'}
-                        disabled={sendMessageMutation.isPending || isWaitingForResponse}
-                        rows={1}
-                        className="w-full min-h-[40px] max-h-[100px] py-2.5 px-3 text-sm bg-slate-800/80 border border-slate-600 rounded-md text-white placeholder:text-slate-500 resize-none focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-transparent"
-                        style={{ 
-                          lineHeight: '20px',
-                          whiteSpace: 'pre-wrap',
-                          wordWrap: 'break-word',
-                          overflowWrap: 'break-word',
-                          wordBreak: 'break-word',
-                          overflowY: 'auto'
-                        }}
-                        data-testid="input-inline-reply"
-                      />
-                    </div>
-                    <Button
-                      type="submit"
-                      disabled={!messageInput.trim() || sendMessageMutation.isPending || isWaitingForResponse}
-                      size="sm"
-                      className="h-10 px-4 bg-cyan-600 hover:bg-cyan-500 flex-shrink-0"
-                      data-testid="button-submit-inline-reply"
-                    >
-                      {sendMessageMutation.isPending || isWaitingForResponse ? (
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                      ) : (
-                        <Send className="w-4 h-4" />
-                      )}
-                    </Button>
-                  </form>
-                </div>
-              ) : null;
-              
-              return (
-                <Fragment key={`${message.id}-${hasPerspectives ? 'with-perspectives' : 'no-perspectives'}`}>
-                {/* 🎯 V87.7: anchorTeaser 카드는 메시지 리스트 앞에서 한 번만 렌더링됨 */}
-                {/* 🎯 Step 225: 첫 번째 AI 메시지 앞에 요약 카드 인라인 렌더링 */}
-                {summaryCard}
-                {/* 📖 V131.0: 시나리오 모드 - 중앙 정렬 단일 컬럼 / 일반 모드 - 좌우 정렬 */}
-                <div
-                  className={`flex ${selectedGenre ? 'justify-center' : (isRightAligned ? 'justify-end' : 'justify-start')} transition-opacity ${shouldDimMessage ? 'opacity-30 sm:opacity-100' : ''}`}
-                  data-testid={`message-${message.id}`}
-                >
-                  <div className={`${selectedGenre ? 'w-full' : (isRightAligned ? 'max-w-[85%]' : 'max-w-[95%] sm:max-w-[85%]')} ${isRightAligned && !selectedGenre ? '' : 'order-1'}`}>
-                    {/* 🎯 Step 206: 배경 설명 메시지 - 질문 맥락을 AI 응답 전에 표시 */}
-                    {isContextBriefing && (
-                      <div className="flex items-start gap-2 sm:gap-3">
-                        {/* 아이콘 영역 */}
-                        <div className="flex-shrink-0 w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-gradient-to-br from-slate-700 to-slate-800 flex items-center justify-center border border-slate-600">
-                          <span className="text-sm sm:text-base">📰</span>
-                        </div>
+                          
+                          // 메시지 내용 정리
+                          // 🎬 V132.5: Director 편집 내용이 있으면 우선 적용 (편집 후에도 입력 유지)
+                          let cleanContent = directorEditedMessages[message.id]?.content ?? message.content;
+                          // 🎯 Step 225 Fix: 시스템 태그 완전 제거 (Director 편집이 없을 때만 정제)
+                          if (!directorEditedMessages[message.id]?.content) {
+                            cleanContent = cleanContent
+                              .replace(new RegExp(`${SYSTEM_TAGS.OBJECTIVE_SUMMARY_START.replace(/[[\]]/g, '\\$&')}[\\s\\S]*?${SYSTEM_TAGS.OBJECTIVE_SUMMARY_END.replace(/[[\]]/g, '\\$&')}`, 'g'), '')
+                              .replace(new RegExp(SYSTEM_TAGS.OBJECTIVE_SUMMARY_END.replace(/[[\]]/g, '\\$&'), 'g'), '')
+                              .replace(new RegExp(SYSTEM_TAGS.OBJECTIVE_SUMMARY_START.replace(/[[\]]/g, '\\$&'), 'g'), '')
+                              .replace(/\[[^\]]+::[^\]]+::[^\]]+::[^\]]+\]/g, '') // [Name::Title::Icon::Role] 패턴 제거
+                              .replace(/\[[^\]]+::[^\]]+::[^\]]+\]/g, '') // [Name::Title::Role] 패턴 제거
+                              .replace(/\[[^\]]+::[^\]]+\]/g, ''); // [Name::Role] 패턴 제거
+                            cleanContent = cleanContent.replace(/^\*\*[^\s\*]+\s*[^\*]+\*\*\s*\n*/m, '');
+                            
+                            // 🎬 V118.0: 시나리오 모드에서 뉴스 주석([1], [2] 등) 완벽 필터링
+                            if (selectedGenre) {
+                              cleanContent = cleanContent.replace(/\[\d+\]/g, ''); // [1], [2], [3] 등 제거
+                              cleanContent = cleanContent.replace(/\s+/g, ' '); // 연속 공백 정리
+                            }
+                            cleanContent = cleanContent.trim();
+                          }
+                          
+                          // 🎯 의미 기반 분할 로직
+                          const computeSemanticChunks = (text: string): string[] => {
+                            // 최소 분할 길이: 200자 이상일 때만 분할 시도
+                            if (text.length < 200) return [text];
+                            
+                            // 한국어 전환어/구조 마커 (우선순위별)
+                            const transitionMarkers = [
+                              // 결론/요약 (최고 우선순위)
+                              { pattern: /\.\s*(결국|요약하면|정리하면|결론적으로|내 생각엔|내 생각에)/g, score: 5 },
+                              // 대조/전환 (높은 우선순위)
+                              { pattern: /\.\s*(하지만|그런데|그러나|반면|반대로|한편|솔직히)/g, score: 4 },
+                              // 추가/발전 (중간 우선순위)
+                              { pattern: /\.\s*(게다가|더욱이|또한|그리고|심지어|뿐만 아니라)/g, score: 3 },
+                              // 예시/설명 (낮은 우선순위)
+                              { pattern: /\.\s*(예를 들어|예컨대|즉|다시 말해)/g, score: 2 },
+                              // 시간 전환
+                              { pattern: /\.\s*(지금|현재|요즘|과거에는?|예전에는?|그때)/g, score: 3 },
+                            ];
+                            
+                            // 문장 단위로 분할 (마침표, 물음표, 느낌표 기준)
+                            const sentences = text.split(/(?<=[.?!])\s+/).filter(s => s.trim());
+                            if (sentences.length < 2) return [text];
+                            
+                            // 각 문장 시작점에 점수 매기기
+                            const candidates: { index: number; score: number; pos: number }[] = [];
+                            let charPos = 0;
+                            
+                            for (let i = 1; i < sentences.length; i++) {
+                              charPos += sentences[i - 1].length + 1;
+                              let score = 0;
+                              
+                              // 전환어 점수 계산
+                              for (const marker of transitionMarkers) {
+                                if (marker.pattern.test('.' + sentences[i])) {
+                                  score = Math.max(score, marker.score);
+                                }
+                                marker.pattern.lastIndex = 0; // 정규식 리셋
+                              }
+                              
+                              // 빈 줄(단락 구분)이 있으면 추가 점수
+                              if (text.substring(charPos - 5, charPos + 5).includes('\n\n')) {
+                                score += 2;
+                              }
+                              
+                              // 길이 균형 점수 (중간 지점에 가까울수록 높음)
+                              const ratio = charPos / text.length;
+                              if (ratio > 0.3 && ratio < 0.7) score += 1;
+                              
+                              if (score > 0) {
+                                candidates.push({ index: i, score, pos: charPos });
+                              }
+                            }
+                            
+                            // 점수 높은 순 정렬
+                            candidates.sort((a, b) => b.score - a.score);
+                            
+                            // 분할점 선택 (최대 2개 = 3청크)
+                            const MIN_CHUNK_LENGTH = 120;
+                            const splitIndices: number[] = [];
+                            
+                            for (const cand of candidates) {
+                              if (splitIndices.length >= 2) break;
+                              
+                              // 이미 선택된 분할점과 너무 가까우면 스킵
+                              const tooClose = splitIndices.some(idx => {
+                                const existingPos = sentences.slice(0, idx).join(' ').length;
+                                return Math.abs(cand.pos - existingPos) < MIN_CHUNK_LENGTH;
+                              });
+                              
+                              if (!tooClose) {
+                                splitIndices.push(cand.index);
+                              }
+                            }
+                            
+                            // 분할점이 없으면 원본 반환
+                            if (splitIndices.length === 0) return [text];
+                            
+                            // 청크 생성
+                            splitIndices.sort((a, b) => a - b);
+                            const chunks: string[] = [];
+                            let start = 0;
+                            
+                            for (const idx of splitIndices) {
+                              const chunk = sentences.slice(start, idx).join(' ').trim();
+                              if (chunk.length >= MIN_CHUNK_LENGTH) {
+                                chunks.push(chunk);
+                                start = idx;
+                              }
+                            }
+                            
+                            // 마지막 청크
+                            const lastChunk = sentences.slice(start).join(' ').trim();
+                            if (lastChunk.length > 0) {
+                              // 마지막 청크가 너무 짧으면 이전 청크에 병합
+                              if (lastChunk.length < MIN_CHUNK_LENGTH && chunks.length > 0) {
+                                chunks[chunks.length - 1] += ' ' + lastChunk;
+                              } else {
+                                chunks.push(lastChunk);
+                              }
+                            }
+                            
+                            return chunks.length > 0 ? chunks : [text];
+                          };
+                          
+                          // 🎬 V132.4: Director Mode일 때 chunk 분할 건너뛰기 - 전체 내용을 단일 블록으로 편집
+                          const chunks = isDirectorMode ? [cleanContent] : computeSemanticChunks(cleanContent);
+                          
+                          // 🎯 Step 207: 디버그 로그 - VERDICT 메시지 렌더링 확인 (세션당 1회)
+                          if (typeof window !== 'undefined' && !(window as any).__step207LogShown) {
+                            console.log('[📱 Step 207] VERDICT 메시지 렌더링: CallNAskUnified.tsx - 모바일 헤더 적용됨');
+                            (window as any).__step207LogShown = true;
+                          }
+                          
+                          // 🎯 Step 217v3: 아바타에 표시할 첫 글자 추출
+                          const avatarInitial = verdictCharacterName?.charAt(0)?.toUpperCase() || '?';
+                          
+                          // 📖 V131.0: 시나리오 모드 - 웹소설 스타일 렌더링
+                          // 말풍선, 아바타, 하트 아이콘 제거, 대사 형식으로 변환
+                          // 🎬 V160.16: isWebNovelFormat일 때는 모든 콘텐츠를 WebNovelContent로 통일 (스타일 일관성)
+                          if (selectedGenre) {
+                            // 📖 V136.0: 창작 장르는 웹소설 포맷 (화자 라벨 숨김 + 지문/대사 분리)
+                            // 📖 V136.10: metadata.webNovelFormat 플래그로 편집 후에도 웹소설 렌더링 유지
+                            // 📖 V510.2: 6개 창작 장르 전체 지원
+                            const isWebNovelFormat = ['romance', 'regression', 'office', 'fantasy', 'comedy', 'fanfic'].includes(selectedGenre.toLowerCase()) 
+                              || (message.metadata as any)?.webNovelFormat === true;
+                            
+                            // 📖 V131.1: 확장된 지문/내레이션 감지 패턴
+                            // 🎬 V160.16: isWebNovelFormat이 아닌 시나리오 모드에서만 사용 (debate/documentary)
+                            const narrationPatterns = [
+                              /^\(/, // (지문)
+                              /^\*/, // *액션*
+                              /^\[장면/, /^\[지문/, /^\[시간\]/, /^\[장소\]/, /^\[배경\]/, /^\[분위기\]/, /^\[상황\]/,
+                              /^\[time\]/i, /^\[location\]/i, /^\[setting\]/i, /^\[scene\]/i, /^\[mood\]/i, /^\[place\]/i,
+                              /^\[늦은/, /^\[어느/, /^\[오후/, /^\[오전/, /^\[아침/, /^\[저녁/, /^\[밤/, /^\[새벽/,
+                              /^\[(late|early|morning|evening|night|afternoon|dawn|dusk)/i,
+                            ];
+                            const trimmedContent = cleanContent.trim();
+                            const isNarration = narrationPatterns.some(pattern => pattern.test(trimmedContent));
+                            
+                            return (
+                              <div 
+                                className={NOVEL_STYLE.container}
+                                data-testid={`novel-message-${message.id}`}
+                              >
+                                {/* 🎬 V160.16: isWebNovelFormat(fanfic/comedy)일 때는 모든 콘텐츠를 WebNovelContent로 렌더링 */}
+                                {isNarration && !isWebNovelFormat ? (
+                                  // 지문/내레이션 스타일 (debate/documentary 등 비-웹소설 시나리오용)
+                                  (<div className={NOVEL_STYLE.narration}>
+                                    {isDirectorMode ? (
+                                      <div
+                                        contentEditable
+                                        suppressContentEditableWarning
+                                        onBlur={(e) => {
+                                          const newContent = getTextFromContentEditable(e.currentTarget);
+                                          updateDirectorEdit(message.id, { content: newContent });
+                                        }}
+                                        onKeyDown={(e) => {
+                                          if (e.key === 'Enter' && !e.shiftKey) {
+                                            e.preventDefault();
+                                            e.currentTarget.blur();
+                                          }
+                                        }}
+                                        className={NOVEL_STYLE.editable}
+                                        data-testid={`editable-narration-${message.id}`}
+                                        dangerouslySetInnerHTML={{ 
+                                          __html: textToSafeHtml(directorEditedMessages[message.id]?.content ?? cleanContent)
+                                        }}
+                                      />
+                                    ) : (
+                                      <span>{cleanContent}</span>
+                                    )}
+                                  </div>)
+                                ) : isWebNovelFormat ? (
+                                  // 📖 V136.0: 웹소설 포맷 - 화자 라벨 숨김 + 지문/대사 분리 행갈이
+                                  // 📖 V136.7: Director Mode WYSIWYG - 일반 모드 레이아웃 유지하면서 인라인 편집
+                                  (<div className={NOVEL_STYLE.webNovelBlock}>
+                                    <WebNovelContent 
+                                      content={directorEditedMessages[message.id]?.content ?? cleanContent} 
+                                      speakerColor={directorEditedMessages[message.id]?.textColor ?? (message.metadata as any)?.textColor ?? charColor.primary}
+                                      narrationColor={directorEditedMessages[message.id]?.narrationColor ?? (message.metadata as any)?.narrationColor}
+                                      isEditable={isDirectorMode}
+                                      messageId={message.id}
+                                      onContentChange={(newContent) => updateDirectorEdit(message.id, { content: newContent })}
+                                      onDialogueColorChange={(color) => updateDirectorEdit(message.id, { textColor: color })}
+                                      onNarrationColorChange={(color) => updateDirectorEdit(message.id, { narrationColor: color })}
+                                    />
+                                  </div>)
+                                ) : (
+                                  // 대사 스타일: [화자 이름]: "대사"
+                                  (<div className={NOVEL_STYLE.dialogue}>
+                                    <span 
+                                      className={NOVEL_STYLE.speaker}
+                                      style={{ color: charColor.primary }}
+                                    >
+                                      {isDirectorMode ? (
+                                        <input
+                                          type="text"
+                                          key={`novel-name-${message.id}-${displayName}`}
+                                          defaultValue={directorEditedMessages[message.id]?.senderName ?? displayName}
+                                          onBlur={(e) => {
+                                            const newName = e.target.value.trim();
+                                            const originalValue = directorEditedMessages[message.id]?.senderName ?? displayName;
+                                            if (newName && newName !== originalValue) {
+                                              setCascadeDialog({
+                                                type: 'name',
+                                                messageId: message.id,
+                                                originalName: displayName,
+                                                newName: newName,
+                                              });
+                                            }
+                                          }}
+                                          onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+                                          className="bg-transparent border-b border-amber-500/50 focus:border-amber-500 focus:outline-none font-semibold"
+                                          style={{ color: charColor.primary }}
+                                          data-testid={`novel-edit-name-${message.id}`}
+                                        />
+                                      ) : (
+                                        displayName
+                                      )}
+                                      :
+                                    </span>
+                                    {/* 📖 V131.2: 따옴표는 contentEditable 외부에 배치하여 중복 방지 */}
+                                    <span className={NOVEL_STYLE.quote}>
+                                      <span className="select-none pointer-events-none">"</span>
+                                      {isDirectorMode ? (
+                                        <span
+                                          contentEditable
+                                          suppressContentEditableWarning
+                                          onBlur={(e) => {
+                                            const newContent = getTextFromContentEditable(e.currentTarget);
+                                            updateDirectorEdit(message.id, { content: newContent });
+                                          }}
+                                          onKeyDown={(e) => {
+                                            if (e.key === 'Enter' && !e.shiftKey) {
+                                              e.preventDefault();
+                                              e.currentTarget.blur();
+                                            }
+                                          }}
+                                          className={NOVEL_STYLE.editable}
+                                          data-testid={`editable-dialogue-${message.id}`}
+                                          dangerouslySetInnerHTML={{ 
+                                            __html: textToSafeHtml(directorEditedMessages[message.id]?.content ?? cleanContent)
+                                          }}
+                                        />
+                                      ) : (
+                                        cleanContent
+                                      )}
+                                      <span className="select-none pointer-events-none">"</span>
+                                    </span>
+                                  </div>)
+                              )}
+                              </div>
+                            );
+                        }
+                          
+                          // 일반 모드 - 기존 말풍선 스타일 유지
+                          return (
+                            <div className="flex flex-col gap-3">
+                              {chunks.map((chunk, chunkIndex) => (
+                                <div key={chunkIndex} className="relative">
+                                  {/* 🎯 Step 217v3: 아바타 - absolute로 왼쪽 바깥에 배치 */}
+                                  {chunkIndex === 0 && (
+                                    <div 
+                                      className="absolute -left-1 top-0 w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-white font-bold text-lg shadow-md"
+                                      style={{ backgroundColor: charColor.primary }}
+                                    >
+                                      {avatarInitial}
+                                    </div>
+                                  )}
+                                  
+                                  {/* 이름+역할 헤더와 말풍선 - 동일한 들여쓰기 (ml-12) */}
+                                  <div className="ml-12 sm:ml-14">
+                                    {/* 🎯 Step 217v3: 이름+역할 헤더 - 말풍선과 동일한 왼쪽 가이드 */}
+                                    {chunkIndex === 0 && (
+                                      <div className="flex items-baseline gap-2 mb-1 min-w-0">
+                                        {/* 🎬 V94.0: Director Mode - 이름 편집 가능 */}
+                                        {isDirectorMode ? (
+                                          <input
+                                            type="text"
+                                            // 🎬 V94.6: key를 추가하여 cascade 변경 시 input 재렌더링
+                                            key={`name-input-${message.id}-${directorEditedMessages[message.id]?.senderName || displayName}`}
+                                            defaultValue={directorEditedMessages[message.id]?.senderName ?? displayName}
+                                            onBlur={(e) => {
+                                              const newName = e.target.value.trim();
+                                              const originalValue = directorEditedMessages[message.id]?.senderName ?? displayName;
+                                              if (newName && newName !== originalValue) {
+                                                setCascadeDialog({
+                                                  type: 'name',
+                                                  messageId: message.id,
+                                                  originalName: displayName,
+                                                  newName: newName,
+                                                });
+                                              }
+                                            }}
+                                            onKeyDown={(e) => {
+                                              if (e.key === 'Enter') {
+                                                e.currentTarget.blur();
+                                              }
+                                            }}
+                                            className="font-semibold text-sm sm:text-base bg-transparent border-b border-amber-500/50 focus:border-amber-500 focus:outline-none px-1"
+                                            style={{ color: charColor.primary, maxWidth: '180px' }}
+                                            data-testid={`input-edit-name-${message.id}`}
+                                          />
+                                        ) : (
+                                          <span 
+                                            className="font-semibold text-sm sm:text-base truncate"
+                                            style={{ color: charColor.primary }}
+                                          >
+                                            {displayName}
+                                          </span>
+                                        )}
+                                        {role && (
+                                          <span className="text-xs sm:text-sm text-slate-400 truncate">
+                                            {role}
+                                          </span>
+                                        )}
+                                        
+                                        {/* 🎬 V94.0: Director Mode - 편집 툴바 */}
+                                        {isDirectorMode && chunkIndex === 0 && (
+                                          <div className="flex items-center gap-1 ml-auto">
+                                            {/* 위치 변경 토글 */}
+                                            <button
+                                              onClick={() => {
+                                                const currentPosition = directorEditedMessages[message.id]?.position;
+                                                const isCurrentlyLeft = currentPosition ? currentPosition === 'left' : true;
+                                                setCascadeDialog({
+                                                  type: 'position',
+                                                  messageId: message.id,
+                                                  originalName: displayName,
+                                                  newPosition: isCurrentlyLeft ? 'right' : 'left',
+                                                });
+                                              }}
+                                              className="p-1 rounded hover:bg-amber-500/20 text-amber-400 transition-colors"
+                                              title="위치 변경"
+                                              data-testid={`button-swap-position-${message.id}`}
+                                            >
+                                              <ArrowLeftRight className="w-4 h-4" />
+                                            </button>
+                                            {/* 삭제 버튼 */}
+                                            <button
+                                              onClick={() => updateDirectorEdit(message.id, { deleted: true })}
+                                              className="p-1 rounded hover:bg-red-500/20 text-red-400 transition-colors"
+                                              title="삭제"
+                                              data-testid={`button-delete-message-${message.id}`}
+                                            >
+                                              <Trash2 className="w-4 h-4" />
+                                            </button>
+                                          </div>
+                                        )}
+                                      </div>
+                                    )}
+                                    
+                                    {/* 말풍선 영역 */}
+                                    <div className="flex-1 relative group">
+                                    <div
+                                      data-bubble-id={message.id}
+                                      className={`${BUBBLE_STYLE.container} ${BUBBLE_STYLE.rounded} ${BUBBLE_STYLE.text} ${
+                                        (directorEditedMessages[message.id]?.deleted || (message as any).metadata?.directorDeleted) ? 'opacity-30 line-through' : ''
+                                      }`}
+                                      style={{ 
+                                        backgroundColor: charColor.light,
+                                        borderColor: (directorEditedMessages[message.id]?.deleted || (message as any).metadata?.directorDeleted) ? 'rgba(239, 68, 68, 0.5)' : charColor.border
+                                      }}
+                                    >
+                                      {/* 🎬 V134.0: Director Mode - contentEditable div로 변경 (prose와 동일한 렌더링) */}
+                                      {isDirectorMode ? (
+                                        <div
+                                          contentEditable
+                                          suppressContentEditableWarning
+                                          onBlur={(e) => {
+                                            // 🎬 V134.8: innerHTML에서 브라우저 삽입 태그 무시, Shift+Enter만 줄바꿈으로 처리
+                                            const newContent = getTextFromContentEditable(e.currentTarget);
+                                            updateDirectorEdit(message.id, { content: newContent });
+                                          }}
+                                          onKeyDown={(e) => {
+                                            // 🎬 V134.2: Shift+Enter만 줄바꿈, Enter는 blur 처리
+                                            if (e.key === 'Enter') {
+                                              if (e.shiftKey) {
+                                                e.preventDefault();
+                                                document.execCommand('insertLineBreak');
+                                              } else {
+                                                e.preventDefault();
+                                                e.currentTarget.blur();
+                                              }
+                                            }
+                                          }}
+                                          className={`${BUBBLE_STYLE.text} ${BUBBLE_STYLE.editable}`}
+                                          data-testid={`editable-message-content-${message.id}`}
+                                          dangerouslySetInnerHTML={{ 
+                                            __html: textToSafeHtml(directorEditedMessages[message.id]?.content ?? cleanContent)
+                                          }}
+                                        />
+                                      ) : (
+                                        <div className={`${BUBBLE_STYLE.text} [&_p]:text-slate-100 [&_li]:text-slate-100 [&_span]:text-slate-100`}>
+                                          <CitationContent
+                                            content={chunk}
+                                            languageCode={countryConfig.languageCode}
+                                            sources={message.sources}
+                                            metadata={message.metadata}
+                                            conversationSources={allConversationSources}
+                                            isLastChunk={chunkIndex === chunks.length - 1}
+                                            likeButton={chunkIndex === chunks.length - 1 ? (
+                                              <button
+                                                type="button"
+                                                onClick={() => toggleMessageLike(message.id, verdictCharacterName)}
+                                                className="flex-shrink-0 flex items-center gap-1 px-1.5 py-0.5 rounded transition-all hover:scale-105 active:scale-95 relative touch-manipulation cursor-pointer"
+                                                data-testid={`button-like-${message.id}`}
+                                                aria-label="좋아요"
+                                              >
+                                                {/* +1 애니메이션 */}
+                                                {messageLikesState[message.id]?.showPlusOne && (
+                                                  <span 
+                                                    className="absolute -top-3 left-1/2 -translate-x-1/2 text-xs font-bold text-red-400 animate-float-up pointer-events-none"
+                                                  >
+                                                    +1
+                                                  </span>
+                                                )}
+                                                {/* 숫자 먼저 표시 */}
+                                                <span className={`text-sm font-medium ${
+                                                  messageLikesState[message.id]?.isLiked 
+                                                    ? 'text-red-400' 
+                                                    : 'text-slate-400'
+                                                }`}>
+                                                  {(messageLikesState[message.id]?.count || message.likeCount || 0) > 0 
+                                                    ? (messageLikesState[message.id]?.count || message.likeCount || 0)
+                                                    : ''}
+                                                </span>
+                                                {/* 하트 아이콘 */}
+                                                {messageLikesState[message.id]?.isLiked ? (
+                                                  <span className="text-red-500 text-base">❤️</span>
+                                                ) : (
+                                                  <span className="text-slate-400 text-base">♡</span>
+                                                )}
+                                              </button>
+                                            ) : undefined}
+                                          />
+                                        </div>
+                                      )}
+                                      
+                                      {/* Smart Chip - 마지막 말풍선에만 표시 */}
+                                      {chunkIndex === chunks.length - 1 && message.smartChip && message.smartChip.targetNodeId && message.smartChip.label && (
+                                        <SmartChip
+                                          chip={message.smartChip}
+                                          mode={nodeMode}
+                                          onClick={(chip) => {
+                                            console.log(`[🎯 SMART CHIP CLICK] ${chip.targetNodeId} from ${verdictCharacterName}`);
+                                            setActiveDeepDive({
+                                              nodeId: chip.targetNodeId,
+                                              archetype: {
+                                                nodeId: chip.targetNodeId,
+                                                name: chip.label,
+                                                role: chip.targetNodeId,
+                                                desc: chip.contextForNode?.slice(0, 50) || '',
+                                                icon: chip.targetNodeId === 'time' ? '🕰️' : 
+                                                      chip.targetNodeId === 'compare' ? '📊' :
+                                                      chip.targetNodeId === 'fact' ? '🕵️' : '⚖️',
+                                                color: chip.targetNodeId === 'time' ? '#3B82F6' : 
+                                                       chip.targetNodeId === 'compare' ? '#10B981' :
+                                                       chip.targetNodeId === 'fact' ? '#F59E0B' : '#8B5CF6',
+                                                sampleDialogue: chip.contextForNode || ''
+                                              }
+                                            });
+                                          }}
+                                        />
+                                      )}
+                                    </div>
+                                    
+                                    {/* 🎯 V55.2: 말풍선 우측 원형 Summon 버튼 제거됨 - 하단 액션 바의 SUMMON 버튼으로 대체 */}
+                                  </div>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          );
+                        })()}
                         
-                        {/* 말풍선 영역 */}
-                        <div className="flex-1">
-                          <div 
-                            className="relative px-3 sm:px-4 py-2 sm:py-3 rounded-xl sm:rounded-2xl border"
-                            style={{
-                              background: 'linear-gradient(135deg, rgba(51, 65, 85, 0.9) 0%, rgba(30, 41, 59, 0.95) 100%)',
-                              borderColor: 'rgba(100, 116, 139, 0.4)',
-                              boxShadow: '0 2px 8px rgba(0, 0, 0, 0.15)',
-                            }}
+                        {/* 🎙️ 앵커 티저 메시지 - 사용자 질문과 같은 오른쪽 정렬 스타일 */}
+                        {isAnchorTeaser && (
+                          <div
+                            className="user-question"
+                            style={{ marginBottom: '8px' }}
                           >
-                            {/* 헤더: Context 라벨 */}
-                            <div className="flex items-center gap-1.5 mb-1.5">
-                              <span className="text-[10px] sm:text-xs font-medium text-slate-400 uppercase tracking-wider">
-                                {countryConfig?.languageCode === 'ko' ? '배경' : 'Context'}
+                            <div className="[&_p]:text-white [&_*]:text-white leading-[1.6] text-[16px]">
+                              {/* 앵커 티저 내용에서 불필요한 패턴 제거 */}
+                              <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                                {message.content
+                                  .replace(/[^\n]*너는 어디 쪽\??[^\n]*/g, '')
+                                  .replace(/[^\n]*너는 어느\s*쪽\??[^\n]*/g, '')
+                                  .replace(/\n{2,}/g, '\n')
+                                  .trim()}
+                              </ReactMarkdown>
+                            </div>
+                          </div>
+                        )}
+                        
+                        {/* 🚫 Step 60: SUMMON_FAILED 시스템 메시지 - 회색/빨간 스타일 */}
+                        {isSystemMessage && (
+                          <div
+                            className="rounded-xl px-4 py-3 shadow-sm border bg-slate-700/50 border-red-800/50 text-slate-400"
+                            style={{ marginBottom: '8px' }}
+                            data-testid="system-message-summon-failed"
+                          >
+                            <div className="flex items-center gap-2">
+                              <span className="text-sm text-slate-400 italic">
+                                {message.content}
                               </span>
                             </div>
-                            {/* 내용 */}
-                            <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                              {message.content}
+                          </div>
+                        )}
+                        
+                        {/* 📖 V133.0: Scene Break - 웹소설 스타일 씬 헤더 (이미지 레퍼런스 기반) */}
+                        {isSceneBreak && selectedGenre && (() => {
+                          // Scene 번호 추출
+                          const sceneMatch = message.content?.match(/Scene\s+(\d+)/i);
+                          const sceneNumber = sceneMatch ? parseInt(sceneMatch[1], 10) : currentSceneNumber;
+                          
+                          // 해당 Scene의 설정 가져오기
+                          const sceneData = sceneHistory.find(s => s.sceneNumber === sceneNumber);
+                          const time = sceneData?.settings?.time || directorsNoteFields.time || scenarioFields.time || '';
+                          const location = sceneData?.settings?.location || directorsNoteFields.location || scenarioFields.location || '';
+                          const summary = sceneData?.settings?.coreSituation || directorsNoteFields.coreSituation || scenarioFields.coreSituation || '';
+                          
+                          return (
+                            <div 
+                              className={`${NOVEL_STYLE.container} ${NOVEL_STYLE.sceneHeader}`}
+                              data-testid={`scene-break-${sceneNumber}`}
+                              onClick={() => {
+                                const idx = sceneHistory.findIndex(s => s.sceneNumber === sceneNumber);
+                                if (idx >= 0) handleFocusScene(idx);
+                              }}
+                            >
+                              {/* Scene Title: SCENE N only - V510.2 simplified */}
+                              <div className={NOVEL_STYLE.sceneTitle}>
+                                SCENE {sceneNumber}
+                              </div>
+                            </div>
+                          );
+                        })()}
+                        
+                        {/* 일반 에이전트 메시지 헤더 */}
+                        {!isUser && !isVerdictMessage && !isAnchorTeaser && !isSystemMessage && agent && (
+                          <div className="flex items-center gap-2 mb-2">
+                            <div
+                              className="w-8 h-8 rounded-full flex items-center justify-center text-sm"
+                              style={{ backgroundColor: agent.backgroundColor }}
+                            >
+                              <span>{agent.icon || '🤖'}</span>
+                            </div>
+                            <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                              {agent.name}
+                            </span>
+                            <span className="text-xs text-gray-500">
+                              {formatMessageTime(message.createdAt)}
+                            </span>
+                          </div>
+                        )}
+                        
+                        {/* 일반 메시지 (VERDICT이 아닌 경우, 앵커 티저도 아닌 경우, 시스템 메시지도 아닌 경우, Scene Break도 아닌 경우) */}
+                        {!isVerdictMessage && !isAnchorTeaser && !isSystemMessage && !isSceneBreak && (
+                          <div
+                            className={isUser ? 'user-question' : 'minimal-message assistant'}
+                            style={{ marginBottom: '8px' }}
+                          >
+                            <div className={`${isUser ? '[&_p]:text-white [&_*]:text-white' : 'prose prose-sm max-w-none dark:prose-invert'} leading-[1.6] text-[16px]`}>
+                              {/* 📚 사용자 메시지가 아닌 경우 Perplexity 스타일 인용 지원 */}
+                              {isUser ? (
+                                <>
+                                  {/* 🎯 Step 16v2 Fix: 사용자 질문 - 줄바꿈 없이 자연스럽게 표시 */}
+                                  <span className="text-white whitespace-normal">
+                                    {message.content}
+                                  </span>
+                                </>
+                              ) : (
+                                <CitationContent
+                                  content={message.content}
+                                  sources={message.sources}
+                                  metadata={message.metadata}
+                                  languageCode={countryConfig.languageCode}
+                                  conversationSources={allConversationSources}
+                                />
+                              )}
+                            </div>
+                          </div>
+                        )}
+
+                        {!isUser && message.references && message.references.length > 0 && (
+                          <div className="mt-2 space-y-1">
+                            {message.references.map((ref, idx) => (
+                              <a
+                                key={ref.id}
+                                href={ref.url || '#'}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="flex items-center gap-2 text-xs text-blue-600 dark:text-blue-400 hover:underline"
+                                data-testid={`reference-${ref.id}`}
+                              >
+                                <ExternalLink className="h-3 w-3" />
+                                <span>{idx + 1}. {ref.title}</span>
+                              </a>
+                            ))}
+                          </div>
+                        )}
+
+                        {!isUser && message.followUpQuestions && message.followUpQuestions.length > 0 && (
+                          <div className="mt-3 space-y-2">
+                            <p className="text-xs font-medium text-gray-600 dark:text-gray-400">
+                              {countryConfig.languageCode === 'ko' ? '이 관점에서 더 알아보기:' : countryConfig.languageCode === 'ja' ? 'この視点でもっと詳しく:' : 'Explore more from this perspective:'}
                             </p>
+                            <div className="flex flex-wrap gap-2">
+                              {message.followUpQuestions.map((followUp) => (
+                                <Button
+                                  key={followUp.id}
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => handleFollowUpClick(followUp.question)}
+                                  className="text-xs h-auto py-2 px-3 min-h-[44px]"
+                                  data-testid={`followup-${followUp.id}`}
+                                >
+                                  {followUp.question}
+                                </Button>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        {/* 🎬 V113.0: 시나리오 모드에서는 "다른 관점" 섹션 숨김 (Character Lockdown) */}
+                        {!isUser && message.id && perspectivesByMessage[message.id] && perspectivesByMessage[message.id].length > 0 && !selectedGenre && (
+                          <div className="mt-3 space-y-2">
+                            <p className="text-xs font-medium text-gray-600 dark:text-gray-400">
+                              {countryConfig.languageCode === 'ko' ? '다른 관점에서 보기:' : countryConfig.languageCode === 'ja' ? '他の視点から見る:' : 'See other perspectives:'}
+                            </p>
+                            <div className="flex flex-wrap gap-2">
+                              <TooltipProvider>
+                              {perspectivesByMessage[message.id]
+                                .filter(persona => persona.dialogue) // 🎬 시나리오 작가 모드: dialogue 없는 persona 제외
+                                .map((persona) => {
+                                console.log(`[🎨 RENDER] Rendering perspective button: ${persona.name} for message ${message.id}`);
+                                
+                                // Check if already replied
+                                const hasReplied = perspectiveReplies[message.id]?.some(r => r.persona === persona.name);
+                                
+                                // 📊 카테고리별 데이터 가용성 확인 (이름에서 키워드 추출 → 카테고리 매핑)
+                                // persona.role은 시스템 역할(jester, protagonist 등)이므로 persona.name에서 직업/분야 키워드를 찾음
+                                const availability = perspectiveAvailabilityByMessage[message.id!];
+                                const category = getRoleCategoryByKeyword(persona.name);
+                                const hasData = !availability || !category || availability[category] !== false;
+                                console.log(`[📊 AVAILABILITY CHECK] ${persona.name}: role=${persona.role}, category=${category}, hasData=${hasData}, availability=`, availability);
+                                
+                                // 🎯 V10.7: 실제 발언자(isActive=true) vs 대기자(isActive=false) 스타일 분기
+                                const isActiveSpeaker = persona.isActive !== false; // 기본값 true (하위 호환)
+                                
+                                const buttonContent = (
+                                <Button
+                                  key={persona.name}
+                                  variant={hasReplied ? "default" : "outline"}
+                                  size="sm"
+                                  onClick={() => {
+                                    // Always update current perspective for visual feedback
+                                    setCurrentPerspective(prev => ({
+                                      ...prev,
+                                      [message.id!]: persona
+                                    }));
+                                    
+                                    // 🎬 시나리오 작가 모드: dialogue 즉시 표시 (API 재호출 없음)
+                                    if (!hasReplied && persona.dialogue) {
+                                      console.log(`[💬 INSTANT REPLY] Showing pre-generated dialogue for ${persona.name}`);
+                                      
+                                      setPerspectiveReplies(prev => ({
+                                        ...prev,
+                                        [message.id!]: [
+                                          ...(prev[message.id!] || []),
+                                          {
+                                            persona: persona.name,
+                                            role: persona.role,
+                                            reply: persona.dialogue || '',
+                                            color: persona.color
+                                          }
+                                        ]
+                                      }));
+                                    }
+                                  }}
+                                  disabled={hasReplied}
+                                  className={`text-xs h-auto py-2 px-3 min-h-[44px] transition-all duration-150
+                                    ${!hasReplied ? 'hover:scale-[1.02] hover:shadow-md hover:-translate-y-0.5 active:scale-[0.98] active:translate-y-0 active:shadow-sm' : ''}
+                                    ${!hasData ? 'opacity-50 grayscale' : ''}
+                                    ${!isActiveSpeaker ? 'opacity-60 border-dashed' : ''}
+                                  `}
+                                  style={{
+                                    borderColor: hasReplied ? persona.color : (!isActiveSpeaker ? '#9CA3AF' : undefined),
+                                    backgroundColor: hasReplied ? `${persona.color}20` : undefined,
+                                  }}
+                                  data-testid={`perspective-${message.id}-${persona.name}`}
+                                >
+                                  {/* 🎯 V10.7: 실제 발언자는 체크마크, 대기자는 점선 원 */}
+                                  {isActiveSpeaker ? (
+                                    <span 
+                                      className="inline-block w-2 h-2 rounded-full mr-2"
+                                      style={{ backgroundColor: hasData ? persona.color : '#9CA3AF' }}
+                                    />
+                                  ) : (
+                                    <span 
+                                      className="inline-block w-2 h-2 rounded-full mr-2 border border-dashed"
+                                      style={{ borderColor: '#9CA3AF' }}
+                                    />
+                                  )}
+                                  {persona.name} ({persona.role})
+                                  {isActiveSpeaker && <span className="ml-1 text-green-500">✓</span>}
+                                </Button>
+                                );
+                                
+                                // 📊 데이터 없는 경우 툴팁 래핑
+                                if (!hasData) {
+                                  return (
+                                    <Tooltip key={persona.name}>
+                                      <TooltipTrigger asChild>
+                                        {buttonContent}
+                                      </TooltipTrigger>
+                                      <TooltipContent>
+                                        <p>추가 정보 없음</p>
+                                      </TooltipContent>
+                                    </Tooltip>
+                                  );
+                                }
+                                
+                                return buttonContent;
+                              })}
+                              </TooltipProvider>
+                            </div>
+                          </div>
+                        )}
+
+                        {!isUser && message.id && perspectiveReplies[message.id] && perspectiveReplies[message.id].length > 0 && (
+                          <div className="mt-4 space-y-3 w-full">
+                            {perspectiveReplies[message.id].map((reply, idx) => (
+                              <div 
+                                key={`${reply.persona}-${idx}`} 
+                                className="flex items-start gap-3 w-full"
+                              >
+                                <div className="flex-shrink-0 text-2xl mt-1">↳</div>
+                                <div 
+                                  className="flex-1 min-w-0 p-4 rounded-xl shadow-sm border"
+                                  style={{ 
+                                    backgroundColor: getColorWithOpacity(reply.color, 0.03),
+                                    borderColor: getColorWithOpacity(reply.color, 0.3)
+                                  }}
+                                >
+                                  <div className="flex items-center gap-2 mb-2">
+                                    <span 
+                                      className="inline-block w-2.5 h-2.5 rounded-full"
+                                      style={{ backgroundColor: reply.color }}
+                                    />
+                                    <span className="font-bold text-sm text-gray-700 dark:text-gray-300">
+                                      {reply.persona}의 반박
+                                    </span>
+                                    <span className="text-xs text-gray-500 dark:text-gray-400">
+                                      ({reply.role})
+                                    </span>
+                                  </div>
+                                  <p className="text-gray-800 dark:text-gray-200 leading-relaxed whitespace-pre-wrap break-words">
+                                    {reply.reply}
+                                  </p>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+
+                        {isUser && (
+                          <div className="text-xs text-gray-400 dark:text-gray-500 mt-1 text-center">
+                            {formatMessageTime(message.createdAt)}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                    {/* 🎯 Step 208-INLINE: 타겟 메시지 바로 다음에 인라인 reply 블록 */}
+                    {inlineReplyBlock}
+                  </Fragment>
+                );
+              });
+              })()}
+
+              {/* 🎯 V87.6: 표준 챗봇 타이핑 인디케이터 - 왼쪽 배치 (AI 응답이 올 자리) */}
+              {/* isWaitingForResponse 또는 expandingSpeaker가 있으면 즉시 표시 */}
+              {(isWaitingForResponse || expandingSpeaker) && (
+                <div className="flex justify-start">
+                  <div className="bg-slate-700/60 rounded-2xl px-4 py-3">
+                    <div className="flex flex-col gap-2">
+                      <div className="flex gap-1">
+                        <div className="w-2 h-2 bg-slate-300 rounded-full animate-bounce" style={{ animationDuration: '0.6s', animationDelay: '0ms' }}></div>
+                        <div className="w-2 h-2 bg-slate-300 rounded-full animate-bounce" style={{ animationDuration: '0.6s', animationDelay: '150ms' }}></div>
+                        <div className="w-2 h-2 bg-slate-300 rounded-full animate-bounce" style={{ animationDuration: '0.6s', animationDelay: '300ms' }}></div>
+                      </div>
+                      {/* 🎬 V109.2: 턴 생성 진행률 표시 */}
+                      {generationProgress && (
+                        <div className="flex flex-col gap-1" data-testid="generation-progress">
+                          <div className="flex items-center gap-2 text-xs text-slate-300">
+                            <span>{generationProgress.current}/{generationProgress.total}</span>
+                            <span className="text-slate-400">
+                              {countryConfig.languageCode === 'ko' ? '턴 생성 중' : 'turns generating'}
+                            </span>
+                          </div>
+                          <div className="w-32 h-1.5 bg-slate-600 rounded-full overflow-hidden">
+                            <div 
+                              className="h-full bg-gradient-to-r from-blue-500 to-purple-500 rounded-full transition-all duration-300 ease-out"
+                              style={{ width: `${(generationProgress.current / generationProgress.total) * 100}%` }}
+                            />
                           </div>
                         </div>
-                      </div>
-                    )}
-                    
-                    {/* VERDICT 캐릭터 메시지 - Step 45: 통일된 포맷 + 캐릭터별 색상 */}
-                    {/* 🎯 Step 16v2: 긴 메시지는 의미 기반으로 2-3개 말풍선으로 분할 */}
-                    {isVerdictMessage && verdictCharacterName && (() => {
-                      const charColor = getCharacterColor(verdictCharacterName);
-                      const { displayName: parsedName, role } = parseCharacterForAvatar(verdictCharacterName);
-                      // 🎬 V94.0: Director Mode - 편집된 이름 우선 사용
-                      let displayName = directorEditedMessages[message.id]?.senderName ?? parsedName;
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
+              
+              {/* 🎯 V81.8: 4번째 AI 메시지 후 12초 지연 로딩 인디케이터 - 왼쪽 배치 (AI가 곧 응답할 예정) */}
+              {showDelayedLoading && !isWaitingForResponse && !expandingSpeaker && (
+                <div className="flex justify-start">
+                  <div className="bg-slate-700/60 rounded-2xl px-4 py-3">
+                    <div className="flex gap-1">
+                      <div className="w-2 h-2 bg-slate-300 rounded-full animate-bounce" style={{ animationDuration: '0.6s', animationDelay: '0ms' }}></div>
+                      <div className="w-2 h-2 bg-slate-300 rounded-full animate-bounce" style={{ animationDuration: '0.6s', animationDelay: '150ms' }}></div>
+                      <div className="w-2 h-2 bg-slate-300 rounded-full animate-bounce" style={{ animationDuration: '0.6s', animationDelay: '300ms' }}></div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* 🎯 Step 16v2: TeaserCarousel 제거됨 - 노드 질문은 손 아이콘 팝업에 통합 */}
+
+              {/* 🎯 Step 13: DeepDivePanel - 노드 클릭 시 심화 브리핑 */}
+              <DeepDivePanel
+                isOpen={!!activeDeepDive}
+                onClose={() => setActiveDeepDive(null)}
+                node={activeDeepDive?.archetype || null}
+                topic={displayedMessages[0]?.content?.slice(0, 100) || ''}
+                context={displayedMessages.slice(-3).map(m => m.content).join('\n')}
+                mode={nodeMode}
+                onRequestBriefing={async (nodeId: string, ctx: string) => {
+                  const response = await fetch('/api/node-briefing', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      nodeId,
+                      topic: displayedMessages[0]?.content?.slice(0, 200) || '',
+                      context: ctx,
+                      mode: nodeMode
+                    })
+                  });
+                  const data = await response.json();
+                  if (data.success) {
+                    return data.briefing;
+                  }
+                  throw new Error(data.error || 'Failed to get briefing');
+                }}
+              />
+
+              {/* 🎯 Step 215: Legal disclaimer removed from chat area - now only in top bar + modal */}
+              
+              {/* 🎬 V59.0: Watch Mode 턴 렌더링 - VERDICT 메시지와 완전히 동일한 CSS/컴포넌트 공유 */}
+              {/* 🎬 V128.0: 시나리오 모드에서 메신저 스타일 간격 조정 */}
+              {/* 🎬 V129.0: 첫 번째 발화자를 주인공으로 판별 */}
+              {/* 🎬 V130.0: 다인원 시나리오를 위한 지능형 단체 채팅 레이아웃 */}
+              {watchModeTurns.length > 0 && (() => {
+                // 🎬 V129.0: 첫 번째 발화자(주인공) 판별 - 시나리오 모드에서만
+                const firstSpeakerId = watchModeTurns.find(t => t.speakerId)?.speakerId || '';
+                
+                // 🎬 V130.0: 참여자 수 파악 (3인 이상 대화 감지)
+                const uniqueSpeakerIds = new Set(watchModeTurns.map(t => t.speakerId).filter(Boolean));
+                const isMultilateralConversation = uniqueSpeakerIds.size >= 3;
+                
+                return (
+                  <div className={selectedGenre ? "space-y-4" : "space-y-3"} data-testid="watch-mode-turns">
+                    {watchModeTurns.map((turn, idx) => {
+                      // 🎬 V130.0: 이전 발화자 확인 (연속 발화 감지)
+                      const prevTurn = idx > 0 ? watchModeTurns[idx - 1] : null;
+                      const isConsecutiveSameSpeaker = prevTurn && prevTurn.speakerId === turn.speakerId;
+                      // 🎬 V94.8: Watch Mode 임시 메시지 ID (음수 + idx 기반으로 각 메시지 고유 ID)
+                      const watchMessageId = -(idx + 1000);
                       
-                      // 🎬 V118.0: Persona Identity Lockdown - 시나리오 모드에서 Casting 이름으로 100% 강제 치환
-                      if (selectedGenre && characterInputChips.length > 0) {
-                        // Casting 이름과 가장 유사한 이름 찾기 (부분 매칭)
-                        const matchedCastName = characterInputChips.find(castName => {
-                          const castNameNormalized = castName.toLowerCase().trim();
-                          const displayNameNormalized = displayName.toLowerCase().trim();
-                          // 정확 매칭 또는 포함 관계
-                          return castNameNormalized === displayNameNormalized ||
-                                 castNameNormalized.includes(displayNameNormalized) ||
-                                 displayNameNormalized.includes(castNameNormalized);
-                        });
-                        if (matchedCastName) {
-                          displayName = matchedCastName; // Casting 이름으로 치환
-                        } else {
-                          // 🎬 V118.0 Fix: 시스템 페르소나 명칭이면 role에서 힌트 찾기, 없으면 원본 유지
-                          const systemLabels = ['교수', '박사', '전문가', 'professor', 'expert', 'doctor', '연구원', '분석가', '학자'];
-                          const isSystemLabel = systemLabels.some(label => displayName.toLowerCase().includes(label.toLowerCase()));
-                          if (isSystemLabel && role) {
-                            // role에서 캐스팅 매칭 시도
-                            const roleMatchedCast = characterInputChips.find(castName => 
-                              role.toLowerCase().includes(castName.toLowerCase()) ||
-                              castName.toLowerCase().includes(role.toLowerCase())
-                            );
-                            if (roleMatchedCast) {
-                              displayName = roleMatchedCast;
-                            }
-                            // 매칭 안 되면 원본 displayName 유지 (misattribution 방지)
-                          }
+                      // 🎬 V94.7: Director Mode - 삭제된 Watch Mode 메시지 숨김
+                      const isLocallyDeleted = directorEditedMessages[watchMessageId]?.deleted;
+                      if (isLocallyDeleted) {
+                        return null;
+                      }
+                      
+                      // 🎬 V94.8: Director Mode - 위치 변경 적용
+                      const editedPosition = directorEditedMessages[watchMessageId]?.position;
+                      
+                      // 🎯 V68.5: speakerId는 내부용 - UI에는 speakerLabel만 표시 (축약 ID 노출 방지)
+                      const effectiveLabel = turn.speakerLabel || '참여자';
+                      
+                      // 🎬 V128.0: 시나리오 모드 판별 및 파스텔 색상 사용
+                      const isScenarioMode = !!selectedGenre;
+                      
+                      // 📖 V136.0: 웹소설 포맷 엔진 - 창작 장르에서 화자 라벨 숨기고 서술+대사 분리 표시
+                      // V136.4: 웹소설 포맷 감지 개선 - 대괄호 유무와 관계없이 감지
+                      // 웹소설 포맷 특징: 서술문(주어가 화자) + 따옴표 대사 (분리 레이아웃)
+                      // 토론 포맷 특징: 메타데이터 + 대사가 한 줄에 붙어있음
+                      // 📖 V510.2: 6개 창작 장르 전체 지원
+                      const hasQuotedDialogue = /"[^"]+"|"[^"]+"|「[^」]+」/.test(turn.text);
+                      const lines = turn.text.split('\n').filter(l => l.trim());
+                      // 메타데이터 패턴: [name::icon::role] 또는 name::icon::role (대괄호 없음)
+                      // 이모지 포함 지원: (?:[^\[\]]+) 대신 더 넓은 패턴 사용
+                      const metadataOnlyPattern = /^(?:\[)?([^:\[\]\n]+)::[^:\[\]\n]+::[^:\[\]\n]*(?:\])?\s*$/;
+                      const firstLineIsMetadataOnly = lines.length > 0 && metadataOnlyPattern.test(lines[0]);
+                      // 서술문 패턴: 한글/영어 주어로 시작하는 문장 (화자 이름 포함)
+                      const hasNarrationStyle = lines.length >= 2 && 
+                        !lines[0].startsWith('"') && 
+                        !lines[0].startsWith('"') &&
+                        (firstLineIsMetadataOnly || /^[가-힣A-Za-z]/.test(lines[0]));
+                      const isWebNovelFormat = selectedGenre 
+                        ? ['romance', 'regression', 'office', 'fantasy', 'comedy', 'fanfic'].includes(selectedGenre.toLowerCase())
+                        : (hasNarrationStyle && hasQuotedDialogue);
+                      
+                      // 🎬 V129.0: 첫 번째 발화자(주인공)는 오른쪽, 나머지는 왼쪽
+                      const isProtagonist = isScenarioMode && turn.speakerId === firstSpeakerId;
+                      // 🎬 V132.9: Director Mode 위치 우선순위: 현재 편집 > 저장된 위치 > 자동 배치
+                      const savedPosition = turn.speakerPosition;
+                      const isRightAligned = editedPosition 
+                        ? editedPosition === 'right' 
+                        : savedPosition 
+                          ? savedPosition === 'right'
+                          : isProtagonist;
+                      
+                      const charColor = isScenarioMode 
+                        ? getScenarioPastelColor(effectiveLabel) 
+                        : getCharacterColor(effectiveLabel);
+                      const avatarInitial = effectiveLabel.charAt(0)?.toUpperCase() || '?';
+                      let { displayName, role } = parseCharacterForAvatar(effectiveLabel);
+                      
+                      // 🎯 V80.6: speakerId 기반으로 speakerChips에서 정확한 정보 조회
+                      // speakerLabel에 역할이 없거나, 관점 목록과 일치시키기 위해 speakerChips 참조
+                      const matchingSpeaker = speakerChips.find(s => s.speakerId === turn.speakerId);
+                      if (matchingSpeaker) {
+                        displayName = matchingSpeaker.name; // 관점 목록과 동일한 이름 사용
+                        // 🎬 V128.0: 시나리오 모드에서는 자동 직함 숨김
+                        role = isScenarioMode ? '' : (matchingSpeaker.title || role);
+                      } else if (!role) {
+                        // speakerId 매칭 실패 시 이름 기반 fallback
+                        const fallbackSpeaker = speakerChips.find(s => 
+                          displayName.includes(s.name) || s.name.includes(displayName)
+                        );
+                        if (fallbackSpeaker?.title && !isScenarioMode) {
+                          role = fallbackSpeaker.title;
+                          displayName = fallbackSpeaker.name;
+                        } else if (fallbackSpeaker) {
+                          displayName = fallbackSpeaker.name;
+                          role = ''; // 🎬 V128.0: 시나리오 모드 직함 숨김
                         }
                       }
                       
-                      // 메시지 내용 정리
-                      // 🎬 V132.5: Director 편집 내용이 있으면 우선 적용 (편집 후에도 입력 유지)
-                      let cleanContent = directorEditedMessages[message.id]?.content ?? message.content;
-                      // 🎯 Step 225 Fix: 시스템 태그 완전 제거 (Director 편집이 없을 때만 정제)
-                      if (!directorEditedMessages[message.id]?.content) {
-                        cleanContent = cleanContent
-                          .replace(new RegExp(`${SYSTEM_TAGS.OBJECTIVE_SUMMARY_START.replace(/[[\]]/g, '\\$&')}[\\s\\S]*?${SYSTEM_TAGS.OBJECTIVE_SUMMARY_END.replace(/[[\]]/g, '\\$&')}`, 'g'), '')
-                          .replace(new RegExp(SYSTEM_TAGS.OBJECTIVE_SUMMARY_END.replace(/[[\]]/g, '\\$&'), 'g'), '')
-                          .replace(new RegExp(SYSTEM_TAGS.OBJECTIVE_SUMMARY_START.replace(/[[\]]/g, '\\$&'), 'g'), '')
-                          .replace(/\[[^\]]+::[^\]]+::[^\]]+::[^\]]+\]/g, '') // [Name::Title::Icon::Role] 패턴 제거
-                          .replace(/\[[^\]]+::[^\]]+::[^\]]+\]/g, '') // [Name::Title::Role] 패턴 제거
-                          .replace(/\[[^\]]+::[^\]]+\]/g, ''); // [Name::Role] 패턴 제거
-                        cleanContent = cleanContent.replace(/^\*\*[^\s\*]+\s*[^\*]+\*\*\s*\n*/m, '');
-                        
-                        // 🎬 V118.0: 시나리오 모드에서 뉴스 주석([1], [2] 등) 완벽 필터링
-                        if (selectedGenre) {
-                          cleanContent = cleanContent.replace(/\[\d+\]/g, ''); // [1], [2], [3] 등 제거
-                          cleanContent = cleanContent.replace(/\s+/g, ' '); // 연속 공백 정리
-                        }
-                        cleanContent = cleanContent.trim();
+                      // 🎬 V128.0: 시나리오 모드에서 자동 생성 직함 제거
+                      if (isScenarioMode) {
+                        role = '';
                       }
                       
-                      // 🎯 의미 기반 분할 로직
-                      const computeSemanticChunks = (text: string): string[] => {
-                        // 최소 분할 길이: 200자 이상일 때만 분할 시도
-                        if (text.length < 200) return [text];
-                        
-                        // 한국어 전환어/구조 마커 (우선순위별)
-                        const transitionMarkers = [
-                          // 결론/요약 (최고 우선순위)
-                          { pattern: /\.\s*(결국|요약하면|정리하면|결론적으로|내 생각엔|내 생각에)/g, score: 5 },
-                          // 대조/전환 (높은 우선순위)
-                          { pattern: /\.\s*(하지만|그런데|그러나|반면|반대로|한편|솔직히)/g, score: 4 },
-                          // 추가/발전 (중간 우선순위)
-                          { pattern: /\.\s*(게다가|더욱이|또한|그리고|심지어|뿐만 아니라)/g, score: 3 },
-                          // 예시/설명 (낮은 우선순위)
-                          { pattern: /\.\s*(예를 들어|예컨대|즉|다시 말해)/g, score: 2 },
-                          // 시간 전환
-                          { pattern: /\.\s*(지금|현재|요즘|과거에는?|예전에는?|그때)/g, score: 3 },
-                        ];
-                        
-                        // 문장 단위로 분할 (마침표, 물음표, 느낌표 기준)
-                        const sentences = text.split(/(?<=[.?!])\s+/).filter(s => s.trim());
-                        if (sentences.length < 2) return [text];
-                        
-                        // 각 문장 시작점에 점수 매기기
-                        const candidates: { index: number; score: number; pos: number }[] = [];
-                        let charPos = 0;
-                        
-                        for (let i = 1; i < sentences.length; i++) {
-                          charPos += sentences[i - 1].length + 1;
-                          let score = 0;
-                          
-                          // 전환어 점수 계산
-                          for (const marker of transitionMarkers) {
-                            if (marker.pattern.test('.' + sentences[i])) {
-                              score = Math.max(score, marker.score);
-                            }
-                            marker.pattern.lastIndex = 0; // 정규식 리셋
-                          }
-                          
-                          // 빈 줄(단락 구분)이 있으면 추가 점수
-                          if (text.substring(charPos - 5, charPos + 5).includes('\n\n')) {
-                            score += 2;
-                          }
-                          
-                          // 길이 균형 점수 (중간 지점에 가까울수록 높음)
-                          const ratio = charPos / text.length;
-                          if (ratio > 0.3 && ratio < 0.7) score += 1;
-                          
-                          if (score > 0) {
-                            candidates.push({ index: i, score, pos: charPos });
-                          }
-                        }
-                        
-                        // 점수 높은 순 정렬
-                        candidates.sort((a, b) => b.score - a.score);
-                        
-                        // 분할점 선택 (최대 2개 = 3청크)
-                        const MIN_CHUNK_LENGTH = 120;
-                        const splitIndices: number[] = [];
-                        
-                        for (const cand of candidates) {
-                          if (splitIndices.length >= 2) break;
-                          
-                          // 이미 선택된 분할점과 너무 가까우면 스킵
-                          const tooClose = splitIndices.some(idx => {
-                            const existingPos = sentences.slice(0, idx).join(' ').length;
-                            return Math.abs(cand.pos - existingPos) < MIN_CHUNK_LENGTH;
-                          });
-                          
-                          if (!tooClose) {
-                            splitIndices.push(cand.index);
-                          }
-                        }
-                        
-                        // 분할점이 없으면 원본 반환
-                        if (splitIndices.length === 0) return [text];
-                        
-                        // 청크 생성
-                        splitIndices.sort((a, b) => a - b);
-                        const chunks: string[] = [];
-                        let start = 0;
-                        
-                        for (const idx of splitIndices) {
-                          const chunk = sentences.slice(start, idx).join(' ').trim();
-                          if (chunk.length >= MIN_CHUNK_LENGTH) {
-                            chunks.push(chunk);
-                            start = idx;
-                          }
-                        }
-                        
-                        // 마지막 청크
-                        const lastChunk = sentences.slice(start).join(' ').trim();
-                        if (lastChunk.length > 0) {
-                          // 마지막 청크가 너무 짧으면 이전 청크에 병합
-                          if (lastChunk.length < MIN_CHUNK_LENGTH && chunks.length > 0) {
-                            chunks[chunks.length - 1] += ' ' + lastChunk;
-                          } else {
-                            chunks.push(lastChunk);
-                          }
-                        }
-                        
-                        return chunks.length > 0 ? chunks : [text];
-                      };
+                      // 🎬 V129.0: Scene 타이틀 중앙 배치 검사 (--- Scene N --- 패턴)
+                      const isSceneTitle = /^---\s*Scene\s*\d+/i.test(turn.text.trim()) || 
+                                           /^【.*】$/.test(turn.text.trim()) ||
+                                           turn.text.trim().startsWith('---') && turn.text.trim().endsWith('---');
                       
-                      // 🎬 V132.4: Director Mode일 때 chunk 분할 건너뛰기 - 전체 내용을 단일 블록으로 편집
-                      const chunks = isDirectorMode ? [cleanContent] : computeSemanticChunks(cleanContent);
+                      // 🎬 V130.0: 지문(Stage Direction) 감지 - 3인 이상 대화에서만 특별 처리
+                      // 지문 패턴: (지문 텍스트), *액션*, [배경 설명]
+                      const isStageDirection = isScenarioMode && isMultilateralConversation && (
+                        (// *액션*
+                        /^\(.*\)$/.test(turn.text.trim()) || // (지문)
+                        /^\*.*\*$/.test(turn.text.trim()) || /^\[.*\]$/.test(turn.text.trim()))    // [배경 설명]
+                      );
                       
-                      // 🎯 Step 207: 디버그 로그 - VERDICT 메시지 렌더링 확인 (세션당 1회)
-                      if (typeof window !== 'undefined' && !(window as any).__step207LogShown) {
-                        console.log('[📱 Step 207] VERDICT 메시지 렌더링: CallNAskUnified.tsx - 모바일 헤더 적용됨');
-                        (window as any).__step207LogShown = true;
+                      // 🎬 V131.0: Scene 소개/내레이션 감지 (개선된 패턴 매칭)
+                      // Scene 소개는 말풍선 없이 중앙 정렬로 표시
+                      // 감지 기준: 텍스트 내용에 Scene 설정 태그 포함 또는 speakerId가 narrator
+                      
+                      // 확장된 Scene 소개 패턴 (대소문자 무관)
+                      const sceneIntroPatterns = [
+                        // 영어 태그
+                        /\[time\]/i, /\[location\]/i, /\[setting\]/i, /\[scene\]/i, /\[mood\]/i, /\[place\]/i,
+                        // 한국어 태그
+                        /\[시간\]/, /\[장소\]/, /\[배경\]/, /\[분위기\]/, /\[상황\]/,
+                        // 한국어 시간/장소 표현 (대괄호 포함)
+                        /\[늦은\s*(밤|오후|아침|저녁|새벽)/i,
+                        /\[어느\s*(날|늦은|이른|화창한)/i,
+                        /\[오후|오전|아침|저녁|밤|새벽]/,
+                        // 영어 시간 표현
+                        /\[(late|early|morning|evening|night|afternoon|dawn|dusk)/i,
+                        // 장소 시작 패턴
+                        /\[(서울|부산|대전|인천|카페|학교|공원|거리|집|사무실|연습실)/,
+                        /\[(seoul|tokyo|new york|café|school|park|street|home|office)/i
+                      ];
+                      
+                      const hasSceneIntroTag = sceneIntroPatterns.some(pattern => pattern.test(turn.text));
+                      
+                      // 내레이터/시스템 감지 (대소문자 무관)
+                      const speakerIdLower = (turn.speakerId || '').toLowerCase();
+                      const speakerLabelLower = (turn.speakerLabel || '').toLowerCase();
+                      const isNarratorSpeaker = 
+                        !turn.speakerId || 
+                        speakerIdLower === 'narrator' || 
+                        speakerIdLower === 'system' ||
+                        speakerIdLower.includes('narrator') ||
+                        !turn.speakerLabel ||
+                        speakerLabelLower.includes('narrator') ||
+                        speakerLabelLower.includes('내레이터') ||
+                        speakerLabelLower === '진행자' ||
+                        speakerLabelLower === '해설' ||
+                        speakerLabelLower === '나레이션';
+                      
+                      const isSceneIntro = isScenarioMode && (hasSceneIntroTag || isNarratorSpeaker);
+                      
+                      // 🎬 V129.0 + V130.0 + V131.0 + V132.0: Scene 타이틀, 지문, Scene 소개는 중앙 배치
+                      // V132.0: Scene 박스도 편집/삭제 가능
+                      if (isScenarioMode && (isSceneTitle || isStageDirection || isSceneIntro)) {
+                        const isSceneBoxDeleted = directorEditedMessages[watchMessageId]?.deleted;
+                        // 🎬 V134.0: contentEditable 사용으로 normalizeSoftBreaks 불필요
+                        const sceneBoxContent = directorEditedMessages[watchMessageId]?.content ?? turn.text;
+                        
+                        // 삭제된 Scene 박스는 표시하지 않음
+                        if (isSceneBoxDeleted && !isDirectorMode) {
+                          return null;
+                        }
+                        
+                        return (
+                          <div 
+                            key={`watch-${idx}-${watchMessageId}`} 
+                            className={`flex justify-center animate-fadeIn relative group ${isSceneBoxDeleted ? 'opacity-30' : ''}`} 
+                            data-testid={`watch-turn-${idx}`}
+                          >
+                            <div 
+                              data-bubble-id={watchMessageId}
+                              className={`text-center max-w-[95%] relative ${
+                              isSceneTitle 
+                                ? 'px-4 py-2 text-sm text-slate-400 italic border-t border-b border-slate-700/50' 
+                                : isSceneIntro
+                                ? 'px-6 py-4 text-sm text-slate-300 bg-slate-800/60 border border-slate-700 rounded-lg'
+                                : 'px-6 py-3 text-sm text-slate-400 italic opacity-70 w-full'
+                            } ${isSceneBoxDeleted ? 'line-through border-red-500/50' : ''}`}>
+                              {/* 🎬 V134.0: Director Mode - Scene 박스도 contentEditable div로 변경 */}
+                              {isDirectorMode ? (
+                                <div className="relative">
+                                  <div
+                                    contentEditable
+                                    suppressContentEditableWarning
+                                    onBlur={(e) => {
+                                      // 🎬 V134.2: innerHTML에서 명시적 <br>만 줄바꿈으로 추출 (레이아웃 줄바꿈 무시)
+                                      const newContent = getTextFromContentEditable(e.currentTarget);
+                                      if (newContent !== turn.text) {
+                                        updateDirectorEdit(watchMessageId, { content: newContent });
+                                      }
+                                    }}
+                                    className="w-full bg-slate-900/50 border border-slate-600 rounded text-sm text-slate-300 focus:outline-none focus:border-blue-500 min-h-[1.6em] whitespace-pre-wrap"
+                                    data-testid={`editable-scene-box-${idx}`}
+                                    dangerouslySetInnerHTML={{ 
+                                      __html: textToSafeHtml(sceneBoxContent)
+                                    }}
+                                  />
+                                  {/* 삭제/복원 버튼 */}
+                                  <div className="absolute -top-2 -right-2 flex gap-1">
+                                    {isSceneBoxDeleted ? (
+                                      <button
+                                        onClick={() => updateDirectorEdit(watchMessageId, { deleted: false })}
+                                        className="p-1.5 rounded-full bg-green-500/20 hover:bg-green-500/40 text-green-400 transition-colors"
+                                        title="복원"
+                                        data-testid={`button-restore-scene-${idx}`}
+                                      >
+                                        <RotateCcw className="w-3.5 h-3.5" />
+                                      </button>
+                                    ) : (
+                                      <button
+                                        onClick={() => updateDirectorEdit(watchMessageId, { deleted: true })}
+                                        className="p-1.5 rounded-full bg-red-500/20 hover:bg-red-500/40 text-red-400 transition-colors"
+                                        title="삭제"
+                                        data-testid={`button-delete-scene-${idx}`}
+                                      >
+                                        <Trash2 className="w-3.5 h-3.5" />
+                                      </button>
+                                    )}
+                                  </div>
+                                </div>
+                              ) : (
+                                sceneBoxContent
+                              )}
+                            </div>
+                          </div>
+                        );
                       }
+                      // 🎯 V59.1: linkedReceiptIds를 fullCatalog에서 매칭하여 sources로 변환
+                      const turnSources: SourceChunk[] = (turn.linkedReceiptIds || [])
+                        .map(id => fullCatalog.find(c => c.id === id))
+                        .filter((c): c is typeof fullCatalog[number] => !!c)
+                        .map(c => ({
+                          title: c.title,
+                          url: c.url || '',
+                          text: c.snippet || '',
+                          id: c.id
+                        }));
+                      const turnConversationSources: SourceChunk[] = fullCatalog.map(c => ({ 
+                        title: c.title, 
+                        url: c.url || '', 
+                        text: c.snippet || '', 
+                        id: c.id 
+                      }));
                       
-                      // 🎯 Step 217v3: 아바타에 표시할 첫 글자 추출
-                      const avatarInitial = verdictCharacterName?.charAt(0)?.toUpperCase() || '?';
-                      
-                      // 📖 V131.0: 시나리오 모드 - 웹소설 스타일 렌더링
-                      // 말풍선, 아바타, 하트 아이콘 제거, 대사 형식으로 변환
+                      // 📖 V131.0: Watch Mode + 시나리오 모드 - 웹소설 스타일 렌더링
+                      // 📖 V136.1: isWebNovelFormat (fanfic/comedy)도 웹소설 스타일 렌더링 활성화
                       // 🎬 V160.16: isWebNovelFormat일 때는 모든 콘텐츠를 WebNovelContent로 통일 (스타일 일관성)
-                      if (selectedGenre) {
-                        // 📖 V136.0: 창작 장르는 웹소설 포맷 (화자 라벨 숨김 + 지문/대사 분리)
-                        // 📖 V136.10: metadata.webNovelFormat 플래그로 편집 후에도 웹소설 렌더링 유지
-                        // 📖 V510.2: 6개 창작 장르 전체 지원
-                        const isWebNovelFormat = ['romance', 'regression', 'office', 'fantasy', 'comedy', 'fanfic'].includes(selectedGenre.toLowerCase()) 
-                          || (message.metadata as any)?.webNovelFormat === true;
-                        
-                        // 📖 V131.1: 확장된 지문/내레이션 감지 패턴
+                      if ((isScenarioMode && selectedGenre) || isWebNovelFormat) {
+                        // 📖 V131.1: 확장된 지문/내레이션 감지 패턴 (메인 렌더링과 동일)
                         // 🎬 V160.16: isWebNovelFormat이 아닌 시나리오 모드에서만 사용 (debate/documentary)
                         const narrationPatterns = [
-                          /^\(/, // (지문)
-                          /^\*/, // *액션*
+                          /^\(/, /^\*/,
                           /^\[장면/, /^\[지문/, /^\[시간\]/, /^\[장소\]/, /^\[배경\]/, /^\[분위기\]/, /^\[상황\]/,
                           /^\[time\]/i, /^\[location\]/i, /^\[setting\]/i, /^\[scene\]/i, /^\[mood\]/i, /^\[place\]/i,
                           /^\[늦은/, /^\[어느/, /^\[오후/, /^\[오전/, /^\[아침/, /^\[저녁/, /^\[밤/, /^\[새벽/,
                           /^\[(late|early|morning|evening|night|afternoon|dawn|dusk)/i,
                         ];
-                        const trimmedContent = cleanContent.trim();
-                        const isNarration = narrationPatterns.some(pattern => pattern.test(trimmedContent));
+                        const trimmedText = turn.text.trim();
+                        const isNarrationContent = narrationPatterns.some(pattern => pattern.test(trimmedText));
+                        
+                        // 🎬 V160.12: 역할 라벨 및 메타데이터 제거 적용 (일반 bold/italic 유지)
+                        const rawWatchContent = directorEditedMessages[watchMessageId]?.content ?? turn.text;
+                        const watchContent = stripRoleLabelAndMetadata(rawWatchContent);
                         
                         return (
                           <div 
+                            key={`watch-${idx}-${watchMessageId}`} 
                             className={NOVEL_STYLE.container}
-                            data-testid={`novel-message-${message.id}`}
+                            data-testid={`watch-novel-${idx}`}
                           >
                             {/* 🎬 V160.16: isWebNovelFormat(fanfic/comedy)일 때는 모든 콘텐츠를 WebNovelContent로 렌더링 */}
-                            {isNarration && !isWebNovelFormat ? (
+                            {/* WebNovelContent가 내부적으로 지문/대사를 분리하므로 외부 분기 불필요 */}
+                            {isNarrationContent && !isWebNovelFormat ? (
                               // 지문/내레이션 스타일 (debate/documentary 등 비-웹소설 시나리오용)
-                              <div className={NOVEL_STYLE.narration}>
+                              (<div className={NOVEL_STYLE.narration}>
                                 {isDirectorMode ? (
                                   <div
                                     contentEditable
                                     suppressContentEditableWarning
                                     onBlur={(e) => {
                                       const newContent = getTextFromContentEditable(e.currentTarget);
-                                      updateDirectorEdit(message.id, { content: newContent });
+                                      updateDirectorEdit(watchMessageId, { content: newContent });
                                     }}
                                     onKeyDown={(e) => {
                                       if (e.key === 'Enter' && !e.shiftKey) {
@@ -12468,105 +13445,132 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                       }
                                     }}
                                     className={NOVEL_STYLE.editable}
-                                    data-testid={`editable-narration-${message.id}`}
+                                    data-testid={`editable-watch-narration-${idx}`}
                                     dangerouslySetInnerHTML={{ 
-                                      __html: textToSafeHtml(directorEditedMessages[message.id]?.content ?? cleanContent)
+                                      __html: textToSafeHtml(watchContent)
                                     }}
                                   />
                                 ) : (
-                                  <span>{cleanContent}</span>
+                                  <span>{watchContent}</span>
                                 )}
-                              </div>
-                            ) : isWebNovelFormat ? (
-                              // 📖 V136.0: 웹소설 포맷 - 화자 라벨 숨김 + 지문/대사 분리 행갈이
-                              // 📖 V136.7: Director Mode WYSIWYG - 일반 모드 레이아웃 유지하면서 인라인 편집
-                              <div className={NOVEL_STYLE.webNovelBlock}>
-                                <WebNovelContent 
-                                  content={directorEditedMessages[message.id]?.content ?? cleanContent} 
-                                  speakerColor={directorEditedMessages[message.id]?.textColor ?? (message.metadata as any)?.textColor ?? charColor.primary}
-                                  narrationColor={directorEditedMessages[message.id]?.narrationColor ?? (message.metadata as any)?.narrationColor}
-                                  isEditable={isDirectorMode}
-                                  messageId={message.id}
-                                  onContentChange={(newContent) => updateDirectorEdit(message.id, { content: newContent })}
-                                  onDialogueColorChange={(color) => updateDirectorEdit(message.id, { textColor: color })}
-                                  onNarrationColorChange={(color) => updateDirectorEdit(message.id, { narrationColor: color })}
-                                />
-                              </div>
+                              </div>)
                             ) : (
-                              // 대사 스타일: [화자 이름]: "대사"
-                              <div className={NOVEL_STYLE.dialogue}>
-                                <span 
-                                  className={NOVEL_STYLE.speaker}
-                                  style={{ color: charColor.primary }}
-                                >
-                                  {isDirectorMode ? (
-                                    <input
-                                      type="text"
-                                      key={`novel-name-${message.id}-${displayName}`}
-                                      defaultValue={directorEditedMessages[message.id]?.senderName ?? displayName}
-                                      onBlur={(e) => {
-                                        const newName = e.target.value.trim();
-                                        const originalValue = directorEditedMessages[message.id]?.senderName ?? displayName;
-                                        if (newName && newName !== originalValue) {
-                                          setCascadeDialog({
-                                            type: 'name',
-                                            messageId: message.id,
-                                            originalName: displayName,
-                                            newName: newName,
-                                          });
-                                        }
-                                      }}
-                                      onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-                                      className="bg-transparent border-b border-amber-500/50 focus:border-amber-500 focus:outline-none font-semibold"
-                                      style={{ color: charColor.primary }}
-                                      data-testid={`novel-edit-name-${message.id}`}
-                                    />
-                                  ) : (
-                                    displayName
-                                  )}
-                                  :
-                                </span>
-                                {/* 📖 V131.2: 따옴표는 contentEditable 외부에 배치하여 중복 방지 */}
-                                <span className={NOVEL_STYLE.quote}>
-                                  <span className="select-none pointer-events-none">"</span>
-                                  {isDirectorMode ? (
-                                    <span
-                                      contentEditable
-                                      suppressContentEditableWarning
-                                      onBlur={(e) => {
-                                        const newContent = getTextFromContentEditable(e.currentTarget);
-                                        updateDirectorEdit(message.id, { content: newContent });
-                                      }}
-                                      onKeyDown={(e) => {
-                                        if (e.key === 'Enter' && !e.shiftKey) {
-                                          e.preventDefault();
-                                          e.currentTarget.blur();
-                                        }
-                                      }}
-                                      className={NOVEL_STYLE.editable}
-                                      data-testid={`editable-dialogue-${message.id}`}
-                                      dangerouslySetInnerHTML={{ 
-                                        __html: textToSafeHtml(directorEditedMessages[message.id]?.content ?? cleanContent)
-                                      }}
-                                    />
-                                  ) : (
-                                    cleanContent
-                                  )}
-                                  <span className="select-none pointer-events-none">"</span>
-                                </span>
-                            </div>
-                          )}
-                        </div>
-                      );
-                    }
+                              // 📖 V136.0: 웹소설 포맷 - fanfic/comedy에서는 서술문에 화자가 포함되어 있으므로 이름 라벨 숨김
+                              // 대사 스타일: 기존 "[화자 이름]: 대사" vs V136.0 "서술문 + 대사" (이름 라벨 없음)
+                              (<div className={isWebNovelFormat ? NOVEL_STYLE.webNovelBlock : NOVEL_STYLE.dialogue}>
+                                {/* 📖 V136.0: 웹소설 포맷에서는 displayName: 라벨 숨김 (서술문이 화자 식별) */}
+                                {!isWebNovelFormat && (
+                                  <span 
+                                    className={NOVEL_STYLE.speaker}
+                                    style={{ color: charColor.primary }}
+                                  >
+                                    {isDirectorMode ? (
+                                      <input
+                                        type="text"
+                                        key={`watch-novel-name-${watchMessageId}-${displayName}`}
+                                        defaultValue={directorEditedMessages[watchMessageId]?.senderName ?? displayName}
+                                        onBlur={(e) => {
+                                          const newName = e.target.value.trim();
+                                          const originalValue = directorEditedMessages[watchMessageId]?.senderName ?? displayName;
+                                          if (newName && newName !== originalValue) {
+                                            setCascadeDialog({
+                                              type: 'name',
+                                              messageId: watchMessageId,
+                                              originalName: displayName,
+                                              newName: newName,
+                                            });
+                                          }
+                                        }}
+                                        onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+                                        className="bg-transparent border-b border-amber-500/50 focus:border-amber-500 focus:outline-none font-semibold"
+                                        style={{ color: charColor.primary }}
+                                        data-testid={`watch-novel-edit-name-${idx}`}
+                                      />
+                                    ) : (
+                                      displayName
+                                    )}
+                                    :
+                                  </span>
+                                )}
+                                {/* 📖 V136.0: 웹소설 포맷은 서술문+대사 전체를 그대로 렌더링 (따옴표 감싸기 생략) */}
+                                {isWebNovelFormat ? (
+                                  <div className={NOVEL_STYLE.webNovelContent}>
+                                    {isDirectorMode ? (
+                                      <div
+                                        contentEditable
+                                        suppressContentEditableWarning
+                                        onBlur={(e) => {
+                                          const newContent = getTextFromContentEditable(e.currentTarget);
+                                          updateDirectorEdit(watchMessageId, { content: newContent });
+                                        }}
+                                        onKeyDown={(e) => {
+                                          if (e.key === 'Enter' && !e.shiftKey) {
+                                            e.preventDefault();
+                                            e.currentTarget.blur();
+                                          }
+                                        }}
+                                        className={NOVEL_STYLE.editable}
+                                        data-testid={`editable-watch-webnovel-${idx}`}
+                                        dangerouslySetInnerHTML={{ 
+                                          __html: textToSafeHtml(watchContent)
+                                        }}
+                                      />
+                                    ) : (
+                                      <WebNovelContent 
+                                        content={watchContent} 
+                                        speakerColor={directorEditedMessages[watchMessageId]?.textColor ?? charColor.primary}
+                                        narrationColor={directorEditedMessages[watchMessageId]?.narrationColor}
+                                      />
+                                    )}
+                                  </div>
+                                ) : (
+                                  <>
+                                    {/* 📖 V131.2: 따옴표는 contentEditable 외부에 배치하여 중복 방지 */}
+                                    <span className={NOVEL_STYLE.quote}>
+                                      <span className="select-none pointer-events-none">"</span>
+                                      {isDirectorMode ? (
+                                        <span
+                                          contentEditable
+                                          suppressContentEditableWarning
+                                          onBlur={(e) => {
+                                            const newContent = getTextFromContentEditable(e.currentTarget);
+                                            updateDirectorEdit(watchMessageId, { content: newContent });
+                                          }}
+                                          onKeyDown={(e) => {
+                                            if (e.key === 'Enter' && !e.shiftKey) {
+                                              e.preventDefault();
+                                              e.currentTarget.blur();
+                                            }
+                                          }}
+                                          className={NOVEL_STYLE.editable}
+                                          data-testid={`editable-watch-dialogue-${idx}`}
+                                          dangerouslySetInnerHTML={{ 
+                                            __html: textToSafeHtml(watchContent)
+                                          }}
+                                        />
+                                      ) : (
+                                        watchContent
+                                      )}
+                                      <span className="select-none pointer-events-none">"</span>
+                                    </span>
+                                  </>
+                                )}
+                              </div>)
+                            )}
+                          </div>
+                        );
+                      }
                       
-                      // 일반 모드 - 기존 말풍선 스타일 유지
+                      // 일반 Watch Mode - 기존 말풍선 스타일
                       return (
-                        <div className="flex flex-col gap-3">
-                          {chunks.map((chunk, chunkIndex) => (
-                            <div key={chunkIndex} className="relative">
-                              {/* 🎯 Step 217v3: 아바타 - absolute로 왼쪽 바깥에 배치 */}
-                              {chunkIndex === 0 && (
+                        <div key={`watch-${idx}-${watchMessageId}`} className={`flex ${isScenarioMode && isRightAligned ? 'justify-end' : (editedPosition === 'right' ? 'justify-end' : 'justify-start')} animate-fadeIn`} data-testid={`watch-turn-${idx}`}>
+                          {/* 🎬 V129.0: 모바일 최적화 - 80% 너비 제한 */}
+                          <div className={isScenarioMode ? "max-w-[80%] sm:max-w-[75%]" : "max-w-[95%] sm:max-w-[85%]"}>
+                            {/* 🎯 V129.0: 좌우 정렬에 따른 레이아웃 변경 */}
+                            {/* 🎬 V130.0: 연속 발화 시 세로 길이 최적화 */}
+                            <div className={`relative ${isScenarioMode && isRightAligned ? 'flex flex-col items-end' : ''}`}>
+                              {/* 🎯 아바타 - 오른쪽 정렬 시 숨김, 연속 발화 시에도 숨김 */}
+                              {!(isScenarioMode && isRightAligned) && !(isScenarioMode && isConsecutiveSameSpeaker) && (
                                 <div 
                                   className="absolute -left-1 top-0 w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-white font-bold text-lg shadow-md"
                                   style={{ backgroundColor: charColor.primary }}
@@ -12575,1362 +13579,350 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                 </div>
                               )}
                               
-                              {/* 이름+역할 헤더와 말풍선 - 동일한 들여쓰기 (ml-12) */}
-                              <div className="ml-12 sm:ml-14">
-                                {/* 🎯 Step 217v3: 이름+역할 헤더 - 말풍선과 동일한 왼쪽 가이드 */}
-                                {chunkIndex === 0 && (
-                                  <div className="flex items-baseline gap-2 mb-1 min-w-0">
-                                    {/* 🎬 V94.0: Director Mode - 이름 편집 가능 */}
+                              {/* 이름+역할 헤더와 말풍선 */}
+                              {/* 🎬 V130.0: 연속 발화 시 ml-12 유지하되 왼쪽 정렬 시에만 (아바타 공간 확보) */}
+                              <div className={isScenarioMode && isRightAligned ? '' : 'ml-12 sm:ml-14'}>
+                                {/* 🎯 V129.0 + V130.0: 이름+역할 헤더 - 오른쪽 정렬 또는 연속 발화 시 생략 */}
+                                {!(isScenarioMode && isConsecutiveSameSpeaker) ? (
+                                <div className={`flex items-baseline gap-2 mb-1 min-w-0 ${isScenarioMode && isRightAligned ? 'justify-end' : ''}`}>
+                                  {/* 🎬 V94.7: Director Mode - Watch Mode 메시지도 이름 편집 가능 */}
+                                  {isDirectorMode ? (
+                                    <input
+                                      type="text"
+                                      key={`watch-name-input-${watchMessageId}-${directorEditedMessages[watchMessageId]?.senderName || displayName}`}
+                                      defaultValue={directorEditedMessages[watchMessageId]?.senderName ?? displayName}
+                                      onBlur={(e) => {
+                                        const newName = e.target.value.trim();
+                                        const originalValue = directorEditedMessages[watchMessageId]?.senderName ?? displayName;
+                                        if (newName && newName !== originalValue) {
+                                          setCascadeDialog({
+                                            type: 'name',
+                                            messageId: watchMessageId,
+                                            originalName: displayName,
+                                            newName: newName,
+                                          });
+                                        }
+                                      }}
+                                      onKeyDown={(e) => {
+                                        if (e.key === 'Enter') {
+                                          e.currentTarget.blur();
+                                        }
+                                      }}
+                                      className="font-semibold text-sm sm:text-base bg-transparent border-b border-amber-500/50 focus:border-amber-500 focus:outline-none px-1"
+                                      style={{ color: charColor.primary, maxWidth: '180px' }}
+                                      data-testid={`input-edit-watch-name-${idx}`}
+                                    />
+                                  ) : (
+                                    <span 
+                                      className="font-semibold text-sm sm:text-base truncate"
+                                      style={{ color: charColor.primary }}
+                                    >
+                                      {displayName}
+                                    </span>
+                                  )}
+                                  {role && (
+                                    <span className="text-xs sm:text-sm text-slate-400 truncate">
+                                      {role}
+                                    </span>
+                                  )}
+                                  
+                                  {/* 🎬 V94.8: Director Mode - Watch Mode 편집 툴바 */}
+                                  {isDirectorMode && (
+                                    <div className="flex items-center gap-1 ml-auto">
+                                      {/* 위치 변경 토글 */}
+                                      <button
+                                        onClick={() => {
+                                          const isCurrentlyLeft = editedPosition ? editedPosition === 'left' : true;
+                                          setCascadeDialog({
+                                            type: 'position',
+                                            messageId: watchMessageId,
+                                            originalName: displayName,
+                                            newPosition: isCurrentlyLeft ? 'right' : 'left',
+                                          });
+                                        }}
+                                        className="p-1 rounded hover:bg-amber-500/20 text-amber-400 transition-colors"
+                                        title="위치 변경"
+                                        data-testid={`button-swap-watch-position-${idx}`}
+                                      >
+                                        <ArrowLeftRight className="w-4 h-4" />
+                                      </button>
+                                      {/* 삭제 버튼 */}
+                                      <button
+                                        onClick={() => updateDirectorEdit(watchMessageId, { deleted: true })}
+                                        className="p-1 rounded hover:bg-red-500/20 text-red-400 transition-colors"
+                                        title="삭제"
+                                        data-testid={`button-delete-watch-message-${idx}`}
+                                      >
+                                        <Trash2 className="w-4 h-4" />
+                                      </button>
+                                    </div>
+                                  )}
+                                </div>
+                                ) : null}
+                                
+                                {/* 🎬 V128.0 + V129.0 + V130.0 + V132.0: 말풍선 - 좌우 정렬에 따른 꼬리 포함 메신저 스타일 */}
+                                {/* 🎬 V130.0: 연속 발화 시 간격 축소 */}
+                                {/* 🎬 V132.0: Director Mode에서 말풍선 내용 편집 가능 */}
+                                <div className={`flex-1 relative group ${isScenarioMode && isConsecutiveSameSpeaker ? 'mt-1' : ''}`}>
+                                  <div
+                                    data-bubble-id={watchMessageId}
+                                    className={`${BUBBLE_STYLE.container} ${BUBBLE_STYLE.text} relative ${
+                                      isScenarioMode 
+                                        ? isRightAligned 
+                                          ? BUBBLE_STYLE.roundedRight
+                                          : BUBBLE_STYLE.roundedLeft
+                                        : BUBBLE_STYLE.rounded
+                                    }`}
+                                    style={{ 
+                                      backgroundColor: charColor.light,
+                                      borderColor: charColor.border
+                                    }}
+                                  >
+                                    {/* 🎬 V134.0: Director Mode - contentEditable div로 변경 (prose와 동일한 렌더링) */}
                                     {isDirectorMode ? (
-                                      <input
-                                        type="text"
-                                        // 🎬 V94.6: key를 추가하여 cascade 변경 시 input 재렌더링
-                                        key={`name-input-${message.id}-${directorEditedMessages[message.id]?.senderName || displayName}`}
-                                        defaultValue={directorEditedMessages[message.id]?.senderName ?? displayName}
+                                      <div
+                                        contentEditable
+                                        suppressContentEditableWarning
                                         onBlur={(e) => {
-                                          const newName = e.target.value.trim();
-                                          const originalValue = directorEditedMessages[message.id]?.senderName ?? displayName;
-                                          if (newName && newName !== originalValue) {
-                                            setCascadeDialog({
-                                              type: 'name',
-                                              messageId: message.id,
-                                              originalName: displayName,
-                                              newName: newName,
-                                            });
-                                          }
+                                          // 🎬 V134.2: innerHTML에서 명시적 <br>만 줄바꿈으로 추출 (레이아웃 줄바꿈 무시)
+                                          const newContent = getTextFromContentEditable(e.currentTarget);
+                                          updateDirectorEdit(watchMessageId, { content: newContent });
                                         }}
                                         onKeyDown={(e) => {
+                                          // 🎬 V134.2: Shift+Enter만 줄바꿈, Enter는 blur 처리
                                           if (e.key === 'Enter') {
-                                            e.currentTarget.blur();
+                                            if (e.shiftKey) {
+                                              e.preventDefault();
+                                              document.execCommand('insertLineBreak');
+                                            } else {
+                                              e.preventDefault();
+                                              e.currentTarget.blur();
+                                            }
                                           }
                                         }}
-                                        className="font-semibold text-sm sm:text-base bg-transparent border-b border-amber-500/50 focus:border-amber-500 focus:outline-none px-1"
-                                        style={{ color: charColor.primary, maxWidth: '180px' }}
-                                        data-testid={`input-edit-name-${message.id}`}
+                                        className={`${BUBBLE_STYLE.text} ${BUBBLE_STYLE.editable}`}
+                                        data-testid={`editable-bubble-content-${idx}`}
+                                        dangerouslySetInnerHTML={{ 
+                                          __html: textToSafeHtml(directorEditedMessages[watchMessageId]?.content ?? turn.text)
+                                        }}
                                       />
                                     ) : (
-                                      <span 
-                                        className="font-semibold text-sm sm:text-base truncate"
-                                        style={{ color: charColor.primary }}
-                                      >
-                                        {displayName}
-                                      </span>
-                                    )}
-                                    {role && (
-                                      <span className="text-xs sm:text-sm text-slate-400 truncate">
-                                        {role}
-                                      </span>
-                                    )}
-                                    
-                                    {/* 🎬 V94.0: Director Mode - 편집 툴바 */}
-                                    {isDirectorMode && chunkIndex === 0 && (
-                                      <div className="flex items-center gap-1 ml-auto">
-                                        {/* 위치 변경 토글 */}
-                                        <button
-                                          onClick={() => {
-                                            const currentPosition = directorEditedMessages[message.id]?.position;
-                                            const isCurrentlyLeft = currentPosition ? currentPosition === 'left' : true;
-                                            setCascadeDialog({
-                                              type: 'position',
-                                              messageId: message.id,
-                                              originalName: displayName,
-                                              newPosition: isCurrentlyLeft ? 'right' : 'left',
-                                            });
-                                          }}
-                                          className="p-1 rounded hover:bg-amber-500/20 text-amber-400 transition-colors"
-                                          title="위치 변경"
-                                          data-testid={`button-swap-position-${message.id}`}
-                                        >
-                                          <ArrowLeftRight className="w-4 h-4" />
-                                        </button>
-                                        {/* 삭제 버튼 */}
-                                        <button
-                                          onClick={() => updateDirectorEdit(message.id, { deleted: true })}
-                                          className="p-1 rounded hover:bg-red-500/20 text-red-400 transition-colors"
-                                          title="삭제"
-                                          data-testid={`button-delete-message-${message.id}`}
-                                        >
-                                          <Trash2 className="w-4 h-4" />
-                                        </button>
-                                      </div>
+                                      /* 🎬 V128.0: 시나리오 모드에서 citation/heart 숨김 */
+                                      (<div className={`${BUBBLE_STYLE.text} [&_p]:text-slate-100 [&_li]:text-slate-100 [&_span]:text-slate-100`}>
+                                        <CitationContent
+                                          content={directorEditedMessages[watchMessageId]?.content ?? turn.text}
+                                          languageCode={countryConfig.languageCode}
+                                          sources={undefined}
+                                          metadata={{ type: 'inferred', referenceSources: turn.linkedReceiptIds || [] }}
+                                          conversationSources={turnSources}
+                                          isLastChunk={true}
+                                          references={turn.references || []}
+                                          hideReactionsAndCitations={isScenarioMode}
+                                          likeButton={isScenarioMode ? undefined : (
+                                            <button
+                                              type="button"
+                                              onClick={() => toggleMessageLike(watchMessageId, turn.speakerLabel)}
+                                              className="flex-shrink-0 flex items-center gap-1 px-1.5 py-0.5 rounded transition-all hover:scale-105 active:scale-95 relative touch-manipulation cursor-pointer"
+                                              data-testid={`button-like-watch-${idx}`}
+                                              aria-label="좋아요"
+                                            >
+                                              {messageLikesState[watchMessageId]?.showPlusOne && (
+                                                <span 
+                                                  className="absolute -top-3 left-1/2 -translate-x-1/2 text-xs font-bold text-red-400 animate-float-up pointer-events-none"
+                                                >
+                                                  +1
+                                                </span>
+                                              )}
+                                              <span className={`text-sm font-medium ${
+                                                messageLikesState[watchMessageId]?.isLiked 
+                                                  ? 'text-red-400' 
+                                                  : 'text-slate-400'
+                                              }`}>
+                                                {(messageLikesState[watchMessageId]?.count || 0) > 0 
+                                                  ? messageLikesState[watchMessageId]?.count
+                                                  : ''}
+                                              </span>
+                                              {messageLikesState[watchMessageId]?.isLiked ? (
+                                                <span className="text-red-500 text-base">❤️</span>
+                                              ) : (
+                                                <span className="text-slate-400 text-base">♡</span>
+                                              )}
+                                            </button>
+                                          )}
+                                          fullCatalog={fullCatalog}
+                                        />
+                                      </div>)
                                     )}
                                   </div>
-                                )}
+                                </div>
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
+              
+              {/* 🎬 V59.1: Watch Mode 타이핑 인디케이터 - 펄스 효과 + 동시 타이핑 지원 */}
+              {watchState === 'running' && typingState.visible && typingState.speakerLabels.length > 0 && (() => {
+                const isDualTyping = typingState.speakerLabels.length >= 2;
+                
+                return (
+                  <div className="space-y-2 animate-fadeIn" data-testid="watch-mode-typing">
+                    {typingState.speakerLabels.slice(0, 2).map((speakerName, speakerIdx) => {
+                      const speakerId = typingState.speakerIds?.[speakerIdx];
+                      const charColor = getCharacterColor(speakerName);
+                      const avatarInitial = speakerName?.charAt(0)?.toUpperCase() || '?';
+                      let { displayName, role } = parseCharacterForAvatar(speakerName);
+                      
+                      // 🎯 V80.6: speakerId 기반으로 speakerChips에서 정확한 정보 조회
+                      const matchingSpeaker = speakerId 
+                        ? speakerChips.find(s => s.speakerId === speakerId)
+                        : null;
+                      if (matchingSpeaker) {
+                        displayName = matchingSpeaker.name;
+                        role = matchingSpeaker.title || role;
+                      } else if (!role) {
+                        // speakerId 매칭 실패 시 이름 기반 fallback
+                        const fallbackSpeaker = speakerChips.find(s => 
+                          displayName.includes(s.name) || s.name.includes(displayName)
+                        );
+                        if (fallbackSpeaker?.title) {
+                          role = fallbackSpeaker.title;
+                          displayName = fallbackSpeaker.name;
+                        }
+                      }
+                      
+                      return (
+                        <div key={speakerIdx} className="flex justify-start">
+                          <div className="max-w-[95%] sm:max-w-[85%]">
+                            <div className="relative">
+                              {/* 아바타 */}
+                              <div 
+                                className="absolute -left-1 top-0 w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-white font-bold text-lg shadow-md"
+                                style={{ backgroundColor: charColor.primary }}
+                              >
+                                {avatarInitial}
+                              </div>
+                              
+                              {/* 이름 헤더와 타이핑 버블 */}
+                              <div className="ml-12 sm:ml-14">
+                                {/* 이름 헤더 */}
+                                <div className="flex items-baseline gap-2 mb-1 min-w-0">
+                                  <span 
+                                    className="font-semibold text-sm sm:text-base truncate"
+                                    style={{ color: charColor.primary }}
+                                  >
+                                    {displayName}
+                                  </span>
+                                  {role && (
+                                    <span className="text-xs sm:text-sm text-slate-400 truncate">
+                                      {role}
+                                    </span>
+                                  )}
+                                </div>
                                 
-                                {/* 말풍선 영역 */}
-                                <div className="flex-1 relative group">
+                                {/* 타이핑 버블 - 펄스 효과 */}
                                 <div
-                                  data-bubble-id={message.id}
-                                  className={`${BUBBLE_STYLE.container} ${BUBBLE_STYLE.rounded} ${BUBBLE_STYLE.text} ${
-                                    (directorEditedMessages[message.id]?.deleted || (message as any).metadata?.directorDeleted) ? 'opacity-30 line-through' : ''
+                                  className={`inline-flex rounded-2xl px-4 py-3 shadow-sm border transition-opacity ${
+                                    typingState.isPulsing ? 'opacity-100' : 'opacity-60'
                                   }`}
                                   style={{ 
                                     backgroundColor: charColor.light,
-                                    borderColor: (directorEditedMessages[message.id]?.deleted || (message as any).metadata?.directorDeleted) ? 'rgba(239, 68, 68, 0.5)' : charColor.border
+                                    borderColor: charColor.border
                                   }}
                                 >
-                                  {/* 🎬 V134.0: Director Mode - contentEditable div로 변경 (prose와 동일한 렌더링) */}
-                                  {isDirectorMode ? (
-                                    <div
-                                      contentEditable
-                                      suppressContentEditableWarning
-                                      onBlur={(e) => {
-                                        // 🎬 V134.8: innerHTML에서 브라우저 삽입 태그 무시, Shift+Enter만 줄바꿈으로 처리
-                                        const newContent = getTextFromContentEditable(e.currentTarget);
-                                        updateDirectorEdit(message.id, { content: newContent });
-                                      }}
-                                      onKeyDown={(e) => {
-                                        // 🎬 V134.2: Shift+Enter만 줄바꿈, Enter는 blur 처리
-                                        if (e.key === 'Enter') {
-                                          if (e.shiftKey) {
-                                            e.preventDefault();
-                                            document.execCommand('insertLineBreak');
-                                          } else {
-                                            e.preventDefault();
-                                            e.currentTarget.blur();
-                                          }
-                                        }
-                                      }}
-                                      className={`${BUBBLE_STYLE.text} ${BUBBLE_STYLE.editable}`}
-                                      data-testid={`editable-message-content-${message.id}`}
-                                      dangerouslySetInnerHTML={{ 
-                                        __html: textToSafeHtml(directorEditedMessages[message.id]?.content ?? cleanContent)
-                                      }}
+                                  <div className="flex items-center gap-1.5">
+                                    <div 
+                                      className="w-2.5 h-2.5 rounded-full animate-bounce"
+                                      style={{ backgroundColor: charColor.primary, animationDelay: '0ms', animationDuration: '0.6s' }} 
                                     />
-                                  ) : (
-                                    <div className={`${BUBBLE_STYLE.text} [&_p]:text-slate-100 [&_li]:text-slate-100 [&_span]:text-slate-100`}>
-                                      <CitationContent
-                                        content={chunk}
-                                        languageCode={countryConfig.languageCode}
-                                        sources={message.sources}
-                                        metadata={message.metadata}
-                                        conversationSources={allConversationSources}
-                                        isLastChunk={chunkIndex === chunks.length - 1}
-                                        likeButton={chunkIndex === chunks.length - 1 ? (
-                                          <button
-                                            type="button"
-                                            onClick={() => toggleMessageLike(message.id, verdictCharacterName)}
-                                            className="flex-shrink-0 flex items-center gap-1 px-1.5 py-0.5 rounded transition-all hover:scale-105 active:scale-95 relative touch-manipulation cursor-pointer"
-                                            data-testid={`button-like-${message.id}`}
-                                            aria-label="좋아요"
-                                          >
-                                            {/* +1 애니메이션 */}
-                                            {messageLikesState[message.id]?.showPlusOne && (
-                                              <span 
-                                                className="absolute -top-3 left-1/2 -translate-x-1/2 text-xs font-bold text-red-400 animate-float-up pointer-events-none"
-                                              >
-                                                +1
-                                              </span>
-                                            )}
-                                            {/* 숫자 먼저 표시 */}
-                                            <span className={`text-sm font-medium ${
-                                              messageLikesState[message.id]?.isLiked 
-                                                ? 'text-red-400' 
-                                                : 'text-slate-400'
-                                            }`}>
-                                              {(messageLikesState[message.id]?.count || message.likeCount || 0) > 0 
-                                                ? (messageLikesState[message.id]?.count || message.likeCount || 0)
-                                                : ''}
-                                            </span>
-                                            {/* 하트 아이콘 */}
-                                            {messageLikesState[message.id]?.isLiked ? (
-                                              <span className="text-red-500 text-base">❤️</span>
-                                            ) : (
-                                              <span className="text-slate-400 text-base">♡</span>
-                                            )}
-                                          </button>
-                                        ) : undefined}
-                                      />
-                                    </div>
-                                  )}
-                                  
-                                  {/* Smart Chip - 마지막 말풍선에만 표시 */}
-                                  {chunkIndex === chunks.length - 1 && message.smartChip && message.smartChip.targetNodeId && message.smartChip.label && (
-                                    <SmartChip
-                                      chip={message.smartChip}
-                                      mode={nodeMode}
-                                      onClick={(chip) => {
-                                        console.log(`[🎯 SMART CHIP CLICK] ${chip.targetNodeId} from ${verdictCharacterName}`);
-                                        setActiveDeepDive({
-                                          nodeId: chip.targetNodeId,
-                                          archetype: {
-                                            nodeId: chip.targetNodeId,
-                                            name: chip.label,
-                                            role: chip.targetNodeId,
-                                            desc: chip.contextForNode?.slice(0, 50) || '',
-                                            icon: chip.targetNodeId === 'time' ? '🕰️' : 
-                                                  chip.targetNodeId === 'compare' ? '📊' :
-                                                  chip.targetNodeId === 'fact' ? '🕵️' : '⚖️',
-                                            color: chip.targetNodeId === 'time' ? '#3B82F6' : 
-                                                   chip.targetNodeId === 'compare' ? '#10B981' :
-                                                   chip.targetNodeId === 'fact' ? '#F59E0B' : '#8B5CF6',
-                                            sampleDialogue: chip.contextForNode || ''
-                                          }
-                                        });
-                                      }}
+                                    <div 
+                                      className="w-2.5 h-2.5 rounded-full animate-bounce"
+                                      style={{ backgroundColor: charColor.primary, animationDelay: '150ms', animationDuration: '0.6s' }} 
                                     />
-                                  )}
+                                    <div 
+                                      className="w-2.5 h-2.5 rounded-full animate-bounce"
+                                      style={{ backgroundColor: charColor.primary, animationDelay: '300ms', animationDuration: '0.6s' }} 
+                                    />
+                                  </div>
                                 </div>
                                 
-                                {/* 🎯 V55.2: 말풍선 우측 원형 Summon 버튼 제거됨 - 하단 액션 바의 SUMMON 버튼으로 대체 */}
-                              </div>
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      );
-                    })()}
-                    
-                    {/* 🎙️ 앵커 티저 메시지 - 사용자 질문과 같은 오른쪽 정렬 스타일 */}
-                    {isAnchorTeaser && (
-                      <div
-                        className="user-question"
-                        style={{ marginBottom: '8px' }}
-                      >
-                        <div className="[&_p]:text-white [&_*]:text-white leading-[1.6] text-[16px]">
-                          {/* 앵커 티저 내용에서 불필요한 패턴 제거 */}
-                          <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                            {message.content
-                              .replace(/[^\n]*너는 어디 쪽\??[^\n]*/g, '')
-                              .replace(/[^\n]*너는 어느\s*쪽\??[^\n]*/g, '')
-                              .replace(/\n{2,}/g, '\n')
-                              .trim()}
-                          </ReactMarkdown>
-                        </div>
-                      </div>
-                    )}
-                    
-                    {/* 🚫 Step 60: SUMMON_FAILED 시스템 메시지 - 회색/빨간 스타일 */}
-                    {isSystemMessage && (
-                      <div
-                        className="rounded-xl px-4 py-3 shadow-sm border bg-slate-700/50 border-red-800/50 text-slate-400"
-                        style={{ marginBottom: '8px' }}
-                        data-testid="system-message-summon-failed"
-                      >
-                        <div className="flex items-center gap-2">
-                          <span className="text-sm text-slate-400 italic">
-                            {message.content}
-                          </span>
-                        </div>
-                      </div>
-                    )}
-                    
-                    {/* 📖 V133.0: Scene Break - 웹소설 스타일 씬 헤더 (이미지 레퍼런스 기반) */}
-                    {isSceneBreak && selectedGenre && (() => {
-                      // Scene 번호 추출
-                      const sceneMatch = message.content?.match(/Scene\s+(\d+)/i);
-                      const sceneNumber = sceneMatch ? parseInt(sceneMatch[1], 10) : currentSceneNumber;
-                      
-                      // 해당 Scene의 설정 가져오기
-                      const sceneData = sceneHistory.find(s => s.sceneNumber === sceneNumber);
-                      const time = sceneData?.settings?.time || directorsNoteFields.time || scenarioFields.time || '';
-                      const location = sceneData?.settings?.location || directorsNoteFields.location || scenarioFields.location || '';
-                      const summary = sceneData?.settings?.coreSituation || directorsNoteFields.coreSituation || scenarioFields.coreSituation || '';
-                      
-                      return (
-                        <div 
-                          className={`${NOVEL_STYLE.container} ${NOVEL_STYLE.sceneHeader}`}
-                          data-testid={`scene-break-${sceneNumber}`}
-                          onClick={() => {
-                            const idx = sceneHistory.findIndex(s => s.sceneNumber === sceneNumber);
-                            if (idx >= 0) handleFocusScene(idx);
-                          }}
-                        >
-                          {/* Scene Title: SCENE N only - V510.2 simplified */}
-                          <div className={NOVEL_STYLE.sceneTitle}>
-                            SCENE {sceneNumber}
-                          </div>
-                        </div>
-                      );
-                    })()}
-                    
-                    {/* 일반 에이전트 메시지 헤더 */}
-                    {!isUser && !isVerdictMessage && !isAnchorTeaser && !isSystemMessage && agent && (
-                      <div className="flex items-center gap-2 mb-2">
-                        <div
-                          className="w-8 h-8 rounded-full flex items-center justify-center text-sm"
-                          style={{ backgroundColor: agent.backgroundColor }}
-                        >
-                          <span>{agent.icon || '🤖'}</span>
-                        </div>
-                        <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                          {agent.name}
-                        </span>
-                        <span className="text-xs text-gray-500">
-                          {formatMessageTime(message.createdAt)}
-                        </span>
-                      </div>
-                    )}
-                    
-                    {/* 일반 메시지 (VERDICT이 아닌 경우, 앵커 티저도 아닌 경우, 시스템 메시지도 아닌 경우, Scene Break도 아닌 경우) */}
-                    {!isVerdictMessage && !isAnchorTeaser && !isSystemMessage && !isSceneBreak && (
-                      <div
-                        className={isUser ? 'user-question' : 'minimal-message assistant'}
-                        style={{ marginBottom: '8px' }}
-                      >
-                        <div className={`${isUser ? '[&_p]:text-white [&_*]:text-white' : 'prose prose-sm max-w-none dark:prose-invert'} leading-[1.6] text-[16px]`}>
-                          {/* 📚 사용자 메시지가 아닌 경우 Perplexity 스타일 인용 지원 */}
-                          {isUser ? (
-                            <>
-                              {/* 🎯 Step 16v2 Fix: 사용자 질문 - 줄바꿈 없이 자연스럽게 표시 */}
-                              <span className="text-white whitespace-normal">
-                                {message.content}
-                              </span>
-                            </>
-                          ) : (
-                            <CitationContent
-                              content={message.content}
-                              sources={message.sources}
-                              metadata={message.metadata}
-                              languageCode={countryConfig.languageCode}
-                              conversationSources={allConversationSources}
-                            />
-                          )}
-                        </div>
-                      </div>
-                    )}
-
-                    {!isUser && message.references && message.references.length > 0 && (
-                      <div className="mt-2 space-y-1">
-                        {message.references.map((ref, idx) => (
-                          <a
-                            key={ref.id}
-                            href={ref.url || '#'}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="flex items-center gap-2 text-xs text-blue-600 dark:text-blue-400 hover:underline"
-                            data-testid={`reference-${ref.id}`}
-                          >
-                            <ExternalLink className="h-3 w-3" />
-                            <span>{idx + 1}. {ref.title}</span>
-                          </a>
-                        ))}
-                      </div>
-                    )}
-
-                    {!isUser && message.followUpQuestions && message.followUpQuestions.length > 0 && (
-                      <div className="mt-3 space-y-2">
-                        <p className="text-xs font-medium text-gray-600 dark:text-gray-400">
-                          {countryConfig.languageCode === 'ko' ? '이 관점에서 더 알아보기:' : countryConfig.languageCode === 'ja' ? 'この視点でもっと詳しく:' : 'Explore more from this perspective:'}
-                        </p>
-                        <div className="flex flex-wrap gap-2">
-                          {message.followUpQuestions.map((followUp) => (
-                            <Button
-                              key={followUp.id}
-                              variant="outline"
-                              size="sm"
-                              onClick={() => handleFollowUpClick(followUp.question)}
-                              className="text-xs h-auto py-2 px-3 min-h-[44px]"
-                              data-testid={`followup-${followUp.id}`}
-                            >
-                              {followUp.question}
-                            </Button>
-                          ))}
-                        </div>
-                      </div>
-                    )}
-
-                    {/* 🎬 V113.0: 시나리오 모드에서는 "다른 관점" 섹션 숨김 (Character Lockdown) */}
-                    {!isUser && message.id && perspectivesByMessage[message.id] && perspectivesByMessage[message.id].length > 0 && !selectedGenre && (
-                      <div className="mt-3 space-y-2">
-                        <p className="text-xs font-medium text-gray-600 dark:text-gray-400">
-                          {countryConfig.languageCode === 'ko' ? '다른 관점에서 보기:' : countryConfig.languageCode === 'ja' ? '他の視点から見る:' : 'See other perspectives:'}
-                        </p>
-                        <div className="flex flex-wrap gap-2">
-                          <TooltipProvider>
-                          {perspectivesByMessage[message.id]
-                            .filter(persona => persona.dialogue) // 🎬 시나리오 작가 모드: dialogue 없는 persona 제외
-                            .map((persona) => {
-                            console.log(`[🎨 RENDER] Rendering perspective button: ${persona.name} for message ${message.id}`);
-                            
-                            // Check if already replied
-                            const hasReplied = perspectiveReplies[message.id]?.some(r => r.persona === persona.name);
-                            
-                            // 📊 카테고리별 데이터 가용성 확인 (이름에서 키워드 추출 → 카테고리 매핑)
-                            // persona.role은 시스템 역할(jester, protagonist 등)이므로 persona.name에서 직업/분야 키워드를 찾음
-                            const availability = perspectiveAvailabilityByMessage[message.id!];
-                            const category = getRoleCategoryByKeyword(persona.name);
-                            const hasData = !availability || !category || availability[category] !== false;
-                            console.log(`[📊 AVAILABILITY CHECK] ${persona.name}: role=${persona.role}, category=${category}, hasData=${hasData}, availability=`, availability);
-                            
-                            // 🎯 V10.7: 실제 발언자(isActive=true) vs 대기자(isActive=false) 스타일 분기
-                            const isActiveSpeaker = persona.isActive !== false; // 기본값 true (하위 호환)
-                            
-                            const buttonContent = (
-                            <Button
-                              key={persona.name}
-                              variant={hasReplied ? "default" : "outline"}
-                              size="sm"
-                              onClick={() => {
-                                // Always update current perspective for visual feedback
-                                setCurrentPerspective(prev => ({
-                                  ...prev,
-                                  [message.id!]: persona
-                                }));
-                                
-                                // 🎬 시나리오 작가 모드: dialogue 즉시 표시 (API 재호출 없음)
-                                if (!hasReplied && persona.dialogue) {
-                                  console.log(`[💬 INSTANT REPLY] Showing pre-generated dialogue for ${persona.name}`);
-                                  
-                                  setPerspectiveReplies(prev => ({
-                                    ...prev,
-                                    [message.id!]: [
-                                      ...(prev[message.id!] || []),
-                                      {
-                                        persona: persona.name,
-                                        role: persona.role,
-                                        reply: persona.dialogue || '',
-                                        color: persona.color
-                                      }
-                                    ]
-                                  }));
-                                }
-                              }}
-                              disabled={hasReplied}
-                              className={`text-xs h-auto py-2 px-3 min-h-[44px] transition-all duration-150
-                                ${!hasReplied ? 'hover:scale-[1.02] hover:shadow-md hover:-translate-y-0.5 active:scale-[0.98] active:translate-y-0 active:shadow-sm' : ''}
-                                ${!hasData ? 'opacity-50 grayscale' : ''}
-                                ${!isActiveSpeaker ? 'opacity-60 border-dashed' : ''}
-                              `}
-                              style={{
-                                borderColor: hasReplied ? persona.color : (!isActiveSpeaker ? '#9CA3AF' : undefined),
-                                backgroundColor: hasReplied ? `${persona.color}20` : undefined,
-                              }}
-                              data-testid={`perspective-${message.id}-${persona.name}`}
-                            >
-                              {/* 🎯 V10.7: 실제 발언자는 체크마크, 대기자는 점선 원 */}
-                              {isActiveSpeaker ? (
-                                <span 
-                                  className="inline-block w-2 h-2 rounded-full mr-2"
-                                  style={{ backgroundColor: hasData ? persona.color : '#9CA3AF' }}
-                                />
-                              ) : (
-                                <span 
-                                  className="inline-block w-2 h-2 rounded-full mr-2 border border-dashed"
-                                  style={{ borderColor: '#9CA3AF' }}
-                                />
-                              )}
-                              {persona.name} ({persona.role})
-                              {isActiveSpeaker && <span className="ml-1 text-green-500">✓</span>}
-                            </Button>
-                            );
-                            
-                            // 📊 데이터 없는 경우 툴팁 래핑
-                            if (!hasData) {
-                              return (
-                                <Tooltip key={persona.name}>
-                                  <TooltipTrigger asChild>
-                                    {buttonContent}
-                                  </TooltipTrigger>
-                                  <TooltipContent>
-                                    <p>추가 정보 없음</p>
-                                  </TooltipContent>
-                                </Tooltip>
-                              );
-                            }
-                            
-                            return buttonContent;
-                          })}
-                          </TooltipProvider>
-                        </div>
-                      </div>
-                    )}
-
-                    {!isUser && message.id && perspectiveReplies[message.id] && perspectiveReplies[message.id].length > 0 && (
-                      <div className="mt-4 space-y-3 w-full">
-                        {perspectiveReplies[message.id].map((reply, idx) => (
-                          <div 
-                            key={`${reply.persona}-${idx}`} 
-                            className="flex items-start gap-3 w-full"
-                          >
-                            <div className="flex-shrink-0 text-2xl mt-1">↳</div>
-                            <div 
-                              className="flex-1 min-w-0 p-4 rounded-xl shadow-sm border"
-                              style={{ 
-                                backgroundColor: getColorWithOpacity(reply.color, 0.03),
-                                borderColor: getColorWithOpacity(reply.color, 0.3)
-                              }}
-                            >
-                              <div className="flex items-center gap-2 mb-2">
-                                <span 
-                                  className="inline-block w-2.5 h-2.5 rounded-full"
-                                  style={{ backgroundColor: reply.color }}
-                                />
-                                <span className="font-bold text-sm text-gray-700 dark:text-gray-300">
-                                  {reply.persona}의 반박
-                                </span>
-                                <span className="text-xs text-gray-500 dark:text-gray-400">
-                                  ({reply.role})
-                                </span>
-                              </div>
-                              <p className="text-gray-800 dark:text-gray-200 leading-relaxed whitespace-pre-wrap break-words">
-                                {reply.reply}
-                              </p>
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-
-                    {isUser && (
-                      <div className="text-xs text-gray-400 dark:text-gray-500 mt-1 text-center">
-                        {formatMessageTime(message.createdAt)}
-                      </div>
-                    )}
-                  </div>
-                </div>
-                {/* 🎯 Step 208-INLINE: 타겟 메시지 바로 다음에 인라인 reply 블록 */}
-                {inlineReplyBlock}
-                </Fragment>
-              );
-            });
-            })()}
-
-            {/* 🎯 V87.6: 표준 챗봇 타이핑 인디케이터 - 왼쪽 배치 (AI 응답이 올 자리) */}
-            {/* isWaitingForResponse 또는 expandingSpeaker가 있으면 즉시 표시 */}
-            {(isWaitingForResponse || expandingSpeaker) && (
-              <div className="flex justify-start">
-                <div className="bg-slate-700/60 rounded-2xl px-4 py-3">
-                  <div className="flex flex-col gap-2">
-                    <div className="flex gap-1">
-                      <div className="w-2 h-2 bg-slate-300 rounded-full animate-bounce" style={{ animationDuration: '0.6s', animationDelay: '0ms' }}></div>
-                      <div className="w-2 h-2 bg-slate-300 rounded-full animate-bounce" style={{ animationDuration: '0.6s', animationDelay: '150ms' }}></div>
-                      <div className="w-2 h-2 bg-slate-300 rounded-full animate-bounce" style={{ animationDuration: '0.6s', animationDelay: '300ms' }}></div>
-                    </div>
-                    {/* 🎬 V109.2: 턴 생성 진행률 표시 */}
-                    {generationProgress && (
-                      <div className="flex flex-col gap-1" data-testid="generation-progress">
-                        <div className="flex items-center gap-2 text-xs text-slate-300">
-                          <span>{generationProgress.current}/{generationProgress.total}</span>
-                          <span className="text-slate-400">
-                            {countryConfig.languageCode === 'ko' ? '턴 생성 중' : 'turns generating'}
-                          </span>
-                        </div>
-                        <div className="w-32 h-1.5 bg-slate-600 rounded-full overflow-hidden">
-                          <div 
-                            className="h-full bg-gradient-to-r from-blue-500 to-purple-500 rounded-full transition-all duration-300 ease-out"
-                            style={{ width: `${(generationProgress.current / generationProgress.total) * 100}%` }}
-                          />
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-            )}
-            
-            {/* 🎯 V81.8: 4번째 AI 메시지 후 12초 지연 로딩 인디케이터 - 왼쪽 배치 (AI가 곧 응답할 예정) */}
-            {showDelayedLoading && !isWaitingForResponse && !expandingSpeaker && (
-              <div className="flex justify-start">
-                <div className="bg-slate-700/60 rounded-2xl px-4 py-3">
-                  <div className="flex gap-1">
-                    <div className="w-2 h-2 bg-slate-300 rounded-full animate-bounce" style={{ animationDuration: '0.6s', animationDelay: '0ms' }}></div>
-                    <div className="w-2 h-2 bg-slate-300 rounded-full animate-bounce" style={{ animationDuration: '0.6s', animationDelay: '150ms' }}></div>
-                    <div className="w-2 h-2 bg-slate-300 rounded-full animate-bounce" style={{ animationDuration: '0.6s', animationDelay: '300ms' }}></div>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* 🎯 Step 16v2: TeaserCarousel 제거됨 - 노드 질문은 손 아이콘 팝업에 통합 */}
-
-            {/* 🎯 Step 13: DeepDivePanel - 노드 클릭 시 심화 브리핑 */}
-            <DeepDivePanel
-              isOpen={!!activeDeepDive}
-              onClose={() => setActiveDeepDive(null)}
-              node={activeDeepDive?.archetype || null}
-              topic={displayedMessages[0]?.content?.slice(0, 100) || ''}
-              context={displayedMessages.slice(-3).map(m => m.content).join('\n')}
-              mode={nodeMode}
-              onRequestBriefing={async (nodeId: string, ctx: string) => {
-                const response = await fetch('/api/node-briefing', {
-                  method: 'POST',
-                  headers: { 'Content-Type': 'application/json' },
-                  body: JSON.stringify({
-                    nodeId,
-                    topic: displayedMessages[0]?.content?.slice(0, 200) || '',
-                    context: ctx,
-                    mode: nodeMode
-                  })
-                });
-                const data = await response.json();
-                if (data.success) {
-                  return data.briefing;
-                }
-                throw new Error(data.error || 'Failed to get briefing');
-              }}
-            />
-
-            {/* 🎯 Step 215: Legal disclaimer removed from chat area - now only in top bar + modal */}
-            
-            {/* 🎬 V59.0: Watch Mode 턴 렌더링 - VERDICT 메시지와 완전히 동일한 CSS/컴포넌트 공유 */}
-            {/* 🎬 V128.0: 시나리오 모드에서 메신저 스타일 간격 조정 */}
-            {/* 🎬 V129.0: 첫 번째 발화자를 주인공으로 판별 */}
-            {/* 🎬 V130.0: 다인원 시나리오를 위한 지능형 단체 채팅 레이아웃 */}
-            {watchModeTurns.length > 0 && (() => {
-              // 🎬 V129.0: 첫 번째 발화자(주인공) 판별 - 시나리오 모드에서만
-              const firstSpeakerId = watchModeTurns.find(t => t.speakerId)?.speakerId || '';
-              
-              // 🎬 V130.0: 참여자 수 파악 (3인 이상 대화 감지)
-              const uniqueSpeakerIds = new Set(watchModeTurns.map(t => t.speakerId).filter(Boolean));
-              const isMultilateralConversation = uniqueSpeakerIds.size >= 3;
-              
-              return (
-              <div className={selectedGenre ? "space-y-4" : "space-y-3"} data-testid="watch-mode-turns">
-                {watchModeTurns.map((turn, idx) => {
-                  // 🎬 V130.0: 이전 발화자 확인 (연속 발화 감지)
-                  const prevTurn = idx > 0 ? watchModeTurns[idx - 1] : null;
-                  const isConsecutiveSameSpeaker = prevTurn && prevTurn.speakerId === turn.speakerId;
-                  // 🎬 V94.8: Watch Mode 임시 메시지 ID (음수 + idx 기반으로 각 메시지 고유 ID)
-                  const watchMessageId = -(idx + 1000);
-                  
-                  // 🎬 V94.7: Director Mode - 삭제된 Watch Mode 메시지 숨김
-                  const isLocallyDeleted = directorEditedMessages[watchMessageId]?.deleted;
-                  if (isLocallyDeleted) {
-                    return null;
-                  }
-                  
-                  // 🎬 V94.8: Director Mode - 위치 변경 적용
-                  const editedPosition = directorEditedMessages[watchMessageId]?.position;
-                  
-                  // 🎯 V68.5: speakerId는 내부용 - UI에는 speakerLabel만 표시 (축약 ID 노출 방지)
-                  const effectiveLabel = turn.speakerLabel || '참여자';
-                  
-                  // 🎬 V128.0: 시나리오 모드 판별 및 파스텔 색상 사용
-                  const isScenarioMode = !!selectedGenre;
-                  
-                  // 📖 V136.0: 웹소설 포맷 엔진 - 창작 장르에서 화자 라벨 숨기고 서술+대사 분리 표시
-                  // V136.4: 웹소설 포맷 감지 개선 - 대괄호 유무와 관계없이 감지
-                  // 웹소설 포맷 특징: 서술문(주어가 화자) + 따옴표 대사 (분리 레이아웃)
-                  // 토론 포맷 특징: 메타데이터 + 대사가 한 줄에 붙어있음
-                  // 📖 V510.2: 6개 창작 장르 전체 지원
-                  const hasQuotedDialogue = /"[^"]+"|"[^"]+"|「[^」]+」/.test(turn.text);
-                  const lines = turn.text.split('\n').filter(l => l.trim());
-                  // 메타데이터 패턴: [name::icon::role] 또는 name::icon::role (대괄호 없음)
-                  // 이모지 포함 지원: (?:[^\[\]]+) 대신 더 넓은 패턴 사용
-                  const metadataOnlyPattern = /^(?:\[)?([^:\[\]\n]+)::[^:\[\]\n]+::[^:\[\]\n]*(?:\])?\s*$/;
-                  const firstLineIsMetadataOnly = lines.length > 0 && metadataOnlyPattern.test(lines[0]);
-                  // 서술문 패턴: 한글/영어 주어로 시작하는 문장 (화자 이름 포함)
-                  const hasNarrationStyle = lines.length >= 2 && 
-                    !lines[0].startsWith('"') && 
-                    !lines[0].startsWith('"') &&
-                    (firstLineIsMetadataOnly || /^[가-힣A-Za-z]/.test(lines[0]));
-                  const isWebNovelFormat = selectedGenre 
-                    ? ['romance', 'regression', 'office', 'fantasy', 'comedy', 'fanfic'].includes(selectedGenre.toLowerCase())
-                    : (hasNarrationStyle && hasQuotedDialogue);
-                  
-                  // 🎬 V129.0: 첫 번째 발화자(주인공)는 오른쪽, 나머지는 왼쪽
-                  const isProtagonist = isScenarioMode && turn.speakerId === firstSpeakerId;
-                  // 🎬 V132.9: Director Mode 위치 우선순위: 현재 편집 > 저장된 위치 > 자동 배치
-                  const savedPosition = turn.speakerPosition;
-                  const isRightAligned = editedPosition 
-                    ? editedPosition === 'right' 
-                    : savedPosition 
-                      ? savedPosition === 'right'
-                      : isProtagonist;
-                  
-                  const charColor = isScenarioMode 
-                    ? getScenarioPastelColor(effectiveLabel) 
-                    : getCharacterColor(effectiveLabel);
-                  const avatarInitial = effectiveLabel.charAt(0)?.toUpperCase() || '?';
-                  let { displayName, role } = parseCharacterForAvatar(effectiveLabel);
-                  
-                  // 🎯 V80.6: speakerId 기반으로 speakerChips에서 정확한 정보 조회
-                  // speakerLabel에 역할이 없거나, 관점 목록과 일치시키기 위해 speakerChips 참조
-                  const matchingSpeaker = speakerChips.find(s => s.speakerId === turn.speakerId);
-                  if (matchingSpeaker) {
-                    displayName = matchingSpeaker.name; // 관점 목록과 동일한 이름 사용
-                    // 🎬 V128.0: 시나리오 모드에서는 자동 직함 숨김
-                    role = isScenarioMode ? '' : (matchingSpeaker.title || role);
-                  } else if (!role) {
-                    // speakerId 매칭 실패 시 이름 기반 fallback
-                    const fallbackSpeaker = speakerChips.find(s => 
-                      displayName.includes(s.name) || s.name.includes(displayName)
-                    );
-                    if (fallbackSpeaker?.title && !isScenarioMode) {
-                      role = fallbackSpeaker.title;
-                      displayName = fallbackSpeaker.name;
-                    } else if (fallbackSpeaker) {
-                      displayName = fallbackSpeaker.name;
-                      role = ''; // 🎬 V128.0: 시나리오 모드 직함 숨김
-                    }
-                  }
-                  
-                  // 🎬 V128.0: 시나리오 모드에서 자동 생성 직함 제거
-                  if (isScenarioMode) {
-                    role = '';
-                  }
-                  
-                  // 🎬 V129.0: Scene 타이틀 중앙 배치 검사 (--- Scene N --- 패턴)
-                  const isSceneTitle = /^---\s*Scene\s*\d+/i.test(turn.text.trim()) || 
-                                       /^【.*】$/.test(turn.text.trim()) ||
-                                       turn.text.trim().startsWith('---') && turn.text.trim().endsWith('---');
-                  
-                  // 🎬 V130.0: 지문(Stage Direction) 감지 - 3인 이상 대화에서만 특별 처리
-                  // 지문 패턴: (지문 텍스트), *액션*, [배경 설명]
-                  const isStageDirection = isScenarioMode && isMultilateralConversation && (
-                    /^\(.*\)$/.test(turn.text.trim()) || // (지문)
-                    /^\*.*\*$/.test(turn.text.trim()) || // *액션*
-                    /^\[.*\]$/.test(turn.text.trim())    // [배경 설명]
-                  );
-                  
-                  // 🎬 V131.0: Scene 소개/내레이션 감지 (개선된 패턴 매칭)
-                  // Scene 소개는 말풍선 없이 중앙 정렬로 표시
-                  // 감지 기준: 텍스트 내용에 Scene 설정 태그 포함 또는 speakerId가 narrator
-                  
-                  // 확장된 Scene 소개 패턴 (대소문자 무관)
-                  const sceneIntroPatterns = [
-                    // 영어 태그
-                    /\[time\]/i, /\[location\]/i, /\[setting\]/i, /\[scene\]/i, /\[mood\]/i, /\[place\]/i,
-                    // 한국어 태그
-                    /\[시간\]/, /\[장소\]/, /\[배경\]/, /\[분위기\]/, /\[상황\]/,
-                    // 한국어 시간/장소 표현 (대괄호 포함)
-                    /\[늦은\s*(밤|오후|아침|저녁|새벽)/i,
-                    /\[어느\s*(날|늦은|이른|화창한)/i,
-                    /\[오후|오전|아침|저녁|밤|새벽]/,
-                    // 영어 시간 표현
-                    /\[(late|early|morning|evening|night|afternoon|dawn|dusk)/i,
-                    // 장소 시작 패턴
-                    /\[(서울|부산|대전|인천|카페|학교|공원|거리|집|사무실|연습실)/,
-                    /\[(seoul|tokyo|new york|café|school|park|street|home|office)/i
-                  ];
-                  
-                  const hasSceneIntroTag = sceneIntroPatterns.some(pattern => pattern.test(turn.text));
-                  
-                  // 내레이터/시스템 감지 (대소문자 무관)
-                  const speakerIdLower = (turn.speakerId || '').toLowerCase();
-                  const speakerLabelLower = (turn.speakerLabel || '').toLowerCase();
-                  const isNarratorSpeaker = 
-                    !turn.speakerId || 
-                    speakerIdLower === 'narrator' || 
-                    speakerIdLower === 'system' ||
-                    speakerIdLower.includes('narrator') ||
-                    !turn.speakerLabel ||
-                    speakerLabelLower.includes('narrator') ||
-                    speakerLabelLower.includes('내레이터') ||
-                    speakerLabelLower === '진행자' ||
-                    speakerLabelLower === '해설' ||
-                    speakerLabelLower === '나레이션';
-                  
-                  const isSceneIntro = isScenarioMode && (hasSceneIntroTag || isNarratorSpeaker);
-                  
-                  // 🎬 V129.0 + V130.0 + V131.0 + V132.0: Scene 타이틀, 지문, Scene 소개는 중앙 배치
-                  // V132.0: Scene 박스도 편집/삭제 가능
-                  if (isScenarioMode && (isSceneTitle || isStageDirection || isSceneIntro)) {
-                    const isSceneBoxDeleted = directorEditedMessages[watchMessageId]?.deleted;
-                    // 🎬 V134.0: contentEditable 사용으로 normalizeSoftBreaks 불필요
-                    const sceneBoxContent = directorEditedMessages[watchMessageId]?.content ?? turn.text;
-                    
-                    // 삭제된 Scene 박스는 표시하지 않음
-                    if (isSceneBoxDeleted && !isDirectorMode) {
-                      return null;
-                    }
-                    
-                    return (
-                      <div 
-                        key={`watch-${idx}-${watchMessageId}`} 
-                        className={`flex justify-center animate-fadeIn relative group ${isSceneBoxDeleted ? 'opacity-30' : ''}`} 
-                        data-testid={`watch-turn-${idx}`}
-                      >
-                        <div 
-                          data-bubble-id={watchMessageId}
-                          className={`text-center max-w-[95%] relative ${
-                          isSceneTitle 
-                            ? 'px-4 py-2 text-sm text-slate-400 italic border-t border-b border-slate-700/50' 
-                            : isSceneIntro
-                            ? 'px-6 py-4 text-sm text-slate-300 bg-slate-800/60 border border-slate-700 rounded-lg'
-                            : 'px-6 py-3 text-sm text-slate-400 italic opacity-70 w-full'
-                        } ${isSceneBoxDeleted ? 'line-through border-red-500/50' : ''}`}>
-                          {/* 🎬 V134.0: Director Mode - Scene 박스도 contentEditable div로 변경 */}
-                          {isDirectorMode ? (
-                            <div className="relative">
-                              <div
-                                contentEditable
-                                suppressContentEditableWarning
-                                onBlur={(e) => {
-                                  // 🎬 V134.2: innerHTML에서 명시적 <br>만 줄바꿈으로 추출 (레이아웃 줄바꿈 무시)
-                                  const newContent = getTextFromContentEditable(e.currentTarget);
-                                  if (newContent !== turn.text) {
-                                    updateDirectorEdit(watchMessageId, { content: newContent });
-                                  }
-                                }}
-                                className="w-full bg-slate-900/50 border border-slate-600 rounded text-sm text-slate-300 focus:outline-none focus:border-blue-500 min-h-[1.6em] whitespace-pre-wrap"
-                                data-testid={`editable-scene-box-${idx}`}
-                                dangerouslySetInnerHTML={{ 
-                                  __html: textToSafeHtml(sceneBoxContent)
-                                }}
-                              />
-                              {/* 삭제/복원 버튼 */}
-                              <div className="absolute -top-2 -right-2 flex gap-1">
-                                {isSceneBoxDeleted ? (
-                                  <button
-                                    onClick={() => updateDirectorEdit(watchMessageId, { deleted: false })}
-                                    className="p-1.5 rounded-full bg-green-500/20 hover:bg-green-500/40 text-green-400 transition-colors"
-                                    title="복원"
-                                    data-testid={`button-restore-scene-${idx}`}
-                                  >
-                                    <RotateCcw className="w-3.5 h-3.5" />
-                                  </button>
-                                ) : (
-                                  <button
-                                    onClick={() => updateDirectorEdit(watchMessageId, { deleted: true })}
-                                    className="p-1.5 rounded-full bg-red-500/20 hover:bg-red-500/40 text-red-400 transition-colors"
-                                    title="삭제"
-                                    data-testid={`button-delete-scene-${idx}`}
-                                  >
-                                    <Trash2 className="w-3.5 h-3.5" />
-                                  </button>
-                                )}
-                              </div>
-                            </div>
-                          ) : (
-                            sceneBoxContent
-                          )}
-                        </div>
-                      </div>
-                    );
-                  }
-                  // 🎯 V59.1: linkedReceiptIds를 fullCatalog에서 매칭하여 sources로 변환
-                  const turnSources: SourceChunk[] = (turn.linkedReceiptIds || [])
-                    .map(id => fullCatalog.find(c => c.id === id))
-                    .filter((c): c is typeof fullCatalog[number] => !!c)
-                    .map(c => ({
-                      title: c.title,
-                      url: c.url || '',
-                      text: c.snippet || '',
-                      id: c.id
-                    }));
-                  const turnConversationSources: SourceChunk[] = fullCatalog.map(c => ({ 
-                    title: c.title, 
-                    url: c.url || '', 
-                    text: c.snippet || '', 
-                    id: c.id 
-                  }));
-                  
-                  // 📖 V131.0: Watch Mode + 시나리오 모드 - 웹소설 스타일 렌더링
-                  // 📖 V136.1: isWebNovelFormat (fanfic/comedy)도 웹소설 스타일 렌더링 활성화
-                  // 🎬 V160.16: isWebNovelFormat일 때는 모든 콘텐츠를 WebNovelContent로 통일 (스타일 일관성)
-                  if ((isScenarioMode && selectedGenre) || isWebNovelFormat) {
-                    // 📖 V131.1: 확장된 지문/내레이션 감지 패턴 (메인 렌더링과 동일)
-                    // 🎬 V160.16: isWebNovelFormat이 아닌 시나리오 모드에서만 사용 (debate/documentary)
-                    const narrationPatterns = [
-                      /^\(/, /^\*/,
-                      /^\[장면/, /^\[지문/, /^\[시간\]/, /^\[장소\]/, /^\[배경\]/, /^\[분위기\]/, /^\[상황\]/,
-                      /^\[time\]/i, /^\[location\]/i, /^\[setting\]/i, /^\[scene\]/i, /^\[mood\]/i, /^\[place\]/i,
-                      /^\[늦은/, /^\[어느/, /^\[오후/, /^\[오전/, /^\[아침/, /^\[저녁/, /^\[밤/, /^\[새벽/,
-                      /^\[(late|early|morning|evening|night|afternoon|dawn|dusk)/i,
-                    ];
-                    const trimmedText = turn.text.trim();
-                    const isNarrationContent = narrationPatterns.some(pattern => pattern.test(trimmedText));
-                    
-                    // 🎬 V160.12: 역할 라벨 및 메타데이터 제거 적용 (일반 bold/italic 유지)
-                    const rawWatchContent = directorEditedMessages[watchMessageId]?.content ?? turn.text;
-                    const watchContent = stripRoleLabelAndMetadata(rawWatchContent);
-                    
-                    return (
-                      <div 
-                        key={`watch-${idx}-${watchMessageId}`} 
-                        className={NOVEL_STYLE.container}
-                        data-testid={`watch-novel-${idx}`}
-                      >
-                        {/* 🎬 V160.16: isWebNovelFormat(fanfic/comedy)일 때는 모든 콘텐츠를 WebNovelContent로 렌더링 */}
-                        {/* WebNovelContent가 내부적으로 지문/대사를 분리하므로 외부 분기 불필요 */}
-                        {isNarrationContent && !isWebNovelFormat ? (
-                          // 지문/내레이션 스타일 (debate/documentary 등 비-웹소설 시나리오용)
-                          <div className={NOVEL_STYLE.narration}>
-                            {isDirectorMode ? (
-                              <div
-                                contentEditable
-                                suppressContentEditableWarning
-                                onBlur={(e) => {
-                                  const newContent = getTextFromContentEditable(e.currentTarget);
-                                  updateDirectorEdit(watchMessageId, { content: newContent });
-                                }}
-                                onKeyDown={(e) => {
-                                  if (e.key === 'Enter' && !e.shiftKey) {
-                                    e.preventDefault();
-                                    e.currentTarget.blur();
-                                  }
-                                }}
-                                className={NOVEL_STYLE.editable}
-                                data-testid={`editable-watch-narration-${idx}`}
-                                dangerouslySetInnerHTML={{ 
-                                  __html: textToSafeHtml(watchContent)
-                                }}
-                              />
-                            ) : (
-                              <span>{watchContent}</span>
-                            )}
-                          </div>
-                        ) : (
-                          // 📖 V136.0: 웹소설 포맷 - fanfic/comedy에서는 서술문에 화자가 포함되어 있으므로 이름 라벨 숨김
-                          // 대사 스타일: 기존 "[화자 이름]: 대사" vs V136.0 "서술문 + 대사" (이름 라벨 없음)
-                          <div className={isWebNovelFormat ? NOVEL_STYLE.webNovelBlock : NOVEL_STYLE.dialogue}>
-                            {/* 📖 V136.0: 웹소설 포맷에서는 displayName: 라벨 숨김 (서술문이 화자 식별) */}
-                            {!isWebNovelFormat && (
-                              <span 
-                                className={NOVEL_STYLE.speaker}
-                                style={{ color: charColor.primary }}
-                              >
-                                {isDirectorMode ? (
-                                  <input
-                                    type="text"
-                                    key={`watch-novel-name-${watchMessageId}-${displayName}`}
-                                    defaultValue={directorEditedMessages[watchMessageId]?.senderName ?? displayName}
-                                    onBlur={(e) => {
-                                      const newName = e.target.value.trim();
-                                      const originalValue = directorEditedMessages[watchMessageId]?.senderName ?? displayName;
-                                      if (newName && newName !== originalValue) {
-                                        setCascadeDialog({
-                                          type: 'name',
-                                          messageId: watchMessageId,
-                                          originalName: displayName,
-                                          newName: newName,
-                                        });
-                                      }
-                                    }}
-                                    onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-                                    className="bg-transparent border-b border-amber-500/50 focus:border-amber-500 focus:outline-none font-semibold"
-                                    style={{ color: charColor.primary }}
-                                    data-testid={`watch-novel-edit-name-${idx}`}
-                                  />
-                                ) : (
-                                  displayName
-                                )}
-                                :
-                              </span>
-                            )}
-                            {/* 📖 V136.0: 웹소설 포맷은 서술문+대사 전체를 그대로 렌더링 (따옴표 감싸기 생략) */}
-                            {isWebNovelFormat ? (
-                              <div className={NOVEL_STYLE.webNovelContent}>
-                                {isDirectorMode ? (
-                                  <div
-                                    contentEditable
-                                    suppressContentEditableWarning
-                                    onBlur={(e) => {
-                                      const newContent = getTextFromContentEditable(e.currentTarget);
-                                      updateDirectorEdit(watchMessageId, { content: newContent });
-                                    }}
-                                    onKeyDown={(e) => {
-                                      if (e.key === 'Enter' && !e.shiftKey) {
-                                        e.preventDefault();
-                                        e.currentTarget.blur();
-                                      }
-                                    }}
-                                    className={NOVEL_STYLE.editable}
-                                    data-testid={`editable-watch-webnovel-${idx}`}
-                                    dangerouslySetInnerHTML={{ 
-                                      __html: textToSafeHtml(watchContent)
-                                    }}
-                                  />
-                                ) : (
-                                  <WebNovelContent 
-                                    content={watchContent} 
-                                    speakerColor={directorEditedMessages[watchMessageId]?.textColor ?? charColor.primary}
-                                    narrationColor={directorEditedMessages[watchMessageId]?.narrationColor}
-                                  />
-                                )}
-                              </div>
-                            ) : (
-                              <>
-                                {/* 📖 V131.2: 따옴표는 contentEditable 외부에 배치하여 중복 방지 */}
-                                <span className={NOVEL_STYLE.quote}>
-                                  <span className="select-none pointer-events-none">"</span>
-                                  {isDirectorMode ? (
-                                    <span
-                                      contentEditable
-                                      suppressContentEditableWarning
-                                      onBlur={(e) => {
-                                        const newContent = getTextFromContentEditable(e.currentTarget);
-                                        updateDirectorEdit(watchMessageId, { content: newContent });
-                                      }}
-                                      onKeyDown={(e) => {
-                                        if (e.key === 'Enter' && !e.shiftKey) {
-                                          e.preventDefault();
-                                          e.currentTarget.blur();
-                                        }
-                                      }}
-                                      className={NOVEL_STYLE.editable}
-                                      data-testid={`editable-watch-dialogue-${idx}`}
-                                      dangerouslySetInnerHTML={{ 
-                                        __html: textToSafeHtml(watchContent)
-                                      }}
-                                    />
-                                  ) : (
-                                    watchContent
-                                  )}
-                                  <span className="select-none pointer-events-none">"</span>
-                                </span>
-                              </>
-                            )}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  }
-                  
-                  // 일반 Watch Mode - 기존 말풍선 스타일
-                  return (
-                    <div key={`watch-${idx}-${watchMessageId}`} className={`flex ${isScenarioMode && isRightAligned ? 'justify-end' : (editedPosition === 'right' ? 'justify-end' : 'justify-start')} animate-fadeIn`} data-testid={`watch-turn-${idx}`}>
-                      {/* 🎬 V129.0: 모바일 최적화 - 80% 너비 제한 */}
-                      <div className={isScenarioMode ? "max-w-[80%] sm:max-w-[75%]" : "max-w-[95%] sm:max-w-[85%]"}>
-                        {/* 🎯 V129.0: 좌우 정렬에 따른 레이아웃 변경 */}
-                        {/* 🎬 V130.0: 연속 발화 시 세로 길이 최적화 */}
-                        <div className={`relative ${isScenarioMode && isRightAligned ? 'flex flex-col items-end' : ''}`}>
-                          {/* 🎯 아바타 - 오른쪽 정렬 시 숨김, 연속 발화 시에도 숨김 */}
-                          {!(isScenarioMode && isRightAligned) && !(isScenarioMode && isConsecutiveSameSpeaker) && (
-                            <div 
-                              className="absolute -left-1 top-0 w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-white font-bold text-lg shadow-md"
-                              style={{ backgroundColor: charColor.primary }}
-                            >
-                              {avatarInitial}
-                            </div>
-                          )}
-                          
-                          {/* 이름+역할 헤더와 말풍선 */}
-                          {/* 🎬 V130.0: 연속 발화 시 ml-12 유지하되 왼쪽 정렬 시에만 (아바타 공간 확보) */}
-                          <div className={isScenarioMode && isRightAligned ? '' : 'ml-12 sm:ml-14'}>
-                            {/* 🎯 V129.0 + V130.0: 이름+역할 헤더 - 오른쪽 정렬 또는 연속 발화 시 생략 */}
-                            {!(isScenarioMode && isConsecutiveSameSpeaker) ? (
-                            <div className={`flex items-baseline gap-2 mb-1 min-w-0 ${isScenarioMode && isRightAligned ? 'justify-end' : ''}`}>
-                              {/* 🎬 V94.7: Director Mode - Watch Mode 메시지도 이름 편집 가능 */}
-                              {isDirectorMode ? (
-                                <input
-                                  type="text"
-                                  key={`watch-name-input-${watchMessageId}-${directorEditedMessages[watchMessageId]?.senderName || displayName}`}
-                                  defaultValue={directorEditedMessages[watchMessageId]?.senderName ?? displayName}
-                                  onBlur={(e) => {
-                                    const newName = e.target.value.trim();
-                                    const originalValue = directorEditedMessages[watchMessageId]?.senderName ?? displayName;
-                                    if (newName && newName !== originalValue) {
-                                      setCascadeDialog({
-                                        type: 'name',
-                                        messageId: watchMessageId,
-                                        originalName: displayName,
-                                        newName: newName,
-                                      });
-                                    }
-                                  }}
-                                  onKeyDown={(e) => {
-                                    if (e.key === 'Enter') {
-                                      e.currentTarget.blur();
-                                    }
-                                  }}
-                                  className="font-semibold text-sm sm:text-base bg-transparent border-b border-amber-500/50 focus:border-amber-500 focus:outline-none px-1"
-                                  style={{ color: charColor.primary, maxWidth: '180px' }}
-                                  data-testid={`input-edit-watch-name-${idx}`}
-                                />
-                              ) : (
-                                <span 
-                                  className="font-semibold text-sm sm:text-base truncate"
-                                  style={{ color: charColor.primary }}
-                                >
-                                  {displayName}
-                                </span>
-                              )}
-                              {role && (
-                                <span className="text-xs sm:text-sm text-slate-400 truncate">
-                                  {role}
-                                </span>
-                              )}
-                              
-                              {/* 🎬 V94.8: Director Mode - Watch Mode 편집 툴바 */}
-                              {isDirectorMode && (
-                                <div className="flex items-center gap-1 ml-auto">
-                                  {/* 위치 변경 토글 */}
-                                  <button
-                                    onClick={() => {
-                                      const isCurrentlyLeft = editedPosition ? editedPosition === 'left' : true;
-                                      setCascadeDialog({
-                                        type: 'position',
-                                        messageId: watchMessageId,
-                                        originalName: displayName,
-                                        newPosition: isCurrentlyLeft ? 'right' : 'left',
-                                      });
-                                    }}
-                                    className="p-1 rounded hover:bg-amber-500/20 text-amber-400 transition-colors"
-                                    title="위치 변경"
-                                    data-testid={`button-swap-watch-position-${idx}`}
-                                  >
-                                    <ArrowLeftRight className="w-4 h-4" />
-                                  </button>
-                                  {/* 삭제 버튼 */}
-                                  <button
-                                    onClick={() => updateDirectorEdit(watchMessageId, { deleted: true })}
-                                    className="p-1 rounded hover:bg-red-500/20 text-red-400 transition-colors"
-                                    title="삭제"
-                                    data-testid={`button-delete-watch-message-${idx}`}
-                                  >
-                                    <Trash2 className="w-4 h-4" />
-                                  </button>
-                                </div>
-                              )}
-                            </div>
-                            ) : null}
-                            
-                            {/* 🎬 V128.0 + V129.0 + V130.0 + V132.0: 말풍선 - 좌우 정렬에 따른 꼬리 포함 메신저 스타일 */}
-                            {/* 🎬 V130.0: 연속 발화 시 간격 축소 */}
-                            {/* 🎬 V132.0: Director Mode에서 말풍선 내용 편집 가능 */}
-                            <div className={`flex-1 relative group ${isScenarioMode && isConsecutiveSameSpeaker ? 'mt-1' : ''}`}>
-                              <div
-                                data-bubble-id={watchMessageId}
-                                className={`${BUBBLE_STYLE.container} ${BUBBLE_STYLE.text} relative ${
-                                  isScenarioMode 
-                                    ? isRightAligned 
-                                      ? BUBBLE_STYLE.roundedRight
-                                      : BUBBLE_STYLE.roundedLeft
-                                    : BUBBLE_STYLE.rounded
-                                }`}
-                                style={{ 
-                                  backgroundColor: charColor.light,
-                                  borderColor: charColor.border
-                                }}
-                              >
-                                {/* 🎬 V134.0: Director Mode - contentEditable div로 변경 (prose와 동일한 렌더링) */}
-                                {isDirectorMode ? (
-                                  <div
-                                    contentEditable
-                                    suppressContentEditableWarning
-                                    onBlur={(e) => {
-                                      // 🎬 V134.2: innerHTML에서 명시적 <br>만 줄바꿈으로 추출 (레이아웃 줄바꿈 무시)
-                                      const newContent = getTextFromContentEditable(e.currentTarget);
-                                      updateDirectorEdit(watchMessageId, { content: newContent });
-                                    }}
-                                    onKeyDown={(e) => {
-                                      // 🎬 V134.2: Shift+Enter만 줄바꿈, Enter는 blur 처리
-                                      if (e.key === 'Enter') {
-                                        if (e.shiftKey) {
-                                          e.preventDefault();
-                                          document.execCommand('insertLineBreak');
-                                        } else {
-                                          e.preventDefault();
-                                          e.currentTarget.blur();
-                                        }
-                                      }
-                                    }}
-                                    className={`${BUBBLE_STYLE.text} ${BUBBLE_STYLE.editable}`}
-                                    data-testid={`editable-bubble-content-${idx}`}
-                                    dangerouslySetInnerHTML={{ 
-                                      __html: textToSafeHtml(directorEditedMessages[watchMessageId]?.content ?? turn.text)
-                                    }}
-                                  />
-                                ) : (
-                                  /* 🎬 V128.0: 시나리오 모드에서 citation/heart 숨김 */
-                                  <div className={`${BUBBLE_STYLE.text} [&_p]:text-slate-100 [&_li]:text-slate-100 [&_span]:text-slate-100`}>
-                                    <CitationContent
-                                      content={directorEditedMessages[watchMessageId]?.content ?? turn.text}
-                                      languageCode={countryConfig.languageCode}
-                                      sources={undefined}
-                                      metadata={{ type: 'inferred', referenceSources: turn.linkedReceiptIds || [] }}
-                                      conversationSources={turnSources}
-                                      isLastChunk={true}
-                                      references={turn.references || []}
-                                      hideReactionsAndCitations={isScenarioMode}
-                                      likeButton={isScenarioMode ? undefined : (
-                                        <button
-                                          type="button"
-                                          onClick={() => toggleMessageLike(watchMessageId, turn.speakerLabel)}
-                                          className="flex-shrink-0 flex items-center gap-1 px-1.5 py-0.5 rounded transition-all hover:scale-105 active:scale-95 relative touch-manipulation cursor-pointer"
-                                          data-testid={`button-like-watch-${idx}`}
-                                          aria-label="좋아요"
-                                        >
-                                          {messageLikesState[watchMessageId]?.showPlusOne && (
-                                            <span 
-                                              className="absolute -top-3 left-1/2 -translate-x-1/2 text-xs font-bold text-red-400 animate-float-up pointer-events-none"
-                                            >
-                                              +1
-                                            </span>
-                                          )}
-                                          <span className={`text-sm font-medium ${
-                                            messageLikesState[watchMessageId]?.isLiked 
-                                              ? 'text-red-400' 
-                                              : 'text-slate-400'
-                                          }`}>
-                                            {(messageLikesState[watchMessageId]?.count || 0) > 0 
-                                              ? messageLikesState[watchMessageId]?.count
-                                              : ''}
-                                          </span>
-                                          {messageLikesState[watchMessageId]?.isLiked ? (
-                                            <span className="text-red-500 text-base">❤️</span>
-                                          ) : (
-                                            <span className="text-slate-400 text-base">♡</span>
-                                          )}
-                                        </button>
-                                      )}
-                                      fullCatalog={fullCatalog}
-                                    />
+                                {/* 동시 타이핑일 때 힌트 */}
+                                {isDualTyping && speakerIdx === 0 && (
+                                  <div className="text-xs text-slate-500 mt-1">
+                                    +1 {countryConfig?.languageCode === 'ko' ? '입력 중' : 'typing'}...
                                   </div>
                                 )}
                               </div>
                             </div>
                           </div>
                         </div>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-              );
-            })()}
-            
-            {/* 🎬 V59.1: Watch Mode 타이핑 인디케이터 - 펄스 효과 + 동시 타이핑 지원 */}
-            {watchState === 'running' && typingState.visible && typingState.speakerLabels.length > 0 && (() => {
-              const isDualTyping = typingState.speakerLabels.length >= 2;
-              
-              return (
-                <div className="space-y-2 animate-fadeIn" data-testid="watch-mode-typing">
-                  {typingState.speakerLabels.slice(0, 2).map((speakerName, speakerIdx) => {
-                    const speakerId = typingState.speakerIds?.[speakerIdx];
-                    const charColor = getCharacterColor(speakerName);
-                    const avatarInitial = speakerName?.charAt(0)?.toUpperCase() || '?';
-                    let { displayName, role } = parseCharacterForAvatar(speakerName);
-                    
-                    // 🎯 V80.6: speakerId 기반으로 speakerChips에서 정확한 정보 조회
-                    const matchingSpeaker = speakerId 
-                      ? speakerChips.find(s => s.speakerId === speakerId)
-                      : null;
-                    if (matchingSpeaker) {
-                      displayName = matchingSpeaker.name;
-                      role = matchingSpeaker.title || role;
-                    } else if (!role) {
-                      // speakerId 매칭 실패 시 이름 기반 fallback
-                      const fallbackSpeaker = speakerChips.find(s => 
-                        displayName.includes(s.name) || s.name.includes(displayName)
                       );
-                      if (fallbackSpeaker?.title) {
-                        role = fallbackSpeaker.title;
-                        displayName = fallbackSpeaker.name;
-                      }
-                    }
-                    
-                    return (
-                      <div key={speakerIdx} className="flex justify-start">
-                        <div className="max-w-[95%] sm:max-w-[85%]">
-                          <div className="relative">
-                            {/* 아바타 */}
-                            <div 
-                              className="absolute -left-1 top-0 w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-white font-bold text-lg shadow-md"
-                              style={{ backgroundColor: charColor.primary }}
-                            >
-                              {avatarInitial}
-                            </div>
-                            
-                            {/* 이름 헤더와 타이핑 버블 */}
-                            <div className="ml-12 sm:ml-14">
-                              {/* 이름 헤더 */}
-                              <div className="flex items-baseline gap-2 mb-1 min-w-0">
-                                <span 
-                                  className="font-semibold text-sm sm:text-base truncate"
-                                  style={{ color: charColor.primary }}
-                                >
-                                  {displayName}
-                                </span>
-                                {role && (
-                                  <span className="text-xs sm:text-sm text-slate-400 truncate">
-                                    {role}
-                                  </span>
-                                )}
-                              </div>
-                              
-                              {/* 타이핑 버블 - 펄스 효과 */}
-                              <div
-                                className={`inline-flex rounded-2xl px-4 py-3 shadow-sm border transition-opacity ${
-                                  typingState.isPulsing ? 'opacity-100' : 'opacity-60'
-                                }`}
-                                style={{ 
-                                  backgroundColor: charColor.light,
-                                  borderColor: charColor.border
-                                }}
-                              >
-                                <div className="flex items-center gap-1.5">
-                                  <div 
-                                    className="w-2.5 h-2.5 rounded-full animate-bounce"
-                                    style={{ backgroundColor: charColor.primary, animationDelay: '0ms', animationDuration: '0.6s' }} 
-                                  />
-                                  <div 
-                                    className="w-2.5 h-2.5 rounded-full animate-bounce"
-                                    style={{ backgroundColor: charColor.primary, animationDelay: '150ms', animationDuration: '0.6s' }} 
-                                  />
-                                  <div 
-                                    className="w-2.5 h-2.5 rounded-full animate-bounce"
-                                    style={{ backgroundColor: charColor.primary, animationDelay: '300ms', animationDuration: '0.6s' }} 
-                                  />
-                                </div>
-                              </div>
-                              
-                              {/* 동시 타이핑일 때 힌트 */}
-                              {isDualTyping && speakerIdx === 0 && (
-                                <div className="text-xs text-slate-500 mt-1">
-                                  +1 {countryConfig?.languageCode === 'ko' ? '입력 중' : 'typing'}...
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              );
-            })()}
-            
-            {/* 🎬 V59.0: Watch Mode 비활성 경고 메시지 (방장으로부터) */}
-            {watchInactivityWarning && (
-              <div className="animate-fadeIn" data-testid="watch-inactivity-warning">
-                <div className="flex justify-start">
-                  <div className="max-w-[95%] sm:max-w-[85%]">
-                    <div className="relative">
-                      {/* 방장 아바타 */}
-                      <div 
-                        className="absolute -left-1 top-0 w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-white font-bold text-lg shadow-md bg-gradient-to-br from-red-500 to-orange-500"
-                      >
-                        🚨
-                      </div>
-                      
-                      <div className="ml-12 sm:ml-14">
-                        {/* 방장 헤더 */}
-                        <div className="flex items-baseline gap-2 mb-1 min-w-0">
-                          <span className="font-semibold text-sm sm:text-base text-red-400">
-                            방장
-                          </span>
-                          <span className="text-xs sm:text-sm text-slate-400">
-                            시스템
-                          </span>
+                    })}
+                  </div>
+                );
+              })()}
+              
+              {/* 🎬 V59.0: Watch Mode 비활성 경고 메시지 (방장으로부터) */}
+              {watchInactivityWarning && (
+                <div className="animate-fadeIn" data-testid="watch-inactivity-warning">
+                  <div className="flex justify-start">
+                    <div className="max-w-[95%] sm:max-w-[85%]">
+                      <div className="relative">
+                        {/* 방장 아바타 */}
+                        <div 
+                          className="absolute -left-1 top-0 w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-white font-bold text-lg shadow-md bg-gradient-to-br from-red-500 to-orange-500"
+                        >
+                          🚨
                         </div>
                         
-                        {/* 경고 메시지 버블 */}
-                        <div
-                          className="rounded-2xl px-4 py-3 shadow-sm border border-red-500/50 bg-red-500/10"
-                        >
-                          <p className="text-red-300 text-[16px] leading-[1.6]">
-                            ⚠️ 오랫동안 반응이 없네요! 30초 내에 질문하거나 반응하지 않으면 대화방에서 나가게 됩니다.
-                          </p>
-                          <button
-                            onClick={() => {
-                              watchUserRespondedRef.current = true;
-                              setWatchInactivityWarning(false);
-                              if (watchKickTimerRef.current) {
-                                clearTimeout(watchKickTimerRef.current);
-                                watchKickTimerRef.current = null;
-                              }
-                              console.log('[WATCH] User dismissed warning, staying in room');
-                            }}
-                            className="mt-2 px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-lg font-medium transition-colors"
-                            data-testid="button-stay-in-room"
+                        <div className="ml-12 sm:ml-14">
+                          {/* 방장 헤더 */}
+                          <div className="flex items-baseline gap-2 mb-1 min-w-0">
+                            <span className="font-semibold text-sm sm:text-base text-red-400">
+                              방장
+                            </span>
+                            <span className="text-xs sm:text-sm text-slate-400">
+                              시스템
+                            </span>
+                          </div>
+                          
+                          {/* 경고 메시지 버블 */}
+                          <div
+                            className="rounded-2xl px-4 py-3 shadow-sm border border-red-500/50 bg-red-500/10"
                           >
-                            계속 있을게요
-                          </button>
+                            <p className="text-red-300 text-[16px] leading-[1.6]">
+                              ⚠️ 오랫동안 반응이 없네요! 30초 내에 질문하거나 반응하지 않으면 대화방에서 나가게 됩니다.
+                            </p>
+                            <button
+                              onClick={() => {
+                                watchUserRespondedRef.current = true;
+                                setWatchInactivityWarning(false);
+                                if (watchKickTimerRef.current) {
+                                  clearTimeout(watchKickTimerRef.current);
+                                  watchKickTimerRef.current = null;
+                                }
+                                console.log('[WATCH] User dismissed warning, staying in room');
+                              }}
+                              className="mt-2 px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-lg font-medium transition-colors"
+                              data-testid="button-stay-in-room"
+                            >
+                              계속 있을게요
+                            </button>
+                          </div>
                         </div>
                       </div>
                     </div>
                   </div>
                 </div>
-              </div>
-            )}
-            
-            <div ref={messagesEndRef} />
-          </div>
-          </div>
+              )}
+              
+              <div ref={messagesEndRef} />
+            </div>
+          </div>)
         )}
       </div>
       
@@ -14095,7 +14087,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               <div className="flex-1 overflow-y-auto p-4">
                     {isSummonInputMode ? (
                       /* 🎯 V55.2: SUMMON 입력 모드 */
-                      <div className="space-y-4">
+                      (<div className="space-y-4">
                         <p className="text-sm text-slate-400 text-center">
                           {countryConfig.languageCode === 'ko' 
                             ? '소환할 인물의 이름을 입력하세요. 유명인, 전문가, 공인 등을 직접 지목해서 불러올 수 있습니다.'
@@ -14163,10 +14155,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                             {countryConfig.languageCode === 'ko' ? '소환하기' : 'Summon'}
                           </button>
                         </div>
-                      </div>
+                      </div>)
                     ) : isCustomInputMode ? (
                       /* 직접 입력 모드 */
-                      <div className="space-y-4">
+                      (<div className="space-y-4">
                         <textarea
                           value={customQuestionInput}
                           onChange={(e) => setCustomQuestionInput(e.target.value)}
@@ -14202,10 +14194,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                             {countryConfig.languageCode === 'ko' ? '전송' : 'Send'}
                           </button>
                         </div>
-                      </div>
+                      </div>)
                     ) : (
                       /* 추천 질문 리스트 */
-                      <div className="space-y-2">
+                      (<div className="space-y-2">
                         {(() => {
                           const newsSuggested = (currentNewsForBetting as any)?.suggestedQuestions;
                           let effectiveSuggested: string[] = [];
@@ -14246,7 +14238,6 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                             </button>
                           ));
                         })()}
-                        
                         {/* 직접 입력 버튼 */}
                         <button
                           onClick={() => setIsCustomInputMode(true)}
@@ -14255,7 +14246,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                         >
                           <span className="text-slate-300 font-medium">✍️ Type your own question</span>
                         </button>
-                      </div>
+                      </div>)
                     )}
               </div>
             </DrawerContent>
