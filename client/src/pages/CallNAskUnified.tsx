@@ -3848,6 +3848,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       const newLikes: Record<string, number> = {};
       
       for (const speaker of speakerChips) {
+        // V510.4: __NARRATOR__ 등 시스템 마커는 통계 API 호출 스킵
+        if (speaker.name === '__NARRATOR__' || speaker.name.startsWith('__')) continue;
+        
         try {
           const response = await fetch(`/api/characters/${encodeURIComponent(speaker.name)}/total-likes`);
           if (response.ok) {
