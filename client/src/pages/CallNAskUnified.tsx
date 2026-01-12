@@ -508,11 +508,24 @@ const getDialogueSpeakerColor = (speakerName: string): string => {
 // 일반 bold/italic은 유지하고, 역할 라벨 패턴만 제거
 const stripRoleLabelAndMetadata = (text: string): string => {
   if (!text) return '';
-  return text
-    // V520.5: **⚖️ __NARRATOR__** 등 모든 bold 역할 헤더 제거
+  
+  let result = text;
+  
+  // 🔥 V520.7: ||| ###PERSONAS### 및 이후 모든 텍스트 완전 제거 (최우선 처리)
+  const personasIndex = result.indexOf('###PERSONAS###');
+  if (personasIndex !== -1) {
+    // ###PERSONAS### 앞의 ||| 구분자도 함께 제거
+    const beforePersonas = result.substring(0, personasIndex);
+    result = beforePersonas.replace(/\s*\|\|\|\s*$/, '').trim();
+  }
+  
+  return result
+    // 🔥 V520.7: **⚖️ __NARRATOR__** 시작 패턴 완벽 제거
+    .replace(/^\*\*⚖️\s*__NARRATOR__\s*\*\*\s*/gm, '')
+    .replace(/^\*\*⚖️[^*]*\*\*\s*/gm, '')
+    // V520.5: 기타 bold 역할 헤더 제거
     .replace(/^\*\*[⚖️\u{1F5E3}\uFE0F💬🎭🎤👤🧑‍🎤🎬📢🎯✨🔊📣💡🌟⭐🎪🎨🎶🎵📖✍️🖊️]+\s*[^*\n]*\*\*\s*/gmu, '')
     // **💬 💬 토론자** 형식 완전 제거 (이모지 + 역할명) - 줄 시작에서만
-    // 🗣 (U+1F5E3)와 🗣️ (U+1F5E3 U+FE0F) 둘 다 포함
     .replace(/^\*\*[\u{1F5E3}\uFE0F💬🎭🎤👤🧑‍🎤🎬📢🎯✨🔊📣💡🌟⭐🎪🎨🎶🎵]+\s*[\u{1F5E3}\uFE0F💬🎭🎤👤🧑‍🎤🎬📢🎯✨🔊📣💡🌟⭐🎪🎨🎶🎵]*\s*[^*\n]+\*\*\s*/gmu, '')
     // [name::icon::role] 메타데이터 제거 (줄 시작)
     .replace(/^\[?[^:\[\]\n]+::[^:\[\]\n]+::[^:\[\]\n]*\]?\s*/gm, '')
@@ -562,45 +575,42 @@ const WebNovelContent = ({
   // [이름] 태그는 화면에서 숨기고, 대사에 화자별 고유 색상 적용
   const segments: { type: 'narration' | 'dialogue'; text: string; speaker?: string }[] = [];
   
-  // V520.5: [이름] 또는 (이름) 형식 모두 지원 + 이중 따옴표("") 호환
-  // 패턴: [화자] 또는 (화자) + 단일/이중 따옴표 또는 꺾쇠 대사
-  const hasVisualNarrative = /(?:\[[^\]]+\]|\([^)]+\))\s*(?:""+|[""]|「)/.test(cleanedContent);
+  // 🔥 V520.7: 간결한 [이름] "대사" 패턴만 지원 - 대괄호 + 단일 큰따옴표만 허용
+  // 사용자 요청: const regex = /\[([^\]]+)\]\s*"([^"]+)"/g;
+  const hasVisualNarrative = /\[[^\]]+\]\s*"/.test(cleanedContent);
   
   if (hasVisualNarrative) {
-    // V520.5: Visual Narrative 모드 - [이름] 태그 파싱 후 숨김
+    // 🔥 V520.7: Visual Narrative 모드 - [이름] 먼저 읽어 색상 할당, 그 후 [이름] 태그 숨김
     let lastIndex = 0;
     let currentSpeaker: string | undefined;
     
-    // V520.5: 이중 따옴표("") 및 단일 따옴표(") 모두 지원
-    // 패턴: [화자] 또는 (화자) + ""대사"" 또는 "대사" 또는 「대사」
-    const unifiedPattern = /(?:\[([^\]]+)\]|\(([^)]+)\))\s*(?:""+([^"]+)""+|[""]([^""]+)[""]|「([^」]+)」)/g;
+    // 🔥 V520.7: 단순화된 정규식 - [화자] + "대사" (단일 큰따옴표만)
+    const dialoguePattern = /\[([^\]]+)\]\s*"([^"]+)"/g;
     let match;
     
-    while ((match = unifiedPattern.exec(cleanedContent)) !== null) {
+    while ((match = dialoguePattern.exec(cleanedContent)) !== null) {
       // 대사 앞의 지문 추가
       const narrationBefore = cleanedContent.slice(lastIndex, match.index).trim();
       if (narrationBefore) {
-        // 지문에서 중간의 [이름] 또는 (이름) 마커도 제거
-        const cleanNarration = narrationBefore.replace(/\s*(?:\[[^\]]+\]|\([^)]+\))\s*$/, '').trim();
+        // 지문에서 [이름] 마커 제거
+        const cleanNarration = narrationBefore.replace(/\s*\[[^\]]+\]\s*$/, '').trim();
         if (cleanNarration) {
           segments.push({ type: 'narration', text: cleanNarration });
         }
       }
       
-      // V520.5: 화자 추출 - [이름] (match[1]) 또는 (이름) (match[2])
-      const extractedSpeaker = match[1] || match[2];
+      // 🔥 V520.7: 화자 추출 - [이름] (match[1])
+      const extractedSpeaker = match[1];
       if (extractedSpeaker) {
         currentSpeaker = extractedSpeaker.trim();
       }
       
-      // V520.5: 대사 텍스트 추출 - ""대사"" (match[3]) 또는 "대사" (match[4]) 또는 「대사」 (match[5])
-      const dialogueContent = match[3] || match[4] || match[5];
+      // 🔥 V520.7: 대사 텍스트 추출 - "대사" (match[2])
+      const dialogueContent = match[2];
       if (dialogueContent) {
-        const quoteChar = match[5] ? '「' : '"';
-        const endQuoteChar = match[5] ? '」' : '"';
         segments.push({ 
           type: 'dialogue', 
-          text: `${quoteChar}${dialogueContent}${endQuoteChar}`, 
+          text: `"${dialogueContent}"`, 
           speaker: currentSpeaker 
         });
       }
