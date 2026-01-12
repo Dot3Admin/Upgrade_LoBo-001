@@ -14603,61 +14603,82 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                     <label className="text-xs text-slate-400 font-medium">연출하고 싶은 핵심 상황</label>
                     <textarea
                       value={directorsNoteFields.coreSituation}
-                      onChange={(e) => setDirectorsNoteFields(prev => ({ ...prev, coreSituation: e.target.value }))}
+                      onChange={(e) => {
+                        setDirectorsNoteFields(prev => ({ ...prev, coreSituation: e.target.value }));
+                        // 🎬 V520.8: 자동 높이 조절
+                        e.target.style.height = 'auto';
+                        e.target.style.height = `${e.target.scrollHeight}px`;
+                      }}
                       placeholder="예: 두 사람이 처음으로 진심을 털어놓는 장면..."
-                      className="w-full px-3 py-2 bg-slate-800 border border-amber-500/50 rounded-lg text-sm text-white placeholder:text-slate-500 focus:border-amber-400 focus:outline-none resize-none"
+                      className="w-full px-3 py-2 bg-slate-800 border border-amber-500/50 rounded-lg text-sm text-white placeholder:text-slate-500 focus:border-amber-400 focus:outline-none resize-none overflow-hidden min-h-[52px]"
                       rows={2}
                       data-testid="input-core-situation"
                     />
                   </div>
                   
-                  {/* TIME */}
+                  {/* TIME - 🎬 V520.8: input을 textarea로 변환하여 자동 높이 조절 */}
                   <div className="space-y-1">
                     <label className="text-xs text-slate-400">TIME</label>
-                    <input
-                      type="text"
+                    <textarea
                       value={directorsNoteFields.time}
-                      onChange={(e) => setDirectorsNoteFields(prev => ({ ...prev, time: e.target.value }))}
+                      onChange={(e) => {
+                        setDirectorsNoteFields(prev => ({ ...prev, time: e.target.value }));
+                        e.target.style.height = 'auto';
+                        e.target.style.height = `${e.target.scrollHeight}px`;
+                      }}
                       placeholder="예: 심야, 새벽 3시..."
-                      className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-sm text-white placeholder:text-slate-500 focus:border-slate-500 focus:outline-none"
+                      className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-sm text-white placeholder:text-slate-500 focus:border-slate-500 focus:outline-none resize-none overflow-hidden min-h-[40px]"
+                      rows={1}
                       data-testid="input-directors-time"
                     />
                   </div>
                   
-                  {/* LOCATION */}
+                  {/* LOCATION - 🎬 V520.8: input을 textarea로 변환하여 자동 높이 조절 */}
                   <div className="space-y-1">
                     <label className="text-xs text-slate-400">LOCATION</label>
-                    <input
-                      type="text"
+                    <textarea
                       value={directorsNoteFields.location}
-                      onChange={(e) => setDirectorsNoteFields(prev => ({ ...prev, location: e.target.value }))}
+                      onChange={(e) => {
+                        setDirectorsNoteFields(prev => ({ ...prev, location: e.target.value }));
+                        e.target.style.height = 'auto';
+                        e.target.style.height = `${e.target.scrollHeight}px`;
+                      }}
                       placeholder="예: 빗속의 공원 벤치..."
-                      className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-sm text-white placeholder:text-slate-500 focus:border-slate-500 focus:outline-none"
+                      className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-sm text-white placeholder:text-slate-500 focus:border-slate-500 focus:outline-none resize-none overflow-hidden min-h-[40px]"
+                      rows={1}
                       data-testid="input-directors-location"
                     />
                   </div>
                   
-                  {/* 🎬 V118.0: WORLDVIEW */}
+                  {/* 🎬 V118.0: WORLDVIEW - V520.8: 자동 높이 조절 추가 */}
                   <div className="space-y-1">
                     <label className="text-xs text-slate-400">WORLDVIEW</label>
                     <textarea
                       value={directorsNoteFields.worldview}
-                      onChange={(e) => setDirectorsNoteFields(prev => ({ ...prev, worldview: e.target.value }))}
+                      onChange={(e) => {
+                        setDirectorsNoteFields(prev => ({ ...prev, worldview: e.target.value }));
+                        e.target.style.height = 'auto';
+                        e.target.style.height = `${e.target.scrollHeight}px`;
+                      }}
                       placeholder="예: 현실 세계에서 마법이 갑자기 발현된 2025년..."
-                      className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-sm text-white placeholder:text-slate-500 focus:border-slate-500 focus:outline-none resize-none"
+                      className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-sm text-white placeholder:text-slate-500 focus:border-slate-500 focus:outline-none resize-none overflow-hidden min-h-[52px]"
                       rows={2}
                       data-testid="input-directors-worldview"
                     />
                   </div>
                   
-                  {/* PLOT */}
+                  {/* PLOT - 🎬 V520.8: 자동 높이 조절 추가 */}
                   <div className="space-y-1">
                     <label className="text-xs text-slate-400">PLOT</label>
                     <textarea
                       value={directorsNoteFields.plot}
-                      onChange={(e) => setDirectorsNoteFields(prev => ({ ...prev, plot: e.target.value }))}
+                      onChange={(e) => {
+                        setDirectorsNoteFields(prev => ({ ...prev, plot: e.target.value }));
+                        e.target.style.height = 'auto';
+                        e.target.style.height = `${e.target.scrollHeight}px`;
+                      }}
                       placeholder="예: 숨겨온 비밀이 드러나며 관계가 시험대에 오른다..."
-                      className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-sm text-white placeholder:text-slate-500 focus:border-slate-500 focus:outline-none resize-none"
+                      className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-sm text-white placeholder:text-slate-500 focus:border-slate-500 focus:outline-none resize-none overflow-hidden min-h-[52px]"
                       rows={2}
                       data-testid="input-directors-plot"
                     />
