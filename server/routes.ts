@@ -10025,6 +10025,14 @@ ${lastScene.cliffhanger}
               if (isCreativeGenreForCitations) {
                 // [1], [2], [3] 등 출처 표기 제거
                 sanitizedMessage = sanitizedMessage.replace(/\[\d+\]/g, '').replace(/\s{2,}/g, ' ').trim();
+                // 🎬 V520.14: 창작 장르 시스템 마커 완전 제거
+                // ###PERSONAS### - LLM이 생성하는 페르소나 블록 마커
+                sanitizedMessage = sanitizedMessage.replace(/\|\|\|?\s*###PERSONAS###.*/gs, '').trim();
+                sanitizedMessage = sanitizedMessage.replace(/###PERSONAS###.*/gs, '').trim();
+                // [이름::아이콘::역할] 메타데이터 블록 제거
+                sanitizedMessage = sanitizedMessage.replace(/\[[^\]]+::[^\]]+::[^\]]*\]\s*/g, '').trim();
+                // \n\n\n 과도한 줄바꿈 정리
+                sanitizedMessage = sanitizedMessage.replace(/\n{3,}/g, '\n\n').trim();
                 console.log(`[🎬 V109.0 DOSSIER FILTERING] Creative genre (${scenarioGenreForCitations}) - 출처 표기 제거`);
               }
               
