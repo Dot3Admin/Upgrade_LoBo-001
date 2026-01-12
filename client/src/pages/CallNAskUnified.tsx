@@ -519,9 +519,12 @@ const stripRoleLabelAndMetadata = (text: string): string => {
   }
   
   return result
-    // 🔥 V520.7: **⚖️ __NARRATOR__** 시작 패턴 완벽 제거
+    // 🔥 V520.9: **⚖️ __NARRATOR__** 시작 패턴 완벽 제거 (유니코드 변형 포함)
+    // ⚖️ = U+2696 + optional U+FE0F (variation selector)
+    .replace(/^\*\*[\u2696]\uFE0F?\s*__NARRATOR__\s*\*\*\s*/gm, '')
     .replace(/^\*\*⚖️\s*__NARRATOR__\s*\*\*\s*/gm, '')
     .replace(/^\*\*⚖️[^*]*\*\*\s*/gm, '')
+    .replace(/^\*\*[\u2696]\uFE0F?[^*]*\*\*\s*/gm, '')
     // V520.5: 기타 bold 역할 헤더 제거
     .replace(/^\*\*[⚖️\u{1F5E3}\uFE0F💬🎭🎤👤🧑‍🎤🎬📢🎯✨🔊📣💡🌟⭐🎪🎨🎶🎵📖✍️🖊️]+\s*[^*\n]*\*\*\s*/gmu, '')
     // **💬 💬 토론자** 형식 완전 제거 (이모지 + 역할명) - 줄 시작에서만
@@ -13149,7 +13152,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       if (isScenarioMode && (isSceneTitle || isStageDirection || isSceneIntro)) {
                         const isSceneBoxDeleted = directorEditedMessages[watchMessageId]?.deleted;
                         // 🎬 V134.0: contentEditable 사용으로 normalizeSoftBreaks 불필요
-                        const sceneBoxContent = directorEditedMessages[watchMessageId]?.content ?? turn.text;
+                        // 📖 V520.9: Scene box 콘텐츠도 stripRoleLabelAndMetadata 적용 (NARRATOR 태그 제거)
+                        const rawSceneBoxContent = directorEditedMessages[watchMessageId]?.content ?? turn.text;
+                        const sceneBoxContent = stripRoleLabelAndMetadata(rawSceneBoxContent);
                         
                         // 삭제된 Scene 박스는 표시하지 않음
                         if (isSceneBoxDeleted && !isDirectorMode) {
@@ -13413,6 +13418,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       }
                       
                       // 일반 Watch Mode - 기존 말풍선 스타일
+                      // 📖 V520.9: 일반 Watch Mode에서도 콘텐츠 정제 적용
+                      const rawBubbleContent = directorEditedMessages[watchMessageId]?.content ?? turn.text;
+                      const cleanBubbleContent = stripRoleLabelAndMetadata(rawBubbleContent);
+                      
                       return (
                         <div key={`watch-${idx}-${watchMessageId}`} className={`flex ${isScenarioMode && isRightAligned ? 'justify-end' : (editedPosition === 'right' ? 'justify-end' : 'justify-start')} animate-fadeIn`} data-testid={`watch-turn-${idx}`}>
                           {/* 🎬 V129.0: 모바일 최적화 - 80% 너비 제한 */}
@@ -13554,14 +13563,15 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                                         className={`${BUBBLE_STYLE.text} ${BUBBLE_STYLE.editable}`}
                                         data-testid={`editable-bubble-content-${idx}`}
                                         dangerouslySetInnerHTML={{ 
-                                          __html: textToSafeHtml(directorEditedMessages[watchMessageId]?.content ?? turn.text)
+                                          __html: textToSafeHtml(cleanBubbleContent)
                                         }}
                                       />
                                     ) : (
                                       /* 🎬 V128.0: 시나리오 모드에서 citation/heart 숨김 */
+                                      /* 📖 V520.9: cleanBubbleContent 사용 (NARRATOR 태그 제거됨) */
                                       (<div className={`${BUBBLE_STYLE.text} [&_p]:text-slate-100 [&_li]:text-slate-100 [&_span]:text-slate-100`}>
                                         <CitationContent
-                                          content={directorEditedMessages[watchMessageId]?.content ?? turn.text}
+                                          content={cleanBubbleContent}
                                           languageCode={countryConfig.languageCode}
                                           sources={undefined}
                                           metadata={{ type: 'inferred', referenceSources: turn.linkedReceiptIds || [] }}
