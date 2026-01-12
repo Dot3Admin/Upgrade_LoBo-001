@@ -9919,9 +9919,16 @@ ${lastScene.cliffhanger}
             const turn = debateScenario.turns[i];
             
             // 🛡️ null 체크 (새 데이터 구조: role, name, message)
-            if (!turn || !turn.name || !turn.message || !turn.role) {
-              console.warn(`[⚠️ VERDICT v2] 턴 ${i + 1} 스킵 - 필수 필드 누락`);
+            // 🎬 V510.4: 창작 장르 예외 - metadata.type === 'creative_narrative'일 때 name='' 허용
+            const isCreativeNarrative = turn?.metadata?.type === 'creative_narrative';
+            if (!turn || (!isCreativeNarrative && !turn.name) || !turn.message || !turn.role) {
+              console.warn(`[⚠️ VERDICT v2] 턴 ${i + 1} 스킵 - 필수 필드 누락 (isCreativeNarrative=${isCreativeNarrative})`);
               continue;
+            }
+            
+            // 🎬 V510.4: 창작 장르 턴 로깅
+            if (isCreativeNarrative) {
+              console.log(`[📖 V510.4] 창작 장르 턴 통과 - 서술 길이: ${turn.message.length}자`);
             }
             
             // 🧠 Step 51: Agent Lifecycle Check - 세션 질문 카운트 기반 Cooldown 확인
