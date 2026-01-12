@@ -8376,6 +8376,13 @@ ${coreSituation?.trim() ? `[사용자가 원하는 핵심 상황]\n${coreSituati
       }
       
       const recommendation = JSON.parse(jsonMatch[0]);
+      // 🎬 V520.8: coreSituation이 없으면 기본값 설정 (AI가 누락했을 경우 대비)
+      if (!recommendation.coreSituation) {
+        recommendation.coreSituation = recommendation.plot 
+          ? `${recommendation.plot.substring(0, 80)}...` 
+          : '새로운 전개가 시작되는 장면';
+        console.log('[🎬 V520.8] coreSituation was missing, using fallback from plot or default');
+      }
       
       console.log(`[🎬 Step 2] AI Recommendation generated (${developmentMode || 'extend'}):`, {
         coreSituation: recommendation.coreSituation?.substring(0, 30),
