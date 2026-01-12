@@ -597,14 +597,10 @@ const WebNovelContent = ({
     let match;
     
     while ((match = dialoguePattern.exec(normalizedContent)) !== null) {
-      // 대사 앞의 지문 추가
+      // 대사 앞의 지문 추가 - 대사 정규식이 [화자]를 포함하므로 지문에는 화자 태그 없음
       const narrationBefore = normalizedContent.slice(lastIndex, match.index).trim();
       if (narrationBefore) {
-        // 지문에서 [이름] 마커 제거
-        const cleanNarration = narrationBefore.replace(/\s*\[[^\]]+\]\s*$/, '').trim();
-        if (cleanNarration) {
-          segments.push({ type: 'narration', text: cleanNarration });
-        }
+        segments.push({ type: 'narration', text: narrationBefore });
       }
       
       // 🔥 V520.7: 화자 추출 - [이름] (match[1])
@@ -630,6 +626,12 @@ const WebNovelContent = ({
     if (remainingNarration) {
       segments.push({ type: 'narration', text: remainingNarration });
     }
+    
+    // 🔥 V520.18 DEBUG: segments 배열 확인
+    console.log('[V520.18 DEBUG] Visual Narrative parsed:', {
+      segmentCount: segments.length,
+      segments: segments.map(s => ({ type: s.type, speaker: s.speaker, textPreview: s.text.slice(0, 40) }))
+    });
   } else {
     // 기존 로직: 줄바꿈 문단 우선 + 따옴표 패턴 폴백
     const paragraphs = normalizedContent.split(/\n\n+/).map(p => p.trim()).filter(p => p);
