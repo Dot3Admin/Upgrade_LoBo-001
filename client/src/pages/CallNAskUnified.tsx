@@ -519,26 +519,28 @@ const stripRoleLabelAndMetadata = (text: string): string => {
   }
   
   return result
-    // 🔥 V520.9: **⚖️ __NARRATOR__** 시작 패턴 완벽 제거 (유니코드 변형 포함)
+    // 🔥 V520.12: **⚖️ __NARRATOR__** 시작 패턴 완벽 제거 (줄 앞 공백 허용 + 유니코드 변형 포함)
     // ⚖️ = U+2696 + optional U+FE0F (variation selector)
-    .replace(/^\*\*[\u2696]\uFE0F?\s*__NARRATOR__\s*\*\*\s*/gm, '')
-    .replace(/^\*\*⚖️\s*__NARRATOR__\s*\*\*\s*/gm, '')
-    .replace(/^\*\*⚖️[^*]*\*\*\s*/gm, '')
-    .replace(/^\*\*[\u2696]\uFE0F?[^*]*\*\*\s*/gm, '')
-    // 🔥 V520.11: __NARRATOR__ 라벨만 bold 제거 (일반 **굵은텍스트**는 보존)
+    .replace(/^\s*\*\*[\u2696]\uFE0F?\s*__NARRATOR__\s*\*\*\s*/gmi, '')
+    .replace(/^\s*\*\*⚖️\s*__NARRATOR__\s*\*\*\s*/gmi, '')
+    .replace(/^\s*\*\*⚖️[^*]*\*\*\s*/gmi, '')
+    .replace(/^\s*\*\*[\u2696]\uFE0F?[^*]*\*\*\s*/gmi, '')
+    // 🔥 V520.12: __NARRATOR__ 라벨 제거 (위치 무관)
     .replace(/\*\*\s*__NARRATOR__\s*\*\*\s*/gi, '')
-    // V520.5: 기타 bold 역할 헤더 제거
-    .replace(/^\*\*[⚖️\u{1F5E3}\uFE0F💬🎭🎤👤🧑‍🎤🎬📢🎯✨🔊📣💡🌟⭐🎪🎨🎶🎵📖✍️🖊️]+\s*[^*\n]*\*\*\s*/gmu, '')
-    // **💬 💬 토론자** 형식 완전 제거 (이모지 + 역할명) - 줄 시작에서만
-    .replace(/^\*\*[\u{1F5E3}\uFE0F💬🎭🎤👤🧑‍🎤🎬📢🎯✨🔊📣💡🌟⭐🎪🎨🎶🎵]+\s*[\u{1F5E3}\uFE0F💬🎭🎤👤🧑‍🎤🎬📢🎯✨🔊📣💡🌟⭐🎪🎨🎶🎵]*\s*[^*\n]+\*\*\s*/gmu, '')
-    // [name::icon::role] 메타데이터 제거 (줄 시작)
-    .replace(/^\[?[^:\[\]\n]+::[^:\[\]\n]+::[^:\[\]\n]*\]?\s*/gm, '')
+    // V520.5: 기타 bold 역할 헤더 제거 (줄 앞 공백 허용)
+    .replace(/^\s*\*\*[⚖️\u{1F5E3}\uFE0F💬🎭🎤👤🧑‍🎤🎬📢🎯✨🔊📣💡🌟⭐🎪🎨🎶🎵📖✍️🖊️]+\s*[^*\n]*\*\*\s*/gmu, '')
+    // **💬 💬 토론자** 형식 완전 제거 (이모지 + 역할명) - 줄 앞 공백 허용
+    .replace(/^\s*\*\*[\u{1F5E3}\uFE0F💬🎭🎤👤🧑‍🎤🎬📢🎯✨🔊📣💡🌟⭐🎪🎨🎶🎵]+\s*[\u{1F5E3}\uFE0F💬🎭🎤👤🧑‍🎤🎬📢🎯✨🔊📣💡🌟⭐🎪🎨🎶🎵]*\s*[^*\n]+\*\*\s*/gmu, '')
+    // [name::icon::role] 메타데이터 제거 (줄 앞 공백 허용)
+    .replace(/^\s*\[?[^:\[\]\n]+::[^:\[\]\n]+::[^:\[\]\n]*\]?\s*/gm, '')
     // 중간의 메타데이터 제거
     .replace(/\[([^\[\]]+)::([^\[\]]+)::([^\[\]]*)\]\s*/g, '')
     // V520.4: ||| 턴 구분자 제거 (줄 시작/끝/독립)
     .replace(/^\|\|\|\s*/gm, '')
     .replace(/\s*\|\|\|\s*$/gm, '')
     .replace(/\s*\|\|\|/g, '')
+    // 🔥 V520.12: 모든 ** 기호 완전 제거 (사용자 요청)
+    .replace(/\*\*/g, '')
     .trim();
 };
 
@@ -7006,15 +7008,20 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         // 🎬 V162.3: 기존 watchModeTurns 메타데이터 유지 + 새 턴만 추가
         // 기존 라이브러리 턴의 메타데이터(색상, 위치 등)를 보존하면서 새 콘텐츠 추가
         const existingTurnsCount = watchModeTurns.length;
-        const newTurns = newPositiveIds.map((m, idx) => ({
-          turnIndex: existingTurnsCount + idx,
-          speakerId: m.senderName || m.agentName || '화자',
-          speakerLabel: m.senderName || m.agentName || '화자',
-          text: stripRoleLabelAndMetadata(m.content),
-          linkedReceiptIds: undefined,
-          references: undefined,
-          speakerPosition: m.position as 'left' | 'right' | undefined,
-        }));
+        const newTurns = newPositiveIds.map((m, idx) => {
+          const cleanedText = stripRoleLabelAndMetadata(m.content);
+          // 🔥 V520.12: cleanup 결과 확인용 로그
+          console.log(`[🔥 V520.12] watchModeTurns cleanup - original: "${m.content?.substring(0, 100)}..." → cleaned: "${cleanedText.substring(0, 100)}..."`);
+          return {
+            turnIndex: existingTurnsCount + idx,
+            speakerId: m.senderName || m.agentName || '화자',
+            speakerLabel: m.senderName || m.agentName || '화자',
+            text: cleanedText,
+            linkedReceiptIds: undefined,
+            references: undefined,
+            speakerPosition: m.position as 'left' | 'right' | undefined,
+          };
+        });
         setWatchModeTurns(prev => [...prev, ...newTurns]);
         console.log(`[🎬 V162.3] watchModeTurns extended: ${existingTurnsCount} existing + ${newTurns.length} new = ${existingTurnsCount + newTurns.length} total`);
       }
@@ -11654,10 +11661,10 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 const normalizedTitle = normalize(titleText);
                 const normalizedFirst = normalize(firstTurnText);
                 
-                // 중복 조건: 빈 문자열이 아니고, 정규화 후 동일하거나 한쪽이 다른쪽을 완전히 포함
-                const isTitleDuplicate = normalizedTitle.length > 10 && normalizedFirst.length > 10 && 
+                // 🔥 V520.12: 중복 조건 완화 - 글자 수 제한 5자로 낮춤 (짧은 제목도 중복 체크)
+                const isTitleDuplicate = normalizedTitle.length > 5 && normalizedFirst.length > 5 && 
                   (normalizedTitle === normalizedFirst || 
-                   (normalizedFirst.length > 50 && normalizedFirst.startsWith(normalizedTitle)));
+                   (normalizedFirst.length > 30 && normalizedFirst.startsWith(normalizedTitle)));
                 
                 return (
                   <div 

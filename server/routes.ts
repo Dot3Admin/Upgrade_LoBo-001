@@ -9651,10 +9651,11 @@ ${lastScene.cliffhanger}
             debateScenario.turns = debateScenario.turns.map((turn: any) => {
               if (!turn.message) return turn;
               const originalMessage = turn.message;
-              // 🔥 V520.10: **⚖️ __NARRATOR__** 및 ###PERSONAS### 태그 백엔드에서 완전 제거
+              // 🔥 V520.12: **⚖️ __NARRATOR__** 및 ###PERSONAS### 태그 백엔드에서 완전 제거 (줄 앞 공백 허용)
               turn.message = turn.message
-                .replace(/^\*\*[\u2696]\uFE0F?\s*__NARRATOR__\s*\*\*\s*/gm, "")
-                .replace(/^\*\*⚖️\s*__NARRATOR__\s*\*\*\s*/gm, "")
+                .replace(/^\s*\*\*[\u2696]\uFE0F?\s*__NARRATOR__\s*\*\*\s*/gmi, "")
+                .replace(/^\s*\*\*⚖️\s*__NARRATOR__\s*\*\*\s*/gmi, "")
+                .replace(/\*\*/g, "")
                 .replace(/###PERSONAS###[\s\S]*?###END_PERSONAS###/g, "")
                 .replace(/###PERSONAS###[\s\S]*$/g, "")
                 .replace(/\|\|\|###PERSONAS###[\s\S]*/g, "");
