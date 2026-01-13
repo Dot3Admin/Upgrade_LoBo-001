@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import {
   Select,
   SelectContent,
@@ -6,7 +6,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Input } from '@/components/ui/input';
 import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import {
@@ -53,6 +52,15 @@ function DropdownWithCustom({
   disabled,
 }: DropdownWithCustomProps) {
   const isCustom = value === 'custom';
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  // V521.4: Auto-resize textarea on initial render and when customValue changes
+  useEffect(() => {
+    if (textareaRef.current && isCustom) {
+      textareaRef.current.style.height = 'auto';
+      textareaRef.current.style.height = textareaRef.current.scrollHeight + 'px';
+    }
+  }, [customValue, isCustom]);
 
   return (
     <div className="space-y-2">
@@ -82,6 +90,7 @@ function DropdownWithCustom({
       </Select>
       {isCustom && (
         <textarea
+          ref={textareaRef}
           value={customValue || ''}
           onChange={(e) => {
             onCustomChange(e.target.value);
@@ -89,7 +98,7 @@ function DropdownWithCustom({
             e.target.style.height = e.target.scrollHeight + 'px';
           }}
           placeholder={`${label} 직접 입력...`}
-          className="bg-[#1a1f2e] border-gray-700 text-white px-3 py-2 text-sm rounded-md resize-none overflow-hidden w-full"
+          className="bg-[#1a1f2e] border-gray-700 text-white px-3 py-2 text-sm rounded-md resize-none overflow-hidden w-full border"
           disabled={disabled}
           rows={1}
           style={{ minHeight: '40px' }}
