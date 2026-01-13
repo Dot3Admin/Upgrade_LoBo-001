@@ -255,7 +255,7 @@ export function getDefaultScenarioOptionsV2(): ScenarioOptionsV2 {
     relationship: 'first_love',
     location: 'office',
     time: 'modern',
-    hook: 'regression',
+    hook: 'amnesia', // V521.2: 기억상실 (사용자 요청)
     trope: 'fake_dating',
     tone: 'sweet',
     style: 'dialogue',
