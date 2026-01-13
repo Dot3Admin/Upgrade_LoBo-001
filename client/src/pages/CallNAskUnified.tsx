@@ -9273,6 +9273,13 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
       // 🎬 V520.10: 창작 장르 판별 - 무조건 fanficOptions 전송 (대소문자 정규화)
       const isCreativeGenre = selectedGenre && isCreativeGenreFE(selectedGenre.toLowerCase());
       
+      // 🎬 V521 Phase 3: 드롭다운 옵션 값 추출 (custom이면 customText 사용)
+      const getOptionValue = (value: string, customValue?: string) => {
+        if (value === 'custom' && customValue?.trim()) return customValue.trim();
+        if (value && value !== 'custom') return value;
+        return undefined;
+      };
+      
       const scenarioContext = {
         time: inheritedTime,
         location: inheritedLocation,
@@ -9291,7 +9298,16 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
         // 🎬 Step 1: Scene 라벨 (연장 추적용)
         currentSceneLabel,
         // 🎭 V500.0: Phase 5 - 유저 프로필 ("나" 인물 정보)
-        userPersonaInfo
+        userPersonaInfo,
+        // 🎬 V521 Phase 3: HOME V2 드롭다운 옵션들 (AI 프롬프트에 반영)
+        ...(isHomeV2Enabled() ? {
+          relationship: getOptionValue(scenarioOptionsV2.relationship, scenarioOptionsV2.relationshipCustom),
+          hook: getOptionValue(scenarioOptionsV2.hook, scenarioOptionsV2.hookCustom),
+          trope: getOptionValue(scenarioOptionsV2.trope, scenarioOptionsV2.tropeCustom),
+          tone: getOptionValue(scenarioOptionsV2.tone, scenarioOptionsV2.toneCustom),
+          style: getOptionValue(scenarioOptionsV2.style, scenarioOptionsV2.styleCustom),
+          adultContent: scenarioOptionsV2.adultContent || undefined,
+        } : {})
       };
       
       scenarioMutation.mutate({ 
