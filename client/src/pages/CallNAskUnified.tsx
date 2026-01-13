@@ -13134,6 +13134,9 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                 const uniqueSpeakerIds = new Set(watchModeTurns.map(t => t.speakerId).filter(Boolean));
                 const isMultilateralConversation = uniqueSpeakerIds.size >= 3;
                 
+                // 📖 V520.16: Scene 타이틀 중복 필터링을 위한 추적 Set
+                const renderedSceneTitles = new Set<string>();
+                
                 return (
                   <div className={selectedGenre ? "space-y-4" : "space-y-3"} data-testid="watch-mode-turns">
                     {watchModeTurns.map((turn, idx) => {
@@ -13221,9 +13224,20 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                       }
                       
                       // 🎬 V129.0: Scene 타이틀 중앙 배치 검사 (--- Scene N --- 패턴)
+                      // 📖 V520.16: "Scene N 시작" 패턴도 Scene 타이틀로 감지하여 중복 렌더링 방지
                       const isSceneTitle = /^---\s*Scene\s*\d+/i.test(turn.text.trim()) || 
                                            /^【.*】$/.test(turn.text.trim()) ||
-                                           turn.text.trim().startsWith('---') && turn.text.trim().endsWith('---');
+                                           turn.text.trim().startsWith('---') && turn.text.trim().endsWith('---') ||
+                                           /^Scene\s*\d+\s*시작/i.test(turn.text.trim());
+                      
+                      // 📖 V520.16: Scene 타이틀 중복 필터링 - 이미 렌더링된 Scene 타이틀은 스킵
+                      if (isSceneTitle) {
+                        const sceneTitleKey = turn.text.trim().toLowerCase();
+                        if (renderedSceneTitles.has(sceneTitleKey)) {
+                          return null; // 중복 Scene 타이틀 스킵
+                        }
+                        renderedSceneTitles.add(sceneTitleKey);
+                      }
                       
                       // 🎬 V130.0: 지문(Stage Direction) 감지 - 3인 이상 대화에서만 특별 처리
                       // 지문 패턴: (지문 텍스트), *액션*, [배경 설명]
