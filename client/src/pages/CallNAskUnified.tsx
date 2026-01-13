@@ -3433,6 +3433,29 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   // 🎬 V100.0 + V510.0: Scenario Studio Interface - Genre 2.0 라인업
   // V510.1: 팬픽 장르 복구 - 모든 장르가 동일한 팬픽 형식 사용
   type ScenarioGenre = 'romance' | 'regression' | 'office' | 'fantasy' | 'comedy' | 'fanfic';
+
+// 🎬 V520.13: 창작 장르 정규화 - 한국어/영어 상관없이 V520 스타일 적용
+const CREATIVE_GENRES: ScenarioGenre[] = ['romance', 'regression', 'office', 'fantasy', 'comedy', 'fanfic'];
+
+const normalizeGenreFE = (genre: string | null | undefined): ScenarioGenre | null => {
+  if (!genre) return null;
+  const normalized = genre.toLowerCase().trim();
+  const genreMap: Record<string, ScenarioGenre> = {
+    romance: 'romance', '로맨스': 'romance',
+    regression: 'regression', '빙의': 'regression', '회귀': 'regression', '빙의/회귀': 'regression',
+    office: 'office', '오피스': 'office',
+    fantasy: 'fantasy', '판타지': 'fantasy', '학원': 'fantasy', '학원물': 'fantasy',
+    comedy: 'comedy', '코미디': 'comedy', '만담': 'comedy', '만담/코미디': 'comedy',
+    fanfic: 'fanfic', '팬픽': 'fanfic'
+  };
+  return genreMap[normalized] ?? null;
+};
+
+const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
+  const normalized = normalizeGenreFE(genre);
+  return normalized ? CREATIVE_GENRES.includes(normalized) : false;
+};
+
   const [selectedGenre, setSelectedGenre] = useState<ScenarioGenre | null>(null);
   const [characterInputChips, setCharacterInputChips] = useState<string[]>([]); // 캐릭터 칩 목록
   const [characterInputValue, setCharacterInputValue] = useState(''); // 현재 입력 중인 캐릭터
@@ -3630,7 +3653,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   
   // 변경 사항 감지: watchModeTurns 또는 displayedMessages 길이가 변경되면 unsaved로 표시
   useEffect(() => {
-    if (!selectedGenre || !['romance', 'regression', 'office', 'fantasy', 'comedy', 'fanfic'].includes(selectedGenre)) return;
+    if (!selectedGenre || !isCreativeGenreFE(selectedGenre)) return;
     const currentContentCount = watchModeTurns.length > 0 ? watchModeTurns.length : displayedMessages.length;
     if (currentContentCount > lastSavedContentCountRef.current) {
       setHasUnsavedChanges(true);
@@ -3781,7 +3804,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   // 홈으로 가기 전 저장 확인
   const handleGoHomeWithCheck = useCallback(() => {
     const hasContent = watchModeTurns.length >= 1 || displayedMessages.length >= 1;
-    if (hasUnsavedChanges && hasContent && ['romance', 'regression', 'office', 'fantasy', 'comedy', 'fanfic'].includes(selectedGenre || '')) {
+    if (hasUnsavedChanges && hasContent && isCreativeGenreFE(selectedGenre)) {
       setShowSaveConfirmDialog(true);
     } else {
       // 저장할 변경 사항 없으면 바로 홈으로
@@ -5249,7 +5272,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   
   // 🎬 V160.0: 팬픽 저장 핸들러
   const handleSaveFanfic = useCallback(() => {
-    if (!selectedGenre || !['romance', 'regression', 'office', 'fantasy', 'comedy', 'fanfic'].includes(selectedGenre)) {
+    if (!selectedGenre || !isCreativeGenreFE(selectedGenre)) {
       toast({
         title: "저장 불가",
         description: "팬픽/코미디 장르에서만 저장할 수 있습니다.",
@@ -5742,7 +5765,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
           // 📖 V136.11: webNovelFormat 플래그 보존/설정
           // 우선순위: 1) 현재 장르가 창작 장르 2) 기존 메시지에 webNovelFormat 플래그가 있는 경우 보존
           // 📖 V510.2: 6개 창작 장르 전체 지원 (romance, regression, office, school, comedy, fanfic)
-          const isWebNovelGenre = selectedGenre && ['romance', 'regression', 'office', 'fantasy', 'comedy', 'fanfic'].includes(selectedGenre.toLowerCase());
+          const isWebNovelGenre = selectedGenre && isCreativeGenreFE(selectedGenre.toLowerCase());
           const existingWebNovelFormat = (originalMsg?.metadata as any)?.webNovelFormat;
           if (isWebNovelGenre || existingWebNovelFormat === true) {
             enrichedEdit.webNovelFormat = true;
@@ -5820,7 +5843,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               narrationColor: edit.narrationColor ?? (msg as any).metadata?.narrationColor, // 📖 V136.14: 웹소설 포맷 지문 색상 보존
               // 📖 V136.11: webNovelFormat 플래그 보존/설정 - 장르 또는 기존 플래그 기준
               // 📖 V510.2: 6개 창작 장르 전체 지원
-              webNovelFormat: (selectedGenre && ['romance', 'regression', 'office', 'fantasy', 'comedy', 'fanfic'].includes(selectedGenre.toLowerCase())) 
+              webNovelFormat: (selectedGenre && isCreativeGenreFE(selectedGenre.toLowerCase())) 
                 || (msg as any).metadata?.webNovelFormat === true 
                 ? true 
                 : (msg as any).metadata?.webNovelFormat,
@@ -9121,7 +9144,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       const inheritedLocation = scenarioFields.location || lastScene?.settings?.location || undefined;
       
       // 🎬 V520.10: 창작 장르 판별 - 무조건 fanficOptions 전송 (대소문자 정규화)
-      const isCreativeGenre = selectedGenre && ['romance', 'regression', 'office', 'fantasy', 'comedy', 'fanfic'].includes(selectedGenre.toLowerCase());
+      const isCreativeGenre = selectedGenre && isCreativeGenreFE(selectedGenre.toLowerCase());
       
       const scenarioContext = {
         time: inheritedTime,
@@ -9709,7 +9732,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       )}
       
       {/* 📖 V144.0: 5-Tier Fanfic Options - 팬픽/코미디 장르 전용 */}
-      {!isFollowUp && selectedGenre && ['romance', 'regression', 'office', 'fantasy', 'comedy', 'fanfic'].includes(selectedGenre) && (
+      {!isFollowUp && selectedGenre && isCreativeGenreFE(selectedGenre) && (
         <div className="space-y-3 p-3 bg-slate-800/50 rounded-lg border border-purple-500/30">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -11017,7 +11040,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   </button>
                   
                   {/* 🎬 V160.0: 팬픽 저장 버튼 (팬픽/코미디 장르에서만) */}
-                  {selectedGenre && ['romance', 'regression', 'office', 'fantasy', 'comedy', 'fanfic'].includes(selectedGenre) && (
+                  {selectedGenre && isCreativeGenreFE(selectedGenre) && (
                     <button
                       onClick={handleSaveFanfic}
                       className="flex-shrink-0 flex items-center gap-1.5 px-3 py-3 text-sm font-medium text-pink-400 bg-pink-900/30 border border-pink-700/50 rounded-lg hover:bg-pink-900/50 hover:border-pink-600 transition-colors"
@@ -11046,7 +11069,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   </button>
                   
                   {/* 🎬 V160.4: 수동 저장 버튼 (팬픽/코미디 + 콘텐츠 있을 때) */}
-                  {selectedGenre && ['romance', 'regression', 'office', 'fantasy', 'comedy', 'fanfic'].includes(selectedGenre) && (watchModeTurns.length >= 1 || displayedMessages.length >= 1) && (
+                  {selectedGenre && isCreativeGenreFE(selectedGenre) && (watchModeTurns.length >= 1 || displayedMessages.length >= 1) && (
                     <button
                       onClick={() => {
                         const success = handleManualSave();
@@ -11087,7 +11110,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                   </button>
                   
                   {/* 🎬 V160.0: 팬픽 라이브러리 버튼 (팬픽/코미디 장르에서만) */}
-                  {selectedGenre && ['romance', 'regression', 'office', 'fantasy', 'comedy', 'fanfic'].includes(selectedGenre) && savedFanficsList.length > 0 && (
+                  {selectedGenre && isCreativeGenreFE(selectedGenre) && savedFanficsList.length > 0 && (
                     <button
                       onClick={() => setShowFanficLibrary(true)}
                       className="flex-shrink-0 flex items-center gap-1.5 px-3 py-3 text-sm font-medium text-pink-400 bg-pink-900/30 border border-pink-700/50 rounded-lg hover:bg-pink-900/50 hover:border-pink-600 transition-colors"
@@ -11148,7 +11171,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                               createdAt: new Date().toISOString(),
                               // 🎬 V165.2: 웹소설 포맷 감지를 위한 장르 및 시나리오 컨텍스트 추가
                               genre: selectedGenre || undefined,
-                              isWebNovel: !!selectedGenre && ['romance', 'regression', 'office', 'fantasy', 'comedy', 'fanfic'].includes(selectedGenre),
+                              isWebNovel: !!selectedGenre && isCreativeGenreFE(selectedGenre),
                               scenarioContext: selectedGenre ? {
                                 time: scenarioFields.time,
                                 location: scenarioFields.location,
@@ -11897,7 +11920,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 // 📖 V136.11: 창작 장르에서는 senderName이 있어도 캐릭터 메시지로 처리
                 // 편집 후 senderName이 설정되어도 웹소설 포맷 렌더링이 유지되어야 함
                 // 📖 V510.2: 6개 창작 장르 전체 지원 (romance, regression, office, school, comedy, fanfic)
-                const isWebNovelGenre = selectedGenre && ['romance', 'regression', 'office', 'fantasy', 'comedy', 'fanfic'].includes(selectedGenre.toLowerCase());
+                const isWebNovelGenre = selectedGenre && isCreativeGenreFE(selectedGenre.toLowerCase());
                 const hasWebNovelFormatFlag = (cleanedMessage.metadata as any)?.webNovelFormat === true;
                 const extractedCharName = !isContextBriefing ? extractCharacterNameFromMessage(cleanedMessage.content) : null;
                 // 웹소설 장르/플래그인 경우: senderName 또는 추출된 이름 사용
@@ -12364,7 +12387,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                             // 📖 V136.0: 창작 장르는 웹소설 포맷 (화자 라벨 숨김 + 지문/대사 분리)
                             // 📖 V136.10: metadata.webNovelFormat 플래그로 편집 후에도 웹소설 렌더링 유지
                             // 📖 V510.2: 6개 창작 장르 전체 지원
-                            const isWebNovelFormat = ['romance', 'regression', 'office', 'fantasy', 'comedy', 'fanfic'].includes(selectedGenre.toLowerCase()) 
+                            const isWebNovelFormat = isCreativeGenreFE(selectedGenre.toLowerCase()) 
                               || (message.metadata as any)?.webNovelFormat === true;
                             
                             // 📖 V131.1: 확장된 지문/내레이션 감지 패턴
@@ -13151,7 +13174,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                         !lines[0].startsWith('"') &&
                         (firstLineIsMetadataOnly || /^[가-힣A-Za-z]/.test(lines[0]));
                       const isWebNovelFormat = selectedGenre 
-                        ? ['romance', 'regression', 'office', 'fantasy', 'comedy', 'fanfic'].includes(selectedGenre.toLowerCase())
+                        ? isCreativeGenreFE(selectedGenre.toLowerCase())
                         : (hasNarrationStyle && hasQuotedDialogue);
                       
                       // 🎬 V129.0: 첫 번째 발화자(주인공)는 오른쪽, 나머지는 왼쪽
@@ -14262,7 +14285,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                 </div>
                 
                 {/* 🎬 V161.0: Fanfic Options (팬픽/코미디 전용) - 5-Tier System */}
-                {selectedGenre && ['romance', 'regression', 'office', 'fantasy', 'comedy', 'fanfic'].includes(selectedGenre) && (
+                {selectedGenre && isCreativeGenreFE(selectedGenre) && (
                   <div className="space-y-3 p-3 bg-slate-800/50 rounded-lg border border-purple-500/30">
                     <div className="flex items-center gap-2">
                       <span className="text-purple-400 font-semibold text-sm">📖 창작 옵션</span>
