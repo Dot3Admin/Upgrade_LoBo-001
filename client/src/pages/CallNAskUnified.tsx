@@ -3437,12 +3437,12 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const [activatedSpeakers, setActivatedSpeakers] = useState<Set<string>>(new Set());
   const [searchingSpeaker, setSearchingSpeaker] = useState<string | null>(null);
   
-  // 🎬 V100.0 + V510.0: Scenario Studio Interface - Genre 2.0 라인업
-  // V510.1: 팬픽 장르 복구 - 모든 장르가 동일한 팬픽 형식 사용
-  type ScenarioGenre = 'romance' | 'regression' | 'office' | 'fantasy' | 'comedy' | 'fanfic';
+  // 🎬 V100.0 + V510.0 + V520.18: Scenario Studio Interface - Genre 2.0 라인업
+  // V520.18: 'school' (학원물) 장르 추가 - UI와 로직 일치
+  type ScenarioGenre = 'romance' | 'regression' | 'office' | 'fantasy' | 'comedy' | 'fanfic' | 'school';
 
-// 🎬 V520.13: 창작 장르 정규화 - 한국어/영어 상관없이 V520 스타일 적용
-const CREATIVE_GENRES: ScenarioGenre[] = ['romance', 'regression', 'office', 'fantasy', 'comedy', 'fanfic'];
+// 🎬 V520.18: 창작 장르 정규화 - 'school' 포함 7개 장르
+const CREATIVE_GENRES: ScenarioGenre[] = ['romance', 'regression', 'office', 'fantasy', 'comedy', 'fanfic', 'school'];
 
 const normalizeGenreFE = (genre: string | null | undefined): ScenarioGenre | null => {
   if (!genre) return null;
@@ -3451,13 +3451,17 @@ const normalizeGenreFE = (genre: string | null | undefined): ScenarioGenre | nul
     romance: 'romance', '로맨스': 'romance',
     regression: 'regression', '빙의': 'regression', '회귀': 'regression', '빙의/회귀': 'regression',
     office: 'office', '오피스': 'office',
-    fantasy: 'fantasy', '판타지': 'fantasy', '학원': 'fantasy', '학원물': 'fantasy',
+    fantasy: 'fantasy', '판타지': 'fantasy',
+    // V520.18: 학원물은 이제 독립 장르 'school'로 매핑
+    school: 'school', academy: 'school', '학원': 'school', '학원물': 'school',
     comedy: 'comedy', '코미디': 'comedy', '만담': 'comedy', '만담/코미디': 'comedy',
     fanfic: 'fanfic', '팬픽': 'fanfic'
   };
   return genreMap[normalized] ?? null;
 };
 
+// 📖 V520.18: activeScenarioGenreRef를 참조하기 위해 함수 내부에서 선언 불가
+// isCreativeGenreFE는 순수 함수로 유지, ref 폴백은 호출 시점에서 처리
 const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
   const normalized = normalizeGenreFE(genre);
   return normalized ? CREATIVE_GENRES.includes(normalized) : false;
