@@ -586,16 +586,17 @@ const WebNovelContent = ({
   const segments: { type: 'narration' | 'dialogue'; text: string; speaker?: string }[] = [];
   
   // 🔥 V520.7: 간결한 [이름] "대사" 패턴만 지원 - 대괄호 + 단일 큰따옴표만 허용
-  // 사용자 요청: const regex = /\[([^\]]+)\]\s*"([^"]+)"/g;
-  const hasVisualNarrative = /\[[^\]]+\]\s*"/.test(cleanedContent);
+  // 📖 V520.17: 곡선 따옴표("") 지원 추가 - LLM이 출력하는 Unicode 따옴표도 매칭
+  const hasVisualNarrative = /\[[^\]]+\]\s*[""]/.test(cleanedContent);
   
   if (hasVisualNarrative) {
     // 🔥 V520.7: Visual Narrative 모드 - [이름] 먼저 읽어 색상 할당, 그 후 [이름] 태그 숨김
     let lastIndex = 0;
     let currentSpeaker: string | undefined;
     
-    // 🔥 V520.7: 단순화된 정규식 - [화자] + "대사" (단일 큰따옴표만)
-    const dialoguePattern = /\[([^\]]+)\]\s*"([^"]+)"/g;
+    // 🔥 V520.7: 단순화된 정규식 - [화자] + "대사" (직선/곡선 따옴표 모두 지원)
+    // 📖 V520.17: [""] 시작, [^""\n]+ 내용 (줄바꿈 제외), [""] 종료
+    const dialoguePattern = /\[([^\]]+)\]\s*[""]([^""\n]+)[""]/g;
     let match;
     
     while ((match = dialoguePattern.exec(cleanedContent)) !== null) {
@@ -1972,6 +1973,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     linkedReceiptIds?: number[];
     references?: TurnReference[];  // 🎯 V86.0: AI 추론 근거
     speakerPosition?: 'left' | 'right';  // 🎬 V132.9: Director Mode 위치 편집 저장용
+    sceneGenre?: string;  // 📖 V520.17: 턴 생성 시점의 장르 저장 - UI 상태와 독립적으로 렌더링
   }>>([]);
   // 🎬 V132.6: watchModeTurns ref - Director Mode 저장/취소 시 사용
   const watchTurnsRef = useRef<typeof watchModeTurns>([]);
@@ -2602,7 +2604,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               speakerLabel: turn.speakerLabel,
               text: turn.text,
               linkedReceiptIds: turn.linkedReceiptIds,
-              references: turn.references  // 🎯 V86.0: AI 추론 근거 전달
+              references: turn.references,  // 🎯 V86.0: AI 추론 근거 전달
+              sceneGenre: normalizeGenreFE(selectedGenre) || undefined,  // 📖 V520.17: 턴 생성 시점 장르 저장
             }]);
             setCurrentTurnIndex(idx + 1);
             console.log(`[WATCH] turn ${turn.i}: ${turn.speakerLabel} (${meta.typingProfile || 'slow'})`);
@@ -7046,6 +7049,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
           linkedReceiptIds: undefined,
           references: undefined,
           speakerPosition: m.position as 'left' | 'right' | undefined,
+          sceneGenre: normalizeGenreFE(selectedGenre) || undefined,  // 📖 V520.17: 턴 생성 시점 장르 저장
         }));
         setWatchModeTurns(prev => [...prev, ...newTurns]);
         console.log(`[🎬 V162.3] watchModeTurns extended: ${existingTurnsCount} existing + ${newTurns.length} new = ${existingTurnsCount + newTurns.length} total`);
@@ -13177,8 +13181,11 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                         !lines[0].startsWith('"') && 
                         !lines[0].startsWith('"') &&
                         (firstLineIsMetadataOnly || /^[가-힣A-Za-z]/.test(lines[0]));
-                      const isWebNovelFormat = selectedGenre 
-                        ? isCreativeGenreFE(selectedGenre.toLowerCase())
+                      // 📖 V520.17: turn.sceneGenre를 우선 사용 (UI 상태와 독립적으로 렌더링)
+                      // selectedGenre가 Scene 전환 시 null이 되어도 저장된 장르로 렌더링 유지
+                      const effectiveGenre = turn.sceneGenre || selectedGenre;
+                      const isWebNovelFormat = effectiveGenre 
+                        ? isCreativeGenreFE(effectiveGenre.toLowerCase())
                         : (hasNarrationStyle && hasQuotedDialogue);
                       
                       // 🎬 V129.0: 첫 번째 발화자(주인공)는 오른쪽, 나머지는 왼쪽
