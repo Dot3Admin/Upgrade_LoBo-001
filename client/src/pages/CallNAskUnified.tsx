@@ -8184,7 +8184,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
         content: string; 
       };
       clientRequestId?: string;       // 🎯 Task 3: 추천 질문 매칭용 요청 ID
-      scenarioContext?: { time?: string; location?: string; worldview?: string; plot?: string; characters?: string[]; genre?: string; coreSituation?: string; targetTokens?: number; fanficOptions?: FanficOptions }; // 🎬 V265.0: Director Mode Context + Token-based content length
+      scenarioContext?: { time?: string; location?: string; worldview?: string; plot?: string; characters?: string[]; genre?: string; coreSituation?: string; targetTokens?: number; fanficOptions?: FanficOptions; visualNarrative?: boolean; previousSceneLastContent?: string; currentSceneLabel?: string; userPersonaInfo?: any }; // 🎬 V520.10: Director Mode Context + visualNarrative flag
     }) => {
       // 🎬 V59.0: 사용자 입력 시 Watch Mode 중단
       if (watchStateRef.current === 'running') {
@@ -9102,19 +9102,30 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       const hasMeCharacter = selectedCharactersForContext.some(c => c.startsWith('나('));
       const userPersonaInfo = hasMeCharacter && hasPersona ? getPersonaForAI() : undefined;
       
+      // 🎬 V520.10: 이전 Scene 데이터 자동 상속 (인물, 시간, 장소가 비어있을 때)
+      const lastScene = sceneHistory.length > 0 ? sceneHistory[sceneHistory.length - 1] : null;
+      const inheritedCharacters = selectedCharactersForContext.length > 0 
+        ? selectedCharactersForContext 
+        : (lastScene?.characters && lastScene.characters.length > 0 ? lastScene.characters : undefined);
+      const inheritedTime = scenarioFields.time || lastScene?.settings?.time || undefined;
+      const inheritedLocation = scenarioFields.location || lastScene?.settings?.location || undefined;
+      
+      // 🎬 V520.10: 창작 장르 판별 - 무조건 fanficOptions 전송 (대소문자 정규화)
+      const isCreativeGenre = selectedGenre && ['romance', 'regression', 'office', 'fantasy', 'comedy', 'fanfic'].includes(selectedGenre.toLowerCase());
+      
       const scenarioContext = {
-        time: scenarioFields.time || undefined,
-        location: scenarioFields.location || undefined,
+        time: inheritedTime,
+        location: inheritedLocation,
         worldview: scenarioFields.worldview || undefined,
         plot: scenarioFields.plot || undefined,
-        characters: selectedCharactersForContext.length > 0 ? selectedCharactersForContext : undefined, // 🎬 V113.0
+        characters: inheritedCharacters, // 🎬 V520.10: 이전 Scene에서 상속
         genre: selectedGenre || undefined, // 🎬 V113.0
         coreSituation: activeSituation, // 🎬 V116.0: Director's Situation Priority
         targetTokens: scenarioTargetTokens, // 🎬 V265.0: 토큰 기반 분량 (1000-8000)
-        // 📖 V146.0: 5-Tier Fanfic Options - adultContent 하나만 켜도 무조건 전송
-        fanficOptions: (selectedGenre && ['romance', 'regression', 'office', 'fantasy', 'comedy', 'fanfic'].includes(selectedGenre) && (fanficOptions.adultContent || Object.keys(fanficOptions).some(k => (fanficOptions as any)[k]))) 
-          ? fanficOptions 
-          : undefined,
+        // 🎬 V520.10: 창작 장르면 무조건 fanficOptions 전송 (필드 비어있어도)
+        fanficOptions: isCreativeGenre ? fanficOptions : undefined,
+        // 🎬 V520.10: Visual Narrative 플래그 - 창작 장르면 무조건 true
+        visualNarrative: isCreativeGenre ? true : undefined,
         // 🎬 Step 1: 이전 씬 마지막 컨텐츠 (반복 방지용)
         previousSceneLastContent,
         // 🎬 Step 1: Scene 라벨 (연장 추적용)

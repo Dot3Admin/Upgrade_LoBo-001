@@ -9645,6 +9645,12 @@ ${lastScene.cliffhanger}
               if (!turn.message) return turn;
               const originalMessage = turn.message;
               let cleanedMessage = turn.message
+                // 🎬 V520.10: NARRATOR 태그 및 마크다운 형식 강제 제거 (스타일 깨짐 방지)
+                .replace(/\*\*\s*⚖️?\s*__NARRATOR__\s*\*\*/gi, '')
+                .replace(/\*\*\s*__NARRATOR__\s*\*\*/gi, '')
+                .replace(/__NARRATOR__/gi, '')
+                .replace(/\*\*\s*NARRATOR\s*\*\*/gi, '')
+                .replace(/\[\s*NARRATOR\s*\]/gi, '')
                 // 🎯 V89.2: 가드레일 태그 제거
                 .replace(/\s*\[확인 필요:[^\]]*\]\s*/g, '')
                 .replace(/\s*\[Needs verification:[^\]]*\]\s*/g, '')
