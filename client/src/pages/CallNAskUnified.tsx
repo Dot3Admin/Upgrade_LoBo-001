@@ -60,6 +60,9 @@ import { cleanAgentName, sanitizeMessageContent } from "@/utils/streamParser";
 import { ensureAuthorUuid, useSummonAuthor } from "@/hooks/useSummonAuthor";
 import { useUserPersona, getUserPersonaFromStorage } from "@/hooks/useUserPersona";
 import { UserPersonaModal } from "@/components/UserPersonaModal";
+import { isHomeV2Enabled } from "@/lib/featureFlags";
+import { ScenarioDropdowns, getDefaultScenarioOptionsV2 } from "@/components/ScenarioDropdowns";
+import type { ScenarioOptionsV2 } from "@shared/scenarioOptionsV2";
 
 // 🎭 V310.0: Character Trait Parsing - "이름(설정)" → displayName + characterTrait
 function parseCharacterDisplayName(input: string): string {
@@ -3534,6 +3537,9 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
   const [fanficOptions, setFanficOptions] = useState<FanficOptions>({});
   // 🔒 V520.8: 스타일 잠금 - 옵션 변경 방지 및 AI 문체 일관성 유지
   const [styleLocked, setStyleLocked] = useState(false);
+  
+  // 🎬 V521.0: HOME V2 - 새 폼 옵션 시스템
+  const [scenarioOptionsV2, setScenarioOptionsV2] = useState<ScenarioOptionsV2>(getDefaultScenarioOptionsV2());
   
   // 🎬 V160.0: 팬픽 저장 및 불러오기 시스템
   // 🎬 V160.10: 확장된 턴 인터페이스 - 색상/위치 정보 포함
@@ -9842,8 +9848,17 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
   const renderSearchInputForm = (isFollowUp: boolean, hideActionBar: boolean = false) => (
     <form onSubmit={handleSubmit} data-testid="chat-form" className="flex flex-col gap-3 p-3 bg-slate-900 rounded-lg border border-slate-700">
       
-      {/* 🎬 V128.0: UI 재구성 - 1. 장르 선택 (최상단) */}
-      {!isFollowUp && (
+      {/* 🎬 V521.0: HOME V2 - 새 폼 UI (Feature Flag) */}
+      {!isFollowUp && isHomeV2Enabled() && (
+        <ScenarioDropdowns
+          value={scenarioOptionsV2}
+          onChange={setScenarioOptionsV2}
+          disabled={isWaitingForResponse}
+        />
+      )}
+      
+      {/* 🎬 V128.0: UI 재구성 - 1. 장르 선택 (최상단) - 기존 UI (V1) */}
+      {!isFollowUp && !isHomeV2Enabled() && (
         <div className="space-y-2">
           <label className="text-sm text-slate-400 font-medium">🎬 Genre (장르)</label>
           <div className="flex flex-wrap gap-2">
@@ -9874,8 +9889,8 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
         </div>
       )}
       
-      {/* 📖 V144.0: 5-Tier Fanfic Options - 팬픽/코미디 장르 전용 */}
-      {!isFollowUp && selectedGenre && isCreativeGenreFE(selectedGenre) && (
+      {/* 📖 V144.0: 5-Tier Fanfic Options - 팬픽/코미디 장르 전용 (V1 UI) */}
+      {!isFollowUp && !isHomeV2Enabled() && selectedGenre && isCreativeGenreFE(selectedGenre) && (
         <div className="space-y-3 p-3 bg-slate-800/50 rounded-lg border border-purple-500/30">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
