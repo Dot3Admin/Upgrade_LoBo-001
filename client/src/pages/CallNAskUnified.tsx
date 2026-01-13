@@ -9754,9 +9754,92 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
       }))
     : []; // trending topics 제거 - suggestion_chips만 사용
 
+  // 🎬 V520.22: HOME 뷰 3-프레임 레이아웃용 액션 바 (하단 고정)
+  const renderScenarioActionBar = () => {
+    const hasEmptyFields = 
+      !scenarioFields.coreSituation?.trim() ||
+      !scenarioFields.time.trim() ||
+      !scenarioFields.location.trim() ||
+      !scenarioFields.worldview.trim() ||
+      !scenarioFields.plot.trim();
+    const hasMinChars = characterInputChips.length >= 2;
+    const hasGenre = !!selectedGenre;
+    
+    return (
+      <div className="flex items-center gap-3" data-testid="scenario-action-bar">
+        {/* 왼쪽: 내 보관함 버튼 */}
+        <button
+          type="button"
+          onClick={() => setShowFanficLibrary(true)}
+          className="flex items-center justify-center gap-2 px-4 py-3 rounded-lg font-medium transition-all bg-slate-800 border border-pink-700/50 text-pink-400 hover:bg-pink-900/30 hover:border-pink-600 flex-shrink-0"
+          data-testid="button-fanfic-library-footer"
+        >
+          <Heart className="w-4 h-4" />
+          <span className="text-sm">
+            {savedFanficsList.length > 0 
+              ? `보관함 (${savedFanficsList.length})`
+              : '보관함'
+            }
+          </span>
+        </button>
+        
+        {/* 오른쪽: AI 채우기 또는 NEXT 버튼 */}
+        {hasEmptyFields ? (
+          <button
+            type="button"
+            onClick={requestScenarioAutoRecommend}
+            disabled={scenarioAutoRecommendCooldown > 0 || isScenarioFieldsLoading}
+            className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-lg font-medium transition-all ${
+              scenarioAutoRecommendCooldown > 0 || isScenarioFieldsLoading
+                ? 'bg-slate-700 text-slate-500 cursor-not-allowed'
+                : 'bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white shadow-lg'
+            }`}
+            data-testid="button-scenario-auto-recommend-footer"
+          >
+            {isScenarioFieldsLoading ? (
+              <>
+                <Loader2 className="w-4 h-4 animate-spin" />
+                <span>작가가 쓰는 중...</span>
+              </>
+            ) : scenarioAutoRecommendCooldown > 0 ? (
+              <span>⏱️ {formatCooldown(scenarioAutoRecommendCooldown)}</span>
+            ) : (
+              <>
+                <Sparkles className="w-4 h-4" />
+                <span>빈 필드 AI 채우기</span>
+              </>
+            )}
+          </button>
+        ) : (
+          <button
+            type="button"
+            disabled={!hasMinChars || !hasGenre}
+            onClick={() => {
+              const genreLabel = selectedGenre === 'romance' ? '로맨스' : selectedGenre === 'regression' ? '빙의/회귀' : selectedGenre === 'office' ? '오피스' : selectedGenre === 'school' ? '학원물' : '만담/코미디';
+              const topic = messageInput.trim() || `${characterInputChips.join(' vs ')} ${genreLabel}`;
+              console.log('[V128.0] NEXT clicked - starting scenario directly:', { characters: characterInputChips, genre: selectedGenre, topic });
+              setScenarioFields(prev => ({ ...prev, title: topic }));
+              submitQuestion(topic, false, characterInputChips[0]);
+            }}
+            className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-lg font-medium transition-all ${
+              !hasMinChars || !hasGenre
+                ? 'bg-slate-700 text-slate-500 cursor-not-allowed'
+                : 'bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-white shadow-lg ring-2 ring-emerald-400/30'
+            }`}
+            data-testid="button-next-to-chat-footer"
+          >
+            <span>Next</span>
+            <ChevronRight className="w-4 h-4" />
+          </button>
+        )}
+      </div>
+    );
+  };
+  
   // 검색 입력 폼 렌더링 함수 (컴포넌트 아닌 함수로 변경하여 포커스 유지)
   // isFollowUp: true이면 채팅 중 추가 질문 모드
-  const renderSearchInputForm = (isFollowUp: boolean) => (
+  // hideActionBar: true이면 하단 액션 바 숨김 (3-프레임 레이아웃에서 푸터로 분리)
+  const renderSearchInputForm = (isFollowUp: boolean, hideActionBar: boolean = false) => (
     <form onSubmit={handleSubmit} data-testid="chat-form" className="flex flex-col gap-3 p-3 bg-slate-900 rounded-lg border border-slate-700">
       
       {/* 🎬 V128.0: UI 재구성 - 1. 장르 선택 (최상단) */}
@@ -10706,90 +10789,11 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
             </div>
           </div>
           
-          {/* 🎬 V160.3: 하단 액션 바 - Flexbox 레이아웃 */}
-          {(() => {
-            const hasEmptyFields = 
-              !scenarioFields.coreSituation?.trim() ||
-              !scenarioFields.time.trim() ||
-              !scenarioFields.location.trim() ||
-              !scenarioFields.worldview.trim() ||
-              !scenarioFields.plot.trim();
-            const hasMinChars = characterInputChips.length >= 2;
-            const hasGenre = !!selectedGenre;
-            
-            return (
-              <div className="flex items-center gap-3 pt-2">
-                {/* 왼쪽: 내 보관함 버튼 */}
-                <button
-                  type="button"
-                  onClick={() => setShowFanficLibrary(true)}
-                  className="flex items-center justify-center gap-2 px-4 py-3 rounded-lg font-medium transition-all bg-slate-800 border border-pink-700/50 text-pink-400 hover:bg-pink-900/30 hover:border-pink-600 flex-shrink-0"
-                  data-testid="button-fanfic-library-home"
-                >
-                  <Heart className="w-4 h-4" />
-                  <span className="text-sm">
-                    {savedFanficsList.length > 0 
-                      ? `보관함 (${savedFanficsList.length})`
-                      : '보관함'
-                    }
-                  </span>
-                </button>
-                
-                {/* 오른쪽: AI 채우기 또는 NEXT 버튼 */}
-                {hasEmptyFields ? (
-                  <button
-                    type="button"
-                    onClick={requestScenarioAutoRecommend}
-                    disabled={scenarioAutoRecommendCooldown > 0 || isScenarioFieldsLoading}
-                    className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-lg font-medium transition-all ${
-                      scenarioAutoRecommendCooldown > 0 || isScenarioFieldsLoading
-                        ? 'bg-slate-700 text-slate-500 cursor-not-allowed'
-                        : 'bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white shadow-lg'
-                    }`}
-                    data-testid="button-scenario-auto-recommend"
-                  >
-                    {isScenarioFieldsLoading ? (
-                      <>
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                        <span>작가가 쓰는 중...</span>
-                      </>
-                    ) : scenarioAutoRecommendCooldown > 0 ? (
-                      <span>⏱️ {formatCooldown(scenarioAutoRecommendCooldown)}</span>
-                    ) : (
-                      <>
-                        <Sparkles className="w-4 h-4" />
-                        <span>빈 필드 AI 채우기</span>
-                      </>
-                    )}
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    disabled={!hasMinChars || !hasGenre}
-                    onClick={() => {
-                      const genreLabel = selectedGenre === 'romance' ? '로맨스' : selectedGenre === 'regression' ? '빙의/회귀' : selectedGenre === 'office' ? '오피스' : selectedGenre === 'school' ? '학원물' : '만담/코미디';
-                      const topic = messageInput.trim() || `${characterInputChips.join(' vs ')} ${genreLabel}`;
-                      console.log('[V128.0] NEXT clicked - starting scenario directly:', { characters: characterInputChips, genre: selectedGenre, topic });
-                      setScenarioFields(prev => ({ ...prev, title: topic }));
-                      submitQuestion(topic, false, characterInputChips[0]);
-                    }}
-                    className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-lg font-medium transition-all ${
-                      !hasMinChars || !hasGenre
-                        ? 'bg-slate-700 text-slate-500 cursor-not-allowed'
-                        : 'bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-white shadow-lg ring-2 ring-emerald-400/30'
-                    }`}
-                    data-testid="button-next-to-chat"
-                  >
-                    <span>Next</span>
-                    <ChevronRight className="w-4 h-4" />
-                  </button>
-                )}
-              </div>
-            );
-          })()}
+          {/* 🎬 V520.22: 하단 액션 바 - hideActionBar가 false일 때만 표시 (3-프레임 레이아웃에서는 푸터로 분리) */}
+          {!hideActionBar && renderScenarioActionBar()}
           
           {/* 작가 애니메이션 */}
-          {isScenarioFieldsLoading && (
+          {isScenarioFieldsLoading && !hideActionBar && (
             <div className="flex items-center gap-2 text-sm text-purple-400 animate-pulse">
               <Edit3 className="w-4 h-4" />
               <span>작가가 시나리오를 구상하고 있습니다...</span>
@@ -11065,8 +11069,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                   </DropdownMenu>
                 </div>
               </div>
-              {/* 검색창 - 랜딩 페이지 */}
-              {renderSearchInputForm(false)}
+              {/* 🎬 V520.22: 검색창이 중앙 영역으로 이동됨 - 3프레임 레이아웃 */}
             </>
           ) : (
             /* 채팅 화면: 홈 버튼 + 통합 고지 + 편집/공유 버튼 */
@@ -11302,11 +11305,12 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
       <div className="overflow-y-auto overflow-x-hidden min-h-0" style={{ overscrollBehaviorY: 'contain', touchAction: 'pan-y pinch-zoom' }}>
         {/* 🏠 Step 123: viewMode 기반 렌더링 */}
         {viewMode === 'HOME' ? (
-          /* 🎬 V100.0: Scenario Studio Interface */
-          (<div className="flex flex-col flex-1 overflow-hidden bg-slate-950">
-            <div className="flex-1 overflow-y-auto px-4 py-6 bg-slate-950">
-              <div className="max-w-2xl mx-auto py-8">
-                {/* 🎬 V128.0: 이전 시나리오 설정 아코디언 제거 - 하단 폼에 통합됨 */}
+          /* 🎬 V520.22: 3-프레임 레이아웃 - 시나리오 폼이 중앙 스크롤 영역에 배치 */
+          (<div className="flex flex-col flex-1 bg-slate-950">
+            <div className="flex-1 px-4 py-4 bg-slate-950">
+              <div className="max-w-2xl mx-auto">
+                {/* 🎬 V520.22: 시나리오 설정 폼 (액션 바는 푸터로 분리) */}
+                {renderSearchInputForm(false, true)}
               </div>
             </div>
             {/* Legacy: 뉴스 그리드 영역 숨김 처리 */}
@@ -13964,6 +13968,25 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
       {/* 📖 V133.0: 시나리오 모드 푸터 - 다크 페이퍼 테마 적용 */}
       <div className={`sticky bottom-0 z-50 border-t overflow-x-hidden ${selectedGenre && viewMode !== 'HOME' ? 'border-slate-700/50 bg-[#0a1929]/95 backdrop-blur-sm' : 'border-slate-800 bg-slate-900'}`}>
         <div className="max-w-6xl mx-auto space-y-3 p-4">
+          {/* 🎬 V520.22: HOME 뷰 - 고정 액션 바 (보관함 + AI 채우기/Next) */}
+          {viewMode === 'HOME' && (
+            <div className="max-w-2xl mx-auto">
+              {renderScenarioActionBar()}
+              {/* 작가 애니메이션 */}
+              {isScenarioFieldsLoading && (
+                <div className="flex items-center justify-center gap-2 text-sm text-purple-400 animate-pulse mt-2">
+                  <Edit3 className="w-4 h-4" />
+                  <span>작가가 시나리오를 구상하고 있습니다...</span>
+                  <span className="inline-flex gap-0.5">
+                    <span className="w-1 h-1 bg-purple-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></span>
+                    <span className="w-1 h-1 bg-purple-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></span>
+                    <span className="w-1 h-1 bg-purple-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></span>
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
+          
           {/* 🔮 Palantir Prediction Button - PLTR 토론방에서만 표시 (stockQuoteData.ticker로 판별) */}
           {palantirRoundData && stockQuoteData?.ticker === 'PLTR' && displayedMessages.length > 0 && !isWaitingForResponse && (
             <div className="flex justify-center mb-2">
