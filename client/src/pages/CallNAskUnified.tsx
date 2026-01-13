@@ -9874,7 +9874,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                 const suggestions: FanficOptions['aiSuggested'] = { ...fanficOptions.aiSuggested };
                 const newOptions = { ...fanficOptions };
                 
-                // 장르별 추천 로직
+                // 장르별 추천 로직 (V520.18: 'school' 추가)
                 const genrePresets: Record<ScenarioGenre, { tone: FanficToneValue; style: FanficStyleValue; plot: FanficPlotValue; trope: FanficTropeValue }> = {
                   romance: { tone: 'romantic', style: 'dialogue', plot: 'confession', trope: 'mutual_pining' },
                   regression: { tone: 'dramatic', style: 'internal', plot: 'revenge', trope: 'second_chance' },
@@ -9882,6 +9882,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                   fantasy: { tone: 'suspenseful', style: 'descriptive', plot: 'revelation', trope: 'forbidden_love' },
                   comedy: { tone: 'chaotic', style: 'dialogue', plot: 'misunderstanding', trope: 'fake_dating' },
                   fanfic: { tone: 'fluff', style: 'descriptive', plot: 'slice_of_life', trope: 'hurt_comfort' },
+                  school: { tone: 'romantic', style: 'dialogue', plot: 'confession', trope: 'childhood_friends' },
                 };
                 
                 const preset = genrePresets[selectedGenre];
@@ -12422,11 +12423,17 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                           // 📖 V131.0: 시나리오 모드 - 웹소설 스타일 렌더링
                           // 말풍선, 아바타, 하트 아이콘 제거, 대사 형식으로 변환
                           // 🎬 V160.16: isWebNovelFormat일 때는 모든 콘텐츠를 WebNovelContent로 통일 (스타일 일관성)
-                          if (selectedGenre) {
+                          // 📖 V520.18: effectiveGenre 계산 - ref 폴백으로 null 장르 상속
+                          const effectiveGenreForDisplay = selectedGenre || activeScenarioGenreRef.current;
+                          // 📖 V520.18: 패턴 기반 렌더링 - [이름] "대사" 패턴이 있으면 장르와 관계없이 V520 적용
+                          const hasVisualNarrativePattern = /\[[^\]]+\]\s*[\u201C\u201D""][^"\u201C\u201D]*[\u201C\u201D""]/.test(cleanContent);
+                          
+                          if (effectiveGenreForDisplay || hasVisualNarrativePattern) {
                             // 📖 V136.0: 창작 장르는 웹소설 포맷 (화자 라벨 숨김 + 지문/대사 분리)
                             // 📖 V136.10: metadata.webNovelFormat 플래그로 편집 후에도 웹소설 렌더링 유지
-                            // 📖 V510.2: 6개 창작 장르 전체 지원
-                            const isWebNovelFormat = isCreativeGenreFE(selectedGenre.toLowerCase()) 
+                            // 📖 V520.18: 7개 창작 장르 전체 지원 + 패턴 우선 렌더링
+                            const isWebNovelFormat = hasVisualNarrativePattern 
+                              || (effectiveGenreForDisplay && isCreativeGenreFE(effectiveGenreForDisplay.toLowerCase?.() || effectiveGenreForDisplay))
                               || (message.metadata as any)?.webNovelFormat === true;
                             
                             // 📖 V131.1: 확장된 지문/내레이션 감지 패턴
@@ -13215,12 +13222,14 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                         !lines[0].startsWith('"') && 
                         !lines[0].startsWith('"') &&
                         (firstLineIsMetadataOnly || /^[가-힣A-Za-z]/.test(lines[0]));
-                      // 📖 V520.17: turn.sceneGenre를 우선 사용 (UI 상태와 독립적으로 렌더링)
+                      // 📖 V520.18: 3단계 폴백 - turn.sceneGenre > ref > selectedGenre (null 상속 보장)
                       // selectedGenre가 Scene 전환 시 null이 되어도 저장된 장르로 렌더링 유지
-                      const effectiveGenre = turn.sceneGenre || selectedGenre;
-                      const isWebNovelFormat = effectiveGenre 
-                        ? isCreativeGenreFE(effectiveGenre.toLowerCase())
-                        : (hasNarrationStyle && hasQuotedDialogue);
+                      const effectiveGenre = turn.sceneGenre || activeScenarioGenreRef.current || selectedGenre;
+                      // 📖 V520.18: 패턴 기반 렌더링 - [이름] "대사" 패턴이 있으면 장르와 관계없이 V520 적용
+                      const hasVisualNarrativePatternWT = /\[[^\]]+\]\s*[\u201C\u201D""][^"\u201C\u201D]*[\u201C\u201D""]/.test(turn.text);
+                      const isWebNovelFormat = hasVisualNarrativePatternWT
+                        || (effectiveGenre && isCreativeGenreFE(effectiveGenre.toLowerCase?.() || effectiveGenre))
+                        || (hasNarrationStyle && hasQuotedDialogue);
                       
                       // 🎬 V129.0: 첫 번째 발화자(주인공)는 오른쪽, 나머지는 왼쪽
                       const isProtagonist = isScenarioMode && turn.speakerId === firstSpeakerId;
