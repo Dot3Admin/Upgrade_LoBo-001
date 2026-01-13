@@ -15236,28 +15236,32 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
         />
       )}
 
-      {/* 🎬 V160.4: 저장 확인 다이얼로그 */}
+      {/* 🎬 V160.4 + V520.21: 저장 확인 다이얼로그 - UI 개선 */}
       <AlertDialog open={showSaveConfirmDialog} onOpenChange={setShowSaveConfirmDialog}>
-        <AlertDialogContent className="bg-slate-900 border-slate-700 max-w-sm">
+        <AlertDialogContent 
+          className="border-slate-700 max-w-sm rounded-xl"
+          style={{ backgroundColor: '#121826' }}
+        >
           <AlertDialogHeader>
             <AlertDialogTitle className="text-white flex items-center gap-2">
               <Save className="w-5 h-5 text-amber-400" />
-              저장하지 않은 변경 사항
+              변경 사항 저장
             </AlertDialogTitle>
             <AlertDialogDescription className="text-slate-400">
-              현재 스토리에 저장하지 않은 변경 사항이 있습니다. 홈으로 돌아가기 전에 저장하시겠습니까?
+              편집 중인 내용이 있습니다. 안전하게 저장하고 이동하시겠습니까?
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <AlertDialogFooter className="flex-col sm:flex-row gap-2">
+          <AlertDialogFooter className="flex flex-row justify-end gap-2">
             <AlertDialogCancel 
-              className="bg-slate-800 border-slate-700 text-slate-300 hover:bg-slate-700"
+              className="bg-transparent border-slate-700 text-slate-500 hover:bg-slate-800/50 hover:text-slate-400"
               onClick={() => setShowSaveConfirmDialog(false)}
             >
               취소
             </AlertDialogCancel>
             <Button
               variant="outline"
-              className="border-slate-600 text-slate-300 hover:bg-slate-800"
+              className="border-red-500/50 bg-transparent hover:bg-red-500/10"
+              style={{ color: '#EF4444' }}
               onClick={() => {
                 setShowSaveConfirmDialog(false);
                 setHasUnsavedChanges(false);
@@ -15268,7 +15272,8 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
               저장 안 함
             </Button>
             <Button
-              className="bg-green-600 hover:bg-green-500 text-white"
+              className="text-white hover:opacity-90"
+              style={{ backgroundColor: '#22C55E' }}
               onClick={() => {
                 handleManualSave();
                 setShowSaveConfirmDialog(false);
@@ -15276,7 +15281,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
               }}
             >
               <Save className="w-4 h-4 mr-2" />
-              저장 후 홈으로
+              저장 후 이동
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>
