@@ -548,6 +548,23 @@ const stripRoleLabelAndMetadata = (text: string): string => {
     .trim();
 };
 
+// 📖 V520.18: 중앙 정수기 (Universal Sanitizer) - 모든 Markdown 출력은 이 컴포넌트를 통해야 함
+// ReactMarkdown을 직접 호출하지 않고 이 컴포넌트를 통해 stripRoleLabelAndMetadata 필터 강제 적용
+interface SanitizedMarkdownProps {
+  children: string;
+  remarkPlugins?: any[];
+  components?: any;
+  className?: string;
+}
+const SanitizedMarkdown = ({ children, remarkPlugins, components, className }: SanitizedMarkdownProps) => {
+  const sanitizedContent = stripRoleLabelAndMetadata(children);
+  return (
+    <ReactMarkdown remarkPlugins={remarkPlugins} components={components} className={className}>
+      {sanitizedContent}
+    </ReactMarkdown>
+  );
+};
+
 interface WebNovelContentProps {
   content: string;
   speakerColor: string;
@@ -1465,7 +1482,8 @@ const CitationContent = ({ content, sources, metadata, languageCode = 'en', conv
   }, [fullCatalog, sourcesList]);
 
   // 🎬 V128.0 → V154.0: 시나리오 모드에서도 괄호 내용은 일반 텍스트와 동일하게 표시
-  const processedContent = content;
+  // 📖 V520.18: 중앙 정수기 적용 - 모든 메시지 콘텐츠에 stripRoleLabelAndMetadata 필터 강제
+  const processedContent = stripRoleLabelAndMetadata(content);
 
   return (
     <div className={`prose prose-sm max-w-none dark:prose-invert leading-relaxed [&_strong]:text-inherit [&_b]:text-inherit [&_em]:text-inherit`}>
