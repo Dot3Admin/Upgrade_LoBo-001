@@ -8285,19 +8285,9 @@ export async function generateDebateScenario(
   console.log(`[🔍 V510.3 DEBUG] scenarioGenre="${scenarioGenre}", isCreativeGenreGlobal=${isCreativeGenreGlobal}, hasScenarioContext=${!!options?.scenarioContext}`);
   
   // 📖 V140.0: 5-Tier Fanfic Options 추출 및 동적 프롬프트 생성
-  // 🎬 V521 Phase 3: HOME V2 드롭다운 옵션들을 fanficOptions에 병합
-  const baseFanficOptions: FanficOptions = options?.scenarioContext?.fanficOptions || {};
-  const v521Options = options?.scenarioContext || {};
-  const fanficOptions: FanficOptions = {
-    ...baseFanficOptions,
-    // V521 드롭다운 옵션 우선 적용 (HOME V2에서 전달)
-    ...(v521Options.tone && { tone: v521Options.tone }),
-    ...(v521Options.style && { style: v521Options.style }),
-    ...(v521Options.trope && { trope: v521Options.trope }),
-    ...(v521Options.relationship && { relationship: v521Options.relationship }),
-    ...(v521Options.hook && { plot: v521Options.hook }), // hook -> plot 매핑
-    ...(v521Options.adultContent && { adultContent: v521Options.adultContent }),
-  };
+  // 🎬 V521 Phase 3: HOME V2 드롭다운 옵션들은 fanficOptions에 포함되어 전달됨
+  // scenarioContext.fanficOptions 안에 tone, style, trope, relationship, hook, location, time, adultContent 모두 포함
+  const fanficOptions: FanficOptions = options?.scenarioContext?.fanficOptions || {};
   const dynamicFanficPrompt = isCreativeGenreGlobal ? buildFanficPrompt(fanficOptions) : '';
   
   // 🎬 V510.0: Genre 2.0 - 장르별 프롬프트 스니펫 (LLM 문법 지침)

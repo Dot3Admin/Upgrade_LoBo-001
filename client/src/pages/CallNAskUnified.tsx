@@ -9280,6 +9280,22 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
         return undefined;
       };
       
+      // 🎬 V521 Phase 3: HOME V2 드롭다운 옵션들을 fanficOptions에 병합
+      const mergedFanficOptions = isCreativeGenre ? {
+        ...fanficOptions,
+        // V521 HOME V2 드롭다운 옵션들 (기존 fanficOptions에 우선 병합)
+        ...(isHomeV2Enabled() ? {
+          relationship: getOptionValue(scenarioOptionsV2.relationship, scenarioOptionsV2.relationshipCustom),
+          hook: getOptionValue(scenarioOptionsV2.hook, scenarioOptionsV2.hookCustom),
+          trope: getOptionValue(scenarioOptionsV2.trope, scenarioOptionsV2.tropeCustom),
+          tone: getOptionValue(scenarioOptionsV2.tone, scenarioOptionsV2.toneCustom),
+          style: getOptionValue(scenarioOptionsV2.style, scenarioOptionsV2.styleCustom),
+          location: getOptionValue(scenarioOptionsV2.location, scenarioOptionsV2.locationCustom),
+          time: getOptionValue(scenarioOptionsV2.time, scenarioOptionsV2.timeCustom),
+          adultContent: scenarioOptionsV2.adultContent || undefined,
+        } : {})
+      } : undefined;
+      
       const scenarioContext = {
         time: inheritedTime,
         location: inheritedLocation,
@@ -9289,8 +9305,8 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
         genre: selectedGenre || undefined, // 🎬 V113.0
         coreSituation: activeSituation, // 🎬 V116.0: Director's Situation Priority
         targetTokens: scenarioTargetTokens, // 🎬 V265.0: 토큰 기반 분량 (1000-8000)
-        // 🎬 V520.10: 창작 장르면 무조건 fanficOptions 전송 (필드 비어있어도)
-        fanficOptions: isCreativeGenre ? fanficOptions : undefined,
+        // 🎬 V521 Phase 3: fanficOptions에 HOME V2 옵션들 포함하여 전송
+        fanficOptions: mergedFanficOptions,
         // 🎬 V520.10: Visual Narrative 플래그 - 창작 장르면 무조건 true
         visualNarrative: isCreativeGenre ? true : undefined,
         // 🎬 Step 1: 이전 씬 마지막 컨텐츠 (반복 방지용)
@@ -9299,15 +9315,6 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
         currentSceneLabel,
         // 🎭 V500.0: Phase 5 - 유저 프로필 ("나" 인물 정보)
         userPersonaInfo,
-        // 🎬 V521 Phase 3: HOME V2 드롭다운 옵션들 (AI 프롬프트에 반영)
-        ...(isHomeV2Enabled() ? {
-          relationship: getOptionValue(scenarioOptionsV2.relationship, scenarioOptionsV2.relationshipCustom),
-          hook: getOptionValue(scenarioOptionsV2.hook, scenarioOptionsV2.hookCustom),
-          trope: getOptionValue(scenarioOptionsV2.trope, scenarioOptionsV2.tropeCustom),
-          tone: getOptionValue(scenarioOptionsV2.tone, scenarioOptionsV2.toneCustom),
-          style: getOptionValue(scenarioOptionsV2.style, scenarioOptionsV2.styleCustom),
-          adultContent: scenarioOptionsV2.adultContent || undefined,
-        } : {})
       };
       
       scenarioMutation.mutate({ 

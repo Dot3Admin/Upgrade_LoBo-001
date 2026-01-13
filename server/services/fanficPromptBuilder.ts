@@ -68,6 +68,11 @@ export interface FanficOptions {
   genre?: FanficGenre;
   trope?: FanficTrope | FanficTrope[];  // V151.0: 복수 선택 지원
   adultContent?: boolean; // 19+ 성인향 허용
+  // V521 HOME V2 드롭다운 옵션들
+  relationship?: string;  // 관계 (연인, 친구, 라이벌 등)
+  location?: string;      // 장소 (학교, 회사, 카페 등)
+  time?: string;          // 시간대 (아침, 저녁, 밤 등)
+  hook?: string;          // 시작 훅 (첫만남, 우연한 재회 등)
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -502,6 +507,33 @@ export function buildFanficPrompt(options: FanficOptions): string {
     if (TROPE_DIRECTIVES[trope]) {
       sections.push(TROPE_DIRECTIVES[trope]);
     }
+  }
+  
+  // 🎬 V521 HOME V2 드롭다운 옵션 처리
+  const v521Settings: string[] = [];
+  if (options.relationship) {
+    v521Settings.push(`- 관계: ${options.relationship}`);
+  }
+  if (options.location) {
+    v521Settings.push(`- 장소/배경: ${options.location}`);
+  }
+  if (options.time) {
+    v521Settings.push(`- 시간대: ${options.time}`);
+  }
+  if (options.hook) {
+    v521Settings.push(`- 시작 훅/계기: ${options.hook}`);
+  }
+  
+  if (v521Settings.length > 0) {
+    sections.push(`
+【🎬 V521 시나리오 설정】
+═══════════════════════════════════════════════════════════════════════════════
+사용자가 지정한 시나리오 설정을 반드시 반영하라:
+${v521Settings.join('\n')}
+
+⚠️ 위 설정들은 시나리오의 핵심 요소이다. 첫 장면부터 자연스럽게 녹여내라!
+═══════════════════════════════════════════════════════════════════════════════
+`);
   }
   
   // 성인향 콘텐츠 허용 시 - V146.0 강화 (시스템 인스트럭션 최우선 주입)
