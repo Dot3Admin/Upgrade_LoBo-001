@@ -9855,18 +9855,163 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
   const renderSearchInputForm = (isFollowUp: boolean, hideActionBar: boolean = false) => (
     <form onSubmit={handleSubmit} data-testid="chat-form" className="flex flex-col gap-3 p-3 bg-slate-900 rounded-lg border border-slate-700">
       
-      {/* 🎬 V521.0: HOME V2 - 새 폼 UI (Feature Flag) */}
+      {/* 🎬 V521.1: HOME V2 - 새 폼 UI (Feature Flag) - 순서: 인물 → +19 → 장르 → 드롭다운 */}
       {!isFollowUp && isHomeV2Enabled() && (
-        <ScenarioDropdowns
-          value={scenarioOptionsV2}
-          onChange={(newOptions) => {
-            setScenarioOptionsV2(newOptions);
-            if (newOptions.genre !== scenarioOptionsV2.genre) {
-              setSelectedGenre(newOptions.genre as ScenarioGenre);
-            }
-          }}
-          disabled={isWaitingForResponse}
-        />
+        <>
+          {/* 1. Characters (인물) - 맨 위 */}
+          <div className="space-y-2">
+            <label className="text-sm text-slate-400 font-medium">🎭 Characters (인물)</label>
+            <div className="flex flex-wrap gap-2 items-center">
+              {characterInputChips.map((char, idx) => (
+                <div
+                  key={`char-chip-v2-${idx}`}
+                  className="flex items-center gap-1.5 px-3 py-1.5 bg-gradient-to-r from-purple-600/30 to-pink-600/30 border border-purple-500/50 rounded-full text-sm text-white"
+                  data-testid={`chip-character-v2-${idx}`}
+                  title={char !== parseCharacterDisplayName(char) ? char : undefined}
+                >
+                  <span>{parseCharacterDisplayName(char)}</span>
+                  <button
+                    type="button"
+                    onClick={() => setCharacterInputChips(prev => prev.filter((_, i) => i !== idx))}
+                    className="w-4 h-4 flex items-center justify-center hover:bg-white/20 rounded-full transition-colors"
+                    data-testid={`button-remove-character-v2-${idx}`}
+                  >
+                    <X className="w-3 h-3" />
+                  </button>
+                </div>
+              ))}
+              <input
+                type="text"
+                value={characterInputValue}
+                onChange={(e) => {
+                  const value = e.target.value;
+                  if (value.includes(',')) {
+                    const parts = value.split(',').map(p => p.trim()).filter(p => p.length > 0);
+                    if (parts.length > 0) {
+                      setCharacterInputChips(prev => [...prev, ...parts]);
+                      setCharacterInputValue('');
+                      return;
+                    }
+                  }
+                  setCharacterInputValue(value);
+                }}
+                onKeyDown={(e) => {
+                  if (e.nativeEvent.isComposing) return;
+                  if (e.key === 'Enter' && characterInputValue.trim()) {
+                    e.preventDefault();
+                    setCharacterInputChips(prev => [...prev, characterInputValue.trim()]);
+                    setCharacterInputValue('');
+                  } else if (e.key === 'Backspace' && !characterInputValue && characterInputChips.length > 0) {
+                    setCharacterInputChips(prev => prev.slice(0, -1));
+                  }
+                }}
+                placeholder={characterInputChips.length === 0 ? "예: 윤아(소녀시대 멤버), 트럼프 (쉼표로 구분)" : "추가 인물..."}
+                className="flex-1 min-w-[120px] px-3 py-1.5 bg-slate-800 border border-slate-600 rounded-full text-sm text-white placeholder-slate-500 focus:border-purple-500 focus:outline-none"
+                data-testid="input-character-v2"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  if (!hasPersona) {
+                    setShowUserPersonaModal(true);
+                    return;
+                  }
+                  const meLabel = `나(${userPersona.alias})`;
+                  if (!characterInputChips.includes(meLabel) && !characterInputChips.some(c => c.startsWith('나('))) {
+                    setCharacterInputChips(prev => [...prev, meLabel]);
+                  }
+                }}
+                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium transition-all ${
+                  hasPersona && characterInputChips.some(c => c.startsWith('나('))
+                    ? 'bg-cyan-600/30 border border-cyan-500/50 text-cyan-400 cursor-not-allowed'
+                    : hasPersona
+                      ? 'bg-gradient-to-r from-cyan-600/30 to-blue-600/30 border border-cyan-500/50 text-cyan-400 hover:from-cyan-500/40 hover:to-blue-500/40'
+                      : 'bg-slate-700 border border-slate-600 text-slate-400 hover:bg-slate-600'
+                }`}
+                disabled={hasPersona && characterInputChips.some(c => c.startsWith('나('))}
+                data-testid="button-add-me-v2"
+              >
+                <User className="w-3.5 h-3.5" />
+                <span>{hasPersona ? '나 추가' : '내 프로필 설정'}</span>
+              </button>
+            </div>
+          </div>
+
+          {/* 2. +19 Toggle - 인물 다음 */}
+          <div className="flex items-center justify-between py-2 px-3 bg-[#1a1f2e] rounded-lg">
+            <label className="text-sm text-gray-300 flex items-center gap-2">
+              <span className="text-pink-400">+19</span>
+              성인 콘텐츠
+            </label>
+            <button
+              type="button"
+              onClick={() => {
+                const newValue = !fanficOptions.adultContent;
+                setFanficOptions(prev => ({ ...prev, adultContent: newValue }));
+                setScenarioOptionsV2(prev => ({ ...prev, adultContent: newValue }));
+              }}
+              className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
+                fanficOptions.adultContent ? 'bg-pink-500' : 'bg-gray-600'
+              }`}
+              data-testid="toggle-adult-content-v2"
+            >
+              <span
+                className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
+                  fanficOptions.adultContent ? 'translate-x-6' : 'translate-x-1'
+                }`}
+              />
+            </button>
+          </div>
+
+          {/* 3. Genre Buttons - +19 다음 */}
+          <div className="flex flex-wrap gap-2">
+            {[
+              { value: 'romance', label: '로맨스' },
+              { value: 'possession', label: '빙의물' },
+              { value: 'regression', label: '회귀물' },
+              { value: 'office', label: '오피스물' },
+              { value: 'school', label: '학원물' },
+              { value: 'fantasy', label: '판타지' },
+              { value: 'comedy', label: '코미디' },
+              { value: 'other', label: '기타' },
+            ].map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                onClick={() => {
+                  const newGenre = option.value as typeof scenarioOptionsV2.genre;
+                  setScenarioOptionsV2(prev => ({ ...prev, genre: newGenre }));
+                  setSelectedGenre(newGenre as ScenarioGenre);
+                }}
+                disabled={isWaitingForResponse}
+                className={`px-3 py-1.5 rounded-full text-sm transition-all ${
+                  scenarioOptionsV2.genre === option.value
+                    ? 'bg-cyan-500 text-white'
+                    : 'bg-[#1a1f2e] text-gray-300 hover:bg-gray-700'
+                }`}
+                data-testid={`genre-v2-${option.value}`}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+
+          {/* 4. Dropdowns - 장르 다음 (hideGenreAndAdult=true) */}
+          <ScenarioDropdowns
+            value={scenarioOptionsV2}
+            onChange={(newOptions) => {
+              setScenarioOptionsV2(newOptions);
+              if (newOptions.genre !== scenarioOptionsV2.genre) {
+                setSelectedGenre(newOptions.genre as ScenarioGenre);
+              }
+              if (newOptions.adultContent !== fanficOptions.adultContent) {
+                setFanficOptions(prev => ({ ...prev, adultContent: newOptions.adultContent }));
+              }
+            }}
+            disabled={isWaitingForResponse}
+            hideGenreAndAdult={true}
+          />
+        </>
       )}
       
       {/* 🎬 V128.0: UI 재구성 - 1. 장르 선택 (최상단) - 기존 UI (V1) */}
@@ -10312,8 +10457,8 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
         </div>
       )}
       
-      {/* 🎬 V128.0: UI 재구성 - 2. 등장인물 (장르 다음) */}
-      {!isFollowUp && (
+      {/* 🎬 V128.0: UI 재구성 - 2. 등장인물 (장르 다음) - V2에서는 위에서 렌더링됨 */}
+      {!isFollowUp && !isHomeV2Enabled() && (
         <div className="space-y-2">
           <label className="text-sm text-slate-400 font-medium">🎭 Characters (인물)</label>
           <div className="flex flex-wrap gap-2 items-center">

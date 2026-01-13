@@ -28,6 +28,7 @@ interface ScenarioDropdownsProps {
   value: ScenarioOptionsV2;
   onChange: (value: ScenarioOptionsV2) => void;
   disabled?: boolean;
+  hideGenreAndAdult?: boolean; // V521.1: Hide genre buttons and +19 toggle (rendered externally)
 }
 
 interface DropdownWithCustomProps {
@@ -99,7 +100,7 @@ function DropdownWithCustom({
   );
 }
 
-export function ScenarioDropdowns({ value, onChange, disabled }: ScenarioDropdownsProps) {
+export function ScenarioDropdowns({ value, onChange, disabled, hideGenreAndAdult }: ScenarioDropdownsProps) {
   const updateField = <K extends keyof ScenarioOptionsV2>(
     field: K,
     fieldValue: ScenarioOptionsV2[K]
@@ -127,37 +128,42 @@ export function ScenarioDropdowns({ value, onChange, disabled }: ScenarioDropdow
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap gap-2">
-        {GENRE_OPTIONS.map((option) => (
-          <button
-            key={option.value}
-            onClick={() => handleGenreChange(option.value)}
-            disabled={disabled}
-            className={`px-3 py-1.5 rounded-full text-sm transition-all ${
-              value.genre === option.value
-                ? 'bg-cyan-500 text-white'
-                : 'bg-[#1a1f2e] text-gray-300 hover:bg-gray-700'
-            }`}
-            data-testid={`genre-${option.value}`}
-          >
-            {option.label}
-          </button>
-        ))}
-      </div>
+      {/* Genre buttons and +19 toggle - can be hidden when rendered externally */}
+      {!hideGenreAndAdult && (
+        <>
+          <div className="flex flex-wrap gap-2">
+            {GENRE_OPTIONS.map((option) => (
+              <button
+                key={option.value}
+                onClick={() => handleGenreChange(option.value)}
+                disabled={disabled}
+                className={`px-3 py-1.5 rounded-full text-sm transition-all ${
+                  value.genre === option.value
+                    ? 'bg-cyan-500 text-white'
+                    : 'bg-[#1a1f2e] text-gray-300 hover:bg-gray-700'
+                }`}
+                data-testid={`genre-${option.value}`}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
 
-      <div className="flex items-center justify-between py-2 px-3 bg-[#1a1f2e] rounded-lg">
-        <Label htmlFor="adult-content" className="text-sm text-gray-300 flex items-center gap-2">
-          <span className="text-pink-400">+19</span>
-          성인 콘텐츠
-        </Label>
-        <Switch
-          id="adult-content"
-          checked={value.adultContent}
-          onCheckedChange={(checked) => updateField('adultContent', checked)}
-          disabled={disabled}
-          data-testid="toggle-adult-content"
-        />
-      </div>
+          <div className="flex items-center justify-between py-2 px-3 bg-[#1a1f2e] rounded-lg">
+            <Label htmlFor="adult-content" className="text-sm text-gray-300 flex items-center gap-2">
+              <span className="text-pink-400">+19</span>
+              성인 콘텐츠
+            </Label>
+            <Switch
+              id="adult-content"
+              checked={value.adultContent}
+              onCheckedChange={(checked) => updateField('adultContent', checked)}
+              disabled={disabled}
+              data-testid="toggle-adult-content"
+            />
+          </div>
+        </>
+      )}
 
       <div className="grid grid-cols-2 gap-3">
         <DropdownWithCustom
