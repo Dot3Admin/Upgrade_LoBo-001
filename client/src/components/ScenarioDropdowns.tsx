@@ -153,6 +153,38 @@ export function ScenarioDropdowns({ value, onChange, disabled }: ScenarioDropdow
         />
       </div>
 
+      <div className="space-y-2">
+        <Label className="text-xs text-gray-400 flex items-center gap-1">
+          <span>🎭</span>
+          Characters (인물)
+        </Label>
+        <div className="flex gap-2">
+          <Input
+            value={value.characters}
+            onChange={(e) => updateField('characters', e.target.value)}
+            placeholder="예: 윤아(소녀시대 멤버), 트럼프 (쉼표로 구분)"
+            className="flex-1 bg-[#1a1f2e] border-gray-700 text-white h-10"
+            disabled={disabled}
+            data-testid="input-characters"
+          />
+          <button
+            onClick={() => {
+              const currentChars = value.characters.trim();
+              const meTag = '나';
+              if (!currentChars.includes(meTag)) {
+                updateField('characters', currentChars ? `${currentChars}, ${meTag}` : meTag);
+              }
+            }}
+            disabled={disabled}
+            className="px-3 py-2 bg-[#1a1f2e] border border-gray-700 rounded-lg text-cyan-400 hover:bg-gray-700 transition-colors flex items-center gap-1 whitespace-nowrap"
+            data-testid="button-add-me"
+          >
+            <span>👤</span>
+            나 추가
+          </button>
+        </div>
+      </div>
+
       <div className="grid grid-cols-2 gap-3">
         <DropdownWithCustom
           label="관계 설정"
@@ -239,6 +271,7 @@ export function getDefaultScenarioOptionsV2(): ScenarioOptionsV2 {
   return {
     genre: 'romance',
     adultContent: false,
+    characters: '',
     relationship: 'first_love',
     location: 'office',
     time: 'modern',

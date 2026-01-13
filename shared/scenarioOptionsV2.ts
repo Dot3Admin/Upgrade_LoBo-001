@@ -93,6 +93,7 @@ export type StyleValue = typeof STYLE_OPTIONS[number]['value'];
 export interface ScenarioOptionsV2 {
   genre: GenreValue;
   adultContent: boolean;
+  characters: string;
   relationship: RelationshipValue;
   relationshipCustom?: string;
   location: LocationValue;
