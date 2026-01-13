@@ -518,6 +518,9 @@ const stripRoleLabelAndMetadata = (text: string): string => {
     result = beforePersonas.replace(/\s*\|\|\|\s*$/, '').trim();
   }
   
+  // 🎬 V520.20: "Scene N 시작 - 이전 장면에서..." 자동 생성 프롬프트 제거
+  result = result.replace(/^Scene\s*\d+\s*시작\s*-\s*이전\s*장면에서\s*이어지는\s*이야기를?\s*자연스럽게\s*전개해\s*주세요\.?\s*$/gm, '');
+  
   return result
     // 🔥 V520.14: 모든 NARRATOR 패턴 완벽 제거 (위치 무관, 최우선 처리)
     // 모든 **...NARRATOR...** 변형 (이모지 포함/미포함, 공백 변형 모두 포함)
