@@ -88,6 +88,47 @@ const sanitizeSceneContent = (text: string): string => {
     .trim();
 };
 
+// 🎬 V520.13: 장르 정규화 함수 - 한국어/영어 장르명을 표준 영어 슬러그로 변환
+// 학원물, 오피스, 로맨스 등 어떤 형식으로 들어와도 V520 시스템이 인식
+const normalizeGenre = (genre: string | null | undefined): string | null => {
+  if (!genre) return null;
+  
+  const normalized = genre.toLowerCase().trim();
+  
+  // 한국어 → 영어 슬러그 매핑
+  const genreMap: Record<string, string> = {
+    // Korean labels
+    '로맨스': 'romance',
+    '빙의': 'regression',
+    '회귀': 'regression',
+    '빙의/회귀': 'regression',
+    '오피스': 'office',
+    '판타지': 'fantasy',
+    '학원': 'fantasy',  // 학원물 → fantasy로 매핑 (가장 가까운 기존 장르)
+    '학원물': 'fantasy',
+    '코미디': 'comedy',
+    '만담': 'comedy',
+    '만담/코미디': 'comedy',
+    '팬픽': 'fanfic',
+    // English slugs (pass through)
+    'romance': 'romance',
+    'regression': 'regression',
+    'office': 'office',
+    'fantasy': 'fantasy',
+    'comedy': 'comedy',
+    'fanfic': 'fanfic',
+  };
+  
+  return genreMap[normalized] || null;
+};
+
+// 🎬 V520.13: 창작 장르 여부 확인 (정규화 포함)
+const isCreativeGenreNormalized = (genre: string | null | undefined): boolean => {
+  const normalized = normalizeGenre(genre);
+  if (!normalized) return false;
+  return ['romance', 'regression', 'office', 'fantasy', 'comedy', 'fanfic'].includes(normalized);
+};
+
 import { seedTranslations, getTranslations, getAllTranslations, upsertTranslation, deleteTranslation, clearTranslationCache } from './services/translationService';
 import { newsAnalysisService } from './services/newsAnalysisService';
 import { 
@@ -7874,7 +7915,7 @@ BBC, NHK, KBS 스페셜급의 심층 다큐멘터리를 제작해온 경력 20�
       // 팬픽/코미디 장르에서는 팩트 가드 완전 비활성화
       
       // 🎬 V104.0: Smart Clean Filter 지침 (창작 장르용)
-      const isCreativeGenre = ['romance', 'regression', 'office', 'fantasy', 'comedy', 'fanfic'].includes(genre.toLowerCase());
+      const isCreativeGenre = isCreativeGenreNormalized(genre);
       const smartCleanDirective = isCreativeGenre ? `
 📝 Smart Clean (서사 정제):
 - 뉴스 출처 URL, 각주 [1][2], 공문서 표현은 모두 제거하세요.
@@ -9934,7 +9975,7 @@ ${lastScene.cliffhanger}
           // NOTE: 메타데이터 저장은 턴 처리 후에 수행 (기존 위치 유지 - race condition 방지)
           // 🎬 V109.2: Dossier Context Lockdown - 창작 장르에서는 뉴스 출처 완전 제거
           const scenarioGenreForSources = scenarioContext?.genre || '';
-          const isCreativeGenreForSources = ['romance', 'regression', 'office', 'fantasy', 'comedy', 'fanfic'].includes(scenarioGenreForSources.toLowerCase());
+          const isCreativeGenreForSources = isCreativeGenreNormalized(scenarioGenreForSources);
           
           if (debateScenario.anchorTeaser || debateScenario.sourcesCatalog || debateScenario.fullCatalog) {
             // 🎬 V109.2: 창작 장르에서는 sourcesCatalog와 fullCatalog를 빈 배열로 전송
@@ -10065,7 +10106,7 @@ ${lastScene.cliffhanger}
               
               // 🎬 V109.0: Dossier Filtering - 창작 장르에서는 [n] 출처 표기 제거
               const scenarioGenreForCitations = scenarioContext?.genre || '';
-              const isCreativeGenreForCitations = ['romance', 'regression', 'office', 'fantasy', 'comedy', 'fanfic'].includes(scenarioGenreForCitations.toLowerCase());
+              const isCreativeGenreForCitations = isCreativeGenreNormalized(scenarioGenreForCitations);
               if (isCreativeGenreForCitations) {
                 // [1], [2], [3] 등 출처 표기 제거
                 sanitizedMessage = sanitizedMessage.replace(/\[\d+\]/g, '').replace(/\s{2,}/g, ' ').trim();
@@ -10317,7 +10358,7 @@ ${lastScene.cliffhanger}
                 // 🎬 V109.0: Character Isolation - 창작 장르에서는 12개 확장 스킵
                 // fanfic/comedy 장르는 사용자가 캐스팅한 인물만 사용
                 const scenarioGenreForChips = scenarioContext?.genre || '';
-                const isCreativeGenreForChips = ['romance', 'regression', 'office', 'fantasy', 'comedy', 'fanfic'].includes(scenarioGenreForChips.toLowerCase());
+                const isCreativeGenreForChips = isCreativeGenreNormalized(scenarioGenreForChips);
                 
                 const lang = (effectiveLanguageCode === 'ko' ? 'ko' : 'en') as 'ko' | 'en';
                 
