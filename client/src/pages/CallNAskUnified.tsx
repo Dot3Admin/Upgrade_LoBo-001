@@ -4721,13 +4721,16 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
       console.log('[🎬 V161.2] Director\'s Note: Using plot as prompt');
       submitQuestion(directorsNoteFields.plot.trim(), displayedMessages.length > 0);
     } else if (isActuallyNewSceneMode) {
-      // 🎬 V161.2: 새 Scene 모드인데 내용이 전혀 없으면 기본 프롬프트로 생성
-      const defaultPrompt = `Scene ${currentSceneNumber + 1} 시작 - 이전 장면에서 자연스럽게 이어지는 새로운 전개`;
-      console.log('[🎬 V161.2] Director\'s Note: No content provided, using default prompt for new scene');
-      submitQuestion(defaultPrompt, displayedMessages.length > 0);
+      // 🎬 V520.19: 새 Scene 모드인데 내용이 전혀 없으면 아무것도 하지 않음 (no auto-generated scene header)
+      console.log('[🎬 V520.19] Directors Note: New scene mode requires content - skipping submission');
+      toast({
+        title: "Please provide direction",
+        description: "Add a scene direction or plot to continue",
+        variant: "default"
+      });
     } else {
       // Edit 모드에서 아무 내용도 없으면 아무것도 하지 않음
-      console.log('[🎬 V161.2] Director\'s Note: No action taken (edit mode with no content)');
+      console.log("[🎬 V161.2] Directors Note: No action taken (edit mode with no content)");
     }
   }, [
     characterInputChips, directorsNoteFields, lastScenarioSettingsHash, getSettingsHash,
@@ -11825,26 +11828,6 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                 </div>
               )}
               
-              {/* 📖 V520.8: 시나리오 모드 Initial Scene Header - 제목 먼저, SCENE 1 아래 */}
-              {/* V160.8: watchModeTurns 또는 displayedMessages 중 하나라도 있으면 Scene 박스 표시 */}
-              {selectedGenre && (displayedMessages.length > 0 || watchModeTurns.length > 0) && (
-                <div 
-                  className={`${NOVEL_STYLE.container} ${NOVEL_STYLE.sceneHeader}`}
-                  data-testid="initial-stage-direction"
-                >
-                  {/* 📖 V520.8: 제목을 SCENE 1 위에 표시 */}
-                  {scenarioFields.title && (
-                    <div className="text-base sm:text-lg font-medium text-slate-300 mb-3" data-testid="scenario-title">
-                      {scenarioFields.title}
-                    </div>
-                  )}
-                  {/* Scene Title: SCENE 1 - V520.8 moved below title */}
-                  <div className={NOVEL_STYLE.sceneTitle}>
-                    SCENE 1
-                  </div>
-                </div>
-              )}
-              
               {/* 🎯 Step 225: Objective Summary 카드는 메시지 리스트 내에서 렌더링됨 (첫 번째 AI 응답 전에) */}
               
               {/* 🎯 Step 208-INLINE: 인라인 Reply 블록은 타겟 메시지 바로 다음에 렌더링됨 (아래 참조) */}
@@ -12837,34 +12820,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                           </div>
                         )}
                         
-                        {/* 📖 V133.0: Scene Break - 웹소설 스타일 씬 헤더 (이미지 레퍼런스 기반) */}
-                        {isSceneBreak && selectedGenre && (() => {
-                          // Scene 번호 추출
-                          const sceneMatch = message.content?.match(/Scene\s+(\d+)/i);
-                          const sceneNumber = sceneMatch ? parseInt(sceneMatch[1], 10) : currentSceneNumber;
-                          
-                          // 해당 Scene의 설정 가져오기
-                          const sceneData = sceneHistory.find(s => s.sceneNumber === sceneNumber);
-                          const time = sceneData?.settings?.time || directorsNoteFields.time || scenarioFields.time || '';
-                          const location = sceneData?.settings?.location || directorsNoteFields.location || scenarioFields.location || '';
-                          const summary = sceneData?.settings?.coreSituation || directorsNoteFields.coreSituation || scenarioFields.coreSituation || '';
-                          
-                          return (
-                            <div 
-                              className={`${NOVEL_STYLE.container} ${NOVEL_STYLE.sceneHeader}`}
-                              data-testid={`scene-break-${sceneNumber}`}
-                              onClick={() => {
-                                const idx = sceneHistory.findIndex(s => s.sceneNumber === sceneNumber);
-                                if (idx >= 0) handleFocusScene(idx);
-                              }}
-                            >
-                              {/* Scene Title: SCENE N only - V510.2 simplified */}
-                              <div className={NOVEL_STYLE.sceneTitle}>
-                                SCENE {sceneNumber}
-                              </div>
-                            </div>
-                          );
-                        })()}
+                        {/* 📖 V520.19: Scene Break block removed - no SCENE N headers displayed */}
                         
                         {/* 일반 에이전트 메시지 헤더 */}
                         {!isUser && !isVerdictMessage && !isAnchorTeaser && !isSystemMessage && agent && (
