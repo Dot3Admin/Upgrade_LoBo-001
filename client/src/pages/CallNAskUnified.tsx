@@ -10706,89 +10706,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
             </div>
           </div>
           
-          {/* 🎬 V160.3: 하단 액션 바 - Flexbox 레이아웃 */}
-          {(() => {
-            const hasEmptyFields = 
-              !scenarioFields.coreSituation?.trim() ||
-              !scenarioFields.time.trim() ||
-              !scenarioFields.location.trim() ||
-              !scenarioFields.worldview.trim() ||
-              !scenarioFields.plot.trim();
-            const hasMinChars = characterInputChips.length >= 2;
-            const hasGenre = !!selectedGenre;
-            
-            return (
-              <div className="flex items-center gap-3 pt-2">
-                {/* 왼쪽: 내 보관함 버튼 */}
-                <button
-                  type="button"
-                  onClick={() => setShowFanficLibrary(true)}
-                  className="flex items-center justify-center gap-2 px-4 py-3 rounded-lg font-medium transition-all bg-slate-800 border border-pink-700/50 text-pink-400 hover:bg-pink-900/30 hover:border-pink-600 flex-shrink-0"
-                  data-testid="button-fanfic-library-home"
-                >
-                  <Heart className="w-4 h-4" />
-                  <span className="text-sm">
-                    {savedFanficsList.length > 0 
-                      ? `보관함 (${savedFanficsList.length})`
-                      : '보관함'
-                    }
-                  </span>
-                </button>
-                
-                {/* 오른쪽: AI 채우기 또는 NEXT 버튼 */}
-                {hasEmptyFields ? (
-                  <button
-                    type="button"
-                    onClick={requestScenarioAutoRecommend}
-                    disabled={scenarioAutoRecommendCooldown > 0 || isScenarioFieldsLoading}
-                    className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-lg font-medium transition-all ${
-                      scenarioAutoRecommendCooldown > 0 || isScenarioFieldsLoading
-                        ? 'bg-slate-700 text-slate-500 cursor-not-allowed'
-                        : 'bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white shadow-lg'
-                    }`}
-                    data-testid="button-scenario-auto-recommend"
-                  >
-                    {isScenarioFieldsLoading ? (
-                      <>
-                        <Loader2 className="w-4 h-4 animate-spin" />
-                        <span>작가가 쓰는 중...</span>
-                      </>
-                    ) : scenarioAutoRecommendCooldown > 0 ? (
-                      <span>⏱️ {formatCooldown(scenarioAutoRecommendCooldown)}</span>
-                    ) : (
-                      <>
-                        <Sparkles className="w-4 h-4" />
-                        <span>빈 필드 AI 채우기</span>
-                      </>
-                    )}
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    disabled={!hasMinChars || !hasGenre}
-                    onClick={() => {
-                      const genreLabel = selectedGenre === 'romance' ? '로맨스' : selectedGenre === 'regression' ? '빙의/회귀' : selectedGenre === 'office' ? '오피스' : selectedGenre === 'school' ? '학원물' : '만담/코미디';
-                      const topic = messageInput.trim() || `${characterInputChips.join(' vs ')} ${genreLabel}`;
-                      console.log('[V128.0] NEXT clicked - starting scenario directly:', { characters: characterInputChips, genre: selectedGenre, topic });
-                      setScenarioFields(prev => ({ ...prev, title: topic }));
-                      submitQuestion(topic, false, characterInputChips[0]);
-                    }}
-                    className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-lg font-medium transition-all ${
-                      !hasMinChars || !hasGenre
-                        ? 'bg-slate-700 text-slate-500 cursor-not-allowed'
-                        : 'bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-white shadow-lg ring-2 ring-emerald-400/30'
-                    }`}
-                    data-testid="button-next-to-chat"
-                  >
-                    <span>Next</span>
-                    <ChevronRight className="w-4 h-4" />
-                  </button>
-                )}
-              </div>
-            );
-          })()}
-          
-          {/* 작가 애니메이션 */}
+          {/* 🎬 V520.22: 작가 애니메이션만 남기고 하단 액션 바는 고정 하단 프레임으로 이동 */}
           {isScenarioFieldsLoading && (
             <div className="flex items-center gap-2 text-sm text-purple-400 animate-pulse">
               <Edit3 className="w-4 h-4" />
@@ -11065,8 +10983,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                   </DropdownMenu>
                 </div>
               </div>
-              {/* 검색창 - 랜딩 페이지 */}
-              {renderSearchInputForm(false)}
+              {/* 🎬 V520.22: 폼은 중단 스크롤 영역으로 이동 - 헤더에서 제거 */}
             </>
           ) : (
             /* 채팅 화면: 홈 버튼 + 통합 고지 + 편집/공유 버튼 */
@@ -11302,19 +11219,406 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
       <div className="overflow-y-auto overflow-x-hidden min-h-0" style={{ overscrollBehaviorY: 'contain', touchAction: 'pan-y pinch-zoom' }}>
         {/* 🏠 Step 123: viewMode 기반 렌더링 */}
         {viewMode === 'HOME' ? (
-          /* 🎬 V100.0: Scenario Studio Interface */
-          (<div className="flex flex-col flex-1 overflow-hidden bg-slate-950">
-            <div className="flex-1 overflow-y-auto px-4 py-6 bg-slate-950">
-              <div className="max-w-2xl mx-auto py-8">
-                {/* 🎬 V128.0: 이전 시나리오 설정 아코디언 제거 - 하단 폼에 통합됨 */}
-              </div>
-            </div>
-            {/* Legacy: 뉴스 그리드 영역 숨김 처리 */}
-            <div className="hidden flex-1 overflow-y-auto px-4 py-6 bg-slate-950">
-              <div className="max-w-6xl mx-auto">
+          /* 🎬 V520.22: Scenario Studio Interface - 폼 콘텐츠를 중단 스크롤 영역에 배치 */
+          (<div className="flex flex-col flex-1 bg-slate-950 px-4 pb-4">
+            {/* 🎬 V520.22: 폼 콘텐츠 영역 - 중앙 스크롤 영역에 배치 */}
+            {renderSearchInputForm(false)}
+          </div>)
+        ) : (
+          /* 대화 기록 - 🎬 Step 44: displayedMessages 사용 (순차 표시) */
+          /* 🎯 Step 204: 스크롤 컨테이너 ref 추가 - 사용자 스크롤 감지용 */
+          /* 🎯 Step 205 v3: Grid 레이아웃에서 중앙 영역 스크롤 컨테이너 */
+          /* 📖 V133.0: 시나리오 모드 - 중앙 정렬 너비 조정 */
+          (<div ref={messagesContainerRef} className="h-full px-2 sm:px-4 py-4">
+            <div className={`space-y-3 sm:space-y-4 ${selectedGenre ? 'max-w-3xl' : 'max-w-4xl'} mx-auto`}>
+              {/* 🎯 Step 213: Current NODE 박스 제거됨 - 데스크탑 상단 바에 법적 고지 통합 */}
+              
+              {/* 🎯 V87.7: anchorTeaser 카드를 메시지 리스트 앞에 한 번만 렌더링 (사용자 질문 위치 보존) */}
+              {/* 🎬 V118.0: 시나리오 모드에서는 논쟁 배경 숨김 */}
+              {anchorTeaser && displayedMessages.length > 0 && !selectedGenre && (
+                <div 
+                  className="w-full my-4 p-5 bg-gradient-to-r from-slate-900/60 to-slate-800/40 border-l-4 border-emerald-500 rounded-r-lg"
+                  data-testid="anchor-teaser-card-top"
+                >
+                  <div className="flex items-center gap-2 mb-3">
+                    <span className="text-sm font-medium text-emerald-400">
+                      {countryConfig.languageCode === 'ko' ? '📋 논쟁 배경' : '📋 Discussion Background'}
+                    </span>
+                    {isSimulation && (
+                      <span className="text-xs px-2 py-0.5 bg-amber-500/20 text-amber-400 rounded-full">
+                        {countryConfig.languageCode === 'ko' ? '🎭 AI 시뮬레이션' : '🎭 AI Simulation'}
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-[15px] leading-relaxed text-slate-200 whitespace-pre-line">
+                    {anchorTeaser}
+                  </div>
+                </div>
+              )}
+              
+              {/* 🎯 Step 225: Objective Summary 카드는 메시지 리스트 내에서 렌더링됨 (첫 번째 AI 응답 전에) */}
+              
+              {/* 🎯 Step 208-INLINE: 인라인 Reply 블록은 타겟 메시지 바로 다음에 렌더링됨 (아래 참조) */}
+              {/* 🎬 Step 44: displayedMessages 사용 (순차 표시, sources 보존) */}
+              {/* 🔧 대화 전체에서 모든 검색 소스 수집 (AI 추론 배지용) */}
+              {/* V160.8: watchModeTurns가 있으면 해당 렌더링 사용, displayedMessages 렌더링 건너뜀 */}
+              {watchModeTurns.length === 0 && (() => {
+                // 모든 메시지에서 sources를 추출하여 병합 (URL 기준 중복 제거)
+                const rawSources: SourceChunk[] = displayedMessages.flatMap((msg) => {
+                  const msgSources = msg.sources;
+                  if (!msgSources) return [];
+                  if (Array.isArray(msgSources)) return msgSources;
+                  if (msgSources.chunks && Array.isArray(msgSources.chunks)) return msgSources.chunks;
+                  return [];
+                });
                 
-                {/* 💸 MONEY TAB v3.5 - Stock Arena Layout */}
-                {selectedNewsSection === 'money' && (
+                // 🎯 V57.0: fullCatalog를 SourceChunk 형식으로 변환 (단일 SourceOfTruth)
+                const fullCatalogAsChunks: SourceChunk[] = fullCatalog.map(c => ({
+                  id: c.id,
+                  title: c.title,
+                  url: c.url,
+                  snippet: c.snippet,
+                }));
+                
+                // 🔧 V32.5: sourcesCatalog를 SourceChunk 형식으로 변환 (레거시 fallback용)
+                const catalogAsChunks: SourceChunk[] = sourcesCatalog.map(c => ({
+                  id: c.id,
+                  title: c.title,
+                  url: c.url,
+                  snippet: c.snippet,
+                }));
+                
+                // 🎯 V57.0: fullCatalog > rawSources > sourcesCatalog 우선순위
+                const combinedSources = fullCatalogAsChunks.length > 0 
+                  ? fullCatalogAsChunks 
+                  : (rawSources.length > 0 ? rawSources : catalogAsChunks);
+                
+                // URL 기반 중복 제거
+                const seenUrls = new Set<string>();
+                const allConversationSources = combinedSources.filter((src) => {
+                  if (!src.url || seenUrls.has(src.url)) return false;
+                  seenUrls.add(src.url);
+                  return true;
+                });
+                
+                // 🎯 Step 225: 첫 번째 AI 메시지 index 찾기 (요약 카드 삽입 위치)
+                const firstAiMessageIndex = displayedMessages.findIndex((msg) => {
+                  const verdictName = !msg.senderName ? extractCharacterNameFromMessage(msg.content) : null;
+                  const isVerdict = !!verdictName;
+                  const hasAgent = !!msg.agentId || !!msg.agentName;
+                  return isVerdict || hasAgent;
+                });
+                
+                return displayedMessages.map((message, msgIndex) => {
+                // 🎯 Step 225 Revised: 시스템 태그 완전 필터링
+                const agentNameRaw = message.agentName || '';
+                const contentRaw = message.content || '';
+                
+                // 시스템 메시지 체크 (렌더링 스킵)
+                const isMetadataPersonasMessage = 
+                  agentNameRaw === 'METADATA_PERSONAS' ||
+                  agentNameRaw.includes('METADATA_PERSONAS') ||
+                  contentRaw.includes(SYSTEM_TAGS.METADATA_PERSONAS_START) ||
+                  contentRaw.includes(SYSTEM_TAGS.METADATA_PERSONAS_END);
+                
+                const isObjectiveSummaryMessage = 
+                  agentNameRaw === 'OBJECTIVE_SUMMARY' ||
+                  agentNameRaw.includes('OBJECTIVE_SUMMARY') ||
+                  contentRaw.includes(SYSTEM_TAGS.OBJECTIVE_SUMMARY_START) ||
+                  contentRaw.includes(SYSTEM_TAGS.OBJECTIVE_SUMMARY_END);
+                
+                if (isMetadataPersonasMessage || isObjectiveSummaryMessage) {
+                  return null;
+                }
+                
+                // 사용자 질문 감지 (🎯 Step 203/V110.0: senderName 기반, [질문] 태그 없음)
+                // V110.0: messageType === 'user_question' 또는 senderName === 'USER' 처리
+                const isUserQuestion = message.messageType === 'user_question' || message.senderName === 'USER';
+                
+                // 🎬 V130.0: 시나리오 장르가 있을 때 사용자 질문은 숨김
+                // 📖 SUMMON 시나리오 모드에서는 사용자 질문 표시하지 않음
+                if (isUserQuestion && selectedGenre) {
+                  console.log('[📖 V130.0] Hiding user question in scenario mode:', message.content?.substring(0, 50));
+                  return null;
+                }
+                
+                // 판결 패널 추출 시도 (비사용자 메시지에서)
+                const verdictCharacter = !isUserQuestion ? extractCharacterNameFromMessage(message.content) : null;
+                const isVerdictMessage = !!verdictCharacter;
+                
+                // ✋ PROVOKER Badge 표시 여부 (첫 발언자 메시지에만)
+                // 현재 서제스천이 PROVOKER 소스이고 첫 AI 메시지인 경우
+                const showProvokerBadge = suggestedQuestion?.source === 'PROVOKER' && 
+                  msgIndex === firstAiMessageIndex && 
+                  (isVerdictMessage || message.agentId || message.agentName);
+                
+                // 🎯 Step 225: 첫 AI 메시지 바로 앞에 Objective Summary 카드 삽입
+                const shouldShowObjectiveSummary = msgIndex === firstAiMessageIndex && objectiveSummary && !selectedGenre;
+                
+                // V87.4: 에이전트 정보 가져오기 (이름, 아바타)
+                const agentInfo = message.agentId ? agents.find(a => a.id === Number(message.agentId)) : null;
+                const displayName = agentInfo?.name || message.agentName || message.senderName || 'AI';
+
+                // 🎯 Step 208-INLINE: 현재 메시지가 Reply 타겟인지 확인
+                const isReplyTarget = replyToMessage?.id === message.id;
+                
+                // 화자 칩 시스템: 화자 이름을 추출하거나 기본값 사용
+                let speakerName = isUserQuestion ? 'USER' : displayName;
+                
+                // 🎬 V125.0: 시나리오 모드에서 추가 화자 추출 로직
+                // - [화자] 태그 패턴 체크
+                // - verdictCharacter 우선 사용
+                if (selectedGenre && !isUserQuestion) {
+                  // verdictCharacter가 있으면 사용 (기존 패널 추출 결과)
+                  if (verdictCharacter) {
+                    speakerName = verdictCharacter;
+                  } else {
+                    // [화자] 패턴으로 추출 시도
+                    const speakerMatch = message.content?.match(/^\s*\[([^\]]+)\]/);
+                    if (speakerMatch) {
+                      speakerName = speakerMatch[1].trim();
+                    }
+                  }
+                }
+                
+                // 화자 칩 색상 결정 (speakerChips 참조)
+                const charColor = speakerChips.find(c => c.name === speakerName);
+                
+                // 🎬 V520.17-V520.18: 메시지별 장르 결정 (turn.sceneGenre > ref > selectedGenre)
+                const msgSceneGenre = (message as any).sceneGenre || activeScenarioGenreRef.current || selectedGenre;
+                // 🎬 V520.18: 웹소설 렌더링 활성화 조건 (장르 또는 패턴 기반)
+                const hasV520Pattern = /\[[^\]]+\]\s*[""]/.test(message.content || '');
+                const isVisualNarrativeMode = CREATIVE_GENRES.includes(msgSceneGenre || '') || hasV520Pattern;
+                
+                return (
+                  <div key={message.id || `msg-${msgIndex}`}>
+                    {/* 🎯 Step 225: Objective Summary 카드 (첫 AI 메시지 바로 앞) */}
+                    {shouldShowObjectiveSummary && (
+                      <div 
+                        className="w-full mb-4 p-4 bg-gradient-to-r from-purple-900/30 to-blue-900/20 border-l-4 border-purple-500 rounded-r-lg"
+                        data-testid="objective-summary-card"
+                      >
+                        <div className="flex items-center gap-2 mb-2">
+                          <Target className="w-4 h-4 text-purple-400" />
+                          <span className="text-sm font-medium text-purple-400">
+                            {countryConfig.languageCode === 'ko' ? '🎯 주제 요약' : '🎯 Topic Summary'}
+                          </span>
+                        </div>
+                        <div className="text-[14px] leading-relaxed text-slate-200">
+                          {objectiveSummary}
+                        </div>
+                      </div>
+                    )}
+                    
+                    {/* ✋ PROVOKER Badge (첫 발언자 메시지에만) */}
+                    {showProvokerBadge && (
+                      <div className="flex justify-center mb-2" data-testid="provoker-badge">
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 text-xs font-medium bg-amber-500/10 text-amber-400 border border-amber-500/30 rounded-full">
+                          <Sparkles className="w-3 h-3" />
+                          <span>PROVOKER</span>
+                        </span>
+                      </div>
+                    )}
+                  
+                    {/* 메시지 본문 */}
+                    {isUserQuestion ? (
+                      /* 사용자 질문 - 오른쪽 정렬 (iMessage 스타일) */
+                      <div className="flex justify-end" data-testid={`user-message-${message.id}`}>
+                        <div className="max-w-[75%] px-4 py-3 rounded-2xl bg-gradient-to-r from-cyan-600 to-blue-600 text-white shadow-lg rounded-br-md">
+                          <p className="text-[15px] leading-relaxed whitespace-pre-wrap break-words">
+                            {message.content}
+                          </p>
+                        </div>
+                      </div>
+                    ) : (
+                      /* AI 응답 / 판결 메시지 - 왼쪽 정렬 (말풍선 스타일) */
+                      <div 
+                        className={`flex flex-col gap-1 ${
+                          // V160.6: 시나리오 모드 위치 설정 무시 (항상 왼쪽)
+                          selectedGenre ? 'items-start' : (
+                            charColor?.position === 'right' ? 'items-end' : 'items-start'
+                          )
+                        }`} 
+                        data-testid={`ai-message-${message.id}`}
+                      >
+                        {/* 🎬 V101.2: 시나리오 모드일 때 화자 칩 렌더링 */}
+                        {/* 🎬 V520.18: isVisualNarrativeMode 조건 사용 */}
+                        {isVisualNarrativeMode && speakerName !== 'USER' && (
+                          (() => {
+                            // 화자 탭에서 해당 캐릭터 찾기
+                            const chip = speakerChips.find(c => c.name === speakerName);
+                            const bgColor = chip?.color?.secondary || 'bg-slate-700';
+                            const textColor = chip?.color?.text || 'text-slate-200';
+                            const borderColor = chip?.color?.border || 'border-slate-600';
+                            
+                            return (
+                              <div 
+                                className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-medium ${bgColor} ${textColor} border ${borderColor}`}
+                                data-testid={`speaker-chip-${speakerName}`}
+                              >
+                                <span>{speakerName}</span>
+                              </div>
+                            );
+                          })()
+                        )}
+                        {/* 📖 V133.0: 시나리오 모드 - 다크 페이퍼 스타일 말풍선 */}
+                        {/* 🎬 V520.18: isVisualNarrativeMode 조건 사용 */}
+                        {isVisualNarrativeMode ? (
+                          /* 🎬 V125.0-V520: 시나리오 모드 - 웹소설 스타일 */
+                          <div 
+                            className={`w-full py-3 px-4 rounded-lg ${
+                              selectedGenre 
+                                ? 'bg-slate-800/40 border border-slate-700/30' 
+                                : 'bg-slate-800/60'
+                            }`}
+                            style={{ maxWidth: '100%' }}
+                          >
+                            {/* 🎬 V520.19: 편집 모드 - 캐릭터별 색상 적용 제거 (검은색 텍스트 문제 해결) */}
+                            {isDirectorMode && editingMessageId === message.id ? (
+                              <div className="space-y-2" data-testid={`edit-mode-${message.id}`}>
+                                <textarea
+                                  ref={editTextareaRef}
+                                  value={editingContent}
+                                  onChange={(e) => setEditingContent(e.target.value)}
+                                  className="w-full min-h-[200px] p-3 bg-slate-900 border border-slate-600 rounded-lg text-white text-[16px] leading-[1.8] resize-y focus:outline-none focus:ring-2 focus:ring-cyan-500"
+                                  autoFocus
+                                  data-testid={`edit-textarea-${message.id}`}
+                                />
+                                <div className="flex gap-2 justify-end">
+                                  <button
+                                    onClick={() => {
+                                      setEditingMessageId(null);
+                                      setEditingContent('');
+                                    }}
+                                    className="px-3 py-1.5 text-sm text-slate-400 hover:text-white transition-colors"
+                                    data-testid={`edit-cancel-${message.id}`}
+                                  >
+                                    취소
+                                  </button>
+                                  <button
+                                    onClick={() => saveEditedMessage(message.id)}
+                                    className="px-3 py-1.5 text-sm bg-cyan-600 hover:bg-cyan-500 text-white rounded-lg transition-colors"
+                                    data-testid={`edit-save-${message.id}`}
+                                  >
+                                    저장
+                                  </button>
+                                </div>
+                              </div>
+                            ) : (
+                              /* 🎬 V520-V520.19: 비주얼 노블 스타일 렌더링 - 인라인 대사 색상 */
+                              <div 
+                                className="prose prose-invert prose-sm max-w-none text-[16px] leading-[1.8] text-slate-100 whitespace-pre-wrap break-words"
+                                data-testid={`message-content-${message.id}`}
+                                style={{ wordBreak: 'keep-all', overflowWrap: 'break-word' }}
+                              >
+                                <SanitizedMarkdown speakerChips={speakerChips}>
+                                  {stripRoleLabelAndMetadata(message.content || '')}
+                                </SanitizedMarkdown>
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          /* 기존 토론 모드 스타일 */
+                          <div 
+                            className={`max-w-[85%] sm:max-w-[80%] px-4 py-3 rounded-2xl ${
+                              charColor?.position === 'right'
+                                ? 'bg-gradient-to-l from-purple-900/50 to-slate-800 border-r-2 border-purple-500 rounded-br-md'
+                                : 'bg-gradient-to-r from-slate-800 to-slate-700 border-l-2 border-cyan-500 rounded-bl-md'
+                            } shadow-md`}
+                          >
+                            {/* 🎯 V87.7: 에이전트 정보 헤더 (이름) */}
+                            <div className="flex items-center gap-2 mb-2">
+                              <span className={`text-sm font-semibold ${
+                                charColor?.position === 'right' ? 'text-purple-400' : 'text-cyan-400'
+                              }`}>
+                                {displayName}
+                              </span>
+                              {/* AI 추론 배지 (소스가 있을 때만) */}
+                              {allConversationSources.length > 0 && msgIndex === 0 && (
+                                <span className="text-xs px-2 py-0.5 bg-emerald-500/20 text-emerald-400 rounded-full">
+                                  AI 추론
+                                </span>
+                              )}
+                            </div>
+                            {/* 메시지 콘텐츠 - Markdown 렌더링 */}
+                            <div className="prose prose-invert prose-sm max-w-none text-[15px] leading-relaxed">
+                              {/* 🎬 V520.18: SanitizedMarkdown 사용 - 시스템 태그 제거 */}
+                              <SanitizedMarkdown speakerChips={speakerChips}>
+                                {stripRoleLabelAndMetadata(message.content || '')}
+                              </SanitizedMarkdown>
+                            </div>
+                          </div>
+                        )}
+                        
+                        {/* 🎯 V94.0: Director Mode - 편집 버튼 (비편집 상태에서만) */}
+                        {isDirectorMode && !editingMessageId && (
+                          <button
+                            onClick={() => {
+                              setEditingMessageId(message.id);
+                              setEditingContent(message.content || '');
+                            }}
+                            className="mt-1 px-2 py-1 text-xs text-slate-500 hover:text-slate-300 transition-colors"
+                            data-testid={`edit-button-${message.id}`}
+                          >
+                            ✏️ 편집
+                          </button>
+                        )}
+                      </div>
+                    )}
+                    
+                    {/* 🎯 Step 208-INLINE: Reply 블록 (타겟 메시지 바로 다음에) */}
+                    {isReplyTarget && showReplyBlock && (
+                      <div className="mt-3 ml-4 pl-3 border-l-2 border-cyan-500/50" data-testid="inline-reply-block">
+                        <div className="flex flex-col gap-2">
+                          <div className="flex items-center gap-2 text-xs text-slate-400">
+                            <MessageCircle className="w-3 h-3" />
+                            <span>위 메시지에 대한 Reply</span>
+                          </div>
+                          <input
+                            type="text"
+                            value={replyInput}
+                            onChange={(e) => setReplyInput(e.target.value)}
+                            onKeyPress={(e) => {
+                              if (e.key === 'Enter' && replyInput.trim()) {
+                                handleReplySubmit();
+                              }
+                            }}
+                            placeholder="의견이나 질문을 입력하세요..."
+                            className="flex-1 px-3 py-2 bg-slate-800 border border-slate-700 rounded-lg text-sm text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-cyan-500"
+                            data-testid="reply-input"
+                          />
+                          <div className="flex gap-2">
+                            <button
+                              onClick={() => {
+                                setShowReplyBlock(false);
+                                setReplyToMessage(null);
+                                setReplyInput('');
+                              }}
+                              className="px-3 py-1.5 text-xs text-slate-400 hover:text-white transition-colors"
+                              data-testid="reply-cancel"
+                            >
+                              취소
+                            </button>
+                            <button
+                              onClick={handleReplySubmit}
+                              disabled={!replyInput.trim() || sendMessageMutation.isPending}
+                              className="px-3 py-1.5 text-xs bg-cyan-600 hover:bg-cyan-500 text-white rounded-lg disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                              data-testid="reply-submit"
+                            >
+                              전송
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              });
+            })()}
+            
+            {/* V160.8: Watch Mode Turns 렌더링 */}
+            {/* 🎬 V160.13: Watch Mode 멀티턴 연속 렌더링 */}
+            {watchModeTurns.length > 0 && (
                   <div className="mb-6 space-y-6">
                     {/* [Level 3: Anchor] Global Market Ticker Bar - 최상단 얇은 띠 */}
                     <div className="-mx-4 -mt-6">
