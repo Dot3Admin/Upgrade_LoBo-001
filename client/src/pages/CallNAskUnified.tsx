@@ -12792,13 +12792,13 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                             style={{ marginBottom: '8px' }}
                           >
                             <div className="[&_p]:text-white [&_*]:text-white leading-[1.6] text-[16px]">
-                              {/* 앵커 티저 내용에서 불필요한 패턴 제거 */}
+                              {/* 앵커 티저 내용에서 불필요한 패턴 제거 + V520.18: 중앙 정수기 적용 */}
                               <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                                {message.content
+                                {stripRoleLabelAndMetadata(message.content
                                   .replace(/[^\n]*너는 어디 쪽\??[^\n]*/g, '')
                                   .replace(/[^\n]*너는 어느\s*쪽\??[^\n]*/g, '')
                                   .replace(/\n{2,}/g, '\n')
-                                  .trim()}
+                                  .trim())}
                               </ReactMarkdown>
                             </div>
                           </div>
@@ -13433,7 +13433,8 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                       // 📖 V131.0: Watch Mode + 시나리오 모드 - 웹소설 스타일 렌더링
                       // 📖 V136.1: isWebNovelFormat (fanfic/comedy)도 웹소설 스타일 렌더링 활성화
                       // 🎬 V160.16: isWebNovelFormat일 때는 모든 콘텐츠를 WebNovelContent로 통일 (스타일 일관성)
-                      if ((isScenarioMode && selectedGenre) || isWebNovelFormat) {
+                      // 📖 V520.18: 입구 개방 - selectedGenre 없어도 effectiveGenre, 패턴, 또는 시나리오 모드로 진입
+                      if (isScenarioMode || isWebNovelFormat || hasVisualNarrativePatternWT || effectiveGenre) {
                         // 📖 V131.1: 확장된 지문/내레이션 감지 패턴 (메인 렌더링과 동일)
                         // 🎬 V160.16: isWebNovelFormat이 아닌 시나리오 모드에서만 사용 (debate/documentary)
                         const narrationPatterns = [
