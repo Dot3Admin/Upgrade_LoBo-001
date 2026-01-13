@@ -519,6 +519,16 @@ const stripRoleLabelAndMetadata = (text: string): string => {
   }
   
   return result
+    // 🔥 V520.12: 모든 NARRATOR 패턴 완벽 제거 (중앙 정수 처리장)
+    .replace(/\*\*\s*⚖️?\s*__NARRATOR__\s*\*\*/gi, '')
+    .replace(/\*\*\s*__NARRATOR__\s*\*\*/gi, '')
+    .replace(/__NARRATOR__/gi, '')
+    .replace(/\*\*\s*NARRATOR\s*\*\*/gi, '')
+    .replace(/\[\s*NARRATOR\s*\]/gi, '')
+    // 🔥 V520.12: **[이름]** 볼드 대괄호 패턴 제거 (이름만 추출하지 않고 전체 제거)
+    .replace(/\*\*\s*\[[^\]]+\]\s*\*\*/g, '')
+    // 🔥 V520.12: 줄 시작의 **이름** 역할 헤더 제거 (한글/영어 이름)
+    .replace(/^\*\*[가-힣A-Za-z\s]+\*\*\s*/gm, '')
     // 🔥 V520.7: **⚖️ __NARRATOR__** 시작 패턴 완벽 제거
     .replace(/^\*\*⚖️\s*__NARRATOR__\s*\*\*\s*/gm, '')
     .replace(/^\*\*⚖️[^*]*\*\*\s*/gm, '')

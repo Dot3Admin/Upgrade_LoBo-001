@@ -50,6 +50,44 @@ const debateCacheService = {
   save: async () => {},
   clearLanguageLock: () => {}
 };
+
+// 🎬 V520.12: 중앙 정수 처리장 - 모든 Scene 응답 텍스트 sanitization
+// 어떤 코드 경로를 통해 데이터가 나가든 오염된 텍스트 완벽 차단
+const sanitizeSceneContent = (text: string): string => {
+  if (!text) return '';
+  
+  let result = text;
+  
+  // PERSONAS 마커 및 이후 모든 텍스트 완전 제거
+  const personasIndex = result.indexOf('###PERSONAS###');
+  if (personasIndex !== -1) {
+    const beforePersonas = result.substring(0, personasIndex);
+    result = beforePersonas.replace(/\s*\|\|\|\s*$/, '').trim();
+  }
+  
+  return result
+    // V520.12: 모든 NARRATOR 패턴 완벽 제거
+    .replace(/\*\*\s*⚖️?\s*__NARRATOR__\s*\*\*/gi, '')
+    .replace(/\*\*\s*__NARRATOR__\s*\*\*/gi, '')
+    .replace(/__NARRATOR__/gi, '')
+    .replace(/\*\*\s*NARRATOR\s*\*\*/gi, '')
+    .replace(/\[\s*NARRATOR\s*\]/gi, '')
+    // V520.12: **[이름]** 볼드 대괄호 패턴 제거
+    .replace(/\*\*\s*\[[^\]]+\]\s*\*\*/g, '')
+    // V520.12: 줄 시작의 **이름** 역할 헤더 제거
+    .replace(/^\*\*[가-힣A-Za-z\s]+\*\*\s*/gm, '')
+    // **⚖️ 어떤_텍스트** 형식 완전 제거
+    .replace(/^\*\*⚖️[^*]*\*\*\s*/gm, '')
+    // [name::icon::role] 메타데이터 제거
+    .replace(/^\[?[^:\[\]\n]+::[^:\[\]\n]+::[^:\[\]\n]*\]?\s*/gm, '')
+    .replace(/\[([^\[\]]+)::([^\[\]]+)::([^\[\]]*)\]\s*/g, '')
+    // 턴 구분자 제거
+    .replace(/^\|\|\|\s*/gm, '')
+    .replace(/\s*\|\|\|\s*$/gm, '')
+    .replace(/\s*\|\|\|/g, '')
+    .trim();
+};
+
 import { seedTranslations, getTranslations, getAllTranslations, upsertTranslation, deleteTranslation, clearTranslationCache } from './services/translationService';
 import { newsAnalysisService } from './services/newsAnalysisService';
 import { 
@@ -10033,6 +10071,9 @@ ${lastScene.cliffhanger}
                 sanitizedMessage = sanitizedMessage.replace(/\[\d+\]/g, '').replace(/\s{2,}/g, ' ').trim();
                 console.log(`[🎬 V109.0 DOSSIER FILTERING] Creative genre (${scenarioGenreForCitations}) - 출처 표기 제거`);
               }
+              
+              // 🔥 V520.12: 중앙 정수 처리장 - 모든 Scene 응답에 sanitizeSceneContent 적용
+              sanitizedMessage = sanitizeSceneContent(sanitizedMessage);
               
               // 🎭 VERDICT v3: speaker_icon 우선 사용, 없으면 role 기반 fallback
               // speaker_icon: LLM이 직접 지정한 직업/역할 기반 이모지
