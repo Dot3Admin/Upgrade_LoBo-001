@@ -80,12 +80,18 @@ function DropdownWithCustom({
         </SelectContent>
       </Select>
       {isCustom && (
-        <Input
+        <textarea
           value={customValue || ''}
-          onChange={(e) => onCustomChange(e.target.value)}
+          onChange={(e) => {
+            onCustomChange(e.target.value);
+            e.target.style.height = 'auto';
+            e.target.style.height = e.target.scrollHeight + 'px';
+          }}
           placeholder={`${label} 직접 입력...`}
-          className="bg-[#1a1f2e] border-gray-700 text-white h-10"
+          className="bg-[#1a1f2e] border-gray-700 text-white px-3 py-2 text-sm rounded-md resize-none overflow-hidden w-full"
           disabled={disabled}
+          rows={1}
+          style={{ minHeight: '40px' }}
           data-testid={`input-${label.toLowerCase().replace(/\s/g, '-')}-custom`}
         />
       )}
@@ -151,38 +157,6 @@ export function ScenarioDropdowns({ value, onChange, disabled }: ScenarioDropdow
           disabled={disabled}
           data-testid="toggle-adult-content"
         />
-      </div>
-
-      <div className="space-y-2">
-        <Label className="text-xs text-gray-400 flex items-center gap-1">
-          <span>🎭</span>
-          Characters (인물)
-        </Label>
-        <div className="flex gap-2">
-          <Input
-            value={value.characters}
-            onChange={(e) => updateField('characters', e.target.value)}
-            placeholder="예: 윤아(소녀시대 멤버), 트럼프 (쉼표로 구분)"
-            className="flex-1 bg-[#1a1f2e] border-gray-700 text-white h-10"
-            disabled={disabled}
-            data-testid="input-characters"
-          />
-          <button
-            onClick={() => {
-              const currentChars = value.characters.trim();
-              const meTag = '나';
-              if (!currentChars.includes(meTag)) {
-                updateField('characters', currentChars ? `${currentChars}, ${meTag}` : meTag);
-              }
-            }}
-            disabled={disabled}
-            className="px-3 py-2 bg-[#1a1f2e] border border-gray-700 rounded-lg text-cyan-400 hover:bg-gray-700 transition-colors flex items-center gap-1 whitespace-nowrap"
-            data-testid="button-add-me"
-          >
-            <span>👤</span>
-            나 추가
-          </button>
-        </div>
       </div>
 
       <div className="grid grid-cols-2 gap-3">

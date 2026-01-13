@@ -3541,6 +3541,13 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
   // 🎬 V521.0: HOME V2 - 새 폼 옵션 시스템
   const [scenarioOptionsV2, setScenarioOptionsV2] = useState<ScenarioOptionsV2>(getDefaultScenarioOptionsV2());
   
+  // 🎬 V521.1: HOME V2 - 장르 동기화 (V2 → selectedGenre)
+  useEffect(() => {
+    if (isHomeV2Enabled() && scenarioOptionsV2.genre && !selectedGenre) {
+      setSelectedGenre(scenarioOptionsV2.genre as ScenarioGenre);
+    }
+  }, [scenarioOptionsV2.genre, selectedGenre]);
+  
   // 🎬 V160.0: 팬픽 저장 및 불러오기 시스템
   // 🎬 V160.10: 확장된 턴 인터페이스 - 색상/위치 정보 포함
   interface SavedFanficTurn {
@@ -9852,7 +9859,12 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
       {!isFollowUp && isHomeV2Enabled() && (
         <ScenarioDropdowns
           value={scenarioOptionsV2}
-          onChange={setScenarioOptionsV2}
+          onChange={(newOptions) => {
+            setScenarioOptionsV2(newOptions);
+            if (newOptions.genre !== scenarioOptionsV2.genre) {
+              setSelectedGenre(newOptions.genre as ScenarioGenre);
+            }
+          }}
           disabled={isWaitingForResponse}
         />
       )}
@@ -10655,10 +10667,6 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
       {/* 🎬 V128.0: Scenario Studio Dashboard - 시나리오 설정 (모바일: 1열) */}
       {!isFollowUp && (
         <div className="space-y-3 pt-2 border-t border-slate-700/50">
-          <div className="flex items-center justify-between">
-            <span className="text-sm text-slate-400 font-medium">🎬 시나리오 설정</span>
-          </div>
-          
           {/* 🎬 V128.0: 핵심 상황 (coreSituation) - 가장 중요한 필드 */}
           <div className="space-y-1">
             <label className="text-xs text-slate-500 uppercase tracking-wide flex items-center gap-1">
@@ -10679,54 +10687,6 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
               disabled={isScenarioFieldsLoading}
               data-testid="input-scenario-core-situation"
               style={{ minHeight: '56px' }}
-            />
-          </div>
-          
-          {/* 🎬 V128.0: 시간 - 텍스트 크기 통일 (text-sm) */}
-          <div className="space-y-1">
-            <label className="text-xs text-slate-500 uppercase tracking-wide flex items-center gap-1">
-              🕐 Time
-            </label>
-            <textarea
-              ref={scenarioTimeRef}
-              value={scenarioFields.time}
-              onChange={(e) => {
-                setScenarioFields(prev => ({ ...prev, time: e.target.value }));
-                e.target.style.height = 'auto';
-                e.target.style.height = e.target.scrollHeight + 'px';
-              }}
-              placeholder="예: 2030년 여름"
-              rows={1}
-              className={`w-full px-3 py-2 text-sm bg-slate-800 border border-slate-600 rounded text-slate-200 placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none resize-none ${
-                isScenarioFieldsLoading ? 'animate-pulse bg-slate-700' : ''
-              }`}
-              disabled={isScenarioFieldsLoading}
-              data-testid="input-scenario-time"
-              style={{ minHeight: '40px' }}
-            />
-          </div>
-          
-          {/* 🎬 V128.0: 장소 */}
-          <div className="space-y-1">
-            <label className="text-xs text-slate-500 uppercase tracking-wide flex items-center gap-1">
-              📍 Location
-            </label>
-            <textarea
-              ref={scenarioLocationRef}
-              value={scenarioFields.location}
-              onChange={(e) => {
-                setScenarioFields(prev => ({ ...prev, location: e.target.value }));
-                e.target.style.height = 'auto';
-                e.target.style.height = e.target.scrollHeight + 'px';
-              }}
-              placeholder="예: UN 본부"
-              rows={1}
-              className={`w-full px-3 py-2 text-sm bg-slate-800 border border-slate-600 rounded text-slate-200 placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none resize-none ${
-                isScenarioFieldsLoading ? 'animate-pulse bg-slate-700' : ''
-              }`}
-              disabled={isScenarioFieldsLoading}
-              data-testid="input-scenario-location"
-              style={{ minHeight: '40px' }}
             />
           </div>
           
