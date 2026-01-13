@@ -104,8 +104,8 @@ const normalizeGenre = (genre: string | null | undefined): string | null => {
     '빙의/회귀': 'regression',
     '오피스': 'office',
     '판타지': 'fantasy',
-    '학원': 'fantasy',  // 학원물 → fantasy로 매핑 (가장 가까운 기존 장르)
-    '학원물': 'fantasy',
+    '학원': 'school',  // V520.18: 학원물 → school (독립 장르)
+    '학원물': 'school',
     '코미디': 'comedy',
     '만담': 'comedy',
     '만담/코미디': 'comedy',
@@ -117,6 +117,7 @@ const normalizeGenre = (genre: string | null | undefined): string | null => {
     'fantasy': 'fantasy',
     'comedy': 'comedy',
     'fanfic': 'fanfic',
+    'school': 'school',
   };
   
   return genreMap[normalized] || null;
@@ -126,7 +127,7 @@ const normalizeGenre = (genre: string | null | undefined): string | null => {
 const isCreativeGenreNormalized = (genre: string | null | undefined): boolean => {
   const normalized = normalizeGenre(genre);
   if (!normalized) return false;
-  return ['romance', 'regression', 'office', 'fantasy', 'comedy', 'fanfic'].includes(normalized);
+  return ['romance', 'regression', 'office', 'fantasy', 'comedy', 'fanfic', 'school'].includes(normalized);
 };
 
 import { seedTranslations, getTranslations, getAllTranslations, upsertTranslation, deleteTranslation, clearTranslationCache } from './services/translationService';
