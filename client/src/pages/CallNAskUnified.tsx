@@ -13352,15 +13352,31 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                         const rawWatchContent = directorEditedMessages[watchMessageId]?.content ?? turn.text;
                         let watchContent = stripRoleLabelAndMetadata(rawWatchContent);
                         
-                        // 📖 V520.8: 첫 번째 턴에서 제목 줄 제거 (헤더에 이미 표시되므로 중복 방지)
+                        // 📖 V520.11: 첫 번째 턴에서 제목 줄 제거 (헤더에 이미 표시되므로 중복 방지)
+                        // 안전한 방식: 정확히 일치하는 줄만 제거 (구두점/공백 차이 허용)
                         if (idx === 0 && scenarioFields.title) {
-                          const titleLine = scenarioFields.title.trim();
+                          // 제목에서 알파벳/한글/숫자만 추출하여 정규화
+                          const normalizeTitle = (s: string) => 
+                            s.toLowerCase().replace(/[^a-z0-9가-힣ㄱ-ㅎㅏ-ㅣ]/g, '');
+                          const titleNorm = normalizeTitle(scenarioFields.title);
                           const lines = watchContent.split('\n');
-                          // 첫 번째 비어있지 않은 줄이 제목과 일치하면 제거
-                          const firstNonEmptyIdx = lines.findIndex(l => l.trim().length > 0);
-                          if (firstNonEmptyIdx >= 0 && lines[firstNonEmptyIdx].trim() === titleLine) {
-                            lines.splice(firstNonEmptyIdx, 1);
-                            watchContent = lines.join('\n').trimStart();
+                          let removed = false;
+                          // 첫 3줄 내에서 제목과 정확히 일치하는 줄만 제거
+                          for (let i = 0; i < Math.min(3, lines.length); i++) {
+                            const lineNorm = normalizeTitle(lines[i]);
+                            // 정규화된 문자열이 정확히 일치하면 제거 (단독 제목 줄만)
+                            if (lineNorm.length > 0 && lineNorm === titleNorm) {
+                              lines.splice(i, 1);
+                              removed = true;
+                              break;
+                            }
+                          }
+                          if (removed) {
+                            // 앞부분 빈 줄 제거
+                            while (lines.length > 0 && lines[0].trim() === '') {
+                              lines.shift();
+                            }
+                            watchContent = lines.join('\n');
                           }
                         }
                         
