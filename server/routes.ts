@@ -8107,13 +8107,15 @@ JSON 형식으로 응답해주세요:
   // 🎬 V126.0: Scenario Suggestion API - 빈 필드만 채우기 (사용자 입력 보존)
   app.post('/api/scenario/suggest', async (req: any, res) => {
     try {
-      const { characters, topic, genre, embedCode, existingFields, emptyFields } = req.body;
+      // V521.3: emptyDropdowns 추가 (드롭다운 custom 상태 채우기)
+      const { characters, topic, genre, embedCode, existingFields, emptyFields, emptyDropdowns } = req.body;
       
-      console.log(`[🎬 V126.0] Scenario suggest request:`, { 
+      console.log(`[🎬 V126.0 + V521.3] Scenario suggest request:`, { 
         characters, 
         topic: topic?.substring(0, 50), 
         genre,
         emptyFields,
+        emptyDropdowns,
         existingFields: Object.keys(existingFields || {}).filter(k => existingFields[k])
       });
       
@@ -8121,7 +8123,10 @@ JSON 형식으로 응답해주세요:
         return res.status(400).json({ message: "최소 2명 이상의 캐릭터가 필요합니다." });
       }
       
-      if (!emptyFields?.length) {
+      // V521.3: emptyFields 또는 emptyDropdowns 중 하나라도 있으면 OK
+      const hasEmptyFields = emptyFields && emptyFields.length > 0;
+      const hasEmptyDropdowns = emptyDropdowns && emptyDropdowns.length > 0;
+      if (!hasEmptyFields && !hasEmptyDropdowns) {
         return res.status(400).json({ message: "채울 빈 필드가 없습니다." });
       }
       
@@ -8140,6 +8145,12 @@ JSON 형식으로 응답해주세요:
         debate: `당신은 토론 프로그램 연출가입니다. 논쟁의 불꽃이 튀는 순간을 포착합니다.`,
         fanfic: `당신은 인기 웹소설 작가입니다. 캐릭터 케미스트리와 설렘의 달인입니다.`,
         comedy: `당신은 SNL 코리아 출신 개그 작가입니다. 시사 풍자와 언어 유희의 달인입니다.`,
+        romance: `당신은 로맨스 전문 웹소설 작가입니다. 심쿵 설레는 순간을 연출하는 달인입니다.`,
+        possession: `당신은 빙의/환생물 전문 작가입니다. 전생의 기억과 현재의 갈등을 조화롭게 엮습니다.`,
+        regression: `당신은 회귀물 전문 작가입니다. 두 번째 기회와 복수/성장 서사의 달인입니다.`,
+        office: `당신은 오피스 로맨스 전문 작가입니다. 직장 내 아슬아슬한 관계를 그립니다.`,
+        school: `당신은 학원물 전문 작가입니다. 청춘의 설렘과 성장통을 섬세하게 담아냅니다.`,
+        fantasy: `당신은 판타지 전문 작가입니다. 이세계 모험과 마법의 세계관을 구축합니다.`,
         default: `당신은 종합 드라마 작가입니다. 다양한 장르를 넘나드는 유연함이 있습니다.`
       };
       
@@ -8147,16 +8158,38 @@ JSON 형식으로 응답해주세요:
       
       // V128.0: 빈 필드만 요청하는 프롬프트 (coreSituation 포함)
       const fieldDescriptions: Record<string, string> = {
-        coreSituation: 'CoreSituation (핵심 상황): 연출하고 싶은 가장 중요한 장면이나 순간. 인물들이 어떤 감정적/극적 상황에 놓이는지 구체적으로. 2-3문장으로 작성.',
         time: 'Time (시간): 시나리오가 발생하는 시간적 배경. 1-2문장으로 작성.',
         location: 'Location (장소): 대화가 이루어지는 구체적인 장소. 1-2문장으로 작성.',
+        coreSituation: 'CoreSituation (핵심 상황): 연출하고 싶은 가장 중요한 장면이나 순간. 인물들이 어떤 감정적/극적 상황에 놓이는지 구체적으로. 2-3문장으로 작성.',
         worldview: 'Worldview (세계관): 시나리오의 배경이 되는 세계 상황과 갈등의 맥락. 1-2문장으로 작성.',
         plot: 'Plot (플롯): 기승전결 구조로 대화 전개 설계. 2-3문장으로 작성.'
       };
       
-      const fieldsToGenerate = emptyFields
+      // V521.3: 드롭다운 커스텀 필드 설명 추가
+      const dropdownDescriptions: Record<string, string> = {
+        relationship: 'relationshipCustom (관계 설정): 두 인물 사이의 독특하고 구체적인 관계. 예: "어릴 적 같은 고아원에서 자란 사이", "정체를 숨긴 왕자와 그를 모르는 시녀". 1문장으로 작성.',
+        location: 'locationCustom (장소): 이야기가 펼쳐지는 구체적인 배경 장소. 예: "폐허가 된 마법 아카데미", "비밀 지하 연구소". 1문장으로 작성.',
+        time: 'timeCustom (시간): 이야기의 시간적 배경. 예: "마법이 사라진 1000년 후 미래", "조선 후기 암행어사 시대". 1문장으로 작성.',
+        hook: 'hookCustom (훅): 독자를 사로잡는 독특한 설정이나 계기. 예: "죽기 전 마지막 소원을 들어주는 요정", "적의 기억을 읽을 수 있는 저주". 1문장으로 작성.',
+        trope: 'tropeCustom (트로프): 이야기에 활용할 클리셰나 장치. 예: "영혼 교환", "기억 조작", "운명의 붉은 실". 1문장으로 작성.',
+        tone: 'toneCustom (톤): 이야기의 전체적인 분위기. 예: "잔잔하지만 가슴 시린", "유쾌하고 정신없는", "어둡고 처연한". 1-2단어로 작성.',
+        style: 'styleCustom (스타일): 서술 스타일. 예: "시적이고 감각적인", "빠른 템포의 액션 중심", "섬세한 심리 묘사". 1-2단어로 작성.'
+      };
+      
+      // 생성할 필드 목록 구성
+      const fieldsToGenerate = (emptyFields || [])
         .map((f: string) => fieldDescriptions[f] || f)
         .join('\n');
+      
+      const dropdownsToGenerate = (emptyDropdowns || [])
+        .map((d: string) => dropdownDescriptions[d] || d)
+        .join('\n');
+      
+      // JSON 응답 키 구성
+      const jsonKeys: string[] = [
+        ...(emptyFields || []),
+        ...(emptyDropdowns || []).map((d: string) => `${d}Custom`)
+      ];
       
       const prompt = `${selectedPersona}
 
@@ -8167,12 +8200,15 @@ JSON 형식으로 응답해주세요:
 ${existingInfo ? `\n[사용자가 이미 입력한 설정 - 이 내용과 개연성 있게 연결하세요]\n${existingInfo}` : ''}
 
 [작성 요청]
-다음 빈 필드만 채워주세요. 사용자가 이미 입력한 내용과 자연스럽게 연결되도록 작성하세요:
+다음 빈 필드만 채워주세요. 사용자가 이미 입력한 내용과 자연스럽게 연결되도록 작성하세요.
+장르(${genre})에 어울리는 창의적이고 흥미로운 설정을 제안해주세요.
+
 ${fieldsToGenerate}
+${dropdownsToGenerate}
 
 JSON 형식으로 응답:
 {
-${emptyFields.map((f: string) => `  "${f}": "..."`).join(',\n')}
+${jsonKeys.map((k: string) => `  "${k}": "..."`).join(',\n')}
 }`;
 
       // Gemini API 호출
@@ -8191,25 +8227,32 @@ ${emptyFields.map((f: string) => `  "${f}": "..."`).join(',\n')}
       
       const scenarioData = JSON.parse(jsonMatch[0]);
       
-      console.log(`[🎬 V126.0] Scenario suggest success:`, {
+      console.log(`[🎬 V126.0 + V521.3] Scenario suggest success:`, {
         filledFields: Object.keys(scenarioData)
       });
       
       res.json(scenarioData);
     } catch (error: any) {
       console.error("[🎬 V126.0] Scenario suggest error:", error);
-      // 에러 시 fallback 값 반환 (V128.0: coreSituation 추가)
-      const { emptyFields } = req.body;
+      // 에러 시 fallback 값 반환 (V521.3: 드롭다운 포함)
+      const { emptyFields, emptyDropdowns } = req.body;
       const fallback: Record<string, string> = {};
       if (emptyFields?.includes('coreSituation')) fallback.coreSituation = '두 인물이 처음으로 본심을 드러내는 긴장된 순간';
       if (emptyFields?.includes('time')) fallback.time = '현재 시점';
       if (emptyFields?.includes('location')) fallback.location = '대화의 장';
       if (emptyFields?.includes('worldview')) fallback.worldview = '다양한 입장이 충돌하는 상황';
       if (emptyFields?.includes('plot')) fallback.plot = '각자의 관점에서 주장을 펼치며 대화가 시작된다';
+      // V521.3: 드롭다운 fallback
+      if (emptyDropdowns?.includes('relationship')) fallback.relationshipCustom = '운명적인 만남';
+      if (emptyDropdowns?.includes('location')) fallback.locationCustom = '비밀스러운 장소';
+      if (emptyDropdowns?.includes('time')) fallback.timeCustom = '현재';
+      if (emptyDropdowns?.includes('hook')) fallback.hookCustom = '우연한 계기';
+      if (emptyDropdowns?.includes('trope')) fallback.tropeCustom = '운명의 만남';
+      if (emptyDropdowns?.includes('tone')) fallback.toneCustom = '감성적인';
+      if (emptyDropdowns?.includes('style')) fallback.styleCustom = '서정적';
       res.json(fallback);
     }
   });
-  
   // 🎬 V108.0: Scene Summarization API - Episodic Storytelling
   // Scene 종료 시 요약, 클리프행어, 인물 관계 추출
   app.post('/api/scene/summarize', async (req: any, res) => {

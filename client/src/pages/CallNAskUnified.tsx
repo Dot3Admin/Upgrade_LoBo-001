@@ -6303,7 +6303,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
     resizeTextarea(scenarioPlotRef.current);
   }, [scenarioFields.time, scenarioFields.location, scenarioFields.worldview, scenarioFields.plot]);
   
-  // 🎬 V126.0: 시나리오 자동 추천 요청 - 빈 필드만 채우기 (사용자 입력 보존)
+  // 🎬 V126.0 + V521.3: 시나리오 자동 추천 요청 - 빈 필드 + 드롭다운 custom 상태 채우기
   const requestScenarioAutoRecommend = useCallback(async () => {
     if (scenarioAutoRecommendCooldown > 0 || isScenarioFieldsLoading) return;
     
@@ -6331,7 +6331,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
       return;
     }
     
-    // 🎬 V128.0: 빈 필드만 식별 (coreSituation 포함)
+    // 🎬 V128.0 + V521.3: 빈 필드 식별 (하단 5곳 + 드롭다운 custom 상태)
     const emptyFields: string[] = [];
     if (!scenarioFields.coreSituation?.trim()) emptyFields.push('coreSituation');
     if (!scenarioFields.time.trim()) emptyFields.push('time');
@@ -6339,7 +6339,33 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
     if (!scenarioFields.worldview.trim()) emptyFields.push('worldview');
     if (!scenarioFields.plot.trim()) emptyFields.push('plot');
     
-    if (emptyFields.length === 0) {
+    // 🎬 V521.3: 드롭다운 'custom' 상태이면서 커스텀 텍스트 비어있는 경우
+    const emptyDropdowns: string[] = [];
+    if (isHomeV2Enabled()) {
+      if (scenarioOptionsV2.relationship === 'custom' && !scenarioOptionsV2.relationshipCustom?.trim()) {
+        emptyDropdowns.push('relationship');
+      }
+      if (scenarioOptionsV2.location === 'custom' && !scenarioOptionsV2.locationCustom?.trim()) {
+        emptyDropdowns.push('location');
+      }
+      if (scenarioOptionsV2.time === 'custom' && !scenarioOptionsV2.timeCustom?.trim()) {
+        emptyDropdowns.push('time');
+      }
+      if (scenarioOptionsV2.hook === 'custom' && !scenarioOptionsV2.hookCustom?.trim()) {
+        emptyDropdowns.push('hook');
+      }
+      if (scenarioOptionsV2.trope === 'custom' && !scenarioOptionsV2.tropeCustom?.trim()) {
+        emptyDropdowns.push('trope');
+      }
+      if (scenarioOptionsV2.tone === 'custom' && !scenarioOptionsV2.toneCustom?.trim()) {
+        emptyDropdowns.push('tone');
+      }
+      if (scenarioOptionsV2.style === 'custom' && !scenarioOptionsV2.styleCustom?.trim()) {
+        emptyDropdowns.push('style');
+      }
+    }
+    
+    if (emptyFields.length === 0 && emptyDropdowns.length === 0) {
       toast({
         title: "모든 필드가 입력되었습니다",
         description: "AI 추천이 필요한 빈 필드가 없습니다.",
@@ -6350,7 +6376,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
     setIsScenarioFieldsLoading(true);
     
     try {
-      // 🎬 V126.0: 새로운 /api/scenario/suggest 엔드포인트 사용
+      // 🎬 V126.0 + V521.3: /api/scenario/suggest 엔드포인트 - 드롭다운 포함
       const response = await fetch('/api/scenario/suggest', {
         method: 'POST',
         headers: { 
@@ -6362,15 +6388,14 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
           topic: currentTopic,
           genre: selectedGenre,
           embedCode,
-          // V128.0: 사용자가 이미 입력한 필드 전달 (덮어쓰기 방지) - coreSituation 포함
+          // V128.0: 사용자가 이미 입력한 필드 전달 (덮어쓰기 방지)
           existingFields: {
             coreSituation: scenarioFields.coreSituation?.trim() || null,
-            time: scenarioFields.time.trim() || null,
-            location: scenarioFields.location.trim() || null,
             worldview: scenarioFields.worldview.trim() || null,
             plot: scenarioFields.plot.trim() || null,
           },
-          emptyFields, // 채워야 할 필드 목록
+          emptyFields, // 채워야 할 하단 필드 목록
+          emptyDropdowns, // V521.3: 채워야 할 드롭다운 목록
         }),
       });
       
@@ -6380,7 +6405,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
       
       const data = await response.json();
       
-      // 🎬 V128.0: 타이핑 애니메이션으로 빈 필드만 채우기 (coreSituation 포함)
+      // 🎬 V128.0: 타이핑 애니메이션으로 하단 빈 필드 채우기 (5개 필드)
       const fieldsToFill: Array<'coreSituation' | 'time' | 'location' | 'worldview' | 'plot'> = emptyFields as Array<'coreSituation' | 'time' | 'location' | 'worldview' | 'plot'>;
       for (const field of fieldsToFill) {
         if (data[field]) {
@@ -6397,15 +6422,33 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
         }
       }
       
+      // 🎬 V521.3: 드롭다운 커스텀 텍스트 채우기 (타이핑 애니메이션)
+      for (const dropdown of emptyDropdowns) {
+        const customKey = `${dropdown}Custom` as keyof typeof data;
+        if (data[customKey]) {
+          const text = data[customKey] as string;
+          const words = text.split(/(\s+)/);
+          let accumulated = '';
+          
+          for (const word of words) {
+            accumulated += word;
+            setScenarioOptionsV2(prev => ({ ...prev, [`${dropdown}Custom`]: accumulated }));
+            await new Promise(resolve => setTimeout(resolve, 25));
+          }
+          await new Promise(resolve => setTimeout(resolve, 60));
+        }
+      }
+      
       // 쿨다운 시작 (10초로 단축 - 빈 필드만 채우므로)
       const shortCooldown = 10;
       const endTime = Date.now() + shortCooldown * 1000;
       localStorage.setItem(SCENARIO_COOLDOWN_KEY, endTime.toString());
       setScenarioAutoRecommendCooldown(shortCooldown);
       
+      const totalFilled = fieldsToFill.length + emptyDropdowns.length;
       toast({
         title: "AI 추천 완료",
-        description: `${fieldsToFill.length}개 필드가 채워졌습니다. 자유롭게 수정하세요.`,
+        description: `${totalFilled}개 필드가 채워졌습니다. 자유롭게 수정하세요.`,
       });
     } catch (error) {
       console.error('[🎬 V126.0] Scenario suggest error:', error);
@@ -6417,7 +6460,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
     } finally {
       setIsScenarioFieldsLoading(false);
     }
-  }, [scenarioAutoRecommendCooldown, isScenarioFieldsLoading, speakerChips, characterInputChips, messageInput, selectedGenre, embedCode, guestToken, toast, scenarioFields]);
+  }, [scenarioAutoRecommendCooldown, isScenarioFieldsLoading, speakerChips, characterInputChips, messageInput, selectedGenre, embedCode, guestToken, toast, scenarioFields, scenarioOptionsV2]);
   
   // 🎬 V98.7: 쿨다운 시간 포맷
   const formatCooldown = (seconds: number): string => {
@@ -9779,13 +9822,28 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
     : []; // trending topics 제거 - suggestion_chips만 사용
 
   // 🎬 V520.22: HOME 뷰 3-프레임 레이아웃용 액션 바 (하단 고정)
+  // 🎬 V521.3: 드롭다운 'custom' 상태 + 빈 텍스트도 빈 필드로 간주
   const renderScenarioActionBar = () => {
-    const hasEmptyFields = 
+    // 하단 5곳 빈 필드 체크 (coreSituation, time, location, worldview, plot)
+    const hasEmptyBottomFields = 
       !scenarioFields.coreSituation?.trim() ||
       !scenarioFields.time.trim() ||
       !scenarioFields.location.trim() ||
       !scenarioFields.worldview.trim() ||
       !scenarioFields.plot.trim();
+    
+    // 드롭다운 'custom' 상태이면서 커스텀 텍스트 비어있는 경우
+    const hasEmptyDropdowns = isHomeV2Enabled() && (
+      (scenarioOptionsV2.relationship === 'custom' && !scenarioOptionsV2.relationshipCustom?.trim()) ||
+      (scenarioOptionsV2.location === 'custom' && !scenarioOptionsV2.locationCustom?.trim()) ||
+      (scenarioOptionsV2.time === 'custom' && !scenarioOptionsV2.timeCustom?.trim()) ||
+      (scenarioOptionsV2.hook === 'custom' && !scenarioOptionsV2.hookCustom?.trim()) ||
+      (scenarioOptionsV2.trope === 'custom' && !scenarioOptionsV2.tropeCustom?.trim()) ||
+      (scenarioOptionsV2.tone === 'custom' && !scenarioOptionsV2.toneCustom?.trim()) ||
+      (scenarioOptionsV2.style === 'custom' && !scenarioOptionsV2.styleCustom?.trim())
+    );
+    
+    const hasEmptyFields = hasEmptyBottomFields || hasEmptyDropdowns;
     const hasMinChars = characterInputChips.length >= 2;
     const hasGenre = !!selectedGenre;
     
