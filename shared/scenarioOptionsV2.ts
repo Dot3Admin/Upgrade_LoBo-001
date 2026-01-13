@@ -58,6 +58,7 @@ export const TROPE_OPTIONS = [
   { value: 'alpha_omega', label: '알파오메가' },
   { value: 'guideverse', label: '가이드버스' },
   { value: 'nameverse', label: '네임버스' },
+  { value: 'overpowered', label: '먼치킨' },
   { value: 'custom', label: '직접 입력' },
 ] as const;
 
@@ -111,14 +112,78 @@ export interface ScenarioOptionsV2 {
 }
 
 export const GENRE_AUTO_FILL: Record<GenreValue, Partial<ScenarioOptionsV2>> = {
-  romance: { tone: 'sweet', style: 'dialogue' },
-  possession: { hook: 'possession' },
-  regression: { hook: 'regression' },
-  office: { location: 'office', time: 'modern' },
-  school: { location: 'school', time: 'modern' },
-  fantasy: { location: 'fantasy' },
-  comedy: { tone: 'lighthearted' },
-  other: {},
+  romance: { 
+    relationship: 'first_love', 
+    location: 'office', 
+    time: 'modern', 
+    hook: 'amnesia', 
+    trope: 'fake_dating', 
+    tone: 'sweet', 
+    style: 'dialogue' 
+  },
+  possession: { 
+    relationship: 'arranged_marriage', 
+    location: 'fantasy', 
+    time: 'past', 
+    hook: 'possession', 
+    trope: 'contract', 
+    tone: 'dreamy', 
+    style: 'inner_monologue' 
+  },
+  regression: { 
+    relationship: 'rivals', 
+    location: 'fantasy', 
+    time: 'past', 
+    hook: 'regression', 
+    trope: 'nameverse', 
+    tone: 'tense', 
+    style: 'descriptive' 
+  },
+  office: { 
+    relationship: 'hatred', 
+    location: 'office', 
+    time: 'modern', 
+    hook: 'disguise', 
+    trope: 'contract', 
+    tone: 'tense', 
+    style: 'cinematic' 
+  },
+  school: { 
+    relationship: 'unrequited', 
+    location: 'school', 
+    time: 'modern', 
+    hook: 'time_slip', 
+    trope: 'love_triangle', 
+    tone: 'lighthearted', 
+    style: 'dialogue' 
+  },
+  fantasy: { 
+    relationship: 'lifesaver', 
+    location: 'fantasy', 
+    time: 'past', 
+    hook: 'isekai', 
+    trope: 'overpowered', 
+    tone: 'dreamy', 
+    style: 'cinematic' 
+  },
+  comedy: { 
+    relationship: 'mentor_student', 
+    location: 'school', 
+    time: 'modern', 
+    hook: 'superpower', 
+    trope: 'guideverse', 
+    tone: 'absurd', 
+    style: 'dialogue' 
+  },
+  other: { 
+    relationship: 'custom', 
+    location: 'custom', 
+    time: 'custom', 
+    hook: 'custom', 
+    trope: 'custom', 
+    tone: 'custom', 
+    style: 'custom' 
+  },
 };
 
 export function getGenreFromOptions(options: Partial<ScenarioOptionsV2>): GenreValue {

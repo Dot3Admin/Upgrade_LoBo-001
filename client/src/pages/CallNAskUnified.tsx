@@ -62,7 +62,7 @@ import { useUserPersona, getUserPersonaFromStorage } from "@/hooks/useUserPerson
 import { UserPersonaModal } from "@/components/UserPersonaModal";
 import { isHomeV2Enabled } from "@/lib/featureFlags";
 import { ScenarioDropdowns, getDefaultScenarioOptionsV2 } from "@/components/ScenarioDropdowns";
-import type { ScenarioOptionsV2 } from "@shared/scenarioOptionsV2";
+import { GENRE_AUTO_FILL, type ScenarioOptionsV2, type GenreValue } from "@shared/scenarioOptionsV2";
 
 // 🎭 V310.0: Character Trait Parsing - "이름(설정)" → displayName + characterTrait
 function parseCharacterDisplayName(input: string): string {
@@ -3461,27 +3461,38 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const [activatedSpeakers, setActivatedSpeakers] = useState<Set<string>>(new Set());
   const [searchingSpeaker, setSearchingSpeaker] = useState<string | null>(null);
   
-  // 🎬 V100.0 + V510.0 + V520.18: Scenario Studio Interface - Genre 2.0 라인업
-  // V520.18: 'school' (학원물) 장르 추가 - UI와 로직 일치
-  type ScenarioGenre = 'romance' | 'regression' | 'office' | 'fantasy' | 'comedy' | 'fanfic' | 'school';
+  // 🎬 V100.0 + V510.0 + V520.18 + V521.2: Scenario Studio Interface - Genre 2.0 라인업
+  // V521.2: 'possession', 'other' 추가 - HOME V2 GenreValue와 일치
+  type ScenarioGenre = 'romance' | 'possession' | 'regression' | 'office' | 'fantasy' | 'comedy' | 'fanfic' | 'school' | 'other';
 
-// 🎬 V520.18: 창작 장르 정규화 - 'school' 포함 7개 장르
-const CREATIVE_GENRES: ScenarioGenre[] = ['romance', 'regression', 'office', 'fantasy', 'comedy', 'fanfic', 'school'];
+// 🎬 V521.2: 창작 장르 - 'other' 제외 (창작 모드 아님)
+const CREATIVE_GENRES: ScenarioGenre[] = ['romance', 'possession', 'regression', 'office', 'fantasy', 'comedy', 'fanfic', 'school'];
 
+// V521.2: GenreValue → ScenarioGenre 매핑 (V1 레거시 호환)
+// V2에서 선택된 장르를 V1에서도 사용할 수 있도록 매핑
 const normalizeGenreFE = (genre: string | null | undefined): ScenarioGenre | null => {
   if (!genre) return null;
   const normalized = genre.toLowerCase().trim();
   const genreMap: Record<string, ScenarioGenre> = {
     romance: 'romance', '로맨스': 'romance',
-    regression: 'regression', '빙의': 'regression', '회귀': 'regression', '빙의/회귀': 'regression',
-    office: 'office', '오피스': 'office',
+    possession: 'possession', '빙의물': 'possession', '빙의': 'possession',
+    regression: 'regression', '회귀': 'regression', '회귀물': 'regression', '빙의/회귀': 'regression',
+    office: 'office', '오피스': 'office', '오피스물': 'office',
     fantasy: 'fantasy', '판타지': 'fantasy',
-    // V520.18: 학원물은 이제 독립 장르 'school'로 매핑
     school: 'school', academy: 'school', '학원': 'school', '학원물': 'school',
     comedy: 'comedy', '코미디': 'comedy', '만담': 'comedy', '만담/코미디': 'comedy',
-    fanfic: 'fanfic', '팬픽': 'fanfic'
+    fanfic: 'fanfic', '팬픽': 'fanfic',
+    other: 'other', '기타': 'other'
   };
   return genreMap[normalized] ?? null;
+};
+
+// 🎬 V521.2: V1 레거시용 장르 정규화 (possession→regression, other→null)
+const normalizeGenreForV1 = (genre: string | null | undefined): ScenarioGenre | null => {
+  const normalized = normalizeGenreFE(genre);
+  if (normalized === 'possession') return 'regression'; // 빙의물 → 빙의/회귀로 그룹화
+  if (normalized === 'other') return null; // 기타는 V1에서 지원 안함
+  return normalized;
 };
 
 // 📖 V520.18: activeScenarioGenreRef를 참조하기 위해 함수 내부에서 선언 불가
@@ -9979,8 +9990,9 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                 key={option.value}
                 type="button"
                 onClick={() => {
-                  const newGenre = option.value as typeof scenarioOptionsV2.genre;
-                  setScenarioOptionsV2(prev => ({ ...prev, genre: newGenre }));
+                  const newGenre = option.value as GenreValue;
+                  const autoFill = GENRE_AUTO_FILL[newGenre];
+                  setScenarioOptionsV2(prev => ({ ...prev, genre: newGenre, ...autoFill }));
                   setSelectedGenre(newGenre as ScenarioGenre);
                 }}
                 disabled={isWaitingForResponse}
