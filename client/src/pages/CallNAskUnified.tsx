@@ -587,7 +587,8 @@ const WebNovelContent = ({
   
   // 🔥 V520.7: 간결한 [이름] "대사" 패턴만 지원 - 대괄호 + 단일 큰따옴표만 허용
   // 📖 V520.17: 곡선 따옴표("") 지원 추가 - LLM이 출력하는 Unicode 따옴표도 매칭
-  const hasVisualNarrative = /\[[^\]]+\]\s*[""]/.test(cleanedContent);
+  // Unicode: " = \u201C (LEFT DOUBLE QUOTATION MARK), " = \u201D (RIGHT DOUBLE QUOTATION MARK)
+  const hasVisualNarrative = /\[[^\]]+\]\s*["\u201C\u201D]/.test(cleanedContent);
   
   if (hasVisualNarrative) {
     // 🔥 V520.7: Visual Narrative 모드 - [이름] 먼저 읽어 색상 할당, 그 후 [이름] 태그 숨김
@@ -595,8 +596,8 @@ const WebNovelContent = ({
     let currentSpeaker: string | undefined;
     
     // 🔥 V520.7: 단순화된 정규식 - [화자] + "대사" (직선/곡선 따옴표 모두 지원)
-    // 📖 V520.17: [""] 시작, [^""\n]+ 내용 (줄바꿈 제외), [""] 종료
-    const dialoguePattern = /\[([^\]]+)\]\s*[""]([^""\n]+)[""]/g;
+    // 📖 V520.17: ["\u201C\u201D] 시작, [^"\u201C\u201D\n]+ 내용 (줄바꿈 제외), ["\u201C\u201D] 종료
+    const dialoguePattern = /\[([^\]]+)\]\s*["\u201C\u201D]([^"\u201C\u201D\n]+)["\u201C\u201D]/g;
     let match;
     
     while ((match = dialoguePattern.exec(cleanedContent)) !== null) {
@@ -639,14 +640,16 @@ const WebNovelContent = ({
     
     if (paragraphs.length > 1) {
       paragraphs.forEach(paragraph => {
-        const isDialogue = /^[""].*[""]$|^「.*」$/.test(paragraph.trim());
+        // 📖 V520.17: Unicode 곡선 따옴표 지원
+        const isDialogue = /^["\u201C\u201D].*["\u201C\u201D]$|^「.*」$/.test(paragraph.trim());
         segments.push({ 
           type: isDialogue ? 'dialogue' : 'narration', 
           text: paragraph 
         });
       });
     } else {
-      const dialoguePattern = /[""]([^""]+)[""]|「([^」]+)」/g;
+      // 📖 V520.17: Unicode 곡선 따옴표 지원
+      const dialoguePattern = /["\u201C\u201D]([^"\u201C\u201D]+)["\u201C\u201D]|「([^」]+)」/g;
       let lastIndex = 0;
       let match;
       
@@ -2605,7 +2608,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               text: turn.text,
               linkedReceiptIds: turn.linkedReceiptIds,
               references: turn.references,  // 🎯 V86.0: AI 추론 근거 전달
-              sceneGenre: normalizeGenreFE(selectedGenre) || undefined,  // 📖 V520.17: 턴 생성 시점 장르 저장
+              sceneGenre: activeScenarioGenreRef.current || normalizeGenreFE(selectedGenre) || undefined,  // 📖 V520.17: ref 우선 (Scene 전환 후에도 유지)
             }]);
             setCurrentTurnIndex(idx + 1);
             console.log(`[WATCH] turn ${turn.i}: ${turn.speakerLabel} (${meta.typingProfile || 'slow'})`);
@@ -3461,6 +3464,18 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
 };
 
   const [selectedGenre, setSelectedGenre] = useState<ScenarioGenre | null>(null);
+  // 📖 V520.17: 시나리오 장르 ref - Scene 전환 시에도 유지되는 안정적인 장르 소스
+  // selectedGenre는 UI 상태로 Scene 2 시작 시 null이 되지만, 이 ref는 시나리오 전체에서 유지됨
+  const activeScenarioGenreRef = useRef<string | null>(null);
+  
+  // 📖 V520.17: selectedGenre가 창작 장르로 설정되면 ref에 저장 (Scene 전환 후에도 유지)
+  useEffect(() => {
+    if (selectedGenre && isCreativeGenreFE(selectedGenre)) {
+      activeScenarioGenreRef.current = normalizeGenreFE(selectedGenre);
+      console.log('[📖 V520.17] activeScenarioGenreRef updated:', activeScenarioGenreRef.current);
+    }
+  }, [selectedGenre]);
+  
   const [characterInputChips, setCharacterInputChips] = useState<string[]>([]); // 캐릭터 칩 목록
   const [characterInputValue, setCharacterInputValue] = useState(''); // 현재 입력 중인 캐릭터
   const [showScenarioSettings, setShowScenarioSettings] = useState(false); // 상세 설정 아코디언 표시
@@ -3504,6 +3519,8 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
     textColor?: string;         // 대사 색상 (Director 편집)
     narrationColor?: string;    // 지문 색상 (Director 편집)
     position?: 'left' | 'right'; // 좌우 정렬 (Director 편집)
+    // 📖 V520.17: 턴 생성 시점 장르 저장 (Scene 전환 후에도 웹소설 포맷 유지)
+    sceneGenre?: string;
   }
   interface SavedSceneEntry {
     id: string;
@@ -3693,6 +3710,8 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
             textColor: edited?.textColor ?? cachedColor?.primary,
             narrationColor: edited?.narrationColor,
             position: edited?.position,
+            // 📖 V520.17: 턴에 저장된 장르 유지
+            sceneGenre: t.sceneGenre,
           };
         })
       : displayedMessages.map(m => {
@@ -3708,6 +3727,8 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
             textColor: edited?.textColor ?? cachedColor?.primary,
             narrationColor: edited?.narrationColor,
             position: edited?.position,
+            // 📖 V520.17: ref 우선 (Scene 전환 후에도 유지)
+            sceneGenre: activeScenarioGenreRef.current || normalizeGenreFE(selectedGenre) || undefined,
           };
         });
     
@@ -5107,6 +5128,9 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
     // 자동 리셋(409 복구 등)에서는 장르도 초기화
     if (!preserveGenre) {
       setSelectedGenre(null);
+      // 📖 V520.17: 시나리오 완전 리셋 시 ref도 초기화 (새 시나리오 시작 대비)
+      activeScenarioGenreRef.current = null;
+      console.log('[📖 V520.17] activeScenarioGenreRef reset to null (full scenario reset)');
     }
     setMessageInput('');
     setScenarioFields({ title: '', time: '', location: '', worldview: '', plot: '', coreSituation: '' });
@@ -5301,6 +5325,8 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
             textColor: edited?.textColor ?? cachedColor?.primary,
             narrationColor: edited?.narrationColor,
             position: edited?.position,
+            // 📖 V520.17: 턴에 저장된 장르 유지
+            sceneGenre: t.sceneGenre,
           };
         })
       : displayedMessages.map(m => {
@@ -5316,6 +5342,8 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
             textColor: edited?.textColor ?? cachedColor?.primary,
             narrationColor: edited?.narrationColor,
             position: edited?.position,
+            // 📖 V520.17: ref 우선 (Scene 전환 후에도 유지)
+            sceneGenre: activeScenarioGenreRef.current || normalizeGenreFE(selectedGenre) || undefined,
           };
         });
     
@@ -5512,6 +5540,8 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
             text: t.content,
             // 🎬 V160.10: speakerPosition도 복원
             speakerPosition: t.position,
+            // 📖 V520.17: sceneGenre 복원 - 저장된 per-turn 장르 우선, fanfic.genre는 레거시 폴백
+            sceneGenre: t.sceneGenre || normalizeGenreFE(fanfic.genre) || undefined,
           };
         })
       : []; // 레거시 호환: turns가 없으면 빈 배열
@@ -7049,7 +7079,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
           linkedReceiptIds: undefined,
           references: undefined,
           speakerPosition: m.position as 'left' | 'right' | undefined,
-          sceneGenre: normalizeGenreFE(selectedGenre) || undefined,  // 📖 V520.17: 턴 생성 시점 장르 저장
+          sceneGenre: activeScenarioGenreRef.current || normalizeGenreFE(selectedGenre) || undefined,  // 📖 V520.17: ref 우선 (Scene 전환 후에도 유지)
         }));
         setWatchModeTurns(prev => [...prev, ...newTurns]);
         console.log(`[🎬 V162.3] watchModeTurns extended: ${existingTurnsCount} existing + ${newTurns.length} new = ${existingTurnsCount + newTurns.length} total`);
