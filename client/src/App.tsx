@@ -74,10 +74,12 @@ function Router() {
   const { isAuthenticated, isLoading, user } = useAuth();
   const isTablet = useIsTablet();
   
-  // summonchat.com 도메인 체크 - 이 도메인에서는 로그인 없이 바로 SUMMON으로 이동
+  // summonchat.com / mydelu.ai 도메인 체크 - 이 도메인에서는 로그인 없이 바로 SUMMON으로 이동
   const isSummonDomain = typeof window !== 'undefined' && 
     (window.location.hostname === 'summonchat.com' || 
-     window.location.hostname === 'www.summonchat.com');
+     window.location.hostname === 'www.summonchat.com' ||
+     window.location.hostname === 'mydelu.ai' ||
+     window.location.hostname === 'www.mydelu.ai');
   
   // CallNAsk, VERDICT, Share 페이지는 인증 불필요
   const isPublicCallNAskPage = location.startsWith('/callnask') || location.startsWith('/embed') || location.startsWith('/verdict') || location.startsWith('/share');
