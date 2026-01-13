@@ -4740,12 +4740,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
       setFocusedSceneIndex(null);
       
       // 🎬 V161.0: 가장 최근 Scene의 설정을 상속 (없으면 scenarioFields 사용)
+      // 🎬 V520.9: coreSituation과 plot은 항상 비워두고 새로 작성
       const lastScene = sceneHistory.length > 0 ? sceneHistory[sceneHistory.length - 1] : null;
       const fields = {
-        coreSituation: '', // coreSituation은 항상 새로 입력
+        coreSituation: '', // 항상 새로 입력
         time: lastScene?.settings.time || scenarioFields.time,
         location: lastScene?.settings.location || scenarioFields.location,
-        plot: lastScene?.settings.plot || scenarioFields.plot,
+        plot: '', // 🎬 V520.9: 항상 새로 입력
         worldview: lastScene?.settings.worldview || scenarioFields.worldview // 🎬 V118.0
       };
       setDirectorsNoteFields(fields);
@@ -14122,12 +14123,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
                       setDirectorsNoteMode('new');
                       setFocusedSceneIndex(null);
                       // 🎬 V161.0: 가장 최근 Scene의 설정을 상속 (없으면 scenarioFields 사용)
+                      // 🎬 V520.9: coreSituation과 plot은 항상 비워두고 새로 작성
                       const lastScene = sceneHistory.length > 0 ? sceneHistory[sceneHistory.length - 1] : null;
                       setDirectorsNoteFields({
-                        coreSituation: '', // coreSituation은 항상 새로 입력
+                        coreSituation: '', // 항상 새로 입력
                         time: lastScene?.settings.time || scenarioFields.time,
                         location: lastScene?.settings.location || scenarioFields.location,
-                        plot: lastScene?.settings.plot || scenarioFields.plot,
+                        plot: '', // 🎬 V520.9: 항상 새로 입력
                         worldview: lastScene?.settings.worldview || scenarioFields.worldview
                       });
                       // 🎬 V161.0: 가장 최근 Scene의 genre와 fanficOptions 상속
