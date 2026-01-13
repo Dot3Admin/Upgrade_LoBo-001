@@ -13278,7 +13278,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                       if (isScenarioMode && (isSceneTitle || isStageDirection || isSceneIntro)) {
                         const isSceneBoxDeleted = directorEditedMessages[watchMessageId]?.deleted;
                         // 🎬 V134.0: contentEditable 사용으로 normalizeSoftBreaks 불필요
-                        const sceneBoxContent = directorEditedMessages[watchMessageId]?.content ?? turn.text;
+                        const sceneBoxContent = stripRoleLabelAndMetadata(directorEditedMessages[watchMessageId]?.content ?? turn.text);
                         
                         // 삭제된 Scene 박스는 표시하지 않음
                         if (isSceneBoxDeleted && !isDirectorMode) {
