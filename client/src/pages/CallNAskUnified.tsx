@@ -4721,13 +4721,10 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
       console.log('[🎬 V161.2] Director\'s Note: Using plot as prompt');
       submitQuestion(directorsNoteFields.plot.trim(), displayedMessages.length > 0);
     } else if (isActuallyNewSceneMode) {
-      // 🎬 V520.19: 새 Scene 모드인데 내용이 전혀 없으면 아무것도 하지 않음 (no auto-generated scene header)
-      console.log('[🎬 V520.19] Directors Note: New scene mode requires content - skipping submission');
-      toast({
-        title: "Please provide direction",
-        description: "Add a scene direction or plot to continue",
-        variant: "default"
-      });
+      // 새 Scene 모드인데 내용이 전혀 없으면 자동 프롬프트 생성
+      const autoPrompt = `Scene ${currentSceneNumber} 시작 - 이전 장면에서 이어지는 이야기를 자연스럽게 전개해주세요.`;
+      console.log('[🎬 V161.2] Directors Note: Auto-generating scene prompt:', autoPrompt);
+      submitQuestion(autoPrompt, displayedMessages.length > 0);
     } else {
       // Edit 모드에서 아무 내용도 없으면 아무것도 하지 않음
       console.log("[🎬 V161.2] Directors Note: No action taken (edit mode with no content)");
