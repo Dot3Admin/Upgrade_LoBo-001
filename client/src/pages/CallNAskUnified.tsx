@@ -12489,7 +12489,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                                   (<div className={NOVEL_STYLE.webNovelBlock}>
                                     <WebNovelContent 
                                       content={directorEditedMessages[message.id]?.content ?? cleanContent} 
-                                      speakerColor={directorEditedMessages[message.id]?.textColor ?? (message.metadata as any)?.textColor ?? charColor.primary}
+                                      speakerColor={directorEditedMessages[message.id]?.textColor ?? (message.metadata as any)?.textColor}
                                       narrationColor={directorEditedMessages[message.id]?.narrationColor ?? (message.metadata as any)?.narrationColor}
                                       isEditable={isDirectorMode}
                                       messageId={message.id}
@@ -13552,7 +13552,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                                     ) : (
                                       <WebNovelContent 
                                         content={watchContent} 
-                                        speakerColor={directorEditedMessages[watchMessageId]?.textColor ?? charColor.primary}
+                                        speakerColor={directorEditedMessages[watchMessageId]?.textColor}
                                         narrationColor={directorEditedMessages[watchMessageId]?.narrationColor}
                                       />
                                     )}
