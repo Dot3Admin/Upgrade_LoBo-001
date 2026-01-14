@@ -10000,7 +10000,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                     setCharacterInputChips(prev => prev.slice(0, -1));
                   }
                 }}
-                placeholder={characterInputChips.length === 0 ? "예: 윤아(소녀시대 멤버), 트럼프 (쉼표로 구분)" : "추가 인물..."}
+                placeholder={characterInputChips.length === 0 ? "예: 셜록 홈즈(탐정), 로미오 (쉼표나 엔터로 구분)" : "추가 인물..."}
                 className="flex-1 min-w-[120px] px-3 py-1.5 bg-slate-800 border border-slate-600 rounded-full text-sm text-white placeholder-slate-500 focus:border-purple-500 focus:outline-none"
                 data-testid="input-character-v2"
               />
@@ -10582,7 +10582,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                   setCharacterInputChips(prev => prev.slice(0, -1));
                 }
               }}
-              placeholder={characterInputChips.length === 0 ? "예: 윤아(소녀시대 멤버), 트럼프 (쉼표로 구분)" : "추가 인물..."}
+              placeholder={characterInputChips.length === 0 ? "예: 셜록 홈즈(탐정), 로미오 (쉼표나 엔터로 구분)" : "추가 인물..."}
               className="flex-1 min-w-[120px] px-3 py-1.5 bg-slate-800 border border-slate-600 rounded-full text-sm text-white placeholder-slate-500 focus:border-purple-500 focus:outline-none"
               data-testid="input-character"
             />
@@ -14549,7 +14549,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                       value={directorsNoteNewCharacter}
                       onChange={(e) => setDirectorsNoteNewCharacter(e.target.value)}
                       onKeyDown={(e) => e.key === 'Enter' && handleDirectorsNoteAddCharacter()}
-                      placeholder="예: 윤아(소녀시대 멤버)"
+                      placeholder="예: 셜록 홈즈(탐정)"
                       className="flex-1 px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-sm text-white placeholder:text-slate-500 focus:border-purple-500 focus:outline-none"
                       data-testid="input-new-character"
                     />
