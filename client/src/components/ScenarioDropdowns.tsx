@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   Select,
   SelectContent,
@@ -52,6 +53,8 @@ interface DropdownWithCustomProps {
   disabled?: boolean;
   blinkActive?: boolean; // V521: Sequential blink animation
   blinkDelayMs?: number; // V521: Delay before blink starts
+  translationPrefix?: string; // i18n: Translation key prefix for options (e.g., 'callnask:relationshipOptions')
+  t?: (key: string) => string; // i18n: Translation function
 }
 
 // V523: +19 ON/OFF 버튼 (드롭다운과 동일한 디자인)
@@ -61,6 +64,7 @@ interface AdultContentButtonProps {
   disabled?: boolean;
   blinkActive?: boolean;
   blinkDelayMs?: number;
+  t?: (key: string) => string;
 }
 
 function AdultContentButton({
@@ -69,6 +73,7 @@ function AdultContentButton({
   disabled,
   blinkActive,
   blinkDelayMs = 0,
+  t,
 }: AdultContentButtonProps) {
   const [shouldBlink, setShouldBlink] = useState(false);
 
@@ -84,11 +89,14 @@ function AdultContentButton({
     }
   }, [blinkActive, blinkDelayMs]);
 
+  const onLabel = t ? t('adult.on') : 'ON';
+  const offLabel = t ? t('adult.off') : 'OFF';
+
   return (
     <div className="space-y-2">
       <Label className="text-xs text-gray-400 flex items-center gap-1">
         <span>🔞</span>
-        +19
+        {t ? t('options.adult') : '+19'}
       </Label>
       <button
         type="button"
@@ -103,7 +111,7 @@ function AdultContentButton({
         } ${disabled ? 'opacity-50 cursor-not-allowed' : 'hover:bg-gray-700'}`}
         data-testid="toggle-adult-content"
       >
-        <span>{value ? 'ON' : 'OFF'}</span>
+        <span>{value ? onLabel : offLabel}</span>
         <span className={`w-3 h-3 rounded-full ${value ? 'bg-pink-400' : 'bg-gray-600'}`} />
       </button>
     </div>
@@ -121,6 +129,8 @@ function DropdownWithCustom({
   disabled,
   blinkActive,
   blinkDelayMs = 0,
+  translationPrefix,
+  t,
 }: DropdownWithCustomProps) {
   const isCustom = value === 'custom';
   const textareaRef = useRef<HTMLTextAreaElement>(null);
@@ -149,6 +159,14 @@ function DropdownWithCustom({
     }
   }, [customValue, isCustom]);
 
+  // i18n: Get translated option label
+  const getOptionLabel = (optionValue: string, fallbackLabel: string) => {
+    if (t && translationPrefix) {
+      return t(`${translationPrefix}.${optionValue}`);
+    }
+    return fallbackLabel;
+  };
+
   return (
     <div className="space-y-2">
       <Label className="text-xs text-gray-400 flex items-center gap-1">
@@ -160,7 +178,7 @@ function DropdownWithCustom({
           className={`w-full bg-[#1a1f2e] border-gray-700 text-white h-10 ${shouldBlink ? 'dropdown-blink-animate' : ''}`}
           data-testid={`select-${label.toLowerCase().replace(/\s/g, '-')}`}
         >
-          <SelectValue placeholder={`${label} 선택`} />
+          <SelectValue placeholder={label} />
         </SelectTrigger>
         <SelectContent className="bg-[#1a1f2e] border-gray-700">
           {options.map((option) => (
@@ -170,7 +188,7 @@ function DropdownWithCustom({
               className="text-white hover:bg-gray-700"
               data-testid={`option-${option.value}`}
             >
-              {option.label}
+              {getOptionLabel(option.value, option.label)}
             </SelectItem>
           ))}
         </SelectContent>
@@ -184,7 +202,7 @@ function DropdownWithCustom({
             e.target.style.height = 'auto';
             e.target.style.height = e.target.scrollHeight + 'px';
           }}
-          placeholder={`${label} 직접 입력...`}
+          placeholder={t && translationPrefix ? t(`${translationPrefix}.custom`) : `${label}...`}
           className="bg-[#1a1f2e] border-gray-700 text-white px-3 py-2 text-sm rounded-md resize-none overflow-hidden w-full border"
           disabled={disabled}
           rows={1}
@@ -197,6 +215,8 @@ function DropdownWithCustom({
 }
 
 export function ScenarioDropdowns({ value, onChange, disabled, hideGenreAndAdult }: ScenarioDropdownsProps) {
+  const { t } = useTranslation('callnask');
+  
   // V521: Track genre changes for blink animation
   const [isBlinking, setIsBlinking] = useState(false);
   const prevGenreRef = useRef<GenreValue | undefined>(value.genre);
@@ -258,7 +278,7 @@ export function ScenarioDropdowns({ value, onChange, disabled, hideGenreAndAdult
               }`}
               data-testid={`genre-${option.value}`}
             >
-              {option.label}
+              {t(`genres.${option.value}`, option.label)}
             </button>
           ))}
         </div>
@@ -268,7 +288,7 @@ export function ScenarioDropdowns({ value, onChange, disabled, hideGenreAndAdult
       {/* V522: delay 간격을 140ms로 줄여서 5배 빠르게 (700ms → 140ms) */}
       <div className="grid grid-cols-2 gap-3">
         <DropdownWithCustom
-          label="관계 설정"
+          label={t('options.relationship')}
           icon="💕"
           options={RELATIONSHIP_OPTIONS}
           value={value.relationship}
@@ -278,10 +298,12 @@ export function ScenarioDropdowns({ value, onChange, disabled, hideGenreAndAdult
           disabled={disabled}
           blinkActive={isBlinking}
           blinkDelayMs={0}
+          translationPrefix="relationshipOptions"
+          t={t}
         />
 
         <DropdownWithCustom
-          label="Location"
+          label={t('options.location')}
           icon="📍"
           options={LOCATION_OPTIONS}
           value={value.location}
@@ -291,10 +313,12 @@ export function ScenarioDropdowns({ value, onChange, disabled, hideGenreAndAdult
           disabled={disabled}
           blinkActive={isBlinking}
           blinkDelayMs={140}
+          translationPrefix="locationOptions"
+          t={t}
         />
 
         <DropdownWithCustom
-          label="Time"
+          label={t('options.time')}
           icon="⏰"
           options={TIME_OPTIONS}
           value={value.time}
@@ -304,10 +328,12 @@ export function ScenarioDropdowns({ value, onChange, disabled, hideGenreAndAdult
           disabled={disabled}
           blinkActive={isBlinking}
           blinkDelayMs={280}
+          translationPrefix="timeOptions"
+          t={t}
         />
 
         <DropdownWithCustom
-          label="Hook"
+          label={t('options.hook')}
           icon="🪝"
           options={HOOK_OPTIONS}
           value={value.hook}
@@ -317,10 +343,12 @@ export function ScenarioDropdowns({ value, onChange, disabled, hideGenreAndAdult
           disabled={disabled}
           blinkActive={isBlinking}
           blinkDelayMs={420}
+          translationPrefix="hookOptions"
+          t={t}
         />
 
         <DropdownWithCustom
-          label="Trope"
+          label={t('options.trope')}
           icon="🎭"
           options={TROPE_OPTIONS}
           value={value.trope}
@@ -330,10 +358,12 @@ export function ScenarioDropdowns({ value, onChange, disabled, hideGenreAndAdult
           disabled={disabled}
           blinkActive={isBlinking}
           blinkDelayMs={560}
+          translationPrefix="tropeOptions"
+          t={t}
         />
 
         <DropdownWithCustom
-          label="Tone"
+          label={t('options.tone')}
           icon="🎨"
           options={TONE_OPTIONS}
           value={value.tone}
@@ -343,10 +373,12 @@ export function ScenarioDropdowns({ value, onChange, disabled, hideGenreAndAdult
           disabled={disabled}
           blinkActive={isBlinking}
           blinkDelayMs={700}
+          translationPrefix="toneOptions"
+          t={t}
         />
 
         <DropdownWithCustom
-          label="Style"
+          label={t('options.style')}
           icon="✍️"
           options={STYLE_OPTIONS}
           value={value.style}
@@ -356,6 +388,8 @@ export function ScenarioDropdowns({ value, onChange, disabled, hideGenreAndAdult
           disabled={disabled}
           blinkActive={isBlinking}
           blinkDelayMs={840}
+          translationPrefix="styleOptions"
+          t={t}
         />
 
         {/* V523: +19 ON/OFF 버튼 (드롭다운과 동일한 디자인) */}
@@ -365,6 +399,7 @@ export function ScenarioDropdowns({ value, onChange, disabled, hideGenreAndAdult
           disabled={disabled}
           blinkActive={isBlinking}
           blinkDelayMs={980}
+          t={t}
         />
       </div>
     </div>
