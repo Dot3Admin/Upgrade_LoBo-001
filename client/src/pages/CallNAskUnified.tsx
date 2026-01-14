@@ -11419,32 +11419,62 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                 </>
               ) : (
                 <>
-                  {/* 🏠 홈 버튼 - V160.4: 저장 확인 다이얼로그 체크 */}
+                  {/* 🎬 V531: 좌측 - myDelu 로고 (클릭 시 홈으로 이동) */}
                   <button
                     onClick={handleGoHomeWithCheck}
                     disabled={resetChatMutation.isPending || isDirectorMode}
-                    className="flex-shrink-0 flex items-center gap-1.5 px-3 py-3 text-sm font-medium text-slate-300 bg-slate-800 border border-slate-700 rounded-lg hover:bg-slate-700 hover:border-slate-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                    data-testid="button-new-chat"
+                    className="flex-shrink-0 flex items-center transition-opacity hover:opacity-80 disabled:opacity-50 disabled:cursor-not-allowed"
+                    data-testid="button-logo-home"
                   >
                     {resetChatMutation.isPending ? (
-                      <RotateCcw className="w-4 h-4 animate-spin" />
+                      <RotateCcw className="w-6 h-6 animate-spin text-slate-400" />
                     ) : (
-                      <Home className="w-4 h-4" />
+                      <img 
+                        src="/mydelu-logo.png" 
+                        alt="myDelu" 
+                        className="h-9 w-auto object-contain"
+                      />
                     )}
-                    <span className="hidden sm:inline">{t('home')}</span>
                   </button>
                   
-                  {/* 🎬 V160.4: 수동 저장 버튼 (팬픽/코미디 + 콘텐츠 있을 때) */}
+                  {/* 🎬 V531: Disclaimer 아이콘 버튼 (법적 고지 접근용, 44x44 모바일 터치 타겟) */}
+                  <button
+                    onClick={() => setShowDisclaimerSheet(true)}
+                    className="flex-shrink-0 flex items-center justify-center w-11 h-11 -ml-1 text-slate-500 hover:text-slate-400 hover:bg-slate-800/50 rounded-lg transition-colors"
+                    data-testid="button-disclaimer-icon"
+                    title="AI Disclaimer & Terms"
+                    aria-label="View AI Disclaimer and Terms"
+                  >
+                    <Info className="w-5 h-5" />
+                  </button>
+                  
+                  {/* 🎬 V531: 중앙 스페이서 - 버튼들을 우측으로 밀기 */}
+                  <div className="flex-1" />
+                  
+                  {/* 🎬 V531: 우측 버튼 그룹 - 보관함 → 저장 → 편집 → 공유 순서 */}
+                  {/* 🎬 V160.0: 팬픽 라이브러리 버튼 (팬픽/코미디 장르에서만) */}
+                  {selectedGenre && isCreativeGenreFE(selectedGenre) && savedFanficsList.length > 0 && (
+                    <button
+                      onClick={() => setShowFanficLibrary(true)}
+                      className="flex-shrink-0 flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-pink-400 bg-pink-900/30 border border-pink-700/50 rounded-lg hover:bg-pink-900/50 hover:border-pink-600 transition-colors"
+                      data-testid="button-fanfic-library"
+                    >
+                      <Heart className="w-4 h-4" />
+                      <span className="hidden sm:inline">보관함 ({savedFanficsList.length})</span>
+                      <span className="sm:hidden">{savedFanficsList.length}</span>
+                    </button>
+                  )}
+                  
+                  {/* 🎬 V531: 저장 버튼 (팬픽/코미디 + 콘텐츠 있을 때) */}
                   {selectedGenre && isCreativeGenreFE(selectedGenre) && (watchModeTurns.length >= 1 || displayedMessages.length >= 1) && (
                     <button
                       onClick={() => {
                         const success = handleManualSave();
                         if (success) {
-                          // 저장 성공 피드백
-                          console.log('[🎬 V160.4] Save button clicked - saved successfully');
+                          console.log('[🎬 V531] Save button clicked - saved successfully');
                         }
                       }}
-                      className={`flex-shrink-0 flex items-center gap-1.5 px-3 py-3 text-sm font-medium rounded-lg transition-colors ${
+                      className={`flex-shrink-0 flex items-center gap-1.5 px-3 py-2 text-sm font-medium rounded-lg transition-colors ${
                         hasUnsavedChanges 
                           ? 'text-green-400 bg-green-900/30 border border-green-700/50 hover:bg-green-900/50 hover:border-green-600 animate-pulse' 
                           : 'text-slate-400 bg-slate-800 border border-slate-700 hover:bg-slate-700'
@@ -11456,44 +11486,11 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                     </button>
                   )}
                   
-                  {/* 🎯 Step 213: 데스크탑 전용 법적 고지 */}
-                  <button
-                    onClick={() => setShowDisclaimerSheet(true)}
-                    className="hidden md:flex items-center text-xs text-slate-500 cursor-pointer hover:text-blue-400 transition-colors flex-1 min-w-0"
-                    data-testid="button-disclaimer-desktop"
-                  >
-                    <span className="truncate">ⓘ AI-Generated Synthetic Perspectives for Research & Analysis • Click for Important Notice</span>
-                  </button>
-                  
-                  {/* 🎯 Step 206: 통합 고지 바 (모바일) - 탭하면 Bottom Sheet 열림 */}
-                  <button
-                    onClick={() => setShowDisclaimerSheet(true)}
-                    className="flex-1 md:hidden flex flex-col items-center justify-center px-2 py-1.5 text-xs font-medium text-slate-600 cursor-pointer hover:text-slate-500 transition-colors"
-                    data-testid="button-disclaimer"
-                  >
-                    <span>ⓘ AI Sim • Simulated Perspectives</span>
-                    <span className="text-[10px]">Tap for Details</span>
-                  </button>
-                  
-                  {/* 🎬 V160.0: 팬픽 라이브러리 버튼 (팬픽/코미디 장르에서만) */}
-                  {selectedGenre && isCreativeGenreFE(selectedGenre) && savedFanficsList.length > 0 && (
-                    <button
-                      onClick={() => setShowFanficLibrary(true)}
-                      className="flex-shrink-0 flex items-center gap-1.5 px-3 py-3 text-sm font-medium text-pink-400 bg-pink-900/30 border border-pink-700/50 rounded-lg hover:bg-pink-900/50 hover:border-pink-600 transition-colors"
-                      data-testid="button-fanfic-library"
-                    >
-                      <Heart className="w-4 h-4" />
-                      <span className="hidden sm:inline">보관함 ({savedFanficsList.length})</span>
-                      <span className="sm:hidden">{savedFanficsList.length}</span>
-                    </button>
-                  )}
-                  
-                  {/* 🎬 V94.0 + V132.1: 편집 버튼 - 공유 버튼 좌측 */}
-                  {/* V132.1: Watch Mode 메시지만 있어도 편집 가능하도록 조건 수정 */}
+                  {/* 🎬 V531: 편집 버튼 */}
                   <button
                     onClick={enterDirectorMode}
                     disabled={isWaitingForResponse || (displayedMessages.length === 0 && watchModeTurns.length === 0)}
-                    className="flex-shrink-0 flex items-center gap-1.5 px-3 py-3 text-sm font-medium text-amber-400 bg-slate-800 border border-amber-700/50 rounded-lg hover:bg-amber-900/30 hover:border-amber-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="flex-shrink-0 flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-amber-400 bg-slate-800 border border-amber-700/50 rounded-lg hover:bg-amber-900/30 hover:border-amber-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                     data-testid="button-director-edit"
                   >
                     <Edit3 className="w-4 h-4" />
@@ -11590,7 +11587,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                       }
                     }}
                     disabled={isWaitingForResponse || displayedMessages.length === 0}
-                    className="flex-shrink-0 flex items-center gap-1.5 px-3 py-3 text-sm font-medium text-cyan-400 bg-slate-800 border border-cyan-700/50 rounded-lg hover:bg-cyan-900/30 hover:border-cyan-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="flex-shrink-0 flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-cyan-400 bg-slate-800 border border-cyan-700/50 rounded-lg hover:bg-cyan-900/30 hover:border-cyan-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                     data-testid="button-share"
                   >
                     <Share2 className="w-4 h-4" />
