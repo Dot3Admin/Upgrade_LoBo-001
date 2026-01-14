@@ -1,37 +1,37 @@
 {
   "general": {
-    "unknown": "An unknown error occurred.",
-    "network": "A network error occurred.",
-    "timeout": "Request timed out.",
-    "unauthorized": "Unauthorized access.",
-    "forbidden": "Access forbidden.",
-    "notFound": "The requested resource was not found.",
-    "serverError": "A server error occurred.",
-    "alreadyExists": "Already exists",
-    "agentUnauthorized": "You do not have permission to manage this agent."
+    "unknown": "एक अज्ञात त्रुटि हुई।",
+    "network": "एक नेटवर्क त्रुटि हुई।",
+    "timeout": "अनुरोध समय समाप्त हो गया।",
+    "unauthorized": "अनधिकृत पहुंच।",
+    "forbidden": "पहुंच निषिद्ध है।",
+    "notFound": "अनुरोधित संसाधन नहीं मिला।",
+    "serverError": "एक सर्वर त्रुटि हुई।",
+    "alreadyExists": "पहले से मौजूद है",
+    "agentUnauthorized": "आपको इस एजेंट को प्रबंधित करने की अनुमति नहीं है।"
   },
   "validation": {
-    "required": "This field is required.",
-    "invalidFormat": "Invalid format.",
-    "tooShort": "Too short.",
-    "tooLong": "Too long.",
-    "invalidEmail": "Invalid email format.",
-    "invalidPassword": "Invalid password."
+    "required": "यह फ़ील्ड आवश्यक है।",
+    "invalidFormat": "अमान्य प्रारूप।",
+    "tooShort": "बहुत छोटा।",
+    "tooLong": "बहुत लंबा।",
+    "invalidEmail": "अमान्य ईमेल प्रारूप।",
+    "invalidPassword": "अमान्य पासवर्ड।"
   },
   "file": {
-    "tooLarge": "File size is too large.",
-    "invalidType": "Unsupported file type.",
-    "uploadFailed": "Failed to upload file.",
-    "downloadFailed": "Failed to download file.",
-    "deleteFailed": "Failed to delete file."
+    "tooLarge": "फ़ाइल का आकार बहुत बड़ा है।",
+    "invalidType": "असमर्थित फ़ाइल प्रकार।",
+    "uploadFailed": "फ़ाइल अपलोड करने में विफल।",
+    "downloadFailed": "फ़ाइल डाउनलोड करने में विफल।",
+    "deleteFailed": "फ़ाइल हटाने में विफल।"
   },
   "auth": {
-    "loginRequired": "Login required.",
-    "sessionExpired": "Session expired.",
-    "invalidCredentials": "Invalid login credentials.",
-    "accountLocked": "Account is locked.",
-    "accountDisabled": "Account is disabled."
+    "loginRequired": "लॉगिन आवश्यक है।",
+    "sessionExpired": "सत्र समाप्त हो गया।",
+    "invalidCredentials": "अमान्य लॉगिन क्रेडेंशियल।",
+    "accountLocked": "खाता लॉक है।",
+    "accountDisabled": "खाता अक्षम है।"
   },
-  "updateFailed": "Update Failed",
-  "languageUpdateFailed": "Failed to update language settings."
+  "updateFailed": "अपडेट विफल",
+  "languageUpdateFailed": "भाषा सेटिंग्स अपडेट करने में विफल।"
 }

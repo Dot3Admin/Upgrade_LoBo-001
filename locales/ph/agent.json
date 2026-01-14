@@ -1,75 +1,75 @@
 {
   "list": {
-    "title": "Agent List",
-    "search": "Search Agents",
-    "searchPlaceholder": "Search by agent name or description",
-    "noAgents": "No agents available.",
-    "noResults": "No search results found."
+    "title": "Listahan ng Agent",
+    "search": "Maghanap ng Agent",
+    "searchPlaceholder": "Maghanap sa pangalan o paglalarawan ng agent",
+    "noAgents": "Walang available na agent.",
+    "noResults": "Walang nahanap na resulta."
   },
   "category": {
-    "school": "School",
-    "professor": "Professor",
-    "student": "Student",
-    "group": "Group",
+    "school": "Paaralan",
+    "professor": "Propesor",
+    "student": "Estudyante",
+    "group": "Grupo",
     "feature": "Feature"
   },
   "info": {
-    "name": "Name",
-    "description": "Description",
-    "type": "Type",
-    "manager": "Manager",
-    "organization": "Organization",
-    "documents": "Documents",
-    "users": "Users",
+    "name": "Pangalan",
+    "description": "Paglalarawan",
+    "type": "Uri",
+    "manager": "Tagapamahala",
+    "organization": "Organisasyon",
+    "documents": "Mga Dokumento",
+    "users": "Mga User",
     "status": "Status",
-    "settings": "Settings"
+    "settings": "Mga Setting"
   },
   "action": {
-    "create": "Create Agent",
-    "edit": "Edit Agent",
-    "delete": "Delete Agent",
-    "deleteConfirm": "Are you sure you want to delete this agent?",
-    "deleteSuccess": "Agent has been deleted.",
-    "deleteFailed": "Failed to delete agent."
+    "create": "Lumikha ng Agent",
+    "edit": "I-edit ang Agent",
+    "delete": "Tanggalin ang Agent",
+    "deleteConfirm": "Sigurado ka bang gusto mong tanggalin ang agent na ito?",
+    "deleteSuccess": "Natanggal na ang agent.",
+    "deleteFailed": "Nabigo ang pagtanggal ng agent."
   },
   "persona": {
-    "title": "Edit Persona",
-    "description": "Configure the agent's personality and response style.",
-    "save": "Save",
-    "cancel": "Cancel",
-    "saveSuccess": "Persona has been saved.",
-    "saveFailed": "Failed to save persona."
+    "title": "I-edit ang Persona",
+    "description": "I-configure ang personalidad at istilo ng pagtugon ng agent.",
+    "save": "I-save",
+    "cancel": "Kanselahin",
+    "saveSuccess": "Na-save na ang persona.",
+    "saveFailed": "Nabigo ang pag-save ng persona."
   },
   "settings": {
-    "title": "Model & Response Settings",
+    "title": "Mga Setting ng Modelo at Tugon",
     "llmModel": "LLM Model",
-    "chatbotType": "Chatbot Type",
+    "chatbotType": "Uri ng Chatbot",
     "visibility": "Visibility",
     "webSearch": "Web Search",
-    "saveSuccess": "Settings have been saved.",
-    "saveFailed": "Failed to save settings."
+    "saveSuccess": "Na-save na ang mga setting.",
+    "saveFailed": "Nabigo ang pag-save ng mga setting."
   },
   "icon": {
-    "title": "Change Icon",
-    "default": "Default Icons",
-    "upload": "Upload Image",
-    "select": "Select Icon",
-    "changeSuccess": "Icon has been changed.",
-    "changeFailed": "Failed to change icon."
+    "title": "Palitan ang Icon",
+    "default": "Mga Default na Icon",
+    "upload": "Mag-upload ng Larawan",
+    "select": "Pumili ng Icon",
+    "changeSuccess": "Napalitan na ang icon.",
+    "changeFailed": "Nabigo ang pagpapalit ng icon."
   },
   "file": {
-    "title": "File List",
-    "upload": "Upload Files",
-    "uploadSuccess": "Files have been uploaded.",
-    "uploadFailed": "Failed to upload files.",
-    "delete": "Delete File",
-    "deleteSuccess": "File has been deleted.",
-    "deleteFailed": "Failed to delete file.",
-    "noFiles": "No files available."
+    "title": "Listahan ng File",
+    "upload": "Mag-upload ng mga File",
+    "uploadSuccess": "Na-upload na ang mga file.",
+    "uploadFailed": "Nabigo ang pag-upload ng mga file.",
+    "delete": "Tanggalin ang File",
+    "deleteSuccess": "Natanggal na ang file.",
+    "deleteFailed": "Nabigo ang pagtanggal ng file.",
+    "noFiles": "Walang available na file."
   },
   "chat": "chat",
-  "management": "management",
-  "functionsSelect": "Function Selection",
+  "management": "pamamahala",
+  "functionsSelect": "Pagpili ng Function",
   "managementMode": "Management Mode",
   "generalChat": "General Chat"
 }

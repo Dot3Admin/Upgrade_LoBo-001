@@ -1,37 +1,37 @@
 {
   "general": {
-    "unknown": "An unknown error occurred.",
-    "network": "A network error occurred.",
-    "timeout": "Request timed out.",
-    "unauthorized": "Unauthorized access.",
-    "forbidden": "Access forbidden.",
-    "notFound": "The requested resource was not found.",
-    "serverError": "A server error occurred.",
-    "alreadyExists": "Already exists",
-    "agentUnauthorized": "You do not have permission to manage this agent."
+    "unknown": "Произошла неизвестная ошибка.",
+    "network": "Произошла сетевая ошибка.",
+    "timeout": "Время запроса истекло.",
+    "unauthorized": "Неавторизованный доступ.",
+    "forbidden": "Доступ запрещён.",
+    "notFound": "Запрашиваемый ресурс не найден.",
+    "serverError": "Произошла ошибка сервера.",
+    "alreadyExists": "Уже существует",
+    "agentUnauthorized": "У вас нет прав для управления этим агентом."
   },
   "validation": {
-    "required": "This field is required.",
-    "invalidFormat": "Invalid format.",
-    "tooShort": "Too short.",
-    "tooLong": "Too long.",
-    "invalidEmail": "Invalid email format.",
-    "invalidPassword": "Invalid password."
+    "required": "Это поле обязательно.",
+    "invalidFormat": "Неверный формат.",
+    "tooShort": "Слишком короткое.",
+    "tooLong": "Слишком длинное.",
+    "invalidEmail": "Неверный формат email.",
+    "invalidPassword": "Неверный пароль."
   },
   "file": {
-    "tooLarge": "File size is too large.",
-    "invalidType": "Unsupported file type.",
-    "uploadFailed": "Failed to upload file.",
-    "downloadFailed": "Failed to download file.",
-    "deleteFailed": "Failed to delete file."
+    "tooLarge": "Файл слишком большой.",
+    "invalidType": "Неподдерживаемый тип файла.",
+    "uploadFailed": "Ошибка загрузки файла.",
+    "downloadFailed": "Ошибка скачивания файла.",
+    "deleteFailed": "Ошибка удаления файла."
   },
   "auth": {
-    "loginRequired": "Login required.",
-    "sessionExpired": "Session expired.",
-    "invalidCredentials": "Invalid login credentials.",
-    "accountLocked": "Account is locked.",
-    "accountDisabled": "Account is disabled."
+    "loginRequired": "Требуется вход в систему.",
+    "sessionExpired": "Сессия истекла.",
+    "invalidCredentials": "Неверные учётные данные.",
+    "accountLocked": "Аккаунт заблокирован.",
+    "accountDisabled": "Аккаунт отключён."
   },
-  "updateFailed": "Update Failed",
-  "languageUpdateFailed": "Failed to update language settings."
+  "updateFailed": "Ошибка обновления",
+  "languageUpdateFailed": "Не удалось обновить настройки языка."
 }

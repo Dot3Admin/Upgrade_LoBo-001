@@ -1,75 +1,75 @@
 {
   "list": {
-    "title": "Agent List",
-    "search": "Search Agents",
-    "searchPlaceholder": "Search by agent name or description",
-    "noAgents": "No agents available.",
-    "noResults": "No search results found."
+    "title": "एजेंट सूची",
+    "search": "एजेंट खोजें",
+    "searchPlaceholder": "एजेंट के नाम या विवरण से खोजें",
+    "noAgents": "कोई एजेंट उपलब्ध नहीं है।",
+    "noResults": "कोई खोज परिणाम नहीं मिला।"
   },
   "category": {
-    "school": "School",
-    "professor": "Professor",
-    "student": "Student",
-    "group": "Group",
-    "feature": "Feature"
+    "school": "स्कूल",
+    "professor": "प्रोफेसर",
+    "student": "छात्र",
+    "group": "समूह",
+    "feature": "सुविधा"
   },
   "info": {
-    "name": "Name",
-    "description": "Description",
-    "type": "Type",
-    "manager": "Manager",
-    "organization": "Organization",
-    "documents": "Documents",
-    "users": "Users",
-    "status": "Status",
-    "settings": "Settings"
+    "name": "नाम",
+    "description": "विवरण",
+    "type": "प्रकार",
+    "manager": "प्रबंधक",
+    "organization": "संगठन",
+    "documents": "दस्तावेज़",
+    "users": "उपयोगकर्ता",
+    "status": "स्थिति",
+    "settings": "सेटिंग्स"
   },
   "action": {
-    "create": "Create Agent",
-    "edit": "Edit Agent",
-    "delete": "Delete Agent",
-    "deleteConfirm": "Are you sure you want to delete this agent?",
-    "deleteSuccess": "Agent has been deleted.",
-    "deleteFailed": "Failed to delete agent."
+    "create": "एजेंट बनाएं",
+    "edit": "एजेंट संपादित करें",
+    "delete": "एजेंट हटाएं",
+    "deleteConfirm": "क्या आप वाकई इस एजेंट को हटाना चाहते हैं?",
+    "deleteSuccess": "एजेंट हटा दिया गया है।",
+    "deleteFailed": "एजेंट हटाने में विफल।"
   },
   "persona": {
-    "title": "Edit Persona",
-    "description": "Configure the agent's personality and response style.",
-    "save": "Save",
-    "cancel": "Cancel",
-    "saveSuccess": "Persona has been saved.",
-    "saveFailed": "Failed to save persona."
+    "title": "पर्सोना संपादित करें",
+    "description": "एजेंट की व्यक्तित्व और प्रतिक्रिया शैली को कॉन्फ़िगर करें।",
+    "save": "सहेजें",
+    "cancel": "रद्द करें",
+    "saveSuccess": "पर्सोना सहेजा गया।",
+    "saveFailed": "पर्सोना सहेजने में विफल।"
   },
   "settings": {
-    "title": "Model & Response Settings",
-    "llmModel": "LLM Model",
-    "chatbotType": "Chatbot Type",
-    "visibility": "Visibility",
-    "webSearch": "Web Search",
-    "saveSuccess": "Settings have been saved.",
-    "saveFailed": "Failed to save settings."
+    "title": "मॉडल और प्रतिक्रिया सेटिंग्स",
+    "llmModel": "LLM मॉडल",
+    "chatbotType": "चैटबॉट प्रकार",
+    "visibility": "दृश्यता",
+    "webSearch": "वेब खोज",
+    "saveSuccess": "सेटिंग्स सहेजी गई हैं।",
+    "saveFailed": "सेटिंग्स सहेजने में विफल।"
   },
   "icon": {
-    "title": "Change Icon",
-    "default": "Default Icons",
-    "upload": "Upload Image",
-    "select": "Select Icon",
-    "changeSuccess": "Icon has been changed.",
-    "changeFailed": "Failed to change icon."
+    "title": "आइकन बदलें",
+    "default": "डिफ़ॉल्ट आइकन",
+    "upload": "छवि अपलोड करें",
+    "select": "आइकन चुनें",
+    "changeSuccess": "आइकन बदल दिया गया है।",
+    "changeFailed": "आइकन बदलने में विफल।"
   },
   "file": {
-    "title": "File List",
-    "upload": "Upload Files",
-    "uploadSuccess": "Files have been uploaded.",
-    "uploadFailed": "Failed to upload files.",
-    "delete": "Delete File",
-    "deleteSuccess": "File has been deleted.",
-    "deleteFailed": "Failed to delete file.",
-    "noFiles": "No files available."
+    "title": "फ़ाइल सूची",
+    "upload": "फ़ाइलें अपलोड करें",
+    "uploadSuccess": "फ़ाइलें अपलोड की गई हैं।",
+    "uploadFailed": "फ़ाइलें अपलोड करने में विफल।",
+    "delete": "फ़ाइल हटाएं",
+    "deleteSuccess": "फ़ाइल हटा दी गई है।",
+    "deleteFailed": "फ़ाइल हटाने में विफल।",
+    "noFiles": "कोई फ़ाइल उपलब्ध नहीं है।"
   },
-  "chat": "chat",
-  "management": "management",
-  "functionsSelect": "Function Selection",
-  "managementMode": "Management Mode",
-  "generalChat": "General Chat"
+  "chat": "चैट",
+  "management": "प्रबंधन",
+  "functionsSelect": "फंक्शन चयन",
+  "managementMode": "प्रबंधन मोड",
+  "generalChat": "सामान्य चैट"
 }

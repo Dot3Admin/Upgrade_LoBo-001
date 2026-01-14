@@ -1,75 +1,75 @@
 {
   "list": {
-    "title": "Agent List",
-    "search": "Search Agents",
-    "searchPlaceholder": "Search by agent name or description",
-    "noAgents": "No agents available.",
-    "noResults": "No search results found."
+    "title": "Lista de Agentes",
+    "search": "Buscar Agentes",
+    "searchPlaceholder": "Buscar por nombre o descripción del agente",
+    "noAgents": "No hay agentes disponibles.",
+    "noResults": "No se encontraron resultados."
   },
   "category": {
-    "school": "School",
-    "professor": "Professor",
-    "student": "Student",
-    "group": "Group",
-    "feature": "Feature"
+    "school": "Escuela",
+    "professor": "Profesor",
+    "student": "Estudiante",
+    "group": "Grupo",
+    "feature": "Característica"
   },
   "info": {
-    "name": "Name",
-    "description": "Description",
-    "type": "Type",
-    "manager": "Manager",
-    "organization": "Organization",
-    "documents": "Documents",
-    "users": "Users",
-    "status": "Status",
-    "settings": "Settings"
+    "name": "Nombre",
+    "description": "Descripción",
+    "type": "Tipo",
+    "manager": "Administrador",
+    "organization": "Organización",
+    "documents": "Documentos",
+    "users": "Usuarios",
+    "status": "Estado",
+    "settings": "Configuración"
   },
   "action": {
-    "create": "Create Agent",
-    "edit": "Edit Agent",
-    "delete": "Delete Agent",
-    "deleteConfirm": "Are you sure you want to delete this agent?",
-    "deleteSuccess": "Agent has been deleted.",
-    "deleteFailed": "Failed to delete agent."
+    "create": "Crear Agente",
+    "edit": "Editar Agente",
+    "delete": "Eliminar Agente",
+    "deleteConfirm": "¿Estás seguro de que deseas eliminar este agente?",
+    "deleteSuccess": "El agente ha sido eliminado.",
+    "deleteFailed": "Error al eliminar el agente."
   },
   "persona": {
-    "title": "Edit Persona",
-    "description": "Configure the agent's personality and response style.",
-    "save": "Save",
-    "cancel": "Cancel",
-    "saveSuccess": "Persona has been saved.",
-    "saveFailed": "Failed to save persona."
+    "title": "Editar Persona",
+    "description": "Configura la personalidad y el estilo de respuesta del agente.",
+    "save": "Guardar",
+    "cancel": "Cancelar",
+    "saveSuccess": "La persona ha sido guardada.",
+    "saveFailed": "Error al guardar la persona."
   },
   "settings": {
-    "title": "Model & Response Settings",
-    "llmModel": "LLM Model",
-    "chatbotType": "Chatbot Type",
-    "visibility": "Visibility",
-    "webSearch": "Web Search",
-    "saveSuccess": "Settings have been saved.",
-    "saveFailed": "Failed to save settings."
+    "title": "Configuración del Modelo y Respuestas",
+    "llmModel": "Modelo LLM",
+    "chatbotType": "Tipo de Chatbot",
+    "visibility": "Visibilidad",
+    "webSearch": "Búsqueda Web",
+    "saveSuccess": "La configuración ha sido guardada.",
+    "saveFailed": "Error al guardar la configuración."
   },
   "icon": {
-    "title": "Change Icon",
-    "default": "Default Icons",
-    "upload": "Upload Image",
-    "select": "Select Icon",
-    "changeSuccess": "Icon has been changed.",
-    "changeFailed": "Failed to change icon."
+    "title": "Cambiar Icono",
+    "default": "Iconos Predeterminados",
+    "upload": "Subir Imagen",
+    "select": "Seleccionar Icono",
+    "changeSuccess": "El icono ha sido cambiado.",
+    "changeFailed": "Error al cambiar el icono."
   },
   "file": {
-    "title": "File List",
-    "upload": "Upload Files",
-    "uploadSuccess": "Files have been uploaded.",
-    "uploadFailed": "Failed to upload files.",
-    "delete": "Delete File",
-    "deleteSuccess": "File has been deleted.",
-    "deleteFailed": "Failed to delete file.",
-    "noFiles": "No files available."
+    "title": "Lista de Archivos",
+    "upload": "Subir Archivos",
+    "uploadSuccess": "Los archivos han sido subidos.",
+    "uploadFailed": "Error al subir los archivos.",
+    "delete": "Eliminar Archivo",
+    "deleteSuccess": "El archivo ha sido eliminado.",
+    "deleteFailed": "Error al eliminar el archivo.",
+    "noFiles": "No hay archivos disponibles."
   },
   "chat": "chat",
-  "management": "management",
-  "functionsSelect": "Function Selection",
-  "managementMode": "Management Mode",
-  "generalChat": "General Chat"
+  "management": "gestión",
+  "functionsSelect": "Selección de Función",
+  "managementMode": "Modo de Gestión",
+  "generalChat": "Chat General"
 }

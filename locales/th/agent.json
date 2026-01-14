@@ -1,75 +1,75 @@
 {
   "list": {
-    "title": "Agent List",
-    "search": "Search Agents",
-    "searchPlaceholder": "Search by agent name or description",
-    "noAgents": "No agents available.",
-    "noResults": "No search results found."
+    "title": "รายชื่อตัวแทน",
+    "search": "ค้นหาตัวแทน",
+    "searchPlaceholder": "ค้นหาตามชื่อหรือคำอธิบายตัวแทน",
+    "noAgents": "ไม่มีตัวแทนที่พร้อมใช้งาน",
+    "noResults": "ไม่พบผลลัพธ์"
   },
   "category": {
-    "school": "School",
-    "professor": "Professor",
-    "student": "Student",
-    "group": "Group",
-    "feature": "Feature"
+    "school": "โรงเรียน",
+    "professor": "อาจารย์",
+    "student": "นักเรียน",
+    "group": "กลุ่ม",
+    "feature": "ฟีเจอร์"
   },
   "info": {
-    "name": "Name",
-    "description": "Description",
-    "type": "Type",
-    "manager": "Manager",
-    "organization": "Organization",
-    "documents": "Documents",
-    "users": "Users",
-    "status": "Status",
-    "settings": "Settings"
+    "name": "ชื่อ",
+    "description": "คำอธิบาย",
+    "type": "ประเภท",
+    "manager": "ผู้จัดการ",
+    "organization": "องค์กร",
+    "documents": "เอกสาร",
+    "users": "ผู้ใช้",
+    "status": "สถานะ",
+    "settings": "การตั้งค่า"
   },
   "action": {
-    "create": "Create Agent",
-    "edit": "Edit Agent",
-    "delete": "Delete Agent",
-    "deleteConfirm": "Are you sure you want to delete this agent?",
-    "deleteSuccess": "Agent has been deleted.",
-    "deleteFailed": "Failed to delete agent."
+    "create": "สร้างตัวแทน",
+    "edit": "แก้ไขตัวแทน",
+    "delete": "ลบตัวแทน",
+    "deleteConfirm": "คุณแน่ใจหรือไม่ว่าต้องการลบตัวแทนนี้?",
+    "deleteSuccess": "ลบตัวแทนแล้ว",
+    "deleteFailed": "ไม่สามารถลบตัวแทนได้"
   },
   "persona": {
-    "title": "Edit Persona",
-    "description": "Configure the agent's personality and response style.",
-    "save": "Save",
-    "cancel": "Cancel",
-    "saveSuccess": "Persona has been saved.",
-    "saveFailed": "Failed to save persona."
+    "title": "แก้ไขบุคลิก",
+    "description": "กำหนดบุคลิกและรูปแบบการตอบสนองของตัวแทน",
+    "save": "บันทึก",
+    "cancel": "ยกเลิก",
+    "saveSuccess": "บันทึกบุคลิกแล้ว",
+    "saveFailed": "ไม่สามารถบันทึกบุคลิกได้"
   },
   "settings": {
-    "title": "Model & Response Settings",
-    "llmModel": "LLM Model",
-    "chatbotType": "Chatbot Type",
-    "visibility": "Visibility",
-    "webSearch": "Web Search",
-    "saveSuccess": "Settings have been saved.",
-    "saveFailed": "Failed to save settings."
+    "title": "การตั้งค่าโมเดลและการตอบกลับ",
+    "llmModel": "โมเดล LLM",
+    "chatbotType": "ประเภทแชทบอท",
+    "visibility": "การมองเห็น",
+    "webSearch": "ค้นหาเว็บ",
+    "saveSuccess": "บันทึกการตั้งค่าแล้ว",
+    "saveFailed": "ไม่สามารถบันทึกการตั้งค่าได้"
   },
   "icon": {
-    "title": "Change Icon",
-    "default": "Default Icons",
-    "upload": "Upload Image",
-    "select": "Select Icon",
-    "changeSuccess": "Icon has been changed.",
-    "changeFailed": "Failed to change icon."
+    "title": "เปลี่ยนไอคอน",
+    "default": "ไอคอนเริ่มต้น",
+    "upload": "อัปโหลดรูปภาพ",
+    "select": "เลือกไอคอน",
+    "changeSuccess": "เปลี่ยนไอคอนแล้ว",
+    "changeFailed": "ไม่สามารถเปลี่ยนไอคอนได้"
   },
   "file": {
-    "title": "File List",
-    "upload": "Upload Files",
-    "uploadSuccess": "Files have been uploaded.",
-    "uploadFailed": "Failed to upload files.",
-    "delete": "Delete File",
-    "deleteSuccess": "File has been deleted.",
-    "deleteFailed": "Failed to delete file.",
-    "noFiles": "No files available."
+    "title": "รายการไฟล์",
+    "upload": "อัปโหลดไฟล์",
+    "uploadSuccess": "อัปโหลดไฟล์แล้ว",
+    "uploadFailed": "ไม่สามารถอัปโหลดไฟล์ได้",
+    "delete": "ลบไฟล์",
+    "deleteSuccess": "ลบไฟล์แล้ว",
+    "deleteFailed": "ไม่สามารถลบไฟล์ได้",
+    "noFiles": "ไม่มีไฟล์ที่พร้อมใช้งาน"
   },
-  "chat": "chat",
-  "management": "management",
-  "functionsSelect": "Function Selection",
-  "managementMode": "Management Mode",
-  "generalChat": "General Chat"
+  "chat": "แชท",
+  "management": "การจัดการ",
+  "functionsSelect": "เลือกฟังก์ชัน",
+  "managementMode": "โหมดการจัดการ",
+  "generalChat": "แชททั่วไป"
 }

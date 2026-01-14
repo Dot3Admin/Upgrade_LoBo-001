@@ -1,37 +1,37 @@
 {
   "general": {
-    "unknown": "An unknown error occurred.",
-    "network": "A network error occurred.",
-    "timeout": "Request timed out.",
-    "unauthorized": "Unauthorized access.",
-    "forbidden": "Access forbidden.",
-    "notFound": "The requested resource was not found.",
-    "serverError": "A server error occurred.",
-    "alreadyExists": "Already exists",
-    "agentUnauthorized": "You do not have permission to manage this agent."
+    "unknown": "Ocurrió un error desconocido.",
+    "network": "Ocurrió un error de red.",
+    "timeout": "La solicitud ha expirado.",
+    "unauthorized": "Acceso no autorizado.",
+    "forbidden": "Acceso prohibido.",
+    "notFound": "El recurso solicitado no fue encontrado.",
+    "serverError": "Ocurrió un error del servidor.",
+    "alreadyExists": "Ya existe",
+    "agentUnauthorized": "No tienes permiso para gestionar este agente."
   },
   "validation": {
-    "required": "This field is required.",
-    "invalidFormat": "Invalid format.",
-    "tooShort": "Too short.",
-    "tooLong": "Too long.",
-    "invalidEmail": "Invalid email format.",
-    "invalidPassword": "Invalid password."
+    "required": "Este campo es obligatorio.",
+    "invalidFormat": "Formato inválido.",
+    "tooShort": "Demasiado corto.",
+    "tooLong": "Demasiado largo.",
+    "invalidEmail": "Formato de correo inválido.",
+    "invalidPassword": "Contraseña inválida."
   },
   "file": {
-    "tooLarge": "File size is too large.",
-    "invalidType": "Unsupported file type.",
-    "uploadFailed": "Failed to upload file.",
-    "downloadFailed": "Failed to download file.",
-    "deleteFailed": "Failed to delete file."
+    "tooLarge": "El archivo es demasiado grande.",
+    "invalidType": "Tipo de archivo no compatible.",
+    "uploadFailed": "Error al subir el archivo.",
+    "downloadFailed": "Error al descargar el archivo.",
+    "deleteFailed": "Error al eliminar el archivo."
   },
   "auth": {
-    "loginRequired": "Login required.",
-    "sessionExpired": "Session expired.",
-    "invalidCredentials": "Invalid login credentials.",
-    "accountLocked": "Account is locked.",
-    "accountDisabled": "Account is disabled."
+    "loginRequired": "Se requiere iniciar sesión.",
+    "sessionExpired": "La sesión ha expirado.",
+    "invalidCredentials": "Credenciales de inicio de sesión inválidas.",
+    "accountLocked": "La cuenta está bloqueada.",
+    "accountDisabled": "La cuenta está deshabilitada."
   },
-  "updateFailed": "Update Failed",
-  "languageUpdateFailed": "Failed to update language settings."
+  "updateFailed": "Error de actualización",
+  "languageUpdateFailed": "Error al actualizar la configuración de idioma."
 }

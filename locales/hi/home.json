@@ -1,25 +1,25 @@
 {
-  "searchPlaceholder": "Search for chat rooms or agent names.",
-  "createGroupChatTooltip": "Create Group Chat",
+  "searchPlaceholder": "चैट रूम या एजेंट नाम खोजें।",
+  "createGroupChatTooltip": "ग्रुप चैट बनाएं",
   "tabs": {
-    "chat": "Chat",
-    "management": "Agent Management"
+    "chat": "चैट",
+    "management": "एजेंट प्रबंधन"
   },
-  "chatRooms": "Chat Rooms",
-  "createGroupChat": "+ Create Group",
-  "groupChatCount": "{{count}} Group Chats",
-  "agentCount": "{{count}} Agents",
+  "chatRooms": "चैट रूम",
+  "createGroupChat": "+ ग्रुप बनाएं",
+  "groupChatCount": "{{count}} ग्रुप चैट",
+  "agentCount": "{{count}} एजेंट",
   "categories": {
-    "all": "All",
-    "school": "School",
-    "professor": "Professor",
-    "student": "Student",
-    "group": "Group",
-    "function": "Function"
+    "all": "सभी",
+    "school": "स्कूल",
+    "professor": "प्रोफेसर",
+    "student": "छात्र",
+    "group": "ग्रुप",
+    "function": "फंक्शन"
   },
-  "accountSettings": "Account Settings",
-  "selectAgent": "Select a chat room",
-  "selectAgentDesc": "Choose a chat room from the left to start chatting.",
-  "manageAgent": "Select an agent to manage",
-  "manageAgentDesc": "Select an agent from the left, then click the 'Functions' menu in the top right of the chat screen to access agent settings."
+  "accountSettings": "खाता सेटिंग्स",
+  "selectAgent": "एक चैट रूम चुनें",
+  "selectAgentDesc": "चैट शुरू करने के लिए बाईं ओर से एक चैट रूम चुनें।",
+  "manageAgent": "प्रबंधित करने के लिए एक एजेंट चुनें",
+  "manageAgentDesc": "बाईं ओर से एक एजेंट चुनें, फिर सेटिंग्स एक्सेस करने के लिए ऊपर दाईं ओर 'फंक्शन' मेनू पर क्लिक करें।"
 }

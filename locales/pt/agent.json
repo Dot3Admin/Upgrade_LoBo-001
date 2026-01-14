@@ -1,75 +1,75 @@
 {
   "list": {
-    "title": "Agent List",
-    "search": "Search Agents",
-    "searchPlaceholder": "Search by agent name or description",
-    "noAgents": "No agents available.",
-    "noResults": "No search results found."
+    "title": "Lista de Agentes",
+    "search": "Buscar Agentes",
+    "searchPlaceholder": "Buscar por nome ou descrição do agente",
+    "noAgents": "Nenhum agente disponível.",
+    "noResults": "Nenhum resultado encontrado."
   },
   "category": {
-    "school": "School",
+    "school": "Escola",
     "professor": "Professor",
-    "student": "Student",
-    "group": "Group",
-    "feature": "Feature"
+    "student": "Estudante",
+    "group": "Grupo",
+    "feature": "Recurso"
   },
   "info": {
-    "name": "Name",
-    "description": "Description",
-    "type": "Type",
-    "manager": "Manager",
-    "organization": "Organization",
-    "documents": "Documents",
-    "users": "Users",
+    "name": "Nome",
+    "description": "Descrição",
+    "type": "Tipo",
+    "manager": "Gerente",
+    "organization": "Organização",
+    "documents": "Documentos",
+    "users": "Usuários",
     "status": "Status",
-    "settings": "Settings"
+    "settings": "Configurações"
   },
   "action": {
-    "create": "Create Agent",
-    "edit": "Edit Agent",
-    "delete": "Delete Agent",
-    "deleteConfirm": "Are you sure you want to delete this agent?",
-    "deleteSuccess": "Agent has been deleted.",
-    "deleteFailed": "Failed to delete agent."
+    "create": "Criar Agente",
+    "edit": "Editar Agente",
+    "delete": "Excluir Agente",
+    "deleteConfirm": "Tem certeza de que deseja excluir este agente?",
+    "deleteSuccess": "O agente foi excluído.",
+    "deleteFailed": "Falha ao excluir o agente."
   },
   "persona": {
-    "title": "Edit Persona",
-    "description": "Configure the agent's personality and response style.",
-    "save": "Save",
-    "cancel": "Cancel",
-    "saveSuccess": "Persona has been saved.",
-    "saveFailed": "Failed to save persona."
+    "title": "Editar Persona",
+    "description": "Configure a personalidade e o estilo de resposta do agente.",
+    "save": "Salvar",
+    "cancel": "Cancelar",
+    "saveSuccess": "A persona foi salva.",
+    "saveFailed": "Falha ao salvar a persona."
   },
   "settings": {
-    "title": "Model & Response Settings",
-    "llmModel": "LLM Model",
-    "chatbotType": "Chatbot Type",
-    "visibility": "Visibility",
-    "webSearch": "Web Search",
-    "saveSuccess": "Settings have been saved.",
-    "saveFailed": "Failed to save settings."
+    "title": "Configurações de Modelo e Resposta",
+    "llmModel": "Modelo LLM",
+    "chatbotType": "Tipo de Chatbot",
+    "visibility": "Visibilidade",
+    "webSearch": "Busca na Web",
+    "saveSuccess": "As configurações foram salvas.",
+    "saveFailed": "Falha ao salvar as configurações."
   },
   "icon": {
-    "title": "Change Icon",
-    "default": "Default Icons",
-    "upload": "Upload Image",
-    "select": "Select Icon",
-    "changeSuccess": "Icon has been changed.",
-    "changeFailed": "Failed to change icon."
+    "title": "Alterar Ícone",
+    "default": "Ícones Padrão",
+    "upload": "Enviar Imagem",
+    "select": "Selecionar Ícone",
+    "changeSuccess": "O ícone foi alterado.",
+    "changeFailed": "Falha ao alterar o ícone."
   },
   "file": {
-    "title": "File List",
-    "upload": "Upload Files",
-    "uploadSuccess": "Files have been uploaded.",
-    "uploadFailed": "Failed to upload files.",
-    "delete": "Delete File",
-    "deleteSuccess": "File has been deleted.",
-    "deleteFailed": "Failed to delete file.",
-    "noFiles": "No files available."
+    "title": "Lista de Arquivos",
+    "upload": "Enviar Arquivos",
+    "uploadSuccess": "Os arquivos foram enviados.",
+    "uploadFailed": "Falha ao enviar os arquivos.",
+    "delete": "Excluir Arquivo",
+    "deleteSuccess": "O arquivo foi excluído.",
+    "deleteFailed": "Falha ao excluir o arquivo.",
+    "noFiles": "Nenhum arquivo disponível."
   },
   "chat": "chat",
-  "management": "management",
-  "functionsSelect": "Function Selection",
-  "managementMode": "Management Mode",
-  "generalChat": "General Chat"
+  "management": "gerenciamento",
+  "functionsSelect": "Seleção de Função",
+  "managementMode": "Modo de Gerenciamento",
+  "generalChat": "Chat Geral"
 }

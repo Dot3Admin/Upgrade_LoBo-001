@@ -1,75 +1,75 @@
 {
   "list": {
-    "title": "Agent List",
-    "search": "Search Agents",
-    "searchPlaceholder": "Search by agent name or description",
-    "noAgents": "No agents available.",
-    "noResults": "No search results found."
+    "title": "Список агентов",
+    "search": "Поиск агентов",
+    "searchPlaceholder": "Поиск по имени или описанию агента",
+    "noAgents": "Нет доступных агентов.",
+    "noResults": "Результаты не найдены."
   },
   "category": {
-    "school": "School",
-    "professor": "Professor",
-    "student": "Student",
-    "group": "Group",
-    "feature": "Feature"
+    "school": "Школа",
+    "professor": "Профессор",
+    "student": "Студент",
+    "group": "Группа",
+    "feature": "Функция"
   },
   "info": {
-    "name": "Name",
-    "description": "Description",
-    "type": "Type",
-    "manager": "Manager",
-    "organization": "Organization",
-    "documents": "Documents",
-    "users": "Users",
-    "status": "Status",
-    "settings": "Settings"
+    "name": "Имя",
+    "description": "Описание",
+    "type": "Тип",
+    "manager": "Менеджер",
+    "organization": "Организация",
+    "documents": "Документы",
+    "users": "Пользователи",
+    "status": "Статус",
+    "settings": "Настройки"
   },
   "action": {
-    "create": "Create Agent",
-    "edit": "Edit Agent",
-    "delete": "Delete Agent",
-    "deleteConfirm": "Are you sure you want to delete this agent?",
-    "deleteSuccess": "Agent has been deleted.",
-    "deleteFailed": "Failed to delete agent."
+    "create": "Создать агента",
+    "edit": "Редактировать агента",
+    "delete": "Удалить агента",
+    "deleteConfirm": "Вы уверены, что хотите удалить этого агента?",
+    "deleteSuccess": "Агент удалён.",
+    "deleteFailed": "Не удалось удалить агента."
   },
   "persona": {
-    "title": "Edit Persona",
-    "description": "Configure the agent's personality and response style.",
-    "save": "Save",
-    "cancel": "Cancel",
-    "saveSuccess": "Persona has been saved.",
-    "saveFailed": "Failed to save persona."
+    "title": "Редактировать персону",
+    "description": "Настройте личность и стиль ответов агента.",
+    "save": "Сохранить",
+    "cancel": "Отмена",
+    "saveSuccess": "Персона сохранена.",
+    "saveFailed": "Не удалось сохранить персону."
   },
   "settings": {
-    "title": "Model & Response Settings",
-    "llmModel": "LLM Model",
-    "chatbotType": "Chatbot Type",
-    "visibility": "Visibility",
-    "webSearch": "Web Search",
-    "saveSuccess": "Settings have been saved.",
-    "saveFailed": "Failed to save settings."
+    "title": "Настройки модели и ответов",
+    "llmModel": "Модель LLM",
+    "chatbotType": "Тип чат-бота",
+    "visibility": "Видимость",
+    "webSearch": "Веб-поиск",
+    "saveSuccess": "Настройки сохранены.",
+    "saveFailed": "Не удалось сохранить настройки."
   },
   "icon": {
-    "title": "Change Icon",
-    "default": "Default Icons",
-    "upload": "Upload Image",
-    "select": "Select Icon",
-    "changeSuccess": "Icon has been changed.",
-    "changeFailed": "Failed to change icon."
+    "title": "Изменить иконку",
+    "default": "Стандартные иконки",
+    "upload": "Загрузить изображение",
+    "select": "Выбрать иконку",
+    "changeSuccess": "Иконка изменена.",
+    "changeFailed": "Не удалось изменить иконку."
   },
   "file": {
-    "title": "File List",
-    "upload": "Upload Files",
-    "uploadSuccess": "Files have been uploaded.",
-    "uploadFailed": "Failed to upload files.",
-    "delete": "Delete File",
-    "deleteSuccess": "File has been deleted.",
-    "deleteFailed": "Failed to delete file.",
-    "noFiles": "No files available."
+    "title": "Список файлов",
+    "upload": "Загрузить файлы",
+    "uploadSuccess": "Файлы загружены.",
+    "uploadFailed": "Не удалось загрузить файлы.",
+    "delete": "Удалить файл",
+    "deleteSuccess": "Файл удалён.",
+    "deleteFailed": "Не удалось удалить файл.",
+    "noFiles": "Нет доступных файлов."
   },
-  "chat": "chat",
-  "management": "management",
-  "functionsSelect": "Function Selection",
-  "managementMode": "Management Mode",
-  "generalChat": "General Chat"
+  "chat": "чат",
+  "management": "управление",
+  "functionsSelect": "Выбор функции",
+  "managementMode": "Режим управления",
+  "generalChat": "Общий чат"
 }

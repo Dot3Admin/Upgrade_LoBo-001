@@ -1,25 +1,25 @@
 {
-  "searchPlaceholder": "Search for chat rooms or agent names.",
-  "createGroupChatTooltip": "Create Group Chat",
+  "searchPlaceholder": "Buscar salas de chat ou nomes de agentes.",
+  "createGroupChatTooltip": "Criar Chat em Grupo",
   "tabs": {
     "chat": "Chat",
-    "management": "Agent Management"
+    "management": "Gestão de Agentes"
   },
-  "chatRooms": "Chat Rooms",
-  "createGroupChat": "+ Create Group",
-  "groupChatCount": "{{count}} Group Chats",
-  "agentCount": "{{count}} Agents",
+  "chatRooms": "Salas de Chat",
+  "createGroupChat": "+ Criar Grupo",
+  "groupChatCount": "{{count}} Chats em Grupo",
+  "agentCount": "{{count}} Agentes",
   "categories": {
-    "all": "All",
-    "school": "School",
+    "all": "Todos",
+    "school": "Escola",
     "professor": "Professor",
-    "student": "Student",
-    "group": "Group",
-    "function": "Function"
+    "student": "Estudante",
+    "group": "Grupo",
+    "function": "Função"
   },
-  "accountSettings": "Account Settings",
-  "selectAgent": "Select a chat room",
-  "selectAgentDesc": "Choose a chat room from the left to start chatting.",
-  "manageAgent": "Select an agent to manage",
-  "manageAgentDesc": "Select an agent from the left, then click the 'Functions' menu in the top right of the chat screen to access agent settings."
+  "accountSettings": "Configurações da Conta",
+  "selectAgent": "Selecione uma sala de chat",
+  "selectAgentDesc": "Escolha uma sala de chat à esquerda para começar a conversar.",
+  "manageAgent": "Selecione um agente para gerenciar",
+  "manageAgentDesc": "Selecione um agente à esquerda, depois clique no menu 'Funções' no canto superior direito para acessar as configurações."
 }
