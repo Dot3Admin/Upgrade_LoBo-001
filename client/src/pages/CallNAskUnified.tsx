@@ -11208,18 +11208,10 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
           {/* 🏠 Step 123: viewMode 기반 렌더링 (데이터 유무가 아닌 명시적 상태로 분기) */}
           {viewMode === 'HOME' ? (
             <>
-              {/* 로고 영역 + 국가 선택 */}
-              <div className="flex items-start justify-between">
-                <div className="flex-1" /> {/* Spacer */}
-                <div className="text-center flex-shrink-0">
-                  <h1 
-                    className="text-3xl md:text-4xl font-bold text-white tracking-tight mb-1"
-                    data-testid="text-logo"
-                  >myDelu</h1>
-                  <p className="text-xs font-mono font-medium text-cyan-500 tracking-tight" style={{ wordSpacing: '-0.15em' }}>Interactive AI Fan-fic & Story Simulation</p>
-                </div>
-                <div className="flex-1 flex justify-end items-center gap-2">
-                  {/* 🎭 V2.0: 닉네임 설정 버튼 */}
+              {/* 로고 영역 + 국가 선택 - V527: 양 끝 배치 레이아웃 */}
+              <div className="flex items-center justify-between px-5">
+                {/* 왼쪽: 닉네임 버튼 */}
+                <div className="flex-1 flex justify-start">
                   <button
                     onClick={() => {
                       setNicknameInput(nickname || '');
@@ -11233,6 +11225,17 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                     <User className="w-4 h-4" />
                     <span className="hidden sm:inline">{hasNickname ? `${nickname}님` : '필명 설정'}</span>
                   </button>
+                </div>
+                {/* 중앙: 로고 (고정) */}
+                <div className="text-center flex-shrink-0">
+                  <h1 
+                    className="text-3xl md:text-4xl font-bold text-white tracking-tight mb-1"
+                    data-testid="text-logo"
+                  >myDelu</h1>
+                  <p className="text-xs font-mono font-medium text-cyan-500 tracking-tight" style={{ wordSpacing: '-0.15em' }}>Interactive AI Fan-fic & Story Simulation</p>
+                </div>
+                {/* 오른쪽: 언어 선택 버튼 */}
+                <div className="flex-1 flex justify-end">
                   <DropdownMenu>
                     <DropdownMenuTrigger asChild>
                       <button
