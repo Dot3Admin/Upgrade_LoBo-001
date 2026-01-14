@@ -535,42 +535,22 @@ export default function SharePage() {
 
   return (
     <div className={NOVEL_STYLE.wrapper}>
-      {/* 📖 V529: 상단 프레임 - myDelu 로고 + 닉네임 + 좋아요/공유 */}
-      <div className="sticky top-0 z-10 border-b border-slate-800 bg-[#0a1929]/95 backdrop-blur-sm">
-        <div className="px-4 py-3 max-w-4xl mx-auto">
-          <div className="flex items-center justify-between">
-            {/* 왼쪽: myDelu 로고 */}
-            <div className="flex items-center gap-2">
+      {/* 📖 V529.2: 상단 프레임 - myDelu 로고(좌) + 좋아요/닉네임/공유(우) */}
+      <div className="sticky top-0 z-10 border-b border-slate-800 bg-[#0a1929]/95 backdrop-blur-sm h-14 overflow-hidden">
+        <div className="px-4 h-full max-w-4xl mx-auto">
+          <div className="flex items-center justify-between h-full">
+            {/* 왼쪽: myDelu 로고 (80% 확대, 프레임에 꽉 차게) */}
+            <a href="/" data-testid="link-logo-home">
               <img 
                 src="/mydelu-logo.png" 
                 alt="myDelu" 
-                className="h-10 cursor-pointer hover:opacity-80 transition-opacity"
-                onClick={handleStartNew}
+                className="h-[50px] cursor-pointer hover:opacity-80 transition-opacity"
                 data-testid="img-logo"
               />
-              {/* 조회수 표시 */}
-              {viewCount > 0 && (
-                <span className="flex items-center gap-1 text-xs text-slate-500" data-testid="text-view-count">
-                  <Eye className="w-3 h-3" />
-                  {viewCount.toLocaleString()}
-                </span>
-              )}
-            </div>
+            </a>
             
-            {/* 중앙: 작성자 닉네임 */}
-            {sharedData.authorNickname && sharedData.authorId && (
-              <span 
-                className="flex items-center gap-1.5 text-sm text-cyan-400 bg-cyan-900/30 px-3 py-1.5 rounded-full cursor-pointer hover:bg-cyan-900/50 transition-colors" 
-                data-testid="text-author"
-                onClick={() => window.location.href = `/profile/${sharedData.authorId}`}
-              >
-                <User className="w-4 h-4" />
-                {sharedData.authorNickname}님
-              </span>
-            )}
-            
-            {/* 오른쪽: 좋아요 + 공유 + 홈으로 버튼 */}
-            <div className="flex items-center gap-2">
+            {/* 오른쪽: 좋아요 - 닉네임 - 공유 순서 */}
+            <div className="flex items-center gap-3">
               <Button
                 onClick={handleLike}
                 variant="outline"
@@ -586,6 +566,18 @@ export default function SharePage() {
                 <Heart className={`w-4 h-4 mr-1 ${isLiked ? 'fill-current' : ''}`} />
                 좋아요
               </Button>
+              
+              {sharedData.authorNickname && sharedData.authorId && (
+                <span 
+                  className="flex items-center gap-1.5 text-sm text-cyan-400 bg-cyan-900/30 px-3 py-1.5 rounded-full cursor-pointer hover:bg-cyan-900/50 transition-colors" 
+                  data-testid="text-author"
+                  onClick={() => window.location.href = `/profile/${sharedData.authorId}`}
+                >
+                  <User className="w-4 h-4" />
+                  {sharedData.authorNickname}님
+                </span>
+              )}
+              
               <Button
                 onClick={handleShare}
                 variant="outline"
@@ -595,14 +587,6 @@ export default function SharePage() {
               >
                 {copied ? <Check className="w-4 h-4 mr-1 text-green-400" /> : <Share2 className="w-4 h-4 mr-1" />}
                 공유
-              </Button>
-              <Button
-                onClick={handleStartNew}
-                className="bg-cyan-600 hover:bg-cyan-500 text-white text-sm"
-                data-testid="button-home"
-              >
-                <Home className="w-4 h-4 mr-1" />
-                홈으로
               </Button>
             </div>
           </div>
