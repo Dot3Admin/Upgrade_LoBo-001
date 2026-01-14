@@ -11249,8 +11249,8 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                 >
                   <img 
                     src="/mydelu-logo.png" 
-                    alt="myDelu - Interactive AI Fan-fic & Story Simulation" 
-                    className="h-14 md:h-16 mx-auto"
+                    alt="myDelu" 
+                    className="h-full max-h-[56px] md:max-h-[64px] object-contain mx-auto"
                     data-testid="img-logo"
                   />
                 </div>
