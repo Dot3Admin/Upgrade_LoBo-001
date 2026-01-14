@@ -11250,7 +11250,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                   <img 
                     src="/mydelu-logo.png" 
                     alt="myDelu" 
-                    className="h-full max-h-[56px] md:max-h-[64px] object-contain mx-auto"
+                    className="h-[100px] md:h-[115px] object-contain mx-auto"
                     data-testid="img-logo"
                   />
                 </div>
