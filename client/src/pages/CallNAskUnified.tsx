@@ -13264,33 +13264,14 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
               })()}
 
               {/* 🎯 V87.6: 표준 챗봇 타이핑 인디케이터 - 왼쪽 배치 (AI 응답이 올 자리) */}
-              {/* isWaitingForResponse 또는 expandingSpeaker가 있으면 즉시 표시 */}
-              {(isWaitingForResponse || expandingSpeaker) && (
+              {/* generationProgress가 없을 때만 작은 인디케이터 표시 (전체화면 오버레이가 대신 표시됨) */}
+              {(isWaitingForResponse || expandingSpeaker) && !generationProgress && (
                 <div className="flex justify-start">
                   <div className="bg-slate-700/60 rounded-2xl px-4 py-3">
-                    <div className="flex flex-col gap-2">
-                      <div className="flex gap-1">
-                        <div className="w-2 h-2 bg-slate-300 rounded-full animate-bounce" style={{ animationDuration: '0.6s', animationDelay: '0ms' }}></div>
-                        <div className="w-2 h-2 bg-slate-300 rounded-full animate-bounce" style={{ animationDuration: '0.6s', animationDelay: '150ms' }}></div>
-                        <div className="w-2 h-2 bg-slate-300 rounded-full animate-bounce" style={{ animationDuration: '0.6s', animationDelay: '300ms' }}></div>
-                      </div>
-                      {/* 🎬 V109.2: 턴 생성 진행률 표시 */}
-                      {generationProgress && (
-                        <div className="flex flex-col gap-1" data-testid="generation-progress">
-                          <div className="flex items-center gap-2 text-xs text-slate-300">
-                            <span>{generationProgress.current}/{generationProgress.total}</span>
-                            <span className="text-slate-400">
-                              {countryConfig.languageCode === 'ko' ? '턴 생성 중' : 'turns generating'}
-                            </span>
-                          </div>
-                          <div className="w-32 h-1.5 bg-slate-600 rounded-full overflow-hidden">
-                            <div 
-                              className="h-full bg-gradient-to-r from-blue-500 to-purple-500 rounded-full transition-all duration-300 ease-out"
-                              style={{ width: `${(generationProgress.current / generationProgress.total) * 100}%` }}
-                            />
-                          </div>
-                        </div>
-                      )}
+                    <div className="flex gap-1">
+                      <div className="w-2 h-2 bg-slate-300 rounded-full animate-bounce" style={{ animationDuration: '0.6s', animationDelay: '0ms' }}></div>
+                      <div className="w-2 h-2 bg-slate-300 rounded-full animate-bounce" style={{ animationDuration: '0.6s', animationDelay: '150ms' }}></div>
+                      <div className="w-2 h-2 bg-slate-300 rounded-full animate-bounce" style={{ animationDuration: '0.6s', animationDelay: '300ms' }}></div>
                     </div>
                   </div>
                 </div>
@@ -15698,6 +15679,60 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
         </DrawerContent>
       </Drawer>
 
+      {/* 🎬 V528: 씬 생성 전체화면 로딩 오버레이 */}
+      {generationProgress && (
+        <div 
+          className="fixed inset-0 z-[100] flex items-center justify-center transition-opacity duration-500"
+          style={{ 
+            backgroundColor: 'rgba(0, 0, 0, 0.85)',
+            backdropFilter: 'blur(8px)',
+            WebkitBackdropFilter: 'blur(8px)'
+          }}
+          data-testid="scene-generation-overlay"
+        >
+          <div className="flex flex-col items-center gap-6">
+            {/* 펜 쓰는 애니메이션 아이콘 */}
+            <div className="relative">
+              <div className="w-20 h-20 rounded-full bg-gradient-to-br from-purple-500/20 to-cyan-500/20 flex items-center justify-center">
+                <Edit3 className="w-10 h-10 text-purple-400 animate-pulse" />
+              </div>
+              {/* 펜 주변 반짝이 효과 */}
+              <div className="absolute -top-1 -right-1 w-3 h-3 bg-cyan-400 rounded-full animate-ping" />
+              <div className="absolute -bottom-1 -left-1 w-2 h-2 bg-purple-400 rounded-full animate-ping" style={{ animationDelay: '0.5s' }} />
+            </div>
+            
+            {/* 메시지 */}
+            <div className="text-center space-y-3">
+              <p className="text-xl font-medium text-white">
+                {countryConfig.languageCode === 'ko' ? '작가가 첫 페이지를 집필 중입니다...' : 'The author is writing the first page...'}
+              </p>
+              
+              {/* 진행률 표시 */}
+              <div className="flex flex-col items-center gap-2">
+                <div className="flex items-center gap-2 text-sm text-slate-400">
+                  <span className="text-purple-400 font-medium">{generationProgress.current}</span>
+                  <span>/</span>
+                  <span>{generationProgress.total}</span>
+                  <span>{countryConfig.languageCode === 'ko' ? '턴' : 'turns'}</span>
+                </div>
+                <div className="w-48 h-2 bg-slate-700 rounded-full overflow-hidden">
+                  <div 
+                    className="h-full bg-gradient-to-r from-purple-500 to-cyan-500 rounded-full transition-all duration-300 ease-out"
+                    style={{ width: `${(generationProgress.current / generationProgress.total) * 100}%` }}
+                  />
+                </div>
+              </div>
+            </div>
+            
+            {/* 타이핑 도트 */}
+            <div className="flex gap-1.5">
+              <div className="w-2 h-2 bg-purple-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
+              <div className="w-2 h-2 bg-purple-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
+              <div className="w-2 h-2 bg-purple-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
+            </div>
+          </div>
+        </div>
+      )}
 
     </div>
     </>
