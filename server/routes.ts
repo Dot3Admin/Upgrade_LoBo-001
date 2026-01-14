@@ -127,7 +127,8 @@ const normalizeGenre = (genre: string | null | undefined): string | null => {
 const isCreativeGenreNormalized = (genre: string | null | undefined): boolean => {
   const normalized = normalizeGenre(genre);
   if (!normalized) return false;
-  return ['romance', 'regression', 'office', 'fantasy', 'comedy', 'fanfic', 'school'].includes(normalized);
+  // V521.5: 빙의물(possession) 추가 - V520 Visual Narrative 적용
+  return ['romance', 'possession', 'regression', 'office', 'fantasy', 'comedy', 'fanfic', 'school'].includes(normalized);
 };
 
 import { seedTranslations, getTranslations, getAllTranslations, upsertTranslation, deleteTranslation, clearTranslationCache } from './services/translationService';

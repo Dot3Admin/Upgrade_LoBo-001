@@ -8859,7 +8859,8 @@ ${conversationHistory.slice(-3).map((turn, i) => {
       const genre = options?.scenarioContext?.genre || '';
       const characters = options?.scenarioContext?.characters || [];
       // V510.0: Genre 2.0 - 모든 팬픽 장르는 창작 장르로 처리
-      const isCreativeGenre = ['romance', 'regression', 'office', 'fantasy', 'comedy', 'fanfic', 'school'].includes(genre.toLowerCase());
+      // V521.5: 빙의물(possession) 추가 - V520 Visual Narrative 적용
+      const isCreativeGenre = ['romance', 'possession', 'regression', 'office', 'fantasy', 'comedy', 'fanfic', 'school'].includes(genre.toLowerCase());
       const hasExplicitCast = characters.length > 0;
       
       // 🎭 V310.0: Parse character inputs - "이름(설정)" → displayName + characterTrait
