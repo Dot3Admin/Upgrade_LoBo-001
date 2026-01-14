@@ -23,6 +23,17 @@ import {
   type GenreValue,
 } from '@shared/scenarioOptionsV2';
 
+// V521: CSS keyframes for gentle blink animation on genre change
+const blinkAnimationStyle = `
+@keyframes gentleBlink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; background-color: rgba(6, 182, 212, 0.15); }
+}
+.blink-animate {
+  animation: gentleBlink 0.6s ease-in-out 2;
+}
+`;
+
 interface ScenarioDropdownsProps {
   value: ScenarioOptionsV2;
   onChange: (value: ScenarioOptionsV2) => void;
@@ -110,6 +121,20 @@ function DropdownWithCustom({
 }
 
 export function ScenarioDropdowns({ value, onChange, disabled, hideGenreAndAdult }: ScenarioDropdownsProps) {
+  // V521: Track genre changes for blink animation
+  const [isBlinking, setIsBlinking] = useState(false);
+  const prevGenreRef = useRef<GenreValue | undefined>(value.genre);
+  
+  // V521: Detect genre change and trigger blink
+  useEffect(() => {
+    if (prevGenreRef.current !== value.genre && value.genre) {
+      setIsBlinking(true);
+      const timer = setTimeout(() => setIsBlinking(false), 1200); // Animation duration
+      prevGenreRef.current = value.genre;
+      return () => clearTimeout(timer);
+    }
+  }, [value.genre]);
+
   const updateField = <K extends keyof ScenarioOptionsV2>(
     field: K,
     fieldValue: ScenarioOptionsV2[K]
@@ -137,6 +162,8 @@ export function ScenarioDropdowns({ value, onChange, disabled, hideGenreAndAdult
 
   return (
     <div className="space-y-4">
+      {/* V521: Inject CSS for blink animation */}
+      <style dangerouslySetInnerHTML={{ __html: blinkAnimationStyle }} />
       {/* Genre buttons and +19 toggle - can be hidden when rendered externally */}
       {!hideGenreAndAdult && (
         <>
@@ -174,7 +201,8 @@ export function ScenarioDropdowns({ value, onChange, disabled, hideGenreAndAdult
         </>
       )}
 
-      <div className="grid grid-cols-2 gap-3">
+      {/* V521: Grid with blink animation on genre change */}
+      <div className={`grid grid-cols-2 gap-3 rounded-lg transition-all ${isBlinking ? 'blink-animate' : ''}`}>
         <DropdownWithCustom
           label="관계 설정"
           icon="💕"

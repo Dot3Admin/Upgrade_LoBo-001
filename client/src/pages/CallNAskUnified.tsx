@@ -9929,7 +9929,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
             className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-lg font-medium transition-all ${
               !hasMinChars || !hasGenre
                 ? 'bg-slate-700 text-slate-500 cursor-not-allowed'
-                : 'bg-gradient-to-r from-emerald-500 to-cyan-500 hover:from-emerald-400 hover:to-cyan-400 text-white shadow-lg ring-2 ring-emerald-400/30'
+                : 'bg-gradient-to-r from-teal-400 to-cyan-400 hover:from-teal-300 hover:to-cyan-300 text-black shadow-lg ring-2 ring-cyan-400/30'
             }`}
             data-testid="button-next-to-chat-footer"
           >
@@ -10079,7 +10079,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                 disabled={isWaitingForResponse}
                 className={`px-3 py-1.5 rounded-full text-sm transition-all ${
                   scenarioOptionsV2.genre === option.value
-                    ? 'bg-cyan-500 text-white'
+                    ? 'bg-gradient-to-r from-teal-400 to-cyan-400 text-black font-medium ring-2 ring-cyan-400/50'
                     : 'bg-[#1a1f2e] text-gray-300 hover:bg-gray-700'
                 }`}
                 data-testid={`genre-v2-${option.value}`}
