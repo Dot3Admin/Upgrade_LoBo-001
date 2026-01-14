@@ -2,6 +2,11 @@
 @tailwind components;
 @tailwind utilities;
 
+/* 🌐 V532: 글로벌 폰트 스택 - Noto Sans 시리즈로 10개 언어 지원 */
+* {
+  font-family: 'Noto Sans', 'Noto Sans KR', 'Noto Sans JP', 'Noto Sans SC', 'Noto Sans Thai', 'Noto Sans Devanagari', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+}
+
 /* V165.7: 기본 스타일 - 스크롤 허용 (SharePage 등 일반 페이지용) */
 html, body {
   height: auto;
@@ -32,6 +37,21 @@ html.callnask-scroll-lock #root {
 }
 
 @layer utilities {
+  /* 🌐 V532: 유연한 버튼 너비 - 긴 텍스트 언어(포르투갈어 등) 지원 */
+  .btn-flexible {
+    min-width: auto !important;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+  
+  /* 🌐 V532: 헤더 버튼 그룹 - 자연스러운 간격과 줄바꿈 */
+  .header-btn-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    align-items: center;
+  }
+  
   /* 스크롤바 숨기기 - 드래그 스크롤용 */
   .scrollbar-hide {
     -ms-overflow-style: none;  /* IE and Edge */
