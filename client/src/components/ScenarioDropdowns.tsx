@@ -24,13 +24,14 @@ import {
 } from '@shared/scenarioOptionsV2';
 
 // V521: CSS keyframes for sequential inner-dropdown blink animation
+// V522: 1회만 깜빡이고 5배 빠르게 (0.3s*2 → 0.06s*1)
 const blinkAnimationStyle = `
 @keyframes dropdownBlink {
   0%, 100% { background-color: #1a1f2e; }
   50% { background-color: rgba(6, 182, 212, 0.3); }
 }
 .dropdown-blink-animate {
-  animation: dropdownBlink 0.3s ease-in-out 2;
+  animation: dropdownBlink 0.06s ease-in-out 1;
 }
 `;
 
@@ -71,12 +72,13 @@ function DropdownWithCustom({
   const [shouldBlink, setShouldBlink] = useState(false);
 
   // V521: Sequential blink animation with delay
+  // V522: 5배 빠르게 (600ms → 60ms)
   useEffect(() => {
     if (blinkActive) {
       const timer = setTimeout(() => {
         setShouldBlink(true);
-        // Reset after animation completes (0.3s * 2 iterations = 0.6s)
-        setTimeout(() => setShouldBlink(false), 600);
+        // Reset after animation completes (0.06s * 1 iteration = 60ms)
+        setTimeout(() => setShouldBlink(false), 60);
       }, blinkDelayMs);
       return () => clearTimeout(timer);
     } else {
@@ -145,12 +147,12 @@ export function ScenarioDropdowns({ value, onChange, disabled, hideGenreAndAdult
   const prevGenreRef = useRef<GenreValue | undefined>(value.genre);
   
   // V521: Detect genre change and trigger sequential blink animation
-  // V521.6: delay 간격을 700ms로 늘림 - 마지막 delay(4200ms) + animation(600ms) + buffer
+  // V522: 5배 빠르게 - 마지막 delay(840ms) + animation(60ms) + buffer
   useEffect(() => {
     if (prevGenreRef.current !== value.genre && value.genre) {
       setIsBlinking(true);
-      // Total duration: last delay (4200ms) + animation (600ms) + buffer
-      const timer = setTimeout(() => setIsBlinking(false), 5000);
+      // Total duration: last delay (840ms) + animation (60ms) + buffer
+      const timer = setTimeout(() => setIsBlinking(false), 1000);
       prevGenreRef.current = value.genre;
       return () => clearTimeout(timer);
     }
@@ -223,7 +225,7 @@ export function ScenarioDropdowns({ value, onChange, disabled, hideGenreAndAdult
       )}
 
       {/* V521: Grid with sequential inner-dropdown blink animation */}
-      {/* V521.6: delay 간격을 700ms로 늘려서 각 드롭다운이 완전히 깜빡인 후 다음이 시작되도록 */}
+      {/* V522: delay 간격을 140ms로 줄여서 5배 빠르게 (700ms → 140ms) */}
       <div className="grid grid-cols-2 gap-3">
         <DropdownWithCustom
           label="관계 설정"
@@ -248,7 +250,7 @@ export function ScenarioDropdowns({ value, onChange, disabled, hideGenreAndAdult
           onCustomChange={(v) => updateField('locationCustom', v)}
           disabled={disabled}
           blinkActive={isBlinking}
-          blinkDelayMs={700}
+          blinkDelayMs={140}
         />
 
         <DropdownWithCustom
@@ -261,7 +263,7 @@ export function ScenarioDropdowns({ value, onChange, disabled, hideGenreAndAdult
           onCustomChange={(v) => updateField('timeCustom', v)}
           disabled={disabled}
           blinkActive={isBlinking}
-          blinkDelayMs={1400}
+          blinkDelayMs={280}
         />
 
         <DropdownWithCustom
@@ -274,7 +276,7 @@ export function ScenarioDropdowns({ value, onChange, disabled, hideGenreAndAdult
           onCustomChange={(v) => updateField('hookCustom', v)}
           disabled={disabled}
           blinkActive={isBlinking}
-          blinkDelayMs={2100}
+          blinkDelayMs={420}
         />
 
         <DropdownWithCustom
@@ -287,7 +289,7 @@ export function ScenarioDropdowns({ value, onChange, disabled, hideGenreAndAdult
           onCustomChange={(v) => updateField('tropeCustom', v)}
           disabled={disabled}
           blinkActive={isBlinking}
-          blinkDelayMs={2800}
+          blinkDelayMs={560}
         />
 
         <DropdownWithCustom
@@ -300,7 +302,7 @@ export function ScenarioDropdowns({ value, onChange, disabled, hideGenreAndAdult
           onCustomChange={(v) => updateField('toneCustom', v)}
           disabled={disabled}
           blinkActive={isBlinking}
-          blinkDelayMs={3500}
+          blinkDelayMs={700}
         />
 
         <DropdownWithCustom
@@ -313,7 +315,7 @@ export function ScenarioDropdowns({ value, onChange, disabled, hideGenreAndAdult
           onCustomChange={(v) => updateField('styleCustom', v)}
           disabled={disabled}
           blinkActive={isBlinking}
-          blinkDelayMs={4200}
+          blinkDelayMs={840}
         />
       </div>
     </div>
