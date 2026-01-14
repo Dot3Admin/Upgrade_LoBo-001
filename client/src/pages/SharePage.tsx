@@ -655,11 +655,10 @@ export default function SharePage() {
           
           // V165.6 + V526: 헤더/시스템 메시지 건너뛰기 (제목, "대화" 라벨 등)
           if (content === title?.trim()) return null;
-          if (content === '대화' || content === '# 대화') return null;
-          if (content.match(/^#+\s*대화$/)) return null;
-          // V526: 공백/줄바꿈 포함 "대화" 패턴도 필터링
-          if (content.trim() === '대화') return null;
-          if (/^\s*대화\s*$/.test(content)) return null;
+          // V526: "대화" 패턴 - 모든 변형 필터링 (마크다운, 공백, 특수문자 포함)
+          const normalizedContent = content.replace(/[#\s\u200B\u200C\u200D\uFEFF]/g, '');
+          if (normalizedContent === '대화') return null;
+          if (/^[#\s]*대화[#\s]*$/i.test(content)) return null;
           
           const speakerName = message.agentName || message.senderName || '발언자';
           const speakerColor = getSpeakerColor(speakerName);
