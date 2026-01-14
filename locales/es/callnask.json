@@ -1,0 +1,78 @@
+{
+  "genres": {
+    "romance": "Romance",
+    "possession": "Posesión",
+    "regression": "Regresión",
+    "office": "Oficina",
+    "school": "Escuela",
+    "fantasy": "Fantasía",
+    "comedy": "Comedia",
+    "other": "Otro",
+    "comedyAlt": "Comedia/Sitcom"
+  },
+  "characters": {
+    "title": "Personajes",
+    "placeholder": "ej: Sherlock Holmes (detective), Romeo (separar con coma o enter)",
+    "addMore": "Agregar más personajes...",
+    "addMe": "Agregarme",
+    "setProfile": "Configurar Mi Perfil",
+    "noParticipants": "Sin participantes"
+  },
+  "options": {
+    "relationship": "Relación",
+    "location": "Ubicación",
+    "time": "Tiempo",
+    "hook": "Gancho",
+    "trope": "Tropo",
+    "tone": "Tono",
+    "style": "Estilo",
+    "adult": "+19"
+  },
+  "scenario": {
+    "keySituation": "Situación clave a retratar",
+    "keySituationPlaceholder": "ej: Dos personas que terminaron hace 5 años se reencuentran por casualidad en una azotea lluviosa, revelando secretos que no pudieron compartir antes",
+    "worldview": "VISIÓN DEL MUNDO",
+    "worldviewPlaceholder": "ej: Un mundo donde las tensiones internacionales son altas debido a la crisis climática",
+    "plot": "TRAMA",
+    "plotPlaceholder": "ej: Cada líder anuncia su posición y el debate se intensifica"
+  },
+  "length": {
+    "title": "Longitud",
+    "thisScene": "Longitud de Esta Escena",
+    "short": "Corto",
+    "max": "Máximo",
+    "normal": "Normal"
+  },
+  "actions": {
+    "archive": "Archivo",
+    "aiFill": "Auto-llenar Campos Vacíos con IA",
+    "next": "Siguiente",
+    "save": "Guardar",
+    "share": "Compartir",
+    "edit": "Editar",
+    "continue": "Continuar"
+  },
+  "dropdown": {
+    "selectRelationship": "Seleccionar Relación",
+    "selectLocation": "📍 Ubicación",
+    "selectTime": "⏰ Tiempo",
+    "selectHook": "🪝 Gancho",
+    "selectTrope": "🎭 Tropo",
+    "selectTone": "💬 Tono",
+    "selectStyle": "✍️ Estilo"
+  },
+  "adult": {
+    "off": "OFF",
+    "on": "ON"
+  },
+  "director": {
+    "title": "Modo Director",
+    "casting": "CASTING",
+    "newCharacter": "Agregar Nuevo Personaje",
+    "contentLength": "LONGITUD DEL CONTENIDO",
+    "newConflict": "Nuevo conflicto/personaje aparece"
+  },
+  "footer": {
+    "disclaimer": "myDelu es una plataforma de escritura creativa impulsada por IA. Todos los personajes e historias generados son ficticios y no representan las opiniones o identidades de ninguna persona o entidad real."
+  }
+}

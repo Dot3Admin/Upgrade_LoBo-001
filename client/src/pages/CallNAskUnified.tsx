@@ -9885,8 +9885,8 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
           <Heart className="w-4 h-4" />
           <span className="text-sm">
             {savedFanficsList.length > 0 
-              ? `보관함 (${savedFanficsList.length})`
-              : '보관함'
+              ? `${t('callnask:actions.archive')} (${savedFanficsList.length})`
+              : t('callnask:actions.archive')
             }
           </span>
         </button>
@@ -9907,14 +9907,14 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
             {isScenarioFieldsLoading ? (
               <>
                 <Loader2 className="w-4 h-4 animate-spin" />
-                <span>작가가 쓰는 중...</span>
+                <span>...</span>
               </>
             ) : scenarioAutoRecommendCooldown > 0 ? (
               <span>⏱️ {formatCooldown(scenarioAutoRecommendCooldown)}</span>
             ) : (
               <>
                 <Sparkles className="w-4 h-4" />
-                <span>빈 필드 AI 채우기</span>
+                <span>{t('callnask:actions.aiFill')}</span>
               </>
             )}
           </button>
@@ -9947,7 +9947,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
             }`}
             data-testid="button-next-to-chat-footer"
           >
-            <span>Next</span>
+            <span>{t('callnask:actions.next')}</span>
             <ChevronRight className="w-4 h-4" />
           </button>
         )}
@@ -10011,7 +10011,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                     setCharacterInputChips(prev => prev.slice(0, -1));
                   }
                 }}
-                placeholder={characterInputChips.length === 0 ? "예: 셜록 홈즈(탐정), 로미오 (쉼표나 엔터로 구분)" : "추가 인물..."}
+                placeholder={characterInputChips.length === 0 ? t('callnask:characters.placeholder') : t('callnask:characters.addMore')}
                 className="flex-1 min-w-[120px] px-3 py-1.5 bg-slate-800 border border-slate-600 rounded-full text-sm text-white placeholder-slate-500 focus:border-purple-500 focus:outline-none"
                 data-testid="input-character-v2"
               />
@@ -10038,7 +10038,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                 data-testid="button-add-me-v2"
               >
                 <User className="w-3.5 h-3.5" />
-                <span>{hasPersona ? '나 추가' : '내 프로필 설정'}</span>
+                <span>{hasPersona ? t('callnask:characters.addMe') : t('callnask:characters.setProfile')}</span>
               </button>
             </div>
           </div>
@@ -10048,14 +10048,14 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
           {/* 2. Genre Buttons - 인물 다음 */}
           <div className="flex flex-wrap gap-2">
             {[
-              { value: 'romance', label: '로맨스' },
-              { value: 'possession', label: '빙의물' },
-              { value: 'regression', label: '회귀물' },
-              { value: 'office', label: '오피스물' },
-              { value: 'school', label: '학원물' },
-              { value: 'fantasy', label: '판타지' },
-              { value: 'comedy', label: '코미디' },
-              { value: 'other', label: '기타' },
+              { value: 'romance', label: t('callnask:genres.romance') },
+              { value: 'possession', label: t('callnask:genres.possession') },
+              { value: 'regression', label: t('callnask:genres.regression') },
+              { value: 'office', label: t('callnask:genres.office') },
+              { value: 'school', label: t('callnask:genres.school') },
+              { value: 'fantasy', label: t('callnask:genres.fantasy') },
+              { value: 'comedy', label: t('callnask:genres.comedy') },
+              { value: 'other', label: t('callnask:genres.other') },
             ].map((option) => (
               <button
                 key={option.value}
@@ -10100,15 +10100,15 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
       {/* 🎬 V128.0: UI 재구성 - 1. 장르 선택 (최상단) - 기존 UI (V1) */}
       {!isFollowUp && !isHomeV2Enabled() && (
         <div className="space-y-2">
-          <label className="text-sm text-slate-400 font-medium">🎬 Genre (장르)</label>
+          <label className="text-sm text-slate-400 font-medium">🎬 Genre</label>
           <div className="flex flex-wrap gap-2">
             {[
-              { id: 'romance' as ScenarioGenre, label: '로맨스', icon: '💕', color: 'from-pink-600/30 to-rose-600/30 border-pink-500/50' },
-              { id: 'regression' as ScenarioGenre, label: '빙의/회귀', icon: '🔄', color: 'from-purple-600/30 to-violet-600/30 border-purple-500/50' },
-              { id: 'office' as ScenarioGenre, label: '오피스', icon: '🏢', color: 'from-slate-600/30 to-gray-600/30 border-slate-500/50' },
-              { id: 'fantasy' as ScenarioGenre, label: '판타지', icon: '🧙', color: 'from-indigo-600/30 to-blue-600/30 border-indigo-500/50' },
-              { id: 'comedy' as ScenarioGenre, label: '코미디', icon: '😂', color: 'from-yellow-600/30 to-amber-600/30 border-yellow-500/50' },
-              { id: 'fanfic' as ScenarioGenre, label: '팬픽', icon: '📝', color: 'from-emerald-600/30 to-teal-600/30 border-emerald-500/50' },
+              { id: 'romance' as ScenarioGenre, labelKey: 'genres.romance', icon: '💕', color: 'from-pink-600/30 to-rose-600/30 border-pink-500/50' },
+              { id: 'regression' as ScenarioGenre, labelKey: 'genres.regression', icon: '🔄', color: 'from-purple-600/30 to-violet-600/30 border-purple-500/50' },
+              { id: 'office' as ScenarioGenre, labelKey: 'genres.office', icon: '🏢', color: 'from-slate-600/30 to-gray-600/30 border-slate-500/50' },
+              { id: 'fantasy' as ScenarioGenre, labelKey: 'genres.fantasy', icon: '🧙', color: 'from-indigo-600/30 to-blue-600/30 border-indigo-500/50' },
+              { id: 'comedy' as ScenarioGenre, labelKey: 'genres.comedy', icon: '😂', color: 'from-yellow-600/30 to-amber-600/30 border-yellow-500/50' },
+              { id: 'fanfic' as ScenarioGenre, labelKey: 'genres.other', icon: '📝', color: 'from-emerald-600/30 to-teal-600/30 border-emerald-500/50' },
             ].map((genre) => (
               <button
                 key={genre.id}
@@ -10122,7 +10122,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                 data-testid={`button-genre-${genre.id}`}
               >
                 <span>{genre.icon}</span>
-                <span>{genre.label}</span>
+                <span>{t('callnask:' + genre.labelKey)}</span>
               </button>
             ))}
           </div>
@@ -10543,7 +10543,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
       {/* 🎬 V128.0: UI 재구성 - 2. 등장인물 (장르 다음) - V2에서는 위에서 렌더링됨 */}
       {!isFollowUp && !isHomeV2Enabled() && (
         <div className="space-y-2">
-          <label className="text-sm text-slate-400 font-medium">🎭 Characters (인물)</label>
+          <label className="text-sm text-slate-400 font-medium">🎭 {t('callnask:characters.title')}</label>
           <div className="flex flex-wrap gap-2 items-center">
             {/* 입력된 캐릭터 칩들 - 🎭 V310.0: displayName만 표시 (설정값은 백엔드로만 전달) */}
             {characterInputChips.map((char, idx) => (
@@ -10593,7 +10593,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                   setCharacterInputChips(prev => prev.slice(0, -1));
                 }
               }}
-              placeholder={characterInputChips.length === 0 ? "예: 셜록 홈즈(탐정), 로미오 (쉼표나 엔터로 구분)" : "추가 인물..."}
+              placeholder={characterInputChips.length === 0 ? t('callnask:characters.placeholder') : t('callnask:characters.addMore')}
               className="flex-1 min-w-[120px] px-3 py-1.5 bg-slate-800 border border-slate-600 rounded-full text-sm text-white placeholder-slate-500 focus:border-purple-500 focus:outline-none"
               data-testid="input-character"
             />
@@ -10621,7 +10621,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
               data-testid="button-add-me"
             >
               <User className="w-3.5 h-3.5" />
-              <span>{hasPersona ? '나 추가' : '내 프로필 설정'}</span>
+              <span>{hasPersona ? t('callnask:characters.addMe') : t('callnask:characters.setProfile')}</span>
             </button>
           </div>
         </div>
@@ -10970,10 +10970,10 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
           <div className="space-y-2 pt-2">
             <div className="flex items-center justify-between">
               <label className="text-xs text-slate-500 uppercase tracking-wide flex items-center gap-1">
-                📏 분량
+                📏 {t('callnask:length.title')}
               </label>
               <span className="text-sm text-cyan-400 font-medium">
-                {scenarioTargetTokens <= 2000 ? '짧게' : scenarioTargetTokens <= 4000 ? '보통' : scenarioTargetTokens <= 6000 ? '길게' : '최대'} ({(scenarioTargetTokens / 1000).toFixed(1)}k)
+                {scenarioTargetTokens <= 2000 ? t('callnask:length.short') : scenarioTargetTokens <= 4000 ? t('callnask:length.normal') : scenarioTargetTokens <= 6000 ? t('callnask:length.normal') : t('callnask:length.max')} ({(scenarioTargetTokens / 1000).toFixed(1)}k)
               </span>
             </div>
             <input
@@ -10987,8 +10987,8 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
               data-testid="slider-scenario-tokens"
             />
             <div className="flex justify-between text-xs text-slate-500">
-              <span>짧게</span>
-              <span>최대</span>
+              <span>{t('callnask:length.short')}</span>
+              <span>{t('callnask:length.max')}</span>
             </div>
           </div>
           
@@ -11496,7 +11496,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                       data-testid="button-fanfic-library"
                     >
                       <Heart className="w-4 h-4" />
-                      <span className="hidden sm:inline">보관함 ({savedFanficsList.length})</span>
+                      <span className="hidden sm:inline">{t('callnask:actions.archive')} ({savedFanficsList.length})</span>
                       <span className="sm:hidden">{savedFanficsList.length}</span>
                     </button>
                   )}
@@ -11518,7 +11518,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                       data-testid="button-manual-save"
                     >
                       <Save className="w-4 h-4" />
-                      <span className="hidden sm:inline">{hasUnsavedChanges ? '저장' : '저장됨'}</span>
+                      <span className="hidden sm:inline">{t('callnask:actions.save')}</span>
                     </button>
                   )}
                   
@@ -11530,7 +11530,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                     data-testid="button-director-edit"
                   >
                     <Edit3 className="w-4 h-4" />
-                    <span className="hidden sm:inline">편집</span>
+                    <span className="hidden sm:inline">{t('callnask:actions.edit')}</span>
                   </button>
                   
                   {/* 📢 V95.0: 공유 버튼 - Cinematic Share 스냅샷 저장 후 공유 */}

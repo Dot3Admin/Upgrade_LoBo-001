@@ -1,0 +1,78 @@
+{
+  "genres": {
+    "romance": "Romance",
+    "possession": "Possession",
+    "regression": "Regression",
+    "office": "Office",
+    "school": "School",
+    "fantasy": "Fantasy",
+    "comedy": "Comedy",
+    "other": "Other",
+    "comedyAlt": "Comedy/Sitcom"
+  },
+  "characters": {
+    "title": "Characters",
+    "placeholder": "e.g., Sherlock Holmes (detective), Romeo (separate with comma or enter)",
+    "addMore": "Add more characters...",
+    "addMe": "Add Me",
+    "setProfile": "Set My Profile",
+    "noParticipants": "No participants"
+  },
+  "options": {
+    "relationship": "Relationship",
+    "location": "Location",
+    "time": "Time",
+    "hook": "Hook",
+    "trope": "Trope",
+    "tone": "Tone",
+    "style": "Style",
+    "adult": "+19"
+  },
+  "scenario": {
+    "keySituation": "Key situation to portray",
+    "keySituationPlaceholder": "e.g., Two people who broke up 5 years ago reunite by chance on a rainy rooftop, revealing secrets they couldn't share before",
+    "worldview": "WORLDVIEW",
+    "worldviewPlaceholder": "e.g., A world where international tensions are high due to climate crisis",
+    "plot": "PLOT",
+    "plotPlaceholder": "e.g., Each leader announces their position and the debate intensifies"
+  },
+  "length": {
+    "title": "Length",
+    "thisScene": "This Scene Length",
+    "short": "Short",
+    "max": "Max",
+    "normal": "Normal"
+  },
+  "actions": {
+    "archive": "Archive",
+    "aiFill": "AI Auto-fill Empty Fields",
+    "next": "Next",
+    "save": "Save",
+    "share": "Share",
+    "edit": "Edit",
+    "continue": "Continue"
+  },
+  "dropdown": {
+    "selectRelationship": "Select Relationship",
+    "selectLocation": "📍 Location",
+    "selectTime": "⏰ Time",
+    "selectHook": "🪝 Hook",
+    "selectTrope": "🎭 Trope",
+    "selectTone": "💬 Tone",
+    "selectStyle": "✍️ Style"
+  },
+  "adult": {
+    "off": "OFF",
+    "on": "ON"
+  },
+  "director": {
+    "title": "Director Mode",
+    "casting": "CASTING",
+    "newCharacter": "Add New Character",
+    "contentLength": "CONTENT LENGTH",
+    "newConflict": "New conflict/character appears"
+  },
+  "footer": {
+    "disclaimer": "myDelu is an AI-powered creative writing platform. All characters and stories generated are fictional and do not represent the views or identities of any real person or entity."
+  }
+}

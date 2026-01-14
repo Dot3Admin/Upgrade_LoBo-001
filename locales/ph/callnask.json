@@ -1,0 +1,78 @@
+{
+  "genres": {
+    "romance": "Romance",
+    "possession": "Possession",
+    "regression": "Regression",
+    "office": "Office",
+    "school": "School",
+    "fantasy": "Fantasy",
+    "comedy": "Comedy",
+    "other": "Iba Pa",
+    "comedyAlt": "Comedy/Sitcom"
+  },
+  "characters": {
+    "title": "Mga Karakter",
+    "placeholder": "hal: Sherlock Holmes (detective), Romeo (paghiwalayin gamit ang comma o enter)",
+    "addMore": "Magdagdag ng mga karakter...",
+    "addMe": "Idagdag Ako",
+    "setProfile": "I-set ang Aking Profile",
+    "noParticipants": "Walang kalahok"
+  },
+  "options": {
+    "relationship": "Relasyon",
+    "location": "Lokasyon",
+    "time": "Oras",
+    "hook": "Hook",
+    "trope": "Trope",
+    "tone": "Tono",
+    "style": "Istilo",
+    "adult": "+19"
+  },
+  "scenario": {
+    "keySituation": "Pangunahing sitwasyon na gustong ipakita",
+    "keySituationPlaceholder": "hal: Dalawang taong naghiwalay 5 taon na ang nakakaraan ay nagkita muli nang di-inaasahan sa bubong habang umuulan, nagbubunyag ng mga lihim na hindi nila naibahagi noon",
+    "worldview": "WORLDVIEW",
+    "worldviewPlaceholder": "hal: Isang mundo kung saan mataas ang internasyonal na tensyon dahil sa climate crisis",
+    "plot": "PLOT",
+    "plotPlaceholder": "hal: Bawat lider ay nag-aanunsyo ng kanilang posisyon at tumitindi ang debate"
+  },
+  "length": {
+    "title": "Haba",
+    "thisScene": "Haba ng Scene na Ito",
+    "short": "Maikli",
+    "max": "Maximum",
+    "normal": "Normal"
+  },
+  "actions": {
+    "archive": "Archive",
+    "aiFill": "AI Auto-fill ng Blangkong Fields",
+    "next": "Susunod",
+    "save": "I-save",
+    "share": "I-share",
+    "edit": "I-edit",
+    "continue": "Magpatuloy"
+  },
+  "dropdown": {
+    "selectRelationship": "Pumili ng Relasyon",
+    "selectLocation": "📍 Lokasyon",
+    "selectTime": "⏰ Oras",
+    "selectHook": "🪝 Hook",
+    "selectTrope": "🎭 Trope",
+    "selectTone": "💬 Tono",
+    "selectStyle": "✍️ Istilo"
+  },
+  "adult": {
+    "off": "OFF",
+    "on": "ON"
+  },
+  "director": {
+    "title": "Director Mode",
+    "casting": "CASTING",
+    "newCharacter": "Magdagdag ng Bagong Karakter",
+    "contentLength": "HABA NG CONTENT",
+    "newConflict": "Bagong conflict/karakter lumilitaw"
+  },
+  "footer": {
+    "disclaimer": "Ang myDelu ay isang AI-powered creative writing platform. Lahat ng mga karakter at kwento na nabuo ay fictional at hindi kumakatawan sa mga pananaw o pagkakakilanlan ng sinumang tunay na tao o entity."
+  }
+}

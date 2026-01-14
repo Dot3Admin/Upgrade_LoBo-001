@@ -1,0 +1,78 @@
+{
+  "genres": {
+    "romance": "로맨스",
+    "possession": "빙의물",
+    "regression": "회귀물",
+    "office": "오피스물",
+    "school": "학원물",
+    "fantasy": "판타지",
+    "comedy": "코미디",
+    "other": "기타",
+    "comedyAlt": "만담/코미디"
+  },
+  "characters": {
+    "title": "Characters (인물)",
+    "placeholder": "예: 셜록 홈즈(탐정), 로미오 (쉼표나 엔터로 구분)",
+    "addMore": "추가 인물...",
+    "addMe": "나 추가",
+    "setProfile": "내 프로필 설정",
+    "noParticipants": "참여 인물이 없습니다"
+  },
+  "options": {
+    "relationship": "관계 설정",
+    "location": "Location",
+    "time": "Time",
+    "hook": "Hook",
+    "trope": "Trope",
+    "tone": "Tone",
+    "style": "Style",
+    "adult": "+19"
+  },
+  "scenario": {
+    "keySituation": "연출하고 싶은 핵심 상황",
+    "keySituationPlaceholder": "예: 5년 전 헤어진 두 사람이 쏟아지는 빗속 루프탑에서 우연히 재회하여, 당시 말하지 못했던 비밀을 털어놓는 감정적인 순간",
+    "worldview": "WORLDVIEW",
+    "worldviewPlaceholder": "예: 기후 위기로 국제 긴장이 고조된 상황",
+    "plot": "PLOT",
+    "plotPlaceholder": "예: 각 리더들이 자신의 입장을 발표하고 논쟁이 격화되는 상황"
+  },
+  "length": {
+    "title": "분량",
+    "thisScene": "이번 Scene 분량",
+    "short": "짧게",
+    "max": "최대",
+    "normal": "보통"
+  },
+  "actions": {
+    "archive": "보관함",
+    "aiFill": "빈 필드 AI 채우기",
+    "next": "Next",
+    "save": "저장",
+    "share": "공유",
+    "edit": "편집",
+    "continue": "이어서 생성"
+  },
+  "dropdown": {
+    "selectRelationship": "관계 설정",
+    "selectLocation": "📍 Location",
+    "selectTime": "⏰ Time",
+    "selectHook": "🪝 Hook",
+    "selectTrope": "🎭 Trope",
+    "selectTone": "💬 Tone",
+    "selectStyle": "✍️ Style"
+  },
+  "adult": {
+    "off": "OFF",
+    "on": "ON"
+  },
+  "director": {
+    "title": "감독 모드",
+    "casting": "CASTING",
+    "newCharacter": "새 인물 추가",
+    "contentLength": "CONTENT LENGTH",
+    "newConflict": "새로운 갈등/인물 등장"
+  },
+  "footer": {
+    "disclaimer": "myDelu is an AI-powered creative writing platform. All characters and stories generated are fictional and do not represent the views or identities of any real person or entity."
+  }
+}

@@ -1,0 +1,78 @@
+{
+  "genres": {
+    "romance": "ロマンス",
+    "possession": "憑依物",
+    "regression": "回帰物",
+    "office": "オフィス物",
+    "school": "学園物",
+    "fantasy": "ファンタジー",
+    "comedy": "コメディ",
+    "other": "その他",
+    "comedyAlt": "コント/コメディ"
+  },
+  "characters": {
+    "title": "キャラクター（登場人物）",
+    "placeholder": "例: シャーロック・ホームズ(探偵), ロミオ (カンマまたはEnterで区切る)",
+    "addMore": "キャラクターを追加...",
+    "addMe": "自分を追加",
+    "setProfile": "マイプロフィール設定",
+    "noParticipants": "参加者がいません"
+  },
+  "options": {
+    "relationship": "関係設定",
+    "location": "ロケーション",
+    "time": "時間",
+    "hook": "フック",
+    "trope": "トロープ",
+    "tone": "トーン",
+    "style": "スタイル",
+    "adult": "+19"
+  },
+  "scenario": {
+    "keySituation": "演出したい重要な場面",
+    "keySituationPlaceholder": "例: 5年前に別れた二人が雨の屋上で偶然再会し、当時言えなかった秘密を打ち明ける感情的な瞬間",
+    "worldview": "世界観",
+    "worldviewPlaceholder": "例: 気候危機で国際的な緊張が高まっている状況",
+    "plot": "プロット",
+    "plotPlaceholder": "例: 各リーダーが自分の立場を発表し、議論が激化する状況"
+  },
+  "length": {
+    "title": "分量",
+    "thisScene": "このシーンの分量",
+    "short": "短め",
+    "max": "最大",
+    "normal": "普通"
+  },
+  "actions": {
+    "archive": "保管庫",
+    "aiFill": "空欄をAI自動入力",
+    "next": "次へ",
+    "save": "保存",
+    "share": "共有",
+    "edit": "編集",
+    "continue": "続きを生成"
+  },
+  "dropdown": {
+    "selectRelationship": "関係を選択",
+    "selectLocation": "📍 ロケーション",
+    "selectTime": "⏰ 時間",
+    "selectHook": "🪝 フック",
+    "selectTrope": "🎭 トロープ",
+    "selectTone": "💬 トーン",
+    "selectStyle": "✍️ スタイル"
+  },
+  "adult": {
+    "off": "OFF",
+    "on": "ON"
+  },
+  "director": {
+    "title": "監督モード",
+    "casting": "キャスティング",
+    "newCharacter": "新キャラクター追加",
+    "contentLength": "コンテンツ長",
+    "newConflict": "新しい葛藤/キャラクター登場"
+  },
+  "footer": {
+    "disclaimer": "myDeluはAI搭載のクリエイティブライティングプラットフォームです。生成されたすべてのキャラクターとストーリーはフィクションであり、実在の人物や団体の見解やアイデンティティを表すものではありません。"
+  }
+}
