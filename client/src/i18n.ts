@@ -26,6 +26,62 @@ import jpAdmin from '../../locales/jp/admin.json';
 import jpError from '../../locales/jp/error.json';
 import jpHome from '../../locales/jp/home.json';
 
+import esCommon from '../../locales/es/common.json';
+import esAuth from '../../locales/es/auth.json';
+import esChat from '../../locales/es/chat.json';
+import esAgent from '../../locales/es/agent.json';
+import esAdmin from '../../locales/es/admin.json';
+import esError from '../../locales/es/error.json';
+import esHome from '../../locales/es/home.json';
+
+import ptCommon from '../../locales/pt/common.json';
+import ptAuth from '../../locales/pt/auth.json';
+import ptChat from '../../locales/pt/chat.json';
+import ptAgent from '../../locales/pt/agent.json';
+import ptAdmin from '../../locales/pt/admin.json';
+import ptError from '../../locales/pt/error.json';
+import ptHome from '../../locales/pt/home.json';
+
+import phCommon from '../../locales/ph/common.json';
+import phAuth from '../../locales/ph/auth.json';
+import phChat from '../../locales/ph/chat.json';
+import phAgent from '../../locales/ph/agent.json';
+import phAdmin from '../../locales/ph/admin.json';
+import phError from '../../locales/ph/error.json';
+import phHome from '../../locales/ph/home.json';
+
+import zhCommon from '../../locales/zh/common.json';
+import zhAuth from '../../locales/zh/auth.json';
+import zhChat from '../../locales/zh/chat.json';
+import zhAgent from '../../locales/zh/agent.json';
+import zhAdmin from '../../locales/zh/admin.json';
+import zhError from '../../locales/zh/error.json';
+import zhHome from '../../locales/zh/home.json';
+
+import thCommon from '../../locales/th/common.json';
+import thAuth from '../../locales/th/auth.json';
+import thChat from '../../locales/th/chat.json';
+import thAgent from '../../locales/th/agent.json';
+import thAdmin from '../../locales/th/admin.json';
+import thError from '../../locales/th/error.json';
+import thHome from '../../locales/th/home.json';
+
+import hiCommon from '../../locales/hi/common.json';
+import hiAuth from '../../locales/hi/auth.json';
+import hiChat from '../../locales/hi/chat.json';
+import hiAgent from '../../locales/hi/agent.json';
+import hiAdmin from '../../locales/hi/admin.json';
+import hiError from '../../locales/hi/error.json';
+import hiHome from '../../locales/hi/home.json';
+
+import ruCommon from '../../locales/ru/common.json';
+import ruAuth from '../../locales/ru/auth.json';
+import ruChat from '../../locales/ru/chat.json';
+import ruAgent from '../../locales/ru/agent.json';
+import ruAdmin from '../../locales/ru/admin.json';
+import ruError from '../../locales/ru/error.json';
+import ruHome from '../../locales/ru/home.json';
+
 const resources = {
   ko: {
     common: koCommon,
@@ -54,6 +110,69 @@ const resources = {
     error: jpError,
     home: jpHome,
   },
+  es: {
+    common: esCommon,
+    auth: esAuth,
+    chat: esChat,
+    agent: esAgent,
+    admin: esAdmin,
+    error: esError,
+    home: esHome,
+  },
+  pt: {
+    common: ptCommon,
+    auth: ptAuth,
+    chat: ptChat,
+    agent: ptAgent,
+    admin: ptAdmin,
+    error: ptError,
+    home: ptHome,
+  },
+  ph: {
+    common: phCommon,
+    auth: phAuth,
+    chat: phChat,
+    agent: phAgent,
+    admin: phAdmin,
+    error: phError,
+    home: phHome,
+  },
+  zh: {
+    common: zhCommon,
+    auth: zhAuth,
+    chat: zhChat,
+    agent: zhAgent,
+    admin: zhAdmin,
+    error: zhError,
+    home: zhHome,
+  },
+  th: {
+    common: thCommon,
+    auth: thAuth,
+    chat: thChat,
+    agent: thAgent,
+    admin: thAdmin,
+    error: thError,
+    home: thHome,
+  },
+  hi: {
+    common: hiCommon,
+    auth: hiAuth,
+    chat: hiChat,
+    agent: hiAgent,
+    admin: hiAdmin,
+    error: hiError,
+    home: hiHome,
+  },
+  ru: {
+    common: ruCommon,
+    auth: ruAuth,
+    chat: ruChat,
+    agent: ruAgent,
+    admin: ruAdmin,
+    error: ruError,
+    home: ruHome,
+  },
 };
 
 i18n
@@ -64,7 +183,7 @@ i18n
     defaultNS: 'common',
     ns: ['common', 'auth', 'chat', 'agent', 'admin', 'error', 'home'],
     fallbackLng: 'en',
-    supportedLngs: ['ko', 'en', 'jp'],
+    supportedLngs: ['ko', 'en', 'jp', 'es', 'pt', 'ph', 'zh', 'th', 'hi', 'ru'],
     detection: {
       order: ['localStorage', 'navigator', 'htmlTag'],
       caches: ['localStorage'],
