@@ -11209,7 +11209,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
           {viewMode === 'HOME' ? (
             <>
               {/* 로고 영역 + 국가 선택 - V527: 양 끝 배치 레이아웃 */}
-              <div className="flex items-center justify-between px-5">
+              <div className="flex items-center justify-between px-5 h-14 overflow-hidden">
                 {/* 왼쪽: 닉네임 버튼 */}
                 <div className="flex-1 flex justify-start">
                   <button
