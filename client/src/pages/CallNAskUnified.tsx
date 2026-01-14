@@ -11247,10 +11247,12 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                   }}
                   data-testid="logo-home-button"
                 >
-                  <h1 
-                    className="text-3xl md:text-4xl font-bold text-white tracking-tight mb-1"
-                    data-testid="text-logo"
-                  >myDelu</h1>
+                  <img 
+                    src="/mydelu-logo.png" 
+                    alt="myDelu" 
+                    className="h-12 md:h-14 mx-auto mb-1"
+                    data-testid="img-logo"
+                  />
                   <p className="text-xs font-mono font-medium text-cyan-500 tracking-tight" style={{ wordSpacing: '-0.15em' }}>Interactive AI Fan-fic & Story Simulation</p>
                 </div>
                 {/* 오른쪽: 언어 선택 버튼 */}
