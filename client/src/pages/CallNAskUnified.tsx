@@ -15684,9 +15684,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
         <div 
           className="fixed inset-0 z-[100] flex items-center justify-center transition-opacity duration-500"
           style={{ 
-            backgroundColor: 'rgba(0, 0, 0, 0.85)',
-            backdropFilter: 'blur(8px)',
-            WebkitBackdropFilter: 'blur(8px)'
+            backgroundColor: 'rgba(0, 0, 0, 0.5)'
           }}
           data-testid="scene-generation-overlay"
         >
