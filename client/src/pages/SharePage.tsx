@@ -1,7 +1,8 @@
 import { useParams } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { Home, Share2, Check, ExternalLink, User, Heart, Eye } from "lucide-react";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Home, Share2, Check, ExternalLink, User, Heart, Eye, FileText } from "lucide-react";
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { useState, useRef, useMemo, useEffect } from "react";
@@ -320,6 +321,9 @@ export default function SharePage() {
 
   // V260: 비공개 콘텐츠 상태
   const [isPrivate, setIsPrivate] = useState(false);
+  
+  // 📜 V530: Disclaimer Modal
+  const [showDisclaimerModal, setShowDisclaimerModal] = useState(false);
   
   const { data: sharedData, isLoading, error } = useQuery<SnapshotData>({
     queryKey: ['/api/share', shareId],
@@ -757,6 +761,67 @@ export default function SharePage() {
             </div>
           );
         })}
+        
+        {/* 📜 V530: Legal Disclaimer */}
+        <div className="mt-8 pt-6 border-t border-slate-700/50 text-center" data-testid="legal-disclaimer-share">
+          <p className="text-[11px] text-[#888] leading-relaxed max-w-lg mx-auto">
+            myDelu is an AI-powered creative writing platform. All characters and stories generated are fictional and do not represent the views or identities of any real person or entity.
+          </p>
+          <button
+            onClick={() => setShowDisclaimerModal(true)}
+            className="mt-2 text-[11px] text-cyan-500 hover:text-cyan-400 underline transition-colors"
+            data-testid="link-disclaimer-terms"
+          >
+            Disclaimer & Terms of Use
+          </button>
+        </div>
+        
+        {/* 📜 V530: Disclaimer & Terms Modal */}
+        <Dialog open={showDisclaimerModal} onOpenChange={setShowDisclaimerModal}>
+          <DialogContent className="bg-slate-900 border-slate-700 max-w-2xl max-h-[80vh] overflow-y-auto">
+            <DialogHeader>
+              <DialogTitle className="text-white flex items-center gap-2">
+                <FileText className="w-5 h-5 text-cyan-400" />
+                Disclaimer & Terms of Use
+              </DialogTitle>
+            </DialogHeader>
+            <div className="space-y-4 pt-2 text-slate-300 text-sm leading-relaxed">
+              <section>
+                <h3 className="text-white font-semibold mb-2">1. Nature of Content</h3>
+                <p>myDelu is an AI-powered creative writing platform. All characters, stories, dialogues, and scenarios generated through this service are entirely fictional and are created solely for entertainment and creative purposes.</p>
+              </section>
+              
+              <section>
+                <h3 className="text-white font-semibold mb-2">2. No Real Person Representation</h3>
+                <p>The characters and narratives produced do not represent, endorse, or reflect the views, beliefs, opinions, or identities of any real person, living or deceased, or any real organization or entity. Any resemblance to actual persons or events is purely coincidental and unintentional.</p>
+              </section>
+              
+              <section>
+                <h3 className="text-white font-semibold mb-2">3. User Responsibility</h3>
+                <p>Users are responsible for their use of the generated content. Users agree not to use the platform to create content that is defamatory, harassing, or infringing on the rights of others. Users should exercise discretion when sharing generated content publicly.</p>
+              </section>
+              
+              <section>
+                <h3 className="text-white font-semibold mb-2">4. No Warranty</h3>
+                <p>The service is provided "as is" without warranties of any kind. We do not guarantee the accuracy, completeness, or reliability of any generated content.</p>
+              </section>
+              
+              <section>
+                <h3 className="text-white font-semibold mb-2">5. Limitation of Liability</h3>
+                <p>myDelu and its operators shall not be liable for any damages arising from the use of this service or the content generated through it.</p>
+              </section>
+              
+              <section>
+                <h3 className="text-white font-semibold mb-2">6. Age Restriction</h3>
+                <p>Users must be at least 18 years of age to access content marked as adult (+19). By enabling adult content filters, users confirm they meet this age requirement.</p>
+              </section>
+              
+              <div className="pt-4 border-t border-slate-700 text-center">
+                <p className="text-xs text-slate-500">Last updated: January 2026</p>
+              </div>
+            </div>
+          </DialogContent>
+        </Dialog>
         
         {/* 하단 여백 */}
         <div className="h-20" />

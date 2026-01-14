@@ -13,7 +13,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerClose } from "@/components/ui/drawer";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { Send, ExternalLink, Plus, MessageCircle, Check, Home, RotateCcw, Newspaper, Globe, Building2, Laptop, Tv, Trophy, Heart, Star, TrendingUp, Link2, Lightbulb, Swords, ChevronRight, Sparkles, Share2, ChevronDown, Target, Zap, Search, Loader2, X, Reply, Info, Users, AlertTriangle, Edit3, Trash2, ArrowLeftRight, Save, Play, RefreshCw, User, Copy } from "lucide-react";
+import { Send, ExternalLink, Plus, MessageCircle, Check, Home, RotateCcw, Newspaper, Globe, Building2, Laptop, Tv, Trophy, Heart, Star, TrendingUp, Link2, Lightbulb, Swords, ChevronRight, Sparkles, Share2, ChevronDown, Target, Zap, Search, Loader2, X, Reply, Info, Users, AlertTriangle, Edit3, Trash2, ArrowLeftRight, Save, Play, RefreshCw, User, Copy, FileText } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 // NodeBar removed - replaced by inline TeaserCarousel (Step 16)
 import { SmartChip, type SmartChipData } from "@/components/SmartChip";
@@ -1685,6 +1685,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const [nicknameError, setNicknameError] = useState<string | null>(null);
   const [isCheckingAvailability, setIsCheckingAvailability] = useState(false);
   const [nicknameAvailable, setNicknameAvailable] = useState<boolean | null>(null);
+  
+  // 📜 V530: Disclaimer Modal
+  const [showDisclaimerModal, setShowDisclaimerModal] = useState(false);
   
   // 🎬 V165.7: CallNAsk 전용 스크롤 잠금 - 채팅 인터페이스용 고정 레이아웃
   useEffect(() => {
@@ -10981,6 +10984,20 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
             </div>
           </div>
           
+          {/* 📜 V530: Legal Disclaimer */}
+          <div className="mt-8 mb-4 pb-32 text-center" data-testid="legal-disclaimer-home">
+            <p className="text-[11px] text-[#888] leading-relaxed">
+              myDelu is an AI-powered creative writing platform. All characters and stories generated are fictional and do not represent the views or identities of any real person or entity.
+            </p>
+            <button
+              onClick={() => setShowDisclaimerModal(true)}
+              className="mt-2 text-[11px] text-cyan-500 hover:text-cyan-400 underline transition-colors"
+              data-testid="link-disclaimer-terms"
+            >
+              Disclaimer & Terms of Use
+            </button>
+          </div>
+          
           {/* 🎬 V520.22: 하단 액션 바 - hideActionBar가 false일 때만 표시 (3-프레임 레이아웃에서는 푸터로 분리) */}
           {!hideActionBar && renderScenarioActionBar()}
           
@@ -11114,6 +11131,54 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
           </div>
         </DialogContent>
       </Dialog>
+      
+      {/* 📜 V530: Disclaimer & Terms of Use Modal */}
+      <Dialog open={showDisclaimerModal} onOpenChange={setShowDisclaimerModal}>
+        <DialogContent className="bg-slate-900 border-slate-700 max-w-2xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="text-white flex items-center gap-2">
+              <FileText className="w-5 h-5 text-cyan-400" />
+              Disclaimer & Terms of Use
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 pt-2 text-slate-300 text-sm leading-relaxed">
+            <section>
+              <h3 className="text-white font-semibold mb-2">1. Nature of Content</h3>
+              <p>myDelu is an AI-powered creative writing platform. All characters, stories, dialogues, and scenarios generated through this service are entirely fictional and are created solely for entertainment and creative purposes.</p>
+            </section>
+            
+            <section>
+              <h3 className="text-white font-semibold mb-2">2. No Real Person Representation</h3>
+              <p>The characters and narratives produced do not represent, endorse, or reflect the views, beliefs, opinions, or identities of any real person, living or deceased, or any real organization or entity. Any resemblance to actual persons or events is purely coincidental and unintentional.</p>
+            </section>
+            
+            <section>
+              <h3 className="text-white font-semibold mb-2">3. User Responsibility</h3>
+              <p>Users are responsible for their use of the generated content. Users agree not to use the platform to create content that is defamatory, harassing, or infringing on the rights of others. Users should exercise discretion when sharing generated content publicly.</p>
+            </section>
+            
+            <section>
+              <h3 className="text-white font-semibold mb-2">4. No Warranty</h3>
+              <p>The service is provided "as is" without warranties of any kind. We do not guarantee the accuracy, completeness, or reliability of any generated content.</p>
+            </section>
+            
+            <section>
+              <h3 className="text-white font-semibold mb-2">5. Limitation of Liability</h3>
+              <p>myDelu and its operators shall not be liable for any damages arising from the use of this service or the content generated through it.</p>
+            </section>
+            
+            <section>
+              <h3 className="text-white font-semibold mb-2">6. Age Restriction</h3>
+              <p>Users must be at least 18 years of age to access content marked as adult (+19). By enabling adult content filters, users confirm they meet this age requirement.</p>
+            </section>
+            
+            <div className="pt-4 border-t border-slate-700 text-center">
+              <p className="text-xs text-slate-500">Last updated: January 2026</p>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+      
       {/* 🎬 V94.0: Director Mode - 캐스케이드 옵션 다이얼로그 */}
       <Dialog open={cascadeDialog !== null} onOpenChange={(open) => !open && setCascadeDialog(null)}>
         <DialogContent className="bg-slate-900 border-slate-700 max-w-md">
@@ -11210,21 +11275,43 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
             <>
               {/* 로고 영역 + 국가 선택 - V527: 양 끝 배치 레이아웃 */}
               <div className="flex items-center justify-between px-5 h-14 overflow-hidden">
-                {/* 왼쪽: 닉네임 버튼 */}
+                {/* 왼쪽: 닉네임 드롭다운 메뉴 */}
                 <div className="flex-1 flex justify-start">
-                  <button
-                    onClick={() => {
-                      setNicknameInput(nickname || '');
-                      setNicknameError(null);
-                      setNicknameAvailable(null);
-                      setShowNicknameModal(true);
-                    }}
-                    className="flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-slate-300 bg-slate-800 border border-slate-700 rounded-lg hover:bg-slate-700 hover:border-slate-600 transition-colors"
-                    data-testid="btn-nickname"
-                  >
-                    <User className="w-4 h-4" />
-                    <span className="hidden sm:inline">{hasNickname ? `${nickname}님` : '필명 설정'}</span>
-                  </button>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <button
+                        className="flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-slate-300 bg-slate-800 border border-slate-700 rounded-lg hover:bg-slate-700 hover:border-slate-600 transition-colors"
+                        data-testid="btn-nickname"
+                      >
+                        <User className="w-4 h-4" />
+                        <span className="hidden sm:inline">{hasNickname ? `${nickname}님` : '필명 설정'}</span>
+                        <ChevronDown className="w-3 h-3 text-slate-400" />
+                      </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="start" className="bg-slate-800 border-slate-700 min-w-[180px]">
+                      <DropdownMenuItem
+                        onClick={() => {
+                          setNicknameInput(nickname || '');
+                          setNicknameError(null);
+                          setNicknameAvailable(null);
+                          setShowNicknameModal(true);
+                        }}
+                        className="flex items-center gap-2 cursor-pointer text-slate-300 hover:bg-slate-700"
+                        data-testid="menu-edit-nickname"
+                      >
+                        <User className="w-4 h-4" />
+                        <span>{hasNickname ? '필명 변경' : '필명 설정'}</span>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onClick={() => setShowDisclaimerModal(true)}
+                        className="flex items-center gap-2 cursor-pointer text-slate-300 hover:bg-slate-700"
+                        data-testid="menu-disclaimer-terms"
+                      >
+                        <FileText className="w-4 h-4" />
+                        <span>Disclaimer & Terms</span>
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                 </div>
                 {/* 중앙: 로고 (고정) - 클릭 시 홈 초기화 */}
                 <div 
