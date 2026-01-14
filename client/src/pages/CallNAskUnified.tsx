@@ -15702,7 +15702,9 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
             {/* 메시지 */}
             <div className="text-center space-y-3">
               <p className="text-xl font-medium text-white">
-                {countryConfig.languageCode === 'ko' ? '작가가 첫 페이지를 집필 중입니다...' : 'The author is writing the first page...'}
+                {countryConfig.languageCode === 'ko' 
+                  ? `작가가 Scene ${currentSceneNumber}을 집필 중입니다...` 
+                  : `The author is writing Scene ${currentSceneNumber}...`}
               </p>
               
               {/* 진행률 표시 */}
