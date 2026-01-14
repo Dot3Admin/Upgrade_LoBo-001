@@ -10040,33 +10040,9 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
             </div>
           </div>
 
-          {/* 2. +19 Toggle - 인물 다음 */}
-          <div className="flex items-center justify-between py-2 px-3 bg-[#1a1f2e] rounded-lg">
-            <label className="text-sm text-gray-300 flex items-center gap-2">
-              <span className="text-pink-400">+19</span>
-              성인 콘텐츠
-            </label>
-            <button
-              type="button"
-              onClick={() => {
-                const newValue = !fanficOptions.adultContent;
-                setFanficOptions(prev => ({ ...prev, adultContent: newValue }));
-                setScenarioOptionsV2(prev => ({ ...prev, adultContent: newValue }));
-              }}
-              className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors ${
-                fanficOptions.adultContent ? 'bg-pink-500' : 'bg-gray-600'
-              }`}
-              data-testid="toggle-adult-content-v2"
-            >
-              <span
-                className={`inline-block h-4 w-4 transform rounded-full bg-white transition-transform ${
-                  fanficOptions.adultContent ? 'translate-x-6' : 'translate-x-1'
-                }`}
-              />
-            </button>
-          </div>
+          {/* V523: +19 토글이 ScenarioDropdowns 내부 드롭다운 그리드로 이동됨 */}
 
-          {/* 3. Genre Buttons - +19 다음 */}
+          {/* 2. Genre Buttons - 인물 다음 */}
           <div className="flex flex-wrap gap-2">
             {[
               { value: 'romance', label: '로맨스' },
@@ -14472,6 +14448,20 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                       // 🎬 V161.0: 가장 최근 Scene의 설정을 상속 (없으면 scenarioFields 사용)
                       // 🎬 V520.9: coreSituation과 plot은 항상 비워두고 새로 작성
                       const lastScene = sceneHistory.length > 0 ? sceneHistory[sceneHistory.length - 1] : null;
+                      
+                      // 🧪 V523: 테스트 로그 - 씬 전환 시 옵션값 상속 확인
+                      console.log('[🧪 SCENE_INHERIT] New Scene button clicked:', {
+                        previousSceneNumber: lastScene?.sceneNumber || 0,
+                        inheritedSettings: {
+                          time: lastScene?.settings.time || scenarioFields.time,
+                          location: lastScene?.settings.location || scenarioFields.location,
+                          worldview: lastScene?.settings.worldview || scenarioFields.worldview,
+                        },
+                        inheritedGenre: lastScene?.genre,
+                        inheritedFanficOptions: lastScene?.fanficOptions,
+                        currentScenarioOptionsV2: scenarioOptionsV2,
+                      });
+                      
                       setDirectorsNoteFields({
                         coreSituation: '', // 항상 새로 입력
                         time: lastScene?.settings.time || scenarioFields.time,

@@ -6,7 +6,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { Switch } from '@/components/ui/switch';
 import { Label } from '@/components/ui/label';
 import {
   GENRE_OPTIONS,
@@ -53,6 +52,62 @@ interface DropdownWithCustomProps {
   disabled?: boolean;
   blinkActive?: boolean; // V521: Sequential blink animation
   blinkDelayMs?: number; // V521: Delay before blink starts
+}
+
+// V523: +19 ON/OFF 버튼 (드롭다운과 동일한 디자인)
+interface AdultContentButtonProps {
+  value: boolean;
+  onChange: (checked: boolean) => void;
+  disabled?: boolean;
+  blinkActive?: boolean;
+  blinkDelayMs?: number;
+}
+
+function AdultContentButton({
+  value,
+  onChange,
+  disabled,
+  blinkActive,
+  blinkDelayMs = 0,
+}: AdultContentButtonProps) {
+  const [shouldBlink, setShouldBlink] = useState(false);
+
+  useEffect(() => {
+    if (blinkActive) {
+      const timer = setTimeout(() => {
+        setShouldBlink(true);
+        setTimeout(() => setShouldBlink(false), 60);
+      }, blinkDelayMs);
+      return () => clearTimeout(timer);
+    } else {
+      setShouldBlink(false);
+    }
+  }, [blinkActive, blinkDelayMs]);
+
+  return (
+    <div className="space-y-2">
+      <Label className="text-xs text-gray-400 flex items-center gap-1">
+        <span>🔞</span>
+        +19
+      </Label>
+      <button
+        type="button"
+        onClick={() => onChange(!value)}
+        disabled={disabled}
+        className={`w-full h-10 px-3 rounded-md border text-sm font-medium transition-all flex items-center justify-between ${
+          shouldBlink ? 'dropdown-blink-animate' : ''
+        } ${
+          value
+            ? 'bg-pink-600/30 border-pink-500 text-pink-300'
+            : 'bg-[#1a1f2e] border-gray-700 text-gray-400'
+        } ${disabled ? 'opacity-50 cursor-not-allowed' : 'hover:bg-gray-700'}`}
+        data-testid="toggle-adult-content"
+      >
+        <span>{value ? 'ON' : 'OFF'}</span>
+        <span className={`w-3 h-3 rounded-full ${value ? 'bg-pink-400' : 'bg-gray-600'}`} />
+      </button>
+    </div>
+  );
 }
 
 function DropdownWithCustom({
@@ -188,40 +243,25 @@ export function ScenarioDropdowns({ value, onChange, disabled, hideGenreAndAdult
       {/* V521: Inject CSS for blink animation */}
       <style dangerouslySetInnerHTML={{ __html: blinkAnimationStyle }} />
       {/* Genre buttons and +19 toggle - can be hidden when rendered externally */}
+      {/* V523: +19 토글을 드롭다운 그리드로 이동, 장르 버튼만 여기에 표시 */}
       {!hideGenreAndAdult && (
-        <>
-          <div className="flex flex-wrap gap-2">
-            {GENRE_OPTIONS.map((option) => (
-              <button
-                key={option.value}
-                onClick={() => handleGenreChange(option.value)}
-                disabled={disabled}
-                className={`px-3 py-1.5 rounded-full text-sm transition-all ${
-                  value.genre === option.value
-                    ? 'bg-cyan-500 text-white'
-                    : 'bg-[#1a1f2e] text-gray-300 hover:bg-gray-700'
-                }`}
-                data-testid={`genre-${option.value}`}
-              >
-                {option.label}
-              </button>
-            ))}
-          </div>
-
-          <div className="flex items-center justify-between py-2 px-3 bg-[#1a1f2e] rounded-lg">
-            <Label htmlFor="adult-content" className="text-sm text-gray-300 flex items-center gap-2">
-              <span className="text-pink-400">+19</span>
-              성인 콘텐츠
-            </Label>
-            <Switch
-              id="adult-content"
-              checked={value.adultContent}
-              onCheckedChange={(checked) => updateField('adultContent', checked)}
+        <div className="flex flex-wrap gap-2">
+          {GENRE_OPTIONS.map((option) => (
+            <button
+              key={option.value}
+              onClick={() => handleGenreChange(option.value)}
               disabled={disabled}
-              data-testid="toggle-adult-content"
-            />
-          </div>
-        </>
+              className={`px-3 py-1.5 rounded-full text-sm transition-all ${
+                value.genre === option.value
+                  ? 'bg-cyan-500 text-white'
+                  : 'bg-[#1a1f2e] text-gray-300 hover:bg-gray-700'
+              }`}
+              data-testid={`genre-${option.value}`}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
       )}
 
       {/* V521: Grid with sequential inner-dropdown blink animation */}
@@ -316,6 +356,15 @@ export function ScenarioDropdowns({ value, onChange, disabled, hideGenreAndAdult
           disabled={disabled}
           blinkActive={isBlinking}
           blinkDelayMs={840}
+        />
+
+        {/* V523: +19 ON/OFF 버튼 (드롭다운과 동일한 디자인) */}
+        <AdultContentButton
+          value={value.adultContent}
+          onChange={(checked) => updateField('adultContent', checked)}
+          disabled={disabled}
+          blinkActive={isBlinking}
+          blinkDelayMs={980}
         />
       </div>
     </div>
