@@ -11226,8 +11226,27 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                     <span className="hidden sm:inline">{hasNickname ? `${nickname}님` : '필명 설정'}</span>
                   </button>
                 </div>
-                {/* 중앙: 로고 (고정) */}
-                <div className="text-center flex-shrink-0">
+                {/* 중앙: 로고 (고정) - 클릭 시 홈 초기화 */}
+                <div 
+                  className="text-center flex-shrink-0 cursor-pointer hover:opacity-80 transition-opacity"
+                  onClick={() => {
+                    // 설정 변경 여부 확인: 장르 선택, 캐릭터 입력, 드롭다운 선택 등
+                    const hasChanges = selectedGenre || 
+                      scenarioCharacters.some(c => c.trim()) || 
+                      Object.values(scenarioDropdowns).some(v => v && v.trim());
+                    
+                    if (hasChanges) {
+                      if (window.confirm(countryConfig.languageCode === 'ko' 
+                        ? '현재 입력한 모든 설정이 초기화됩니다. 홈 화면으로 새로고침 하시겠습니까?' 
+                        : 'All current settings will be reset. Refresh to home screen?')) {
+                        window.location.href = '/callnask';
+                      }
+                    } else {
+                      window.location.href = '/callnask';
+                    }
+                  }}
+                  data-testid="logo-home-button"
+                >
                   <h1 
                     className="text-3xl md:text-4xl font-bold text-white tracking-tight mb-1"
                     data-testid="text-logo"
