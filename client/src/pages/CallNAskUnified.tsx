@@ -4526,6 +4526,17 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
       sceneHistoryLength: sceneHistory.length
     });
     
+    // 📖 V520.24: Director's Note 생성 시 activeScenarioGenreRef 동기화
+    // 이렇게 해야 submitQuestion에서 생성되는 턴에 올바른 sceneGenre가 할당되고
+    // V520 Visual Narrative 렌더링이 정상 작동함
+    if (selectedGenre) {
+      const normalizedGenre = normalizeGenreFE(selectedGenre);
+      if (normalizedGenre) {
+        activeScenarioGenreRef.current = normalizedGenre;
+        console.log(`[📖 V520.24] Director's Note: activeScenarioGenreRef synced to '${normalizedGenre}'`);
+      }
+    }
+    
     // 🎬 Step 3: 새 Scene 생성 시 이전 Scene과 핵심 상황 중복 체크
     if (focusedSceneIndex === null && sceneHistory.length > 0 && directorsNoteFields.coreSituation.trim()) {
       const lastScene = sceneHistory[sceneHistory.length - 1];
@@ -4765,7 +4776,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
     characterInputChips, directorsNoteFields, lastScenarioSettingsHash, getSettingsHash,
     displayedMessages.length, currentSceneNumber, groupChatId, 
     directorsNoteMode, focusedSceneIndex, sceneHistory, toast,
-    scenarioFields, selectedGenre, fanficOptions, checkWordOverlap // 🎬 V162.4 + Step 3
+    scenarioFields, selectedGenre, fanficOptions, checkWordOverlap, normalizeGenreFE // 🎬 V162.4 + Step 3 + V520.24
     // Note: submitQuestion is intentionally omitted - defined later in component
   ]);
   
@@ -9285,20 +9296,20 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
         return undefined;
       };
       
-      // 🎬 V521 Phase 3: HOME V2 드롭다운 옵션들을 fanficOptions에 병합
+      // 🎬 V521 Phase 3 + V520.24: 드롭다운 옵션들을 fanficOptions에 병합
+      // V520.24: isHomeV2Enabled() 조건 제거 - Director's Note에서도 scenarioOptionsV2 값이 병합되어야 함
+      // 창작 장르일 때는 항상 scenarioOptionsV2 드롭다운 값을 fanficOptions에 우선 병합
       const mergedFanficOptions = isCreativeGenre ? {
         ...fanficOptions,
-        // V521 HOME V2 드롭다운 옵션들 (기존 fanficOptions에 우선 병합)
-        ...(isHomeV2Enabled() ? {
-          relationship: getOptionValue(scenarioOptionsV2.relationship, scenarioOptionsV2.relationshipCustom),
-          hook: getOptionValue(scenarioOptionsV2.hook, scenarioOptionsV2.hookCustom),
-          trope: getOptionValue(scenarioOptionsV2.trope, scenarioOptionsV2.tropeCustom),
-          tone: getOptionValue(scenarioOptionsV2.tone, scenarioOptionsV2.toneCustom),
-          style: getOptionValue(scenarioOptionsV2.style, scenarioOptionsV2.styleCustom),
-          location: getOptionValue(scenarioOptionsV2.location, scenarioOptionsV2.locationCustom),
-          time: getOptionValue(scenarioOptionsV2.time, scenarioOptionsV2.timeCustom),
-          adultContent: scenarioOptionsV2.adultContent || undefined,
-        } : {})
+        // V520.24: 조건 없이 항상 병합 (Director's Note, HOME V2 모두 지원)
+        relationship: getOptionValue(scenarioOptionsV2.relationship, scenarioOptionsV2.relationshipCustom),
+        hook: getOptionValue(scenarioOptionsV2.hook, scenarioOptionsV2.hookCustom),
+        trope: getOptionValue(scenarioOptionsV2.trope, scenarioOptionsV2.tropeCustom),
+        tone: getOptionValue(scenarioOptionsV2.tone, scenarioOptionsV2.toneCustom),
+        style: getOptionValue(scenarioOptionsV2.style, scenarioOptionsV2.styleCustom),
+        location: getOptionValue(scenarioOptionsV2.location, scenarioOptionsV2.locationCustom),
+        time: getOptionValue(scenarioOptionsV2.time, scenarioOptionsV2.timeCustom),
+        adultContent: scenarioOptionsV2.adultContent || undefined,
       } : undefined;
       
       const scenarioContext = {
