@@ -11249,11 +11249,10 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                 >
                   <img 
                     src="/mydelu-logo.png" 
-                    alt="myDelu" 
-                    className="h-12 md:h-14 mx-auto mb-1"
+                    alt="myDelu - Interactive AI Fan-fic & Story Simulation" 
+                    className="h-14 md:h-16 mx-auto"
                     data-testid="img-logo"
                   />
-                  <p className="text-xs font-mono font-medium text-cyan-500 tracking-tight" style={{ wordSpacing: '-0.15em' }}>Interactive AI Fan-fic & Story Simulation</p>
                 </div>
                 {/* 오른쪽: 언어 선택 버튼 */}
                 <div className="flex-1 flex justify-end">
