@@ -547,9 +547,6 @@ export default function SharePage() {
               >
                 SUMMON
               </h1>
-              <span className="text-xs font-mono text-slate-500 bg-slate-800 px-2 py-1 rounded">
-                공유된 대화
-              </span>
               {/* ❤️ V2.0: 조회수/좋아요 표시 */}
               <div className="flex items-center gap-2">
                 {viewCount > 0 && (
@@ -629,35 +626,7 @@ export default function SharePage() {
                 </div>
               )}
               
-              {/* 1. SCENE 타이틀 */}
-              <div className={NOVEL_STYLE.sceneTitle}>
-                SCENE 1
-              </div>
-              
-              {/* 2. scenarioContext 메타데이터 박스 ([TIME]/[LOCATION]/worldview) */}
-              {(sharedData?.metadata?.scenarioContext?.time || 
-                sharedData?.metadata?.scenarioContext?.location || 
-                sharedData?.metadata?.scenarioContext?.worldview) && (
-                <div className={NOVEL_STYLE.sceneMeta}>
-                  {sharedData?.metadata?.scenarioContext?.time && (
-                    <div className={NOVEL_STYLE.sceneMetaText}>
-                      <span className={NOVEL_STYLE.sceneMetaTag}>[TIME]</span>{' '}
-                      {sharedData.metadata.scenarioContext.time}
-                    </div>
-                  )}
-                  {sharedData?.metadata?.scenarioContext?.location && (
-                    <div className={NOVEL_STYLE.sceneMetaText}>
-                      <span className={NOVEL_STYLE.sceneMetaTag}>[LOCATION]</span>{' '}
-                      {sharedData.metadata.scenarioContext.location}
-                    </div>
-                  )}
-                  {sharedData?.metadata?.scenarioContext?.worldview && (
-                    <div className={NOVEL_STYLE.sceneMetaSummary}>
-                      {sharedData.metadata.scenarioContext.worldview}
-                    </div>
-                  )}
-                </div>
-              )}
+              {/* V526: SCENE 타이틀, TIME/LOCATION 메타데이터 제거 - 제목만 표시 */}
               
               {/* 3. 첫 번째 구분선 */}
               <div className={NOVEL_STYLE.divider}>
