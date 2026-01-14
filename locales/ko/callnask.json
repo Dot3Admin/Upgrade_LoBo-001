@@ -11,7 +11,7 @@
     "comedyAlt": "만담/코미디"
   },
   "characters": {
-    "title": "Characters (인물)",
+    "title": "인물",
     "placeholder": "예: 셜록 홈즈(탐정), 로미오 (쉼표나 엔터로 구분)",
     "addMore": "추가 인물...",
     "addMe": "나 추가",
@@ -20,20 +20,20 @@
   },
   "options": {
     "relationship": "관계 설정",
-    "location": "Location",
-    "time": "Time",
-    "hook": "Hook",
-    "trope": "Trope",
-    "tone": "Tone",
-    "style": "Style",
+    "location": "장소",
+    "time": "시대",
+    "hook": "계기",
+    "trope": "트로프",
+    "tone": "분위기",
+    "style": "문체",
     "adult": "+19"
   },
   "scenario": {
     "keySituation": "연출하고 싶은 핵심 상황",
     "keySituationPlaceholder": "예: 5년 전 헤어진 두 사람이 쏟아지는 빗속 루프탑에서 우연히 재회하여, 당시 말하지 못했던 비밀을 털어놓는 감정적인 순간",
-    "worldview": "WORLDVIEW",
+    "worldview": "세계관",
     "worldviewPlaceholder": "예: 기후 위기로 국제 긴장이 고조된 상황",
-    "plot": "PLOT",
+    "plot": "플롯",
     "plotPlaceholder": "예: 각 리더들이 자신의 입장을 발표하고 논쟁이 격화되는 상황"
   },
   "length": {
@@ -46,7 +46,7 @@
   "actions": {
     "archive": "보관함",
     "aiFill": "빈 필드 AI 채우기",
-    "next": "Next",
+    "next": "다음",
     "save": "저장",
     "share": "공유",
     "edit": "편집",
@@ -54,12 +54,12 @@
   },
   "dropdown": {
     "selectRelationship": "관계 설정",
-    "selectLocation": "📍 Location",
-    "selectTime": "⏰ Time",
-    "selectHook": "🪝 Hook",
-    "selectTrope": "🎭 Trope",
-    "selectTone": "💬 Tone",
-    "selectStyle": "✍️ Style"
+    "selectLocation": "장소",
+    "selectTime": "시대",
+    "selectHook": "계기",
+    "selectTrope": "트로프",
+    "selectTone": "분위기",
+    "selectStyle": "문체"
   },
   "adult": {
     "off": "OFF",
@@ -67,12 +67,78 @@
   },
   "director": {
     "title": "감독 모드",
-    "casting": "CASTING",
+    "casting": "캐스팅",
     "newCharacter": "새 인물 추가",
-    "contentLength": "CONTENT LENGTH",
+    "contentLength": "콘텐츠 분량",
     "newConflict": "새로운 갈등/인물 등장"
   },
   "footer": {
-    "disclaimer": "myDelu is an AI-powered creative writing platform. All characters and stories generated are fictional and do not represent the views or identities of any real person or entity."
+    "disclaimer": "myDelu는 AI 기반 창작 플랫폼입니다. 생성된 모든 캐릭터와 이야기는 허구이며, 실제 인물이나 단체를 대표하지 않습니다."
+  },
+  "relationshipOptions": {
+    "hatred": "혐오하는 관계",
+    "first_love": "첫사랑",
+    "ex": "전 애인",
+    "unrequited": "짝사랑",
+    "arranged_marriage": "정략 결혼",
+    "mentor_student": "스승과 제자",
+    "rivals": "경쟁 상대",
+    "lifesaver": "생명의 은인",
+    "custom": "직접 입력"
+  },
+  "locationOptions": {
+    "office": "오피스",
+    "school": "학원",
+    "fantasy": "판타지",
+    "entertainment": "연예계",
+    "custom": "직접 입력"
+  },
+  "timeOptions": {
+    "modern": "현대",
+    "past": "과거",
+    "future": "미래",
+    "custom": "직접 입력"
+  },
+  "hookOptions": {
+    "regression": "회귀",
+    "possession": "빙의",
+    "reincarnation": "환생",
+    "time_slip": "타임슬립",
+    "isekai": "이세계 소환",
+    "superpower": "초능력",
+    "overpowered": "먼치킨",
+    "disguise": "신분 위장",
+    "terminal": "시한부",
+    "amnesia": "기억상실",
+    "prophecy": "예언",
+    "custom": "직접 입력"
+  },
+  "tropeOptions": {
+    "love_triangle": "삼각관계",
+    "fake_dating": "가짜 연애",
+    "contract": "계약 관계",
+    "alpha_omega": "알파오메가",
+    "guideverse": "가이드버스",
+    "nameverse": "네임버스",
+    "overpowered": "먼치킨",
+    "custom": "직접 입력"
+  },
+  "toneOptions": {
+    "sweet": "달달한",
+    "angsty": "피폐한",
+    "lighthearted": "유쾌한",
+    "absurd": "병맛",
+    "tense": "긴장감",
+    "dreamy": "몽환적",
+    "custom": "직접 입력"
+  },
+  "styleOptions": {
+    "descriptive": "묘사 중심",
+    "dialogue": "대화 중심",
+    "inner_monologue": "내면 독백",
+    "cinematic": "영화적",
+    "first_person": "1인칭 시점",
+    "omniscient": "전지적 시점",
+    "custom": "직접 입력"
   }
 }

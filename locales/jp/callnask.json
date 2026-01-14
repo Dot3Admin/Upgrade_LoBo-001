@@ -11,7 +11,7 @@
     "comedyAlt": "コント/コメディ"
   },
   "characters": {
-    "title": "キャラクター（登場人物）",
+    "title": "キャラクター",
     "placeholder": "例: シャーロック・ホームズ(探偵), ロミオ (カンマまたはEnterで区切る)",
     "addMore": "キャラクターを追加...",
     "addMe": "自分を追加",
@@ -20,12 +20,12 @@
   },
   "options": {
     "relationship": "関係設定",
-    "location": "ロケーション",
-    "time": "時間",
-    "hook": "フック",
+    "location": "場所",
+    "time": "時代",
+    "hook": "きっかけ",
     "trope": "トロープ",
-    "tone": "トーン",
-    "style": "スタイル",
+    "tone": "雰囲気",
+    "style": "文体",
     "adult": "+19"
   },
   "scenario": {
@@ -37,14 +37,14 @@
     "plotPlaceholder": "例: 各リーダーが自分の立場を発表し、議論が激化する状況"
   },
   "length": {
-    "title": "分量",
-    "thisScene": "このシーンの分量",
+    "title": "長さ",
+    "thisScene": "このシーンの長さ",
     "short": "短め",
     "max": "最大",
     "normal": "普通"
   },
   "actions": {
-    "archive": "保管庫",
+    "archive": "アーカイブ",
     "aiFill": "空欄をAI自動入力",
     "next": "次へ",
     "save": "保存",
@@ -53,13 +53,13 @@
     "continue": "続きを生成"
   },
   "dropdown": {
-    "selectRelationship": "関係を選択",
-    "selectLocation": "📍 ロケーション",
-    "selectTime": "⏰ 時間",
-    "selectHook": "🪝 フック",
-    "selectTrope": "🎭 トロープ",
-    "selectTone": "💬 トーン",
-    "selectStyle": "✍️ スタイル"
+    "selectRelationship": "関係設定",
+    "selectLocation": "場所",
+    "selectTime": "時代",
+    "selectHook": "きっかけ",
+    "selectTrope": "トロープ",
+    "selectTone": "雰囲気",
+    "selectStyle": "文体"
   },
   "adult": {
     "off": "OFF",
@@ -69,10 +69,76 @@
     "title": "監督モード",
     "casting": "キャスティング",
     "newCharacter": "新キャラクター追加",
-    "contentLength": "コンテンツ長",
+    "contentLength": "コンテンツの長さ",
     "newConflict": "新しい葛藤/キャラクター登場"
   },
   "footer": {
     "disclaimer": "myDeluはAI搭載のクリエイティブライティングプラットフォームです。生成されたすべてのキャラクターとストーリーはフィクションであり、実在の人物や団体の見解やアイデンティティを表すものではありません。"
+  },
+  "relationshipOptions": {
+    "hatred": "憎悪関係",
+    "first_love": "初恋",
+    "ex": "元恋人",
+    "unrequited": "片思い",
+    "arranged_marriage": "政略結婚",
+    "mentor_student": "師弟関係",
+    "rivals": "ライバル",
+    "lifesaver": "命の恩人",
+    "custom": "直接入力"
+  },
+  "locationOptions": {
+    "office": "オフィス",
+    "school": "学園",
+    "fantasy": "ファンタジー",
+    "entertainment": "芸能界",
+    "custom": "直接入力"
+  },
+  "timeOptions": {
+    "modern": "現代",
+    "past": "過去",
+    "future": "未来",
+    "custom": "直接入力"
+  },
+  "hookOptions": {
+    "regression": "回帰",
+    "possession": "憑依",
+    "reincarnation": "転生",
+    "time_slip": "タイムスリップ",
+    "isekai": "異世界召喚",
+    "superpower": "超能力",
+    "overpowered": "俺TUEEE",
+    "disguise": "身分偽装",
+    "terminal": "余命宣告",
+    "amnesia": "記憶喪失",
+    "prophecy": "予言",
+    "custom": "直接入力"
+  },
+  "tropeOptions": {
+    "love_triangle": "三角関係",
+    "fake_dating": "偽装恋愛",
+    "contract": "契約関係",
+    "alpha_omega": "アルファオメガ",
+    "guideverse": "ガイドバース",
+    "nameverse": "ネームバース",
+    "overpowered": "俺TUEEE",
+    "custom": "直接入力"
+  },
+  "toneOptions": {
+    "sweet": "甘い",
+    "angsty": "悲痛な",
+    "lighthearted": "明るい",
+    "absurd": "ナンセンス",
+    "tense": "緊張感",
+    "dreamy": "夢幻的",
+    "custom": "直接入力"
+  },
+  "styleOptions": {
+    "descriptive": "描写中心",
+    "dialogue": "対話中心",
+    "inner_monologue": "内面独白",
+    "cinematic": "映画的",
+    "first_person": "一人称視点",
+    "omniscient": "神視点",
+    "custom": "直接入力"
   }
 }

@@ -21,7 +21,7 @@
   "options": {
     "relationship": "Relasyon",
     "location": "Lokasyon",
-    "time": "Oras",
+    "time": "Panahon",
     "hook": "Hook",
     "trope": "Trope",
     "tone": "Tono",
@@ -31,9 +31,9 @@
   "scenario": {
     "keySituation": "Pangunahing sitwasyon na gustong ipakita",
     "keySituationPlaceholder": "hal: Dalawang taong naghiwalay 5 taon na ang nakakaraan ay nagkita muli nang di-inaasahan sa bubong habang umuulan, nagbubunyag ng mga lihim na hindi nila naibahagi noon",
-    "worldview": "WORLDVIEW",
+    "worldview": "Worldview",
     "worldviewPlaceholder": "hal: Isang mundo kung saan mataas ang internasyonal na tensyon dahil sa climate crisis",
-    "plot": "PLOT",
+    "plot": "Plot",
     "plotPlaceholder": "hal: Bawat lider ay nag-aanunsyo ng kanilang posisyon at tumitindi ang debate"
   },
   "length": {
@@ -53,13 +53,13 @@
     "continue": "Magpatuloy"
   },
   "dropdown": {
-    "selectRelationship": "Pumili ng Relasyon",
-    "selectLocation": "📍 Lokasyon",
-    "selectTime": "⏰ Oras",
-    "selectHook": "🪝 Hook",
-    "selectTrope": "🎭 Trope",
-    "selectTone": "💬 Tono",
-    "selectStyle": "✍️ Istilo"
+    "selectRelationship": "Relasyon",
+    "selectLocation": "Lokasyon",
+    "selectTime": "Panahon",
+    "selectHook": "Hook",
+    "selectTrope": "Trope",
+    "selectTone": "Tono",
+    "selectStyle": "Istilo"
   },
   "adult": {
     "off": "OFF",
@@ -67,12 +67,78 @@
   },
   "director": {
     "title": "Director Mode",
-    "casting": "CASTING",
+    "casting": "Casting",
     "newCharacter": "Magdagdag ng Bagong Karakter",
-    "contentLength": "HABA NG CONTENT",
+    "contentLength": "Haba ng Content",
     "newConflict": "Bagong conflict/karakter lumilitaw"
   },
   "footer": {
     "disclaimer": "Ang myDelu ay isang AI-powered creative writing platform. Lahat ng mga karakter at kwento na nabuo ay fictional at hindi kumakatawan sa mga pananaw o pagkakakilanlan ng sinumang tunay na tao o entity."
+  },
+  "relationshipOptions": {
+    "hatred": "Relasyong may galit",
+    "first_love": "Unang pag-ibig",
+    "ex": "Dating kasintahan",
+    "unrequited": "Unrequited love",
+    "arranged_marriage": "Arranged marriage",
+    "mentor_student": "Mentor at estudyante",
+    "rivals": "Mga karibal",
+    "lifesaver": "Tagapagligtas",
+    "custom": "Custom input"
+  },
+  "locationOptions": {
+    "office": "Office",
+    "school": "School",
+    "fantasy": "Fantasy",
+    "entertainment": "Entertainment",
+    "custom": "Custom input"
+  },
+  "timeOptions": {
+    "modern": "Moderno",
+    "past": "Nakaraan",
+    "future": "Hinaharap",
+    "custom": "Custom input"
+  },
+  "hookOptions": {
+    "regression": "Regression",
+    "possession": "Possession",
+    "reincarnation": "Reincarnation",
+    "time_slip": "Time slip",
+    "isekai": "Isekai",
+    "superpower": "Superpower",
+    "overpowered": "Overpowered",
+    "disguise": "Disguise",
+    "terminal": "Terminal illness",
+    "amnesia": "Amnesia",
+    "prophecy": "Prophecy",
+    "custom": "Custom input"
+  },
+  "tropeOptions": {
+    "love_triangle": "Love triangle",
+    "fake_dating": "Fake dating",
+    "contract": "Contract relationship",
+    "alpha_omega": "Alpha/Omega",
+    "guideverse": "Guideverse",
+    "nameverse": "Nameverse",
+    "overpowered": "Overpowered",
+    "custom": "Custom input"
+  },
+  "toneOptions": {
+    "sweet": "Sweet",
+    "angsty": "Angsty",
+    "lighthearted": "Lighthearted",
+    "absurd": "Absurd",
+    "tense": "Tense",
+    "dreamy": "Dreamy",
+    "custom": "Custom input"
+  },
+  "styleOptions": {
+    "descriptive": "Descriptive",
+    "dialogue": "Dialogue-focused",
+    "inner_monologue": "Inner monologue",
+    "cinematic": "Cinematic",
+    "first_person": "First person",
+    "omniscient": "Omniscient",
+    "custom": "Custom input"
   }
 }

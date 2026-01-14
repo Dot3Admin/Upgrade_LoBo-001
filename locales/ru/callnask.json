@@ -21,19 +21,19 @@
   "options": {
     "relationship": "Отношения",
     "location": "Локация",
-    "time": "Время",
-    "hook": "Крючок",
+    "time": "Эпоха",
+    "hook": "Завязка",
     "trope": "Троп",
-    "tone": "Тон",
+    "tone": "Атмосфера",
     "style": "Стиль",
     "adult": "+19"
   },
   "scenario": {
     "keySituation": "Ключевая ситуация для изображения",
     "keySituationPlaceholder": "напр: Двое, расставшиеся 5 лет назад, случайно встречаются на крыше под дождём, раскрывая секреты, которыми не могли поделиться раньше",
-    "worldview": "МИРОВОЗЗРЕНИЕ",
+    "worldview": "Мировоззрение",
     "worldviewPlaceholder": "напр: Мир, где международная напряжённость высока из-за климатического кризиса",
-    "plot": "СЮЖЕТ",
+    "plot": "Сюжет",
     "plotPlaceholder": "напр: Каждый лидер объявляет свою позицию, и дебаты усиливаются"
   },
   "length": {
@@ -53,13 +53,13 @@
     "continue": "Продолжить"
   },
   "dropdown": {
-    "selectRelationship": "Выберите Отношения",
-    "selectLocation": "📍 Локация",
-    "selectTime": "⏰ Время",
-    "selectHook": "🪝 Крючок",
-    "selectTrope": "🎭 Троп",
-    "selectTone": "💬 Тон",
-    "selectStyle": "✍️ Стиль"
+    "selectRelationship": "Отношения",
+    "selectLocation": "Локация",
+    "selectTime": "Эпоха",
+    "selectHook": "Завязка",
+    "selectTrope": "Троп",
+    "selectTone": "Атмосфера",
+    "selectStyle": "Стиль"
   },
   "adult": {
     "off": "ВЫКЛ",
@@ -67,12 +67,78 @@
   },
   "director": {
     "title": "Режим Режиссёра",
-    "casting": "КАСТИНГ",
+    "casting": "Кастинг",
     "newCharacter": "Добавить Нового Персонажа",
-    "contentLength": "ДЛИНА КОНТЕНТА",
+    "contentLength": "Длина Контента",
     "newConflict": "Новый конфликт/персонаж появляется"
   },
   "footer": {
     "disclaimer": "myDelu — это платформа для творческого письма на базе ИИ. Все созданные персонажи и истории являются вымышленными и не отражают взгляды или личность каких-либо реальных людей или организаций."
+  },
+  "relationshipOptions": {
+    "hatred": "Враждебные отношения",
+    "first_love": "Первая любовь",
+    "ex": "Бывший партнёр",
+    "unrequited": "Безответная любовь",
+    "arranged_marriage": "Брак по расчёту",
+    "mentor_student": "Наставник и ученик",
+    "rivals": "Соперники",
+    "lifesaver": "Спаситель",
+    "custom": "Свой вариант"
+  },
+  "locationOptions": {
+    "office": "Офис",
+    "school": "Школа",
+    "fantasy": "Фэнтези",
+    "entertainment": "Шоу-бизнес",
+    "custom": "Свой вариант"
+  },
+  "timeOptions": {
+    "modern": "Современность",
+    "past": "Прошлое",
+    "future": "Будущее",
+    "custom": "Свой вариант"
+  },
+  "hookOptions": {
+    "regression": "Регрессия",
+    "possession": "Вселение",
+    "reincarnation": "Реинкарнация",
+    "time_slip": "Перемещение во времени",
+    "isekai": "Исэкай",
+    "superpower": "Суперсила",
+    "overpowered": "Сверхсильный",
+    "disguise": "Маскировка",
+    "terminal": "Смертельная болезнь",
+    "amnesia": "Амнезия",
+    "prophecy": "Пророчество",
+    "custom": "Свой вариант"
+  },
+  "tropeOptions": {
+    "love_triangle": "Любовный треугольник",
+    "fake_dating": "Фальшивые отношения",
+    "contract": "Контрактные отношения",
+    "alpha_omega": "Альфа/Омега",
+    "guideverse": "Гайдверс",
+    "nameverse": "Неймверс",
+    "overpowered": "Сверхсильный",
+    "custom": "Свой вариант"
+  },
+  "toneOptions": {
+    "sweet": "Сладкий",
+    "angsty": "Мрачный",
+    "lighthearted": "Лёгкий",
+    "absurd": "Абсурдный",
+    "tense": "Напряжённый",
+    "dreamy": "Мечтательный",
+    "custom": "Свой вариант"
+  },
+  "styleOptions": {
+    "descriptive": "Описательный",
+    "dialogue": "Диалоговый",
+    "inner_monologue": "Внутренний монолог",
+    "cinematic": "Кинематографичный",
+    "first_person": "От первого лица",
+    "omniscient": "Всеведущий",
+    "custom": "Свой вариант"
   }
 }

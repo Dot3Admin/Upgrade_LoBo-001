@@ -21,10 +21,10 @@
   "options": {
     "relationship": "ความสัมพันธ์",
     "location": "สถานที่",
-    "time": "เวลา",
-    "hook": "เบ็ดเกี่ยว",
+    "time": "ยุคสมัย",
+    "hook": "จุดเริ่มต้น",
     "trope": "โทรป",
-    "tone": "น้ำเสียง",
+    "tone": "บรรยากาศ",
     "style": "สไตล์",
     "adult": "+19"
   },
@@ -53,13 +53,13 @@
     "continue": "ดำเนินการต่อ"
   },
   "dropdown": {
-    "selectRelationship": "เลือกความสัมพันธ์",
-    "selectLocation": "📍 สถานที่",
-    "selectTime": "⏰ เวลา",
-    "selectHook": "🪝 เบ็ดเกี่ยว",
-    "selectTrope": "🎭 โทรป",
-    "selectTone": "💬 น้ำเสียง",
-    "selectStyle": "✍️ สไตล์"
+    "selectRelationship": "ความสัมพันธ์",
+    "selectLocation": "สถานที่",
+    "selectTime": "ยุคสมัย",
+    "selectHook": "จุดเริ่มต้น",
+    "selectTrope": "โทรป",
+    "selectTone": "บรรยากาศ",
+    "selectStyle": "สไตล์"
   },
   "adult": {
     "off": "ปิด",
@@ -74,5 +74,71 @@
   },
   "footer": {
     "disclaimer": "myDelu เป็นแพลตฟอร์มการเขียนสร้างสรรค์ที่ขับเคลื่อนด้วย AI ตัวละครและเรื่องราวทั้งหมดที่สร้างขึ้นเป็นเรื่องสมมติและไม่ได้แสดงถึงมุมมองหรือตัวตนของบุคคลหรือหน่วยงานใดๆ ที่มีอยู่จริง"
+  },
+  "relationshipOptions": {
+    "hatred": "ความสัมพันธ์ที่เกลียดชัง",
+    "first_love": "รักแรก",
+    "ex": "แฟนเก่า",
+    "unrequited": "รักข้างเดียว",
+    "arranged_marriage": "แต่งงานคลุมถุงชน",
+    "mentor_student": "อาจารย์และลูกศิษย์",
+    "rivals": "คู่แข่ง",
+    "lifesaver": "ผู้ช่วยชีวิต",
+    "custom": "กรอกเอง"
+  },
+  "locationOptions": {
+    "office": "ออฟฟิศ",
+    "school": "โรงเรียน",
+    "fantasy": "แฟนตาซี",
+    "entertainment": "วงการบันเทิง",
+    "custom": "กรอกเอง"
+  },
+  "timeOptions": {
+    "modern": "ปัจจุบัน",
+    "past": "อดีต",
+    "future": "อนาคต",
+    "custom": "กรอกเอง"
+  },
+  "hookOptions": {
+    "regression": "ย้อนเวลา",
+    "possession": "สิงร่าง",
+    "reincarnation": "กลับชาติมาเกิด",
+    "time_slip": "ข้ามเวลา",
+    "isekai": "ต่างโลก",
+    "superpower": "พลังพิเศษ",
+    "overpowered": "โอเวอร์พาวเวอร์",
+    "disguise": "ปลอมตัว",
+    "terminal": "ป่วยระยะสุดท้าย",
+    "amnesia": "ความจำเสื่อม",
+    "prophecy": "คำทำนาย",
+    "custom": "กรอกเอง"
+  },
+  "tropeOptions": {
+    "love_triangle": "รักสามเส้า",
+    "fake_dating": "แกล้งคบ",
+    "contract": "ความสัมพันธ์ตามสัญญา",
+    "alpha_omega": "อัลฟา/โอเมก้า",
+    "guideverse": "ไกด์เวิร์ส",
+    "nameverse": "เนมเวิร์ส",
+    "overpowered": "โอเวอร์พาวเวอร์",
+    "custom": "กรอกเอง"
+  },
+  "toneOptions": {
+    "sweet": "หวาน",
+    "angsty": "เศร้า",
+    "lighthearted": "สนุกสนาน",
+    "absurd": "ไร้สาระ",
+    "tense": "ตึงเครียด",
+    "dreamy": "ฝันหวาน",
+    "custom": "กรอกเอง"
+  },
+  "styleOptions": {
+    "descriptive": "เน้นบรรยาย",
+    "dialogue": "เน้นบทสนทนา",
+    "inner_monologue": "ความคิดภายใน",
+    "cinematic": "แบบภาพยนตร์",
+    "first_person": "มุมมองบุคคลที่หนึ่ง",
+    "omniscient": "มุมมองรู้ทุกอย่าง",
+    "custom": "กรอกเอง"
   }
 }

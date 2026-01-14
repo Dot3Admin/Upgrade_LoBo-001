@@ -21,7 +21,7 @@
   "options": {
     "relationship": "Relacionamento",
     "location": "Local",
-    "time": "Tempo",
+    "time": "Época",
     "hook": "Gancho",
     "trope": "Tropo",
     "tone": "Tom",
@@ -31,9 +31,9 @@
   "scenario": {
     "keySituation": "Situação chave a retratar",
     "keySituationPlaceholder": "ex: Duas pessoas que terminaram há 5 anos se reencontram por acaso em um terraço chuvoso, revelando segredos que não puderam compartilhar antes",
-    "worldview": "VISÃO DE MUNDO",
+    "worldview": "Visão de Mundo",
     "worldviewPlaceholder": "ex: Um mundo onde as tensões internacionais são altas devido à crise climática",
-    "plot": "ENREDO",
+    "plot": "Enredo",
     "plotPlaceholder": "ex: Cada líder anuncia sua posição e o debate se intensifica"
   },
   "length": {
@@ -53,13 +53,13 @@
     "continue": "Continuar"
   },
   "dropdown": {
-    "selectRelationship": "Selecionar Relacionamento",
-    "selectLocation": "📍 Local",
-    "selectTime": "⏰ Tempo",
-    "selectHook": "🪝 Gancho",
-    "selectTrope": "🎭 Tropo",
-    "selectTone": "💬 Tom",
-    "selectStyle": "✍️ Estilo"
+    "selectRelationship": "Relacionamento",
+    "selectLocation": "Local",
+    "selectTime": "Época",
+    "selectHook": "Gancho",
+    "selectTrope": "Tropo",
+    "selectTone": "Tom",
+    "selectStyle": "Estilo"
   },
   "adult": {
     "off": "OFF",
@@ -67,12 +67,78 @@
   },
   "director": {
     "title": "Modo Diretor",
-    "casting": "CASTING",
+    "casting": "Casting",
     "newCharacter": "Adicionar Novo Personagem",
-    "contentLength": "COMPRIMENTO DO CONTEÚDO",
+    "contentLength": "Comprimento do Conteúdo",
     "newConflict": "Novo conflito/personagem aparece"
   },
   "footer": {
     "disclaimer": "myDelu é uma plataforma de escrita criativa alimentada por IA. Todos os personagens e histórias gerados são fictícios e não representam as opiniões ou identidades de qualquer pessoa ou entidade real."
+  },
+  "relationshipOptions": {
+    "hatred": "Relação de ódio",
+    "first_love": "Primeiro amor",
+    "ex": "Ex-namorado(a)",
+    "unrequited": "Amor não correspondido",
+    "arranged_marriage": "Casamento arranjado",
+    "mentor_student": "Mentor e aluno",
+    "rivals": "Rivais",
+    "lifesaver": "Salvador",
+    "custom": "Entrada personalizada"
+  },
+  "locationOptions": {
+    "office": "Escritório",
+    "school": "Escola",
+    "fantasy": "Fantasia",
+    "entertainment": "Entretenimento",
+    "custom": "Entrada personalizada"
+  },
+  "timeOptions": {
+    "modern": "Moderno",
+    "past": "Passado",
+    "future": "Futuro",
+    "custom": "Entrada personalizada"
+  },
+  "hookOptions": {
+    "regression": "Regressão",
+    "possession": "Possessão",
+    "reincarnation": "Reencarnação",
+    "time_slip": "Salto temporal",
+    "isekai": "Isekai",
+    "superpower": "Superpoder",
+    "overpowered": "Superpoderado",
+    "disguise": "Disfarce",
+    "terminal": "Doença terminal",
+    "amnesia": "Amnésia",
+    "prophecy": "Profecia",
+    "custom": "Entrada personalizada"
+  },
+  "tropeOptions": {
+    "love_triangle": "Triângulo amoroso",
+    "fake_dating": "Namoro falso",
+    "contract": "Relação contratual",
+    "alpha_omega": "Alfa/Ômega",
+    "guideverse": "Guideverse",
+    "nameverse": "Nameverse",
+    "overpowered": "Superpoderado",
+    "custom": "Entrada personalizada"
+  },
+  "toneOptions": {
+    "sweet": "Doce",
+    "angsty": "Angustiante",
+    "lighthearted": "Leve",
+    "absurd": "Absurdo",
+    "tense": "Tenso",
+    "dreamy": "Sonhador",
+    "custom": "Entrada personalizada"
+  },
+  "styleOptions": {
+    "descriptive": "Descritivo",
+    "dialogue": "Focado em diálogo",
+    "inner_monologue": "Monólogo interior",
+    "cinematic": "Cinematográfico",
+    "first_person": "Primeira pessoa",
+    "omniscient": "Onisciente",
+    "custom": "Entrada personalizada"
   }
 }

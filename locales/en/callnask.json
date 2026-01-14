@@ -31,9 +31,9 @@
   "scenario": {
     "keySituation": "Key situation to portray",
     "keySituationPlaceholder": "e.g., Two people who broke up 5 years ago reunite by chance on a rainy rooftop, revealing secrets they couldn't share before",
-    "worldview": "WORLDVIEW",
+    "worldview": "Worldview",
     "worldviewPlaceholder": "e.g., A world where international tensions are high due to climate crisis",
-    "plot": "PLOT",
+    "plot": "Plot",
     "plotPlaceholder": "e.g., Each leader announces their position and the debate intensifies"
   },
   "length": {
@@ -53,13 +53,13 @@
     "continue": "Continue"
   },
   "dropdown": {
-    "selectRelationship": "Select Relationship",
-    "selectLocation": "📍 Location",
-    "selectTime": "⏰ Time",
-    "selectHook": "🪝 Hook",
-    "selectTrope": "🎭 Trope",
-    "selectTone": "💬 Tone",
-    "selectStyle": "✍️ Style"
+    "selectRelationship": "Relationship",
+    "selectLocation": "Location",
+    "selectTime": "Time",
+    "selectHook": "Hook",
+    "selectTrope": "Trope",
+    "selectTone": "Tone",
+    "selectStyle": "Style"
   },
   "adult": {
     "off": "OFF",
@@ -67,12 +67,78 @@
   },
   "director": {
     "title": "Director Mode",
-    "casting": "CASTING",
+    "casting": "Casting",
     "newCharacter": "Add New Character",
-    "contentLength": "CONTENT LENGTH",
+    "contentLength": "Content Length",
     "newConflict": "New conflict/character appears"
   },
   "footer": {
     "disclaimer": "myDelu is an AI-powered creative writing platform. All characters and stories generated are fictional and do not represent the views or identities of any real person or entity."
+  },
+  "relationshipOptions": {
+    "hatred": "Hateful relationship",
+    "first_love": "First love",
+    "ex": "Ex-lover",
+    "unrequited": "Unrequited love",
+    "arranged_marriage": "Arranged marriage",
+    "mentor_student": "Mentor and student",
+    "rivals": "Rivals",
+    "lifesaver": "Lifesaver",
+    "custom": "Custom input"
+  },
+  "locationOptions": {
+    "office": "Office",
+    "school": "School",
+    "fantasy": "Fantasy",
+    "entertainment": "Entertainment",
+    "custom": "Custom input"
+  },
+  "timeOptions": {
+    "modern": "Modern",
+    "past": "Past",
+    "future": "Future",
+    "custom": "Custom input"
+  },
+  "hookOptions": {
+    "regression": "Regression",
+    "possession": "Possession",
+    "reincarnation": "Reincarnation",
+    "time_slip": "Time slip",
+    "isekai": "Isekai",
+    "superpower": "Superpower",
+    "overpowered": "Overpowered",
+    "disguise": "Disguise",
+    "terminal": "Terminal illness",
+    "amnesia": "Amnesia",
+    "prophecy": "Prophecy",
+    "custom": "Custom input"
+  },
+  "tropeOptions": {
+    "love_triangle": "Love triangle",
+    "fake_dating": "Fake dating",
+    "contract": "Contract relationship",
+    "alpha_omega": "Alpha/Omega",
+    "guideverse": "Guideverse",
+    "nameverse": "Nameverse",
+    "overpowered": "Overpowered",
+    "custom": "Custom input"
+  },
+  "toneOptions": {
+    "sweet": "Sweet",
+    "angsty": "Angsty",
+    "lighthearted": "Lighthearted",
+    "absurd": "Absurd",
+    "tense": "Tense",
+    "dreamy": "Dreamy",
+    "custom": "Custom input"
+  },
+  "styleOptions": {
+    "descriptive": "Descriptive",
+    "dialogue": "Dialogue-focused",
+    "inner_monologue": "Inner monologue",
+    "cinematic": "Cinematic",
+    "first_person": "First person",
+    "omniscient": "Omniscient",
+    "custom": "Custom input"
   }
 }

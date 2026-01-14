@@ -21,10 +21,10 @@
   "options": {
     "relationship": "संबंध",
     "location": "स्थान",
-    "time": "समय",
+    "time": "युग",
     "hook": "हुक",
     "trope": "ट्रोप",
-    "tone": "टोन",
+    "tone": "माहौल",
     "style": "शैली",
     "adult": "+19"
   },
@@ -53,13 +53,13 @@
     "continue": "जारी रखें"
   },
   "dropdown": {
-    "selectRelationship": "संबंध चुनें",
-    "selectLocation": "📍 स्थान",
-    "selectTime": "⏰ समय",
-    "selectHook": "🪝 हुक",
-    "selectTrope": "🎭 ट्रोप",
-    "selectTone": "💬 टोन",
-    "selectStyle": "✍️ शैली"
+    "selectRelationship": "संबंध",
+    "selectLocation": "स्थान",
+    "selectTime": "युग",
+    "selectHook": "हुक",
+    "selectTrope": "ट्रोप",
+    "selectTone": "माहौल",
+    "selectStyle": "शैली"
   },
   "adult": {
     "off": "बंद",
@@ -74,5 +74,71 @@
   },
   "footer": {
     "disclaimer": "myDelu एक AI-संचालित रचनात्मक लेखन मंच है। उत्पन्न सभी पात्र और कहानियां काल्पनिक हैं और किसी भी वास्तविक व्यक्ति या संस्था के विचारों या पहचान का प्रतिनिधित्व नहीं करती हैं।"
+  },
+  "relationshipOptions": {
+    "hatred": "नफरत का रिश्ता",
+    "first_love": "पहला प्यार",
+    "ex": "पूर्व प्रेमी",
+    "unrequited": "एकतरफा प्यार",
+    "arranged_marriage": "अरेंज मैरिज",
+    "mentor_student": "गुरु और शिष्य",
+    "rivals": "प्रतिद्वंद्वी",
+    "lifesaver": "जीवन रक्षक",
+    "custom": "कस्टम इनपुट"
+  },
+  "locationOptions": {
+    "office": "ऑफिस",
+    "school": "स्कूल",
+    "fantasy": "फैंटेसी",
+    "entertainment": "मनोरंजन",
+    "custom": "कस्टम इनपुट"
+  },
+  "timeOptions": {
+    "modern": "आधुनिक",
+    "past": "अतीत",
+    "future": "भविष्य",
+    "custom": "कस्टम इनपुट"
+  },
+  "hookOptions": {
+    "regression": "समय वापसी",
+    "possession": "आत्मा प्रवेश",
+    "reincarnation": "पुनर्जन्म",
+    "time_slip": "समय यात्रा",
+    "isekai": "इसेकाई",
+    "superpower": "महाशक्ति",
+    "overpowered": "ओवरपावर्ड",
+    "disguise": "भेष बदलना",
+    "terminal": "लाइलाज बीमारी",
+    "amnesia": "स्मृति लोप",
+    "prophecy": "भविष्यवाणी",
+    "custom": "कस्टम इनपुट"
+  },
+  "tropeOptions": {
+    "love_triangle": "प्रेम त्रिकोण",
+    "fake_dating": "नकली डेटिंग",
+    "contract": "अनुबंध संबंध",
+    "alpha_omega": "अल्फा/ओमेगा",
+    "guideverse": "गाइडवर्स",
+    "nameverse": "नेमवर्स",
+    "overpowered": "ओवरपावर्ड",
+    "custom": "कस्टम इनपुट"
+  },
+  "toneOptions": {
+    "sweet": "मीठा",
+    "angsty": "पीड़ादायक",
+    "lighthearted": "हल्का-फुल्का",
+    "absurd": "बेतुका",
+    "tense": "तनावपूर्ण",
+    "dreamy": "स्वप्निल",
+    "custom": "कस्टम इनपुट"
+  },
+  "styleOptions": {
+    "descriptive": "वर्णनात्मक",
+    "dialogue": "संवाद केंद्रित",
+    "inner_monologue": "आंतरिक एकालाप",
+    "cinematic": "सिनेमाई",
+    "first_person": "प्रथम पुरुष",
+    "omniscient": "सर्वज्ञ",
+    "custom": "कस्टम इनपुट"
   }
 }

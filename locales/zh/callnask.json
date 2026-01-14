@@ -11,7 +11,7 @@
     "comedyAlt": "相声/喜剧"
   },
   "characters": {
-    "title": "角色（人物）",
+    "title": "角色",
     "placeholder": "例：福尔摩斯（侦探），罗密欧（用逗号或回车分隔）",
     "addMore": "添加更多角色...",
     "addMe": "添加我",
@@ -21,11 +21,11 @@
   "options": {
     "relationship": "关系设定",
     "location": "地点",
-    "time": "时间",
-    "hook": "钩子",
+    "time": "时代",
+    "hook": "契机",
     "trope": "套路",
-    "tone": "语调",
-    "style": "风格",
+    "tone": "氛围",
+    "style": "文风",
     "adult": "+19"
   },
   "scenario": {
@@ -53,13 +53,13 @@
     "continue": "继续生成"
   },
   "dropdown": {
-    "selectRelationship": "选择关系",
-    "selectLocation": "📍 地点",
-    "selectTime": "⏰ 时间",
-    "selectHook": "🪝 钩子",
-    "selectTrope": "🎭 套路",
-    "selectTone": "💬 语调",
-    "selectStyle": "✍️ 风格"
+    "selectRelationship": "关系设定",
+    "selectLocation": "地点",
+    "selectTime": "时代",
+    "selectHook": "契机",
+    "selectTrope": "套路",
+    "selectTone": "氛围",
+    "selectStyle": "文风"
   },
   "adult": {
     "off": "关闭",
@@ -74,5 +74,71 @@
   },
   "footer": {
     "disclaimer": "myDelu是一个AI驱动的创意写作平台。所有生成的角色和故事都是虚构的，不代表任何真实人物或实体的观点或身份。"
+  },
+  "relationshipOptions": {
+    "hatred": "仇恨关系",
+    "first_love": "初恋",
+    "ex": "前任",
+    "unrequited": "单恋",
+    "arranged_marriage": "包办婚姻",
+    "mentor_student": "师徒",
+    "rivals": "竞争对手",
+    "lifesaver": "救命恩人",
+    "custom": "自定义输入"
+  },
+  "locationOptions": {
+    "office": "办公室",
+    "school": "校园",
+    "fantasy": "奇幻",
+    "entertainment": "娱乐圈",
+    "custom": "自定义输入"
+  },
+  "timeOptions": {
+    "modern": "现代",
+    "past": "过去",
+    "future": "未来",
+    "custom": "自定义输入"
+  },
+  "hookOptions": {
+    "regression": "回归",
+    "possession": "附身",
+    "reincarnation": "转世",
+    "time_slip": "穿越",
+    "isekai": "异世界",
+    "superpower": "超能力",
+    "overpowered": "开挂",
+    "disguise": "身份伪装",
+    "terminal": "绝症",
+    "amnesia": "失忆",
+    "prophecy": "预言",
+    "custom": "自定义输入"
+  },
+  "tropeOptions": {
+    "love_triangle": "三角恋",
+    "fake_dating": "假交往",
+    "contract": "契约关系",
+    "alpha_omega": "ABO",
+    "guideverse": "哨向",
+    "nameverse": "真名设定",
+    "overpowered": "开挂",
+    "custom": "自定义输入"
+  },
+  "toneOptions": {
+    "sweet": "甜蜜",
+    "angsty": "虐心",
+    "lighthearted": "轻松",
+    "absurd": "沙雕",
+    "tense": "紧张",
+    "dreamy": "梦幻",
+    "custom": "自定义输入"
+  },
+  "styleOptions": {
+    "descriptive": "描写为主",
+    "dialogue": "对话为主",
+    "inner_monologue": "内心独白",
+    "cinematic": "电影感",
+    "first_person": "第一人称",
+    "omniscient": "全知视角",
+    "custom": "自定义输入"
   }
 }
