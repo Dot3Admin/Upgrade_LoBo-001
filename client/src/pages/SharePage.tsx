@@ -535,47 +535,42 @@ export default function SharePage() {
 
   return (
     <div className={NOVEL_STYLE.wrapper}>
-      {/* 헤더 - 고정 */}
+      {/* 📖 V529: 상단 프레임 - myDelu 로고 + 닉네임 + 좋아요/공유 */}
       <div className="sticky top-0 z-10 border-b border-slate-800 bg-[#0a1929]/95 backdrop-blur-sm">
-        <div className="px-4 py-3 max-w-3xl mx-auto">
+        <div className="px-4 py-3 max-w-4xl mx-auto">
           <div className="flex items-center justify-between">
-            <div className="flex items-center gap-3">
-              <h1 
-                className="text-xl font-bold text-white cursor-pointer hover:text-cyan-400 transition-colors"
+            {/* 왼쪽: myDelu 로고 */}
+            <div className="flex items-center gap-2">
+              <img 
+                src="/mydelu-logo.png" 
+                alt="myDelu" 
+                className="h-10 cursor-pointer hover:opacity-80 transition-opacity"
                 onClick={handleStartNew}
-                data-testid="link-summon-home"
-              >
-                SUMMON
-              </h1>
-              {/* ❤️ V2.0: 조회수/좋아요 표시 */}
-              <div className="flex items-center gap-2">
-                {viewCount > 0 && (
-                  <span className="flex items-center gap-1 text-xs text-slate-500" data-testid="text-view-count">
-                    <Eye className="w-3 h-3" />
-                    {viewCount.toLocaleString()}
-                  </span>
-                )}
-                {likeCount > 0 && (
-                  <span className="flex items-center gap-1 text-xs text-rose-400" data-testid="text-like-count">
-                    <Heart className="w-3 h-3 fill-current" />
-                    {likeCount.toLocaleString()}
-                  </span>
-                )}
-              </div>
-              {/* 🎭 V2.0: Author 표시 - 클릭 시 프로필 페이지로 이동 */}
-              {sharedData.authorNickname && sharedData.authorId && (
-                <span 
-                  className="flex items-center gap-1 text-xs text-cyan-400 bg-cyan-900/30 px-2 py-1 rounded cursor-pointer hover:bg-cyan-900/50 transition-colors" 
-                  data-testid="text-author"
-                  onClick={() => window.location.href = `/profile/${sharedData.authorId}`}
-                >
-                  <User className="w-3 h-3" />
-                  {sharedData.authorNickname}님
+                data-testid="img-logo"
+              />
+              {/* 조회수 표시 */}
+              {viewCount > 0 && (
+                <span className="flex items-center gap-1 text-xs text-slate-500" data-testid="text-view-count">
+                  <Eye className="w-3 h-3" />
+                  {viewCount.toLocaleString()}
                 </span>
               )}
             </div>
+            
+            {/* 중앙: 작성자 닉네임 */}
+            {sharedData.authorNickname && sharedData.authorId && (
+              <span 
+                className="flex items-center gap-1.5 text-sm text-cyan-400 bg-cyan-900/30 px-3 py-1.5 rounded-full cursor-pointer hover:bg-cyan-900/50 transition-colors" 
+                data-testid="text-author"
+                onClick={() => window.location.href = `/profile/${sharedData.authorId}`}
+              >
+                <User className="w-4 h-4" />
+                {sharedData.authorNickname}님
+              </span>
+            )}
+            
+            {/* 오른쪽: 좋아요 + 공유 + 홈으로 버튼 */}
             <div className="flex items-center gap-2">
-              {/* ❤️ V2.0: 좋아요 버튼 */}
               <Button
                 onClick={handleLike}
                 variant="outline"
@@ -589,7 +584,7 @@ export default function SharePage() {
                 data-testid="button-like"
               >
                 <Heart className={`w-4 h-4 mr-1 ${isLiked ? 'fill-current' : ''}`} />
-                {likeCount > 0 ? likeCount.toLocaleString() : '좋아요'}
+                좋아요
               </Button>
               <Button
                 onClick={handleShare}
@@ -599,7 +594,7 @@ export default function SharePage() {
                 data-testid="button-share"
               >
                 {copied ? <Check className="w-4 h-4 mr-1 text-green-400" /> : <Share2 className="w-4 h-4 mr-1" />}
-                {copied ? '복사됨' : '공유'}
+                공유
               </Button>
               <Button
                 onClick={handleStartNew}
