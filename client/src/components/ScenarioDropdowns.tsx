@@ -23,14 +23,14 @@ import {
   type GenreValue,
 } from '@shared/scenarioOptionsV2';
 
-// V521: CSS keyframes for gentle blink animation on genre change
+// V521: CSS keyframes for sequential inner-dropdown blink animation
 const blinkAnimationStyle = `
-@keyframes gentleBlink {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.5; background-color: rgba(6, 182, 212, 0.15); }
+@keyframes dropdownBlink {
+  0%, 100% { background-color: #1a1f2e; }
+  50% { background-color: rgba(6, 182, 212, 0.3); }
 }
-.blink-animate {
-  animation: gentleBlink 0.6s ease-in-out 2;
+.dropdown-blink-animate {
+  animation: dropdownBlink 0.3s ease-in-out 2;
 }
 `;
 
@@ -50,6 +50,8 @@ interface DropdownWithCustomProps {
   onChange: (value: string) => void;
   onCustomChange: (value: string) => void;
   disabled?: boolean;
+  blinkActive?: boolean; // V521: Sequential blink animation
+  blinkDelayMs?: number; // V521: Delay before blink starts
 }
 
 function DropdownWithCustom({
@@ -61,9 +63,26 @@ function DropdownWithCustom({
   onChange,
   onCustomChange,
   disabled,
+  blinkActive,
+  blinkDelayMs = 0,
 }: DropdownWithCustomProps) {
   const isCustom = value === 'custom';
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const [shouldBlink, setShouldBlink] = useState(false);
+
+  // V521: Sequential blink animation with delay
+  useEffect(() => {
+    if (blinkActive) {
+      const timer = setTimeout(() => {
+        setShouldBlink(true);
+        // Reset after animation completes (0.3s * 2 iterations = 0.6s)
+        setTimeout(() => setShouldBlink(false), 600);
+      }, blinkDelayMs);
+      return () => clearTimeout(timer);
+    } else {
+      setShouldBlink(false);
+    }
+  }, [blinkActive, blinkDelayMs]);
 
   // V521.4: Auto-resize textarea on initial render and when customValue changes
   useEffect(() => {
@@ -81,7 +100,7 @@ function DropdownWithCustom({
       </Label>
       <Select value={value} onValueChange={onChange} disabled={disabled}>
         <SelectTrigger 
-          className="w-full bg-[#1a1f2e] border-gray-700 text-white h-10"
+          className={`w-full bg-[#1a1f2e] border-gray-700 text-white h-10 ${shouldBlink ? 'dropdown-blink-animate' : ''}`}
           data-testid={`select-${label.toLowerCase().replace(/\s/g, '-')}`}
         >
           <SelectValue placeholder={`${label} 선택`} />
@@ -125,11 +144,12 @@ export function ScenarioDropdowns({ value, onChange, disabled, hideGenreAndAdult
   const [isBlinking, setIsBlinking] = useState(false);
   const prevGenreRef = useRef<GenreValue | undefined>(value.genre);
   
-  // V521: Detect genre change and trigger blink
+  // V521: Detect genre change and trigger sequential blink animation
   useEffect(() => {
     if (prevGenreRef.current !== value.genre && value.genre) {
       setIsBlinking(true);
-      const timer = setTimeout(() => setIsBlinking(false), 1200); // Animation duration
+      // Total duration: last delay (900ms) + animation (600ms) + buffer
+      const timer = setTimeout(() => setIsBlinking(false), 1600);
       prevGenreRef.current = value.genre;
       return () => clearTimeout(timer);
     }
@@ -201,8 +221,8 @@ export function ScenarioDropdowns({ value, onChange, disabled, hideGenreAndAdult
         </>
       )}
 
-      {/* V521: Grid with blink animation on genre change */}
-      <div className={`grid grid-cols-2 gap-3 rounded-lg transition-all ${isBlinking ? 'blink-animate' : ''}`}>
+      {/* V521: Grid with sequential inner-dropdown blink animation */}
+      <div className="grid grid-cols-2 gap-3">
         <DropdownWithCustom
           label="관계 설정"
           icon="💕"
@@ -212,6 +232,8 @@ export function ScenarioDropdowns({ value, onChange, disabled, hideGenreAndAdult
           onChange={(v) => updateField('relationship', v as ScenarioOptionsV2['relationship'])}
           onCustomChange={(v) => updateField('relationshipCustom', v)}
           disabled={disabled}
+          blinkActive={isBlinking}
+          blinkDelayMs={0}
         />
 
         <DropdownWithCustom
@@ -223,6 +245,8 @@ export function ScenarioDropdowns({ value, onChange, disabled, hideGenreAndAdult
           onChange={(v) => updateField('location', v as ScenarioOptionsV2['location'])}
           onCustomChange={(v) => updateField('locationCustom', v)}
           disabled={disabled}
+          blinkActive={isBlinking}
+          blinkDelayMs={150}
         />
 
         <DropdownWithCustom
@@ -234,6 +258,8 @@ export function ScenarioDropdowns({ value, onChange, disabled, hideGenreAndAdult
           onChange={(v) => updateField('time', v as ScenarioOptionsV2['time'])}
           onCustomChange={(v) => updateField('timeCustom', v)}
           disabled={disabled}
+          blinkActive={isBlinking}
+          blinkDelayMs={300}
         />
 
         <DropdownWithCustom
@@ -245,6 +271,8 @@ export function ScenarioDropdowns({ value, onChange, disabled, hideGenreAndAdult
           onChange={(v) => updateField('hook', v as ScenarioOptionsV2['hook'])}
           onCustomChange={(v) => updateField('hookCustom', v)}
           disabled={disabled}
+          blinkActive={isBlinking}
+          blinkDelayMs={450}
         />
 
         <DropdownWithCustom
@@ -256,6 +284,8 @@ export function ScenarioDropdowns({ value, onChange, disabled, hideGenreAndAdult
           onChange={(v) => updateField('trope', v as ScenarioOptionsV2['trope'])}
           onCustomChange={(v) => updateField('tropeCustom', v)}
           disabled={disabled}
+          blinkActive={isBlinking}
+          blinkDelayMs={600}
         />
 
         <DropdownWithCustom
@@ -267,6 +297,8 @@ export function ScenarioDropdowns({ value, onChange, disabled, hideGenreAndAdult
           onChange={(v) => updateField('tone', v as ScenarioOptionsV2['tone'])}
           onCustomChange={(v) => updateField('toneCustom', v)}
           disabled={disabled}
+          blinkActive={isBlinking}
+          blinkDelayMs={750}
         />
 
         <DropdownWithCustom
@@ -278,6 +310,8 @@ export function ScenarioDropdowns({ value, onChange, disabled, hideGenreAndAdult
           onChange={(v) => updateField('style', v as ScenarioOptionsV2['style'])}
           onCustomChange={(v) => updateField('styleCustom', v)}
           disabled={disabled}
+          blinkActive={isBlinking}
+          blinkDelayMs={900}
         />
       </div>
     </div>
