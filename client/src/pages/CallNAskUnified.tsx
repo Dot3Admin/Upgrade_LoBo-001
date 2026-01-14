@@ -14167,18 +14167,6 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
           {viewMode === 'HOME' && (
             <div className="max-w-2xl mx-auto">
               {renderScenarioActionBar()}
-              {/* 작가 애니메이션 */}
-              {isScenarioFieldsLoading && (
-                <div className="flex items-center justify-center gap-2 text-sm text-purple-400 animate-pulse mt-2">
-                  <Edit3 className="w-4 h-4" />
-                  <span>작가가 시나리오를 구상하고 있습니다...</span>
-                  <span className="inline-flex gap-0.5">
-                    <span className="w-1 h-1 bg-purple-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></span>
-                    <span className="w-1 h-1 bg-purple-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></span>
-                    <span className="w-1 h-1 bg-purple-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></span>
-                  </span>
-                </div>
-              )}
             </div>
           )}
           
