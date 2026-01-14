@@ -3537,6 +3537,11 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
     plot?: FanficPlotValue | FanficPlotValue[];  // V151.0: 복수 선택 지원
     trope?: FanficTropeValue | FanficTropeValue[];  // V151.0: 복수 선택 지원
     adultContent?: boolean;
+    // 🎬 V524: Director's Note 드롭다운 그리드 추가 속성
+    relationship?: string;  // 관계설정
+    location?: string;      // 장소
+    time?: string;          // 시간/시대
+    hook?: string;          // 서사 훅
     // 🎨 V520.0: 스마트 AI 채우기 - AI가 채운 필드 추적
     aiSuggested?: {
       tone?: FanficToneValue[];
@@ -14528,239 +14533,14 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
               </DrawerHeader>
               
               <div className="flex-1 overflow-y-auto p-4 space-y-5">
-                {/* 🎬 V161.0: Genre Selection (장르 선택) - 홈페이지와 동일 */}
+                {/* 🎬 V524: 1. CASTING (인물 관리) - 순서 변경: 최상단 */}
                 <div className="space-y-3">
                   <div className="flex items-center gap-2">
-                    <span className="text-amber-400 font-semibold text-sm">GENRE</span>
-                    <div className="flex-1 h-px bg-slate-700" />
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    {[
-                      { id: 'romance' as ScenarioGenre, label: '로맨스', icon: '💕', color: 'from-pink-600/30 to-rose-600/30 border-pink-500/50' },
-                      { id: 'regression' as ScenarioGenre, label: '빙의/회귀', icon: '🔄', color: 'from-purple-600/30 to-violet-600/30 border-purple-500/50' },
-                      { id: 'office' as ScenarioGenre, label: '오피스', icon: '🏢', color: 'from-slate-600/30 to-gray-600/30 border-slate-500/50' },
-                      { id: 'school' as ScenarioGenre, label: '학원물', icon: '🏫', color: 'from-blue-600/30 to-cyan-600/30 border-blue-500/50' },
-                      { id: 'comedy' as ScenarioGenre, label: '만담/코미디', icon: '😂', color: 'from-yellow-600/30 to-amber-600/30 border-yellow-500/50' },
-                      { id: 'fanfic' as ScenarioGenre, label: '팬픽', icon: '📝', color: 'from-emerald-600/30 to-teal-600/30 border-emerald-500/50' },
-                    ].map((genre) => (
-                      <button
-                        key={genre.id}
-                        type="button"
-                        onClick={() => setSelectedGenre(prev => prev === genre.id ? null : genre.id)}
-                        className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium transition-all ${
-                          selectedGenre === genre.id
-                            ? `bg-gradient-to-r ${genre.color} text-white ring-2 ring-white/30`
-                            : 'bg-slate-800 border border-slate-600 text-slate-300 hover:bg-slate-700'
-                        }`}
-                        data-testid={`directors-note-genre-${genre.id}`}
-                      >
-                        <span>{genre.icon}</span>
-                        <span>{genre.label}</span>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                
-                {/* 🎬 V161.0: Fanfic Options (팬픽/코미디 전용) - 5-Tier System */}
-                {selectedGenre && isCreativeGenreFE(selectedGenre) && (
-                  <div className="space-y-3 p-3 bg-slate-800/50 rounded-lg border border-purple-500/30">
-                    <div className="flex items-center gap-2">
-                      <span className="text-purple-400 font-semibold text-sm">📖 창작 옵션</span>
-                      <div className="flex-1 h-px bg-slate-700" />
-                    </div>
-                    
-                    {/* Tone 선택 (최대 2개) */}
-                    <div className="space-y-1">
-                      <span className="text-xs text-slate-500">분위기 (Tone) <span className="text-purple-400">최대 2개</span></span>
-                      <div className="flex flex-wrap gap-1.5">
-                        {[
-                          { id: 'fluff' as FanficToneValue, label: '달달한', icon: '🍬' },
-                          { id: 'angst' as FanficToneValue, label: '슬픈', icon: '💔' },
-                          { id: 'crack' as FanficToneValue, label: '유쾌한', icon: '🤣' },
-                          { id: 'romantic' as FanficToneValue, label: '로맨틱', icon: '💗' },
-                          { id: 'dramatic' as FanficToneValue, label: '극적인', icon: '🎭' },
-                          { id: 'sensual' as FanficToneValue, label: '관능적', icon: '🔥' },
-                        ].map((opt) => {
-                          const currentTones: FanficToneValue[] = Array.isArray(fanficOptions.tone) ? fanficOptions.tone : (fanficOptions.tone ? [fanficOptions.tone] : []);
-                          const isSelected = currentTones.includes(opt.id);
-                          return (
-                            <button
-                              key={opt.id}
-                              type="button"
-                              onClick={() => setFanficOptions(prev => {
-                                const current: FanficToneValue[] = Array.isArray(prev.tone) ? prev.tone : (prev.tone ? [prev.tone] : []);
-                                if (current.includes(opt.id)) {
-                                  const filtered = current.filter(t => t !== opt.id);
-                                  return { ...prev, tone: filtered.length > 0 ? filtered : undefined };
-                                } else if (current.length < 2) {
-                                  return { ...prev, tone: [...current, opt.id] as FanficToneValue[] };
-                                }
-                                return prev;
-                              })}
-                              className={`px-2 py-1 rounded text-xs transition-all ${
-                                isSelected
-                                  ? 'bg-purple-600 text-white ring-1 ring-purple-400'
-                                  : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
-                              }`}
-                              data-testid={`directors-note-tone-${opt.id}`}
-                            >
-                              {opt.icon} {opt.label}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                    
-                    {/* Style 선택 (최대 2개) */}
-                    <div className="space-y-1">
-                      <span className="text-xs text-slate-500">서술방식 (Style) <span className="text-purple-400">최대 2개</span></span>
-                      <div className="flex flex-wrap gap-1.5">
-                        {[
-                          { id: 'descriptive' as FanficStyleValue, label: '묘사 중심', icon: '📝' },
-                          { id: 'dialogue' as FanficStyleValue, label: '대화 중심', icon: '💬' },
-                          { id: 'internal' as FanficStyleValue, label: '내면 독백', icon: '🧠' },
-                          { id: 'cinematic' as FanficStyleValue, label: '영화적', icon: '🎬' },
-                          { id: 'poetic' as FanficStyleValue, label: '시적', icon: '✨' },
-                        ].map((opt) => {
-                          const currentStyles: FanficStyleValue[] = Array.isArray(fanficOptions.style) ? fanficOptions.style : (fanficOptions.style ? [fanficOptions.style] : []);
-                          const isSelected = currentStyles.includes(opt.id);
-                          return (
-                            <button
-                              key={opt.id}
-                              type="button"
-                              onClick={() => setFanficOptions(prev => {
-                                const current: FanficStyleValue[] = Array.isArray(prev.style) ? prev.style : (prev.style ? [prev.style] : []);
-                                if (current.includes(opt.id)) {
-                                  const filtered = current.filter(s => s !== opt.id);
-                                  return { ...prev, style: filtered.length > 0 ? filtered : undefined };
-                                } else if (current.length < 2) {
-                                  return { ...prev, style: [...current, opt.id] as FanficStyleValue[] };
-                                }
-                                return prev;
-                              })}
-                              className={`px-2 py-1 rounded text-xs transition-all ${
-                                isSelected
-                                  ? 'bg-purple-600 text-white ring-1 ring-purple-400'
-                                  : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
-                              }`}
-                              data-testid={`directors-note-style-${opt.id}`}
-                            >
-                              {opt.icon} {opt.label}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                    
-                    {/* Plot 선택 (최대 2개) */}
-                    <div className="space-y-1">
-                      <span className="text-xs text-slate-500">플롯구조 (Plot) <span className="text-purple-400">최대 2개</span></span>
-                      <div className="flex flex-wrap gap-1.5">
-                        {[
-                          { id: 'slice_of_life' as FanficPlotValue, label: '일상', icon: '☕' },
-                          { id: 'conflict' as FanficPlotValue, label: '갈등-해결', icon: '⚔️' },
-                          { id: 'reunion' as FanficPlotValue, label: '재회', icon: '🔄' },
-                          { id: 'confession' as FanficPlotValue, label: '고백', icon: '💌' },
-                          { id: 'misunderstanding' as FanficPlotValue, label: '오해-화해', icon: '🤝' },
-                        ].map((opt) => {
-                          const currentPlots: FanficPlotValue[] = Array.isArray(fanficOptions.plot) ? fanficOptions.plot : (fanficOptions.plot ? [fanficOptions.plot] : []);
-                          const isSelected = currentPlots.includes(opt.id);
-                          return (
-                            <button
-                              key={opt.id}
-                              type="button"
-                              onClick={() => setFanficOptions(prev => {
-                                const current: FanficPlotValue[] = Array.isArray(prev.plot) ? prev.plot : (prev.plot ? [prev.plot] : []);
-                                if (current.includes(opt.id)) {
-                                  const filtered = current.filter(p => p !== opt.id);
-                                  return { ...prev, plot: filtered.length > 0 ? filtered : undefined };
-                                } else if (current.length < 2) {
-                                  return { ...prev, plot: [...current, opt.id] as FanficPlotValue[] };
-                                }
-                                return prev;
-                              })}
-                              className={`px-2 py-1 rounded text-xs transition-all ${
-                                isSelected
-                                  ? 'bg-purple-600 text-white ring-1 ring-purple-400'
-                                  : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
-                              }`}
-                              data-testid={`directors-note-plot-${opt.id}`}
-                            >
-                              {opt.icon} {opt.label}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                    
-                    {/* Trope 선택 (최대 2개) */}
-                    <div className="space-y-1">
-                      <span className="text-xs text-slate-500">클리셰 (Trope) <span className="text-purple-400">최대 2개</span></span>
-                      <div className="flex flex-wrap gap-1.5">
-                        {[
-                          { id: 'hurt_comfort' as FanficTropeValue, label: '상처-위로', icon: '🩹' },
-                          { id: 'fake_dating' as FanficTropeValue, label: '가짜 연애', icon: '💍' },
-                          { id: 'jealousy' as FanficTropeValue, label: '질투', icon: '😤' },
-                          { id: 'childhood_friends' as FanficTropeValue, label: '소꿉친구', icon: '👫' },
-                          { id: 'love_triangle' as FanficTropeValue, label: '삼각관계', icon: '💔' },
-                        ].map((opt) => {
-                          const currentTropes: FanficTropeValue[] = Array.isArray(fanficOptions.trope) ? fanficOptions.trope : (fanficOptions.trope ? [fanficOptions.trope] : []);
-                          const isSelected = currentTropes.includes(opt.id);
-                          return (
-                            <button
-                              key={opt.id}
-                              type="button"
-                              onClick={() => setFanficOptions(prev => {
-                                const current: FanficTropeValue[] = Array.isArray(prev.trope) ? prev.trope : (prev.trope ? [prev.trope] : []);
-                                if (current.includes(opt.id)) {
-                                  const filtered = current.filter(tr => tr !== opt.id);
-                                  return { ...prev, trope: filtered.length > 0 ? filtered : undefined };
-                                } else if (current.length < 2) {
-                                  return { ...prev, trope: [...current, opt.id] as FanficTropeValue[] };
-                                }
-                                return prev;
-                              })}
-                              className={`px-2 py-1 rounded text-xs transition-all ${
-                                isSelected
-                                  ? 'bg-purple-600 text-white ring-1 ring-purple-400'
-                                  : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
-                              }`}
-                              data-testid={`directors-note-trope-${opt.id}`}
-                            >
-                              {opt.icon} {opt.label}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                    
-                    {/* Adult Content 토글 */}
-                    <div className="flex items-center justify-between pt-2 border-t border-slate-700/50">
-                      <span className="text-xs text-slate-400">🔞 성인 콘텐츠</span>
-                      <button
-                        type="button"
-                        onClick={() => setFanficOptions(prev => ({ ...prev, adultContent: !prev.adultContent }))}
-                        className={`px-3 py-1 rounded text-xs font-medium transition-all ${
-                          fanficOptions.adultContent
-                            ? 'bg-red-600 text-white'
-                            : 'bg-slate-700 text-slate-400 hover:bg-slate-600'
-                        }`}
-                        data-testid="directors-note-adult-toggle"
-                      >
-                        {fanficOptions.adultContent ? 'ON' : 'OFF'}
-                      </button>
-                    </div>
-                  </div>
-                )}
-                
-                {/* 📍 Section 1: Casting (인물 관리) */}
-                <div className="space-y-3">
-                  <div className="flex items-center gap-2">
-                    <span className="text-amber-400 font-semibold text-sm">CASTING</span>
+                    <span className="text-amber-400 font-semibold text-sm">CHARACTERS</span>
                     <div className="flex-1 h-px bg-slate-700" />
                   </div>
                   
-                  {/* 현재 참여 인물 리스트 - 🎭 V310.0: displayName만 표시 */}
+                  {/* 현재 참여 인물 리스트 */}
                   <div className="flex flex-wrap gap-2">
                     {characterInputChips.length === 0 ? (
                       <span className="text-xs text-slate-500 italic">참여 인물이 없습니다</span>
@@ -14806,7 +14586,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                   </div>
                 </div>
                 
-                {/* 📍 Section 1.5: Content Length Slider (분량 조절) - V265.0 */}
+                {/* 🎬 V524: 2. CONTENT LENGTH (분량 조절) */}
                 <div className="space-y-3">
                   <div className="flex items-center gap-2">
                     <span className="text-amber-400 font-semibold text-sm">CONTENT LENGTH</span>
@@ -14837,14 +14617,12 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                   </div>
                 </div>
                 
-                {/* 📍 Section 2: Scene Direction (장면 연출) */}
+                {/* 🎬 V524: 3. SCENE DIRECTION (장면 연출) + AI 추천 */}
                 <div className="space-y-3">
-                  {/* 🎬 V325: SCENE DIRECTION 타이틀 + AI 추천 (드롭다운 통합) + 리셋 버튼 */}
                   <div className="flex items-center gap-2">
                     <span className="text-amber-400 font-semibold text-sm">SCENE DIRECTION</span>
                     <div className="flex-1 h-px bg-slate-700" />
                     <div className="relative">
-                      {/* 🎬 V325 Fixed: Split Button - 메인 클릭 = 현재 모드로 실행, 화살표 = 모드 선택 */}
                       <div className={`flex items-center rounded-md overflow-hidden ${showAIRecommendOptions ? 'ring-2 ring-cyan-400 ring-offset-1 ring-offset-slate-900' : ''}`}>
                         <button
                           onClick={() => handleDirectorsNoteAIRecommend()}
@@ -14881,7 +14659,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                         </button>
                       </div>
                       
-                      {/* 🎬 V325: AI 추천 옵션 드롭다운 (One-Click Flow) */}
+                      {/* AI 추천 옵션 드롭다운 */}
                       {showAIRecommendOptions && !isDirectorsNoteAILoading && (
                         <div className="absolute right-0 top-full mt-2 w-64 bg-gradient-to-b from-slate-800 to-slate-900 border border-cyan-500/50 rounded-lg shadow-xl shadow-cyan-500/10 z-50 overflow-hidden">
                           <div className="px-3 py-2 bg-gradient-to-r from-cyan-600/20 to-blue-600/20 border-b border-cyan-500/30">
@@ -14987,7 +14765,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                     </button>
                   </div>
                   
-                  {/* 🎬 Step 3: 이전 씬 요약 툴팁 (새 Scene 모드에서만 표시, 메모이제이션된 값 사용) */}
+                  {/* 직전 Scene 맥락 툴팁 */}
                   {focusedSceneIndex === null && previousSceneSummary && (
                     <div className="p-2.5 bg-slate-800/80 border border-cyan-500/30 rounded-lg">
                       <div className="flex items-start gap-2">
@@ -15005,71 +14783,250 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                       </div>
                     </div>
                   )}
-                  
-                  {/* 핵심 상황 (최상단) */}
-                  <div className="space-y-1">
-                    <label className="text-xs text-slate-400 font-medium">연출하고 싶은 핵심 상황</label>
-                    <textarea
-                      value={directorsNoteFields.coreSituation}
-                      onChange={(e) => setDirectorsNoteFields(prev => ({ ...prev, coreSituation: e.target.value }))}
-                      placeholder="예: 두 사람이 처음으로 진심을 털어놓는 장면..."
-                      className="w-full px-3 py-2 bg-slate-800 border border-amber-500/50 rounded-lg text-sm text-white placeholder:text-slate-500 focus:border-amber-400 focus:outline-none resize-none"
-                      rows={2}
-                      data-testid="input-core-situation"
-                    />
+                </div>
+                
+                {/* 🎬 V524: 4. GENRE (장르 선택) */}
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    <span className="text-amber-400 font-semibold text-sm">GENRE</span>
+                    <div className="flex-1 h-px bg-slate-700" />
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {[
+                      { id: 'romance' as ScenarioGenre, label: '로맨스', icon: '💕', color: 'from-pink-600/30 to-rose-600/30 border-pink-500/50' },
+                      { id: 'regression' as ScenarioGenre, label: '빙의/회귀', icon: '🔄', color: 'from-purple-600/30 to-violet-600/30 border-purple-500/50' },
+                      { id: 'office' as ScenarioGenre, label: '오피스', icon: '🏢', color: 'from-slate-600/30 to-gray-600/30 border-slate-500/50' },
+                      { id: 'school' as ScenarioGenre, label: '학원물', icon: '🏫', color: 'from-blue-600/30 to-cyan-600/30 border-blue-500/50' },
+                      { id: 'comedy' as ScenarioGenre, label: '만담/코미디', icon: '😂', color: 'from-yellow-600/30 to-amber-600/30 border-yellow-500/50' },
+                      { id: 'fanfic' as ScenarioGenre, label: '팬픽', icon: '📝', color: 'from-emerald-600/30 to-teal-600/30 border-emerald-500/50' },
+                    ].map((genre) => (
+                      <button
+                        key={genre.id}
+                        type="button"
+                        onClick={() => setSelectedGenre(prev => prev === genre.id ? null : genre.id)}
+                        className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium transition-all ${
+                          selectedGenre === genre.id
+                            ? `bg-gradient-to-r ${genre.color} text-white ring-2 ring-white/30`
+                            : 'bg-slate-800 border border-slate-600 text-slate-300 hover:bg-slate-700'
+                        }`}
+                        data-testid={`directors-note-genre-${genre.id}`}
+                      >
+                        <span>{genre.icon}</span>
+                        <span>{genre.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                
+                {/* 🎬 V524: 5. 옵션 드롭다운 그리드 (HOME V2 스타일) - fanficOptions 상태 유지 */}
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    <span className="text-amber-400 font-semibold text-sm">OPTIONS</span>
+                    <div className="flex-1 h-px bg-slate-700" />
                   </div>
                   
-                  {/* TIME */}
-                  <div className="space-y-1">
-                    <label className="text-xs text-slate-400">TIME</label>
-                    <input
-                      type="text"
-                      value={directorsNoteFields.time}
-                      onChange={(e) => setDirectorsNoteFields(prev => ({ ...prev, time: e.target.value }))}
-                      placeholder="예: 심야, 새벽 3시..."
-                      className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-sm text-white placeholder:text-slate-500 focus:border-slate-500 focus:outline-none"
-                      data-testid="input-directors-time"
-                    />
+                  <div className="grid grid-cols-2 gap-2">
+                    {/* 관계설정 드롭다운 */}
+                    <div className="relative">
+                      <select
+                        value={fanficOptions.relationship || ''}
+                        onChange={(e) => setFanficOptions(prev => ({ ...prev, relationship: e.target.value || undefined }))}
+                        className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-xs text-white appearance-none cursor-pointer hover:border-slate-500 focus:border-purple-500 focus:outline-none"
+                        data-testid="dropdown-directors-relationship"
+                      >
+                        <option value="">💕 관계설정</option>
+                        <option value="first_love">첫사랑</option>
+                        <option value="ex_lovers">전 연인</option>
+                        <option value="enemies">적/라이벌</option>
+                        <option value="boss_employee">상사/부하</option>
+                        <option value="strangers">처음 만남</option>
+                        <option value="friends">친구 사이</option>
+                        <option value="siblings">형제자매</option>
+                        <option value="mentor_student">멘토/제자</option>
+                      </select>
+                      <div className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">▼</div>
+                    </div>
+                    
+                    {/* Location 드롭다운 */}
+                    <div className="relative">
+                      <select
+                        value={fanficOptions.location || ''}
+                        onChange={(e) => setFanficOptions(prev => ({ ...prev, location: e.target.value || undefined }))}
+                        className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-xs text-white appearance-none cursor-pointer hover:border-slate-500 focus:border-purple-500 focus:outline-none"
+                        data-testid="dropdown-directors-location"
+                      >
+                        <option value="">📍 Location</option>
+                        <option value="office">사무실</option>
+                        <option value="school">학교</option>
+                        <option value="cafe">카페</option>
+                        <option value="home">집</option>
+                        <option value="outdoor">야외</option>
+                        <option value="restaurant">레스토랑</option>
+                        <option value="hospital">병원</option>
+                        <option value="fantasy">판타지 공간</option>
+                      </select>
+                      <div className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">▼</div>
+                    </div>
+                    
+                    {/* Time 드롭다운 */}
+                    <div className="relative">
+                      <select
+                        value={fanficOptions.time || ''}
+                        onChange={(e) => setFanficOptions(prev => ({ ...prev, time: e.target.value || undefined }))}
+                        className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-xs text-white appearance-none cursor-pointer hover:border-slate-500 focus:border-purple-500 focus:outline-none"
+                        data-testid="dropdown-directors-time"
+                      >
+                        <option value="">⏰ Time</option>
+                        <option value="modern">현대</option>
+                        <option value="historical">역사적</option>
+                        <option value="future">미래</option>
+                        <option value="morning">아침</option>
+                        <option value="afternoon">오후</option>
+                        <option value="evening">저녁</option>
+                        <option value="night">밤</option>
+                        <option value="dawn">새벽</option>
+                      </select>
+                      <div className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">▼</div>
+                    </div>
+                    
+                    {/* Hook 드롭다운 */}
+                    <div className="relative">
+                      <select
+                        value={fanficOptions.hook || ''}
+                        onChange={(e) => setFanficOptions(prev => ({ ...prev, hook: e.target.value || undefined }))}
+                        className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-xs text-white appearance-none cursor-pointer hover:border-slate-500 focus:border-purple-500 focus:outline-none"
+                        data-testid="dropdown-directors-hook"
+                      >
+                        <option value="">🪝 Hook</option>
+                        <option value="amnesia">기억상실</option>
+                        <option value="time_loop">타임루프</option>
+                        <option value="bodyswap">몸바꿈</option>
+                        <option value="secret_identity">비밀정체</option>
+                        <option value="forbidden">금지된 관계</option>
+                        <option value="contract">계약 관계</option>
+                        <option value="revenge">복수</option>
+                        <option value="redemption">구원</option>
+                      </select>
+                      <div className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">▼</div>
+                    </div>
+                    
+                    {/* Trope 드롭다운 */}
+                    <div className="relative">
+                      <select
+                        value={Array.isArray(fanficOptions.trope) ? fanficOptions.trope[0] || '' : fanficOptions.trope || ''}
+                        onChange={(e) => setFanficOptions(prev => ({ ...prev, trope: e.target.value ? [e.target.value as FanficTropeValue] : undefined }))}
+                        className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-xs text-white appearance-none cursor-pointer hover:border-slate-500 focus:border-purple-500 focus:outline-none"
+                        data-testid="dropdown-directors-trope"
+                      >
+                        <option value="">🎭 Trope</option>
+                        <option value="hurt_comfort">상처-위로</option>
+                        <option value="fake_dating">가짜 연애</option>
+                        <option value="jealousy">질투</option>
+                        <option value="childhood_friends">소꿉친구</option>
+                        <option value="love_triangle">삼각관계</option>
+                      </select>
+                      <div className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">▼</div>
+                    </div>
+                    
+                    {/* Tone 드롭다운 */}
+                    <div className="relative">
+                      <select
+                        value={Array.isArray(fanficOptions.tone) ? fanficOptions.tone[0] || '' : fanficOptions.tone || ''}
+                        onChange={(e) => setFanficOptions(prev => ({ ...prev, tone: e.target.value ? [e.target.value as FanficToneValue] : undefined }))}
+                        className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-xs text-white appearance-none cursor-pointer hover:border-slate-500 focus:border-purple-500 focus:outline-none"
+                        data-testid="dropdown-directors-tone"
+                      >
+                        <option value="">🎨 Tone</option>
+                        <option value="fluff">달달한</option>
+                        <option value="angst">슬픈</option>
+                        <option value="crack">유쾌한</option>
+                        <option value="romantic">로맨틱</option>
+                        <option value="dramatic">극적인</option>
+                        <option value="sensual">관능적</option>
+                      </select>
+                      <div className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">▼</div>
+                    </div>
+                    
+                    {/* Style 드롭다운 */}
+                    <div className="relative">
+                      <select
+                        value={Array.isArray(fanficOptions.style) ? fanficOptions.style[0] || '' : fanficOptions.style || ''}
+                        onChange={(e) => setFanficOptions(prev => ({ ...prev, style: e.target.value ? [e.target.value as FanficStyleValue] : undefined }))}
+                        className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-xs text-white appearance-none cursor-pointer hover:border-slate-500 focus:border-purple-500 focus:outline-none"
+                        data-testid="dropdown-directors-style"
+                      >
+                        <option value="">✍️ Style</option>
+                        <option value="descriptive">묘사 중심</option>
+                        <option value="dialogue">대화 중심</option>
+                        <option value="internal">내면 독백</option>
+                        <option value="cinematic">영화적</option>
+                        <option value="poetic">시적</option>
+                      </select>
+                      <div className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">▼</div>
+                    </div>
+                    
+                    {/* +19 ON/OFF 버튼 */}
+                    <button
+                      type="button"
+                      onClick={() => setFanficOptions(prev => ({ ...prev, adultContent: !prev.adultContent }))}
+                      className={`w-full px-3 py-2 rounded-lg text-xs font-medium transition-all border ${
+                        fanficOptions.adultContent
+                          ? 'bg-red-600/30 border-red-500 text-red-300'
+                          : 'bg-slate-800 border-slate-600 text-slate-400 hover:border-slate-500'
+                      }`}
+                      data-testid="button-directors-adult"
+                    >
+                      🔞 +19 {fanficOptions.adultContent ? 'ON' : 'OFF'}
+                    </button>
                   </div>
-                  
-                  {/* LOCATION */}
-                  <div className="space-y-1">
-                    <label className="text-xs text-slate-400">LOCATION</label>
-                    <input
-                      type="text"
-                      value={directorsNoteFields.location}
-                      onChange={(e) => setDirectorsNoteFields(prev => ({ ...prev, location: e.target.value }))}
-                      placeholder="예: 빗속의 공원 벤치..."
-                      className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-sm text-white placeholder:text-slate-500 focus:border-slate-500 focus:outline-none"
-                      data-testid="input-directors-location"
-                    />
+                </div>
+                
+                {/* 🎬 V524: 6. 핵심 상황 입력 */}
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    <span className="text-amber-400 font-semibold text-sm">CORE SITUATION</span>
+                    <div className="flex-1 h-px bg-slate-700" />
                   </div>
-                  
-                  {/* 🎬 V118.0: WORLDVIEW */}
-                  <div className="space-y-1">
-                    <label className="text-xs text-slate-400">WORLDVIEW</label>
-                    <textarea
-                      value={directorsNoteFields.worldview}
-                      onChange={(e) => setDirectorsNoteFields(prev => ({ ...prev, worldview: e.target.value }))}
-                      placeholder="예: 현실 세계에서 마법이 갑자기 발현된 2025년..."
-                      className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-sm text-white placeholder:text-slate-500 focus:border-slate-500 focus:outline-none resize-none"
-                      rows={2}
-                      data-testid="input-directors-worldview"
-                    />
+                  <textarea
+                    value={directorsNoteFields.coreSituation}
+                    onChange={(e) => setDirectorsNoteFields(prev => ({ ...prev, coreSituation: e.target.value }))}
+                    placeholder="예: 두 사람이 처음으로 진심을 털어놓는 장면..."
+                    className="w-full px-3 py-2 bg-slate-800 border border-amber-500/50 rounded-lg text-sm text-white placeholder:text-slate-500 focus:border-amber-400 focus:outline-none resize-none"
+                    rows={2}
+                    data-testid="input-core-situation"
+                  />
+                </div>
+                
+                {/* 🎬 V524: 7. 월드뷰 입력 */}
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    <span className="text-amber-400 font-semibold text-sm">WORLDVIEW</span>
+                    <div className="flex-1 h-px bg-slate-700" />
                   </div>
-                  
-                  {/* PLOT */}
-                  <div className="space-y-1">
-                    <label className="text-xs text-slate-400">PLOT</label>
-                    <textarea
-                      value={directorsNoteFields.plot}
-                      onChange={(e) => setDirectorsNoteFields(prev => ({ ...prev, plot: e.target.value }))}
-                      placeholder="예: 숨겨온 비밀이 드러나며 관계가 시험대에 오른다..."
-                      className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-sm text-white placeholder:text-slate-500 focus:border-slate-500 focus:outline-none resize-none"
-                      rows={2}
-                      data-testid="input-directors-plot"
-                    />
+                  <textarea
+                    value={directorsNoteFields.worldview}
+                    onChange={(e) => setDirectorsNoteFields(prev => ({ ...prev, worldview: e.target.value }))}
+                    placeholder="예: 현실 세계에서 마법이 갑자기 발현된 2025년..."
+                    className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-sm text-white placeholder:text-slate-500 focus:border-slate-500 focus:outline-none resize-none"
+                    rows={2}
+                    data-testid="input-directors-worldview"
+                  />
+                </div>
+                
+                {/* 🎬 V524: 8. Plot 입력 */}
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    <span className="text-amber-400 font-semibold text-sm">PLOT</span>
+                    <div className="flex-1 h-px bg-slate-700" />
                   </div>
+                  <textarea
+                    value={directorsNoteFields.plot}
+                    onChange={(e) => setDirectorsNoteFields(prev => ({ ...prev, plot: e.target.value }))}
+                    placeholder="예: 숨겨온 비밀이 드러나며 관계가 시험대에 오른다..."
+                    className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-sm text-white placeholder:text-slate-500 focus:border-slate-500 focus:outline-none resize-none"
+                    rows={2}
+                    data-testid="input-directors-plot"
+                  />
                 </div>
               </div>
               

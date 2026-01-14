@@ -81,6 +81,11 @@ export interface FanficOptions {
   genre?: FanficGenre;
   trope?: FanficTrope | FanficTrope[];
   adultContent?: boolean;
+  // V524: Director's Note dropdown grid properties
+  relationship?: string;  // 관계설정
+  location?: string;      // 장소
+  time?: string;          // 시간/시대
+  hook?: string;          // 서사 훅
   isLocked?: {
     tone?: boolean;
     style?: boolean;
