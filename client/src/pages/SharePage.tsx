@@ -653,10 +653,13 @@ export default function SharePage() {
         {messages.map((message, idx) => {
           const content = message.content?.trim() || '';
           
-          // V165.6: 헤더/시스템 메시지 건너뛰기 (제목, "대화" 라벨 등)
+          // V165.6 + V526: 헤더/시스템 메시지 건너뛰기 (제목, "대화" 라벨 등)
           if (content === title?.trim()) return null;
           if (content === '대화' || content === '# 대화') return null;
           if (content.match(/^#+\s*대화$/)) return null;
+          // V526: 공백/줄바꿈 포함 "대화" 패턴도 필터링
+          if (content.trim() === '대화') return null;
+          if (/^\s*대화\s*$/.test(content)) return null;
           
           const speakerName = message.agentName || message.senderName || '발언자';
           const speakerColor = getSpeakerColor(speakerName);
