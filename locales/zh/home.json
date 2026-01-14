@@ -3,7 +3,9 @@
   "createGroupChatTooltip": "创建群聊",
   "tabs": {
     "chat": "聊天",
-    "management": "代理管理"
+    "management": "代理管理",
+    "operation": "运营",
+    "card": "卡片"
   },
   "chatRooms": "聊天室",
   "createGroupChat": "+ 创建群组",
@@ -18,8 +20,36 @@
     "function": "功能"
   },
   "accountSettings": "账户设置",
+  "personalization": "个性化设置",
   "selectAgent": "选择一个聊天室",
   "selectAgentDesc": "从左侧选择一个聊天室开始聊天。",
   "manageAgent": "选择要管理的代理",
-  "manageAgentDesc": "从左侧选择一个代理，然后点击右上角的「功能」菜单访问代理设置。"
+  "manageAgentDesc": "从左侧选择一个代理，然后点击右上角的「功能」菜单访问代理设置。",
+  "comingSoon": "即将推出",
+  "management": {
+    "agentSection": "代理管理",
+    "agentManagement": "代理管理",
+    "agentManagementDesc": "名称、关系、语言、兴趣等",
+    "memberSection": "会员管理",
+    "memberManagement": "会员申请管理",
+    "memberManagementDesc": "批准或拒绝会员申请",
+    "analyticsSection": "对话分析",
+    "conversationAnalytics": "对话分析",
+    "conversationAnalyticsDesc": "烦恼 / 问题 / 恋爱 / 地区 / 数据分析",
+    "appSettingsSection": "应用设置",
+    "notificationSettings": "通知设置",
+    "notificationSettingsDesc": "推送通知和邮件设置",
+    "communitySection": "社区",
+    "anonymousCounseling": "匿名咨询",
+    "anonymousCounselingDesc": "查看和回复匿名烦恼",
+    "paymentSection": "支付",
+    "paymentManagement": "支付管理",
+    "paymentManagementDesc": "支付历史和支付方式管理"
+  },
+  "analytics": {
+    "lastAnalysis": "最近分析",
+    "analyzedRooms": "已分析房间",
+    "roomCount": "{{count}}个",
+    "topCategories": "热门类别"
+  }
 }

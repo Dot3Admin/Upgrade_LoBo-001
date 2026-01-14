@@ -3,7 +3,9 @@
   "createGroupChatTooltip": "Создать групповой чат",
   "tabs": {
     "chat": "Чат",
-    "management": "Управление агентами"
+    "management": "Управление агентами",
+    "operation": "Операции",
+    "card": "Карточка"
   },
   "chatRooms": "Чат-комнаты",
   "createGroupChat": "+ Создать группу",
@@ -18,8 +20,36 @@
     "function": "Функция"
   },
   "accountSettings": "Настройки аккаунта",
+  "personalization": "Персонализация",
   "selectAgent": "Выберите чат-комнату",
   "selectAgentDesc": "Выберите чат-комнату слева, чтобы начать общение.",
   "manageAgent": "Выберите агента для управления",
-  "manageAgentDesc": "Выберите агента слева, затем нажмите меню «Функции» в правом верхнем углу для доступа к настройкам."
+  "manageAgentDesc": "Выберите агента слева, затем нажмите меню «Функции» в правом верхнем углу для доступа к настройкам.",
+  "comingSoon": "Скоро",
+  "management": {
+    "agentSection": "Управление агентами",
+    "agentManagement": "Управление агентами",
+    "agentManagementDesc": "Имя, отношения, язык, интересы и т.д.",
+    "memberSection": "Управление участниками",
+    "memberManagement": "Управление заявками",
+    "memberManagementDesc": "Одобрить или заблокировать заявки на членство",
+    "analyticsSection": "Аналитика разговоров",
+    "conversationAnalytics": "Аналитика разговоров",
+    "conversationAnalyticsDesc": "Проблемы / Вопросы / Романтика / Регион / Анализ данных",
+    "appSettingsSection": "Настройки приложения",
+    "notificationSettings": "Настройки уведомлений",
+    "notificationSettingsDesc": "Push-уведомления и настройки электронной почты",
+    "communitySection": "Сообщество",
+    "anonymousCounseling": "Анонимные консультации",
+    "anonymousCounselingDesc": "Просмотр и ответ на анонимные вопросы",
+    "paymentSection": "Платежи",
+    "paymentManagement": "Управление платежами",
+    "paymentManagementDesc": "История платежей и способы оплаты"
+  },
+  "analytics": {
+    "lastAnalysis": "Последний анализ",
+    "analyzedRooms": "Проанализированные комнаты",
+    "roomCount": "{{count}} комнат",
+    "topCategories": "Топ категории"
+  }
 }

@@ -8,7 +8,8 @@
     "notFound": "Hindi nahanap ang hiniling na resource.",
     "serverError": "May naganap na server error.",
     "alreadyExists": "Mayroon na",
-    "agentUnauthorized": "Wala kang pahintulot na pamahalaan ang agent na ito."
+    "agentUnauthorized": "Wala kang pahintulot na pamahalaan ang agent na ito.",
+    "agentNotFound": "Hindi nahanap ang agent."
   },
   "validation": {
     "required": "Kinakailangan ang field na ito.",

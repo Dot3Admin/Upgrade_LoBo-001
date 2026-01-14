@@ -8,7 +8,8 @@
     "notFound": "未找到请求的资源。",
     "serverError": "发生服务器错误。",
     "alreadyExists": "已存在",
-    "agentUnauthorized": "您没有权限管理此代理。"
+    "agentUnauthorized": "您没有权限管理此代理。",
+    "agentNotFound": "未找到代理。"
   },
   "validation": {
     "required": "此字段为必填项。",

@@ -8,7 +8,8 @@
     "notFound": "El recurso solicitado no fue encontrado.",
     "serverError": "Ocurrió un error del servidor.",
     "alreadyExists": "Ya existe",
-    "agentUnauthorized": "No tienes permiso para gestionar este agente."
+    "agentUnauthorized": "No tienes permiso para gestionar este agente.",
+    "agentNotFound": "Agente no encontrado."
   },
   "validation": {
     "required": "Este campo es obligatorio.",

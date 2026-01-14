@@ -3,7 +3,9 @@
   "createGroupChatTooltip": "Gumawa ng Group Chat",
   "tabs": {
     "chat": "Chat",
-    "management": "Pamamahala ng Agent"
+    "management": "Pamamahala ng Agent",
+    "operation": "Operasyon",
+    "card": "Card"
   },
   "chatRooms": "Mga Chat Room",
   "createGroupChat": "+ Gumawa ng Grupo",
@@ -18,8 +20,36 @@
     "function": "Function"
   },
   "accountSettings": "Mga Setting ng Account",
+  "personalization": "Personalization",
   "selectAgent": "Pumili ng chat room",
   "selectAgentDesc": "Pumili ng chat room sa kaliwa para magsimulang mag-chat.",
   "manageAgent": "Pumili ng agent na pamahalaan",
-  "manageAgentDesc": "Pumili ng agent sa kaliwa, pagkatapos i-click ang 'Functions' menu sa kanang itaas para ma-access ang mga setting."
+  "manageAgentDesc": "Pumili ng agent sa kaliwa, pagkatapos i-click ang 'Functions' menu sa kanang itaas para ma-access ang mga setting.",
+  "comingSoon": "Malapit Na",
+  "management": {
+    "agentSection": "Pamamahala ng Agent",
+    "agentManagement": "Pamamahala ng Agent",
+    "agentManagementDesc": "Pangalan, relasyon, wika, interes, atbp.",
+    "memberSection": "Pamamahala ng Miyembro",
+    "memberManagement": "Pamamahala ng Aplikasyon",
+    "memberManagementDesc": "Aprubahan o i-block ang mga aplikasyon",
+    "analyticsSection": "Pagsusuri ng Usapan",
+    "conversationAnalytics": "Pagsusuri ng Usapan",
+    "conversationAnalyticsDesc": "Mga Alalahanin / Tanong / Pag-ibig / Rehiyon / Pagsusuri ng data",
+    "appSettingsSection": "Mga Setting ng App",
+    "notificationSettings": "Mga Setting ng Notification",
+    "notificationSettingsDesc": "Push notification at email settings",
+    "communitySection": "Komunidad",
+    "anonymousCounseling": "Anonymous na Pagpapayo",
+    "anonymousCounselingDesc": "Tingnan at tumugon sa anonymous na mga alalahanin",
+    "paymentSection": "Pagbabayad",
+    "paymentManagement": "Pamamahala ng Pagbabayad",
+    "paymentManagementDesc": "Kasaysayan ng pagbabayad at paraan ng pagbabayad"
+  },
+  "analytics": {
+    "lastAnalysis": "Huling Pagsusuri",
+    "analyzedRooms": "Mga Sinuring Room",
+    "roomCount": "{{count}} rooms",
+    "topCategories": "Mga Pangunahing Kategorya"
+  }
 }

@@ -325,7 +325,7 @@ function Home() {
                   }}
                 >
                   <Sparkles className="w-4 h-4 mr-2" />
-                  개인화 설정
+                  {t('home:personalization')}
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem 
@@ -366,7 +366,7 @@ function Home() {
                 }`}
                 onClick={() => setActiveTab("management")}
               >
-                운영
+                {t('home:tabs.operation')}
                 {activeTab === "management" && (
                   <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-600 dark:bg-blue-500"></div>
                 )}
@@ -386,7 +386,7 @@ function Home() {
                   }
                 }}
               >
-                카드
+                {t('home:tabs.card')}
                 {activeTab === "card" && (
                   <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-600 dark:bg-blue-500"></div>
                 )}
@@ -434,7 +434,7 @@ function Home() {
             <div className="px-4 py-6 space-y-6 max-w-2xl mx-auto">
               {/* 에이전트 관리 섹션 */}
               <div className="space-y-2">
-                <h2 className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider px-1">에이전트 관리</h2>
+                <h2 className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider px-1">{t('home:management.agentSection')}</h2>
                 <Link href="/agent-management">
                   <div className="p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-750 transition-all cursor-pointer flex items-center justify-between shadow-sm hover:shadow-md">
                     <div className="flex items-center gap-3">
@@ -442,8 +442,8 @@ function Home() {
                         <User className="w-5 h-5 text-blue-600 dark:text-blue-400" />
                       </div>
                       <div>
-                        <h3 className="font-semibold text-gray-900 dark:text-gray-100">에이전트 관리</h3>
-                        <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">이름, 관계, 언어, 관심 등</p>
+                        <h3 className="font-semibold text-gray-900 dark:text-gray-100">{t('home:management.agentManagement')}</h3>
+                        <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">{t('home:management.agentManagementDesc')}</p>
                       </div>
                     </div>
                     <ArrowRight className="w-5 h-5 text-gray-400 flex-shrink-0" />
@@ -453,7 +453,7 @@ function Home() {
 
               {/* 회원 관리 섹션 */}
               <div className="space-y-2">
-                <h2 className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider px-1">회원 관리</h2>
+                <h2 className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider px-1">{t('home:management.memberSection')}</h2>
                 <Link href="/master-admin?tab=users">
                   <div className="p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-750 transition-all cursor-pointer flex items-center justify-between shadow-sm hover:shadow-md">
                     <div className="flex items-center gap-3">
@@ -461,8 +461,8 @@ function Home() {
                         <Users className="w-5 h-5 text-green-600 dark:text-green-400" />
                       </div>
                       <div>
-                        <h3 className="font-semibold text-gray-900 dark:text-gray-100">회원 신청 관리</h3>
-                        <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">가입 신청 승인 및 차단</p>
+                        <h3 className="font-semibold text-gray-900 dark:text-gray-100">{t('home:management.memberManagement')}</h3>
+                        <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">{t('home:management.memberManagementDesc')}</p>
                       </div>
                     </div>
                     <ArrowRight className="w-5 h-5 text-gray-400 flex-shrink-0" />
@@ -472,7 +472,7 @@ function Home() {
 
               {/* 고민 및 질문 분석 섹션 */}
               <div className="space-y-2">
-                <h2 className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider px-1">고민 및 질문 분석</h2>
+                <h2 className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider px-1">{t('home:management.analyticsSection')}</h2>
                 <Link href="/conversation-analytics">
                   <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-750 transition-all cursor-pointer shadow-sm hover:shadow-md overflow-hidden">
                     <div className="p-4 flex items-center justify-between">
@@ -481,8 +481,8 @@ function Home() {
                           <Activity className="w-5 h-5 text-purple-600 dark:text-purple-400" />
                         </div>
                         <div>
-                          <h3 className="font-semibold text-gray-900 dark:text-gray-100">고민 및 질문 분석</h3>
-                          <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">고민 / 질문 / 연애 / 지역 / 상병 데이터 분석</p>
+                          <h3 className="font-semibold text-gray-900 dark:text-gray-100">{t('home:management.conversationAnalytics')}</h3>
+                          <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">{t('home:management.conversationAnalyticsDesc')}</p>
                         </div>
                       </div>
                       <ArrowRight className="w-5 h-5 text-gray-400 flex-shrink-0" />
@@ -524,15 +524,15 @@ function Home() {
                           return (
                             <div className="space-y-2">
                               <div className="flex items-center justify-between text-xs">
-                                <span className="text-gray-600 dark:text-gray-400">📅 최종 분석</span>
+                                <span className="text-gray-600 dark:text-gray-400">📅 {t('home:analytics.lastAnalysis')}</span>
                                 <span className="font-medium text-gray-700 dark:text-gray-300">{formattedDate}</span>
                               </div>
                               <div className="flex items-center justify-between text-xs">
-                                <span className="text-gray-600 dark:text-gray-400">💬 분석 대화방</span>
-                                <span className="font-medium text-gray-700 dark:text-gray-300">{conversationCount}개</span>
+                                <span className="text-gray-600 dark:text-gray-400">💬 {t('home:analytics.analyzedRooms')}</span>
+                                <span className="font-medium text-gray-700 dark:text-gray-300">{t('home:analytics.roomCount', { count: conversationCount })}</span>
                               </div>
                               <div className="flex items-center justify-between text-xs">
-                                <span className="text-gray-600 dark:text-gray-400">🔥 주요 카테고리</span>
+                                <span className="text-gray-600 dark:text-gray-400">🔥 {t('home:analytics.topCategories')}</span>
                                 <span className="font-medium text-gray-700 dark:text-gray-300">{topCategories.join(', ')}</span>
                               </div>
                             </div>
@@ -546,52 +546,52 @@ function Home() {
 
               {/* 앱 설정 섹션 */}
               <div className="space-y-2">
-                <h2 className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider px-1">앱 설정</h2>
+                <h2 className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider px-1">{t('home:management.appSettingsSection')}</h2>
                 <div className="p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 opacity-50 cursor-not-allowed flex items-center justify-between shadow-sm">
                   <div className="flex items-center gap-3">
                     <div className="w-10 h-10 rounded-lg bg-orange-50 dark:bg-orange-900/20 flex items-center justify-center">
                       <Bell className="w-5 h-5 text-orange-600 dark:text-orange-400" />
                     </div>
                     <div>
-                      <h3 className="font-semibold text-gray-900 dark:text-gray-100">알림 설정</h3>
-                      <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">푸시 알림 및 이메일 설정</p>
+                      <h3 className="font-semibold text-gray-900 dark:text-gray-100">{t('home:management.notificationSettings')}</h3>
+                      <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">{t('home:management.notificationSettingsDesc')}</p>
                     </div>
                   </div>
-                  <span className="text-xs text-gray-400 bg-gray-100 dark:bg-gray-700 px-2 py-1 rounded">준비중</span>
+                  <span className="text-xs text-gray-400 bg-gray-100 dark:bg-gray-700 px-2 py-1 rounded">{t('home:comingSoon')}</span>
                 </div>
               </div>
 
               {/* 커뮤니티 섹션 */}
               <div className="space-y-2">
-                <h2 className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider px-1">커뮤니티</h2>
+                <h2 className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider px-1">{t('home:management.communitySection')}</h2>
                 <div className="p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 opacity-50 cursor-not-allowed flex items-center justify-between shadow-sm">
                   <div className="flex items-center gap-3">
                     <div className="w-10 h-10 rounded-lg bg-pink-50 dark:bg-pink-900/20 flex items-center justify-center">
                       <Heart className="w-5 h-5 text-pink-600 dark:text-pink-400" />
                     </div>
                     <div>
-                      <h3 className="font-semibold text-gray-900 dark:text-gray-100">익명 고민 상담</h3>
-                      <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">교인들의 익명 고민 확인 및 답변</p>
+                      <h3 className="font-semibold text-gray-900 dark:text-gray-100">{t('home:management.anonymousCounseling')}</h3>
+                      <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">{t('home:management.anonymousCounselingDesc')}</p>
                     </div>
                   </div>
-                  <span className="text-xs text-gray-400 bg-gray-100 dark:bg-gray-700 px-2 py-1 rounded">준비중</span>
+                  <span className="text-xs text-gray-400 bg-gray-100 dark:bg-gray-700 px-2 py-1 rounded">{t('home:comingSoon')}</span>
                 </div>
               </div>
 
               {/* 결제 섹션 */}
               <div className="space-y-2">
-                <h2 className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider px-1">결제</h2>
+                <h2 className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider px-1">{t('home:management.paymentSection')}</h2>
                 <div className="p-4 bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 opacity-50 cursor-not-allowed flex items-center justify-between shadow-sm">
                   <div className="flex items-center gap-3">
                     <div className="w-10 h-10 rounded-lg bg-indigo-50 dark:bg-indigo-900/20 flex items-center justify-center">
                       <CreditCard className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
                     </div>
                     <div>
-                      <h3 className="font-semibold text-gray-900 dark:text-gray-100">결제 관리</h3>
-                      <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">헌금 내역 및 결제 수단 관리</p>
+                      <h3 className="font-semibold text-gray-900 dark:text-gray-100">{t('home:management.paymentManagement')}</h3>
+                      <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">{t('home:management.paymentManagementDesc')}</p>
                     </div>
                   </div>
-                  <span className="text-xs text-gray-400 bg-gray-100 dark:bg-gray-700 px-2 py-1 rounded">준비중</span>
+                  <span className="text-xs text-gray-400 bg-gray-100 dark:bg-gray-700 px-2 py-1 rounded">{t('home:comingSoon')}</span>
                 </div>
               </div>
             </div>

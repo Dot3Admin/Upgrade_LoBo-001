@@ -3,7 +3,9 @@
   "createGroupChatTooltip": "Criar Chat em Grupo",
   "tabs": {
     "chat": "Chat",
-    "management": "Gestão de Agentes"
+    "management": "Gestão de Agentes",
+    "operation": "Operação",
+    "card": "Cartão"
   },
   "chatRooms": "Salas de Chat",
   "createGroupChat": "+ Criar Grupo",
@@ -18,8 +20,36 @@
     "function": "Função"
   },
   "accountSettings": "Configurações da Conta",
+  "personalization": "Personalização",
   "selectAgent": "Selecione uma sala de chat",
   "selectAgentDesc": "Escolha uma sala de chat à esquerda para começar a conversar.",
   "manageAgent": "Selecione um agente para gerenciar",
-  "manageAgentDesc": "Selecione um agente à esquerda, depois clique no menu 'Funções' no canto superior direito para acessar as configurações."
+  "manageAgentDesc": "Selecione um agente à esquerda, depois clique no menu 'Funções' no canto superior direito para acessar as configurações.",
+  "comingSoon": "Em Breve",
+  "management": {
+    "agentSection": "Gestão de Agentes",
+    "agentManagement": "Gestão de Agentes",
+    "agentManagementDesc": "Nome, relacionamento, idioma, interesses, etc.",
+    "memberSection": "Gestão de Membros",
+    "memberManagement": "Gestão de Solicitações",
+    "memberManagementDesc": "Aprovar ou bloquear solicitações de adesão",
+    "analyticsSection": "Análise de Conversas",
+    "conversationAnalytics": "Análise de Conversas",
+    "conversationAnalyticsDesc": "Preocupações / Perguntas / Romance / Região / Análise de dados",
+    "appSettingsSection": "Configurações do App",
+    "notificationSettings": "Configurações de Notificação",
+    "notificationSettingsDesc": "Notificações push e configurações de email",
+    "communitySection": "Comunidade",
+    "anonymousCounseling": "Aconselhamento Anônimo",
+    "anonymousCounselingDesc": "Ver e responder preocupações anônimas",
+    "paymentSection": "Pagamento",
+    "paymentManagement": "Gestão de Pagamentos",
+    "paymentManagementDesc": "Histórico de pagamentos e métodos de pagamento"
+  },
+  "analytics": {
+    "lastAnalysis": "Última Análise",
+    "analyzedRooms": "Salas Analisadas",
+    "roomCount": "{{count}} salas",
+    "topCategories": "Categorias Principais"
+  }
 }

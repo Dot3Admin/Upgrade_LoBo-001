@@ -3,7 +3,9 @@
   "createGroupChatTooltip": "Crear Chat Grupal",
   "tabs": {
     "chat": "Chat",
-    "management": "Gestión de Agentes"
+    "management": "Gestión de Agentes",
+    "operation": "Operación",
+    "card": "Tarjeta"
   },
   "chatRooms": "Salas de Chat",
   "createGroupChat": "+ Crear Grupo",
@@ -18,8 +20,36 @@
     "function": "Función"
   },
   "accountSettings": "Configuración de Cuenta",
+  "personalization": "Personalización",
   "selectAgent": "Selecciona una sala de chat",
   "selectAgentDesc": "Elige una sala de chat de la izquierda para comenzar a chatear.",
   "manageAgent": "Selecciona un agente para gestionar",
-  "manageAgentDesc": "Selecciona un agente de la izquierda, luego haz clic en el menú 'Funciones' en la parte superior derecha para acceder a la configuración."
+  "manageAgentDesc": "Selecciona un agente de la izquierda, luego haz clic en el menú 'Funciones' en la parte superior derecha para acceder a la configuración.",
+  "comingSoon": "Próximamente",
+  "management": {
+    "agentSection": "Gestión de Agentes",
+    "agentManagement": "Gestión de Agentes",
+    "agentManagementDesc": "Nombre, relación, idioma, intereses, etc.",
+    "memberSection": "Gestión de Miembros",
+    "memberManagement": "Gestión de Solicitudes",
+    "memberManagementDesc": "Aprobar o bloquear solicitudes de membresía",
+    "analyticsSection": "Análisis de Conversaciones",
+    "conversationAnalytics": "Análisis de Conversaciones",
+    "conversationAnalyticsDesc": "Preocupaciones / Preguntas / Romance / Región / Análisis de datos",
+    "appSettingsSection": "Configuración de App",
+    "notificationSettings": "Configuración de Notificaciones",
+    "notificationSettingsDesc": "Notificaciones push y configuración de email",
+    "communitySection": "Comunidad",
+    "anonymousCounseling": "Consejería Anónima",
+    "anonymousCounselingDesc": "Ver y responder preocupaciones anónimas",
+    "paymentSection": "Pagos",
+    "paymentManagement": "Gestión de Pagos",
+    "paymentManagementDesc": "Historial de pagos y métodos de pago"
+  },
+  "analytics": {
+    "lastAnalysis": "Último Análisis",
+    "analyzedRooms": "Salas Analizadas",
+    "roomCount": "{{count}} salas",
+    "topCategories": "Categorías Principales"
+  }
 }

@@ -3,7 +3,9 @@
   "createGroupChatTooltip": "สร้างแชทกลุ่ม",
   "tabs": {
     "chat": "แชท",
-    "management": "จัดการตัวแทน"
+    "management": "จัดการตัวแทน",
+    "operation": "ปฏิบัติการ",
+    "card": "การ์ด"
   },
   "chatRooms": "ห้องแชท",
   "createGroupChat": "+ สร้างกลุ่ม",
@@ -18,8 +20,36 @@
     "function": "ฟังก์ชัน"
   },
   "accountSettings": "ตั้งค่าบัญชี",
+  "personalization": "การปรับแต่งส่วนบุคคล",
   "selectAgent": "เลือกห้องแชท",
   "selectAgentDesc": "เลือกห้องแชทจากด้านซ้ายเพื่อเริ่มแชท",
   "manageAgent": "เลือกตัวแทนที่จะจัดการ",
-  "manageAgentDesc": "เลือกตัวแทนจากด้านซ้าย จากนั้นคลิกเมนู 'ฟังก์ชัน' ที่มุมขวาบนเพื่อเข้าถึงการตั้งค่า"
+  "manageAgentDesc": "เลือกตัวแทนจากด้านซ้าย จากนั้นคลิกเมนู 'ฟังก์ชัน' ที่มุมขวาบนเพื่อเข้าถึงการตั้งค่า",
+  "comingSoon": "เร็วๆ นี้",
+  "management": {
+    "agentSection": "จัดการตัวแทน",
+    "agentManagement": "จัดการตัวแทน",
+    "agentManagementDesc": "ชื่อ ความสัมพันธ์ ภาษา ความสนใจ ฯลฯ",
+    "memberSection": "จัดการสมาชิก",
+    "memberManagement": "จัดการคำขอสมาชิก",
+    "memberManagementDesc": "อนุมัติหรือบล็อกคำขอสมัครสมาชิก",
+    "analyticsSection": "การวิเคราะห์บทสนทนา",
+    "conversationAnalytics": "การวิเคราะห์บทสนทนา",
+    "conversationAnalyticsDesc": "ความกังวล / คำถาม / ความรัก / ภูมิภาค / การวิเคราะห์ข้อมูล",
+    "appSettingsSection": "การตั้งค่าแอป",
+    "notificationSettings": "การตั้งค่าการแจ้งเตือน",
+    "notificationSettingsDesc": "การแจ้งเตือนแบบพุชและการตั้งค่าอีเมล",
+    "communitySection": "ชุมชน",
+    "anonymousCounseling": "การให้คำปรึกษาแบบไม่ระบุตัวตน",
+    "anonymousCounselingDesc": "ดูและตอบคำถามแบบไม่ระบุตัวตน",
+    "paymentSection": "การชำระเงิน",
+    "paymentManagement": "จัดการการชำระเงิน",
+    "paymentManagementDesc": "ประวัติการชำระเงินและวิธีการชำระเงิน"
+  },
+  "analytics": {
+    "lastAnalysis": "การวิเคราะห์ล่าสุด",
+    "analyzedRooms": "ห้องที่วิเคราะห์แล้ว",
+    "roomCount": "{{count}} ห้อง",
+    "topCategories": "หมวดหมู่ยอดนิยม"
+  }
 }

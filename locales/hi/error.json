@@ -8,7 +8,8 @@
     "notFound": "अनुरोधित संसाधन नहीं मिला।",
     "serverError": "एक सर्वर त्रुटि हुई।",
     "alreadyExists": "पहले से मौजूद है",
-    "agentUnauthorized": "आपको इस एजेंट को प्रबंधित करने की अनुमति नहीं है।"
+    "agentUnauthorized": "आपको इस एजेंट को प्रबंधित करने की अनुमति नहीं है।",
+    "agentNotFound": "एजेंट नहीं मिला।"
   },
   "validation": {
     "required": "यह फ़ील्ड आवश्यक है।",

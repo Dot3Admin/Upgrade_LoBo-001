@@ -3,7 +3,9 @@
   "createGroupChatTooltip": "ग्रुप चैट बनाएं",
   "tabs": {
     "chat": "चैट",
-    "management": "एजेंट प्रबंधन"
+    "management": "एजेंट प्रबंधन",
+    "operation": "संचालन",
+    "card": "कार्ड"
   },
   "chatRooms": "चैट रूम",
   "createGroupChat": "+ ग्रुप बनाएं",
@@ -18,8 +20,36 @@
     "function": "फंक्शन"
   },
   "accountSettings": "खाता सेटिंग्स",
+  "personalization": "वैयक्तिकरण",
   "selectAgent": "एक चैट रूम चुनें",
   "selectAgentDesc": "चैट शुरू करने के लिए बाईं ओर से एक चैट रूम चुनें।",
   "manageAgent": "प्रबंधित करने के लिए एक एजेंट चुनें",
-  "manageAgentDesc": "बाईं ओर से एक एजेंट चुनें, फिर सेटिंग्स एक्सेस करने के लिए ऊपर दाईं ओर 'फंक्शन' मेनू पर क्लिक करें।"
+  "manageAgentDesc": "बाईं ओर से एक एजेंट चुनें, फिर सेटिंग्स एक्सेस करने के लिए ऊपर दाईं ओर 'फंक्शन' मेनू पर क्लिक करें।",
+  "comingSoon": "जल्द आ रहा है",
+  "management": {
+    "agentSection": "एजेंट प्रबंधन",
+    "agentManagement": "एजेंट प्रबंधन",
+    "agentManagementDesc": "नाम, संबंध, भाषा, रुचियां आदि",
+    "memberSection": "सदस्य प्रबंधन",
+    "memberManagement": "सदस्यता आवेदन प्रबंधन",
+    "memberManagementDesc": "सदस्यता आवेदनों को स्वीकृत या अवरुद्ध करें",
+    "analyticsSection": "बातचीत विश्लेषण",
+    "conversationAnalytics": "बातचीत विश्लेषण",
+    "conversationAnalyticsDesc": "चिंताएं / प्रश्न / रोमांस / क्षेत्र / डेटा विश्लेषण",
+    "appSettingsSection": "ऐप सेटिंग्स",
+    "notificationSettings": "सूचना सेटिंग्स",
+    "notificationSettingsDesc": "पुश सूचनाएं और ईमेल सेटिंग्स",
+    "communitySection": "समुदाय",
+    "anonymousCounseling": "गुमनाम परामर्श",
+    "anonymousCounselingDesc": "गुमनाम चिंताओं को देखें और जवाब दें",
+    "paymentSection": "भुगतान",
+    "paymentManagement": "भुगतान प्रबंधन",
+    "paymentManagementDesc": "भुगतान इतिहास और भुगतान विधियां"
+  },
+  "analytics": {
+    "lastAnalysis": "अंतिम विश्लेषण",
+    "analyzedRooms": "विश्लेषित कमरे",
+    "roomCount": "{{count}} कमरे",
+    "topCategories": "शीर्ष श्रेणियां"
+  }
 }

@@ -8,7 +8,8 @@
     "notFound": "ไม่พบทรัพยากรที่ร้องขอ",
     "serverError": "เกิดข้อผิดพลาดของเซิร์ฟเวอร์",
     "alreadyExists": "มีอยู่แล้ว",
-    "agentUnauthorized": "คุณไม่มีสิทธิ์จัดการตัวแทนนี้"
+    "agentUnauthorized": "คุณไม่มีสิทธิ์จัดการตัวแทนนี้",
+    "agentNotFound": "ไม่พบตัวแทน"
   },
   "validation": {
     "required": "ต้องกรอกข้อมูลนี้",
