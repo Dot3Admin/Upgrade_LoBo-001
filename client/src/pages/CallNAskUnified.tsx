@@ -9920,7 +9920,18 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
             type="button"
             disabled={!hasMinChars || !hasGenre}
             onClick={() => {
-              const genreLabel = selectedGenre === 'romance' ? '로맨스' : selectedGenre === 'regression' ? '빙의/회귀' : selectedGenre === 'office' ? '오피스' : selectedGenre === 'school' ? '학원물' : '만담/코미디';
+              // V521.5: 장르 라벨 매핑 수정 - 모든 8개 장르 올바르게 매핑
+              const genreLabelMap: Record<string, string> = {
+                romance: '로맨스',
+                possession: '빙의',
+                regression: '회귀',
+                office: '오피스',
+                school: '학원물',
+                fantasy: '판타지',
+                comedy: '코미디',
+                fanfic: '팬픽',
+              };
+              const genreLabel = genreLabelMap[selectedGenre] || '팬픽';
               const topic = messageInput.trim() || `${characterInputChips.join(' vs ')} ${genreLabel}`;
               console.log('[V128.0] NEXT clicked - starting scenario directly:', { characters: characterInputChips, genre: selectedGenre, topic });
               setScenarioFields(prev => ({ ...prev, title: topic }));

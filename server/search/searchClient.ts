@@ -8279,7 +8279,8 @@ export async function generateDebateScenario(
   // 🎬 V136.0: 웹소설 포맷 엔진 - 창작 장르 감지 (함수 스코프 레벨)
   const scenarioGenre = options?.scenarioContext?.genre || '';
   // V510.0: Genre 2.0 - 모든 팬픽 장르는 창작 장르로 처리
-  const isCreativeGenreGlobal = ['romance', 'regression', 'office', 'fantasy', 'comedy', 'fanfic', 'school'].includes(scenarioGenre.toLowerCase());
+  // V521.5: 빙의물(possession) 추가 - V520 Visual Narrative 적용
+  const isCreativeGenreGlobal = ['romance', 'possession', 'regression', 'office', 'fantasy', 'comedy', 'fanfic', 'school'].includes(scenarioGenre.toLowerCase());
   
   // 🔍 V510.3 DEBUG: 창작 장르 감지 로그
   console.log(`[🔍 V510.3 DEBUG] scenarioGenre="${scenarioGenre}", isCreativeGenreGlobal=${isCreativeGenreGlobal}, hasScenarioContext=${!!options?.scenarioContext}`);
