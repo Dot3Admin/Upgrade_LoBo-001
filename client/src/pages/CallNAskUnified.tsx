@@ -4339,35 +4339,11 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
     // State 업데이트
     setSceneHistory(updatedHistory);
     
-    // 🎬 V108.0: Context Carry-over API 호출 - 다음 Scene 배경 지식 생성
-    // updatedHistory를 직접 전달하여 최신 데이터 보장
-    try {
-      const response = await fetch('/api/scene/context', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(guestToken ? { 'Authorization': `Bearer ${guestToken}` } : {})
-        },
-        body: JSON.stringify({
-          sceneHistory: updatedHistory, // 로컬 변수 사용 (state 아님)
-          newSettings: scenarioFields
-        })
-      });
-      
-      if (response.ok) {
-        const { contextBridge } = await response.json();
-        if (contextBridge) {
-          console.log(`[🎬 V108.0] Context bridge for Scene ${currentSceneNumber + 1}:`, contextBridge.slice(0, 100));
-          // Context bridge를 worldview에 주입하여 다음 AI 응답에 반영
-          setScenarioFields(prev => ({
-            ...prev,
-            worldview: contextBridge
-          }));
-        }
-      }
-    } catch (error) {
-      console.error('[🎬 V108.0] Context bridge error:', error);
-    }
+    // 🎬 V108.0 → V520.25: Context Carry-over API 비활성화
+    // 사용자 요청: 새 씬 생성 시 요약글이 나오지 않도록 함
+    // contextBridge가 worldview에 저장되면 AI가 요약문을 출력하는 문제 발생
+    // 기존 코드는 주석 처리하여 필요 시 복원 가능
+    console.log(`[🎬 V520.25] Context bridge API disabled - no summary text for new scenes`);
     
     // 다음 Scene으로 전환
     setCurrentSceneNumber(prev => prev + 1);
