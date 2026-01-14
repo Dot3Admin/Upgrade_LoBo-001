@@ -140,5 +140,56 @@
     "first_person": "1인칭 시점",
     "omniscient": "전지적 시점",
     "custom": "직접 입력"
+  },
+  "toast": {
+    "shareCreated": "공유 링크 생성 완료",
+    "shareCopied": "공유 링크가 복사되었습니다",
+    "shareCannotCreate": "공유할 수 없음",
+    "shareNoMessages": "공유할 메시지가 없습니다",
+    "shareFailed": "공유 실패",
+    "shareFailedDesc": "공유 링크를 생성할 수 없습니다",
+    "shareStatusFailed": "공유 상태 변경 실패",
+    "shareStatusFailedDesc": "공유 상태 변경에 실패했습니다",
+    "shareRequired": "공유 필요",
+    "shareRequiredDesc": "먼저 공유하기 버튼을 눌러 공유해주세요",
+    "sceneRegenerating": "Scene {{number}} 재생성 중...",
+    "sceneRegeneratingDesc": "설정이 변경되어 대화를 다시 생성합니다",
+    "deleteConfirm": "삭제하시겠습니까?",
+    "deleteSuccess": "삭제되었습니다",
+    "cancel": "취소",
+    "confirm": "확인"
+  },
+  "share": {
+    "title": "공유",
+    "copyLink": "링크 복사",
+    "copied": "복사됨",
+    "on": "공유 켜짐",
+    "off": "공유 꺼짐",
+    "views": "조회",
+    "likes": "좋아요"
+  },
+  "authorNickname": {
+    "title": "필명 설정",
+    "description": "공유한 작품에 표시될 필명을 설정하세요. 나중에 언제든 변경할 수 있습니다.",
+    "placeholder": "필명을 입력하세요",
+    "save": "저장"
+  },
+  "archiveModal": {
+    "title": "보관함",
+    "empty": "저장된 작품이 없습니다",
+    "deleteConfirm": "이 작품을 삭제하시겠습니까?",
+    "load": "불러오기",
+    "delete": "삭제"
+  },
+  "directorNote": {
+    "title": "디렉터스 노트",
+    "subtitle": "다음 씬의 연출 방향을 설정하세요",
+    "aiRecommend": "AI 추천",
+    "extend": "장면 확장",
+    "transition": "장면 전환",
+    "event": "새로운 사건",
+    "perspective": "시점 변화",
+    "apply": "적용",
+    "reset": "초기화"
   }
 }
