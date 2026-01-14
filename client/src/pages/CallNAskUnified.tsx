@@ -1677,7 +1677,7 @@ const trackAnalyticsEvent = async (
 
 export default function CallNAskUnified({ embedCode, guestToken, agents, groupChatId: initialGroupChatId, onAgentsUpdate }: CallNAskUnifiedProps) {
   const { toast } = useToast();
-  const { i18n } = useTranslation();
+  const { t, i18n } = useTranslation('chat');
   const queryClient = useQueryClient();
   
   // 🎭 V2.0: Anonymous Author System - 닉네임 관리
@@ -4476,16 +4476,16 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
         console.log(`[🎬 V325] AI Recommendation applied (${targetMode}):`, { coreSituation, time, location, plot, worldview });
       } else {
         toast({
-          title: 'AI 추천 실패',
-          description: '잠시 후 다시 시도해주세요.',
+          title: t('toast.aiFillFailed'),
+          description: t('toast.aiFillFailedDesc'),
           variant: 'destructive'
         });
       }
     } catch (error) {
       console.error('[🎬 V325] AI Recommendation error:', error);
       toast({
-        title: 'AI 추천 오류',
-        description: '네트워크 문제가 발생했습니다.',
+        title: t('toast.aiFillError'),
+        description: t('toast.aiFillErrorDesc'),
         variant: 'destructive'
       });
     } finally {
@@ -5276,8 +5276,8 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
     
     // 토스트로 사용자에게 알림
     toast({
-      title: "세션 오류",
-      description: "대화방 세션이 만료되었습니다. 새로운 질문을 시작해주세요.",
+      title: t('toast.sessionExpired'),
+      description: t('toast.sessionExpiredDesc'),
       variant: "destructive",
     });
     
@@ -5292,8 +5292,8 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
   const enterDirectorMode = useCallback(() => {
     if (displayedMessages.length === 0 && watchModeTurns.length === 0) {
       toast({
-        title: "편집할 메시지가 없습니다",
-        description: "먼저 대화를 시작해주세요.",
+        title: t('toast.noMessagesToEdit'),
+        description: t('toast.noMessagesToEditDesc'),
         variant: "destructive",
       });
       return;
@@ -5348,8 +5348,8 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
   const handleSaveFanfic = useCallback(() => {
     if (!selectedGenre || !isCreativeGenreFE(selectedGenre)) {
       toast({
-        title: "저장 불가",
-        description: "팬픽/코미디 장르에서만 저장할 수 있습니다.",
+        title: t('toast.creativeGenreOnly'),
+        description: t('toast.creativeGenreOnlyDesc'),
         variant: "destructive",
       });
       return;
@@ -5395,8 +5395,8 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
     
     if (turnsToSave.length === 0) {
       toast({
-        title: "저장할 내용이 없습니다",
-        description: "먼저 스토리를 생성해주세요.",
+        title: t('toast.noContentToSave'),
+        description: t('toast.noContentToSaveDesc'),
         variant: "destructive",
       });
       return;
@@ -5488,13 +5488,13 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
       setEditingFanficId(newFanfic.id);
       setSavedFanficsList(getSavedFanfics()); // V160.4: 목록 즉시 갱신
       toast({
-        title: "저장 완료",
-        description: `"${autoTitle}" 저장되었습니다.`,
+        title: t('toast.saveSuccess'),
+        description: t('toast.saveSuccessDesc', { title: autoTitle }),
       });
     } else {
       toast({
-        title: "저장 실패",
-        description: "저장 중 오류가 발생했습니다.",
+        title: t('toast.saveFailed'),
+        description: t('toast.saveFailedDesc'),
         variant: "destructive",
       });
     }
@@ -5705,8 +5705,8 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
     loadedDisplayedMessagesLengthRef.current = restoredMessages.length;
     
     toast({
-      title: "불러오기 완료",
-      description: `"${fanfic.title}" 불러왔습니다. 편집 버튼을 눌러 수정하세요.`,
+      title: t('toast.loadSuccess'),
+      description: t('toast.loadSuccessDesc', { title: fanfic.title }),
     });
     console.log('[🎬 V160.9] Loaded fanfic:', fanfic.id, 'turns:', restoredTurns.length, 'loadedLength:', loadedDisplayedMessagesLengthRef.current);
   }, [toast]);
@@ -6657,7 +6657,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
   // 🎯 로딩 메시지 설정 (로딩 시작 시)
   useEffect(() => {
     if (isWaitingForResponse) {
-      setLoadingMessage(t('loadingMessage'));
+      setLoadingMessage(getUITranslation('loadingMessage'));
     }
   }, [isWaitingForResponse]);
 
@@ -7948,7 +7948,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
     predictStockPrice: '📈 주가 예측하기',
   };
   
-  const t = (key: string): string => {
+  const getUITranslation = (key: string): string => {
     return translationsData?.translations?.[key] || fallbackTranslations[key] || key;
   };
 
@@ -9796,8 +9796,8 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
       if (!hasShownTimeoutWarning.current) {
         hasShownTimeoutWarning.current = true;
         toast({
-          title: t('responseDelayed') || "Response Delayed",
-          description: t('pleaseWait') || "The AI is processing your request. Please wait a moment...",
+          title: t('toast.responseDelayed'),
+          description: t('toast.pleaseWait'),
         });
       }
     }, 60000);
@@ -9808,8 +9808,8 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
       lastMessageIdWhenSent.current = -1; // Step 28: 타임아웃 시 리셋 (-1 = 미설정)
       hasShownTimeoutWarning.current = false;
       toast({
-        title: "Timeout",
-        description: t('errorGenerating'),
+        title: t('toast.timeout'),
+        description: t('toast.errorGenerating'),
         variant: "destructive",
       });
     }, 120000); // 120초 (Step 99 v3)
@@ -9822,7 +9822,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
 
   const formatMessageTime = (dateString: string) => {
     const messageDate = new Date(dateString);
-    return messageDate.toLocaleTimeString(t('locale'), { 
+    return messageDate.toLocaleTimeString(getUITranslation('locale'), { 
       hour: '2-digit', 
       minute: '2-digit' 
     });
@@ -11627,7 +11627,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                     data-testid="button-share"
                   >
                     <Share2 className="w-4 h-4" />
-                    <span className="hidden sm:inline">{t('share')}</span>
+                    <span className="hidden sm:inline">{t('actions.share')}</span>
                   </button>
                 </>
               )}
@@ -11975,10 +11975,10 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                             <div className="mb-6">
                               <div className="flex items-center gap-2 mb-3">
                                 <Target className="w-4 h-4 text-yellow-400" />
-                                <h3 className="text-sm font-bold text-white">{t('todaysRecommendedBetting')}</h3>
+                                <h3 className="text-sm font-bold text-white">{getUITranslation('todaysRecommendedBetting')}</h3>
                                 {isCategoryCompleted && (
                                   <span className="px-2 py-0.5 text-xs font-bold bg-green-500/20 text-green-400 rounded-full border border-green-500/30 flex items-center gap-1">
-                                    <Check className="w-3 h-3" /> {t('completed')}
+                                    <Check className="w-3 h-3" /> {getUITranslation('completed')}
                                   </span>
                                 )}
                               </div>
@@ -12024,7 +12024,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                                         ? 'bg-green-500/20 text-green-400 border border-green-500/30'
                                         : 'bg-yellow-500/20 text-yellow-400 border border-yellow-500/30 animate-pulse'
                                     }`}>
-                                      {isCategoryCompleted ? `✅ ${t('bettingCompleted')}` : `🎯 ${t('recommendedBetting')}`}
+                                      {isCategoryCompleted ? `✅ ${getUITranslation('bettingCompleted')}` : `🎯 ${getUITranslation('recommendedBetting')}`}
                                     </span>
                                   </div>
                                   <ChevronRight className="w-5 h-5 text-slate-400" />
@@ -14300,7 +14300,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                 data-testid="palantir-predict-button"
               >
                 <TrendingUp className="w-5 h-5" />
-                {t('predictStockPrice')}
+                {getUITranslation('predictStockPrice')}
               </button>
             </div>
           )}
