@@ -1,4 +1,4 @@
-export type CountryCode = 'kr' | 'us' | 'jp' | 'in' | 'cn' | 'eu';
+export type CountryCode = 'kr' | 'us' | 'jp' | 'es' | 'pt' | 'ph' | 'cn' | 'th' | 'in' | 'ru';
 
 export interface CountryConfig {
   code: CountryCode;
@@ -16,7 +16,7 @@ export interface CountryConfig {
 export const COUNTRY_CONFIGS: Record<CountryCode, CountryConfig> = {
   kr: {
     code: 'kr',
-    name: '대한민국',
+    name: '한국어',
     flag: '🇰🇷',
     language: '한국어',
     languageCode: 'ko',
@@ -28,7 +28,7 @@ export const COUNTRY_CONFIGS: Record<CountryCode, CountryConfig> = {
   },
   us: {
     code: 'us',
-    name: 'United States',
+    name: 'English',
     flag: '🇺🇸',
     language: 'English',
     languageCode: 'en',
@@ -40,7 +40,7 @@ export const COUNTRY_CONFIGS: Record<CountryCode, CountryConfig> = {
   },
   jp: {
     code: 'jp',
-    name: '日本',
+    name: '日本語',
     flag: '🇯🇵',
     language: '日本語',
     languageCode: 'ja',
@@ -50,23 +50,47 @@ export const COUNTRY_CONFIGS: Record<CountryCode, CountryConfig> = {
       ceid: 'JP:ja',
     },
   },
-  in: {
-    code: 'in',
-    name: 'India',
-    flag: '🇮🇳',
-    language: 'English',
-    languageCode: 'en',
+  es: {
+    code: 'es',
+    name: 'Español',
+    flag: '🇪🇸',
+    language: 'Español',
+    languageCode: 'es',
     googleNewsParams: {
-      hl: 'en-IN',
-      gl: 'IN',
-      ceid: 'IN:en',
+      hl: 'es',
+      gl: 'ES',
+      ceid: 'ES:es',
+    },
+  },
+  pt: {
+    code: 'pt',
+    name: 'Português',
+    flag: '🇧🇷',
+    language: 'Português',
+    languageCode: 'pt',
+    googleNewsParams: {
+      hl: 'pt-BR',
+      gl: 'BR',
+      ceid: 'BR:pt-419',
+    },
+  },
+  ph: {
+    code: 'ph',
+    name: 'Tagalog',
+    flag: '🇵🇭',
+    language: 'Tagalog',
+    languageCode: 'ph',
+    googleNewsParams: {
+      hl: 'tl',
+      gl: 'PH',
+      ceid: 'PH:tl',
     },
   },
   cn: {
     code: 'cn',
-    name: '中国',
+    name: '简体中文',
     flag: '🇨🇳',
-    language: '中文',
+    language: '简体中文',
     languageCode: 'zh',
     googleNewsParams: {
       hl: 'zh-CN',
@@ -74,16 +98,40 @@ export const COUNTRY_CONFIGS: Record<CountryCode, CountryConfig> = {
       ceid: 'CN:zh-Hans',
     },
   },
-  eu: {
-    code: 'eu',
-    name: 'Europe',
-    flag: '🇪🇺',
-    language: 'English',
-    languageCode: 'en',
+  th: {
+    code: 'th',
+    name: 'ภาษาไทย',
+    flag: '🇹🇭',
+    language: 'ภาษาไทย',
+    languageCode: 'th',
     googleNewsParams: {
-      hl: 'en-GB',
-      gl: 'GB',
-      ceid: 'GB:en',
+      hl: 'th',
+      gl: 'TH',
+      ceid: 'TH:th',
+    },
+  },
+  in: {
+    code: 'in',
+    name: 'हिन्दी',
+    flag: '🇮🇳',
+    language: 'हिन्दी',
+    languageCode: 'hi',
+    googleNewsParams: {
+      hl: 'hi',
+      gl: 'IN',
+      ceid: 'IN:hi',
+    },
+  },
+  ru: {
+    code: 'ru',
+    name: 'Русский',
+    flag: '🇷🇺',
+    language: 'Русский',
+    languageCode: 'ru',
+    googleNewsParams: {
+      hl: 'ru',
+      gl: 'RU',
+      ceid: 'RU:ru',
     },
   },
 };

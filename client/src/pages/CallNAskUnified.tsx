@@ -63,6 +63,7 @@ import { UserPersonaModal } from "@/components/UserPersonaModal";
 import { isHomeV2Enabled } from "@/lib/featureFlags";
 import { ScenarioDropdowns, getDefaultScenarioOptionsV2 } from "@/components/ScenarioDropdowns";
 import { GENRE_AUTO_FILL, type ScenarioOptionsV2, type GenreValue } from "@shared/scenarioOptionsV2";
+import { useTranslation } from 'react-i18next';
 
 // 🎭 V310.0: Character Trait Parsing - "이름(설정)" → displayName + characterTrait
 function parseCharacterDisplayName(input: string): string {
@@ -1676,6 +1677,7 @@ const trackAnalyticsEvent = async (
 
 export default function CallNAskUnified({ embedCode, guestToken, agents, groupChatId: initialGroupChatId, onAgentsUpdate }: CallNAskUnifiedProps) {
   const { toast } = useToast();
+  const { i18n } = useTranslation();
   const queryClient = useQueryClient();
   
   // 🎭 V2.0: Anonymous Author System - 닉네임 관리
@@ -7528,10 +7530,16 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
     },
   });
 
-  // 🌍 국가 변경 핸들러
+  // 🌍 국가/언어 변경 핸들러 - i18next 연동
   const handleCountryChange = (country: CountryCode) => {
     setSelectedCountry(country);
     localStorage.setItem('summon_country', country);
+    
+    // 🌐 i18next 언어 변경 (localStorage 자동 저장)
+    const langCode = COUNTRY_CONFIGS[country].languageCode;
+    i18n.changeLanguage(langCode);
+    localStorage.setItem('i18nextLng', langCode);
+    
     // Invalidate all news queries to force refetch with new country
     queryClient.invalidateQueries({ queryKey: ['/api/news'] });
     queryClient.invalidateQueries({ queryKey: ['/api/news/category'] });
@@ -11450,6 +11458,34 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                   
                   {/* 🎬 V531: 중앙 스페이서 - 버튼들을 우측으로 밀기 */}
                   <div className="flex-1" />
+                  
+                  {/* 🌐 V532: 언어 선택 드롭다운 (CHAT 화면) */}
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <button
+                        className="flex items-center gap-1 px-2 py-2 text-sm font-medium text-slate-300 bg-slate-800 border border-slate-700 rounded-lg hover:bg-slate-700 hover:border-slate-600 transition-colors"
+                        data-testid="dropdown-language-chat"
+                      >
+                        <span className="text-base">{countryConfig.flag}</span>
+                        <ChevronDown className="w-3 h-3 text-slate-400" />
+                      </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="bg-slate-800 border-slate-700 max-h-80 overflow-y-auto">
+                      {Object.values(COUNTRY_CONFIGS).map((country) => (
+                        <DropdownMenuItem
+                          key={country.code}
+                          onClick={() => handleCountryChange(country.code)}
+                          className={`flex items-center gap-2 cursor-pointer ${
+                            selectedCountry === country.code ? 'bg-cyan-900/30 text-cyan-400' : 'text-slate-300 hover:bg-slate-700'
+                          }`}
+                          data-testid={`language-option-chat-${country.code}`}
+                        >
+                          <span className="text-lg">{country.flag}</span>
+                          <span>{country.name}</span>
+                        </DropdownMenuItem>
+                      ))}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
                   
                   {/* 🎬 V531: 우측 버튼 그룹 - 보관함 → 저장 → 편집 → 공유 순서 */}
                   {/* 🎬 V160.0: 팬픽 라이브러리 버튼 (팬픽/코미디 장르에서만) */}
