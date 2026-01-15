@@ -3009,6 +3009,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     }
     
     // CHAT → HOME 전환 시 hierarchical questions 데이터 정리
+    // 🎬 V534.2: editingFanficId는 여기서 초기화하지 않음 (handleGoHome에서만 초기화)
+    // viewMode useEffect는 보관함 불러오기 등 다른 경로로도 트리거될 수 있어서 너무 공격적
     if (prevMode === 'CHAT' && viewMode === 'HOME') {
       sessionStorage.removeItem(`summon_hierarchical_questions_${embedCode}`);
       setHierarchicalQuestionsActive(false);
@@ -5208,8 +5210,9 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
   
   // 🏠 Step 123 + V144.0: 홈으로 돌아가기 핸들러 - 즉시 모든 상태 초기화
   // V144.0: preserveGenre 매개변수 추가 - 수동 홈 이동 시에만 장르 유지
-  const handleGoHome = (options?: { preserveGenre?: boolean }) => {
-    const { preserveGenre = false } = options || {};
+  // V534.2: resetEditingId 매개변수 추가 - 새 시나리오 시작 시에만 editingFanficId 초기화
+  const handleGoHome = (options?: { preserveGenre?: boolean; resetEditingId?: boolean }) => {
+    const { preserveGenre = false, resetEditingId = true } = options || {};
     console.log(`[🏠 Step 123+V144.0] handleGoHome called - switching to HOME mode (preserveGenre=${preserveGenre})`);
     // 0. 🔐 V60.6: Watch Mode 정리 + 서버 취소 (대화방 격리 강화)
     // 이전 groupChatId 저장 후 서버에 취소 요청
@@ -5238,7 +5241,13 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
     setScenarioFields({ title: '', time: '', location: '', worldview: '', plot: '', coreSituation: '' });
     setScenarioTargetTurns(12);
     setFanficOptions({}); // V144.0: fanfic 옵션은 항상 리셋
-    console.log(`[🏠 V126.1+V144.0] Scenario settings reset - characters, input, fields, turns, fanficOptions (genre preserved=${preserveGenre})`);
+    // 🎬 V534.2: 보관함 편집 ID 초기화 (resetEditingId가 true일 때만)
+    // 새 시나리오 시작 시에는 초기화, 보관함에서 불러오기 전 등에서는 유지
+    if (resetEditingId) {
+      setEditingFanficId(null);
+      console.log('[🏠 V534.2] editingFanficId reset to null');
+    }
+    console.log(`[🏠 V126.1+V144.0+V534.2] Scenario settings reset - characters, input, fields, turns, fanficOptions (genre preserved=${preserveGenre}, resetEditingId=${resetEditingId})`);
     
     // 1. 즉시 화면 전환 (가장 먼저!)
     setViewMode('HOME');
