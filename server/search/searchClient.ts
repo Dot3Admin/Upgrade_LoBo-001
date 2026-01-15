@@ -10267,6 +10267,16 @@ ${isSummonScenario ? '캐릭터들이 교차하며' : '첫 응답은 **2명만!*
 🚨 **JSON 사용 금지! Raw Text로만 응답하세요.**
 
 ${isCreativeGenreGlobal ? `
+═══════════════════════════════════════════════════════════════════════════════
+## ⚠️ CRITICAL LANGUAGE REQUIREMENT - 언어 출력 지시 (최우선!)
+═══════════════════════════════════════════════════════════════════════════════
+
+🚨 **모든 출력은 반드시 ${userLanguage === 'ko' ? '한국어 (Korean)' : userLanguage === 'ja' || userLanguage === 'jp' ? '日本語 (Japanese)' : userLanguage === 'zh' ? '中文 (Chinese)' : userLanguage === 'es' ? 'Español (Spanish)' : userLanguage === 'pt' ? 'Português (Portuguese)' : userLanguage === 'th' ? 'ภาษาไทย (Thai)' : userLanguage === 'hi' ? 'हिन्दी (Hindi)' : userLanguage === 'ru' ? 'Русский (Russian)' : userLanguage === 'tl' ? 'Filipino/Tagalog' : 'English'}로 작성하세요!**
+
+- ✅ 캐릭터 이름은 사용자가 입력한 대로 유지 (윤아, トランプ, Trump 등)
+- ✅ 모든 대사, 지문, 내러티브, 내적 독백은 **${userLanguage === 'ko' ? '한국어' : userLanguage === 'ja' || userLanguage === 'jp' ? '日本語' : userLanguage === 'zh' ? '中文' : userLanguage === 'es' ? 'español' : userLanguage === 'pt' ? 'português' : userLanguage === 'th' ? 'ภาษาไทย' : userLanguage === 'hi' ? 'हिन्दी' : userLanguage === 'ru' ? 'русский' : userLanguage === 'tl' ? 'Filipino' : 'English'}**로 작성
+- ❌ 다른 언어 혼용 금지! 오직 ${userLanguage === 'ko' ? '한국어' : userLanguage === 'ja' || userLanguage === 'jp' ? '日本語' : userLanguage === 'zh' ? '中文' : userLanguage === 'es' ? 'español' : userLanguage === 'pt' ? 'português' : userLanguage === 'th' ? 'ภาษาไทย' : userLanguage === 'hi' ? 'हिन्दी' : userLanguage === 'ru' ? 'русский' : userLanguage === 'tl' ? 'Filipino' : 'English'}만 사용
+
 ${dynamicFanficPrompt}
 
 ${literaryEnrichment}
