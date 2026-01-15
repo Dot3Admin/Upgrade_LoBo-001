@@ -3496,8 +3496,8 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   // V521.2: 'possession', 'other' 추가 - HOME V2 GenreValue와 일치
   type ScenarioGenre = 'romance' | 'possession' | 'regression' | 'office' | 'fantasy' | 'comedy' | 'fanfic' | 'school' | 'other';
 
-// 🎬 V521.2: 창작 장르 - 'other' 제외 (창작 모드 아님)
-const CREATIVE_GENRES: ScenarioGenre[] = ['romance', 'possession', 'regression', 'office', 'fantasy', 'comedy', 'fanfic', 'school'];
+// 🎬 V535.0: 창작 장르 - 'other' 포함 (기타 장르에서도 V520 Visual Narrative 적용)
+const CREATIVE_GENRES: ScenarioGenre[] = ['romance', 'possession', 'regression', 'office', 'fantasy', 'comedy', 'fanfic', 'school', 'other'];
 
 // V521.2: GenreValue → ScenarioGenre 매핑 (V1 레거시 호환)
 // V2에서 선택된 장르를 V1에서도 사용할 수 있도록 매핑
@@ -3518,11 +3518,11 @@ const normalizeGenreFE = (genre: string | null | undefined): ScenarioGenre | nul
   return genreMap[normalized] ?? null;
 };
 
-// 🎬 V521.2: V1 레거시용 장르 정규화 (possession→regression, other→null)
+// 🎬 V535.0: V1 레거시용 장르 정규화 (possession→regression, other는 유지)
 const normalizeGenreForV1 = (genre: string | null | undefined): ScenarioGenre | null => {
   const normalized = normalizeGenreFE(genre);
   if (normalized === 'possession') return 'regression'; // 빙의물 → 빙의/회귀로 그룹화
-  if (normalized === 'other') return null; // 기타는 V1에서 지원 안함
+  // V535.0: 기타(other)도 V520 Visual Narrative 지원
   return normalized;
 };
 

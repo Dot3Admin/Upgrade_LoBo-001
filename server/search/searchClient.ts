@@ -8366,8 +8366,8 @@ export async function generateDebateScenario(
   // 🎬 V136.0: 웹소설 포맷 엔진 - 창작 장르 감지 (함수 스코프 레벨)
   const scenarioGenre = options?.scenarioContext?.genre || '';
   // V510.0: Genre 2.0 - 모든 팬픽 장르는 창작 장르로 처리
-  // V521.5: 빙의물(possession) 추가 - V520 Visual Narrative 적용
-  const isCreativeGenreGlobal = ['romance', 'possession', 'regression', 'office', 'fantasy', 'comedy', 'fanfic', 'school'].includes(scenarioGenre.toLowerCase());
+  // V535.0: 빙의물(possession), 기타(other) 추가 - V520 Visual Narrative 적용
+  const isCreativeGenreGlobal = ['romance', 'possession', 'regression', 'office', 'fantasy', 'comedy', 'fanfic', 'school', 'other'].includes(scenarioGenre.toLowerCase());
   
   // 🔍 V510.3 DEBUG: 창작 장르 감지 로그
   console.log(`[🔍 V510.3 DEBUG] scenarioGenre="${scenarioGenre}", isCreativeGenreGlobal=${isCreativeGenreGlobal}, hasScenarioContext=${!!options?.scenarioContext}`);
@@ -8948,8 +8948,8 @@ ${conversationHistory.slice(-3).map((turn, i) => {
       const genre = options?.scenarioContext?.genre || '';
       const characters = options?.scenarioContext?.characters || [];
       // V510.0: Genre 2.0 - 모든 팬픽 장르는 창작 장르로 처리
-      // V521.5: 빙의물(possession) 추가 - V520 Visual Narrative 적용
-      const isCreativeGenre = ['romance', 'possession', 'regression', 'office', 'fantasy', 'comedy', 'fanfic', 'school'].includes(genre.toLowerCase());
+      // V535.0: 빙의물(possession), 기타(other) 추가 - V520 Visual Narrative 적용
+      const isCreativeGenre = ['romance', 'possession', 'regression', 'office', 'fantasy', 'comedy', 'fanfic', 'school', 'other'].includes(genre.toLowerCase());
       const hasExplicitCast = characters.length > 0;
       
       // 🎭 V310.0: Parse character inputs - "이름(설정)" → displayName + characterTrait
