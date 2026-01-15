@@ -259,5 +259,14 @@
     "ageRestriction": "年齢制限",
     "ageRestrictionDesc": "アダルト（+19）としてマークされたコンテンツにアクセスするには、18歳以上である必要があります。アダルトコンテンツフィルターを有効にすることで、ユーザーはこの年齢要件を満たしていることを確認します。",
     "lastUpdated": "最終更新: 2026年1月"
+  },
+  "dialog": {
+    "saveChanges": "変更を保存",
+    "unsavedChangesDesc": "編集中の内容があります。保存してから移動しますか？",
+    "cancel": "キャンセル",
+    "discardChanges": "保存しない",
+    "saveAndMove": "保存して移動",
+    "myArchive": "マイアーカイブ",
+    "items": "件"
   }
 }

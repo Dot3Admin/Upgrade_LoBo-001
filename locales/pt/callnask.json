@@ -259,5 +259,14 @@
     "ageRestriction": "Restrição de Idade",
     "ageRestrictionDesc": "Os usuários devem ter pelo menos 18 anos para acessar conteúdo marcado como adulto (+19). Ao habilitar os filtros de conteúdo adulto, os usuários confirmam que atendem a este requisito de idade.",
     "lastUpdated": "Última atualização: Janeiro 2026"
+  },
+  "dialog": {
+    "saveChanges": "Salvar Alterações",
+    "unsavedChangesDesc": "Você tem alterações não salvas. Deseja salvar antes de sair?",
+    "cancel": "Cancelar",
+    "discardChanges": "Descartar",
+    "saveAndMove": "Salvar e Continuar",
+    "myArchive": "Meu Arquivo",
+    "items": "itens"
   }
 }

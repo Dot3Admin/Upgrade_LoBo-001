@@ -259,5 +259,14 @@
     "ageRestriction": "年龄限制",
     "ageRestrictionDesc": "用户必须年满18岁才能访问标记为成人（+19）的内容。启用成人内容过滤器即表示用户确认符合此年龄要求。",
     "lastUpdated": "最后更新：2026年1月"
+  },
+  "dialog": {
+    "saveChanges": "保存更改",
+    "unsavedChangesDesc": "您有未保存的更改。是否要在离开前保存？",
+    "cancel": "取消",
+    "discardChanges": "不保存",
+    "saveAndMove": "保存并继续",
+    "myArchive": "我的收藏",
+    "items": "个"
   }
 }

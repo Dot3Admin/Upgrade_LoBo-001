@@ -259,5 +259,14 @@
     "ageRestriction": "Paghihigpit sa Edad",
     "ageRestrictionDesc": "Ang mga user ay dapat hindi bababa sa 18 taong gulang upang ma-access ang content na minarkahan bilang adult (+19). Sa pag-enable ng adult content filters, kinukumpirma ng mga user na natutugunan nila ang kinakailangang edad.",
     "lastUpdated": "Huling na-update: Enero 2026"
+  },
+  "dialog": {
+    "saveChanges": "I-save ang Mga Pagbabago",
+    "unsavedChangesDesc": "May mga hindi naka-save na pagbabago. Gusto mo bang i-save bago umalis?",
+    "cancel": "Kanselahin",
+    "discardChanges": "Huwag I-save",
+    "saveAndMove": "I-save at Magpatuloy",
+    "myArchive": "Aking Archive",
+    "items": "mga item"
   }
 }

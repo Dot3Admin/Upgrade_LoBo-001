@@ -15538,10 +15538,10 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
           <AlertDialogHeader>
             <AlertDialogTitle className="text-white flex items-center gap-2">
               <Save className="w-5 h-5 text-amber-400" />
-              변경 사항 저장
+              {t('callnask:dialog.saveChanges')}
             </AlertDialogTitle>
             <AlertDialogDescription className="text-slate-400">
-              편집 중인 내용이 있습니다. 안전하게 저장하고 이동하시겠습니까?
+              {t('callnask:dialog.unsavedChangesDesc')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="flex flex-row justify-end gap-2">
@@ -15549,7 +15549,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
               className="bg-transparent border-slate-700 text-slate-500 hover:bg-slate-800/50 hover:text-slate-400"
               onClick={() => setShowSaveConfirmDialog(false)}
             >
-              취소
+              {t('callnask:dialog.cancel')}
             </AlertDialogCancel>
             <Button
               variant="outline"
@@ -15562,7 +15562,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                 handleGoHome({ preserveGenre: true });
               }}
             >
-              저장 안 함
+              {t('callnask:dialog.discardChanges')}
             </Button>
             <Button
               className="text-white hover:opacity-90"
@@ -15574,7 +15574,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
               }}
             >
               <Save className="w-4 h-4 mr-2" />
-              저장 후 이동
+              {t('callnask:dialog.saveAndMove')}
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -15589,9 +15589,9 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
           <DrawerHeader className="text-left pb-2 flex-shrink-0 border-b border-slate-800">
             <DrawerTitle className="text-lg font-bold text-white flex items-center gap-2">
               <Heart className="w-5 h-5 text-pink-400" />
-              내 보관함
+              {t('callnask:dialog.myArchive')}
               {savedFanficsList.length > 0 && (
-                <span className="text-sm font-normal text-slate-400">({savedFanficsList.length}개)</span>
+                <span className="text-sm font-normal text-slate-400">({savedFanficsList.length}{t('callnask:dialog.items')})</span>
               )}
             </DrawerTitle>
             <p className="text-xs text-slate-500 mt-1">
