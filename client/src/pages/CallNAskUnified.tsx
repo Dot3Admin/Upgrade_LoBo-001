@@ -11367,7 +11367,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                         className="flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-slate-300 bg-slate-800 border border-slate-700 rounded-lg hover:bg-slate-700 hover:border-slate-600 transition-colors"
                         data-testid="dropdown-country"
                       >
-                        <span className="text-lg">{countryConfig.flag}</span>
+                        <Globe className="w-4 h-4" />
                         <ChevronDown className="w-3 h-3 text-slate-400" />
                       </button>
                     </DropdownMenuTrigger>
@@ -11381,7 +11381,6 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                           }`}
                           data-testid={`country-option-${country.code}`}
                         >
-                          <span className="text-lg">{country.flag}</span>
                           <span>{country.name}</span>
                         </DropdownMenuItem>
                       ))}
@@ -11476,7 +11475,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                         className="flex items-center gap-1 px-2 py-2 text-sm font-medium text-slate-300 bg-slate-800 border border-slate-700 rounded-lg hover:bg-slate-700 hover:border-slate-600 transition-colors"
                         data-testid="dropdown-language-chat"
                       >
-                        <span className="text-base">{countryConfig.flag}</span>
+                        <Globe className="w-4 h-4" />
                         <ChevronDown className="w-3 h-3 text-slate-400" />
                       </button>
                     </DropdownMenuTrigger>
@@ -11490,7 +11489,6 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                           }`}
                           data-testid={`language-option-chat-${country.code}`}
                         >
-                          <span className="text-lg">{country.flag}</span>
                           <span>{country.name}</span>
                         </DropdownMenuItem>
                       ))}
