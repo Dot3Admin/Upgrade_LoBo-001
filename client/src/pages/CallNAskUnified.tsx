@@ -6385,7 +6385,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
           topic: currentTopic,
           genre: selectedGenre,
           embedCode,
-          languageCode: i18n.language || 'ko', // i18n: 현재 선택된 UI 언어로 출력
+          languageCode: countryConfig.languageCode || i18n.language || 'ko', // V530: countryConfig 우선 사용
           // V128.0: 사용자가 이미 입력한 필드 전달 (덮어쓰기 방지)
           existingFields: {
             coreSituation: scenarioFields.coreSituation?.trim() || null,
@@ -9329,7 +9329,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
         isFollowUp: isFollowUpQuestion,
         isFromSpeakerChip: isFromSpeakerChip,
         sourceUrl: sourceUrl,
-        languageCode: i18n.language || 'ko',
+        languageCode: countryConfig.languageCode || i18n.language || 'ko',
         displayTopic: displayTopic,
         searchQuery: searchQuery,
         newsCardSnapshot: newsCardSnapshot,
@@ -9463,7 +9463,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
     
     // 시나리오 생성 API 호출
     // 🎯 Step 59: Hot Topic은 시스템 생성 질문이므로 Deep Search 리셋 안함
-    scenarioMutation.mutate({ question: fullQuestion, mainCharacter: characterName, isFromSpeakerChip: true, languageCode: i18n.language || 'ko', clientRequestId: hotTopicRequestId });
+    scenarioMutation.mutate({ question: fullQuestion, mainCharacter: characterName, isFromSpeakerChip: true, languageCode: countryConfig.languageCode || i18n.language || 'ko', clientRequestId: hotTopicRequestId });
   };
 
   const handleSelectAgent = async (agentId: number) => {
