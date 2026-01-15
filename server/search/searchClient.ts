@@ -6653,7 +6653,9 @@ export async function generateDebateScenarioStream(
   // responseLanguage: 대화 내용 언어 (항상 사용자 언어)
   const usTickerForLang = extractUSTickerFromTopic(question);
   const castingLanguage = usTickerForLang ? 'en' : userLanguage;
-  const responseLanguage = languageCode || userLanguage; // 🌍 V530.3: languageCode 우선 (selectedCountry 기반)
+  // 🌍 V530.4: normalizedLangCode 사용 (기존 languageCode는 undefined 버그!)
+  const responseLanguage = normalizedLangCode || userLanguage;
+  console.log(`[🌍 V530.4 STREAM] responseLanguage="${responseLanguage}" (normalizedLangCode="${normalizedLangCode || 'none'}", userLanguage="${userLanguage}")`);
   
   if (usTickerForLang) {
     console.log(`[🇺🇸 Step 183] US 티커 감지 (${usTickerForLang}) → 캐릭터: 영어, 대화: ${responseLanguage}`);
@@ -8540,7 +8542,9 @@ export async function generateDebateScenario(
   // responseLanguage: 대화 내용 언어 (항상 사용자 언어)
   const usTickerForLang = extractUSTickerFromTopic(question);
   const castingLanguage = usTickerForLang ? 'en' : userLanguage;
-  const responseLanguage = languageCode || userLanguage; // 🌍 V530.3: languageCode 우선 (selectedCountry 기반)
+  // 🌍 V530.4: normalizedLangCode 사용 (기존 languageCode는 undefined 버그!)
+  const responseLanguage = normalizedLangCode || userLanguage;
+  console.log(`[🌍 V530.4 NON-STREAM] responseLanguage="${responseLanguage}" (normalizedLangCode="${normalizedLangCode || 'none'}", userLanguage="${userLanguage}")`);
   
   if (usTickerForLang) {
     console.log(`[🇺🇸 Step 183] US 티커 감지 (${usTickerForLang}) → 캐릭터: 영어, 대화: ${responseLanguage}`);
