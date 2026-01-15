@@ -542,6 +542,13 @@ function normalizeLanguageCode(languageCode: string): string {
     'ru': 'ru',
     'russian': 'ru',
     'ja': 'ja',
+    'jp': 'ja',
+    'th': 'th',
+    'thai': 'th',
+    'tl': 'tl',
+    'tagalog': 'tl',
+    'filipino': 'tl',
+    'fil': 'tl',
     'japanese': 'ja',
     'fr': 'fr',
     'french': 'fr',
@@ -550,6 +557,29 @@ function normalizeLanguageCode(languageCode: string): string {
   };
   
   return normalizedMap[languageCode.toLowerCase()] || 'en';
+}
+
+// V531: Country to Language mapping (서버 측)
+const COUNTRY_TO_LANGUAGE: Record<string, string> = {
+  'kr': 'ko',
+  'us': 'en',
+  'jp': 'ja',
+  'cn': 'zh',
+  'es': 'es',
+  'br': 'pt',
+  'ph': 'tl',
+  'th': 'th',
+  'in': 'hi',
+  'ru': 'ru',
+};
+
+function getLanguageFromSelectedCountry(selectedCountry: string | undefined, providedLanguageCode: string | undefined): string {
+  // V531: selectedCountry가 있으면 우선 사용
+  if (selectedCountry && COUNTRY_TO_LANGUAGE[selectedCountry]) {
+    return COUNTRY_TO_LANGUAGE[selectedCountry];
+  }
+  // fallback to provided languageCode or 'ko'
+  return providedLanguageCode || 'ko';
 }
 
 // 🔒 그룹 채팅 접근 권한 체크 미들웨어
@@ -3308,6 +3338,7 @@ JSON 형식으로 응답하세요:
           if (existing) {
             speakerCounts[name] = (speakerCounts[name] || 1) + 1;
             existing.messageCount = speakerCounts[name];
+          }
           } else {
             speakerCounts[name] = 1;
             existingSpeakers.push({
@@ -4974,6 +5005,7 @@ JSON 형식으로 응답하세요:
         if (additionalPersona) {
           if (currentDescription) {
             updateData.description = `${currentDescription}\n\n[추가 설정]: ${additionalPersona}`;
+          }
           } else {
             updateData.description = additionalPersona;
           }
@@ -5636,6 +5668,7 @@ export async function setupDocumentFix(app: Express) {
             } catch (error) {
               console.error(`Error processing ${doc.originalName}:`, error);
             }
+          }
           } else {
             console.log(`✗ File not found: ${filePath}`);
           }
@@ -7345,6 +7378,7 @@ export async function setupDocumentFix(app: Express) {
             } catch (ddqError) {
               console.error('[⚠️ Step 152] 동적 추천 질문 생성 실패:', ddqError);
             }
+          }
           } else {
             console.log('[🎯 Step 153] sources 없음 - 손 아이콘 비활성화 플래그 설정');
             hasNoSearchResults = true;
@@ -7710,6 +7744,7 @@ export async function setupDocumentFix(app: Express) {
                 eq(groupChatMessages.groupChatId, targetGroupChatId)
               ));
             editCount++;
+          }
           } else {
             // 🎬 V122.0: 빈 UPDATE 방지 - 실제 변경 필드가 있는지 확인
             const hasContentChange = editData.content !== undefined;
@@ -8590,7 +8625,11 @@ ${lastScene.cliffhanger}
   app.post('/api/embed/:embedCode/scenario', async (req: any, res) => {
     try {
       const embedCode = req.params.embedCode;
-      const { question, mainCharacter, originalTopic, isFollowUp, isFromSpeakerChip, sourceUrl, languageCode, displayTopic, searchQuery, newsCardSnapshot, replyTo, clientRequestId, scenarioContext } = req.body;
+      const { question, mainCharacter, originalTopic, isFollowUp, isFromSpeakerChip, sourceUrl, languageCode, selectedCountry, displayTopic, searchQuery, newsCardSnapshot, replyTo, clientRequestId, scenarioContext } = req.body;
+      
+      // V531: selectedCountry를 기반으로 효과적인 언어 코드 결정
+      const effectiveLangCode = getLanguageFromSelectedCountry(selectedCountry, languageCode);
+      console.log(`[🌍 V531] Language determination: selectedCountry="${selectedCountry || 'none'}", providedLangCode="${languageCode || 'none'}", effective="${effectiveLangCode}"`);
       
       // 🚨 V146.0: fanficOptions 데이터 도착 확인 (최상단 로깅)
       console.log(`[🚨 DATA_CHECK] fanficOptions:`, scenarioContext?.fanficOptions);
@@ -8855,6 +8894,7 @@ ${lastScene.cliffhanger}
           if (validMessages.length === 0) {
             console.log(`[🎭 Step 84] ⚠️ Cache corrupted (0 valid messages) - regenerating fresh...`);
             skipCache = true;
+          }
           } else {
             // 🎯 Step 100b Fix: 역할별 색상 매핑 (실시간 스트리밍과 동일)
             const roleColors: { [key: string]: string } = {
@@ -9231,6 +9271,7 @@ ${lastScene.cliffhanger}
             const chunks = getPoolAsSearchChunks(poolResult.pool.id);
             evidenceSnippets = chunks.slice(0, 10).map(c => `[${c.title}] ${c.snippet}`);
             console.log(`[🎯 Step 62] Evidence 수집 완료: ${evidenceSnippets.length}개 스니펫`);
+          }
           } else {
             console.log(`[🎯 Step 62] Evidence 수집 타임아웃 - 중립 표현으로 진행`);
           }
@@ -9305,6 +9346,7 @@ ${lastScene.cliffhanger}
               ? `${followUpContext.originalTopic}에 대해 이야기했는데요, ${followUpContext.followUpQuestion}도 궁금하시죠?`
               : `We were discussing ${followUpContext.originalTopic}, and now you're curious about ${followUpContext.followUpQuestion}?`;
             fallbackTeaser = '';
+          }
           } else {
             const shortQ = question.trim().length > 30 ? question.trim().substring(0, 30) + '...' : question.trim();
             fallbackSummary = isKorean 
@@ -9448,6 +9490,7 @@ ${lastScene.cliffhanger}
               // 🚀 Step 56: Check and start preemptive search for next interval
               checkAndStartPreemptiveSearch(activePoolId, question.trim());
             }
+          }
           } else {
             console.log(`[🧠 Step 51] ⚠️ No active pool - Native Google Search만 사용`);
           }
@@ -9558,6 +9601,11 @@ ${lastScene.cliffhanger}
             // 🔒 기존 세션 언어 사용 (Language Lock 활성)
             effectiveLanguageCode = lockedLanguage;
             console.log(`[🔒 V89.4 LANGUAGE_LOCK] 세션 언어 잠금 적용: ${effectiveLanguageCode} (첫 질문에서 감지됨)`);
+          } else if (selectedCountry && COUNTRY_TO_LANGUAGE[selectedCountry]) {
+            // V531: selectedCountry 기반 언어 설정 (언어 감지 건너뛰기)
+            effectiveLanguageCode = COUNTRY_TO_LANGUAGE[selectedCountry];
+            sessionCache.set(sessionLanguageKey, effectiveLanguageCode);
+            console.log(`[🌍 V531] selectedCountry 기반 언어 설정: ${selectedCountry} → ${effectiveLanguageCode} (언어 감지 건너뜀)`);
           } else {
             // 첫 질문 - 언어 감지 후 세션에 저장
             try {
@@ -9571,7 +9619,14 @@ ${lastScene.cliffhanger}
                 const langMap: Record<string, string> = {
                   'english': 'en', 'en': 'en',
                   'korean': 'ko', 'ko': 'ko', '한국어': 'ko',
-                  'japanese': 'ja', 'ja': 'ja', '日本語': 'ja',
+                  'japanese': 'ja', 'ja': 'ja',
+    'jp': 'ja',
+    'th': 'th',
+    'thai': 'th',
+    'tl': 'tl',
+    'tagalog': 'tl',
+    'filipino': 'tl',
+    'fil': 'tl', '日本語': 'ja',
                   'chinese': 'zh', 'zh': 'zh', '中文': 'zh',
                   'german': 'de', 'de': 'de',
                   'french': 'fr', 'fr': 'fr',
@@ -9581,11 +9636,11 @@ ${lastScene.cliffhanger}
                 effectiveLanguageCode = langMap[normalizedLang] || normalizedLang;
                 console.log(`[🌍 V89.4] 첫 질문 언어 감지: ${detectedLang} → ${effectiveLanguageCode} (신뢰도: ${confidence})`);
               } else {
-                effectiveLanguageCode = languageCode || 'ko';
+                effectiveLanguageCode = effectiveLangCode;
                 console.log(`[🌍 V89.4] 언어 감지 신뢰도 낮음 (${confidence}), fallback: ${effectiveLanguageCode}`);
               }
             } catch (langDetectError) {
-              effectiveLanguageCode = languageCode || 'ko';
+              effectiveLanguageCode = effectiveLangCode;
               console.warn(`[🌍 V89.4] 언어 감지 에러, fallback: ${effectiveLanguageCode}`, langDetectError);
             }
             
@@ -11265,6 +11320,7 @@ ${lastScene.cliffhanger}
           if (poolResult && poolResult.pool && poolResult.pool.id) {
             finalPoolId = poolResult.pool.id;
             console.log(`[🧠 Step 51 FIX] ✅ poolId 획득 성공: ${finalPoolId}`);
+          }
           } else {
             console.warn(`[🧠 Step 51 FIX] ⚠️ Knowledge Pool 결과가 없음 - 재시도 중...`);
             poolCreationFailed = true;
@@ -11631,6 +11687,7 @@ ${lastScene.cliffhanger}
           if (finalTargetAgentIds.length === 0) {
             finalTargetAgentIds = [availableAgentsForSelection[0].id];
             console.log(`[🤖 필터 폴백] 유효한 에이전트 없음, ${availableAgentsForSelection[0].name} 선택`);
+          }
           } else {
             console.log(`[🤖 자동 선택 완료] ${finalTargetAgentIds.length}명 선택: ${finalTargetAgentIds.join(', ')}`);
             console.log(`[🤖 선택 이유] ${selectionResult.reasoning}`);
@@ -16548,6 +16605,7 @@ STYLE:
           
           if (chat.type === 'conversation') {
             messages = await storage.getConversationMessages(chat.id);
+          }
           } else {
             messages = await storage.getGroupChatMessages(chat.id);
           }
@@ -16742,6 +16800,7 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
           // 값이 0-100 범위면 비율, 아니면 개수로 간주
           if (value <= 100) {
             oldCategoryCounts[category] = Math.round((value / 100) * oldTotalMessages);
+          }
           } else {
             oldCategoryCounts[category] = value;
           }
@@ -18037,6 +18096,7 @@ JSON 형식으로 응답:
                 lastActiveAt: new Date()
               })
               .where(eq(summonAuthors.uuid, validAuthorId));
+          }
           } else {
             // 기존 작품 업데이트는 카운트 증가 없이 활동 시간만 갱신
             await db.update(summonAuthors)
@@ -19710,6 +19770,7 @@ CRITICAL:
                 eq(groupChatAgents.groupChatId, gc.groupChatId),
                 eq(groupChatAgents.agentId, sourceId)
               ));
+          }
           } else {
             await tx
               .delete(groupChatAgents)
@@ -22091,6 +22152,7 @@ Output only valid JSON, no additional text.`;
 
             totalPayouts += payout;
             winnersCount++;
+          }
           } else {
             // 패자 카운트 업데이트
             await tx.update(ghostUsers)
@@ -23639,6 +23701,7 @@ ${message || `Tell me about ${ticker}.`}
               .where(eq(newsCards.categoryId, card.categoryId))
               .returning();
             insertedCards.push(updated);
+          }
           } else {
             const [inserted] = await db.insert(newsCards)
               .values(convertToInsertNewsCard(card))
