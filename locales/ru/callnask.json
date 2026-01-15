@@ -221,7 +221,11 @@
     "copyFailed": "Ошибка копирования",
     "copyFailedDesc": "Не удалось скопировать URL.",
     "cancel": "Отмена",
-    "confirm": "Подтвердить"
+    "confirm": "Подтвердить",
+    "aiRecommendComplete": "Рекомендация ИИ завершена",
+    "fieldsFilledDescription": "{{count}} полей заполнено. Редактируйте свободно.",
+    "recommendFailed": "Ошибка рекомендации",
+    "scenarioLoadError": "Произошла ошибка при загрузке настроек сценария."
   },
   "share": {
     "title": "Поделиться",
@@ -286,11 +290,5 @@
     "saveAndMove": "Сохранить и продолжить",
     "myArchive": "Мой архив",
     "items": "элементов"
-  },
-  "toast": {
-    "aiRecommendComplete": "Рекомендация ИИ завершена",
-    "fieldsFilledDescription": "{{count}} полей заполнено. Редактируйте свободно.",
-    "recommendFailed": "Ошибка рекомендации",
-    "scenarioLoadError": "Произошла ошибка при загрузке настроек сценария."
   }
 }

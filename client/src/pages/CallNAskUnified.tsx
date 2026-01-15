@@ -6445,14 +6445,14 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
       
       const totalFilled = fieldsToFill.length + emptyDropdowns.length;
       toast({
-        title: "AI 추천 완료",
-        description: `${totalFilled}개 필드가 채워졌습니다. 자유롭게 수정하세요.`,
+        title: t('callnask:toast.aiRecommendComplete'),
+        description: t('callnask:toast.fieldsFilledDescription', { count: totalFilled }),
       });
     } catch (error) {
       console.error('[🎬 V126.0] Scenario suggest error:', error);
       toast({
-        title: "추천 실패",
-        description: "시나리오 설정을 가져오는 중 오류가 발생했습니다.",
+        title: t('callnask:toast.recommendFailed'),
+        description: t('callnask:toast.scenarioLoadError'),
         variant: "destructive",
       });
     } finally {

@@ -221,7 +221,11 @@
     "copyFailed": "Copy failed",
     "copyFailedDesc": "Failed to copy URL.",
     "cancel": "Cancel",
-    "confirm": "Confirm"
+    "confirm": "Confirm",
+    "aiRecommendComplete": "AI Recommendation Complete",
+    "fieldsFilledDescription": "{{count}} fields have been filled. Feel free to edit.",
+    "recommendFailed": "Recommendation Failed",
+    "scenarioLoadError": "An error occurred while loading scenario settings."
   },
   "share": {
     "title": "Share",
@@ -286,11 +290,5 @@
     "saveAndMove": "Save & Continue",
     "myArchive": "My Archive",
     "items": "items"
-  },
-  "toast": {
-    "aiRecommendComplete": "AI Recommendation Complete",
-    "fieldsFilledDescription": "{{count}} fields have been filled. Feel free to edit.",
-    "recommendFailed": "Recommendation Failed",
-    "scenarioLoadError": "An error occurred while loading scenario settings."
   }
 }

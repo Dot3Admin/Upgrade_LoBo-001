@@ -221,7 +221,11 @@
     "copyFailed": "कॉपी विफल",
     "copyFailedDesc": "URL कॉपी करने में विफल।",
     "cancel": "रद्द करें",
-    "confirm": "पुष्टि करें"
+    "confirm": "पुष्टि करें",
+    "aiRecommendComplete": "AI अनुशंसा पूर्ण",
+    "fieldsFilledDescription": "{{count}} फ़ील्ड भरे गए हैं। स्वतंत्र रूप से संपादित करें।",
+    "recommendFailed": "अनुशंसा विफल",
+    "scenarioLoadError": "परिदृश्य सेटिंग्स लोड करते समय त्रुटि हुई।"
   },
   "share": {
     "title": "शेयर करें",
@@ -286,11 +290,5 @@
     "saveAndMove": "सहेजें और जारी रखें",
     "myArchive": "मेरा संग्रह",
     "items": "आइटम"
-  },
-  "toast": {
-    "aiRecommendComplete": "AI अनुशंसा पूर्ण",
-    "fieldsFilledDescription": "{{count}} फ़ील्ड भरे गए हैं। स्वतंत्र रूप से संपादित करें।",
-    "recommendFailed": "अनुशंसा विफल",
-    "scenarioLoadError": "परिदृश्य सेटिंग्स लोड करते समय त्रुटि हुई।"
   }
 }

@@ -221,7 +221,11 @@
     "copyFailed": "Falha ao copiar",
     "copyFailedDesc": "Não foi possível copiar a URL.",
     "cancel": "Cancelar",
-    "confirm": "Confirmar"
+    "confirm": "Confirmar",
+    "aiRecommendComplete": "Recomendação IA Concluída",
+    "fieldsFilledDescription": "{{count}} campos foram preenchidos. Sinta-se à vontade para editar.",
+    "recommendFailed": "Recomendação Falhou",
+    "scenarioLoadError": "Ocorreu um erro ao carregar as configurações do cenário."
   },
   "share": {
     "title": "Compartilhar",
@@ -286,11 +290,5 @@
     "saveAndMove": "Salvar e Continuar",
     "myArchive": "Meu Arquivo",
     "items": "itens"
-  },
-  "toast": {
-    "aiRecommendComplete": "Recomendação IA Concluída",
-    "fieldsFilledDescription": "{{count}} campos foram preenchidos. Sinta-se à vontade para editar.",
-    "recommendFailed": "Recomendação Falhou",
-    "scenarioLoadError": "Ocorreu um erro ao carregar as configurações do cenário."
   }
 }

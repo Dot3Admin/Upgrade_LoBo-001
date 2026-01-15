@@ -221,7 +221,11 @@
     "copyFailed": "コピー失敗",
     "copyFailedDesc": "URLのコピーに失敗しました。",
     "cancel": "キャンセル",
-    "confirm": "確認"
+    "confirm": "確認",
+    "aiRecommendComplete": "AIレコメンド完了",
+    "fieldsFilledDescription": "{{count}}件のフィールドが入力されました。自由に編集してください。",
+    "recommendFailed": "レコメンド失敗",
+    "scenarioLoadError": "シナリオ設定の取得中にエラーが発生しました。"
   },
   "share": {
     "title": "共有",
@@ -286,11 +290,5 @@
     "saveAndMove": "保存して移動",
     "myArchive": "マイアーカイブ",
     "items": "件"
-  },
-  "toast": {
-    "aiRecommendComplete": "AIレコメンド完了",
-    "fieldsFilledDescription": "{{count}}件のフィールドが入力されました。自由に編集してください。",
-    "recommendFailed": "レコメンド失敗",
-    "scenarioLoadError": "シナリオ設定の取得中にエラーが発生しました。"
   }
 }
