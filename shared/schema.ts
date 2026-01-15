@@ -3884,3 +3884,41 @@ export const insertSummonFollowSchema = createInsertSchema(summonFollows).omit({
   createdAt: true,
 });
 export type InsertSummonFollow = z.infer<typeof insertSummonFollowSchema>;
+
+// ============================================================
+// 🚨 SUMMON v2.0: 신고 및 소명 시스템 테이블
+// ============================================================
+// 콘텐츠 신고, 스냅샷 저장, 작성자 소명, 관리자 처리를 위한 테이블
+
+export const REPORT_STATUS = ['pending', 'blocked', 'resolved'] as const;
+export type ReportStatus = typeof REPORT_STATUS[number];
+
+export const contentReports = pgTable("content_reports", {
+  id: serial("id").primaryKey(),
+  reportId: varchar("report_id", { length: 36 }).notNull().unique(), // UUID for external reference
+  sharedPageId: varchar("shared_page_id", { length: 36 }).notNull(), // 신고된 공유 페이지 ID
+  reason: text("reason").notNull(), // 신고 사유
+  snapshot: jsonb("snapshot"), // 신고 시점의 콘텐츠 스냅샷 (제목, 내용, 작성자 등)
+  status: varchar("status", { length: 20 }).default('pending').notNull(), // pending | blocked | resolved
+  reporterInfo: jsonb("reporter_info"), // { country, city, cookieId } 신고자 정보
+  authorAppeal: text("author_appeal"), // 작성자 소명 내용
+  adminNote: text("admin_note"), // 관리자 처리 메모
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+  resolvedAt: timestamp("resolved_at", { withTimezone: true }), // 처리 완료 시각
+}, (table) => ({
+  reportIdIdx: uniqueIndex("content_reports_report_id_idx").on(table.reportId),
+  sharedPageIdIdx: index("content_reports_shared_page_id_idx").on(table.sharedPageId),
+  statusIdx: index("content_reports_status_idx").on(table.status),
+  createdAtIdx: index("content_reports_created_at_idx").on(table.createdAt),
+}));
+
+export const insertContentReportSchema = createInsertSchema(contentReports).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+  resolvedAt: true,
+});
+
+export type ContentReport = typeof contentReports.$inferSelect;
+export type InsertContentReport = z.infer<typeof insertContentReportSchema>;
