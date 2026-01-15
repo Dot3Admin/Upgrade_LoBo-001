@@ -9966,7 +9966,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
         <>
           {/* 1. Characters (인물) - 맨 위 */}
           <div className="space-y-2">
-            <label className="text-sm text-slate-400 font-medium">🎭 Characters (인물)</label>
+            <label className="text-sm text-slate-400 font-medium">🎭 {t('callnask:characters.title')}</label>
             <div className="flex flex-wrap gap-2 items-center">
               {characterInputChips.map((char, idx) => (
                 <div
@@ -10898,7 +10898,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
           {/* 🎬 V128.0: 핵심 상황 (coreSituation) - 가장 중요한 필드 */}
           <div className="space-y-1">
             <label className="text-xs text-slate-500 uppercase tracking-wide flex items-center gap-1">
-              💡 연출하고 싶은 핵심 상황
+              💡 {t('callnask:scenario.keySituation')}
             </label>
             <textarea
               value={scenarioFields.coreSituation || ''}
@@ -10907,7 +10907,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                 e.target.style.height = 'auto';
                 e.target.style.height = e.target.scrollHeight + 'px';
               }}
-              placeholder="예: 5년 전 헤어진 두 사람이 쏟아지는 빗속 루프탑에서 우연히 재회하여, 당시 말하지 못했던 비밀을 털어놓는 감정적인 순간"
+              placeholder={t('callnask:scenario.keySituationPlaceholder')}
               rows={2}
               className={`w-full px-3 py-2 text-sm bg-slate-800 border border-slate-600 rounded text-slate-200 placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none resize-none ${
                 isScenarioFieldsLoading ? 'animate-pulse bg-slate-700' : ''
@@ -10921,7 +10921,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
           {/* 🎬 V128.0: 세계관 */}
           <div className="space-y-1">
             <label className="text-xs text-slate-500 uppercase tracking-wide flex items-center gap-1">
-              🌍 Worldview
+              🌍 {t('callnask:scenario.worldview')}
             </label>
             <textarea
               ref={scenarioWorldviewRef}
@@ -10931,7 +10931,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                 e.target.style.height = 'auto';
                 e.target.style.height = e.target.scrollHeight + 'px';
               }}
-              placeholder="예: 기후 위기로 국제 긴장이 고조된 상황"
+              placeholder={t('callnask:scenario.worldviewPlaceholder')}
               rows={1}
               className={`w-full px-3 py-2 text-sm bg-slate-800 border border-slate-600 rounded text-slate-200 placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none resize-none ${
                 isScenarioFieldsLoading ? 'animate-pulse bg-slate-700' : ''
@@ -10945,7 +10945,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
           {/* 🎬 V128.0: 플롯 */}
           <div className="space-y-1">
             <label className="text-xs text-slate-500 uppercase tracking-wide flex items-center gap-1">
-              📖 Plot
+              📖 {t('callnask:scenario.plot')}
             </label>
             <textarea
               ref={scenarioPlotRef}
@@ -10955,7 +10955,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                 e.target.style.height = 'auto';
                 e.target.style.height = e.target.scrollHeight + 'px';
               }}
-              placeholder="예: 각 리더들이 자신의 입장을 발표하고 논쟁이 격화되는 상황"
+              placeholder={t('callnask:scenario.plotPlaceholder')}
               rows={2}
               className={`w-full px-3 py-2 text-sm bg-slate-800 border border-slate-600 rounded text-slate-200 placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none resize-none ${
                 isScenarioFieldsLoading ? 'animate-pulse bg-slate-700' : ''
@@ -14892,12 +14892,12 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                   </div>
                   <div className="flex flex-wrap gap-2">
                     {[
-                      { id: 'romance' as ScenarioGenre, label: '로맨스', icon: '💕', color: 'from-pink-600/30 to-rose-600/30 border-pink-500/50' },
-                      { id: 'regression' as ScenarioGenre, label: '빙의/회귀', icon: '🔄', color: 'from-purple-600/30 to-violet-600/30 border-purple-500/50' },
-                      { id: 'office' as ScenarioGenre, label: '오피스', icon: '🏢', color: 'from-slate-600/30 to-gray-600/30 border-slate-500/50' },
-                      { id: 'school' as ScenarioGenre, label: '학원물', icon: '🏫', color: 'from-blue-600/30 to-cyan-600/30 border-blue-500/50' },
-                      { id: 'comedy' as ScenarioGenre, label: '만담/코미디', icon: '😂', color: 'from-yellow-600/30 to-amber-600/30 border-yellow-500/50' },
-                      { id: 'fanfic' as ScenarioGenre, label: '팬픽', icon: '📝', color: 'from-emerald-600/30 to-teal-600/30 border-emerald-500/50' },
+                      { id: 'romance' as ScenarioGenre, labelKey: 'genres.romance', icon: '💕', color: 'from-pink-600/30 to-rose-600/30 border-pink-500/50' },
+                      { id: 'regression' as ScenarioGenre, labelKey: 'genres.regression', icon: '🔄', color: 'from-purple-600/30 to-violet-600/30 border-purple-500/50' },
+                      { id: 'office' as ScenarioGenre, labelKey: 'genres.office', icon: '🏢', color: 'from-slate-600/30 to-gray-600/30 border-slate-500/50' },
+                      { id: 'school' as ScenarioGenre, labelKey: 'genres.school', icon: '🏫', color: 'from-blue-600/30 to-cyan-600/30 border-blue-500/50' },
+                      { id: 'comedy' as ScenarioGenre, labelKey: 'genres.comedy', icon: '😂', color: 'from-yellow-600/30 to-amber-600/30 border-yellow-500/50' },
+                      { id: 'fanfic' as ScenarioGenre, labelKey: 'genres.other', icon: '📝', color: 'from-emerald-600/30 to-teal-600/30 border-emerald-500/50' },
                     ].map((genre) => (
                       <button
                         key={genre.id}
@@ -14911,7 +14911,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                         data-testid={`directors-note-genre-${genre.id}`}
                       >
                         <span>{genre.icon}</span>
-                        <span>{genre.label}</span>
+                        <span>{t(`callnask:${genre.labelKey}`)}</span>
                       </button>
                     ))}
                   </div>
@@ -14933,15 +14933,15 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                         className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-xs text-white appearance-none cursor-pointer hover:border-slate-500 focus:border-purple-500 focus:outline-none"
                         data-testid="dropdown-directors-relationship"
                       >
-                        <option value="">💕 관계설정</option>
-                        <option value="first_love">첫사랑</option>
-                        <option value="ex_lovers">전 연인</option>
-                        <option value="enemies">적/라이벌</option>
-                        <option value="boss_employee">상사/부하</option>
-                        <option value="strangers">처음 만남</option>
-                        <option value="friends">친구 사이</option>
-                        <option value="siblings">형제자매</option>
-                        <option value="mentor_student">멘토/제자</option>
+                        <option value="">💕 {t('callnask:dropdown.selectRelationship')}</option>
+                        <option value="first_love">{t('callnask:relationshipOptions.first_love')}</option>
+                        <option value="ex_lovers">{t('callnask:relationshipOptions.ex_lovers')}</option>
+                        <option value="enemies">{t('callnask:relationshipOptions.enemies')}</option>
+                        <option value="boss_employee">{t('callnask:relationshipOptions.boss_employee')}</option>
+                        <option value="strangers">{t('callnask:relationshipOptions.strangers')}</option>
+                        <option value="friends">{t('callnask:relationshipOptions.friends')}</option>
+                        <option value="siblings">{t('callnask:relationshipOptions.siblings')}</option>
+                        <option value="mentor_student">{t('callnask:relationshipOptions.mentor_student')}</option>
                       </select>
                       <div className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">▼</div>
                     </div>
@@ -14954,15 +14954,15 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                         className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-xs text-white appearance-none cursor-pointer hover:border-slate-500 focus:border-purple-500 focus:outline-none"
                         data-testid="dropdown-directors-location"
                       >
-                        <option value="">📍 Location</option>
-                        <option value="office">사무실</option>
-                        <option value="school">학교</option>
-                        <option value="cafe">카페</option>
-                        <option value="home">집</option>
-                        <option value="outdoor">야외</option>
-                        <option value="restaurant">레스토랑</option>
-                        <option value="hospital">병원</option>
-                        <option value="fantasy">판타지 공간</option>
+                        <option value="">📍 {t('callnask:dropdown.selectLocation')}</option>
+                        <option value="office">{t('callnask:locationOptions.office')}</option>
+                        <option value="school">{t('callnask:locationOptions.school')}</option>
+                        <option value="cafe">{t('callnask:locationOptions.cafe')}</option>
+                        <option value="home">{t('callnask:locationOptions.home')}</option>
+                        <option value="outdoor">{t('callnask:locationOptions.outdoor')}</option>
+                        <option value="restaurant">{t('callnask:locationOptions.restaurant')}</option>
+                        <option value="hospital">{t('callnask:locationOptions.hospital')}</option>
+                        <option value="fantasy">{t('callnask:locationOptions.fantasy')}</option>
                       </select>
                       <div className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">▼</div>
                     </div>
@@ -14975,15 +14975,15 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                         className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-xs text-white appearance-none cursor-pointer hover:border-slate-500 focus:border-purple-500 focus:outline-none"
                         data-testid="dropdown-directors-time"
                       >
-                        <option value="">⏰ Time</option>
-                        <option value="modern">현대</option>
-                        <option value="historical">역사적</option>
-                        <option value="future">미래</option>
-                        <option value="morning">아침</option>
-                        <option value="afternoon">오후</option>
-                        <option value="evening">저녁</option>
-                        <option value="night">밤</option>
-                        <option value="dawn">새벽</option>
+                        <option value="">⏰ {t('callnask:dropdown.selectTime')}</option>
+                        <option value="modern">{t('callnask:timeOptions.modern')}</option>
+                        <option value="historical">{t('callnask:timeOptions.historical')}</option>
+                        <option value="future">{t('callnask:timeOptions.future')}</option>
+                        <option value="morning">{t('callnask:timeOptions.morning')}</option>
+                        <option value="afternoon">{t('callnask:timeOptions.afternoon')}</option>
+                        <option value="evening">{t('callnask:timeOptions.evening')}</option>
+                        <option value="night">{t('callnask:timeOptions.night')}</option>
+                        <option value="dawn">{t('callnask:timeOptions.dawn')}</option>
                       </select>
                       <div className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">▼</div>
                     </div>
@@ -14996,15 +14996,15 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                         className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-xs text-white appearance-none cursor-pointer hover:border-slate-500 focus:border-purple-500 focus:outline-none"
                         data-testid="dropdown-directors-hook"
                       >
-                        <option value="">🪝 Hook</option>
-                        <option value="amnesia">기억상실</option>
-                        <option value="time_loop">타임루프</option>
-                        <option value="bodyswap">몸바꿈</option>
-                        <option value="secret_identity">비밀정체</option>
-                        <option value="forbidden">금지된 관계</option>
-                        <option value="contract">계약 관계</option>
-                        <option value="revenge">복수</option>
-                        <option value="redemption">구원</option>
+                        <option value="">🪝 {t('callnask:dropdown.selectHook')}</option>
+                        <option value="amnesia">{t('callnask:hookOptions.amnesia')}</option>
+                        <option value="time_loop">{t('callnask:hookOptions.time_loop')}</option>
+                        <option value="bodyswap">{t('callnask:hookOptions.bodyswap')}</option>
+                        <option value="secret_identity">{t('callnask:hookOptions.secret_identity')}</option>
+                        <option value="forbidden">{t('callnask:hookOptions.forbidden')}</option>
+                        <option value="contract">{t('callnask:hookOptions.contract')}</option>
+                        <option value="revenge">{t('callnask:hookOptions.revenge')}</option>
+                        <option value="redemption">{t('callnask:hookOptions.redemption')}</option>
                       </select>
                       <div className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">▼</div>
                     </div>
@@ -15017,12 +15017,12 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                         className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-xs text-white appearance-none cursor-pointer hover:border-slate-500 focus:border-purple-500 focus:outline-none"
                         data-testid="dropdown-directors-trope"
                       >
-                        <option value="">🎭 Trope</option>
-                        <option value="hurt_comfort">상처-위로</option>
-                        <option value="fake_dating">가짜 연애</option>
-                        <option value="jealousy">질투</option>
-                        <option value="childhood_friends">소꿉친구</option>
-                        <option value="love_triangle">삼각관계</option>
+                        <option value="">🎭 {t('callnask:dropdown.selectTrope')}</option>
+                        <option value="hurt_comfort">{t('callnask:tropeOptions.hurt_comfort')}</option>
+                        <option value="fake_dating">{t('callnask:tropeOptions.fake_dating')}</option>
+                        <option value="jealousy">{t('callnask:tropeOptions.jealousy')}</option>
+                        <option value="childhood_friends">{t('callnask:tropeOptions.childhood_friends')}</option>
+                        <option value="love_triangle">{t('callnask:tropeOptions.love_triangle')}</option>
                       </select>
                       <div className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">▼</div>
                     </div>
@@ -15035,13 +15035,13 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                         className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-xs text-white appearance-none cursor-pointer hover:border-slate-500 focus:border-purple-500 focus:outline-none"
                         data-testid="dropdown-directors-tone"
                       >
-                        <option value="">🎨 Tone</option>
-                        <option value="fluff">달달한</option>
-                        <option value="angst">슬픈</option>
-                        <option value="crack">유쾌한</option>
-                        <option value="romantic">로맨틱</option>
-                        <option value="dramatic">극적인</option>
-                        <option value="sensual">관능적</option>
+                        <option value="">🎨 {t('callnask:dropdown.selectTone')}</option>
+                        <option value="fluff">{t('callnask:toneOptions.fluff')}</option>
+                        <option value="angst">{t('callnask:toneOptions.angst')}</option>
+                        <option value="crack">{t('callnask:toneOptions.crack')}</option>
+                        <option value="romantic">{t('callnask:toneOptions.romantic')}</option>
+                        <option value="dramatic">{t('callnask:toneOptions.dramatic')}</option>
+                        <option value="sensual">{t('callnask:toneOptions.sensual')}</option>
                       </select>
                       <div className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">▼</div>
                     </div>
@@ -15054,12 +15054,12 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                         className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-xs text-white appearance-none cursor-pointer hover:border-slate-500 focus:border-purple-500 focus:outline-none"
                         data-testid="dropdown-directors-style"
                       >
-                        <option value="">✍️ Style</option>
-                        <option value="descriptive">묘사 중심</option>
-                        <option value="dialogue">대화 중심</option>
-                        <option value="internal">내면 독백</option>
-                        <option value="cinematic">영화적</option>
-                        <option value="poetic">시적</option>
+                        <option value="">✍️ {t('callnask:dropdown.selectStyle')}</option>
+                        <option value="descriptive">{t('callnask:styleOptions.descriptive')}</option>
+                        <option value="dialogue">{t('callnask:styleOptions.dialogue')}</option>
+                        <option value="internal">{t('callnask:styleOptions.internal')}</option>
+                        <option value="cinematic">{t('callnask:styleOptions.cinematic')}</option>
+                        <option value="poetic">{t('callnask:styleOptions.poetic')}</option>
                       </select>
                       <div className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">▼</div>
                     </div>
@@ -15075,7 +15075,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                       }`}
                       data-testid="button-directors-adult"
                     >
-                      🔞 +19 {fanficOptions.adultContent ? 'ON' : 'OFF'}
+                      🔞 +19 {fanficOptions.adultContent ? t('callnask:adult.on') : t('callnask:adult.off')}
                     </button>
                   </div>
                 </div>
@@ -15083,13 +15083,13 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                 {/* 🎬 V524: 6. 핵심 상황 입력 */}
                 <div className="space-y-3">
                   <div className="flex items-center gap-2">
-                    <span className="text-amber-400 font-semibold text-sm">CORE SITUATION</span>
+                    <span className="text-amber-400 font-semibold text-sm">{t('callnask:scenario.keySituation').toUpperCase()}</span>
                     <div className="flex-1 h-px bg-slate-700" />
                   </div>
                   <textarea
                     value={directorsNoteFields.coreSituation}
                     onChange={(e) => setDirectorsNoteFields(prev => ({ ...prev, coreSituation: e.target.value }))}
-                    placeholder="예: 두 사람이 처음으로 진심을 털어놓는 장면..."
+                    placeholder={t('callnask:scenario.keySituationPlaceholder')}
                     className="w-full px-3 py-2 bg-slate-800 border border-amber-500/50 rounded-lg text-sm text-white placeholder:text-slate-500 focus:border-amber-400 focus:outline-none resize-none"
                     rows={2}
                     data-testid="input-core-situation"
@@ -15099,13 +15099,13 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                 {/* 🎬 V524: 7. 월드뷰 입력 */}
                 <div className="space-y-3">
                   <div className="flex items-center gap-2">
-                    <span className="text-amber-400 font-semibold text-sm">WORLDVIEW</span>
+                    <span className="text-amber-400 font-semibold text-sm">{t('callnask:scenario.worldview').toUpperCase()}</span>
                     <div className="flex-1 h-px bg-slate-700" />
                   </div>
                   <textarea
                     value={directorsNoteFields.worldview}
                     onChange={(e) => setDirectorsNoteFields(prev => ({ ...prev, worldview: e.target.value }))}
-                    placeholder="예: 현실 세계에서 마법이 갑자기 발현된 2025년..."
+                    placeholder={t('callnask:scenario.worldviewPlaceholder')}
                     className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-sm text-white placeholder:text-slate-500 focus:border-slate-500 focus:outline-none resize-none"
                     rows={2}
                     data-testid="input-directors-worldview"
@@ -15115,13 +15115,13 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                 {/* 🎬 V524: 8. Plot 입력 */}
                 <div className="space-y-3">
                   <div className="flex items-center gap-2">
-                    <span className="text-amber-400 font-semibold text-sm">PLOT</span>
+                    <span className="text-amber-400 font-semibold text-sm">{t('callnask:scenario.plot').toUpperCase()}</span>
                     <div className="flex-1 h-px bg-slate-700" />
                   </div>
                   <textarea
                     value={directorsNoteFields.plot}
                     onChange={(e) => setDirectorsNoteFields(prev => ({ ...prev, plot: e.target.value }))}
-                    placeholder="예: 숨겨온 비밀이 드러나며 관계가 시험대에 오른다..."
+                    placeholder={t('callnask:scenario.plotPlaceholder')}
                     className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-sm text-white placeholder:text-slate-500 focus:border-slate-500 focus:outline-none resize-none"
                     rows={2}
                     data-testid="input-directors-plot"
@@ -15136,7 +15136,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                   className="flex-1 py-3 bg-slate-700 hover:bg-slate-600 text-white rounded-xl transition-colors"
                   data-testid="button-directors-cancel"
                 >
-                  취소
+                  {t('callnask:toast.cancel')}
                 </button>
                 <button
                   onClick={handleDirectorsNoteSubmit}
@@ -15156,14 +15156,14 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                         <path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/>
                         <path d="M16 21h5v-5"/>
                       </svg>
-                      Scene 재생성
+                      {t('callnask:directorNote.transition')}
                     </>
                   ) : displayedMessages.length > 0 ? (
                     <>
                       <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                         <polygon points="5 3 19 12 5 21 5 3"/>
                       </svg>
-                      진행
+                      {t('callnask:actions.continue')}
                     </>
                   ) : (
                     <>
