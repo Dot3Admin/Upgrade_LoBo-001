@@ -331,8 +331,25 @@ export default function SharePage() {
   const [copied, setCopied] = useState(false);
   const [expandedSources, setExpandedSources] = useState<number | null>(null);
   
-  // 🌐 V533: 언어 설정 가져오기
-  const userCountry = (typeof window !== 'undefined' ? localStorage.getItem('selectedCountry') : 'us') as CountryCode || 'us';
+  // 🌐 V533: 언어 설정 가져오기 (localStorage 우선, 없으면 브라우저 언어 감지)
+  const getUserCountry = (): CountryCode => {
+    if (typeof window === 'undefined') return 'us';
+    const stored = localStorage.getItem('selectedCountry');
+    if (stored && stored in SHARE_LANG_MAP) return stored as CountryCode;
+    // 브라우저 언어 감지
+    const browserLang = navigator.language?.toLowerCase() || '';
+    if (browserLang.startsWith('ko')) return 'kr';
+    if (browserLang.startsWith('ja')) return 'jp';
+    if (browserLang.startsWith('zh')) return 'cn';
+    if (browserLang.startsWith('es')) return 'es';
+    if (browserLang.startsWith('pt')) return 'pt';
+    if (browserLang.startsWith('th')) return 'th';
+    if (browserLang.startsWith('hi')) return 'in';
+    if (browserLang.startsWith('ru')) return 'ru';
+    if (browserLang.startsWith('fil') || browserLang.startsWith('tl')) return 'ph';
+    return 'us';
+  };
+  const userCountry = getUserCountry();
   const langKey = SHARE_LANG_MAP[userCountry] || 'en';
   const pageT = SHARE_PAGE_TRANSLATIONS[langKey] || SHARE_PAGE_TRANSLATIONS['en'];
   
