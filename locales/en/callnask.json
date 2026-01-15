@@ -201,6 +201,8 @@
     "shareNoMessages": "No messages to share",
     "shareFailed": "Share failed",
     "shareFailedDesc": "Unable to create share link",
+    "shareSuccess": "Shared successfully",
+    "shareSuccessDesc": "Your work is now public",
     "shareStatusFailed": "Share status change failed",
     "shareStatusFailedDesc": "Failed to change share status",
     "shareRequired": "Share required",

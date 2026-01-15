@@ -5835,6 +5835,68 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
     }
   }, [getSavedFanfics, toast, t]);
   
+  // 🔄 V534.3: 공유되지 않은 팬픽 자동 공유 생성 핸들러
+  const handleCreateShare = useCallback(async (fanfic: SavedFanfic) => {
+    try {
+      const authorUuid = localStorage.getItem('summon_author_uuid_v2') || localStorage.getItem('summon_author_uuid') || ensureAuthorUuid();
+      
+      // 메시지 형식 변환 (turns → messages)
+      const messages = fanfic.turns.map((turn, idx) => ({
+        id: idx,
+        content: turn.content,
+        senderName: turn.speaker,
+        createdAt: fanfic.updatedAt || new Date().toISOString(),
+      }));
+      
+      const response = await fetch('/api/share', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title: fanfic.title,
+          messages,
+          speakerChips: fanfic.characters,
+          metadata: {
+            genre: fanfic.genre,
+            scenarioFields: fanfic.scenarioFields,
+            sceneCount: fanfic.sceneCount || 1,
+            totalTurns: fanfic.totalTurns || fanfic.turns.length,
+          },
+          createdBy: 'guest',
+          authorId: authorUuid,
+        }),
+      });
+      
+      if (!response.ok) {
+        throw new Error('공유 생성 실패');
+      }
+      
+      const data = await response.json();
+      const newShareId = data.shareId;
+      
+      // 로컬 저장소 업데이트 - shareId와 isPublic 추가
+      const updated = getSavedFanfics().map(f => 
+        f.id === fanfic.id ? { ...f, shareId: newShareId, isPublic: true } : f
+      );
+      localStorage.setItem(FANFIC_STORAGE_KEY, JSON.stringify(updated));
+      setSavedFanficsList(updated);
+      
+      toast({
+        title: t('callnask:toast.shareSuccess'),
+        description: t('callnask:toast.shareSuccessDesc'),
+      });
+      
+      return newShareId;
+    } catch (error) {
+      console.error('[V534.3] Create share failed:', error);
+      toast({
+        title: t('callnask:toast.error'),
+        description: t('callnask:toast.shareFailedDesc'),
+        variant: "destructive",
+      });
+      return null;
+    }
+  }, [getSavedFanfics, toast, t]);
+  
   // 🔗 V260: URL 복사 핸들러
   const handleCopyShareUrl = useCallback(async (shareId: string) => {
     try {
@@ -15896,14 +15958,12 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                         </span>
                         <Switch
                           checked={fanfic.shareId ? fanfic.isPublic !== false : false}
-                          onCheckedChange={(checked) => {
+                          onCheckedChange={async (checked) => {
                             if (fanfic.shareId) {
                               handleTogglePublic(fanfic.id, fanfic.shareId, checked);
                             } else {
-                              toast({
-                                title: "공유 필요",
-                                description: "먼저 공유하기 버튼을 눌러 공유해주세요.",
-                              });
+                              // V534.3: shareId가 없으면 자동으로 공유 생성
+                              await handleCreateShare(fanfic);
                             }
                           }}
                           className={`h-4 w-7 ${fanfic.shareId && fanfic.isPublic !== false ? 'data-[state=checked]:bg-cyan-500' : 'bg-slate-600'}`}
