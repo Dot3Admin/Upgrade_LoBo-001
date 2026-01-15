@@ -15550,16 +15550,16 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
               {t('callnask:dialog.unsavedChangesDesc')}
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <AlertDialogFooter className="flex flex-row justify-end gap-2">
+          <AlertDialogFooter className="flex flex-col sm:flex-row justify-end gap-2 w-full">
             <AlertDialogCancel 
-              className="bg-transparent border-slate-700 text-slate-500 hover:bg-slate-800/50 hover:text-slate-400"
+              className="bg-transparent border-slate-700 text-slate-500 hover:bg-slate-800/50 hover:text-slate-400 w-full sm:w-auto"
               onClick={() => setShowSaveConfirmDialog(false)}
             >
               {t('callnask:dialog.cancel')}
             </AlertDialogCancel>
             <Button
               variant="outline"
-              className="border-red-500/50 bg-transparent hover:bg-red-500/10"
+              className="border-red-500/50 bg-transparent hover:bg-red-500/10 w-full sm:w-auto"
               style={{ color: '#EF4444' }}
               onClick={() => {
                 setShowSaveConfirmDialog(false);
@@ -15571,7 +15571,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
               {t('callnask:dialog.discardChanges')}
             </Button>
             <Button
-              className="text-white hover:opacity-90"
+              className="text-white hover:opacity-90 w-full sm:w-auto"
               style={{ backgroundColor: '#22C55E' }}
               onClick={() => {
                 handleManualSave();
