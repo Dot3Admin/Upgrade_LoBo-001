@@ -6385,7 +6385,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
           topic: currentTopic,
           genre: selectedGenre,
           embedCode,
-          languageCode: countryConfig.languageCode, // i18n: 선택된 언어로 출력
+          languageCode: i18n.language, // i18n: 현재 선택된 UI 언어로 출력
           // V128.0: 사용자가 이미 입력한 필드 전달 (덮어쓰기 방지)
           existingFields: {
             coreSituation: scenarioFields.coreSituation?.trim() || null,
@@ -6458,7 +6458,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
     } finally {
       setIsScenarioFieldsLoading(false);
     }
-  }, [scenarioAutoRecommendCooldown, isScenarioFieldsLoading, speakerChips, characterInputChips, messageInput, selectedGenre, embedCode, guestToken, toast, scenarioFields, scenarioOptionsV2]);
+  }, [scenarioAutoRecommendCooldown, isScenarioFieldsLoading, speakerChips, characterInputChips, messageInput, selectedGenre, embedCode, guestToken, toast, scenarioFields, scenarioOptionsV2, i18n.language]);
   
   // 🎬 V98.7: 쿨다운 시간 포맷
   const formatCooldown = (seconds: number): string => {
