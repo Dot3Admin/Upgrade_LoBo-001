@@ -61,6 +61,34 @@ const NOVEL_STYLE = {
   webNovelDialogue: 'text-slate-100 font-medium',
 } as const;
 
+// 🌐 V533: SharePage 다국어 번역
+const SHARE_PAGE_TRANSLATIONS: Record<string, {
+  like: string;
+  share: string;
+  copied: string;
+  startNew: string;
+  privateContent: string;
+  notFound: string;
+  privateDesc: string;
+  notFoundDesc: string;
+  report: string;
+}> = {
+  ko: { like: '좋아요', share: '공유', copied: '복사됨', startNew: 'myDelu 시작하기', privateContent: '비공개 콘텐츠', notFound: '대화를 찾을 수 없습니다', privateDesc: '이 글은 작가에 의해 비공개로 전환되었습니다.', notFoundDesc: '이 링크가 만료되었거나 존재하지 않는 대화입니다.', report: '신고' },
+  en: { like: 'Like', share: 'Share', copied: 'Copied', startNew: 'Start myDelu', privateContent: 'Private Content', notFound: 'Conversation not found', privateDesc: 'This content has been set to private by the author.', notFoundDesc: 'This link has expired or the conversation does not exist.', report: 'Report' },
+  jp: { like: 'いいね', share: '共有', copied: 'コピー済', startNew: 'myDeluを始める', privateContent: '非公開コンテンツ', notFound: '会話が見つかりません', privateDesc: 'このコンテンツは作者により非公開に設定されました。', notFoundDesc: 'このリンクは期限切れか、存在しない会話です。', report: '報告' },
+  es: { like: 'Me gusta', share: 'Compartir', copied: 'Copiado', startNew: 'Iniciar myDelu', privateContent: 'Contenido privado', notFound: 'Conversación no encontrada', privateDesc: 'Este contenido ha sido configurado como privado por el autor.', notFoundDesc: 'Este enlace ha expirado o la conversación no existe.', report: 'Reportar' },
+  pt: { like: 'Curtir', share: 'Compartilhar', copied: 'Copiado', startNew: 'Iniciar myDelu', privateContent: 'Conteúdo privado', notFound: 'Conversa não encontrada', privateDesc: 'Este conteúdo foi definido como privado pelo autor.', notFoundDesc: 'Este link expirou ou a conversa não existe.', report: 'Denunciar' },
+  ph: { like: 'Like', share: 'Share', copied: 'Nakopya', startNew: 'Simulan ang myDelu', privateContent: 'Pribadong Nilalaman', notFound: 'Hindi nahanap ang usapan', privateDesc: 'Ang nilalamang ito ay itinakda bilang pribado ng may-akda.', notFoundDesc: 'Ang link na ito ay nag-expire na o hindi umiiral ang usapan.', report: 'I-report' },
+  zh: { like: '喜欢', share: '分享', copied: '已复制', startNew: '开始 myDelu', privateContent: '私密内容', notFound: '未找到对话', privateDesc: '此内容已被作者设为私密。', notFoundDesc: '此链接已过期或对话不存在。', report: '举报' },
+  th: { like: 'ถูกใจ', share: 'แชร์', copied: 'คัดลอกแล้ว', startNew: 'เริ่ม myDelu', privateContent: 'เนื้อหาส่วนตัว', notFound: 'ไม่พบการสนทนา', privateDesc: 'เนื้อหานี้ถูกตั้งค่าเป็นส่วนตัวโดยผู้เขียน', notFoundDesc: 'ลิงก์นี้หมดอายุหรือการสนทนาไม่มีอยู่', report: 'รายงาน' },
+  hi: { like: 'पसंद', share: 'शेयर', copied: 'कॉपी किया', startNew: 'myDelu शुरू करें', privateContent: 'निजी सामग्री', notFound: 'बातचीत नहीं मिली', privateDesc: 'यह सामग्री लेखक द्वारा निजी सेट की गई है।', notFoundDesc: 'यह लिंक समाप्त हो गया है या बातचीत मौजूद नहीं है।', report: 'रिपोर्ट' },
+  ru: { like: 'Нравится', share: 'Поделиться', copied: 'Скопировано', startNew: 'Начать myDelu', privateContent: 'Приватный контент', notFound: 'Разговор не найден', privateDesc: 'Этот контент был скрыт автором.', notFoundDesc: 'Эта ссылка истекла или разговор не существует.', report: 'Жалоба' },
+};
+
+const SHARE_LANG_MAP: Record<CountryCode, string> = {
+  kr: 'ko', us: 'en', jp: 'jp', es: 'es', pt: 'pt', ph: 'ph', cn: 'zh', th: 'th', in: 'hi', ru: 'ru',
+};
+
 // V165.1: 화자별 대사 색상 팔레트 (CallNAskUnified와 동일)
 const DIALOGUE_SPEAKER_COLORS = [
   '#4ade80', // Green
@@ -303,6 +331,11 @@ export default function SharePage() {
   const [copied, setCopied] = useState(false);
   const [expandedSources, setExpandedSources] = useState<number | null>(null);
   
+  // 🌐 V533: 언어 설정 가져오기
+  const userCountry = (typeof window !== 'undefined' ? localStorage.getItem('selectedCountry') : 'us') as CountryCode || 'us';
+  const langKey = SHARE_LANG_MAP[userCountry] || 'en';
+  const pageT = SHARE_PAGE_TRANSLATIONS[langKey] || SHARE_PAGE_TRANSLATIONS['en'];
+  
   // ❤️ V2.0: 좋아요 상태
   const [isLiked, setIsLiked] = useState(false);
   const [likeCount, setLikeCount] = useState(0);
@@ -523,19 +556,17 @@ export default function SharePage() {
         <div className="text-center max-w-md mx-auto px-4">
           <div className="text-6xl mb-4">{isPrivate ? '🔐' : '🔒'}</div>
           <h1 className="text-2xl font-bold text-white mb-2">
-            {isPrivate ? '비공개 콘텐츠' : '대화를 찾을 수 없습니다'}
+            {isPrivate ? pageT.privateContent : pageT.notFound}
           </h1>
           <p className="text-slate-400 mb-6">
-            {isPrivate 
-              ? '이 글은 작가에 의해 비공개로 전환되었습니다.' 
-              : '이 링크가 만료되었거나 존재하지 않는 대화입니다.'}
+            {isPrivate ? pageT.privateDesc : pageT.notFoundDesc}
           </p>
           <Button 
             onClick={handleStartNew}
             className="bg-cyan-600 hover:bg-cyan-500 text-white"
             data-testid="button-start-new"
           >
-            SUMMON 시작하기
+            {pageT.startNew}
           </Button>
         </div>
       </div>
@@ -550,8 +581,8 @@ export default function SharePage() {
       <div className="sticky top-0 z-10 border-b border-slate-800 bg-[#0a1929]/95 backdrop-blur-sm h-14 overflow-hidden">
         <div className="px-4 h-full max-w-4xl mx-auto">
           <div className="flex items-center justify-between h-full">
-            {/* 왼쪽: myDelu 로고 (80% 확대, 프레임에 꽉 차게) */}
-            <a href="/" data-testid="link-logo-home">
+            {/* 왼쪽: myDelu 로고 (80% 확대, 프레임에 꽉 차게) - V533: /callnask로 이동 */}
+            <a href="/callnask" data-testid="link-logo-home">
               <img 
                 src="/mydelu-logo.png" 
                 alt="myDelu" 
@@ -575,7 +606,7 @@ export default function SharePage() {
                 data-testid="button-like"
               >
                 <Heart className={`w-4 h-4 mr-1 ${isLiked ? 'fill-current' : ''}`} />
-                좋아요
+                {pageT.like}
               </Button>
               
               {sharedData.authorNickname && sharedData.authorId && (
@@ -597,7 +628,7 @@ export default function SharePage() {
                 data-testid="button-share"
               >
                 {copied ? <Check className="w-4 h-4 mr-1 text-green-400" /> : <Share2 className="w-4 h-4 mr-1" />}
-                공유
+                {copied ? pageT.copied : pageT.share}
               </Button>
             </div>
           </div>
@@ -789,7 +820,7 @@ export default function SharePage() {
               data-testid="button-report-content"
             >
               <AlertTriangle className="w-3 h-3" />
-              Report
+              {pageT.report}
             </button>
           </div>
         </div>
@@ -800,7 +831,7 @@ export default function SharePage() {
           onClose={() => setShowReportModal(false)}
           sharedPageId={shareId || ''}
           snapshot={sharedData}
-          language={(localStorage.getItem('selectedCountry') as CountryCode) || 'us'}
+          language={userCountry}
         />
 
         {/* 📜 V530: Disclaimer & Terms Modal */}
