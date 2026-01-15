@@ -44,6 +44,7 @@ import { GoogleGenerativeAI } from '@google/generative-ai';
 import { UAParser } from 'ua-parser-js';
 import { getAllNews, getNewsBySection, getCacheStatus, initializeNewsCache, isUpdating, SECTION_NAMES, fetchInternationalNews } from './googleNewsService';
 import { aiNewsService } from './services/aiNewsService';
+import { translateCharacterNames } from './services/nameTranslationService';
 // debateCacheService removed - debate feature disabled
 const debateCacheService = {
   get: async () => null,
@@ -7919,7 +7920,8 @@ export async function setupDocumentFix(app: Express) {
         genre, 
         embedCode,
         // 📖 V140.0: 5-Tier Fanfic Options
-        fanficOptions 
+        fanficOptions,
+        languageCode 
       } = req.body;
       
       console.log(`[🎬 V104.0] Scenario auto-recommend request:`, { characters, topic: topic?.substring(0, 50), genre });
@@ -7928,7 +7930,18 @@ export async function setupDocumentFix(app: Express) {
         return res.status(400).json({ message: "최소 2명 이상의 캐릭터가 필요합니다." });
       }
       
-      const characterList = characters.join(', ');
+      // 🌍 V530.4: Translate character names to output language
+      let characterList = characters.join(", ");
+      if (languageCode && characters.length > 0) {
+        try {
+          const translationMap = await translateCharacterNames(characters, languageCode);
+          const translatedNames = characters.map((name: string) => translationMap.get(name) || name);
+          characterList = translatedNames.join(", ");
+          console.log(`[🌍 V530.4] Auto-recommend: names translated to ${languageCode}: ${characters.join(", ")} → ${characterList}`);
+        } catch (e) {
+          console.warn("[🌍 V530.4] Auto-recommend name translation failed:", e);
+        }
+      }
       const topicDesc = topic || 'Free conversation';
       
       // 🎬 V104.0: Genre Persona Assignment - 전문 작가 페르소나
@@ -8217,7 +8230,18 @@ Respond in JSON format:
         return res.status(400).json({ message: "채울 빈 필드가 없습니다." });
       }
       
-      const characterList = characters.join(', ');
+      // 🌍 V530.4: Translate character names to output language
+      let characterList = characters.join(', ');
+      if (languageCode && characters.length > 0) {
+        try {
+          const translationMap = await translateCharacterNames(characters, languageCode as any);
+          const translatedNames = characters.map((name: string) => translationMap.get(name) || name);
+          characterList = translatedNames.join(', ');
+          console.log(`[🌍 V530.4] Suggest: names translated to ${languageCode}: ${characters.join(', ')} → ${characterList}`);
+        } catch (e) {
+          console.warn('[🌍 V530.4] Suggest name translation failed:', e);
+        }
+      }
       const topicDesc = topic || 'Free conversation';
       
       // 기존 필드 정보 문자열 생성

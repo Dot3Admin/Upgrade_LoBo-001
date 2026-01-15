@@ -17,12 +17,45 @@ const LANGUAGE_NAMES: Record<SupportedLang, string> = {
   fil: 'English'
 };
 
+function normalizeLanguageCode(lang: string): SupportedLang {
+  if (!lang) return 'en';
+  
+  const lowered = lang.toLowerCase().trim();
+  
+  const exactMap: Record<string, SupportedLang> = {
+    'ko': 'ko', 'korean': 'ko', 'ko-kr': 'ko',
+    'en': 'en', 'english': 'en', 'en-us': 'en', 'en-gb': 'en',
+    'ja': 'ja', 'jp': 'ja', 'japanese': 'ja', 'ja-jp': 'ja',
+    'zh': 'zh', 'cn': 'zh', 'chinese': 'zh', 'zh-cn': 'zh', 'zh-tw': 'zh',
+    'es': 'es', 'spanish': 'es', 'es-es': 'es', 'es-mx': 'es',
+    'pt': 'pt', 'portuguese': 'pt', 'pt-br': 'pt', 'pt-pt': 'pt',
+    'th': 'th', 'thai': 'th', 'th-th': 'th',
+    'hi': 'hi', 'hindi': 'hi', 'hi-in': 'hi',
+    'ru': 'ru', 'russian': 'ru', 'ru-ru': 'ru',
+    'fil': 'fil', 'ph': 'fil', 'tl': 'fil', 'tagalog': 'fil', 'filipino': 'fil'
+  };
+  
+  if (exactMap[lowered]) {
+    return exactMap[lowered];
+  }
+  
+  const prefix = lowered.substring(0, 2);
+  const prefixMap: Record<string, SupportedLang> = {
+    'ko': 'ko', 'en': 'en', 'ja': 'ja', 'jp': 'ja', 'zh': 'zh', 'cn': 'zh',
+    'es': 'es', 'pt': 'pt', 'th': 'th', 'hi': 'hi', 'ru': 'ru', 'fi': 'fil', 'ph': 'fil', 'tl': 'fil'
+  };
+  
+  return prefixMap[prefix] || 'en';
+}
+
 const nameTranslationCache = new Map<string, string>();
 
 export async function translateCharacterName(
   name: string,
-  targetLang: SupportedLang
+  targetLangInput: string
 ): Promise<string> {
+  const targetLang = normalizeLanguageCode(targetLangInput);
+  
   if (!name || name.trim().length === 0) {
     return name;
   }
@@ -71,8 +104,9 @@ Translated name:`;
 
 export async function translateCharacterNames(
   names: string[],
-  targetLang: SupportedLang
+  targetLangInput: string
 ): Promise<Map<string, string>> {
+  const targetLang = normalizeLanguageCode(targetLangInput);
   const result = new Map<string, string>();
   
   const uncachedNames: string[] = [];
