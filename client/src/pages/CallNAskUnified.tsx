@@ -6310,7 +6310,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
       : speakerChips.filter(s => s.isExisting || s.isNew).map(s => s.name);
     const currentTopic = messageInput.trim();
     
-    if (selectedCharacters.length < 1) {
+    if (selectedCharacters.length < 2) {
       toast({
         title: t('toast.characterInsufficient'),
         description: t('toast.characterInsufficientDesc'),
@@ -9873,7 +9873,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
     );
     
     const hasEmptyFields = hasEmptyBottomFields || hasEmptyDropdowns;
-    const hasMinChars = characterInputChips.length >= 1;
+    const hasMinChars = characterInputChips.length >= 2;
     const hasGenre = !!selectedGenre;
     
     return (
@@ -15115,14 +15115,9 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                   <textarea
                     value={directorsNoteFields.worldview}
                     onChange={(e) => setDirectorsNoteFields(prev => ({ ...prev, worldview: e.target.value }))}
-                    onInput={(e) => {
-                      const target = e.target as HTMLTextAreaElement;
-                      target.style.height = 'auto';
-                      target.style.height = target.scrollHeight + 'px';
-                    }}
                     placeholder={t('callnask:scenario.worldviewPlaceholder')}
-                    className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-sm text-white placeholder:text-slate-500 focus:border-slate-500 focus:outline-none resize-none overflow-hidden"
-                    style={{ minHeight: '3rem' }}
+                    className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-sm text-white placeholder:text-slate-500 focus:border-slate-500 focus:outline-none resize-none"
+                    rows={2}
                     data-testid="input-directors-worldview"
                   />
                 </div>
@@ -15136,14 +15131,9 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                   <textarea
                     value={directorsNoteFields.plot}
                     onChange={(e) => setDirectorsNoteFields(prev => ({ ...prev, plot: e.target.value }))}
-                    onInput={(e) => {
-                      const target = e.target as HTMLTextAreaElement;
-                      target.style.height = 'auto';
-                      target.style.height = target.scrollHeight + 'px';
-                    }}
                     placeholder={t('callnask:scenario.plotPlaceholder')}
-                    className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-sm text-white placeholder:text-slate-500 focus:border-slate-500 focus:outline-none resize-none overflow-hidden"
-                    style={{ minHeight: '3rem' }}
+                    className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-sm text-white placeholder:text-slate-500 focus:border-slate-500 focus:outline-none resize-none"
+                    rows={2}
                     data-testid="input-directors-plot"
                   />
                 </div>
