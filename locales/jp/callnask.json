@@ -263,7 +263,22 @@
     "submitAppeal": "管理者に異議申し立てを提出",
     "submitting": "送信中...",
     "appealSuccess": "異議申し立てが提出されました",
-    "appealError": "異議申し立ての提出に失敗しました"
+    "appealError": "異議申し立ての提出に失敗しました",
+    "editing": "編集中",
+    "turns": "ターン",
+    "scenes": "シーン",
+    "public": "公開",
+    "private": "非公開",
+    "copyUrl": "URL コピー",
+    "delete": "削除"
+  },
+  "genre": {
+    "romance": "ロマンス",
+    "regression": "転生/回帰",
+    "office": "オフィス",
+    "school": "学園",
+    "fantasy": "ファンタジー",
+    "comedy": "コメディ"
   },
   "directorNote": {
     "title": "ディレクターズノート",

@@ -263,7 +263,22 @@
     "submitAppeal": "向管理员提交申诉",
     "submitting": "提交中...",
     "appealSuccess": "申诉提交成功",
-    "appealError": "申诉提交失败"
+    "appealError": "申诉提交失败",
+    "editing": "编辑中",
+    "turns": "轮",
+    "scenes": "幕",
+    "public": "公开",
+    "private": "私密",
+    "copyUrl": "复制链接",
+    "delete": "删除"
+  },
+  "genre": {
+    "romance": "爱情",
+    "regression": "穿越/重生",
+    "office": "职场",
+    "school": "校园",
+    "fantasy": "奇幻",
+    "comedy": "喜剧"
   },
   "directorNote": {
     "title": "导演笔记",

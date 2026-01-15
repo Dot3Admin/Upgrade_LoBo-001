@@ -265,7 +265,22 @@
     "submitAppeal": "Submit Appeal to Admin",
     "submitting": "Submitting...",
     "appealSuccess": "Appeal submitted successfully",
-    "appealError": "Failed to submit appeal"
+    "appealError": "Failed to submit appeal",
+    "editing": "Editing",
+    "turns": "turns",
+    "scenes": "scenes",
+    "public": "Public",
+    "private": "Private",
+    "copyUrl": "Copy URL",
+    "delete": "Delete"
+  },
+  "genre": {
+    "romance": "Romance",
+    "regression": "Reincarnation",
+    "office": "Office",
+    "school": "Academy",
+    "fantasy": "Fantasy",
+    "comedy": "Comedy"
   },
   "directorNote": {
     "title": "Director's Note",

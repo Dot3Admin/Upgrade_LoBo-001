@@ -263,7 +263,22 @@
     "submitAppeal": "Mag-submit ng Apela sa Admin",
     "submitting": "Nagsu-submit...",
     "appealSuccess": "Matagumpay na nai-submit ang apela",
-    "appealError": "Nabigo ang pag-submit ng apela"
+    "appealError": "Nabigo ang pag-submit ng apela",
+    "editing": "Ine-edit",
+    "turns": "turns",
+    "scenes": "scenes",
+    "public": "Pampubliko",
+    "private": "Pribado",
+    "copyUrl": "Kopyahin URL",
+    "delete": "Burahin"
+  },
+  "genre": {
+    "romance": "Romance",
+    "regression": "Reincarnation",
+    "office": "Opisina",
+    "school": "Paaralan",
+    "fantasy": "Fantasy",
+    "comedy": "Comedy"
   },
   "directorNote": {
     "title": "Director's Note",

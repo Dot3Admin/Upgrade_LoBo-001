@@ -263,7 +263,22 @@
     "submitAppeal": "Enviar Apelação ao Admin",
     "submitting": "Enviando...",
     "appealSuccess": "Apelação enviada com sucesso",
-    "appealError": "Falha ao enviar apelação"
+    "appealError": "Falha ao enviar apelação",
+    "editing": "Editando",
+    "turns": "turnos",
+    "scenes": "cenas",
+    "public": "Público",
+    "private": "Privado",
+    "copyUrl": "Copiar URL",
+    "delete": "Excluir"
+  },
+  "genre": {
+    "romance": "Romance",
+    "regression": "Reencarnação",
+    "office": "Escritório",
+    "school": "Academia",
+    "fantasy": "Fantasia",
+    "comedy": "Comédia"
   },
   "directorNote": {
     "title": "Nota do Diretor",

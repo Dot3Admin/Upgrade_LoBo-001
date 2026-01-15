@@ -15849,6 +15849,20 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
             ) : (
               savedFanficsList.map((fanfic) => {
                 const isCurrentlyEditing = editingFanficId === fanfic.id;
+                const isPublic = fanfic.shareId && fanfic.isPublic !== false;
+                const genreLabel = fanfic.genre === 'romance' ? t('callnask:genre.romance') 
+                  : fanfic.genre === 'regression' ? t('callnask:genre.regression') 
+                  : fanfic.genre === 'office' ? t('callnask:genre.office') 
+                  : fanfic.genre === 'school' ? t('callnask:genre.school') 
+                  : fanfic.genre === 'fantasy' ? t('callnask:genre.fantasy')
+                  : t('callnask:genre.comedy');
+                const genreEmoji = fanfic.genre === 'romance' ? '💕' 
+                  : fanfic.genre === 'regression' ? '🔄' 
+                  : fanfic.genre === 'office' ? '🏢' 
+                  : fanfic.genre === 'school' ? '🏫' 
+                  : fanfic.genre === 'fantasy' ? '🏰'
+                  : '😂';
+                
                 return (
                 <div
                   key={fanfic.id}
@@ -15858,7 +15872,6 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                       : 'bg-slate-800/60 border-slate-700 hover:bg-slate-800 hover:border-pink-700/50'
                   }`}
                   onClick={() => {
-                    // 🚨 V533: 차단된 작품은 안내 모달 표시
                     if (fanfic.isBlocked) {
                       setBlockedFanficModal({ open: true, fanfic });
                       setAppealText('');
@@ -15868,124 +15881,131 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                   }}
                   data-testid={`fanfic-card-${fanfic.id}`}
                 >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="flex-1 min-w-0">
-                      {/* 제목 + 조회수/좋아요 + (편집중) + 🚨 V533: 차단 뱃지 */}
-                      <div className="flex items-center gap-2">
-                        <h4 className="font-medium text-white truncate">
-                          {fanfic.title}
-                        </h4>
-                        {/* 🚨 V533: 차단된 작품 표시 */}
-                        {fanfic.isBlocked && (
-                          <Badge className="bg-red-600 text-white text-[10px] px-1.5 py-0.5 flex-shrink-0">
-                            {t('callnask:archive.blocked')}
-                          </Badge>
-                        )}
-                        {/* 조회수/좋아요는 제목 오른쪽, (편집중) 왼쪽에 배치 */}
-                        {fanfic.shareId && !fanfic.isBlocked && (
-                          <div className="flex items-center gap-1.5 flex-shrink-0">
-                            {(fanfic.viewCount ?? 0) > 0 && (
-                              <span className="text-[10px] text-cyan-400 flex items-center gap-0.5">
-                                👁 {fanfic.viewCount}
-                              </span>
-                            )}
-                            {(fanfic.likeCount ?? 0) > 0 && (
-                              <span className="text-[10px] text-rose-400 flex items-center gap-0.5">
-                                ❤️ {fanfic.likeCount}
-                              </span>
-                            )}
-                          </div>
-                        )}
-                        {isCurrentlyEditing && (
-                          <span className="text-emerald-400 text-xs flex-shrink-0">(편집중)</span>
-                        )}
-                      </div>
-                      
-                      {/* 장르 + 등장인물 */}
-                      <div className="flex items-center gap-2 mt-2 flex-wrap">
-                        <Badge variant="outline" className="text-xs border-pink-700/50 text-pink-400">
-                          {fanfic.genre === 'romance' ? '💕 로맨스' : fanfic.genre === 'regression' ? '🔄 빙의/회귀' : fanfic.genre === 'office' ? '🏢 오피스' : fanfic.genre === 'school' ? '🏫 학원물' : '😂 코미디'}
+                  {/* V534.4: 수직 레이아웃 - Vertical Stack */}
+                  <div className="flex flex-col gap-2.5">
+                    
+                    {/* 1. 제목 + 차단/편집중 뱃지 */}
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h4 className="font-medium text-white text-base leading-tight">
+                        {fanfic.title}
+                      </h4>
+                      {fanfic.isBlocked && (
+                        <Badge className="bg-red-600 text-white text-[10px] px-1.5 py-0.5 flex-shrink-0">
+                          {t('callnask:archive.blocked')}
                         </Badge>
-                        {fanfic.characters.map((char, i) => (
-                          <Badge key={i} variant="outline" className="text-xs border-cyan-700/50 text-cyan-400">
-                            {char}
-                          </Badge>
-                        ))}
-                      </div>
-                      
-                      {/* 시나리오 설정 미리보기 */}
-                      {fanfic.scenarioFields.coreSituation && (
-                        <p className="text-xs text-slate-400 mt-2 line-clamp-1">
-                          📍 {fanfic.scenarioFields.coreSituation}
-                        </p>
                       )}
-                      
-                      {/* 턴 수 & 씬 수 */}
-                      <div className="flex items-center gap-3 mt-2 text-[11px] text-slate-500">
-                        <span className="flex items-center gap-1">
-                          🎬 {fanfic.totalTurns || fanfic.turns?.length || 0}턴
-                        </span>
-                        <span className="flex items-center gap-1">
-                          📖 {fanfic.sceneCount || 1}씬
-                        </span>
-                        {fanfic.scenarioFields.location && (
-                          <span className="flex items-center gap-1">
-                            📍 {fanfic.scenarioFields.location}
-                          </span>
-                        )}
-                      </div>
+                      {isCurrentlyEditing && (
+                        <Badge className="bg-emerald-600 text-white text-[10px] px-1.5 py-0.5 flex-shrink-0">
+                          {t('callnask:archive.editing')}
+                        </Badge>
+                      )}
                     </div>
                     
-                    {/* V260: 공유 설정 버튼들 - 항상 표시 */}
-                    <div className="flex items-center gap-7 flex-shrink-0" onClick={(e) => e.stopPropagation()}>
-                      {/* URL 복사 버튼 - 공유된 경우에만 */}
-                      {fanfic.shareId && (
+                    {/* 2. 등장인물 태그 (캡슐형) */}
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      {fanfic.characters.map((char, i) => (
+                        <Badge key={i} variant="outline" className="text-xs border-cyan-700/50 text-cyan-400 px-2 py-0.5">
+                          {char}
+                        </Badge>
+                      ))}
+                    </div>
+                    
+                    {/* 3. 장르/설정/19금 (한 줄 통합) */}
+                    <div className="flex items-center gap-2 flex-wrap text-xs">
+                      <Badge variant="outline" className="border-pink-700/50 text-pink-400 px-2 py-0.5">
+                        {genreEmoji} {genreLabel}
+                      </Badge>
+                      {fanfic.scenarioFields?.isAdult && (
+                        <Badge className="bg-red-600/80 text-white px-2 py-0.5 font-bold">
+                          🔞 19+
+                        </Badge>
+                      )}
+                      {fanfic.scenarioFields?.location && (
+                        <span className="text-slate-500 flex items-center gap-1">
+                          📍 {fanfic.scenarioFields.location}
+                        </span>
+                      )}
+                    </div>
+                    
+                    {/* 4. 내용 요약 (최대 2줄) */}
+                    {fanfic.scenarioFields?.coreSituation && (
+                      <p className="text-xs text-slate-400 line-clamp-2 leading-relaxed">
+                        🌟 {fanfic.scenarioFields.coreSituation}
+                      </p>
+                    )}
+                    
+                    {/* 5. 데이터 바 (분량/조회수/좋아요) */}
+                    <div className="flex items-center gap-4 text-[11px] text-slate-500 pt-1">
+                      <span className="flex items-center gap-1">
+                        🎬 {fanfic.totalTurns || fanfic.turns?.length || 0} {t('callnask:archive.turns')}
+                      </span>
+                      <span className="flex items-center gap-1">
+                        📖 {fanfic.sceneCount || 1} {t('callnask:archive.scenes')}
+                      </span>
+                      {fanfic.shareId && !fanfic.isBlocked && (
+                        <>
+                          <span className="flex items-center gap-1 text-cyan-400">
+                            👁 {fanfic.viewCount ?? 0}
+                          </span>
+                          <span className="flex items-center gap-1 text-rose-400">
+                            ❤️ {fanfic.likeCount ?? 0}
+                          </span>
+                        </>
+                      )}
+                    </div>
+                    
+                    {/* 6. 하단 액션 바 (Bottom Action Bar) */}
+                    <div 
+                      className="flex items-center justify-between gap-4 pt-3 mt-1 border-t border-slate-700/50"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      {/* 공개/비공개 토글 */}
+                      <div className="flex items-center gap-2">
+                        <span className={`text-xs ${isPublic ? 'text-cyan-400' : 'text-slate-500'}`}>
+                          {isPublic ? t('callnask:archive.public') : t('callnask:archive.private')}
+                        </span>
+                        <Switch
+                          checked={!!isPublic}
+                          onCheckedChange={async (checked) => {
+                            if (fanfic.shareId) {
+                              handleTogglePublic(fanfic.id, fanfic.shareId, checked);
+                            } else {
+                              await handleCreateShare(fanfic);
+                            }
+                          }}
+                          className={`h-5 w-9 ${isPublic ? 'data-[state=checked]:bg-cyan-500' : 'bg-slate-600'}`}
+                          data-testid={`switch-public-${fanfic.id}`}
+                        />
+                      </div>
+                      
+                      {/* URL 복사 버튼 - 공개 상태일 때만 표시 */}
+                      {isPublic && fanfic.shareId && (
                         <button
                           onClick={(e) => {
                             e.stopPropagation();
                             handleCopyShareUrl(fanfic.shareId!);
                           }}
-                          className="p-1.5 text-slate-400 hover:text-cyan-400 hover:bg-cyan-900/30 rounded-lg transition-all"
+                          className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-cyan-400 hover:text-cyan-300 hover:bg-cyan-900/30 rounded-lg transition-all"
                           data-testid={`button-copy-url-${fanfic.id}`}
                         >
-                          <Copy className="w-3.5 h-3.5" />
+                          <Copy className="w-4 h-4" />
+                          <span>{t('callnask:archive.copyUrl')}</span>
                         </button>
                       )}
-                      {/* 공유 ON/OFF 토글 - 항상 표시, 공유 안 된 경우 OFF 상태 */}
-                      <div className="flex items-center gap-1.5">
-                        <span className={`text-[10px] ${fanfic.shareId && fanfic.isPublic !== false ? 'text-cyan-400' : 'text-slate-500'}`}>
-                          {fanfic.shareId && fanfic.isPublic !== false ? '공개' : '비공개'}
-                        </span>
-                        <Switch
-                          checked={fanfic.shareId ? fanfic.isPublic !== false : false}
-                          onCheckedChange={async (checked) => {
-                            if (fanfic.shareId) {
-                              handleTogglePublic(fanfic.id, fanfic.shareId, checked);
-                            } else {
-                              // V534.3: shareId가 없으면 자동으로 공유 생성
-                              await handleCreateShare(fanfic);
-                            }
-                          }}
-                          className={`h-4 w-7 ${fanfic.shareId && fanfic.isPublic !== false ? 'data-[state=checked]:bg-cyan-500' : 'bg-slate-600'}`}
-                          data-testid={`switch-public-${fanfic.id}`}
-                        />
-                      </div>
+                      
+                      {/* 삭제 버튼 */}
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleDeleteFanfic(fanfic.id, fanfic.title);
+                        }}
+                        className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-slate-500 hover:text-red-400 hover:bg-red-900/30 rounded-lg transition-all ml-auto"
+                        data-testid={`button-delete-fanfic-${fanfic.id}`}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                        <span>{t('callnask:archive.delete')}</span>
+                      </button>
                     </div>
-                  </div>
-                  
-                  {/* 삭제 버튼 - 카드 하단 오른쪽 */}
-                  <div className="flex justify-end mt-3 pt-2 border-t border-slate-700/50">
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        handleDeleteFanfic(fanfic.id, fanfic.title);
-                      }}
-                      className="flex items-center gap-1.5 px-2.5 py-1.5 text-xs text-slate-500 hover:text-red-400 hover:bg-red-900/30 rounded-lg transition-all"
-                      data-testid={`button-delete-fanfic-${fanfic.id}`}
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      <span>삭제</span>
-                    </button>
                   </div>
                 </div>
               );

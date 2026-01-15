@@ -265,7 +265,22 @@
     "submitAppeal": "관리자에게 소명하기",
     "submitting": "제출 중...",
     "appealSuccess": "소명이 제출되었습니다",
-    "appealError": "소명 제출에 실패했습니다"
+    "appealError": "소명 제출에 실패했습니다",
+    "editing": "편집중",
+    "turns": "턴",
+    "scenes": "씬",
+    "public": "공개",
+    "private": "비공개",
+    "copyUrl": "URL 복사",
+    "delete": "삭제"
+  },
+  "genre": {
+    "romance": "로맨스",
+    "regression": "빙의/회귀",
+    "office": "오피스",
+    "school": "학원물",
+    "fantasy": "판타지",
+    "comedy": "코미디"
   },
   "directorNote": {
     "title": "디렉터스 노트",

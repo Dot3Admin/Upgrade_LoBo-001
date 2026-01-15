@@ -263,7 +263,22 @@
     "submitAppeal": "ส่งอุทธรณ์ไปยังผู้ดูแล",
     "submitting": "กำลังส่ง...",
     "appealSuccess": "ส่งอุทธรณ์สำเร็จ",
-    "appealError": "ไม่สามารถส่งอุทธรณ์ได้"
+    "appealError": "ไม่สามารถส่งอุทธรณ์ได้",
+    "editing": "กำลังแก้ไข",
+    "turns": "เทิร์น",
+    "scenes": "ฉาก",
+    "public": "สาธารณะ",
+    "private": "ส่วนตัว",
+    "copyUrl": "คัดลอก URL",
+    "delete": "ลบ"
+  },
+  "genre": {
+    "romance": "โรแมนซ์",
+    "regression": "ย้อนเวลา",
+    "office": "ออฟฟิศ",
+    "school": "โรงเรียน",
+    "fantasy": "แฟนตาซี",
+    "comedy": "ตลก"
   },
   "directorNote": {
     "title": "โน้ตผู้กำกับ",
