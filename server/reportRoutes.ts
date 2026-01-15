@@ -3,8 +3,21 @@ import { db } from './db';
 import { contentReports } from '@shared/schema';
 import { eq } from 'drizzle-orm';
 import { randomUUID } from 'crypto';
+import { isAuthenticated } from './auth';
 
 const router = Router();
+
+const isAdmin = (req: Request, res: Response, next: Function) => {
+  const user = req.user as any;
+  if (!user) {
+    return res.status(401).json({ success: false, error: 'Unauthorized' });
+  }
+  const adminRoles = ['master_admin', 'agent_admin', 'operation_admin'];
+  if (!adminRoles.includes(user.role) && !adminRoles.includes(user.userType)) {
+    return res.status(403).json({ success: false, error: 'Forbidden - Admin access required' });
+  }
+  next();
+};
 
 // 🚨 신고 접수 API
 router.post('/api/reports', async (req: Request, res: Response) => {
@@ -45,6 +58,90 @@ router.post('/api/reports', async (req: Request, res: Response) => {
     res.status(500).json({ 
       success: false, 
       error: 'Failed to submit report' 
+    });
+  }
+});
+
+// 🚨 신고 목록 조회 API (관리자용 - 인증 필요)
+router.get('/api/reports', isAuthenticated, isAdmin, async (req: Request, res: Response) => {
+  try {
+    const { status } = req.query;
+    
+    let reports;
+    if (status && typeof status === 'string') {
+      reports = await db.select()
+        .from(contentReports)
+        .where(eq(contentReports.status, status))
+        .orderBy(contentReports.createdAt);
+    } else {
+      reports = await db.select()
+        .from(contentReports)
+        .orderBy(contentReports.createdAt);
+    }
+    
+    res.json({
+      success: true,
+      reports: reports.reverse()
+    });
+  } catch (error: any) {
+    console.error('[🚨 REPORT] Error fetching reports:', error);
+    res.status(500).json({ 
+      success: false, 
+      error: 'Failed to fetch reports' 
+    });
+  }
+});
+
+// 🚨 신고 상태 변경 API (관리자용 - 인증 필요)
+router.patch('/api/reports/:reportId', isAuthenticated, isAdmin, async (req: Request, res: Response) => {
+  try {
+    const { reportId } = req.params;
+    const { status, adminNote } = req.body;
+
+    if (!status || !['pending', 'reviewing', 'blocked', 'resolved', 'dismissed'].includes(status)) {
+      return res.status(400).json({ 
+        success: false, 
+        error: 'Invalid status. Must be one of: pending, reviewing, blocked, resolved, dismissed' 
+      });
+    }
+
+    const updateData: any = { 
+      status, 
+      updatedAt: new Date() 
+    };
+    
+    if (adminNote !== undefined) {
+      updateData.adminNote = adminNote;
+    }
+    
+    if (['blocked', 'resolved', 'dismissed'].includes(status)) {
+      updateData.resolvedAt = new Date();
+    }
+
+    const [updated] = await db.update(contentReports)
+      .set(updateData)
+      .where(eq(contentReports.reportId, reportId))
+      .returning();
+
+    if (!updated) {
+      return res.status(404).json({ 
+        success: false, 
+        error: 'Report not found' 
+      });
+    }
+
+    console.log(`[🚨 REPORT] Status updated: ${reportId} -> ${status}`);
+
+    res.json({
+      success: true,
+      report: updated
+    });
+
+  } catch (error: any) {
+    console.error('[🚨 REPORT] Error updating report:', error);
+    res.status(500).json({ 
+      success: false, 
+      error: 'Failed to update report' 
     });
   }
 });

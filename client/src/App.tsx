@@ -48,6 +48,7 @@ const BettingDashboard = lazy(() => import("@/pages/BettingDashboard"));
 const PixelAdmin = lazy(() => import("@/pages/PixelAdmin"));
 const NewsAdminPage = lazy(() => import("@/pages/NewsAdminPage"));
 const SecretAdminDashboard = lazy(() => import("@/pages/SecretAdminDashboard"));
+const ReportManagement = lazy(() => import("@/pages/ReportManagement"));
 
 import { getServiceDescriptor } from "@/lib/serviceDescriptor";
 
@@ -191,6 +192,9 @@ function Router() {
         
         {/* News Admin - 뉴스 DB 관리 */}
         <Route path="/admin/news">{() => <Suspense fallback={<LoadingFallback />}><NewsAdminPage /></Suspense>}</Route>
+        
+        {/* Report Management - 신고 관리 */}
+        <Route path="/x92-delta-echo-sigma-00">{() => <Suspense fallback={<LoadingFallback />}><ReportManagement /></Suspense>}</Route>
         
         {/* 🔐 Step 2: 비밀 관리자 대시보드 - ADMIN_PATH 경로로만 접근 가능 */}
         <Route path="/secret-admin/:secretPath">{() => <Suspense fallback={<LoadingFallback />}><SecretAdminDashboard /></Suspense>}</Route>
