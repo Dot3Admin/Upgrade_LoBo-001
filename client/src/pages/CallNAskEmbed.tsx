@@ -3,6 +3,8 @@ import { useParams } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import CallNAskUnified from "./CallNAskUnified";
+import myDeluLogo from "@/assets/mydelu-logo.png";
+import { getServiceDescriptor } from "@/lib/serviceDescriptor";
 
 interface Agent {
   id: number;
@@ -131,13 +133,13 @@ export default function CallNAskEmbed() {
   if (loadingStage === 'INITIALIZING') {
     return (
       <div className="h-screen flex flex-col items-center justify-center animate-fade-in" style={{ backgroundColor: '#0B0E14' }}>
-        <h1 className="text-3xl font-bold text-white tracking-widest mb-4">SUMMON</h1>
+        <img src={myDeluLogo} alt="myDelu" className="w-48 h-auto mb-6" />
         <div className="flex gap-2 mb-4">
           <span className="w-2 h-2 bg-cyan-400 rounded-full animate-pulse" style={{ animationDelay: '0ms' }}></span>
           <span className="w-2 h-2 bg-cyan-400 rounded-full animate-pulse" style={{ animationDelay: '150ms' }}></span>
           <span className="w-2 h-2 bg-cyan-400 rounded-full animate-pulse" style={{ animationDelay: '300ms' }}></span>
         </div>
-        <p className="text-sm text-slate-400">Summoning perspectives...</p>
+        <p className="text-sm text-slate-400">{getServiceDescriptor()}</p>
       </div>
     );
   }
@@ -145,13 +147,13 @@ export default function CallNAskEmbed() {
   if (loadingStage === 'TRANSITIONING') {
     return (
       <div className="h-screen flex flex-col items-center justify-center animate-fade-out" style={{ backgroundColor: '#0B0E14' }}>
-        <h1 className="text-3xl font-bold text-white tracking-widest mb-4">SUMMON</h1>
+        <img src={myDeluLogo} alt="myDelu" className="w-48 h-auto mb-6" />
         <div className="flex gap-2 mb-4">
           <span className="w-2 h-2 bg-cyan-400 rounded-full animate-pulse" style={{ animationDelay: '0ms' }}></span>
           <span className="w-2 h-2 bg-cyan-400 rounded-full animate-pulse" style={{ animationDelay: '150ms' }}></span>
           <span className="w-2 h-2 bg-cyan-400 rounded-full animate-pulse" style={{ animationDelay: '300ms' }}></span>
         </div>
-        <p className="text-sm text-slate-400">Summoning perspectives...</p>
+        <p className="text-sm text-slate-400">{getServiceDescriptor()}</p>
       </div>
     );
   }

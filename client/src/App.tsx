@@ -9,7 +9,8 @@ import { useAuth } from "@/hooks/useAuth";
 import { useIsTablet } from "@/hooks/use-tablet";
 import { useSSE } from "@/hooks/useSSE";
 import { useGeoInit } from "@/hooks/useGeoInit";
-import { useEffect, lazy, Suspense } from "react";
+import { useEffect, lazy, Suspense, useMemo } from "react";
+import myDeluLogo from "@/assets/mydelu-logo.png";
 import AuthPage from "@/pages/auth-page";
 import Home from "@/pages/Home";
 import Chat from "@/pages/Chat";
@@ -48,15 +49,17 @@ const PixelAdmin = lazy(() => import("@/pages/PixelAdmin"));
 const NewsAdminPage = lazy(() => import("@/pages/NewsAdminPage"));
 const SecretAdminDashboard = lazy(() => import("@/pages/SecretAdminDashboard"));
 
+import { getServiceDescriptor } from "@/lib/serviceDescriptor";
+
 const LoadingFallback = () => (
   <div className="flex flex-col items-center justify-center min-h-screen" style={{ backgroundColor: '#0B0E14' }}>
-    <h1 className="text-3xl font-bold text-white tracking-widest mb-4">SUMMON</h1>
+    <img src={myDeluLogo} alt="myDelu" className="w-48 h-auto mb-6" />
     <div className="flex gap-2 mb-4">
       <span className="w-2 h-2 bg-cyan-400 rounded-full animate-pulse" style={{ animationDelay: '0ms' }}></span>
       <span className="w-2 h-2 bg-cyan-400 rounded-full animate-pulse" style={{ animationDelay: '150ms' }}></span>
       <span className="w-2 h-2 bg-cyan-400 rounded-full animate-pulse" style={{ animationDelay: '300ms' }}></span>
     </div>
-    <p className="text-sm text-slate-400">Summoning perspectives...</p>
+    <p className="text-sm text-slate-400">{getServiceDescriptor()}</p>
   </div>
 );
 

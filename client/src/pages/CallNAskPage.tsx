@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { useLocation } from "wouter";
+import myDeluLogo from "@/assets/mydelu-logo.png";
+import { getServiceDescriptor } from "@/lib/serviceDescriptor";
 
 export default function CallNAskPage() {
   const [, setLocation] = useLocation();
@@ -74,13 +76,13 @@ export default function CallNAskPage() {
 
   return (
     <div className="h-screen flex flex-col items-center justify-center" style={{ backgroundColor: '#0B0E14' }}>
-      <h1 className="text-3xl font-bold text-white tracking-widest mb-4">SUMMON</h1>
+      <img src={myDeluLogo} alt="myDelu" className="w-48 h-auto mb-6" />
       <div className="flex gap-2 mb-4">
         <span className="w-2 h-2 bg-cyan-400 rounded-full animate-pulse" style={{ animationDelay: '0ms' }}></span>
         <span className="w-2 h-2 bg-cyan-400 rounded-full animate-pulse" style={{ animationDelay: '150ms' }}></span>
         <span className="w-2 h-2 bg-cyan-400 rounded-full animate-pulse" style={{ animationDelay: '300ms' }}></span>
       </div>
-      <p className="text-sm text-slate-400">Summoning perspectives...</p>
+      <p className="text-sm text-slate-400">{getServiceDescriptor()}</p>
     </div>
   );
 }
