@@ -286,5 +286,11 @@
     "saveAndMove": "I-save at Magpatuloy",
     "myArchive": "Aking Archive",
     "items": "mga item"
+  },
+  "toast": {
+    "aiRecommendComplete": "AI Rekomendasyon Kumpleto",
+    "fieldsFilledDescription": "{{count}} fields ang napunan. Malayang mag-edit.",
+    "recommendFailed": "Nabigo ang Rekomendasyon",
+    "scenarioLoadError": "May error na naganap habang nilo-load ang scenario settings."
   }
 }

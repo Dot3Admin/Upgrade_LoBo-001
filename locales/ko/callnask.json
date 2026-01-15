@@ -286,5 +286,11 @@
     "saveAndMove": "저장 후 이동",
     "myArchive": "내 보관함",
     "items": "개"
+  },
+  "toast": {
+    "aiRecommendComplete": "AI 추천 완료",
+    "fieldsFilledDescription": "{{count}}개 필드가 채워졌습니다. 자유롭게 수정하세요.",
+    "recommendFailed": "추천 실패",
+    "scenarioLoadError": "시나리오 설정을 가져오는 중 오류가 발생했습니다."
   }
 }

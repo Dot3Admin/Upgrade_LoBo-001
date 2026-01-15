@@ -286,5 +286,11 @@
     "saveAndMove": "Сохранить и продолжить",
     "myArchive": "Мой архив",
     "items": "элементов"
+  },
+  "toast": {
+    "aiRecommendComplete": "Рекомендация ИИ завершена",
+    "fieldsFilledDescription": "{{count}} полей заполнено. Редактируйте свободно.",
+    "recommendFailed": "Ошибка рекомендации",
+    "scenarioLoadError": "Произошла ошибка при загрузке настроек сценария."
   }
 }

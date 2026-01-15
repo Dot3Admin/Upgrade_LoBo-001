@@ -286,5 +286,11 @@
     "saveAndMove": "सहेजें और जारी रखें",
     "myArchive": "मेरा संग्रह",
     "items": "आइटम"
+  },
+  "toast": {
+    "aiRecommendComplete": "AI अनुशंसा पूर्ण",
+    "fieldsFilledDescription": "{{count}} फ़ील्ड भरे गए हैं। स्वतंत्र रूप से संपादित करें।",
+    "recommendFailed": "अनुशंसा विफल",
+    "scenarioLoadError": "परिदृश्य सेटिंग्स लोड करते समय त्रुटि हुई।"
   }
 }

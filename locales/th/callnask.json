@@ -286,5 +286,11 @@
     "saveAndMove": "บันทึกและดำเนินต่อ",
     "myArchive": "คลังของฉัน",
     "items": "รายการ"
+  },
+  "toast": {
+    "aiRecommendComplete": "คำแนะนำ AI เสร็จสมบูรณ์",
+    "fieldsFilledDescription": "{{count}} ฟิลด์ถูกกรอกแล้ว แก้ไขได้ตามสะดวก",
+    "recommendFailed": "คำแนะนำล้มเหลว",
+    "scenarioLoadError": "เกิดข้อผิดพลาดขณะโหลดการตั้งค่าสถานการณ์"
   }
 }

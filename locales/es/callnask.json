@@ -286,5 +286,11 @@
     "saveAndMove": "Guardar y Continuar",
     "myArchive": "Mi Archivo",
     "items": "elementos"
+  },
+  "toast": {
+    "aiRecommendComplete": "Recomendación IA Completada",
+    "fieldsFilledDescription": "{{count}} campos han sido completados. Siéntete libre de editar.",
+    "recommendFailed": "Recomendación Fallida",
+    "scenarioLoadError": "Ocurrió un error al cargar la configuración del escenario."
   }
 }
