@@ -1677,7 +1677,7 @@ const trackAnalyticsEvent = async (
 
 export default function CallNAskUnified({ embedCode, guestToken, agents, groupChatId: initialGroupChatId, onAgentsUpdate }: CallNAskUnifiedProps) {
   const { toast } = useToast();
-  const { t, i18n } = useTranslation('chat');
+  const { t, i18n } = useTranslation(['chat', 'callnask']);
   const queryClient = useQueryClient();
   
   // 🎭 V2.0: Anonymous Author System - 닉네임 관리
@@ -4651,10 +4651,10 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
       setCurrentSceneNumber(scene.sceneNumber);
       
       // Scene 재생성 트리거
-      const regeneratePrompt = directorsNoteFields.coreSituation.trim() || directorsNoteFields.plot.trim() || `Scene ${scene.sceneNumber} 재생성`;
+      const regeneratePrompt = directorsNoteFields.coreSituation.trim() || directorsNoteFields.plot.trim() || `Scene ${scene.sceneNumber} regenerate`;
       toast({
-        title: `Scene ${scene.sceneNumber} 재생성 중...`,
-        description: '설정이 변경되어 대화를 다시 생성합니다.'
+        title: t('callnask:toast.sceneRegenerating', { number: scene.sceneNumber }),
+        description: t('callnask:toast.sceneRegeneratingDesc')
       });
       submitQuestion(regeneratePrompt, true);
       return;
@@ -5713,17 +5713,17 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
   
   // 🎬 V160.0: 팬픽 삭제 핸들러
   const handleDeleteFanfic = useCallback((id: string, title: string) => {
-    if (window.confirm(`"${title}"을(를) 삭제하시겠습니까?`)) {
+    if (window.confirm(t('callnask:toast.deleteConfirm'))) {
       deleteFanfic(id);
       if (editingFanficId === id) {
         setEditingFanficId(null);
       }
       toast({
-        title: "삭제 완료",
-        description: `"${title}" 삭제되었습니다.`,
+        title: t('callnask:toast.deleteComplete'),
+        description: t('callnask:toast.deleteSuccessDesc', { title }),
       });
     }
-  }, [deleteFanfic, editingFanficId, toast]);
+  }, [deleteFanfic, editingFanficId, toast, t]);
   
   // 🔒 V260: 공유 상태 토글 핸들러
   const handleTogglePublic = useCallback(async (fanficId: string, shareId: string, isPublic: boolean) => {
@@ -5732,8 +5732,8 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
       const authorUuid = localStorage.getItem('summon_author_uuid_v2') || localStorage.getItem('summon_author_uuid');
       if (!authorUuid) {
         toast({
-          title: "오류",
-          description: "작가 정보를 찾을 수 없습니다.",
+          title: t('callnask:toast.error'),
+          description: t('callnask:toast.authorNotFound'),
           variant: "destructive",
         });
         return;
@@ -5757,18 +5757,18 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
       setSavedFanficsList(updated);
       
       toast({
-        title: isPublic ? "공개로 전환" : "비공개로 전환",
-        description: isPublic ? "이제 광장에서 볼 수 있습니다." : "이제 광장에서 숨겨집니다.",
+        title: isPublic ? t('callnask:toast.publicToggle') : t('callnask:toast.privateToggle'),
+        description: isPublic ? t('callnask:toast.publicToggleDesc') : t('callnask:toast.privateToggleDesc'),
       });
     } catch (error) {
       console.error('[V260] Toggle public failed:', error);
       toast({
-        title: "오류",
-        description: "공유 상태 변경에 실패했습니다.",
+        title: t('callnask:toast.error'),
+        description: t('callnask:toast.shareStatusFailedDesc'),
         variant: "destructive",
       });
     }
-  }, [getSavedFanfics, toast]);
+  }, [getSavedFanfics, toast, t]);
   
   // 🔗 V260: URL 복사 핸들러
   const handleCopyShareUrl = useCallback(async (shareId: string) => {
@@ -5776,18 +5776,18 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
       const fullUrl = `${window.location.origin}/share/${shareId}`;
       await navigator.clipboard.writeText(fullUrl);
       toast({
-        title: "주소가 복사되었습니다!",
+        title: t('callnask:toast.urlCopied'),
         description: fullUrl,
       });
     } catch (error) {
       console.error('[V260] Copy URL failed:', error);
       toast({
-        title: "복사 실패",
-        description: "URL 복사에 실패했습니다.",
+        title: t('callnask:toast.copyFailed'),
+        description: t('callnask:toast.copyFailedDesc'),
         variant: "destructive",
       });
     }
-  }, [toast]);
+  }, [toast, t]);
   
   // 🎬 V122.1: Director Mode - 메시지 편집 저장 (음수 ID 필터링 + props guestToken 사용)
   const saveDirectorEdits = useCallback(async () => {

@@ -7,6 +7,7 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { useState, useRef, useMemo, useEffect } from "react";
 import { ensureAuthorUuid } from "@/hooks/useSummonAuthor";
+import { useTranslation } from 'react-i18next';
 
 interface SharedMessage {
   id: number;
@@ -296,6 +297,7 @@ const WebNovelContent = ({
 
 export default function SharePage() {
   const { shareId } = useParams<{ shareId: string }>();
+  const { t } = useTranslation('callnask');
   const [copied, setCopied] = useState(false);
   const [expandedSources, setExpandedSources] = useState<number | null>(null);
   
@@ -341,7 +343,7 @@ export default function SharePage() {
           setIsPrivate(true);
           throw new Error(errorData.message);
         }
-        throw new Error(errorData.message || '공유된 대화를 불러올 수 없습니다.');
+        throw new Error(errorData.message || t('sharePage.loadError'));
       }
       return response.json();
     },
@@ -710,12 +712,12 @@ export default function SharePage() {
                       <span className="font-medium text-white">{speakerName}</span>
                       {isUser && (
                         <span className="ml-2 text-xs bg-cyan-500/20 text-cyan-400 px-1.5 py-0.5 rounded font-mono">
-                          질문
+                          {t('sharePage.question')}
                         </span>
                       )}
                       {!isUser && isInferred && (
                         <span className="ml-2 text-xs bg-amber-500/20 text-amber-400 px-1.5 py-0.5 rounded font-mono">
-                          AI 추론
+                          {t('sharePage.aiInference')}
                         </span>
                       )}
                     </div>
@@ -737,7 +739,7 @@ export default function SharePage() {
                         data-testid={`button-sources-${idx}`}
                       >
                         <ExternalLink className="w-3 h-3" />
-                        출처 {message.sources.length}개
+                        {message.sources.length} {t('sharePage.sources')}
                       </button>
                       {expandedSources === (message.id || idx) && (
                         <div className="mt-2 space-y-1">
@@ -765,14 +767,14 @@ export default function SharePage() {
         {/* 📜 V530: Legal Disclaimer */}
         <div className="mt-8 pt-6 border-t border-slate-700/50 text-center" data-testid="legal-disclaimer-share">
           <p className="text-[11px] text-[#888] leading-relaxed max-w-lg mx-auto">
-            myDelu is an AI-powered creative writing platform. All characters and stories generated are fictional and do not represent the views or identities of any real person or entity.
+            {t('sharePage.disclaimerText')}
           </p>
           <button
             onClick={() => setShowDisclaimerModal(true)}
             className="mt-2 text-[11px] text-cyan-500 hover:text-cyan-400 underline transition-colors"
             data-testid="link-disclaimer-terms"
           >
-            Disclaimer & Terms of Use
+            {t('sharePage.disclaimerTitle')}
           </button>
         </div>
         
@@ -782,42 +784,42 @@ export default function SharePage() {
             <DialogHeader>
               <DialogTitle className="text-white flex items-center gap-2">
                 <FileText className="w-5 h-5 text-cyan-400" />
-                Disclaimer & Terms of Use
+                {t('sharePage.disclaimerTitle')}
               </DialogTitle>
             </DialogHeader>
             <div className="space-y-4 pt-2 text-slate-300 text-sm leading-relaxed">
               <section>
-                <h3 className="text-white font-semibold mb-2">1. Nature of Content</h3>
-                <p>myDelu is an AI-powered creative writing platform. All characters, stories, dialogues, and scenarios generated through this service are entirely fictional and are created solely for entertainment and creative purposes.</p>
+                <h3 className="text-white font-semibold mb-2">1. {t('sharePage.natureOfContent')}</h3>
+                <p>{t('sharePage.natureOfContentDesc')}</p>
               </section>
               
               <section>
-                <h3 className="text-white font-semibold mb-2">2. No Real Person Representation</h3>
-                <p>The characters and narratives produced do not represent, endorse, or reflect the views, beliefs, opinions, or identities of any real person, living or deceased, or any real organization or entity. Any resemblance to actual persons or events is purely coincidental and unintentional.</p>
+                <h3 className="text-white font-semibold mb-2">2. {t('sharePage.noRealPerson')}</h3>
+                <p>{t('sharePage.noRealPersonDesc')}</p>
               </section>
               
               <section>
-                <h3 className="text-white font-semibold mb-2">3. User Responsibility</h3>
-                <p>Users are responsible for their use of the generated content. Users agree not to use the platform to create content that is defamatory, harassing, or infringing on the rights of others. Users should exercise discretion when sharing generated content publicly.</p>
+                <h3 className="text-white font-semibold mb-2">3. {t('sharePage.userResponsibility')}</h3>
+                <p>{t('sharePage.userResponsibilityDesc')}</p>
               </section>
               
               <section>
-                <h3 className="text-white font-semibold mb-2">4. No Warranty</h3>
-                <p>The service is provided "as is" without warranties of any kind. We do not guarantee the accuracy, completeness, or reliability of any generated content.</p>
+                <h3 className="text-white font-semibold mb-2">4. {t('sharePage.noWarranty')}</h3>
+                <p>{t('sharePage.noWarrantyDesc')}</p>
               </section>
               
               <section>
-                <h3 className="text-white font-semibold mb-2">5. Limitation of Liability</h3>
-                <p>myDelu and its operators shall not be liable for any damages arising from the use of this service or the content generated through it.</p>
+                <h3 className="text-white font-semibold mb-2">5. {t('sharePage.limitationOfLiability')}</h3>
+                <p>{t('sharePage.limitationOfLiabilityDesc')}</p>
               </section>
               
               <section>
-                <h3 className="text-white font-semibold mb-2">6. Age Restriction</h3>
-                <p>Users must be at least 18 years of age to access content marked as adult (+19). By enabling adult content filters, users confirm they meet this age requirement.</p>
+                <h3 className="text-white font-semibold mb-2">6. {t('sharePage.ageRestriction')}</h3>
+                <p>{t('sharePage.ageRestrictionDesc')}</p>
               </section>
               
               <div className="pt-4 border-t border-slate-700 text-center">
-                <p className="text-xs text-slate-500">Last updated: January 2026</p>
+                <p className="text-xs text-slate-500">{t('sharePage.lastUpdated')}</p>
               </div>
             </div>
           </DialogContent>
