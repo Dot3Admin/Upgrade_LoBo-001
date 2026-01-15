@@ -35,6 +35,18 @@ export const LanguageProvider = ({ children }: LanguageProviderProps) => {
     return (i18nInstance.language || 'en') as Language;
   });
 
+  // 🌐 V1: 초기화 시 localStorage 언어가 있으면 i18n도 동기화
+  // 브라우저 언어보다 localStorage가 우선하도록 보장
+  useEffect(() => {
+    const savedLang = localStorage.getItem('i18nextLng');
+    const supportedLangs = ['ko', 'en', 'jp', 'es', 'pt', 'ph', 'zh', 'th', 'hi', 'ru'];
+    
+    if (savedLang && supportedLangs.includes(savedLang) && i18nInstance.language !== savedLang) {
+      console.log(`[🌐 Language] Syncing i18n to localStorage language: ${savedLang} (was: ${i18nInstance.language})`);
+      i18nInstance.changeLanguage(savedLang);
+    }
+  }, []); // 마운트 시 1회만 실행
+
   const setLanguage = (newLanguage: Language) => {
     i18nInstance.changeLanguage(newLanguage);
     setLanguageState(newLanguage);
