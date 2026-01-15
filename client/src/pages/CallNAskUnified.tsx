@@ -14,7 +14,7 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerClose } from "@/components/ui/drawer";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
-import { Send, ExternalLink, Plus, MessageCircle, Check, Home, RotateCcw, Newspaper, Globe, Building2, Laptop, Tv, Trophy, Heart, Star, TrendingUp, Link2, Lightbulb, Swords, ChevronRight, Sparkles, Share2, ChevronDown, Target, Zap, Search, Loader2, X, Reply, Info, Users, AlertTriangle, Edit3, Trash2, ArrowLeftRight, Save, Play, RefreshCw, User, Copy, FileText } from "lucide-react";
+import { Send, ExternalLink, Plus, MessageCircle, Check, Home, RotateCcw, Newspaper, Globe, Building2, Laptop, Tv, Trophy, Heart, Star, TrendingUp, Link2, Lightbulb, Swords, ChevronRight, Sparkles, Share2, ChevronDown, Target, Zap, Search, Loader2, X, Reply, Info, Users, AlertTriangle, Edit3, Trash2, ArrowLeftRight, Save, Play, RefreshCw, User, Copy, FileText, FolderOpen } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 // NodeBar removed - replaced by inline TeaserCarousel (Step 16)
 import { SmartChip, type SmartChipData } from "@/components/SmartChip";
@@ -5845,6 +5845,90 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
     }
   }, [toast, t]);
   
+  // ❤️ V534: 현재 편집 중인 팬픽 좋아요 핸들러
+  const [currentFanficLikeCount, setCurrentFanficLikeCount] = useState<number>(0);
+  const [isLiking, setIsLiking] = useState(false);
+  
+  // 현재 편집 중인 팬픽 정보 가져오기
+  const currentEditingFanfic = useMemo(() => {
+    if (!editingFanficId) return null;
+    return savedFanficsList.find(f => f.id === editingFanficId) || null;
+  }, [editingFanficId, savedFanficsList]);
+  
+  // 편집 중인 팬픽 변경 시 좋아요 수 업데이트
+  useEffect(() => {
+    if (currentEditingFanfic) {
+      setCurrentFanficLikeCount(currentEditingFanfic.likeCount || 0);
+    } else {
+      setCurrentFanficLikeCount(0);
+    }
+  }, [currentEditingFanfic]);
+  
+  const handleLikeFanfic = useCallback(async () => {
+    if (!currentEditingFanfic?.shareId) {
+      toast({
+        title: t('callnask:toast.error'),
+        description: '공유된 작품만 좋아요할 수 있습니다.',
+        variant: "destructive",
+      });
+      return;
+    }
+    
+    setIsLiking(true);
+    try {
+      const authorUuid = ensureAuthorUuid();
+      const response = await fetch(`/api/share/${currentEditingFanfic.shareId}/like`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ visitorUuid: authorUuid }),
+      });
+      
+      if (!response.ok) {
+        const errorData = await response.json().catch(() => ({}));
+        throw new Error(errorData.message || `HTTP ${response.status}`);
+      }
+      
+      const data = await response.json();
+      
+      // API returns: { success: true, isLiked: boolean, likeCount: number }
+      // Or for self-like: { success: true, counted: false, reason: 'self_like' }
+      if (data.success) {
+        const newLikeCount = data.likeCount ?? currentFanficLikeCount;
+        setCurrentFanficLikeCount(newLikeCount);
+        
+        // 로컬 스토리지 업데이트 (자가좋아요가 아닌 경우에만)
+        if (data.counted !== false) {
+          const updated = getSavedFanfics().map(f => 
+            f.id === editingFanficId ? { ...f, likeCount: newLikeCount } : f
+          );
+          localStorage.setItem(FANFIC_STORAGE_KEY, JSON.stringify(updated));
+          setSavedFanficsList(updated);
+          
+          toast({
+            title: data.isLiked ? '❤️ 좋아요!' : '💔 좋아요 취소',
+            description: data.isLiked ? '이 작품을 좋아합니다.' : '좋아요를 취소했습니다.',
+          });
+        } else {
+          toast({
+            title: '작가 본인',
+            description: '본인의 작품은 좋아요가 집계되지 않습니다.',
+          });
+        }
+      } else {
+        throw new Error(data.message || 'Like failed');
+      }
+    } catch (error: any) {
+      console.error('[V534] Like fanfic failed:', error);
+      toast({
+        title: t('callnask:toast.error'),
+        description: error.message || '좋아요 처리에 실패했습니다.',
+        variant: "destructive",
+      });
+    } finally {
+      setIsLiking(false);
+    }
+  }, [currentEditingFanfic, editingFanficId, currentFanficLikeCount, getSavedFanfics, toast, t]);
+  
   // 🎬 V122.1: Director Mode - 메시지 편집 저장 (음수 ID 필터링 + props guestToken 사용)
   const saveDirectorEdits = useCallback(async () => {
     const allEditCount = Object.keys(directorEditedMessages).length;
@@ -11524,43 +11608,29 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                   {/* 🎬 V531: 중앙 스페이서 - 버튼들을 우측으로 밀기 */}
                   <div className="flex-1" />
                   
-                  {/* 🌐 V532: 언어 선택 드롭다운 (CHAT 화면) */}
-                  <DropdownMenu>
-                    <DropdownMenuTrigger asChild>
-                      <button
-                        className="flex items-center gap-1 px-2 py-2 text-sm font-medium text-slate-300 bg-slate-800 border border-slate-700 rounded-lg hover:bg-slate-700 hover:border-slate-600 transition-colors"
-                        data-testid="dropdown-language-chat"
-                      >
-                        <Globe className="w-4 h-4" />
-                        <ChevronDown className="w-3 h-3 text-slate-400" />
-                      </button>
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end" className="bg-slate-800 border-slate-700 max-h-80 overflow-y-auto">
-                      {Object.values(COUNTRY_CONFIGS).map((country) => (
-                        <DropdownMenuItem
-                          key={country.code}
-                          onClick={() => handleCountryChange(country.code)}
-                          className={`flex items-center gap-2 cursor-pointer ${
-                            selectedCountry === country.code ? 'bg-cyan-900/30 text-cyan-400' : 'text-slate-300 hover:bg-slate-700'
-                          }`}
-                          data-testid={`language-option-chat-${country.code}`}
-                        >
-                          <span>{country.name}</span>
-                        </DropdownMenuItem>
-                      ))}
-                    </DropdownMenuContent>
-                  </DropdownMenu>
+                  {/* 🎬 V531: 우측 버튼 그룹 - 좋아요 → 보관함 → 저장 → 편집 → 공유 순서 */}
+                  {/* ❤️ V534: 좋아요 버튼 (현재 편집 중인 공유된 팬픽) */}
+                  {selectedGenre && isCreativeGenreFE(selectedGenre) && currentEditingFanfic?.shareId && (
+                    <button
+                      onClick={handleLikeFanfic}
+                      disabled={isLiking}
+                      className="flex-shrink-0 flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-pink-400 bg-pink-900/30 border border-pink-700/50 rounded-lg hover:bg-pink-900/50 hover:border-pink-600 transition-colors disabled:opacity-50"
+                      data-testid="button-like-fanfic"
+                    >
+                      <Heart className={`w-4 h-4 ${isLiking ? 'animate-pulse' : ''}`} />
+                      <span>{currentFanficLikeCount}</span>
+                    </button>
+                  )}
                   
-                  {/* 🎬 V531: 우측 버튼 그룹 - 보관함 → 저장 → 편집 → 공유 순서 */}
-                  {/* 🎬 V160.0: 팬픽 라이브러리 버튼 (팬픽/코미디 장르에서만) */}
+                  {/* 🎬 V534: 보관함 버튼 (Folder 아이콘으로 변경) */}
                   {selectedGenre && isCreativeGenreFE(selectedGenre) && savedFanficsList.length > 0 && (
                     <button
                       onClick={() => setShowFanficLibrary(true)}
-                      className="flex-shrink-0 flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-pink-400 bg-pink-900/30 border border-pink-700/50 rounded-lg hover:bg-pink-900/50 hover:border-pink-600 transition-colors"
+                      className="flex-shrink-0 flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-purple-400 bg-purple-900/30 border border-purple-700/50 rounded-lg hover:bg-purple-900/50 hover:border-purple-600 transition-colors"
                       data-testid="button-fanfic-library"
                     >
-                      <Heart className="w-4 h-4" />
-                      <span className="hidden sm:inline">{t('callnask:actions.archive')} ({savedFanficsList.length})</span>
+                      <FolderOpen className="w-4 h-4" />
+                      <span className="hidden sm:inline">{t('callnask:actions.archive')}</span>
                       <span className="sm:hidden">{savedFanficsList.length}</span>
                     </button>
                   )}
@@ -11653,7 +11723,6 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                         
                         if (data.success && data.shareUrl) {
                           const fullShareUrl = `${window.location.origin}${data.shareUrl}`;
-                          await navigator.clipboard.writeText(fullShareUrl);
                           
                           // ❤️ V2.0: 공유 시 shareId를 현재 팬픽에 저장
                           if (editingFanficId && data.shareId) {
@@ -11672,9 +11741,36 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                           
                           const shareLang = SHARE_LANG_MAP[selectedCountry] || 'en';
                           const shareT = SHARE_TOAST_TRANSLATIONS[shareLang] || SHARE_TOAST_TRANSLATIONS['en'];
+                          
+                          // 📋 V534: Clipboard API with fallback for iOS Safari
+                          let clipboardSuccess = false;
+                          try {
+                            await navigator.clipboard.writeText(fullShareUrl);
+                            clipboardSuccess = true;
+                          } catch (clipboardError) {
+                            console.warn('[Share] Clipboard API failed, trying fallback:', clipboardError);
+                            // Fallback: create temporary input element
+                            try {
+                              const tempInput = document.createElement('input');
+                              tempInput.value = fullShareUrl;
+                              tempInput.style.position = 'fixed';
+                              tempInput.style.left = '-9999px';
+                              document.body.appendChild(tempInput);
+                              tempInput.select();
+                              tempInput.setSelectionRange(0, 99999);
+                              document.execCommand('copy');
+                              document.body.removeChild(tempInput);
+                              clipboardSuccess = true;
+                            } catch (fallbackError) {
+                              console.warn('[Share] Fallback copy also failed:', fallbackError);
+                            }
+                          }
+                          
                           toast({
                             title: shareT.successTitle,
-                            description: shareT.successDesc,
+                            description: clipboardSuccess 
+                              ? shareT.successDesc 
+                              : `링크가 생성되었습니다: ${fullShareUrl}`,
                           });
                         } else {
                           throw new Error(data.message || 'Share link creation failed');
