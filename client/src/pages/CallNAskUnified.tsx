@@ -9262,7 +9262,8 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
       }
       
       // 🎭 V500.0: Phase 5 - "나" 포함 여부 확인 및 유저 프로필 주입
-      const hasMeCharacter = selectedCharactersForContext.some(c => c.startsWith('나('));
+      const meTranslation = t('callnask:characters.me');
+      const hasMeCharacter = selectedCharactersForContext.some(c => c.startsWith(`${meTranslation}(`));
       const userPersonaInfo = hasMeCharacter && hasPersona ? getPersonaForAI() : undefined;
       
       // 🎬 V520.10: 이전 Scene 데이터 자동 상속 (인물, 시간, 장소가 비어있을 때)
@@ -10022,19 +10023,20 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                     setShowUserPersonaModal(true);
                     return;
                   }
-                  const meLabel = `나(${userPersona.alias})`;
-                  if (!characterInputChips.includes(meLabel) && !characterInputChips.some(c => c.startsWith('나('))) {
+                  const meTranslation = t('callnask:characters.me');
+                  const meLabel = `${meTranslation}(${userPersona.alias})`;
+                  if (!characterInputChips.includes(meLabel) && !characterInputChips.some(c => c.startsWith(`${meTranslation}(`))) {
                     setCharacterInputChips(prev => [...prev, meLabel]);
                   }
                 }}
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium transition-all ${
-                  hasPersona && characterInputChips.some(c => c.startsWith('나('))
+                  hasPersona && characterInputChips.some(c => c.startsWith(`${t('callnask:characters.me')}(`))
                     ? 'bg-cyan-600/30 border border-cyan-500/50 text-cyan-400 cursor-not-allowed'
                     : hasPersona
                       ? 'bg-gradient-to-r from-cyan-600/30 to-blue-600/30 border border-cyan-500/50 text-cyan-400 hover:from-cyan-500/40 hover:to-blue-500/40'
                       : 'bg-slate-700 border border-slate-600 text-slate-400 hover:bg-slate-600'
                 }`}
-                disabled={hasPersona && characterInputChips.some(c => c.startsWith('나('))}
+                disabled={hasPersona && characterInputChips.some(c => c.startsWith(`${t('callnask:characters.me')}(`))}
                 data-testid="button-add-me-v2"
               >
                 <User className="w-3.5 h-3.5" />
@@ -10605,19 +10607,20 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                   setShowUserPersonaModal(true);
                   return;
                 }
-                const meLabel = `나(${userPersona.alias})`;
-                if (!characterInputChips.includes(meLabel) && !characterInputChips.some(c => c.startsWith('나('))) {
+                const meTranslation = t('callnask:characters.me');
+                const meLabel = `${meTranslation}(${userPersona.alias})`;
+                if (!characterInputChips.includes(meLabel) && !characterInputChips.some(c => c.startsWith(`${meTranslation}(`))) {
                   setCharacterInputChips(prev => [...prev, meLabel]);
                 }
               }}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium transition-all ${
-                hasPersona && characterInputChips.some(c => c.startsWith('나('))
+                hasPersona && characterInputChips.some(c => c.startsWith(`${t('callnask:characters.me')}(`))
                   ? 'bg-cyan-600/30 border border-cyan-500/50 text-cyan-400 cursor-not-allowed'
                   : hasPersona
                     ? 'bg-gradient-to-r from-cyan-600/30 to-blue-600/30 border border-cyan-500/50 text-cyan-400 hover:from-cyan-500/40 hover:to-blue-500/40'
                     : 'bg-slate-700 border border-slate-600 text-slate-400 hover:bg-slate-600'
               }`}
-              disabled={hasPersona && characterInputChips.some(c => c.startsWith('나('))}
+              disabled={hasPersona && characterInputChips.some(c => c.startsWith(`${t('callnask:characters.me')}(`))}
               data-testid="button-add-me"
             >
               <User className="w-3.5 h-3.5" />

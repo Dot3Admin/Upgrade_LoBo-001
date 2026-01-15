@@ -16,7 +16,8 @@
     "addMore": "Добавить персонажей...",
     "addMe": "Добавить Меня",
     "setProfile": "Настроить Мой Профиль",
-    "noParticipants": "Нет участников"
+    "noParticipants": "Нет участников",
+    "me": "Я"
   },
   "options": {
     "relationship": "Отношения",

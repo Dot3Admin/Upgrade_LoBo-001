@@ -16,7 +16,8 @@
     "addMore": "Add more characters...",
     "addMe": "Add Me",
     "setProfile": "Set My Profile",
-    "noParticipants": "No participants"
+    "noParticipants": "No participants",
+    "me": "Me"
   },
   "options": {
     "relationship": "Relationship",

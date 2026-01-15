@@ -16,7 +16,8 @@
     "addMore": "添加更多角色...",
     "addMe": "添加我",
     "setProfile": "设置我的资料",
-    "noParticipants": "暂无参与者"
+    "noParticipants": "暂无参与者",
+    "me": "我"
   },
   "options": {
     "relationship": "关系设定",

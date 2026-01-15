@@ -16,7 +16,8 @@
     "addMore": "เพิ่มตัวละคร...",
     "addMe": "เพิ่มฉัน",
     "setProfile": "ตั้งค่าโปรไฟล์ของฉัน",
-    "noParticipants": "ไม่มีผู้เข้าร่วม"
+    "noParticipants": "ไม่มีผู้เข้าร่วม",
+    "me": "ฉัน"
   },
   "options": {
     "relationship": "ความสัมพันธ์",

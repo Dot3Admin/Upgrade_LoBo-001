@@ -16,7 +16,8 @@
     "addMore": "キャラクターを追加...",
     "addMe": "自分を追加",
     "setProfile": "マイプロフィール設定",
-    "noParticipants": "参加者がいません"
+    "noParticipants": "参加者がいません",
+    "me": "私"
   },
   "options": {
     "relationship": "関係設定",
