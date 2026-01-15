@@ -9652,6 +9652,7 @@ ${lastScene.cliffhanger}
           // 🌍 V530.1: selectedCountry 기반 언어 결정 (최우선)
           const countryDerivedLang = deriveLanguageFromCountry(selectedCountry);
           let effectiveLanguageCode = countryDerivedLang || normalizeLanguageCode(languageCode || 'ko'); // V530.1: selectedCountry > languageCode > ko
+          console.log(`[🌍 V530.5 DEBUG] selectedCountry="${selectedCountry}", languageCode="${languageCode}", countryDerivedLang="${countryDerivedLang}"`);
           
           // 🔄 V89.4: 새 대화 시작 시 언어 잠금 리셋 (이전 세션 언어 오염 방지)
           if (isInitialDebateEarly) {

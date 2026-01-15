@@ -8329,7 +8329,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
   // 🎬 시나리오 기반 질문 처리 Mutation
   // 🎯 Dual-Track: displayTopic (AI Hook) + searchQuery (Original Title) 분리
   const scenarioMutation = useMutation({
-    mutationFn: async ({ question, mainCharacter, originalTopic, isFollowUp, isFromSpeakerChip, sourceUrl, languageCode, displayTopic, searchQuery, newsCardSnapshot, replyTo, clientRequestId, scenarioContext }: { 
+    mutationFn: async ({ question, mainCharacter, originalTopic, isFollowUp, isFromSpeakerChip, sourceUrl, languageCode, selectedCountry, displayTopic, searchQuery, newsCardSnapshot, replyTo, clientRequestId, scenarioContext }: { 
       question: string; 
       mainCharacter?: string;
       originalTopic?: string | null;  // 🎯 Step 58: 첫 질문 (후속 질문 맥락용)
@@ -8337,6 +8337,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
       isFromSpeakerChip?: boolean;    // 🎯 Step 59: 스피커 칩에서 온 질문 여부
       sourceUrl?: string;             // 🎯 Step 82: URL 기반 캐싱용 뉴스 원본 URL
       languageCode?: string;          // 🌍 Step 89: 국가별 언어 설정
+      selectedCountry?: string;       // 🌍 V530.5: 서버 언어 결정용 국가 코드
       displayTopic?: string;          // 🎯 Dual-Track: AI Hook for UI/Persona
       searchQuery?: string;           // 🎯 Dual-Track: Original Title for Search
       newsCardSnapshot?: NewsItem;    // 📸 뉴스 카드 스냅샷 (뉴스 업데이트 후에도 원본 컨텍스트 유지)
@@ -8370,7 +8371,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
             'Authorization': `Bearer ${guestToken}`,
             'Origin': window.location.origin
           },
-          body: JSON.stringify({ question, mainCharacter, originalTopic, isFollowUp, isFromSpeakerChip, sourceUrl, languageCode, displayTopic, searchQuery, newsCardSnapshot, replyTo, clientRequestId, scenarioContext }),
+          body: JSON.stringify({ question, mainCharacter, originalTopic, isFollowUp, isFromSpeakerChip, sourceUrl, languageCode, selectedCountry, displayTopic, searchQuery, newsCardSnapshot, replyTo, clientRequestId, scenarioContext }),
           signal: controller.signal,
         });
         // 🛡️ V62.1 BLOCK E: 409 세션 불일치 시 복구 플로우
