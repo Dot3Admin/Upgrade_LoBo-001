@@ -238,8 +238,8 @@ export default function ReportManagement() {
             >
               <CardContent className="p-4 flex items-center justify-between">
                 <div>
-                  <p className="text-sm text-slate-400">{config.label}</p>
-                  <p className="text-2xl font-bold">{statusCounts[key] || 0}</p>
+                  <p className="text-sm text-slate-300 font-medium">{config.label}</p>
+                  <p className="text-2xl font-bold text-white">{statusCounts[key] || 0}</p>
                 </div>
                 <div className={`w-3 h-3 rounded-full ${config.color}`} />
               </CardContent>
@@ -294,10 +294,10 @@ export default function ReportManagement() {
                           'text-gray-400'
                         }`} />
                         <div>
-                          <CardTitle className="text-base">
+                          <CardTitle className="text-base text-white">
                             {report.snapshot?.title || '제목 없음'}
                           </CardTitle>
-                          <p className="text-sm text-slate-400 mt-1">
+                          <p className="text-sm text-slate-300 mt-1">
                             작성자: {report.snapshot?.authorNickname || '알 수 없음'}
                           </p>
                         </div>
@@ -306,7 +306,7 @@ export default function ReportManagement() {
                         <Badge className={STATUS_CONFIG[report.status]?.color || 'bg-gray-500'}>
                           {STATUS_CONFIG[report.status]?.label || report.status}
                         </Badge>
-                        <span className="text-sm text-slate-400">
+                        <span className="text-sm text-slate-300">
                           {format(new Date(report.createdAt), 'yyyy.MM.dd HH:mm', { locale: ko })}
                         </span>
                         {isExpanded ? <ChevronUp className="w-5 h-5" /> : <ChevronDown className="w-5 h-5" />}
