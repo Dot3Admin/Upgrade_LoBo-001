@@ -43,7 +43,7 @@ export const COUNTRY_CONFIGS: Record<CountryCode, CountryConfig> = {
     name: '日本語',
     flag: '🇯🇵',
     language: '日本語',
-    languageCode: 'ja',
+    languageCode: 'jp',
     googleNewsParams: {
       hl: 'ja',
       gl: 'JP',

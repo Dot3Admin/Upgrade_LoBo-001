@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, ReactNode, useState } from 'react
 import { useTranslation } from 'react-i18next';
 import i18n from '../i18n';
 
-export type Language = 'ko' | 'en' | 'jp';
+export type Language = 'ko' | 'en' | 'jp' | 'es' | 'pt' | 'ph' | 'zh' | 'th' | 'hi' | 'ru';
 
 interface LanguageContextType {
   language: Language;
@@ -28,7 +28,8 @@ export const LanguageProvider = ({ children }: LanguageProviderProps) => {
   const { i18n: i18nInstance } = useTranslation();
   const [language, setLanguageState] = useState<Language>(() => {
     const savedLang = localStorage.getItem('i18nextLng');
-    if (savedLang && ['ko', 'en', 'jp'].includes(savedLang)) {
+    const supportedLangs = ['ko', 'en', 'jp', 'es', 'pt', 'ph', 'zh', 'th', 'hi', 'ru'];
+    if (savedLang && supportedLangs.includes(savedLang)) {
       return savedLang as Language;
     }
     return (i18nInstance.language || 'en') as Language;
