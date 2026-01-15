@@ -10579,11 +10579,13 @@ ${isSummonScenario ? `
       console.log(`[🎯 V149.0] RELAXED_MIN_TURNS=${RELAXED_MIN_TURNS} (80% 하한선)`);
     }
     
-    // 🎬 V510.3: 창작 장르 조기 분기 - while 루프(턴 검증) 전에 LLM 호출 후 바로 반환
+    // 🎬 V510.3 + V530.5: 창작 장르 조기 분기 - while 루프(턴 검증) 전에 LLM 호출 후 바로 반환
     // 창작 장르는 순수 서술체를 생성하므로 "|||" 구분자 없음 → 턴 수 검증 불필요
-    if (isCreativeGenreGlobal) {
+    // 🔴 V530.5 FIX: targetTurnCount > 1인 경우 멀티턴 파이프라인 사용 (MIN_TURNS 기준)
+    const forceOneShot = MIN_TURNS <= 1;
+    if (isCreativeGenreGlobal && forceOneShot) {
       try {
-        console.log(`[📖 V510.3 CREATIVE EARLY BRANCH] 창작 장르 (${scenarioGenre}) - 턴 검증 루프 건너뛰기`);
+        console.log(`[📖 V510.3 CREATIVE EARLY BRANCH] 창작 장르 (${scenarioGenre}) - 턴 검증 루프 건너뛰기 (forceOneShot=${forceOneShot})`);
         console.log(`[🔍 V510.3 DEBUG] model defined: ${!!model}, debatePrompt length: ${debatePrompt?.length || 0}`);
         
         // LLM 호출 (1회만)
