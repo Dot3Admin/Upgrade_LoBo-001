@@ -517,7 +517,47 @@ function toScenarioTurns(agentId: number, agentName: string, content: string): A
   }];
 }
 
-// 언어 코드를 LLM 호환 형식으로 정규화하는 함수
+// 🌍 V530.2: Country code to language code mapping (server-side authoritative source)
+// Supports both base codes and regional variants
+const COUNTRY_TO_LANGUAGE: Record<string, string> = {
+  // Base country codes
+  'kr': 'ko',
+  'us': 'en',
+  'jp': 'ja',  // 🌍 V530.1: jp → ja (ISO language code)
+  'es': 'es',
+  'pt': 'pt',
+  'br': 'pt',  // Brazil uses Portuguese
+  'ph': 'en',  // Philippines uses English (tl/fil also acceptable)
+  'cn': 'zh',
+  'tw': 'zh',  // Taiwan uses Chinese
+  'th': 'th',
+  'in': 'hi',
+  'ru': 'ru',
+  'mx': 'es',  // Mexico uses Spanish
+  // Regional variants (jp-JP, ko-KR, etc.)
+  'jp-jp': 'ja',
+  'ko-kr': 'ko',
+  'en-us': 'en',
+  'en-gb': 'en',
+  'zh-cn': 'zh',
+  'zh-tw': 'zh',
+  'zh-hant': 'zh',
+  'zh-hans': 'zh',
+  'es-es': 'es',
+  'es-mx': 'es',
+  'pt-br': 'pt',
+  'pt-pt': 'pt',
+  'fil': 'en',  // Filipino → use English for AI
+  'tl': 'en',   // Tagalog → use English for AI
+};
+
+// 🌍 V530.2: Derive language code from selectedCountry (authoritative)
+function deriveLanguageFromCountry(selectedCountry: string | undefined | null): string | null {
+  if (!selectedCountry) return null;
+  const normalized = selectedCountry.toLowerCase().trim();
+  return COUNTRY_TO_LANGUAGE[normalized] || null;
+}
+
 function normalizeLanguageCode(languageCode: string): string {
   const normalizedMap: Record<string, string> = {
     'ko': 'ko',
@@ -542,7 +582,10 @@ function normalizeLanguageCode(languageCode: string): string {
     'ru': 'ru',
     'russian': 'ru',
     'ja': 'ja',
+    'jp': 'ja',  // 🌍 V530.1: Support jp → ja normalization
     'japanese': 'ja',
+    'th': 'th',
+    'thai': 'th',
     'fr': 'fr',
     'french': 'fr',
     'de': 'de',
@@ -551,7 +594,6 @@ function normalizeLanguageCode(languageCode: string): string {
   
   return normalizedMap[languageCode.toLowerCase()] || 'en';
 }
-
 // 🔒 그룹 채팅 접근 권한 체크 미들웨어
 async function checkGroupChatAccess(req: any, res: any, next: any) {
   try {
@@ -8590,7 +8632,7 @@ ${lastScene.cliffhanger}
   app.post('/api/embed/:embedCode/scenario', async (req: any, res) => {
     try {
       const embedCode = req.params.embedCode;
-      const { question, mainCharacter, originalTopic, isFollowUp, isFromSpeakerChip, sourceUrl, languageCode, displayTopic, searchQuery, newsCardSnapshot, replyTo, clientRequestId, scenarioContext } = req.body;
+      const { question, mainCharacter, originalTopic, isFollowUp, isFromSpeakerChip, sourceUrl, languageCode, selectedCountry, displayTopic, searchQuery, newsCardSnapshot, replyTo, clientRequestId, scenarioContext } = req.body;
       
       // 🚨 V146.0: fanficOptions 데이터 도착 확인 (최상단 로깅)
       console.log(`[🚨 DATA_CHECK] fanficOptions:`, scenarioContext?.fanficOptions);
@@ -9540,7 +9582,9 @@ ${lastScene.cliffhanger}
           // 해결: 첫 질문 언어를 세션에 저장, 이후 모든 응답에 동일 언어 강제
           // ═══════════════════════════════════════════════════════════════════════════════
           const sessionLanguageKey = `verdict_lang_${groupChatId}`;
-          let effectiveLanguageCode = 'ko'; // 기본값
+          // 🌍 V530.1: selectedCountry 기반 언어 결정 (최우선)
+          const countryDerivedLang = deriveLanguageFromCountry(selectedCountry);
+          let effectiveLanguageCode = countryDerivedLang || normalizeLanguageCode(languageCode || 'ko'); // V530.1: selectedCountry > languageCode > ko
           
           // 🔄 V89.4: 새 대화 시작 시 언어 잠금 리셋 (이전 세션 언어 오염 방지)
           if (isInitialDebateEarly) {
@@ -9554,7 +9598,11 @@ ${lastScene.cliffhanger}
           // 세션에 저장된 언어가 있는지 확인
           const lockedLanguage = sessionCache.get(sessionLanguageKey) as string | undefined;
           
-          if (lockedLanguage) {
+          if (countryDerivedLang) {
+            // 🌍 V530.2: selectedCountry 기반 언어가 있으면 LANGUAGE_LOCK 우회
+            effectiveLanguageCode = countryDerivedLang;
+            console.log(`[🌍 V530.2 COUNTRY_PRIORITY] 국가 기반 언어 우선 적용: ${effectiveLanguageCode} (selectedCountry: ${selectedCountry})`);
+          } else if (lockedLanguage) {
             // 🔒 기존 세션 언어 사용 (Language Lock 활성)
             effectiveLanguageCode = lockedLanguage;
             console.log(`[🔒 V89.4 LANGUAGE_LOCK] 세션 언어 잠금 적용: ${effectiveLanguageCode} (첫 질문에서 감지됨)`);

@@ -9330,6 +9330,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
         isFromSpeakerChip: isFromSpeakerChip,
         sourceUrl: sourceUrl,
         languageCode: countryConfig.languageCode || i18n.language || 'ko',
+        selectedCountry: selectedCountry, // 🌍 V530.1: Server-side language derivation
         displayTopic: displayTopic,
         searchQuery: searchQuery,
         newsCardSnapshot: newsCardSnapshot,
@@ -9463,7 +9464,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
     
     // 시나리오 생성 API 호출
     // 🎯 Step 59: Hot Topic은 시스템 생성 질문이므로 Deep Search 리셋 안함
-    scenarioMutation.mutate({ question: fullQuestion, mainCharacter: characterName, isFromSpeakerChip: true, languageCode: countryConfig.languageCode || i18n.language || 'ko', clientRequestId: hotTopicRequestId });
+    scenarioMutation.mutate({ question: fullQuestion, mainCharacter: characterName, isFromSpeakerChip: true, languageCode: countryConfig.languageCode || i18n.language || 'ko', selectedCountry: selectedCountry, clientRequestId: hotTopicRequestId });
   };
 
   const handleSelectAgent = async (agentId: number) => {
@@ -15093,9 +15094,14 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                   <textarea
                     value={directorsNoteFields.coreSituation}
                     onChange={(e) => setDirectorsNoteFields(prev => ({ ...prev, coreSituation: e.target.value }))}
+                    onInput={(e) => {
+                      const target = e.target as HTMLTextAreaElement;
+                      target.style.height = 'auto';
+                      target.style.height = target.scrollHeight + 'px';
+                    }}
                     placeholder={t('callnask:scenario.keySituationPlaceholder')}
-                    className="w-full px-3 py-2 bg-slate-800 border border-amber-500/50 rounded-lg text-sm text-white placeholder:text-slate-500 focus:border-amber-400 focus:outline-none resize-none"
-                    rows={2}
+                    className="w-full px-3 py-2 bg-slate-800 border border-amber-500/50 rounded-lg text-sm text-white placeholder:text-slate-500 focus:border-amber-400 focus:outline-none resize-none overflow-hidden"
+                    style={{ minHeight: '4rem' }}
                     data-testid="input-core-situation"
                   />
                 </div>
