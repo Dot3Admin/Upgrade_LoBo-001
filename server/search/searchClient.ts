@@ -6653,7 +6653,7 @@ export async function generateDebateScenarioStream(
   // responseLanguage: 대화 내용 언어 (항상 사용자 언어)
   const usTickerForLang = extractUSTickerFromTopic(question);
   const castingLanguage = usTickerForLang ? 'en' : userLanguage;
-  const responseLanguage = userLanguage; // 항상 사용자 언어로 응답
+  const responseLanguage = languageCode || userLanguage; // 🌍 V530.3: languageCode 우선 (selectedCountry 기반)
   
   if (usTickerForLang) {
     console.log(`[🇺🇸 Step 183] US 티커 감지 (${usTickerForLang}) → 캐릭터: 영어, 대화: ${responseLanguage}`);
@@ -8540,7 +8540,7 @@ export async function generateDebateScenario(
   // responseLanguage: 대화 내용 언어 (항상 사용자 언어)
   const usTickerForLang = extractUSTickerFromTopic(question);
   const castingLanguage = usTickerForLang ? 'en' : userLanguage;
-  const responseLanguage = userLanguage; // 항상 사용자 언어로 응답
+  const responseLanguage = languageCode || userLanguage; // 🌍 V530.3: languageCode 우선 (selectedCountry 기반)
   
   if (usTickerForLang) {
     console.log(`[🇺🇸 Step 183] US 티커 감지 (${usTickerForLang}) → 캐릭터: 영어, 대화: ${responseLanguage}`);
