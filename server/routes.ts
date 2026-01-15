@@ -1,4 +1,5 @@
 import type { Express } from "express";
+import reportRoutes from "./reportRoutes";
 import { createServer, type Server } from "http";
 import multer from "multer";
 import path from "path";
@@ -1368,8 +1369,14 @@ export async function registerRoutes(app: Express): Promise<Server> {
 
   // 🌍 Step 1: LLM Analytics 미들웨어 - AI 생성 요청에서 Geo/Device 정보 자동 수집
   app.use('/api/callnask', llmAnalyticsMiddleware);
+  
   app.use('/api/group-chat', llmAnalyticsMiddleware);
+  
   app.use('/api/chat', llmAnalyticsMiddleware);
+
+  // 🚨 Report Routes for content reporting
+  app.use(reportRoutes);
+  
 
   // Initialize default agents if they don't exist
   try {

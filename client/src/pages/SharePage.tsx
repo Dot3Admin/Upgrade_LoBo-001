@@ -2,12 +2,14 @@ import { useParams } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import { Home, Share2, Check, ExternalLink, User, Heart, Eye, FileText } from "lucide-react";
+import { Home, Share2, Check, ExternalLink, User, Heart, Eye, FileText, AlertTriangle } from "lucide-react";
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { useState, useRef, useMemo, useEffect } from "react";
 import { ensureAuthorUuid } from "@/hooks/useSummonAuthor";
 import { useTranslation } from 'react-i18next';
+import { ReportModal } from '@/components/ReportModal';
+import { CountryCode } from '@/lib/countryConfig';
 
 interface SharedMessage {
   id: number;
@@ -326,6 +328,9 @@ export default function SharePage() {
   
   // 📜 V530: Disclaimer Modal
   const [showDisclaimerModal, setShowDisclaimerModal] = useState(false);
+  
+  // 🚨 Report Modal
+  const [showReportModal, setShowReportModal] = useState(false);
   
   const { data: sharedData, isLoading, error } = useQuery<SnapshotData>({
     queryKey: ['/api/share', shareId],
@@ -769,15 +774,35 @@ export default function SharePage() {
           <p className="text-[11px] text-[#888] leading-relaxed max-w-lg mx-auto">
             {t('sharePage.disclaimerText')}
           </p>
-          <button
-            onClick={() => setShowDisclaimerModal(true)}
-            className="mt-2 text-[11px] text-cyan-500 hover:text-cyan-400 underline transition-colors"
-            data-testid="link-disclaimer-terms"
-          >
-            {t('sharePage.disclaimerTitle')}
-          </button>
+          <div className="mt-2 flex items-center justify-center gap-2">
+            <button
+              onClick={() => setShowDisclaimerModal(true)}
+              className="text-[11px] text-cyan-500 hover:text-cyan-400 underline transition-colors"
+              data-testid="link-disclaimer-terms"
+            >
+              {t('sharePage.disclaimerTitle')}
+            </button>
+            <span className="text-slate-600">|</span>
+            <button
+              onClick={() => setShowReportModal(true)}
+              className="text-[11px] text-red-400 hover:text-red-300 transition-colors flex items-center gap-1"
+              data-testid="button-report-content"
+            >
+              <AlertTriangle className="w-3 h-3" />
+              Report
+            </button>
+          </div>
         </div>
         
+        {/* 🚨 Report Modal */}
+        <ReportModal
+          isOpen={showReportModal}
+          onClose={() => setShowReportModal(false)}
+          sharedPageId={shareId || ''}
+          snapshot={sharedData}
+          language={(localStorage.getItem('selectedCountry') as CountryCode) || 'us'}
+        />
+
         {/* 📜 V530: Disclaimer & Terms Modal */}
         <Dialog open={showDisclaimerModal} onOpenChange={setShowDisclaimerModal}>
           <DialogContent className="bg-slate-900 border-slate-700 max-w-2xl max-h-[80vh] overflow-y-auto">
