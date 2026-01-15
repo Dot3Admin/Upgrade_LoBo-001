@@ -9513,6 +9513,15 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
         adultContent: scenarioOptionsV2.adultContent || undefined,
       } : undefined;
       
+      // 🎬 V535.1: 캐릭터 수 기반 토큰 예산 동적 조절
+      // 캐릭터가 적으면 토큰 예산을 줄여 생성 시간 단축, 캐릭터가 많으면 충분한 분량 확보
+      // 캐릭터 0명 또는 미지정 시 기본값 1.0 (기존 동작 유지)
+      const characterCount = inheritedCharacters?.length || 0;
+      const tokenMultiplier = characterCount === 0 ? 1.0 : characterCount <= 2 ? 0.75 : characterCount === 3 ? 0.875 : 1.0;
+      // 최소 1000 토큰 보장 (API 제한 및 품질 유지)
+      const adjustedTokens = Math.max(1000, Math.round(scenarioTargetTokens * tokenMultiplier));
+      console.log(`[🎬 V535.1] Token budget: ${scenarioTargetTokens} × ${tokenMultiplier} (${characterCount} chars) = ${adjustedTokens}`);
+      
       const scenarioContext = {
         time: inheritedTime,
         location: inheritedLocation,
@@ -9521,7 +9530,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
         characters: inheritedCharacters, // 🎬 V520.10: 이전 Scene에서 상속
         genre: selectedGenre || undefined, // 🎬 V113.0
         coreSituation: activeSituation, // 🎬 V116.0: Director's Situation Priority
-        targetTokens: scenarioTargetTokens, // 🎬 V265.0: 토큰 기반 분량 (1000-8000)
+        targetTokens: adjustedTokens, // 🎬 V535.1: 캐릭터 수 기반 동적 토큰 (1000-8000)
         // 🎬 V521 Phase 3: fanficOptions에 HOME V2 옵션들 포함하여 전송
         fanficOptions: mergedFanficOptions,
         // 🎬 V520.10: Visual Narrative 플래그 - 창작 장르면 무조건 true
