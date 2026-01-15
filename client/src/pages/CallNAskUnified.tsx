@@ -6385,6 +6385,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
           topic: currentTopic,
           genre: selectedGenre,
           embedCode,
+          languageCode: countryConfig.languageCode, // i18n: 선택된 언어로 출력
           // V128.0: 사용자가 이미 입력한 필드 전달 (덮어쓰기 방지)
           existingFields: {
             coreSituation: scenarioFields.coreSituation?.trim() || null,

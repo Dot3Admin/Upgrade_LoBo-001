@@ -8109,13 +8109,14 @@ JSON 형식으로 응답해주세요:
   app.post('/api/scenario/suggest', async (req: any, res) => {
     try {
       // V521.3: emptyDropdowns 추가 (드롭다운 custom 상태 채우기)
-      const { characters, topic, genre, embedCode, existingFields, emptyFields, emptyDropdowns } = req.body;
+      const { characters, topic, genre, embedCode, existingFields, emptyFields, emptyDropdowns, languageCode } = req.body;
       
       console.log(`[🎬 V126.0 + V521.3] Scenario suggest request:`, { 
         characters, 
         topic: topic?.substring(0, 50), 
         genre,
         emptyFields,
+        languageCode,
         emptyDropdowns,
         existingFields: Object.keys(existingFields || {}).filter(k => existingFields[k])
       });
@@ -8141,6 +8142,12 @@ JSON 형식으로 응답해주세요:
         .join('\n');
       
       // 장르별 페르소나
+      // i18n: 언어별 출력 언어 이름 매핑
+      const languageNames: Record<string, string> = {
+        ko: 'Korean', en: 'English', jp: 'Japanese', es: 'Spanish',
+        pt: 'Portuguese', ph: 'Filipino', zh: 'Chinese', th: 'Thai', hi: 'Hindi', ru: 'Russian'
+      };
+      const outputLanguage = languageNames[languageCode] || 'Korean';
       const genrePersonas: Record<string, string> = {
         documentary: `당신은 다큐멘터리 전문 작가입니다. BBC/NHK급 심층 다큐를 제작해온 베테랑입니다.`,
         debate: `당신은 토론 프로그램 연출가입니다. 논쟁의 불꽃이 튀는 순간을 포착합니다.`,
@@ -8206,6 +8213,8 @@ ${existingInfo ? `\n[사용자가 이미 입력한 설정 - 이 내용과 개연
 
 ${fieldsToGenerate}
 ${dropdownsToGenerate}
+
+[중요] 모든 응답은 반드시 ${outputLanguage}로 작성하세요.
 
 JSON 형식으로 응답:
 {
@@ -17688,6 +17697,8 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
 3. office (오피스) - 상사-부하, 사내 연애, 전문직
 4. school (학원물) - 첫사랑, 소꿉친구, 청춘
 5. comedy (만담/코미디) - 풍자, 슬랩스틱, 티키타카
+
+[중요] 모든 응답은 반드시 ${outputLanguage}로 작성하세요.
 
 JSON 형식으로 응답:
 {
