@@ -5354,6 +5354,91 @@ export type { DebateScenario as VerdictScenario };
 // ═══════════════════════════════════════════════════════════════════════════════
 
 /**
+ * 🌐 V530: 언어 코드 정규화 헬퍼
+ * UI 언어 코드(jp, ko-KR 등)를 내부 표준 코드로 변환
+ * 반드시 options.languageCode에 적용하여 입력 언어 감지보다 우선
+ */
+function normalizeLanguageCode(code: string | undefined): string | undefined {
+  if (!code) return undefined;
+  
+  const normalized = code.toLowerCase().trim();
+  
+  // 언어 코드 매핑 테이블
+  const codeMap: Record<string, string> = {
+    'jp': 'ja',           // 일본어 비표준 → 표준
+    'ja': 'ja',           // 일본어 표준
+    'japanese': 'ja',
+    'ko': 'ko',           // 한국어 표준
+    'ko-kr': 'ko',
+    'korean': 'ko',
+    'en': 'en',           // 영어 표준
+    'en-us': 'en',
+    'en-gb': 'en',
+    'english': 'en',
+    'zh': 'zh',           // 중국어 표준
+    'zh-cn': 'zh',
+    'zh-hans': 'zh',
+    'zh-tw': 'zh',
+    'chinese': 'zh',
+    'es': 'es',           // 스페인어
+    'spanish': 'es',
+    'pt': 'pt',           // 포르투갈어
+    'pt-br': 'pt',
+    'portuguese': 'pt',
+    'th': 'th',           // 태국어
+    'thai': 'th',
+    'hi': 'hi',           // 힌디어
+    'hindi': 'hi',
+    'ru': 'ru',           // 러시아어
+    'russian': 'ru',
+    'tl': 'tl',           // 필리핀어
+    'ph': 'tl',
+    'filipino': 'tl',
+    'tagalog': 'tl',
+  };
+  
+  return codeMap[normalized] || normalized;
+}
+
+/**
+ * 🌐 V530: 정규화된 언어 코드를 출력 언어명으로 변환
+ */
+function getLanguageDisplayName(code: string): string {
+  const langMap: Record<string, string> = {
+    'ko': '한국어 (Korean)',
+    'ja': '日本語 (Japanese)',
+    'en': 'English',
+    'zh': '中文 (Chinese)',
+    'es': 'Español (Spanish)',
+    'pt': 'Português (Portuguese)',
+    'th': 'ภาษาไทย (Thai)',
+    'hi': 'हिन्दी (Hindi)',
+    'ru': 'Русский (Russian)',
+    'tl': 'Filipino/Tagalog',
+  };
+  return langMap[code] || 'English';
+}
+
+/**
+ * 🌐 V530: 정규화된 언어 코드를 짧은 언어명으로 변환
+ */
+function getLanguageShortName(code: string): string {
+  const langMap: Record<string, string> = {
+    'ko': '한국어',
+    'ja': '日本語',
+    'en': 'English',
+    'zh': '中文',
+    'es': 'español',
+    'pt': 'português',
+    'th': 'ภาษาไทย',
+    'hi': 'हिन्दी',
+    'ru': 'русский',
+    'tl': 'Filipino',
+  };
+  return langMap[code] || 'English';
+}
+
+/**
  * 🌐 Language Sync: 소스 언어 감지 (문자셋 스코어링)
  * 한글/영어/일어/중국어를 문자 비율로 판별
  */
@@ -6558,9 +6643,10 @@ export async function generateDebateScenarioStream(
   
   const topicKeywords = extractTopicKeywords(question);
   const detectedLanguage = detectSourceLanguage(question);
-  // 🌍 Step 106: languageCode가 명시적으로 제공되면 우선 사용, 없으면 질문에서 감지
-  const userLanguage = options?.languageCode || detectedLanguage;
-  console.log(`[🌍 Step 106] Language: provided="${options?.languageCode || 'none'}", detected="${detectedLanguage}", using="${userLanguage}"`);
+  const normalizedLangCode = normalizeLanguageCode(options?.languageCode);
+  // 🌐 V530: 명시적 언어코드가 있으면 반드시 그것을 사용 (입력 언어 감지 무시)
+  const userLanguage = normalizedLangCode || (detectedLanguage === 'korean' ? 'ko' : detectedLanguage === 'japanese' ? 'ja' : detectedLanguage === 'chinese' ? 'zh' : 'en');
+  console.log(`[🌍 V530] Language: provided="${options?.languageCode || 'none'}", normalized="${normalizedLangCode || 'none'}", detected="${detectedLanguage}", using="${userLanguage}"`);
   
   // 🇺🇸 Step 183: US 주식 감지 시 캐스팅 언어만 영어로, 대화 내용은 사용자 언어 유지
   // castingLanguage: 캐릭터 이름/역할 언어 (US 주식이면 영어)
@@ -8441,11 +8527,13 @@ export async function generateDebateScenario(
   console.log(`[🛡️ FIREWALL] 토픽 키워드: [${topicKeywords.join(', ')}]`);
   
   // ═══════════════════════════════════════════════════════════════════════════════
-  // 🌐 Language Sync - 소스 언어 감지 + Step 106: 명시적 languageCode 우선
+  // 🌐 V530: Language Sync - 정규화된 languageCode 우선 (입력 언어 무시)
   // ═══════════════════════════════════════════════════════════════════════════════
   const detectedLanguage = detectSourceLanguage(question);
-  const userLanguage = options?.languageCode || detectedLanguage;
-  console.log(`[🌍 Step 106] Language: provided="${options?.languageCode || 'none'}", detected="${detectedLanguage}", using="${userLanguage}"`);
+  const normalizedLangCode = normalizeLanguageCode(options?.languageCode);
+  // V530: 명시적 언어코드가 있으면 반드시 그것을 사용 (입력 언어 감지 무시)
+  const userLanguage = normalizedLangCode || (detectedLanguage === 'korean' ? 'ko' : detectedLanguage === 'japanese' ? 'ja' : detectedLanguage === 'chinese' ? 'zh' : 'en');
+  console.log(`[🌍 V530] Language: provided="${options?.languageCode || 'none'}", normalized="${normalizedLangCode || 'none'}", detected="${detectedLanguage}", using="${userLanguage}"`);
   
   // 🇺🇸 Step 183: US 주식 감지 시 캐스팅 언어만 영어로, 대화 내용은 사용자 언어 유지
   // castingLanguage: 캐릭터 이름/역할 언어 (US 주식이면 영어)
@@ -10266,16 +10354,21 @@ ${isSummonScenario ? '캐릭터들이 교차하며' : '첫 응답은 **2명만!*
 
 🚨 **JSON 사용 금지! Raw Text로만 응답하세요.**
 
-${isCreativeGenreGlobal ? `
 ═══════════════════════════════════════════════════════════════════════════════
-## ⚠️ CRITICAL LANGUAGE REQUIREMENT - 언어 출력 지시 (최우선!)
+## ⚠️ V530 CRITICAL LANGUAGE REQUIREMENT - 출력 언어 강제 (최우선!)
 ═══════════════════════════════════════════════════════════════════════════════
 
-🚨 **모든 출력은 반드시 ${userLanguage === 'ko' ? '한국어 (Korean)' : userLanguage === 'ja' || userLanguage === 'jp' ? '日本語 (Japanese)' : userLanguage === 'zh' ? '中文 (Chinese)' : userLanguage === 'es' ? 'Español (Spanish)' : userLanguage === 'pt' ? 'Português (Portuguese)' : userLanguage === 'th' ? 'ภาษาไทย (Thai)' : userLanguage === 'hi' ? 'हिन्दी (Hindi)' : userLanguage === 'ru' ? 'Русский (Russian)' : userLanguage === 'tl' ? 'Filipino/Tagalog' : 'English'}로 작성하세요!**
+🚨🚨🚨 **[MANDATORY] ALL OUTPUT MUST BE IN ${getLanguageDisplayName(userLanguage)}!** 🚨🚨🚨
+
+**입력 언어와 관계없이, 모든 출력은 반드시 ${getLanguageDisplayName(userLanguage)}로 작성하세요!**
+**Regardless of input language, ALL output MUST be written in ${getLanguageDisplayName(userLanguage)}!**
 
 - ✅ 캐릭터 이름은 사용자가 입력한 대로 유지 (윤아, トランプ, Trump 등)
-- ✅ 모든 대사, 지문, 내러티브, 내적 독백은 **${userLanguage === 'ko' ? '한국어' : userLanguage === 'ja' || userLanguage === 'jp' ? '日本語' : userLanguage === 'zh' ? '中文' : userLanguage === 'es' ? 'español' : userLanguage === 'pt' ? 'português' : userLanguage === 'th' ? 'ภาษาไทย' : userLanguage === 'hi' ? 'हिन्दी' : userLanguage === 'ru' ? 'русский' : userLanguage === 'tl' ? 'Filipino' : 'English'}**로 작성
-- ❌ 다른 언어 혼용 금지! 오직 ${userLanguage === 'ko' ? '한국어' : userLanguage === 'ja' || userLanguage === 'jp' ? '日本語' : userLanguage === 'zh' ? '中文' : userLanguage === 'es' ? 'español' : userLanguage === 'pt' ? 'português' : userLanguage === 'th' ? 'ภาษาไทย' : userLanguage === 'hi' ? 'हिन्दी' : userLanguage === 'ru' ? 'русский' : userLanguage === 'tl' ? 'Filipino' : 'English'}만 사용
+- ✅ 모든 대사, 지문, 내러티브, 내적 독백은 **${getLanguageShortName(userLanguage)}**로 작성
+- ❌ 다른 언어 혼용 절대 금지! 오직 ${getLanguageShortName(userLanguage)}만 사용
+- ❌ 입력에 한국어가 있어도, 출력은 반드시 ${getLanguageShortName(userLanguage)}!
+
+${isCreativeGenreGlobal ? `
 
 ${dynamicFanficPrompt}
 
