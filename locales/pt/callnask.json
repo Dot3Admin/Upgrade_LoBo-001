@@ -71,7 +71,24 @@
     "casting": "Casting",
     "newCharacter": "Adicionar Novo Personagem",
     "contentLength": "Comprimento do Conteúdo",
-    "newConflict": "Novo conflito/personagem aparece"
+    "newConflict": "Novo conflito/personagem aparece",
+    "directorsNote": "Director's Note",
+    "directorsNoteDesc": "Dirija cenas e personagens",
+    "newScene": "+ Nova Cena",
+    "editScene": "Editar Cena Existente",
+    "characters": "PERSONAGENS",
+    "contentLengthLabel": "COMPRIMENTO DO CONTEÚDO",
+    "sceneDirection": "DIREÇÃO DE CENA",
+    "genre": "GÊNERO",
+    "options": "OPÇÕES",
+    "aiRecommend": "IA Recomenda",
+    "reset": "Resetar",
+    "cancel": "Cancelar",
+    "continueGenerate": "Continuar",
+    "scene": "Cena",
+    "turns": "turnos",
+    "authorWriting": "O autor está escrevendo a Cena {{scene}}...",
+    "directSceneContext": "Contexto Direto de Cena"
   },
   "footer": {
     "disclaimer": "myDelu é uma plataforma de escrita criativa alimentada por IA. Todos os personagens e histórias gerados são fictícios e não representam as opiniões ou identidades de qualquer pessoa ou entidade real."

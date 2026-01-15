@@ -71,7 +71,24 @@
     "casting": "キャスティング",
     "newCharacter": "新キャラクター追加",
     "contentLength": "コンテンツの長さ",
-    "newConflict": "新しい葛藤/キャラクター登場"
+    "newConflict": "新しい葛藤/キャラクター登場",
+    "directorsNote": "Director's Note",
+    "directorsNoteDesc": "シーンとキャラクターを演出",
+    "newScene": "+ 新しいScene",
+    "editScene": "既存のSceneを編集",
+    "characters": "キャラクター",
+    "contentLengthLabel": "コンテンツの長さ",
+    "sceneDirection": "シーン演出",
+    "genre": "ジャンル",
+    "options": "オプション",
+    "aiRecommend": "AIおすすめ",
+    "reset": "リセット",
+    "cancel": "キャンセル",
+    "continueGenerate": "続行",
+    "scene": "Scene",
+    "turns": "ターン",
+    "authorWriting": "作家がScene {{scene}}を執筆中...",
+    "directSceneContext": "直接Sceneコンテキスト"
   },
   "footer": {
     "disclaimer": "myDeluはAI搭載のクリエイティブライティングプラットフォームです。生成されたすべてのキャラクターとストーリーはフィクションであり、実在の人物や団体の見解やアイデンティティを表すものではありません。"

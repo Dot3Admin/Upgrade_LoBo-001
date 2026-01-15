@@ -71,7 +71,24 @@
     "casting": "कास्टिंग",
     "newCharacter": "नया पात्र जोड़ें",
     "contentLength": "सामग्री लंबाई",
-    "newConflict": "नया संघर्ष/पात्र प्रकट होता है"
+    "newConflict": "नया संघर्ष/पात्र प्रकट होता है",
+    "directorsNote": "Director's Note",
+    "directorsNoteDesc": "दृश्यों और पात्रों का निर्देशन करें",
+    "newScene": "+ नया दृश्य",
+    "editScene": "मौजूदा दृश्य संपादित करें",
+    "characters": "पात्र",
+    "contentLengthLabel": "सामग्री लंबाई",
+    "sceneDirection": "दृश्य निर्देशन",
+    "genre": "शैली",
+    "options": "विकल्प",
+    "aiRecommend": "AI सुझाव",
+    "reset": "रीसेट",
+    "cancel": "रद्द करें",
+    "continueGenerate": "जारी रखें",
+    "scene": "दृश्य",
+    "turns": "टर्न",
+    "authorWriting": "लेखक दृश्य {{scene}} लिख रहा है...",
+    "directSceneContext": "प्रत्यक्ष दृश्य संदर्भ"
   },
   "footer": {
     "disclaimer": "myDelu एक AI-संचालित रचनात्मक लेखन मंच है। उत्पन्न सभी पात्र और कहानियां काल्पनिक हैं और किसी भी वास्तविक व्यक्ति या संस्था के विचारों या पहचान का प्रतिनिधित्व नहीं करती हैं।"

@@ -71,7 +71,24 @@
     "casting": "การคัดเลือกนักแสดง",
     "newCharacter": "เพิ่มตัวละครใหม่",
     "contentLength": "ความยาวเนื้อหา",
-    "newConflict": "ความขัดแย้ง/ตัวละครใหม่ปรากฏ"
+    "newConflict": "ความขัดแย้ง/ตัวละครใหม่ปรากฏ",
+    "directorsNote": "Director's Note",
+    "directorsNoteDesc": "กำกับฉากและตัวละคร",
+    "newScene": "+ ฉากใหม่",
+    "editScene": "แก้ไขฉากที่มีอยู่",
+    "characters": "ตัวละคร",
+    "contentLengthLabel": "ความยาวเนื้อหา",
+    "sceneDirection": "การกำกับฉาก",
+    "genre": "แนว",
+    "options": "ตัวเลือก",
+    "aiRecommend": "AI แนะนำ",
+    "reset": "รีเซ็ต",
+    "cancel": "ยกเลิก",
+    "continueGenerate": "ดำเนินการต่อ",
+    "scene": "ฉาก",
+    "turns": "เทิร์น",
+    "authorWriting": "นักเขียนกำลังเขียนฉาก {{scene}}...",
+    "directSceneContext": "บริบทฉากโดยตรง"
   },
   "footer": {
     "disclaimer": "myDelu เป็นแพลตฟอร์มการเขียนสร้างสรรค์ที่ขับเคลื่อนด้วย AI ตัวละครและเรื่องราวทั้งหมดที่สร้างขึ้นเป็นเรื่องสมมติและไม่ได้แสดงถึงมุมมองหรือตัวตนของบุคคลหรือหน่วยงานใดๆ ที่มีอยู่จริง"

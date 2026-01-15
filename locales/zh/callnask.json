@@ -71,7 +71,24 @@
     "casting": "选角",
     "newCharacter": "添加新角色",
     "contentLength": "内容长度",
-    "newConflict": "新冲突/角色出现"
+    "newConflict": "新冲突/角色出现",
+    "directorsNote": "Director's Note",
+    "directorsNoteDesc": "导演场景和角色",
+    "newScene": "+ 新场景",
+    "editScene": "编辑现有场景",
+    "characters": "角色",
+    "contentLengthLabel": "内容长度",
+    "sceneDirection": "场景指导",
+    "genre": "类型",
+    "options": "选项",
+    "aiRecommend": "AI推荐",
+    "reset": "重置",
+    "cancel": "取消",
+    "continueGenerate": "继续生成",
+    "scene": "场景",
+    "turns": "回合",
+    "authorWriting": "作者正在撰写场景 {{scene}}...",
+    "directSceneContext": "直接场景上下文"
   },
   "footer": {
     "disclaimer": "myDelu是一个AI驱动的创意写作平台。所有生成的角色和故事都是虚构的，不代表任何真实人物或实体的观点或身份。"

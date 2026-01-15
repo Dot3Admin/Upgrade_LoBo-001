@@ -71,7 +71,24 @@
     "casting": "캐스팅",
     "newCharacter": "새 인물 추가",
     "contentLength": "콘텐츠 분량",
-    "newConflict": "새로운 갈등/인물 등장"
+    "newConflict": "새로운 갈등/인물 등장",
+    "directorsNote": "Director's Note",
+    "directorsNoteDesc": "장면과 인물을 연출하세요",
+    "newScene": "+ 새 Scene",
+    "editScene": "기존 Scene 수정",
+    "characters": "CHARACTERS",
+    "contentLengthLabel": "CONTENT LENGTH",
+    "sceneDirection": "SCENE DIRECTION",
+    "genre": "GENRE",
+    "options": "OPTIONS",
+    "aiRecommend": "AI 추천",
+    "reset": "리셋",
+    "cancel": "취소",
+    "continueGenerate": "계속 생성",
+    "scene": "Scene",
+    "turns": "턴",
+    "authorWriting": "작가가 Scene {{scene}}을 집필 중입니다...",
+    "directSceneContext": "직접 Scene 맥락"
   },
   "footer": {
     "disclaimer": "myDelu는 AI 기반 창작 플랫폼입니다. 생성된 모든 캐릭터와 이야기는 허구이며, 실제 인물이나 단체를 대표하지 않습니다."

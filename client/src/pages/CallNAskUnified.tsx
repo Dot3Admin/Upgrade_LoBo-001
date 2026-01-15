@@ -14359,9 +14359,9 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
           {viewMode === 'CHAT' && currentSceneNumber > 0 && displayedMessages.length > 0 && selectedGenre && (
             <div className="flex justify-center mb-2">
               <div className="flex items-center gap-2 px-3 py-1 bg-slate-800/60 border border-slate-700 rounded-full text-xs">
-                <span className="text-purple-400 font-medium">Scene {currentSceneNumber}</span>
+                <span className="text-purple-400 font-medium">{t('callnask:director.scene')} {currentSceneNumber}</span>
                 <div className="w-px h-3 bg-slate-600" />
-                <span className="text-slate-400">{turnsInCurrentScene} turns</span>
+                <span className="text-slate-400">{turnsInCurrentScene} {t('callnask:director.turns')}</span>
               </div>
             </div>
           )}
@@ -14392,7 +14392,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                     <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                       <path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>
                     </svg>
-                    Director's Note
+                    {t('callnask:director.directorsNote')}
                   </button>
                 ) : (
                   <button
@@ -14542,9 +14542,9 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                   <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>
                   </svg>
-                  Director's Note
+                  {t('callnask:director.directorsNote')}
                 </DrawerTitle>
-                <p className="text-xs text-slate-400 mt-1">장면과 인물을 연출하세요</p>
+                <p className="text-xs text-slate-400 mt-1">{t('callnask:director.directorsNoteDesc')}</p>
                 
                 {/* 🎬 V117.0: Mode Toggle */}
                 {/* 🎬 V161.0: 새 Scene 버튼 클릭 시 가장 최근 Scene 설정 상속 (genre, fanficOptions 포함) */}
@@ -14592,7 +14592,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                     }`}
                     data-testid="button-mode-new-scene"
                   >
-                    + 새 Scene
+                    {t('callnask:director.newScene')}
                   </button>
                   <button
                     onClick={() => {
@@ -14609,8 +14609,8 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                     data-testid="button-mode-edit-scene"
                   >
                     {focusedSceneIndex !== null && sceneHistory[focusedSceneIndex] 
-                      ? `Scene ${sceneHistory[focusedSceneIndex].sceneNumber} 수정` 
-                      : '기존 Scene 수정'}
+                      ? `${t('callnask:director.scene')} ${sceneHistory[focusedSceneIndex].sceneNumber}` 
+                      : t('callnask:director.editScene')}
                   </button>
                 </div>
                 
@@ -14639,14 +14639,14 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                 {/* 🎬 V524: 1. CASTING (인물 관리) - 순서 변경: 최상단 */}
                 <div className="space-y-3">
                   <div className="flex items-center gap-2">
-                    <span className="text-amber-400 font-semibold text-sm">CHARACTERS</span>
+                    <span className="text-amber-400 font-semibold text-sm">{t('callnask:director.characters')}</span>
                     <div className="flex-1 h-px bg-slate-700" />
                   </div>
                   
                   {/* 현재 참여 인물 리스트 */}
                   <div className="flex flex-wrap gap-2">
                     {characterInputChips.length === 0 ? (
-                      <span className="text-xs text-slate-500 italic">참여 인물이 없습니다</span>
+                      <span className="text-xs text-slate-500 italic">{t('callnask:characters.noParticipants')}</span>
                     ) : (
                       characterInputChips.map((char, idx) => (
                         <div 
@@ -14674,7 +14674,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                       value={directorsNoteNewCharacter}
                       onChange={(e) => setDirectorsNoteNewCharacter(e.target.value)}
                       onKeyDown={(e) => e.key === 'Enter' && handleDirectorsNoteAddCharacter()}
-                      placeholder="예: 셜록 홈즈(탐정)"
+                      placeholder={t('callnask:characters.placeholder')}
                       className="flex-1 px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-sm text-white placeholder:text-slate-500 focus:border-purple-500 focus:outline-none"
                       data-testid="input-new-character"
                     />
@@ -14684,7 +14684,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                       className="px-3 py-2 bg-purple-600 hover:bg-purple-500 disabled:bg-slate-700 disabled:text-slate-500 text-white text-sm rounded-lg transition-colors"
                       data-testid="button-add-character"
                     >
-                      + 추가
+                      {t('callnask:director.newCharacter')}
                     </button>
                   </div>
                 </div>
@@ -14692,15 +14692,15 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                 {/* 🎬 V524: 2. CONTENT LENGTH (분량 조절) */}
                 <div className="space-y-3">
                   <div className="flex items-center gap-2">
-                    <span className="text-amber-400 font-semibold text-sm">CONTENT LENGTH</span>
+                    <span className="text-amber-400 font-semibold text-sm">{t('callnask:director.contentLengthLabel')}</span>
                     <div className="flex-1 h-px bg-slate-700" />
                   </div>
                   
                   <div className="space-y-2">
                     <div className="flex justify-between items-center">
-                      <label className="text-xs text-slate-400">이번 Scene 분량</label>
+                      <label className="text-xs text-slate-400">{t('callnask:length.thisScene')}</label>
                       <span className="text-sm font-bold text-cyan-400">
-                        {scenarioTargetTokens <= 2000 ? '짧게' : scenarioTargetTokens <= 4000 ? '보통' : scenarioTargetTokens <= 6000 ? '길게' : '최대'} ({(scenarioTargetTokens / 1000).toFixed(1)}k)
+                        {scenarioTargetTokens <= 2000 ? t('callnask:length.short') : scenarioTargetTokens <= 4000 ? t('callnask:length.normal') : scenarioTargetTokens <= 6000 ? t('callnask:length.normal') : t('callnask:length.max')} ({(scenarioTargetTokens / 1000).toFixed(1)}k)
                       </span>
                     </div>
                     <input
@@ -14714,8 +14714,8 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                       data-testid="slider-directors-note-tokens"
                     />
                     <div className="flex justify-between text-xs text-slate-500">
-                      <span>짧게</span>
-                      <span>최대</span>
+                      <span>{t('callnask:length.short')}</span>
+                      <span>{t('callnask:length.max')}</span>
                     </div>
                   </div>
                 </div>
@@ -14723,7 +14723,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                 {/* 🎬 V524: 3. SCENE DIRECTION (장면 연출) + AI 추천 */}
                 <div className="space-y-3">
                   <div className="flex items-center gap-2">
-                    <span className="text-amber-400 font-semibold text-sm">SCENE DIRECTION</span>
+                    <span className="text-amber-400 font-semibold text-sm">{t('callnask:director.sceneDirection')}</span>
                     <div className="flex-1 h-px bg-slate-700" />
                     <div className="relative">
                       <div className={`flex items-center rounded-md overflow-hidden ${showAIRecommendOptions ? 'ring-2 ring-cyan-400 ring-offset-1 ring-offset-slate-900' : ''}`}>
@@ -14746,7 +14746,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                               <svg xmlns="http://www.w3.org/2000/svg" className="w-3 h-3" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                                 <path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/>
                               </svg>
-                              AI 추천
+                              {t('callnask:director.aiRecommend')}
                             </>
                           )}
                         </button>
@@ -14864,7 +14864,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                       className="px-2 py-1 bg-slate-700 hover:bg-slate-600 disabled:opacity-50 text-slate-300 text-xs rounded-md transition-all whitespace-nowrap"
                       data-testid="button-directors-note-reset"
                     >
-                      리셋
+                      {t('callnask:director.reset')}
                     </button>
                   </div>
                   
@@ -14878,7 +14878,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                           <line x1="12" y1="8" x2="12.01" y2="8"/>
                         </svg>
                         <div className="flex-1 min-w-0">
-                          <p className="text-[10px] text-cyan-400 font-medium mb-0.5">📍 직전 Scene 맥락</p>
+                          <p className="text-[10px] text-cyan-400 font-medium mb-0.5">📍 {t('callnask:director.directSceneContext')}</p>
                           <p className="text-[11px] text-slate-400 leading-relaxed truncate" title={previousSceneSummary}>
                             {previousSceneSummary}
                           </p>
@@ -14891,7 +14891,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                 {/* 🎬 V524: 4. GENRE (장르 선택) */}
                 <div className="space-y-3">
                   <div className="flex items-center gap-2">
-                    <span className="text-amber-400 font-semibold text-sm">GENRE</span>
+                    <span className="text-amber-400 font-semibold text-sm">{t('callnask:director.genre')}</span>
                     <div className="flex-1 h-px bg-slate-700" />
                   </div>
                   <div className="flex flex-wrap gap-2">
@@ -14924,7 +14924,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                 {/* 🎬 V524: 5. 옵션 드롭다운 그리드 (HOME V2 스타일) - fanficOptions 상태 유지 */}
                 <div className="space-y-3">
                   <div className="flex items-center gap-2">
-                    <span className="text-amber-400 font-semibold text-sm">OPTIONS</span>
+                    <span className="text-amber-400 font-semibold text-sm">{t('callnask:director.options')}</span>
                     <div className="flex-1 h-px bg-slate-700" />
                   </div>
                   
@@ -15140,7 +15140,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                   className="flex-1 py-3 bg-slate-700 hover:bg-slate-600 text-white rounded-xl transition-colors"
                   data-testid="button-directors-cancel"
                 >
-                  {t('callnask:toast.cancel')}
+                  {t('callnask:director.cancel')}
                 </button>
                 <button
                   onClick={handleDirectorsNoteSubmit}
@@ -15174,7 +15174,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                       <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                         <polygon points="5 3 19 12 5 21 5 3"/>
                       </svg>
-                      시작
+                      {t('callnask:actions.next')}
                     </>
                   )}
                 </button>
@@ -15846,9 +15846,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
             {/* 메시지 */}
             <div className="text-center space-y-3">
               <p className="text-xl font-medium text-white">
-                {countryConfig.languageCode === 'ko' 
-                  ? `작가가 Scene ${currentSceneNumber}을 집필 중입니다...` 
-                  : `The author is writing Scene ${currentSceneNumber}...`}
+                {t('callnask:director.authorWriting', { scene: currentSceneNumber })}
               </p>
               
               {/* 진행률 표시 */}
@@ -15857,7 +15855,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                   <span className="text-purple-400 font-medium">{generationProgress.current}</span>
                   <span>/</span>
                   <span>{generationProgress.total}</span>
-                  <span>{countryConfig.languageCode === 'ko' ? '턴' : 'turns'}</span>
+                  <span>{t('callnask:director.turns')}</span>
                 </div>
                 <div className="w-48 h-2 bg-slate-700 rounded-full overflow-hidden">
                   <div 

@@ -71,7 +71,24 @@
     "casting": "Casting",
     "newCharacter": "Magdagdag ng Bagong Karakter",
     "contentLength": "Haba ng Content",
-    "newConflict": "Bagong conflict/karakter lumilitaw"
+    "newConflict": "Bagong conflict/karakter lumilitaw",
+    "directorsNote": "Director's Note",
+    "directorsNoteDesc": "I-direct ang mga eksena at karakter",
+    "newScene": "+ Bagong Scene",
+    "editScene": "I-edit ang Umiiral na Scene",
+    "characters": "MGA KARAKTER",
+    "contentLengthLabel": "HABA NG CONTENT",
+    "sceneDirection": "DIREKSYON NG EKSENA",
+    "genre": "GENRE",
+    "options": "MGA OPSYON",
+    "aiRecommend": "AI Recommend",
+    "reset": "I-reset",
+    "cancel": "Kanselahin",
+    "continueGenerate": "Magpatuloy",
+    "scene": "Scene",
+    "turns": "turns",
+    "authorWriting": "Ang may-akda ay nagsusulat ng Scene {{scene}}...",
+    "directSceneContext": "Direktang Scene Context"
   },
   "footer": {
     "disclaimer": "Ang myDelu ay isang AI-powered creative writing platform. Lahat ng mga karakter at kwento na nabuo ay fictional at hindi kumakatawan sa mga pananaw o pagkakakilanlan ng sinumang tunay na tao o entity."
