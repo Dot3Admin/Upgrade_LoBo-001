@@ -8201,6 +8201,11 @@ JSON 형식으로 응답해주세요:
       
       const prompt = `${selectedPersona}
 
+[⚠️ CRITICAL LANGUAGE REQUIREMENT]
+You MUST write ALL responses in ${outputLanguage} language ONLY.
+Character names can remain in their original language, but ALL descriptions, situations, worldview, and plot MUST be written in ${outputLanguage}.
+This is a strict requirement - do NOT use any other language for the content.
+
 [입력 정보]
 참여 인물: ${characterList}
 핵심 상황: ${topicDesc}
@@ -8214,7 +8219,7 @@ ${existingInfo ? `\n[사용자가 이미 입력한 설정 - 이 내용과 개연
 ${fieldsToGenerate}
 ${dropdownsToGenerate}
 
-[중요] 모든 응답은 반드시 ${outputLanguage}로 작성하세요.
+[⚠️ REMINDER] Write ALL content in ${outputLanguage}. Character names stay as-is, but descriptions must be in ${outputLanguage}.
 
 JSON 형식으로 응답:
 {
