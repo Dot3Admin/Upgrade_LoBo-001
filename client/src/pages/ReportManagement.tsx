@@ -221,7 +221,7 @@ export default function ReportManagement() {
         <div className="flex items-center gap-3 mb-8">
           <AlertTriangle className="w-8 h-8 text-red-400" />
           <h1 className="text-2xl font-bold">신고 관리</h1>
-          <Badge variant="outline" className="ml-2">
+          <Badge variant="outline" className="ml-2 text-white border-slate-500">
             총 {reports.length}건
           </Badge>
         </div>
@@ -318,11 +318,11 @@ export default function ReportManagement() {
                     <CardContent className="border-t border-slate-700 pt-4 space-y-4">
                       <div className="grid grid-cols-2 gap-4">
                         <div>
-                          <p className="text-sm text-slate-400 mb-1">신고 사유</p>
+                          <p className="text-sm text-slate-300 mb-1">신고 사유</p>
                           <p className="text-white bg-slate-800 p-3 rounded">{report.reason}</p>
                         </div>
                         <div>
-                          <p className="text-sm text-slate-400 mb-1">신고자 정보</p>
+                          <p className="text-sm text-slate-300 mb-1">신고자 정보</p>
                           <p className="text-white bg-slate-800 p-3 rounded">
                             {report.reporterInfo?.country || '알 수 없음'} / {report.reporterInfo?.city || '알 수 없음'}
                           </p>
@@ -330,9 +330,9 @@ export default function ReportManagement() {
                       </div>
                       
                       <div>
-                        <p className="text-sm text-slate-400 mb-1">공유 페이지 ID</p>
+                        <p className="text-sm text-slate-300 mb-1">공유 페이지 ID</p>
                         <div className="flex items-center gap-2">
-                          <code className="text-xs bg-slate-800 px-2 py-1 rounded">{report.sharedPageId}</code>
+                          <code className="text-xs text-cyan-300 bg-slate-800 px-2 py-1 rounded">{report.sharedPageId}</code>
                           <a 
                             href={`/share/${report.sharedPageId}`}
                             target="_blank"
@@ -347,7 +347,7 @@ export default function ReportManagement() {
 
                       {report.snapshot?.messages && report.snapshot.messages.length > 0 && (
                         <div>
-                          <p className="text-sm text-slate-400 mb-1">콘텐츠 미리보기</p>
+                          <p className="text-sm text-slate-300 mb-1">콘텐츠 미리보기</p>
                           <div className="bg-slate-800 p-3 rounded max-h-40 overflow-y-auto text-sm">
                             {report.snapshot.messages.slice(0, 3).map((msg, idx) => (
                               <div key={idx} className="mb-2">
@@ -364,7 +364,7 @@ export default function ReportManagement() {
 
                       {report.adminNote && (
                         <div>
-                          <p className="text-sm text-slate-400 mb-1">관리자 메모</p>
+                          <p className="text-sm text-slate-300 mb-1">관리자 메모</p>
                           <p className="text-white bg-slate-800 p-3 rounded">{report.adminNote}</p>
                         </div>
                       )}
