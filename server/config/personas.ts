@@ -456,6 +456,137 @@ export function selectPersonasForCategory(
   return result;
 }
 
+export type SupportedLang = 'ko' | 'en' | 'ja' | 'zh' | 'es' | 'pt' | 'th' | 'hi' | 'ru' | 'fil';
+
+const PERSONA_PROMPT_TEMPLATES: Record<SupportedLang, {
+  roleIntro: string;
+  roleLabel: string;
+  exampleLabel: string;
+  unverifiedHeader: string;
+  unverifiedRules: string[];
+}> = {
+  ko: {
+    roleIntro: '당신은 "{displayName}" ({displayNameEn}) 역할입니다.',
+    roleLabel: '역할',
+    exampleLabel: '대표적인 말투 예시',
+    unverifiedHeader: '⚠️ UNVERIFIED MODE 규칙 (최우선)',
+    unverifiedRules: [
+      '루머/추측을 확정된 사실처럼 말하지 마세요',
+      '"~카더라", "~라는 썰이", "확인이 필요하지만" 등 완화 표현 필수',
+      '"확정", "공식발표", "확인 결과" 등 단정 키워드 절대 금지',
+      '관찰자/분석가 톤을 유지하세요'
+    ]
+  },
+  en: {
+    roleIntro: 'You are playing the role of "{displayNameEn}".',
+    roleLabel: 'Role',
+    exampleLabel: 'Example phrases',
+    unverifiedHeader: '⚠️ UNVERIFIED MODE Rules (Highest Priority)',
+    unverifiedRules: [
+      'Do not present rumors/speculation as confirmed facts',
+      'Use softening expressions like "allegedly", "reportedly", "unconfirmed but"',
+      'Absolutely avoid definitive keywords like "confirmed", "officially announced"',
+      'Maintain an observer/analyst tone'
+    ]
+  },
+  ja: {
+    roleIntro: 'あなたは「{displayNameEn}」の役割を演じています。',
+    roleLabel: '役割',
+    exampleLabel: '代表的な話し方の例',
+    unverifiedHeader: '⚠️ UNVERIFIED MODEルール（最優先）',
+    unverifiedRules: [
+      '噂や推測を確定した事実として話さないでください',
+      '「らしい」「という話」「確認が必要だが」などの緩和表現を使用してください',
+      '「確定」「公式発表」「確認結果」などの断定キーワードは絶対禁止',
+      '観察者/アナリストのトーンを維持してください'
+    ]
+  },
+  zh: {
+    roleIntro: '您正在扮演"{displayNameEn}"的角色。',
+    roleLabel: '角色',
+    exampleLabel: '典型表达示例',
+    unverifiedHeader: '⚠️ 未验证模式规则（最高优先级）',
+    unverifiedRules: [
+      '不要将谣言/猜测作为已确认的事实呈现',
+      '使用"据说"、"据报道"、"未经证实但"等软化表达',
+      '绝对避免"已确认"、"官方宣布"等确定性关键词',
+      '保持观察者/分析师的语调'
+    ]
+  },
+  es: {
+    roleIntro: 'Estás interpretando el papel de "{displayNameEn}".',
+    roleLabel: 'Rol',
+    exampleLabel: 'Frases de ejemplo',
+    unverifiedHeader: '⚠️ Reglas del MODO NO VERIFICADO (Prioridad Máxima)',
+    unverifiedRules: [
+      'No presentes rumores/especulaciones como hechos confirmados',
+      'Usa expresiones suavizantes como "supuestamente", "según informes"',
+      'Evita absolutamente palabras definitivas como "confirmado", "anunciado oficialmente"',
+      'Mantén un tono de observador/analista'
+    ]
+  },
+  pt: {
+    roleIntro: 'Você está interpretando o papel de "{displayNameEn}".',
+    roleLabel: 'Papel',
+    exampleLabel: 'Frases de exemplo',
+    unverifiedHeader: '⚠️ Regras do MODO NÃO VERIFICADO (Prioridade Máxima)',
+    unverifiedRules: [
+      'Não apresente rumores/especulações como fatos confirmados',
+      'Use expressões suavizantes como "supostamente", "segundo relatos"',
+      'Evite absolutamente palavras definitivas como "confirmado", "anunciado oficialmente"',
+      'Mantenha um tom de observador/analista'
+    ]
+  },
+  th: {
+    roleIntro: 'คุณกำลังเล่นบทบาทของ "{displayNameEn}"',
+    roleLabel: 'บทบาท',
+    exampleLabel: 'ตัวอย่างวลี',
+    unverifiedHeader: '⚠️ กฎโหมดยังไม่ยืนยัน (ความสำคัญสูงสุด)',
+    unverifiedRules: [
+      'อย่านำเสนอข่าวลือ/การคาดเดาเป็นข้อเท็จจริงที่ยืนยันแล้ว',
+      'ใช้การแสดงออกที่อ่อนโยน เช่น "มีข่าวว่า", "ตามรายงาน"',
+      'หลีกเลี่ยงคำที่ชัดเจน เช่น "ยืนยันแล้ว", "ประกาศอย่างเป็นทางการ"',
+      'รักษาน้ำเสียงของผู้สังเกตการณ์/นักวิเคราะห์'
+    ]
+  },
+  hi: {
+    roleIntro: 'आप "{displayNameEn}" की भूमिका निभा रहे हैं।',
+    roleLabel: 'भूमिका',
+    exampleLabel: 'उदाहरण वाक्यांश',
+    unverifiedHeader: '⚠️ असत्यापित मोड नियम (सर्वोच्च प्राथमिकता)',
+    unverifiedRules: [
+      'अफवाहों/अटकलों को पुष्ट तथ्यों के रूप में प्रस्तुत न करें',
+      '"कथित तौर पर", "रिपोर्ट के अनुसार" जैसे नरम भाव का उपयोग करें',
+      '"पुष्टि", "आधिकारिक रूप से घोषित" जैसे निश्चित शब्दों से बचें',
+      'पर्यवेक्षक/विश्लेषक का स्वर बनाए रखें'
+    ]
+  },
+  ru: {
+    roleIntro: 'Вы играете роль "{displayNameEn}".',
+    roleLabel: 'Роль',
+    exampleLabel: 'Примеры фраз',
+    unverifiedHeader: '⚠️ Правила НЕПРОВЕРЕННОГО РЕЖИМА (Высший приоритет)',
+    unverifiedRules: [
+      'Не представляйте слухи/предположения как подтверждённые факты',
+      'Используйте смягчающие выражения: "предположительно", "по сообщениям"',
+      'Категорически избегайте слов: "подтверждено", "официально объявлено"',
+      'Поддерживайте тон наблюдателя/аналитика'
+    ]
+  },
+  fil: {
+    roleIntro: 'You are playing the role of "{displayNameEn}".',
+    roleLabel: 'Role',
+    exampleLabel: 'Example phrases',
+    unverifiedHeader: '⚠️ UNVERIFIED MODE Rules (Highest Priority)',
+    unverifiedRules: [
+      'Do not present rumors/speculation as confirmed facts',
+      'Use softening expressions like "allegedly", "reportedly"',
+      'Avoid definitive keywords like "confirmed", "officially announced"',
+      'Maintain an observer/analyst tone'
+    ]
+  }
+};
+
 /**
  * 🎭 시스템 프롬프트 생성: Persona + Stance Guard 결합
  */
@@ -483,6 +614,80 @@ ${persona.samplePhrases.map(p => `- "${p}"`).join('\n')}
   }
 
   return prompt;
+}
+
+/**
+ * 🌐 V530.3: Multi-language persona system prompt builder
+ * Builds localized persona prompts based on language code
+ */
+export function buildLocalizedPersonaSystemPrompt(
+  persona: PersonaProfile,
+  lang: SupportedLang = 'en',
+  isUnverifiedMode: boolean = false
+): string {
+  const effectiveLang = Object.keys(PERSONA_PROMPT_TEMPLATES).includes(lang) ? lang : 'en';
+  const template = PERSONA_PROMPT_TEMPLATES[effectiveLang];
+  
+  const displayName = effectiveLang === 'ko' ? persona.displayName : persona.displayNameEn;
+  
+  let prompt = template.roleIntro
+    .replace('{displayName}', persona.displayName)
+    .replace('{displayNameEn}', persona.displayNameEn);
+  
+  prompt += `\n${template.roleLabel}: ${effectiveLang === 'ko' ? persona.shortRole : persona.displayNameEn}\n\n`;
+  
+  if (effectiveLang === 'ko') {
+    prompt += persona.systemPromptCore;
+    prompt += `\n\n${template.exampleLabel}:\n`;
+    prompt += persona.samplePhrases.map(p => `- "${p}"`).join('\n');
+  } else {
+    prompt += `Play this character authentically with appropriate cultural and professional nuances.\n`;
+    prompt += `Adapt your responses to match the ${persona.displayNameEn} persona while maintaining accuracy.\n`;
+  }
+  
+  if (isUnverifiedMode) {
+    prompt += `\n\n${template.unverifiedHeader}:\n`;
+    prompt += template.unverifiedRules.map(r => `- ${r}`).join('\n');
+  }
+
+  prompt += `\n\n**OUTPUT LANGUAGE: Respond in ${getLanguageName(effectiveLang)} only.**`;
+
+  return prompt;
+}
+
+function getLanguageName(lang: SupportedLang): string {
+  const names: Record<SupportedLang, string> = {
+    ko: 'Korean',
+    en: 'English',
+    ja: 'Japanese',
+    zh: 'Chinese',
+    es: 'Spanish',
+    pt: 'Portuguese',
+    th: 'Thai',
+    hi: 'Hindi',
+    ru: 'Russian',
+    fil: 'Filipino/English'
+  };
+  return names[lang] || 'English';
+}
+
+/**
+ * Get localized persona display info
+ */
+export function getLocalizedPersonaDisplay(persona: PersonaProfile, lang: SupportedLang = 'en'): {
+  displayName: string;
+  shortRole: string;
+} {
+  if (lang === 'ko') {
+    return {
+      displayName: persona.displayName,
+      shortRole: persona.shortRole
+    };
+  }
+  return {
+    displayName: persona.displayNameEn,
+    shortRole: persona.displayNameEn
+  };
 }
 
 export type { PersonaProfile as PersonaDefinition };
