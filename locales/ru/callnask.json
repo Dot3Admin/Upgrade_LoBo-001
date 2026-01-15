@@ -225,7 +225,11 @@
     "aiRecommendComplete": "Рекомендация ИИ завершена",
     "fieldsFilledDescription": "{{count}} полей заполнено. Редактируйте свободно.",
     "recommendFailed": "Ошибка рекомендации",
-    "scenarioLoadError": "Произошла ошибка при загрузке настроек сценария."
+    "scenarioLoadError": "Произошла ошибка при загрузке настроек сценария.",
+    "characterInsufficient": "Недостаточно персонажей",
+    "characterInsufficientDesc": "Пожалуйста, введите как минимум 2 персонажа.",
+    "genreRequired": "Выберите жанр",
+    "genreRequiredDesc": "ИИ порекомендует сценарий, подходящий для жанра."
   },
   "share": {
     "title": "Поделиться",

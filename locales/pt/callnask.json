@@ -225,7 +225,11 @@
     "aiRecommendComplete": "Recomendação IA Concluída",
     "fieldsFilledDescription": "{{count}} campos foram preenchidos. Sinta-se à vontade para editar.",
     "recommendFailed": "Recomendação Falhou",
-    "scenarioLoadError": "Ocorreu um erro ao carregar as configurações do cenário."
+    "scenarioLoadError": "Ocorreu um erro ao carregar as configurações do cenário.",
+    "characterInsufficient": "Personagens insuficientes",
+    "characterInsufficientDesc": "Por favor, insira pelo menos 2 personagens.",
+    "genreRequired": "Selecione um gênero",
+    "genreRequiredDesc": "A IA recomendará um cenário adequado ao gênero."
   },
   "share": {
     "title": "Compartilhar",

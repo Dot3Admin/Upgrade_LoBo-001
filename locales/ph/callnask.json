@@ -225,7 +225,11 @@
     "aiRecommendComplete": "AI Rekomendasyon Kumpleto",
     "fieldsFilledDescription": "{{count}} fields ang napunan. Malayang mag-edit.",
     "recommendFailed": "Nabigo ang Rekomendasyon",
-    "scenarioLoadError": "May error na naganap habang nilo-load ang scenario settings."
+    "scenarioLoadError": "May error na naganap habang nilo-load ang scenario settings.",
+    "characterInsufficient": "Hindi sapat ang mga karakter",
+    "characterInsufficientDesc": "Mag-input ng kahit 2 karakter.",
+    "genreRequired": "Pumili ng genre",
+    "genreRequiredDesc": "Magrerekomenda ang AI ng scenario na angkop sa genre."
   },
   "share": {
     "title": "Ibahagi",

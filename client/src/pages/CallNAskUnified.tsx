@@ -6312,8 +6312,8 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
     
     if (selectedCharacters.length < 2) {
       toast({
-        title: "인물이 부족합니다",
-        description: "최소 2명 이상의 인물을 입력해주세요.",
+        title: t('toast.characterInsufficient'),
+        description: t('toast.characterInsufficientDesc'),
         variant: "destructive",
       });
       return;
@@ -6321,8 +6321,8 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
     
     if (!selectedGenre) {
       toast({
-        title: "장르를 선택하세요",
-        description: "AI가 장르에 맞는 시나리오를 추천합니다.",
+        title: t('toast.genreRequired'),
+        description: t('toast.genreRequiredDesc'),
         variant: "destructive",
       });
       return;

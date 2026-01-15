@@ -225,7 +225,11 @@
     "aiRecommendComplete": "คำแนะนำ AI เสร็จสมบูรณ์",
     "fieldsFilledDescription": "{{count}} ฟิลด์ถูกกรอกแล้ว แก้ไขได้ตามสะดวก",
     "recommendFailed": "คำแนะนำล้มเหลว",
-    "scenarioLoadError": "เกิดข้อผิดพลาดขณะโหลดการตั้งค่าสถานการณ์"
+    "scenarioLoadError": "เกิดข้อผิดพลาดขณะโหลดการตั้งค่าสถานการณ์",
+    "characterInsufficient": "ตัวละครไม่เพียงพอ",
+    "characterInsufficientDesc": "กรุณาใส่ตัวละครอย่างน้อย 2 ตัว",
+    "genreRequired": "กรุณาเลือกประเภท",
+    "genreRequiredDesc": "AI จะแนะนำสถานการณ์ที่เหมาะกับประเภท"
   },
   "share": {
     "title": "แชร์",

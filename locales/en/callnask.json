@@ -225,7 +225,11 @@
     "aiRecommendComplete": "AI Recommendation Complete",
     "fieldsFilledDescription": "{{count}} fields have been filled. Feel free to edit.",
     "recommendFailed": "Recommendation Failed",
-    "scenarioLoadError": "An error occurred while loading scenario settings."
+    "scenarioLoadError": "An error occurred while loading scenario settings.",
+    "characterInsufficient": "Not enough characters",
+    "characterInsufficientDesc": "Please enter at least 2 characters.",
+    "genreRequired": "Please select a genre",
+    "genreRequiredDesc": "AI will recommend a scenario suited to the genre."
   },
   "share": {
     "title": "Share",

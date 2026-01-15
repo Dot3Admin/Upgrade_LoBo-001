@@ -225,7 +225,11 @@
     "aiRecommendComplete": "AI推荐完成",
     "fieldsFilledDescription": "已填充{{count}}个字段。请随意编辑。",
     "recommendFailed": "推荐失败",
-    "scenarioLoadError": "加载场景设置时发生错误。"
+    "scenarioLoadError": "加载场景设置时发生错误。",
+    "characterInsufficient": "角色不足",
+    "characterInsufficientDesc": "请输入至少2个角色。",
+    "genreRequired": "请选择类型",
+    "genreRequiredDesc": "AI将推荐适合该类型的场景。"
   },
   "share": {
     "title": "分享",
