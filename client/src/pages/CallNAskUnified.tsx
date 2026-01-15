@@ -103,6 +103,29 @@ interface PerspectiveData {
   perspectiveAvailability?: Record<string, boolean>;
 }
 
+// 🌐 V533: 공유 토스트 다국어 번역
+const SHARE_TOAST_TRANSLATIONS: Record<string, {
+  successTitle: string;
+  successDesc: string;
+  failTitle: string;
+  failDesc: string;
+}> = {
+  ko: { successTitle: '🎬 공유 링크 생성 완료', successDesc: '링크가 클립보드에 복사되었습니다. 이 링크를 통해 대화를 재생할 수 있습니다.', failTitle: '공유 실패', failDesc: '공유 링크를 생성할 수 없습니다.' },
+  en: { successTitle: '🎬 Share Link Created', successDesc: 'Link copied to clipboard. Use this link to replay the conversation.', failTitle: 'Share Failed', failDesc: 'Unable to create share link.' },
+  jp: { successTitle: '🎬 共有リンク作成完了', successDesc: 'リンクがクリップボードにコピーされました。このリンクで会話を再生できます。', failTitle: '共有失敗', failDesc: '共有リンクを作成できませんでした。' },
+  es: { successTitle: '🎬 Enlace compartido creado', successDesc: 'Enlace copiado al portapapeles. Usa este enlace para reproducir la conversación.', failTitle: 'Error al compartir', failDesc: 'No se pudo crear el enlace.' },
+  pt: { successTitle: '🎬 Link de compartilhamento criado', successDesc: 'Link copiado para a área de transferência. Use este link para reproduzir a conversa.', failTitle: 'Falha ao compartilhar', failDesc: 'Não foi possível criar o link.' },
+  ph: { successTitle: '🎬 Na-create ang Share Link', successDesc: 'Nakopya ang link sa clipboard. Gamitin ang link na ito para i-replay ang conversation.', failTitle: 'Hindi na-share', failDesc: 'Hindi makalikha ng share link.' },
+  zh: { successTitle: '🎬 分享链接已创建', successDesc: '链接已复制到剪贴板。使用此链接可以重播对话。', failTitle: '分享失败', failDesc: '无法创建分享链接。' },
+  th: { successTitle: '🎬 สร้างลิงก์แชร์แล้ว', successDesc: 'คัดลอกลิงก์ไปยังคลิปบอร์ดแล้ว ใช้ลิงก์นี้เพื่อเล่นการสนทนาซ้ำ', failTitle: 'แชร์ล้มเหลว', failDesc: 'ไม่สามารถสร้างลิงก์แชร์ได้' },
+  hi: { successTitle: '🎬 शेयर लिंक बनाया गया', successDesc: 'लिंक क्लिपबोर्ड पर कॉपी किया गया। इस लिंक का उपयोग बातचीत को दोबारा चलाने के लिए करें।', failTitle: 'शेयर विफल', failDesc: 'शेयर लिंक नहीं बनाया जा सका।' },
+  ru: { successTitle: '🎬 Ссылка создана', successDesc: 'Ссылка скопирована в буфер обмена. Используйте её для воспроизведения разговора.', failTitle: 'Ошибка', failDesc: 'Не удалось создать ссылку.' },
+};
+
+const SHARE_LANG_MAP: Record<CountryCode, string> = {
+  kr: 'ko', us: 'en', jp: 'jp', es: 'es', pt: 'pt', ph: 'ph', cn: 'zh', th: 'th', in: 'hi', ru: 'ru',
+};
+
 const CATEGORY_KEYWORDS: Record<string, string[]> = {
   "경제_투자": ["투자", "경제", "금융", "CEO", "Finance", "앵커", "애널리스트", "주식", "펀드", "자산", "은행", "증권"],
   "정치_정책": ["정치", "정책", "의원", "장관", "대통령", "검사", "법원", "외교", "국회", "청와대", "정부"],
@@ -11614,18 +11637,22 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                             }
                           }
                           
+                          const shareLang = SHARE_LANG_MAP[selectedCountry] || 'en';
+                          const shareT = SHARE_TOAST_TRANSLATIONS[shareLang] || SHARE_TOAST_TRANSLATIONS['en'];
                           toast({
-                            title: '🎬 공유 링크 생성 완료',
-                            description: '링크가 클립보드에 복사되었습니다. 이 링크를 통해 대화를 재생할 수 있습니다.',
+                            title: shareT.successTitle,
+                            description: shareT.successDesc,
                           });
                         } else {
-                          throw new Error(data.message || '공유 링크 생성 실패');
+                          throw new Error(data.message || 'Share link creation failed');
                         }
                       } catch (error: any) {
                         console.error('[Share Error]', error);
+                        const shareLang = SHARE_LANG_MAP[selectedCountry] || 'en';
+                        const shareT = SHARE_TOAST_TRANSLATIONS[shareLang] || SHARE_TOAST_TRANSLATIONS['en'];
                         toast({
-                          title: '공유 실패',
-                          description: error.message || '공유 링크를 생성할 수 없습니다.',
+                          title: shareT.failTitle,
+                          description: error.message || shareT.failDesc,
                           variant: 'destructive',
                         });
                       }
