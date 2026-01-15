@@ -1756,7 +1756,7 @@ export interface VerifiedPersonInfo {
  */
 export async function extractVerifiedPersonInfo(
   searchResults: SearchChunk[],
-  languageCode: string = 'ko'
+  languageCode: string = 'en'
 ): Promise<VerifiedPersonInfo[]> {
   if (!searchResults || searchResults.length === 0) {
     return [];
@@ -5575,7 +5575,7 @@ export async function generateAnchorTeaser(
   question: string,
   followUpContext?: { originalTopic: string; followUpQuestion: string } | null,
   evidenceSnippets?: string[], // 🎯 Step 62: 증거 기반 팩트 검증을 위한 검색 결과
-  languageCode: string = 'ko' // 🌐 Step 91: 로컬라이즈 지원
+  languageCode: string = 'en' // 🌐 Step 91: 로컬라이즈 지원
 ): Promise<AnchorTeaserResult> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
@@ -6088,7 +6088,7 @@ function extractFiguresFromQuestion(question: string): string[] {
  * - Sentence 2: Fear/Reaction 허용
  * 🌐 Step 91: 다국어 지원
  */
-function createFallbackTeaser(question: string, figures: string[], translations: Record<string, string> = {}, languageCode: string = 'ko'): AnchorTeaserResult {
+function createFallbackTeaser(question: string, figures: string[], translations: Record<string, string> = {}, languageCode: string = 'en'): AnchorTeaserResult {
   const isKorean = languageCode === 'ko';
   
   // [Master Patch] Trigger Token Pool - Sentence 1에서 사용
@@ -12470,7 +12470,7 @@ export async function generateRecommendedSpeakers(
   existingSpeakers: Array<{ name: string; title: string; role: string }>,
   searchResults: any[],
   debateDialogue: string[] = [], // 실제 토론 대화 내용
-  languageCode: string = 'ko' // 🌍 Step 89: 언어 코드 (ko, en, ja, zh 등)
+  languageCode: string = 'en' // 🌍 Step 89: 언어 코드 (ko, en, ja, zh 등)
 ): Promise<RecommendedSpeaker[]> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {

@@ -193,8 +193,8 @@ B: 「だから？お前こそどうなの。お前の領収書の方が厚い�
 
 function getV43SystemInstruction(language: 'ko' | 'en' | 'ja'): string {
   if (language === 'ja') return V43_SYSTEM_INSTRUCTION_JA;
-  if (language === 'en') return V43_SYSTEM_INSTRUCTION_EN;
-  return V43_SYSTEM_INSTRUCTION_KO;
+  if (language === 'ko') return V43_SYSTEM_INSTRUCTION_KO;
+  return V43_SYSTEM_INSTRUCTION_EN; // 🌍 V530.3: Default to English for international users
 }
 
 export interface VIPParticipant {

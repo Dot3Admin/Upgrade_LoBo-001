@@ -558,6 +558,49 @@ function deriveLanguageFromCountry(selectedCountry: string | undefined | null): 
   return COUNTRY_TO_LANGUAGE[normalized] || null;
 }
 
+// 🌍 V530.3: Multi-language defaults for scenario/prompts
+const I18N_DEFAULTS: Record<string, Record<string, string>> = {
+  topic: {
+    ko: '자유 대화', en: 'Free conversation', ja: '自由対話', zh: '自由对话',
+    es: 'Conversación libre', pt: 'Conversa livre', th: 'สนทนาเสรี', hi: 'मुक्त बातचीत', ru: 'Свободный разговор'
+  },
+  genre: {
+    ko: '일반', en: 'General', ja: '一般', zh: '一般',
+    es: 'General', pt: 'Geral', th: 'ทั่วไป', hi: 'सामान्य', ru: 'Общий'
+  },
+  pending: {
+    ko: '미정', en: 'TBD', ja: '未定', zh: '未定',
+    es: 'Por definir', pt: 'A definir', th: 'รอกำหนด', hi: 'अनिर्धारित', ru: 'Не определено'
+  },
+  none: {
+    ko: '없음', en: 'None', ja: 'なし', zh: '无',
+    es: 'Ninguno', pt: 'Nenhum', th: 'ไม่มี', hi: 'कोई नहीं', ru: 'Нет'
+  },
+  inProgress: {
+    ko: '진행 중', en: 'In progress', ja: '進行中', zh: '进行中',
+    es: 'En progreso', pt: 'Em andamento', th: 'กำลังดำเนินการ', hi: 'प्रगति पर', ru: 'В процессе'
+  },
+  unknownAgent: {
+    ko: '알 수 없는 에이전트', en: 'Unknown agent', ja: '不明なエージェント', zh: '未知代理',
+    es: 'Agente desconocido', pt: 'Agente desconhecido', th: 'เอเจนต์ไม่ทราบ', hi: 'अज्ञात एजेंट', ru: 'Неизвестный агент'
+  },
+  speechStyleDefault: {
+    ko: '친근하고 도움이 되는 말투', en: 'Friendly and helpful tone', ja: 'フレンドリーで親切な話し方', zh: '友好且有帮助的语气',
+    es: 'Tono amigable y útil', pt: 'Tom amigável e útil', th: 'น้ำเสียงเป็นมิตรและช่วยเหลือ', hi: 'मित्रवत और सहायक लहजा', ru: 'Дружелюбный и полезный тон'
+  },
+  personalityDefault: {
+    ko: '친절하고 전문적인 성격으로 정확한 정보를 제공', en: 'Kind and professional personality providing accurate information', ja: '親切でプロフェッショナルな性格で正確な情報を提供', zh: '友善专业的性格，提供准确信息',
+    es: 'Personalidad amable y profesional que proporciona información precisa', pt: 'Personalidade gentil e profissional fornecendo informações precisas', th: 'บุคลิกที่เป็นมิตรและเป็นมืออาชีพให้ข้อมูลที่ถูกต้อง', hi: 'दयालु और पेशेवर व्यक्तित्व सटीक जानकारी प्रदान करता है', ru: 'Добрый и профессиональный характер, предоставляющий точную информацию'
+  }
+};
+
+function getI18nDefault(key: string, lang: string): string {
+  const defaults = I18N_DEFAULTS[key];
+  if (!defaults) return '';
+  return defaults[lang] || defaults['en'] || '';
+}
+
+
 function normalizeLanguageCode(languageCode: string): string {
   const normalizedMap: Record<string, string> = {
     'ko': 'ko',
@@ -1590,7 +1633,7 @@ ${context || '(없음)'}
 - 대화체, 약간 도발적인 톤 (반말 허용)
 - 길이: 최대 15-20자
 
-JSON 형식으로 응답하세요:
+Respond in JSON format:
 {
   "cards": [
     {"node_id": "compare", "text": "SK는 3일 만에 사과했는데?"},
@@ -1600,7 +1643,7 @@ JSON 형식으로 응답하세요:
   ]
 }
 
-반드시 JSON만 응답하세요. 다른 텍스트 없이 순수 JSON만 출력하세요.`;
+Respond with pure JSON only. No other text, just pure JSON.`;
 
       const result = await model.generateContent(prompt);
       let responseText = result.response.text().trim();
@@ -2873,8 +2916,8 @@ JSON 형식으로 응답하세요:
 
       // Extract persona parameters with detailed logging
       const chatbotType = refreshedAgent?.chatbotType || "general-llm";
-      const speechStyle = refreshedAgent?.speechStyle || "친근하고 도움이 되는 말투";
-      const personality = refreshedAgent?.personality || "친절하고 전문적인 성격으로 정확한 정보를 제공";
+      const speechStyle = refreshedAgent?.speechStyle || "Friendly and helpful tone";
+      const personality = refreshedAgent?.personality || "Kind and professional personality providing accurate information";
       const additionalPrompt = refreshedAgent?.additionalPrompt || "";
 
       console.log("REFRESHED AGENT PERSONA DATA:", {
@@ -5887,7 +5930,7 @@ export async function setupDocumentFix(app: Express) {
             if (!questionCounts[normalizedQuestion]) {
               questionCounts[normalizedQuestion] = 0;
               questionDetails[normalizedQuestion] = {
-                agentName: agent?.name || '알 수 없는 에이전트',
+                agentName: agent?.name || 'Unknown agent',
                 lastAsked: message.createdAt?.toString() || new Date().toString()
               };
             }
@@ -5897,7 +5940,7 @@ export async function setupDocumentFix(app: Express) {
             // Update last asked date if this message is more recent
             if (message.createdAt && new Date(message.createdAt) > new Date(questionDetails[normalizedQuestion].lastAsked)) {
               questionDetails[normalizedQuestion].lastAsked = message.createdAt.toString();
-              questionDetails[normalizedQuestion].agentName = agent?.name || '알 수 없는 에이전트';
+              questionDetails[normalizedQuestion].agentName = agent?.name || 'Unknown agent';
             }
           }
         } catch (error) {
@@ -7886,7 +7929,7 @@ export async function setupDocumentFix(app: Express) {
       }
       
       const characterList = characters.join(', ');
-      const topicDesc = topic || '자유 대화';
+      const topicDesc = topic || 'Free conversation';
       
       // 🎬 V104.0: Genre Persona Assignment - 전문 작가 페르소나
       const genrePersonas: Record<string, string> = {
@@ -8086,12 +8129,12 @@ ${outputFormatGuide}
 [입력 정보]
 참여 인물: ${characterList}
 핵심 상황 (=갈등의 핵심): ${topicDesc}
-장르: ${genre || '일반'}
+장르: ${genre || 'General'}
 ───────────────────────────────
 
-위 정보를 바탕으로 흥미진진한 시나리오의 세부 설정을 생성하세요.
+Based on the above information 흥미진진한 시나리오의 세부 설정을 생성하세요.
 
-다음 4가지 항목을 각각 1-2문장으로 작성해주세요:
+Write each of the following 4 items in 1-2 sentences:
 
 1. **Time (시간)**: 시나리오가 발생하는 시간적 배경
    - Stage Direction을 포함하세요: "(어떤 분위기의 공간에서...)"
@@ -8105,7 +8148,7 @@ ${outputFormatGuide}
 4. **Plot (플롯)**: 기승전결 구조로 대화 전개를 설계하세요
    - Dialogue Beats 예시를 포함하세요: "A가 '...'라고 말하자 B는..."
 
-JSON 형식으로 응답해주세요:
+Respond in JSON format:
 {
   "time": "...",
   "location": "...",
@@ -8175,7 +8218,7 @@ JSON 형식으로 응답해주세요:
       }
       
       const characterList = characters.join(', ');
-      const topicDesc = topic || '자유 대화';
+      const topicDesc = topic || 'Free conversation';
       
       // 기존 필드 정보 문자열 생성
       const existingInfo = Object.entries(existingFields || {})
@@ -8251,7 +8294,7 @@ This is a strict requirement - do NOT use any other language for the content.
 [입력 정보]
 참여 인물: ${characterList}
 핵심 상황: ${topicDesc}
-장르: ${genre || '일반'}
+장르: ${genre || 'General'}
 ${existingInfo ? `\n[사용자가 이미 입력한 설정 - 이 내용과 개연성 있게 연결하세요]\n${existingInfo}` : ''}
 
 [작성 요청]
@@ -8263,7 +8306,7 @@ ${dropdownsToGenerate}
 
 [⚠️ REMINDER] Write ALL content in ${outputLanguage}. Character names stay as-is, but descriptions must be in ${outputLanguage}.
 
-JSON 형식으로 응답:
+Respond in JSON format:
 {
 ${jsonKeys.map((k: string) => `  "${k}": "..."`).join(',\n')}
 }`;
@@ -8335,20 +8378,20 @@ ${jsonKeys.map((k: string) => `  "${k}": "..."`).join(',\n')}
 
 [현재 Scene 정보]
 Scene 번호: ${sceneNumber}
-장르: ${genre || '일반'}
-주제: ${topic || '자유 대화'}
+장르: ${genre || 'General'}
+주제: ${topic || 'Free conversation'}
 배경 설정:
-- 시간: ${currentSettings?.time || '미정'}
-- 장소: ${currentSettings?.location || '미정'}
-- 세계관: ${currentSettings?.worldview || '미정'}
-- 플롯: ${currentSettings?.plot || '미정'}
+- 시간: ${currentSettings?.time || 'TBD'}
+- 장소: ${currentSettings?.location || 'TBD'}
+- 세계관: ${currentSettings?.worldview || 'TBD'}
+- 플롯: ${currentSettings?.plot || 'TBD'}
 
 ${previousSceneSummary ? `[이전 Scene 요약]\n${previousSceneSummary}\n` : ''}
 
 [대화 내용]
 ${dialogueText.slice(0, 3000)}
 
-다음 항목을 JSON 형식으로 작성해주세요:
+Write the following items in JSON format:
 
 {
   "summary": "이번 Scene에서 일어난 일을 2-3문장으로 요약",
@@ -8472,16 +8515,16 @@ ${dialogueText.slice(0, 3000)}
       if (previousScenes && previousScenes.length > 0) {
         const recentScenes = previousScenes.slice(-3); // 최근 3개 Scene만
         previousScenesContext = recentScenes.map((scene: any) => 
-          `Scene ${scene.sceneNumber}: ${scene.summary || '진행 중'}\n  - 핵심갈등: ${scene.keyConflict || '없음'}\n  - 클리프행어: ${scene.cliffhanger || '없음'}\n  - 시간: ${scene.settings?.time || '미정'}\n  - 장소: ${scene.settings?.location || '미정'}`
+          `Scene ${scene.sceneNumber}: ${scene.summary || 'In progress'}\n  - 핵심갈등: ${scene.keyConflict || 'None'}\n  - 클리프행어: ${scene.cliffhanger || 'None'}\n  - 시간: ${scene.settings?.time || 'TBD'}\n  - 장소: ${scene.settings?.location || 'TBD'}`
         ).join('\n\n');
         
         // 🎬 Step 3: 마지막 씬 결말 정보 (Scene Bridge 생성용)
         const lastScene = previousScenes[previousScenes.length - 1];
         lastSceneEnding = `
 [📍 직전 Scene 결말 분석]
-- 마지막 장소: ${lastScene.settings?.location || '미정'}
-- 마지막 시간대: ${lastScene.settings?.time || '미정'}
-- 핵심 상황: ${lastScene.settings?.coreSituation || lastScene.summary || '미정'}
+- 마지막 장소: ${lastScene.settings?.location || 'TBD'}
+- 마지막 시간대: ${lastScene.settings?.time || 'TBD'}
+- 핵심 상황: ${lastScene.settings?.coreSituation || lastScene.summary || 'TBD'}
 - 클리프행어: ${lastScene.cliffhanger || '다음 장면에 대한 궁금증'}
 `;
       }
@@ -8510,7 +8553,7 @@ ${bridgeInstruction}
 ${characterList}
 
 [장르]
-${genre || '일반'}
+${genre || 'General'}
 
 [장르별 연출 힌트]
 ${genreHint}
@@ -8528,7 +8571,7 @@ ${targetTokens ? Math.floor(targetTokens / 400) : 10}턴 (토큰: ${targetTokens
 
 ${coreSituation?.trim() ? `[사용자가 원하는 핵심 상황]\n${coreSituation}` : '[사용자가 핵심 상황을 지정하지 않음 - 전개 방식에 맞는 상황 추천]'}
 
-위 정보와 **${modeConfig.name}** 전개 방식을 바탕으로 가장 어울리는 연출 요소를 JSON 형식으로 추천하세요:
+Based on the above information and **${modeConfig.name}** 전개 방식을 바탕으로 recommend the most suitable direction elements in JSON format:
 
 {
   "coreSituation": "이번 Scene에서 연출하고 싶은 핵심 상황 (한두 문장, ${modeConfig.name} 방식 반영, 이전 씬과 중복되지 않게)",
@@ -12397,8 +12440,8 @@ ${lastScene.cliffhanger}
                 conversationHistory,    // conversationHistory
                 availableDocuments,     // availableDocuments
                 agent.category || "general-llm",  // chatbotType
-                agent.speechStyle || "친근하고 도움이 되는 말투",  // speechStyle
-                agent.personality || "친절하고 전문적인 성격으로 정확한 정보를 제공",  // personality
+                agent.speechStyle || "Friendly and helpful tone",  // speechStyle
+                agent.personality || "Kind and professional personality providing accurate information",  // personality
                 "",                     // additionalPrompt
                 detectedLanguage,       // userLanguage
                 undefined,              // conversationId
@@ -13034,7 +13077,7 @@ ${lastScene.cliffhanger}
               - 당신은 ${agent.name}이고, ${agent.lowerCategory || agent.upperCategory || '이 전공'}을 전공한 선배입니다.
               - 다른 에이전트가 답변했지만, 당신도 적극적으로 자신의 전공에 대한 개인적인 경험과 의견을 공유하세요.
               - 수동적인 추임새가 아니라, 능동적으로 자신만의 전공 선택 이야기를 들려주세요.
-              - 반드시 다음을 포함하여 2-3문장으로 응답하세요:
+              - You must include the following in 2-3문장으로 응답하세요:
                 1) 자신이 이 전공을 선택한 구체적인 개인적 이유
                 2) 실제 공부하면서 느낀 점이나 깨달은 점
                 3) 이 전공만의 독특하고 매력적인 특징
@@ -16121,7 +16164,7 @@ STYLE:
       const { baseCharacter, excludeNames = [] } = req.body;
       const userId = req.user.id;
 
-      console.log(`[V Button] 사용자 ${userId}가 "${baseCharacter?.name}" 기반 3단 레이어 추천 요청 (태그: ${baseCharacter?.tags?.join(', ') || '없음'})`);
+      console.log(`[V Button] 사용자 ${userId}가 "${baseCharacter?.name}" 기반 3단 레이어 추천 요청 (태그: ${baseCharacter?.tags?.join(', ') || 'None'})`);
 
       if (!baseCharacter || typeof baseCharacter !== 'object') {
         return res.status(400).json({ 
@@ -16745,7 +16788,7 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
           messages: [
             {
               role: "system",
-              content: "당신은 대화 메시지를 분석하여 카테고리별로 분류하는 전문가입니다. 항상 JSON 형식으로만 응답하세요."
+              content: "You are an expert at analyzing conversation messages and categorizing them. Always respond in JSON format only."
             },
             {
               role: "user",
@@ -17753,7 +17796,7 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
 
 [중요] 모든 응답은 반드시 ${outputLanguage}로 작성하세요.
 
-JSON 형식으로 응답:
+Respond in JSON format:
 {
   "genre": "romance" | "regression" | "office" | "school" | "comedy",
   "reason": "추천 이유 (1문장)",
@@ -19332,7 +19375,7 @@ ${similarAgents.map(a => `- ${a.name}: ${a.description || '설명 없음'}`).joi
 
 위 인물 중 입력한 인물과 동일한 사람이 있는지 판단해주세요.` : ''}
 
-다음 JSON 형식으로 반환하세요:
+Return in the following JSON format:
 {
   "isMatch": ${similarAgents.length > 0 ? 'true/false (DB 인물과 동일 인물인지)' : 'false'},
   "matchedDbId": ${similarAgents.length > 0 ? 'DB 인물의 ID (동일 인물인 경우)' : 'null'},
@@ -19526,7 +19569,7 @@ Return only valid JSON.`;
 캐릭터 이름: ${characterName}
 설명: ${candidate.primaryDescriptor || ''}
 
-다음 JSON 형식으로 캐릭터 프로필을 생성하세요:
+Generate character profile in the following JSON format:
 {
   "name": "캐릭터 이름 (최대 20자, "${characterName}" 사용)",
   "description": "간결한 1-2문장 설명 (최대 180자)",
@@ -19978,7 +20021,7 @@ CRITICAL:
 
 캐릭터 이름: ${characterName.trim()}
 
-다음 JSON 형식으로 캐릭터 프로필을 생성하세요:
+Generate character profile in the following JSON format:
 {
   "name": "캐릭터 이름 (최대 20자, 제공된 이름 사용)",
   "description": "간결한 1-2문장 설명 (최대 180자, 누구이고 어떤 전문 분야를 가지고 있는지)",

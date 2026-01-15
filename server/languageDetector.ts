@@ -813,6 +813,6 @@ export function getLangCode(languageKey: string): string {
     case 'hebrew': return 'he';
     case 'icelandic': return 'is';
     case 'maltese': return 'mt';
-    default: return 'ko'; // 기본값
+    default: return 'en'; // 🌍 V530.3: Changed fallback from 'ko' to 'en' for international users
   }
 }
