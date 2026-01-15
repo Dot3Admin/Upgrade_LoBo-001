@@ -71,17 +71,61 @@ export default function ReportManagement() {
   const [expandedReport, setExpandedReport] = useState<string | null>(null);
   const [selectedReport, setSelectedReport] = useState<ContentReport | null>(null);
   const [adminNote, setAdminNote] = useState('');
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [password, setPassword] = useState('');
+  const [authError, setAuthError] = useState('');
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
+  const authMutation = useMutation({
+    mutationFn: async (pwd: string) => {
+      const res = await fetch('/api/reports/auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ password: pwd }),
+      });
+      if (!res.ok) throw new Error('인증 실패');
+      return res.json();
+    },
+    onSuccess: (data) => {
+      if (data.success) {
+        setIsAuthenticated(true);
+      } else {
+        setAuthError('비밀번호가 올바르지 않습니다.');
+      }
+    },
+    onError: () => {
+      setAuthError('비밀번호가 올바르지 않습니다.');
+    },
+  });
+
+  const handleAuth = (e: React.FormEvent) => {
+    e.preventDefault();
+    setAuthError('');
+    authMutation.mutate(password);
+  };
+
   const { data, isLoading, error } = useQuery<{ success: boolean; reports: ContentReport[] }>({
     queryKey: ['/api/reports'],
-    retry: false,
+    enabled: isAuthenticated,
+    queryFn: async () => {
+      const res = await fetch('/api/reports', { credentials: 'include' });
+      if (!res.ok) throw new Error('Failed to fetch');
+      return res.json();
+    },
   });
 
   const updateMutation = useMutation({
     mutationFn: async ({ reportId, status, adminNote }: { reportId: string; status: string; adminNote?: string }) => {
-      return apiRequest('PATCH', `/api/reports/${reportId}`, { status, adminNote });
+      const res = await fetch(`/api/reports/${reportId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'include',
+        body: JSON.stringify({ status, adminNote }),
+      });
+      if (!res.ok) throw new Error('Update failed');
+      return res.json();
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['/api/reports'] });
@@ -108,6 +152,42 @@ export default function ReportManagement() {
     updateMutation.mutate({ reportId, status: newStatus, adminNote: adminNote || undefined });
   };
 
+  if (!isAuthenticated) {
+    return (
+      <div className="min-h-screen bg-slate-950 flex items-center justify-center">
+        <div className="w-full max-w-md p-8">
+          <div className="text-center mb-8">
+            <Shield className="w-16 h-16 text-cyan-400 mx-auto mb-4" />
+            <h1 className="text-2xl font-bold text-white mb-2">신고 관리</h1>
+            <p className="text-slate-400">관리자 비밀번호를 입력하세요</p>
+          </div>
+          <form onSubmit={handleAuth} className="space-y-4">
+            <input
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="비밀번호"
+              className="w-full px-4 py-3 bg-slate-800 border border-slate-700 rounded-lg text-white focus:outline-none focus:ring-2 focus:ring-cyan-500"
+              data-testid="password-input"
+              autoFocus
+            />
+            {authError && (
+              <p className="text-red-400 text-sm">{authError}</p>
+            )}
+            <Button
+              type="submit"
+              className="w-full bg-cyan-600 hover:bg-cyan-700"
+              disabled={authMutation.isPending}
+              data-testid="login-button"
+            >
+              {authMutation.isPending ? '확인 중...' : '로그인'}
+            </Button>
+          </form>
+        </div>
+      </div>
+    );
+  }
+
   if (isLoading) {
     return (
       <div className="min-h-screen bg-slate-950 flex items-center justify-center">
@@ -121,8 +201,8 @@ export default function ReportManagement() {
       <div className="min-h-screen bg-slate-950 flex items-center justify-center">
         <div className="text-center">
           <Shield className="w-16 h-16 text-red-400 mx-auto mb-4" />
-          <h1 className="text-2xl font-bold text-white mb-2">접근 권한 없음</h1>
-          <p className="text-slate-400">이 페이지에 접근하려면 관리자 권한이 필요합니다.</p>
+          <h1 className="text-2xl font-bold text-white mb-2">데이터 로드 실패</h1>
+          <p className="text-slate-400">신고 목록을 불러오는데 실패했습니다.</p>
         </div>
       </div>
     );

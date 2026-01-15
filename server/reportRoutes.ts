@@ -3,21 +3,35 @@ import { db } from './db';
 import { contentReports } from '@shared/schema';
 import { eq } from 'drizzle-orm';
 import { randomUUID } from 'crypto';
-import { isAuthenticated } from './auth';
+import jwt from 'jsonwebtoken';
 
 const router = Router();
 
-const isAdmin = (req: Request, res: Response, next: Function) => {
-  const user = req.user as any;
-  if (!user) {
-    return res.status(401).json({ success: false, error: 'Unauthorized' });
+const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD;
+const JWT_SECRET = process.env.ADMIN_PASSWORD || 'report-admin-secret';
+
+// 비밀번호 인증 API - JWT 토큰 발급
+router.post('/api/reports/auth', (req: Request, res: Response) => {
+  const { password } = req.body;
+  
+  if (!ADMIN_PASSWORD) {
+    console.error('[🚨 REPORT] ADMIN_PASSWORD not configured');
+    return res.status(500).json({ success: false, error: 'Server configuration error' });
   }
-  const adminRoles = ['master_admin', 'agent_admin', 'operation_admin'];
-  if (!adminRoles.includes(user.role) && !adminRoles.includes(user.userType)) {
-    return res.status(403).json({ success: false, error: 'Forbidden - Admin access required' });
+  
+  if (password === ADMIN_PASSWORD) {
+    const token = jwt.sign({ role: 'report_admin' }, JWT_SECRET, { expiresIn: '2h' });
+    res.cookie('report_auth_token', token, {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      sameSite: 'strict',
+      maxAge: 2 * 60 * 60 * 1000
+    });
+    res.json({ success: true });
+  } else {
+    res.status(401).json({ success: false, error: 'Invalid password' });
   }
-  next();
-};
+});
 
 // 🚨 신고 접수 API
 router.post('/api/reports', async (req: Request, res: Response) => {
@@ -62,8 +76,21 @@ router.post('/api/reports', async (req: Request, res: Response) => {
   }
 });
 
-// 🚨 신고 목록 조회 API (관리자용 - 인증 필요)
-router.get('/api/reports', isAuthenticated, isAdmin, async (req: Request, res: Response) => {
+const checkReportAuth = (req: Request, res: Response, next: Function) => {
+  const token = req.cookies?.report_auth_token;
+  if (!token) {
+    return res.status(401).json({ success: false, error: 'Unauthorized' });
+  }
+  try {
+    jwt.verify(token, JWT_SECRET);
+    next();
+  } catch (err) {
+    return res.status(401).json({ success: false, error: 'Invalid or expired token' });
+  }
+};
+
+// 🚨 신고 목록 조회 API (관리자용 - 비밀번호 인증)
+router.get('/api/reports', checkReportAuth, async (req: Request, res: Response) => {
   try {
     const { status } = req.query;
     
@@ -92,8 +119,8 @@ router.get('/api/reports', isAuthenticated, isAdmin, async (req: Request, res: R
   }
 });
 
-// 🚨 신고 상태 변경 API (관리자용 - 인증 필요)
-router.patch('/api/reports/:reportId', isAuthenticated, isAdmin, async (req: Request, res: Response) => {
+// 🚨 신고 상태 변경 API (관리자용 - 비밀번호 인증)
+router.patch('/api/reports/:reportId', checkReportAuth, async (req: Request, res: Response) => {
   try {
     const { reportId } = req.params;
     const { status, adminNote } = req.body;
