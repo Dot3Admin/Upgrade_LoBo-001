@@ -253,6 +253,18 @@
     "load": "불러오기",
     "delete": "삭제"
   },
+  "archive": {
+    "blocked": "공유 제한됨",
+    "blockedTitle": "공유가 제한된 작품",
+    "blockedDescription": "신고에 의해 이 작품의 공유가 제한되었습니다. 다른 사용자는 이 작품을 볼 수 없습니다.",
+    "appealSubmitted": "소명이 제출되었습니다. 관리자 검토 후 결과가 반영됩니다.",
+    "appealGuide": "차단 결정에 이의가 있으시면 아래에 소명 내용을 작성해주세요 (최소 10자 이상).",
+    "appealPlaceholder": "소명 내용을 입력하세요...",
+    "submitAppeal": "관리자에게 소명하기",
+    "submitting": "제출 중...",
+    "appealSuccess": "소명이 제출되었습니다",
+    "appealError": "소명 제출에 실패했습니다"
+  },
   "directorNote": {
     "title": "디렉터스 노트",
     "subtitle": "다음 씬의 연출 방향을 설정하세요",

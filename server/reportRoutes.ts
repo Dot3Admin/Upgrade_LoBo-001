@@ -168,6 +168,109 @@ router.patch('/api/reports/:reportId', checkReportAuth, async (req: Request, res
   }
 });
 
+// 🚨 공유 페이지 차단 상태 조회 API (작가용 - 보관함에서 사용)
+router.get('/api/share/:shareId/block-status', async (req: Request, res: Response) => {
+  try {
+    const { shareId } = req.params;
+
+    // 해당 공유 페이지에 대한 차단 신고가 있는지 확인
+    const [blockedReport] = await db.select()
+      .from(contentReports)
+      .where(eq(contentReports.sharedPageId, shareId))
+      .limit(1);
+
+    const isBlocked = blockedReport?.status === 'blocked';
+    const reportId = blockedReport?.reportId || null;
+    const hasAppeal = !!blockedReport?.authorAppeal;
+
+    res.json({
+      success: true,
+      isBlocked,
+      reportId,
+      hasAppeal,
+      status: blockedReport?.status || null
+    });
+
+  } catch (error: any) {
+    console.error('[🚨 REPORT] Error checking block status:', error);
+    res.status(500).json({ 
+      success: false, 
+      error: 'Failed to check block status' 
+    });
+  }
+});
+
+// 🚨 작가 소명 API (차단된 작품에 대한 소명 제출)
+router.post('/api/reports/:reportId/appeal', async (req: Request, res: Response) => {
+  try {
+    const { reportId } = req.params;
+    const { appeal, authorInfo } = req.body;
+
+    if (!appeal || appeal.trim().length < 10) {
+      return res.status(400).json({ 
+        success: false, 
+        error: 'Appeal must be at least 10 characters' 
+      });
+    }
+
+    // 해당 신고가 존재하고 blocked 상태인지 확인
+    const [report] = await db.select()
+      .from(contentReports)
+      .where(eq(contentReports.reportId, reportId))
+      .limit(1);
+
+    if (!report) {
+      return res.status(404).json({ 
+        success: false, 
+        error: 'Report not found' 
+      });
+    }
+
+    if (report.status !== 'blocked') {
+      return res.status(400).json({ 
+        success: false, 
+        error: 'Appeal can only be submitted for blocked content' 
+      });
+    }
+
+    // 이미 소명이 있는 경우
+    if (report.authorAppeal) {
+      return res.status(400).json({ 
+        success: false, 
+        error: 'Appeal has already been submitted' 
+      });
+    }
+
+    // 소명 저장 및 상태를 reviewing으로 변경
+    const [updated] = await db.update(contentReports)
+      .set({ 
+        authorAppeal: appeal.trim(),
+        status: 'reviewing',
+        updatedAt: new Date()
+      })
+      .where(eq(contentReports.reportId, reportId))
+      .returning();
+
+    console.log(`[🚨 REPORT] Appeal submitted for ${reportId}`);
+
+    res.json({
+      success: true,
+      message: 'Appeal submitted successfully',
+      report: {
+        reportId: updated.reportId,
+        status: updated.status
+      }
+    });
+
+  } catch (error: any) {
+    console.error('[🚨 REPORT] Error submitting appeal:', error);
+    res.status(500).json({ 
+      success: false, 
+      error: 'Failed to submit appeal' 
+    });
+  }
+});
+
 // 🚨 신고 상태 조회 API (optional - for future use)
 router.get('/api/reports/:reportId', async (req: Request, res: Response) => {
   try {

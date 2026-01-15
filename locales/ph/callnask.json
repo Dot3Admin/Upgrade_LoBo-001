@@ -253,6 +253,18 @@
     "load": "I-load",
     "delete": "Burahin"
   },
+  "archive": {
+    "blocked": "Pinaghihigpitan ang Pagbabahagi",
+    "blockedTitle": "Naka-restrict ang Sharing",
+    "blockedDescription": "Naka-restrict ang pag-share ng akdang ito dahil sa isang report. Hindi makikita ng ibang user ang akdang ito.",
+    "appealSubmitted": "Nai-submit na ang iyong apela. Makikita ang resulta pagkatapos ng admin review.",
+    "appealGuide": "Kung hindi ka sumasang-ayon sa desisyon ng pagbawal, isulat ang iyong apela sa ibaba (minimum 10 characters).",
+    "appealPlaceholder": "Ilagay ang iyong apela...",
+    "submitAppeal": "Mag-submit ng Apela sa Admin",
+    "submitting": "Nagsu-submit...",
+    "appealSuccess": "Matagumpay na nai-submit ang apela",
+    "appealError": "Nabigo ang pag-submit ng apela"
+  },
   "directorNote": {
     "title": "Director's Note",
     "subtitle": "Itakda ang direksyon ng susunod na scene",

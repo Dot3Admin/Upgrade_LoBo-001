@@ -3652,6 +3652,10 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
     viewCount?: number;
     likeCount?: number;
     isPublic?: boolean; // V260: 공유 ON/OFF 상태
+    // 🚨 V533: 차단 상태 추적
+    isBlocked?: boolean;
+    reportId?: string;
+    hasAppeal?: boolean;
     createdAt: number;
     updatedAt: number;
   }
@@ -3703,12 +3707,17 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
   const [showFanficLibrary, setShowFanficLibrary] = useState(false);
   const [editingFanficId, setEditingFanficId] = useState<string | null>(null); // 현재 편집 중인 팬픽 ID
   
+  // 🚨 V533: 차단 안내 및 소명 모달 상태
+  const [blockedFanficModal, setBlockedFanficModal] = useState<{ open: boolean; fanfic: SavedFanfic | null }>({ open: false, fanfic: null });
+  const [appealText, setAppealText] = useState('');
+  const [isSubmittingAppeal, setIsSubmittingAppeal] = useState(false);
+  
   // 초기 로드
   useEffect(() => {
     setSavedFanficsList(getSavedFanfics());
   }, [getSavedFanfics]);
   
-  // ❤️ V2.0: 보관함 열 때 공유된 팬픽의 좋아요/조회수 가져오기
+  // ❤️ V2.0: 보관함 열 때 공유된 팬픽의 좋아요/조회수 + 🚨 V533: 차단 상태 가져오기
   useEffect(() => {
     if (!showFanficLibrary) return;
     
@@ -3722,16 +3731,39 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
       
       for (const fanfic of sharedFanfics) {
         try {
+          // 조회수/좋아요 가져오기
           const res = await fetch(`/api/share/${fanfic.shareId}`);
-          if (res.ok) {
-            const data = await res.json();
-            const idx = updatedFanfics.findIndex(f => f.id === fanfic.id);
-            if (idx >= 0 && (updatedFanfics[idx].viewCount !== data.viewCount || updatedFanfics[idx].likeCount !== data.likeCount)) {
-              updatedFanfics[idx] = {
-                ...updatedFanfics[idx],
-                viewCount: data.viewCount || 0,
-                likeCount: data.likeCount || 0,
-              };
+          // 🚨 V533: 차단 상태 가져오기
+          const blockRes = await fetch(`/api/share/${fanfic.shareId}/block-status`);
+          
+          const idx = updatedFanfics.findIndex(f => f.id === fanfic.id);
+          if (idx >= 0) {
+            let needsUpdate = false;
+            const updates: Partial<SavedFanfic> = {};
+            
+            if (res.ok) {
+              const data = await res.json();
+              if (updatedFanfics[idx].viewCount !== data.viewCount || updatedFanfics[idx].likeCount !== data.likeCount) {
+                updates.viewCount = data.viewCount || 0;
+                updates.likeCount = data.likeCount || 0;
+                needsUpdate = true;
+              }
+            }
+            
+            if (blockRes.ok) {
+              const blockData = await blockRes.json();
+              if (updatedFanfics[idx].isBlocked !== blockData.isBlocked || 
+                  updatedFanfics[idx].reportId !== blockData.reportId ||
+                  updatedFanfics[idx].hasAppeal !== blockData.hasAppeal) {
+                updates.isBlocked = blockData.isBlocked;
+                updates.reportId = blockData.reportId;
+                updates.hasAppeal = blockData.hasAppeal;
+                needsUpdate = true;
+              }
+            }
+            
+            if (needsUpdate) {
+              updatedFanfics[idx] = { ...updatedFanfics[idx], ...updates };
               updated = true;
             }
           }
@@ -15657,18 +15689,32 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                       ? 'bg-emerald-900/30 border-emerald-600/50 hover:bg-emerald-900/40' 
                       : 'bg-slate-800/60 border-slate-700 hover:bg-slate-800 hover:border-pink-700/50'
                   }`}
-                  onClick={() => handleLoadFanfic(fanfic)}
+                  onClick={() => {
+                    // 🚨 V533: 차단된 작품은 안내 모달 표시
+                    if (fanfic.isBlocked) {
+                      setBlockedFanficModal({ open: true, fanfic });
+                      setAppealText('');
+                    } else {
+                      handleLoadFanfic(fanfic);
+                    }
+                  }}
                   data-testid={`fanfic-card-${fanfic.id}`}
                 >
                   <div className="flex items-start justify-between gap-3">
                     <div className="flex-1 min-w-0">
-                      {/* 제목 + 조회수/좋아요 + (편집중) */}
+                      {/* 제목 + 조회수/좋아요 + (편집중) + 🚨 V533: 차단 뱃지 */}
                       <div className="flex items-center gap-2">
                         <h4 className="font-medium text-white truncate">
                           {fanfic.title}
                         </h4>
+                        {/* 🚨 V533: 차단된 작품 표시 */}
+                        {fanfic.isBlocked && (
+                          <Badge className="bg-red-600 text-white text-[10px] px-1.5 py-0.5 flex-shrink-0">
+                            {t('callnask:archive.blocked')}
+                          </Badge>
+                        )}
                         {/* 조회수/좋아요는 제목 오른쪽, (편집중) 왼쪽에 배치 */}
-                        {fanfic.shareId && (
+                        {fanfic.shareId && !fanfic.isBlocked && (
                           <div className="flex items-center gap-1.5 flex-shrink-0">
                             {(fanfic.viewCount ?? 0) > 0 && (
                               <span className="text-[10px] text-cyan-400 flex items-center gap-0.5">
@@ -15794,6 +15840,88 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
           </div>
         </DrawerContent>
       </Drawer>
+
+      {/* 🚨 V533: 차단 안내 및 소명 모달 */}
+      <Dialog open={blockedFanficModal.open} onOpenChange={(open) => !open && setBlockedFanficModal({ open: false, fanfic: null })}>
+        <DialogContent className="bg-slate-900 border-slate-700 max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-red-400 flex items-center gap-2">
+              <AlertTriangle className="w-5 h-5" />
+              {t('callnask:archive.blockedTitle')}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <p className="text-slate-300 text-sm">
+              {t('callnask:archive.blockedDescription')}
+            </p>
+            
+            {blockedFanficModal.fanfic?.hasAppeal ? (
+              <div className="bg-blue-900/30 border border-blue-700/50 rounded-lg p-3">
+                <p className="text-blue-300 text-sm">
+                  {t('callnask:archive.appealSubmitted')}
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <p className="text-slate-400 text-xs">
+                  {t('callnask:archive.appealGuide')}
+                </p>
+                <Textarea
+                  value={appealText}
+                  onChange={(e) => setAppealText(e.target.value)}
+                  placeholder={t('callnask:archive.appealPlaceholder')}
+                  className="bg-slate-800 border-slate-700 text-white min-h-[100px]"
+                  data-testid="appeal-textarea"
+                />
+                <Button
+                  onClick={async () => {
+                    if (!blockedFanficModal.fanfic?.reportId || appealText.trim().length < 10) return;
+                    setIsSubmittingAppeal(true);
+                    try {
+                      const res = await fetch(`/api/reports/${blockedFanficModal.fanfic.reportId}/appeal`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ appeal: appealText.trim() }),
+                      });
+                      if (res.ok) {
+                        toast({ title: t('callnask:archive.appealSuccess') });
+                        // 로컬 상태 업데이트
+                        const updatedFanfics = savedFanficsList.map(f => 
+                          f.id === blockedFanficModal.fanfic?.id ? { ...f, hasAppeal: true } : f
+                        );
+                        localStorage.setItem(FANFIC_STORAGE_KEY, JSON.stringify(updatedFanfics));
+                        setSavedFanficsList(updatedFanfics);
+                        setBlockedFanficModal({ open: false, fanfic: null });
+                      } else {
+                        const data = await res.json();
+                        toast({ title: t('callnask:archive.appealError'), description: data.error, variant: 'destructive' });
+                      }
+                    } catch (e) {
+                      toast({ title: t('callnask:archive.appealError'), variant: 'destructive' });
+                    } finally {
+                      setIsSubmittingAppeal(false);
+                    }
+                  }}
+                  disabled={isSubmittingAppeal || appealText.trim().length < 10}
+                  className="w-full bg-blue-600 hover:bg-blue-700"
+                  data-testid="submit-appeal-button"
+                >
+                  {isSubmittingAppeal ? t('callnask:archive.submitting') : t('callnask:archive.submitAppeal')}
+                </Button>
+              </div>
+            )}
+            
+            <Button
+              variant="outline"
+              onClick={() => setBlockedFanficModal({ open: false, fanfic: null })}
+              className="w-full border-slate-600 text-slate-300"
+              data-testid="close-blocked-modal"
+            >
+              {t('callnask:actions.close')}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
 
       {/* 🎯 Step 206: 통합 고지 Bottom Sheet (모바일) */}
       <Drawer open={showDisclaimerSheet} onOpenChange={setShowDisclaimerSheet}>

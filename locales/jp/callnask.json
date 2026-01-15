@@ -253,6 +253,18 @@
     "load": "読み込み",
     "delete": "削除"
   },
+  "archive": {
+    "blocked": "共有制限中",
+    "blockedTitle": "共有が制限された作品",
+    "blockedDescription": "通報により、この作品の共有が制限されています。他のユーザーはこの作品を見ることができません。",
+    "appealSubmitted": "異議申し立てが提出されました。管理者の確認後、結果が反映されます。",
+    "appealGuide": "ブロック決定に異議がある場合は、以下に異議申し立ての内容を記入してください（10文字以上）。",
+    "appealPlaceholder": "異議申し立ての内容を入力してください...",
+    "submitAppeal": "管理者に異議申し立てを提出",
+    "submitting": "送信中...",
+    "appealSuccess": "異議申し立てが提出されました",
+    "appealError": "異議申し立ての提出に失敗しました"
+  },
   "directorNote": {
     "title": "ディレクターズノート",
     "subtitle": "次のシーンの演出方向を設定",

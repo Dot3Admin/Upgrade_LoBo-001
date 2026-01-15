@@ -253,6 +253,18 @@
     "load": "Load",
     "delete": "Delete"
   },
+  "archive": {
+    "blocked": "Sharing Restricted",
+    "blockedTitle": "Sharing Restricted",
+    "blockedDescription": "Sharing of this work has been restricted due to a report. Other users cannot view this work.",
+    "appealSubmitted": "Your appeal has been submitted. Results will be reflected after admin review.",
+    "appealGuide": "If you disagree with the block decision, please write your appeal below (minimum 10 characters).",
+    "appealPlaceholder": "Enter your appeal...",
+    "submitAppeal": "Submit Appeal to Admin",
+    "submitting": "Submitting...",
+    "appealSuccess": "Appeal submitted successfully",
+    "appealError": "Failed to submit appeal"
+  },
   "directorNote": {
     "title": "Director's Note",
     "subtitle": "Set the direction for the next scene",

@@ -253,6 +253,18 @@
     "load": "加载",
     "delete": "删除"
   },
+  "archive": {
+    "blocked": "分享受限",
+    "blockedTitle": "分享受限",
+    "blockedDescription": "由于举报，此作品的分享已被限制。其他用户无法查看此作品。",
+    "appealSubmitted": "您的申诉已提交。管理员审核后将反映结果。",
+    "appealGuide": "如果您不同意封禁决定，请在下方填写申诉内容（至少10个字符）。",
+    "appealPlaceholder": "输入您的申诉内容...",
+    "submitAppeal": "向管理员提交申诉",
+    "submitting": "提交中...",
+    "appealSuccess": "申诉提交成功",
+    "appealError": "申诉提交失败"
+  },
   "directorNote": {
     "title": "导演笔记",
     "subtitle": "设置下一场景的方向",

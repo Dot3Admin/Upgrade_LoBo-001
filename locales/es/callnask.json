@@ -253,6 +253,18 @@
     "load": "Cargar",
     "delete": "Eliminar"
   },
+  "archive": {
+    "blocked": "Compartir Restringido",
+    "blockedTitle": "Compartir Restringido",
+    "blockedDescription": "El compartir de esta obra ha sido restringido debido a un reporte. Otros usuarios no pueden ver esta obra.",
+    "appealSubmitted": "Tu apelación ha sido enviada. Los resultados se reflejarán después de la revisión del administrador.",
+    "appealGuide": "Si no estás de acuerdo con la decisión de bloqueo, escribe tu apelación a continuación (mínimo 10 caracteres).",
+    "appealPlaceholder": "Ingresa tu apelación...",
+    "submitAppeal": "Enviar Apelación al Admin",
+    "submitting": "Enviando...",
+    "appealSuccess": "Apelación enviada exitosamente",
+    "appealError": "Error al enviar la apelación"
+  },
   "directorNote": {
     "title": "Nota del Director",
     "subtitle": "Configura la dirección de la próxima escena",
