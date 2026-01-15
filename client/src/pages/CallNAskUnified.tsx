@@ -6386,7 +6386,6 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
           genre: selectedGenre,
           embedCode,
           languageCode: countryConfig.languageCode || i18n.language || 'ko', // V530: countryConfig 우선 사용
-          selectedCountry, // V531: 서버에서 언어 코드 결정을 위해 직접 전달
           // V128.0: 사용자가 이미 입력한 필드 전달 (덮어쓰기 방지)
           existingFields: {
             coreSituation: scenarioFields.coreSituation?.trim() || null,
@@ -9331,7 +9330,6 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
         isFromSpeakerChip: isFromSpeakerChip,
         sourceUrl: sourceUrl,
         languageCode: countryConfig.languageCode || i18n.language || 'ko',
-        selectedCountry, // V531: 서버에서 언어 코드 결정을 위해 직접 전달
         displayTopic: displayTopic,
         searchQuery: searchQuery,
         newsCardSnapshot: newsCardSnapshot,
@@ -9465,7 +9463,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
     
     // 시나리오 생성 API 호출
     // 🎯 Step 59: Hot Topic은 시스템 생성 질문이므로 Deep Search 리셋 안함
-    scenarioMutation.mutate({ question: fullQuestion, mainCharacter: characterName, isFromSpeakerChip: true, languageCode: countryConfig.languageCode || i18n.language || 'ko', selectedCountry, clientRequestId: hotTopicRequestId });
+    scenarioMutation.mutate({ question: fullQuestion, mainCharacter: characterName, isFromSpeakerChip: true, languageCode: countryConfig.languageCode || i18n.language || 'ko', clientRequestId: hotTopicRequestId });
   };
 
   const handleSelectAgent = async (agentId: number) => {
@@ -15550,16 +15548,16 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
               {t('callnask:dialog.unsavedChangesDesc')}
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <AlertDialogFooter className="flex flex-col sm:flex-row justify-end gap-2 w-full">
+          <AlertDialogFooter className="flex flex-row justify-end gap-2">
             <AlertDialogCancel 
-              className="bg-transparent border-slate-700 text-slate-500 hover:bg-slate-800/50 hover:text-slate-400 w-full sm:w-auto"
+              className="bg-transparent border-slate-700 text-slate-500 hover:bg-slate-800/50 hover:text-slate-400"
               onClick={() => setShowSaveConfirmDialog(false)}
             >
               {t('callnask:dialog.cancel')}
             </AlertDialogCancel>
             <Button
               variant="outline"
-              className="border-red-500/50 bg-transparent hover:bg-red-500/10 w-full sm:w-auto"
+              className="border-red-500/50 bg-transparent hover:bg-red-500/10"
               style={{ color: '#EF4444' }}
               onClick={() => {
                 setShowSaveConfirmDialog(false);
@@ -15571,7 +15569,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
               {t('callnask:dialog.discardChanges')}
             </Button>
             <Button
-              className="text-white hover:opacity-90 w-full sm:w-auto"
+              className="text-white hover:opacity-90"
               style={{ backgroundColor: '#22C55E' }}
               onClick={() => {
                 handleManualSave();
