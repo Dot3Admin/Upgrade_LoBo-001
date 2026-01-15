@@ -1,5 +1,6 @@
 import type { SearchChunk } from './snippetFilter';
 import { GoogleGenerativeAI, HarmCategory, HarmBlockThreshold } from '@google/generative-ai';
+import { translateCharacterNames } from '../services/nameTranslationService';
 import * as crypto from 'crypto';
 import { db } from '../db';
 import { searchCache as searchCacheTable, entityProfiles } from '@shared/schema';
@@ -8955,13 +8956,25 @@ ${conversationHistory.slice(-3).map((turn, i) => {
       const parsedCharacters = parseCharacterArray(characters);
       const displayNames = parsedCharacters.map(c => c.displayName);
       
+      // 🌍 V530.4: Translate character names to target language to prevent language leakage
+      let localizedDisplayNames = displayNames;
+      if (hasExplicitCast && userLanguage && displayNames.length > 0) {
+        try {
+          const translationMap = await translateCharacterNames(displayNames, userLanguage as any);
+          localizedDisplayNames = displayNames.map(name => translationMap.get(name) || name);
+          console.log(`[🌍 V530.4] Character names translated to ${userLanguage}: ${displayNames.join(", ")} → ${localizedDisplayNames.join(", ")}`);
+        } catch (e) {
+          console.warn(`[🌍 V530.4] Name translation failed, using original:`, e);
+        }
+      }
+      
       // 🎭 V510.1: "나" 캐릭터는 다른 캐릭터와 동일하게 처리 - 특수 처리 제거
       // characterTraitInjection에서 "나(설정)" 형식을 다른 캐릭터와 동일하게 파싱
       const userPersonaInjection = '';
       
       // 🎬 V113.0: Character Lockdown - 시나리오 모드에서는 항상 캐릭터 격리 적용
       // V310.0: displayName만 사용하여 괄호 없이 표시
-      const characterListStr = displayNames.join(', ');
+      const characterListStr = localizedDisplayNames.join(', ');
       const shouldEnforceLockdown = isSummonScenario && hasExplicitCast;
       
       // 🎭 V310.0: Character Trait Injection - 설정값을 AI 프롬프트에 자연스럽게 주입
