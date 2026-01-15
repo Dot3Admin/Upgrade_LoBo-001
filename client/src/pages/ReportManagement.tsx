@@ -77,20 +77,23 @@ export default function ReportManagement() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
+  const [authToken, setAuthToken] = useState<string | null>(null);
+
   const authMutation = useMutation({
     mutationFn: async (pwd: string) => {
       const res = await fetch('/api/reports/auth', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
         body: JSON.stringify({ password: pwd }),
       });
       if (!res.ok) throw new Error('인증 실패');
       return res.json();
     },
     onSuccess: (data) => {
-      if (data.success) {
+      if (data.success && data.token) {
+        setAuthToken(data.token);
         setIsAuthenticated(true);
+        sessionStorage.setItem('report_auth_token', data.token);
       } else {
         setAuthError('비밀번호가 올바르지 않습니다.');
       }
@@ -107,10 +110,12 @@ export default function ReportManagement() {
   };
 
   const { data, isLoading, error } = useQuery<{ success: boolean; reports: ContentReport[] }>({
-    queryKey: ['/api/reports'],
-    enabled: isAuthenticated,
+    queryKey: ['/api/reports', authToken],
+    enabled: isAuthenticated && !!authToken,
     queryFn: async () => {
-      const res = await fetch('/api/reports', { credentials: 'include' });
+      const res = await fetch('/api/reports', {
+        headers: { 'Authorization': `Bearer ${authToken}` },
+      });
       if (!res.ok) throw new Error('Failed to fetch');
       return res.json();
     },
@@ -120,8 +125,10 @@ export default function ReportManagement() {
     mutationFn: async ({ reportId, status, adminNote }: { reportId: string; status: string; adminNote?: string }) => {
       const res = await fetch(`/api/reports/${reportId}`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
+        headers: { 
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${authToken}`,
+        },
         body: JSON.stringify({ status, adminNote }),
       });
       if (!res.ok) throw new Error('Update failed');

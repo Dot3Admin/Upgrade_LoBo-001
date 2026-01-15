@@ -21,13 +21,7 @@ router.post('/api/reports/auth', (req: Request, res: Response) => {
   
   if (password === ADMIN_PASSWORD) {
     const token = jwt.sign({ role: 'report_admin' }, JWT_SECRET, { expiresIn: '2h' });
-    res.cookie('report_auth_token', token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'strict',
-      maxAge: 2 * 60 * 60 * 1000
-    });
-    res.json({ success: true });
+    res.json({ success: true, token });
   } else {
     res.status(401).json({ success: false, error: 'Invalid password' });
   }
@@ -77,10 +71,11 @@ router.post('/api/reports', async (req: Request, res: Response) => {
 });
 
 const checkReportAuth = (req: Request, res: Response, next: Function) => {
-  const token = req.cookies?.report_auth_token;
-  if (!token) {
+  const authHeader = req.headers.authorization;
+  if (!authHeader || !authHeader.startsWith('Bearer ')) {
     return res.status(401).json({ success: false, error: 'Unauthorized' });
   }
+  const token = authHeader.substring(7);
   try {
     jwt.verify(token, JWT_SECRET);
     next();
