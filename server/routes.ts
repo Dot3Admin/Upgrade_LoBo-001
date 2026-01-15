@@ -3338,6 +3338,7 @@ JSON 형식으로 응답하세요:
           if (existing) {
             speakerCounts[name] = (speakerCounts[name] || 1) + 1;
             existing.messageCount = speakerCounts[name];
+          }
           } else {
             speakerCounts[name] = 1;
             existingSpeakers.push({
