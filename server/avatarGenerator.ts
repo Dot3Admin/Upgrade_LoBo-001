@@ -994,8 +994,8 @@ export async function generateSpriteSheet(
   const { agentId, groupChatId, characters, customPromptStyle } = request;
   const idPrefix = groupChatId ? `gc_${groupChatId}` : `agent_${agentId}`;
   
-  // 캐릭터가 4명을 초과하면 상위 4명만 처리 (비용 최적화)
-  const MAX_CHARACTERS = 4;
+  // V539.3: 캐릭터가 9명을 초과하면 상위 9명만 처리 (비용 최적화)
+  const MAX_CHARACTERS = 9;
   const limitedCharacters = characters.slice(0, MAX_CHARACTERS);
   
   if (limitedCharacters.length === 0) {

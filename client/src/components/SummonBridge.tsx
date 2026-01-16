@@ -81,6 +81,7 @@ const TRANSLATIONS: Record<string, {
   defaultAuthor: string;
   defaultTitle: string;
   defaultRole: string;
+  characterLimitWarning: string;
 }> = {
   ko: {
     title: '캐스팅 보드',
@@ -92,6 +93,7 @@ const TRANSLATIONS: Record<string, {
     defaultAuthor: '작가',
     defaultTitle: '이 작품',
     defaultRole: '캐릭터',
+    characterLimitWarning: '⚠️ 캐릭터는 최대 9명까지 캐스팅할 수 있습니다',
   },
   en: {
     title: 'Casting Board',
@@ -103,6 +105,7 @@ const TRANSLATIONS: Record<string, {
     defaultAuthor: 'Author',
     defaultTitle: 'this story',
     defaultRole: 'Character',
+    characterLimitWarning: '⚠️ You can cast up to 9 characters maximum',
   },
   jp: {
     title: 'キャスティングボード',
@@ -114,6 +117,7 @@ const TRANSLATIONS: Record<string, {
     defaultAuthor: '作家',
     defaultTitle: 'この作品',
     defaultRole: 'キャラクター',
+    characterLimitWarning: '⚠️ キャラクターは最大9人までキャスティングできます',
   },
   es: {
     title: 'Tablero de Casting',
@@ -125,6 +129,7 @@ const TRANSLATIONS: Record<string, {
     defaultAuthor: 'Autor',
     defaultTitle: 'esta historia',
     defaultRole: 'Personaje',
+    characterLimitWarning: '⚠️ Puedes elegir hasta 9 personajes como máximo',
   },
   pt: {
     title: 'Quadro de Casting',
@@ -136,6 +141,7 @@ const TRANSLATIONS: Record<string, {
     defaultAuthor: 'Autor',
     defaultTitle: 'esta história',
     defaultRole: 'Personagem',
+    characterLimitWarning: '⚠️ Você pode escolher até 9 personagens no máximo',
   },
   ph: {
     title: 'Casting Board',
@@ -147,6 +153,7 @@ const TRANSLATIONS: Record<string, {
     defaultAuthor: 'May-akda',
     defaultTitle: 'ang kuwentong ito',
     defaultRole: 'Karakter',
+    characterLimitWarning: '⚠️ Maaari kang mag-cast ng hanggang 9 na karakter lang',
   },
   zh: {
     title: '选角板',
@@ -158,6 +165,7 @@ const TRANSLATIONS: Record<string, {
     defaultAuthor: '作家',
     defaultTitle: '这部作品',
     defaultRole: '角色',
+    characterLimitWarning: '⚠️ 最多只能选择9个角色',
   },
   th: {
     title: 'กระดานคัดเลือกนักแสดง',
@@ -169,6 +177,7 @@ const TRANSLATIONS: Record<string, {
     defaultAuthor: 'ผู้เขียน',
     defaultTitle: 'เรื่องนี้',
     defaultRole: 'ตัวละคร',
+    characterLimitWarning: '⚠️ คุณสามารถเลือกได้สูงสุด 9 ตัวละครเท่านั้น',
   },
   hi: {
     title: 'कास्टिंग बोर्ड',
@@ -180,6 +189,7 @@ const TRANSLATIONS: Record<string, {
     defaultAuthor: 'लेखक',
     defaultTitle: 'यह कहानी',
     defaultRole: 'पात्र',
+    characterLimitWarning: '⚠️ आप अधिकतम 9 पात्रों को ही कास्ट कर सकते हैं',
   },
   ru: {
     title: 'Доска кастинга',
@@ -191,6 +201,7 @@ const TRANSLATIONS: Record<string, {
     defaultAuthor: 'Автор',
     defaultTitle: 'эту историю',
     defaultRole: 'Персонаж',
+    characterLimitWarning: '⚠️ Вы можете выбрать максимум 9 персонажей',
   },
 };
 
@@ -534,6 +545,19 @@ export function SummonBridge({ characterMetadata, onSummon, language = 'ko', aut
             {t.title}
           </h1>
           <p className="text-purple-200 text-sm leading-relaxed px-4">{castingHeaderText}</p>
+          
+          {/* V539.3: 9명 초과 시 경고 메시지 */}
+          {characterMetadata.length > 9 && (
+            <motion.div
+              initial={{ opacity: 0, y: -10 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="mt-4 px-4 py-2.5 bg-amber-500/20 border border-amber-500/40 rounded-lg"
+            >
+              <p className="text-amber-200 text-xs text-center font-medium">
+                {t.characterLimitWarning}
+              </p>
+            </motion.div>
+          )}
         </div>
         
         <div className="space-y-4 mb-8">
