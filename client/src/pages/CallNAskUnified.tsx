@@ -15127,27 +15127,62 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                     </button>
                   </div>
                   
-                  {/* 직전 Scene 맥락 툴팁 */}
-                  {focusedSceneIndex === null && previousSceneSummary && (
-                    <div className="p-2.5 bg-slate-800/80 border border-cyan-500/30 rounded-lg">
-                      <div className="flex items-start gap-2">
-                        <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4 text-cyan-400 flex-shrink-0 mt-0.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                          <circle cx="12" cy="12" r="10"/>
-                          <line x1="12" y1="16" x2="12" y2="12"/>
-                          <line x1="12" y1="8" x2="12.01" y2="8"/>
-                        </svg>
-                        <div className="flex-1 min-w-0">
-                          <p className="text-[10px] text-cyan-400 font-medium mb-0.5">📍 {t('callnask:director.directSceneContext')}</p>
-                          <p className="text-[11px] text-slate-400 leading-relaxed truncate" title={previousSceneSummary}>
-                            {previousSceneSummary}
-                          </p>
-                        </div>
-                      </div>
-                    </div>
-                  )}
                 </div>
                 
-                {/* 🎬 V524: 4. GENRE (장르 선택) */}
+                {/* 🎬 V536.5: 3. 핵심 상황 입력 (재배치) */}
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    <span className="text-amber-400 font-semibold text-sm">{t('callnask:scenario.keySituation').toUpperCase()}</span>
+                    <div className="flex-1 h-px bg-slate-700" />
+                  </div>
+                  <textarea
+                    value={directorsNoteFields.coreSituation}
+                    onChange={(e) => setDirectorsNoteFields(prev => ({ ...prev, coreSituation: e.target.value }))}
+                    onInput={(e) => {
+                      const target = e.target as HTMLTextAreaElement;
+                      target.style.height = 'auto';
+                      target.style.height = target.scrollHeight + 'px';
+                    }}
+                    placeholder={t('callnask:scenario.keySituationPlaceholder')}
+                    className="w-full px-3 py-2 bg-slate-800 border border-amber-500/50 rounded-lg text-sm text-white placeholder:text-slate-500 focus:border-amber-400 focus:outline-none resize-none overflow-hidden"
+                    style={{ minHeight: '4rem' }}
+                    data-testid="input-core-situation"
+                  />
+                </div>
+                
+                {/* 🎬 V536.5: 4. 세계관 입력 (재배치) */}
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    <span className="text-amber-400 font-semibold text-sm">{t('callnask:scenario.worldview').toUpperCase()}</span>
+                    <div className="flex-1 h-px bg-slate-700" />
+                  </div>
+                  <textarea
+                    value={directorsNoteFields.worldview}
+                    onChange={(e) => setDirectorsNoteFields(prev => ({ ...prev, worldview: e.target.value }))}
+                    placeholder={t('callnask:scenario.worldviewPlaceholder')}
+                    className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-sm text-white placeholder:text-slate-500 focus:border-slate-500 focus:outline-none resize-none"
+                    rows={2}
+                    data-testid="input-directors-worldview"
+                  />
+                </div>
+                
+                {/* 🎬 V536.5: 5. 플롯 입력 (재배치) */}
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    <span className="text-amber-400 font-semibold text-sm">{t('callnask:scenario.plot').toUpperCase()}</span>
+                    <div className="flex-1 h-px bg-slate-700" />
+                  </div>
+                  <textarea
+                    value={directorsNoteFields.plot}
+                    onChange={(e) => setDirectorsNoteFields(prev => ({ ...prev, plot: e.target.value }))}
+                    placeholder={t('callnask:scenario.plotPlaceholder')}
+                    className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-sm text-white placeholder:text-slate-500 focus:border-slate-500 focus:outline-none resize-none"
+                    rows={2}
+                    data-testid="input-directors-plot"
+                  />
+                </div>
+                
+                {/* 🎬 V536.5: 6. GENRE (장르 선택) */}
                 <div className="space-y-3">
                   <div className="flex items-center gap-2">
                     <span className="text-amber-400 font-semibold text-sm">{t('callnask:director.genre')}</span>
@@ -15343,58 +15378,6 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                   </div>
                 </div>
                 
-                {/* 🎬 V524: 6. 핵심 상황 입력 */}
-                <div className="space-y-3">
-                  <div className="flex items-center gap-2">
-                    <span className="text-amber-400 font-semibold text-sm">{t('callnask:scenario.keySituation').toUpperCase()}</span>
-                    <div className="flex-1 h-px bg-slate-700" />
-                  </div>
-                  <textarea
-                    value={directorsNoteFields.coreSituation}
-                    onChange={(e) => setDirectorsNoteFields(prev => ({ ...prev, coreSituation: e.target.value }))}
-                    onInput={(e) => {
-                      const target = e.target as HTMLTextAreaElement;
-                      target.style.height = 'auto';
-                      target.style.height = target.scrollHeight + 'px';
-                    }}
-                    placeholder={t('callnask:scenario.keySituationPlaceholder')}
-                    className="w-full px-3 py-2 bg-slate-800 border border-amber-500/50 rounded-lg text-sm text-white placeholder:text-slate-500 focus:border-amber-400 focus:outline-none resize-none overflow-hidden"
-                    style={{ minHeight: '4rem' }}
-                    data-testid="input-core-situation"
-                  />
-                </div>
-                
-                {/* 🎬 V524: 7. 월드뷰 입력 */}
-                <div className="space-y-3">
-                  <div className="flex items-center gap-2">
-                    <span className="text-amber-400 font-semibold text-sm">{t('callnask:scenario.worldview').toUpperCase()}</span>
-                    <div className="flex-1 h-px bg-slate-700" />
-                  </div>
-                  <textarea
-                    value={directorsNoteFields.worldview}
-                    onChange={(e) => setDirectorsNoteFields(prev => ({ ...prev, worldview: e.target.value }))}
-                    placeholder={t('callnask:scenario.worldviewPlaceholder')}
-                    className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-sm text-white placeholder:text-slate-500 focus:border-slate-500 focus:outline-none resize-none"
-                    rows={2}
-                    data-testid="input-directors-worldview"
-                  />
-                </div>
-                
-                {/* 🎬 V524: 8. Plot 입력 */}
-                <div className="space-y-3">
-                  <div className="flex items-center gap-2">
-                    <span className="text-amber-400 font-semibold text-sm">{t('callnask:scenario.plot').toUpperCase()}</span>
-                    <div className="flex-1 h-px bg-slate-700" />
-                  </div>
-                  <textarea
-                    value={directorsNoteFields.plot}
-                    onChange={(e) => setDirectorsNoteFields(prev => ({ ...prev, plot: e.target.value }))}
-                    placeholder={t('callnask:scenario.plotPlaceholder')}
-                    className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-sm text-white placeholder:text-slate-500 focus:border-slate-500 focus:outline-none resize-none"
-                    rows={2}
-                    data-testid="input-directors-plot"
-                  />
-                </div>
               </div>
               
               {/* 하단 액션 버튼 */}
