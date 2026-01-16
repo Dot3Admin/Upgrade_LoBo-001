@@ -9792,7 +9792,11 @@ ${lastScene.cliffhanger}
           
           // 🎯 Step 63: 후속 질문에서 특정 인물만 요청한 경우 필터링
           // "민희진 대표는 어떻게 생각해?" 같은 질문에서 민희진만 응답
-          if (isFollowUp && mainCharacter) {
+          // 🎬 V536.8: 창작 장르 바이패스 - 로맨스, 오피스물 등에서는 필터링 건너뛰기
+          const isCreativeGenreForFiltering = isCreativeGenreNormalized(scenarioContext?.genre);
+          if (isCreativeGenreForFiltering) {
+            console.log(`[🎬 V536.8 CREATIVE BYPASS] 창작 장르 (${scenarioContext?.genre}) - Step 63 후속 질문 필터링 스킵`);
+          } else if (isFollowUp && mainCharacter) {
             const cleanMainChar = mainCharacter.replace(/[님씨대표]$/g, '').trim().toLowerCase();
             const beforeCount = debateScenario.turns.length;
             
