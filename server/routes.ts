@@ -18278,6 +18278,10 @@ Respond in JSON format:
         createdAt: snapshot.createdAt,
         authorId: snapshot.authorId,
         authorNickname,
+        // 🛡️ V537: 익명화 소환 시스템 필드
+        isAnonymized: snapshot.isAnonymized || false,
+        storyTemplate: snapshot.storyTemplate || null,
+        characterMetadata: snapshot.characterMetadata || null,
       });
       
     } catch (error: any) {

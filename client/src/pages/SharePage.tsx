@@ -10,6 +10,9 @@ import { ensureAuthorUuid } from "@/hooks/useSummonAuthor";
 import { useTranslation } from 'react-i18next';
 import { ReportModal } from '@/components/ReportModal';
 import { CountryCode } from '@/lib/countryConfig';
+import { SummonBridge } from '@/components/SummonBridge';
+import { hydrateStoryTemplate } from '@shared/characterAnonymizer';
+import type { CharacterMetadata } from '@shared/schema';
 
 interface SharedMessage {
   id: number;
@@ -34,6 +37,9 @@ interface SnapshotData {
   createdAt?: string;
   authorId?: string | null;
   authorNickname?: string | null;
+  isAnonymized?: boolean;
+  storyTemplate?: string | null;
+  characterMetadata?: any[] | null;
 }
 
 // 📖 V165.6: CallNAskUnified와 동일한 NOVEL_STYLE 적용
@@ -398,6 +404,12 @@ export default function SharePage() {
   // 🚨 Report Modal
   const [showReportModal, setShowReportModal] = useState(false);
   
+  // 🛡️ V537: 소환 브릿지 상태
+  const [showSummonBridge, setShowSummonBridge] = useState(false);
+  const [hydratedNameMap, setHydratedNameMap] = useState<Record<string, string> | null>(null);
+  const [hydratedMessages, setHydratedMessages] = useState<SharedMessage[] | null>(null);
+  const [hydratedMetadata, setHydratedMetadata] = useState<any>(null);
+  
   const { data: sharedData, isLoading, error } = useQuery<SnapshotData>({
     queryKey: ['/api/share', shareId],
     queryFn: async () => {
@@ -421,16 +433,20 @@ export default function SharePage() {
     enabled: !!shareId,
   });
 
-  const messages = sharedData?.messages || [];
+  // 🛡️ V537: hydrate된 메시지가 있으면 사용, 없으면 원본 사용
+  const messages = hydratedMessages || sharedData?.messages || [];
   
   // 🎬 V165.4: 웹소설 포맷 여부 감지 (metadata + 백업 감지)
+  // 🛡️ V537: hydrate된 metadata 우선 사용
+  const activeMetadata = hydratedMetadata || sharedData?.metadata;
+  
   const isWebNovelFormat = useMemo(() => {
     // 1. metadata에서 직접 확인 (V165.4: boolean/string 모두 처리)
-    const isWebNovelFlag = sharedData?.metadata?.isWebNovel;
+    const isWebNovelFlag = activeMetadata?.isWebNovel;
     if (isWebNovelFlag === true || isWebNovelFlag === 'true') return true;
     
     // 2. genre 값 확인 (한글/영문 모두 지원, optional chaining으로 안전하게)
-    const genreRaw = sharedData?.metadata?.genre;
+    const genreRaw = activeMetadata?.genre;
     const genre = genreRaw ? String(genreRaw).toLowerCase() : '';
     if (genre === 'fanfic' || genre === 'comedy' || 
         genre === '팬픽' || genre === '코미디') {
@@ -464,7 +480,7 @@ export default function SharePage() {
     }
     
     return false;
-  }, [sharedData?.metadata, messages]);
+  }, [activeMetadata, messages]);
 
   // 🎬 V165.7: 스크롤 보장 - CallNAsk에서 남아있을 수 있는 scroll-lock 클래스 제거
   useEffect(() => {
@@ -516,6 +532,58 @@ export default function SharePage() {
     
     trackView();
   }, [shareId, sharedData]);
+  
+  // 🛡️ V537: 익명화된 콘텐츠면 소환 브릿지 표시
+  useEffect(() => {
+    if (!sharedData) return;
+    
+    const isAnonymized = sharedData.isAnonymized;
+    const hasCharacterMetadata = sharedData.characterMetadata && 
+      Array.isArray(sharedData.characterMetadata) && 
+      sharedData.characterMetadata.length > 0;
+    
+    if (isAnonymized && hasCharacterMetadata && !hydratedNameMap) {
+      setShowSummonBridge(true);
+    }
+  }, [sharedData, hydratedNameMap]);
+  
+  // 🛡️ V537: 소환 완료 핸들러 - 독자 입력값으로 메시지 hydrate
+  const handleSummonComplete = (nameMap: Record<string, string>) => {
+    if (!sharedData?.messages) return;
+    
+    // 각 메시지의 content를 hydrate
+    const hydrated = sharedData.messages.map((msg: SharedMessage) => ({
+      ...msg,
+      content: hydrateStoryTemplate(msg.content, nameMap),
+    }));
+    
+    // 🛡️ V537: metadata의 scenarioContext도 hydrate (V520 내러티브 지원)
+    let newMetadata = sharedData.metadata;
+    if (sharedData.metadata) {
+      newMetadata = { ...sharedData.metadata };
+      
+      // scenarioContext.characters hydrate (캐릭터 표시용)
+      if (newMetadata.scenarioContext?.characters) {
+        newMetadata.scenarioContext = {
+          ...newMetadata.scenarioContext,
+          characters: newMetadata.scenarioContext.characters.map((char: string) => {
+            // {{CHAR_N}} 패턴을 독자 입력값으로 치환
+            return hydrateStoryTemplate(char, nameMap);
+          }),
+        };
+      }
+      
+      // storyTemplate hydrate (전체 스토리 텍스트)
+      if (sharedData.storyTemplate) {
+        newMetadata.hydratedStoryTemplate = hydrateStoryTemplate(sharedData.storyTemplate, nameMap);
+      }
+    }
+    
+    setHydratedMessages(hydrated);
+    setHydratedMetadata(newMetadata);
+    setHydratedNameMap(nameMap);
+    setShowSummonBridge(false);
+  };
   
   // ❤️ V2.0: 좋아요 토글 mutation
   const likeMutation = useMutation({
@@ -607,6 +675,17 @@ export default function SharePage() {
   }
 
   const title = sharedData.title || '';
+
+  // 🛡️ V537: 소환 브릿지 표시 (익명화된 콘텐츠)
+  if (showSummonBridge && sharedData.isAnonymized && sharedData.characterMetadata) {
+    return (
+      <SummonBridge
+        characterMetadata={sharedData.characterMetadata as CharacterMetadata[]}
+        onSummon={handleSummonComplete}
+        language={langKey}
+      />
+    );
+  }
 
   return (
     <div className={NOVEL_STYLE.wrapper}>
