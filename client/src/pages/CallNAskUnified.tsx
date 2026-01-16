@@ -4532,6 +4532,15 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
           worldview: worldview || prev.worldview
         }));
         console.log(`[🎬 V325] AI Recommendation applied (${targetMode}):`, { coreSituation, time, location, plot, worldview });
+        
+        // 🔧 V536.3: AI 채우기 후 textarea 높이 자동 조정
+        setTimeout(() => {
+          const coreSituationTextarea = document.querySelector('[data-testid="input-core-situation"]') as HTMLTextAreaElement;
+          if (coreSituationTextarea) {
+            coreSituationTextarea.style.height = 'auto';
+            coreSituationTextarea.style.height = coreSituationTextarea.scrollHeight + 'px';
+          }
+        }, 50);
       } else {
         toast({
           title: t('toast.aiFillFailed'),
