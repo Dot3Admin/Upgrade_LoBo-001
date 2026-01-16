@@ -3,7 +3,7 @@
 // ============================================================
 // 인물 정보에서 메타데이터 추출 및 익명화 템플릿 생성
 
-import type { CharacterMetadata, GenderType, AgeGroupType, OccupationType } from './schema';
+import type { CharacterMetadata, GenderType, AgeGroupType, OccupationType, CharacterRelationshipType } from './schema';
 
 // 성별 감지 키워드 맵
 const GENDER_KEYWORDS: Record<string, GenderType> = {
@@ -64,6 +64,38 @@ const OCCUPATION_KEYWORDS: Record<string, OccupationType> = {
   '은퇴': 'retired', 'retired': 'retired',
 };
 
+// V537.3: 관계 감지 키워드 맵
+const RELATIONSHIP_KEYWORDS: Record<string, CharacterRelationshipType> = {
+  // 연인/배우자 관련
+  '전 연인': 'ex_lover', '전연인': 'ex_lover', '전남친': 'ex_lover', '전여친': 'ex_lover', '헤어진': 'ex_lover', 
+  'ex': 'ex_lover', 'ex-lover': 'ex_lover', 'ex lover': 'ex_lover', 'former lover': 'ex_lover',
+  '약혼자': 'fiance', '약혼녀': 'fiance', '약혼남': 'fiance', 'fiance': 'fiance', 'fiancé': 'fiance', 'fiancee': 'fiance',
+  '배우자': 'spouse', '남편': 'spouse', '아내': 'spouse', 'spouse': 'spouse', 'husband': 'spouse', 'wife': 'spouse',
+  '짝사랑': 'crush', '좋아하는': 'crush', 'crush': 'crush',
+  // 가족 관련
+  '형제': 'sibling', '자매': 'sibling', '남매': 'sibling', '오빠': 'sibling', '언니': 'sibling', '누나': 'sibling', '동생': 'sibling',
+  'sibling': 'sibling', 'brother': 'sibling', 'sister': 'sibling',
+  '부모': 'parent', '아버지': 'parent', '어머니': 'parent', '아빠': 'parent', '엄마': 'parent', 
+  'parent': 'parent', 'father': 'parent', 'mother': 'parent',
+  '자녀': 'child_rel', '아들': 'child_rel', '딸': 'child_rel', 'child': 'child_rel', 'son': 'child_rel', 'daughter': 'child_rel',
+  '의붓': 'stepfamily', '새아버지': 'stepfamily', '새어머니': 'stepfamily', 'stepfamily': 'stepfamily', 'step': 'stepfamily',
+  '시댁': 'inlaw', '처가': 'inlaw', '시어머니': 'inlaw', '장모': 'inlaw', '시아버지': 'inlaw', '장인': 'inlaw', 'in-law': 'inlaw', 'inlaw': 'inlaw',
+  // 직장/학교 관련
+  '상사': 'boss', '사장': 'boss', '회장': 'boss', 'boss': 'boss',
+  '부하': 'subordinate', '부하직원': 'subordinate', 'subordinate': 'subordinate',
+  '동료': 'colleague', '동기': 'colleague', 'colleague': 'colleague', 'coworker': 'colleague',
+  // 스승/제자 관련
+  '스승': 'mentor', '선생': 'mentor', '멘토': 'mentor', 'mentor': 'mentor', 'teacher': 'mentor', 'master': 'mentor',
+  '제자': 'student', '학생': 'student', '멘티': 'protege', 'student': 'student', 'protege': 'protege', 'protégé': 'protege',
+  // 친구/적 관련
+  '친구': 'friend', '절친': 'friend', '베프': 'friend', 'friend': 'friend', 'bestie': 'friend', 'bff': 'friend',
+  '라이벌': 'rival', '경쟁자': 'rival', '앙숙': 'rival', 'rival': 'rival',
+  '적': 'enemy', '원수': 'enemy', 'enemy': 'enemy', 'nemesis': 'enemy',
+  // 기타
+  '은인': 'benefactor', '도움': 'benefactor', 'benefactor': 'benefactor',
+  '낯선': 'stranger', '모르는': 'stranger', 'stranger': 'stranger',
+};
+
 /**
  * 인물 입력 문자열에서 메타데이터 추출
  * @param input "이름(30대 남성 CEO)" 형식의 문자열
@@ -82,6 +114,7 @@ export function extractCharacterMetadata(input: string, index: number): Characte
   const gender = detectGender(traitDescription || input);
   const ageGroup = detectAgeGroup(traitDescription || input);
   const { occupation, occupationDetail } = detectOccupation(traitDescription || input);
+  const relationship = detectRelationship(traitDescription || input);
   const customTraits = extractCustomTraits(traitDescription);
   
   return {
@@ -93,6 +126,7 @@ export function extractCharacterMetadata(input: string, index: number): Characte
     ageGroup,
     occupation,
     occupationDetail,
+    relationship,
     customTraits,
   };
 }
@@ -137,6 +171,21 @@ function detectOccupation(text: string): { occupation: OccupationType; occupatio
   }
   
   return { occupation: 'unknown' };
+}
+
+/**
+ * V537.3: 관계 감지
+ */
+function detectRelationship(text: string): CharacterRelationshipType {
+  const lowerText = text.toLowerCase();
+  
+  for (const [keyword, relationship] of Object.entries(RELATIONSHIP_KEYWORDS)) {
+    if (lowerText.includes(keyword.toLowerCase())) {
+      return relationship;
+    }
+  }
+  
+  return 'unknown';
 }
 
 /**

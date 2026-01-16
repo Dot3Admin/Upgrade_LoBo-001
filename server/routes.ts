@@ -18080,7 +18080,7 @@ Respond in JSON format:
   // V2.0 개선: 같은 embedCode+authorId면 기존 스냅샷 업데이트 (중복 방지)
   app.post('/api/share', async (req, res) => {
     try {
-      const { embedCode, groupChatId, title, messages, speakerChips, metadata, createdBy, authorId } = req.body;
+      const { embedCode, groupChatId, title, messages, speakerChips, metadata, createdBy, authorId, characterMetadata } = req.body;
       
       console.log('[🎬 SHARE] 스냅샷 저장 요청:', { 
         embedCode, 
@@ -18126,6 +18126,7 @@ Respond in JSON format:
             messages: messages,
             speakerChips: speakerChips || [],
             metadata: metadata || {},
+          characterMetadata: characterMetadata || null,
           })
           .where(eq(shareSnapshots.id, existingSnapshot.id));
         console.log('[🔄 SHARE] 기존 스냅샷 업데이트:', { shareId, id: existingSnapshot.id });
@@ -18142,6 +18143,7 @@ Respond in JSON format:
           messages: messages,
           speakerChips: speakerChips || [],
           metadata: metadata || {},
+          characterMetadata: characterMetadata || null,
           createdBy: createdBy || 'anonymous',
           authorId: validAuthorId,
         }).returning();
