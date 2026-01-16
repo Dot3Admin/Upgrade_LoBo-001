@@ -21,6 +21,9 @@ const TRANSLATIONS: Record<string, {
   placeholder: string;
   summonButton: string;
   fillAllFields: string;
+  defaultAuthor: string;
+  defaultTitle: string;
+  defaultRole: string;
 }> = {
   ko: {
     title: '캐스팅 보드',
@@ -30,6 +33,9 @@ const TRANSLATIONS: Record<string, {
     placeholder: '이름을 입력하세요',
     summonButton: '🎬 캐스팅 완료하고 읽기',
     fillAllFields: '모든 캐릭터 이름을 입력해주세요',
+    defaultAuthor: '작가',
+    defaultTitle: '이 작품',
+    defaultRole: '캐릭터',
   },
   en: {
     title: 'Casting Board',
@@ -39,6 +45,9 @@ const TRANSLATIONS: Record<string, {
     placeholder: 'Enter name',
     summonButton: '🎬 Complete Casting & Read',
     fillAllFields: 'Please fill in all character names',
+    defaultAuthor: 'Author',
+    defaultTitle: 'this story',
+    defaultRole: 'Character',
   },
   jp: {
     title: 'キャスティングボード',
@@ -48,6 +57,9 @@ const TRANSLATIONS: Record<string, {
     placeholder: '名前を入力',
     summonButton: '🎬 キャスティング完了して読む',
     fillAllFields: 'すべてのキャラクター名を入力してください',
+    defaultAuthor: '作家',
+    defaultTitle: 'この作品',
+    defaultRole: 'キャラクター',
   },
   es: {
     title: 'Tablero de Casting',
@@ -57,6 +69,9 @@ const TRANSLATIONS: Record<string, {
     placeholder: 'Ingresa el nombre',
     summonButton: '🎬 Completar Casting y Leer',
     fillAllFields: 'Por favor complete todos los nombres de los personajes',
+    defaultAuthor: 'Autor',
+    defaultTitle: 'esta historia',
+    defaultRole: 'Personaje',
   },
   pt: {
     title: 'Quadro de Casting',
@@ -66,6 +81,9 @@ const TRANSLATIONS: Record<string, {
     placeholder: 'Digite o nome',
     summonButton: '🎬 Completar Casting e Ler',
     fillAllFields: 'Por favor preencha todos os nomes dos personagens',
+    defaultAuthor: 'Autor',
+    defaultTitle: 'esta história',
+    defaultRole: 'Personagem',
   },
   ph: {
     title: 'Casting Board',
@@ -75,6 +93,9 @@ const TRANSLATIONS: Record<string, {
     placeholder: 'Ilagay ang pangalan',
     summonButton: '🎬 Kumpletuhin ang Casting at Basahin',
     fillAllFields: 'Pakikompletuhin ang lahat ng pangalan ng karakter',
+    defaultAuthor: 'May-akda',
+    defaultTitle: 'ang kuwentong ito',
+    defaultRole: 'Karakter',
   },
   zh: {
     title: '选角板',
@@ -84,6 +105,9 @@ const TRANSLATIONS: Record<string, {
     placeholder: '输入名字',
     summonButton: '🎬 完成选角并阅读',
     fillAllFields: '请填写所有角色名称',
+    defaultAuthor: '作家',
+    defaultTitle: '这部作品',
+    defaultRole: '角色',
   },
   th: {
     title: 'กระดานคัดเลือกนักแสดง',
@@ -93,6 +117,9 @@ const TRANSLATIONS: Record<string, {
     placeholder: 'ใส่ชื่อ',
     summonButton: '🎬 เสร็จสิ้นการเลือกและอ่าน',
     fillAllFields: 'กรุณากรอกชื่อตัวละครทั้งหมด',
+    defaultAuthor: 'ผู้เขียน',
+    defaultTitle: 'เรื่องนี้',
+    defaultRole: 'ตัวละคร',
   },
   hi: {
     title: 'कास्टिंग बोर्ड',
@@ -102,6 +129,9 @@ const TRANSLATIONS: Record<string, {
     placeholder: 'नाम दर्ज करें',
     summonButton: '🎬 कास्टिंग पूरी करें और पढ़ें',
     fillAllFields: 'कृपया सभी पात्रों के नाम भरें',
+    defaultAuthor: 'लेखक',
+    defaultTitle: 'यह कहानी',
+    defaultRole: 'पात्र',
   },
   ru: {
     title: 'Доска кастинга',
@@ -111,6 +141,9 @@ const TRANSLATIONS: Record<string, {
     placeholder: 'Введите имя',
     summonButton: '🎬 Завершить кастинг и читать',
     fillAllFields: 'Пожалуйста, заполните все имена персонажей',
+    defaultAuthor: 'Автор',
+    defaultTitle: 'эту историю',
+    defaultRole: 'Персонаж',
   },
 };
 
@@ -226,14 +259,14 @@ export function SummonBridge({ characterMetadata, onSummon, language = 'ko', aut
   
   const t = useMemo(() => TRANSLATIONS[language] || TRANSLATIONS['ko'], [language]);
   
-  // V537.2: 동적 헤더 문구 생성
+  // V537.2: 동적 헤더 문구 생성 (언어별 폴백 사용)
   const castingHeaderText = useMemo(() => {
-    const author = authorName || '작가';
-    const title = storyTitle || '이 작품';
+    const author = authorName || t.defaultAuthor;
+    const title = storyTitle || t.defaultTitle;
     return t.castingHeader
       .replace('{author}', author)
       .replace('{title}', title);
-  }, [t.castingHeader, authorName, storyTitle]);
+  }, [t.castingHeader, t.defaultAuthor, t.defaultTitle, authorName, storyTitle]);
   
   useEffect(() => {
     const initial: Record<string, string> = {};
@@ -336,7 +369,7 @@ export function SummonBridge({ characterMetadata, onSummon, language = 'ko', aut
                       {index + 1}
                     </div>
                     <span className="text-purple-200 text-sm">
-                      {t.castingQuestion.replace('{role}', description || `캐릭터 ${index + 1}`)}
+                      {t.castingQuestion.replace('{role}', description || `${t.defaultRole} ${index + 1}`)}
                     </span>
                   </div>
                   
