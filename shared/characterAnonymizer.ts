@@ -64,42 +64,10 @@ const OCCUPATION_KEYWORDS: Record<string, OccupationType> = {
   '은퇴': 'retired', 'retired': 'retired',
 };
 
-// V538.3: K-POP 그룹명 목록 (자동 아이돌 감지용)
-// 주의: 일반 영어 단어와 충돌하는 이름 제외 (secret, twice, highlight 등)
-const KPOP_GROUP_NAMES = [
-  // 걸그룹 - 한글명 우선 (영문은 충돌 없는 것만)
-  '소녀시대', '블랙핑크', 'blackpink', '트와이스', '뉴진스', 'newjeans',
-  '에스파', 'aespa', '아이브', '르세라핌', 'lesserafim',
-  '있지', 'itzy', '스테이씨', 'stayc', '에이핑크', 'apink', '마마무', 'mamamoo',
-  '레드벨벳', '여자친구', 'gfriend', '오마이걸',
-  '아이즈원', 'izone', '케플러', '엔믹스', 'nmixx', '여자아이들', 'gidle',
-  '씨스타', 'sistar', '원더걸스', '미쓰에이', '투애니원', '2ne1', '포미닛',
-  '에프엑스', '티아라', '카라',
-  // 보이그룹 - 한글명 우선
-  '방탄소년단', 'bts', '엑소', 'exo', '엔시티', 'nct', '세븐틴',
-  '스트레이키즈', '투모로우바이투게더', 'txt', '엔하이픈', 'enhypen',
-  '에이티즈', 'ateez', '더보이즈', '몬스타엑스',
-  '갓세븐', 'got7', '빅뱅', 'bigbang', '샤이니', 'shinee', '슈퍼주니어',
-  '동방신기', 'tvxq', '인피니트', '비스트',
-  '제로베이스원', 'zerobaseone', '라이즈', 'riize', '보이넥스트도어',
-];
-
-// V538.3: 유명 스포츠 선수 이름 패턴 (자동 운동선수 감지용)
-// 주의: 배우/가수와 동명이인인 경우 제외 (김수현 등)
-const SPORTS_CELEBRITY_NAMES = [
-  // 축구
-  '손흥민', '이강인', '김민재', '황희찬', '이청용', '박지성', '기성용', '차범근', '안정환', '황선홍',
-  // 야구
-  '류현진', '추신수', '오타니', '최지만', '김하성', '이정후', '박찬호', '선동열', '이승엽',
-  // 농구
-  '하승진', '서장훈',
-  // 골프
-  '박세리', '신지애', '고진영', '김세영', '이보미', '박인비', '유소연', '임성재', '김주형', '양희영',
-  // 피겨
-  '김연아', '유영', '차준환',
-  // 기타
-  '안세영', '장미란', '손연재',
-];
+// V539: 하드코딩 목록 폐기
+// 이제 Gemini API를 통해 실시간으로 인물을 분석합니다.
+// 서버: POST /api/analyze-characters
+// 클라이언트에서 API 호출 후 personaLabel 동적 설정
 
 // V537.3: 관계 감지 키워드 맵
 const RELATIONSHIP_KEYWORDS: Record<string, CharacterRelationshipType> = {
@@ -154,14 +122,8 @@ export function extractCharacterMetadata(input: string, index: number): Characte
   const relationship = detectRelationship(traitDescription || input);
   const customTraits = extractCustomTraits(traitDescription);
   
-  // V538.3: 이름 자체에서도 스포츠 선수 감지 (손흥민 등)
-  if (occupation === 'unknown') {
-    const nameOccupation = detectOccupationFromName(displayName);
-    if (nameOccupation.occupation !== 'unknown') {
-      occupation = nameOccupation.occupation;
-      occupationDetail = nameOccupation.occupationDetail;
-    }
-  }
+  // V539: 하드코딩 목록 폐기 - 이제 Gemini API로 실시간 분석
+  // 프론트엔드에서 /api/analyze-characters 호출 후 personaLabel 동적 설정
   
   return {
     charKey,
@@ -203,41 +165,11 @@ function detectAgeGroup(text: string): AgeGroupType {
 }
 
 /**
- * V538.3: 이름 자체에서 유명인 감지 (스포츠 선수 등)
- * 정확한 매칭만 허용하여 오탐 방지
- */
-function detectOccupationFromName(name: string): { occupation: OccupationType; occupationDetail?: string } {
-  const normalizedName = name.toLowerCase().replace(/\s/g, '').trim();
-  
-  // 최소 2글자 이상만 매칭 (너무 짧은 이름 제외)
-  if (normalizedName.length < 2) {
-    return { occupation: 'unknown' };
-  }
-  
-  // 스포츠 선수 이름 감지 - 정확한 매칭만
-  for (const athleteName of SPORTS_CELEBRITY_NAMES) {
-    const normalizedAthleteName = athleteName.toLowerCase().replace(/\s/g, '');
-    // 정확히 일치하거나 이름이 선수명과 동일할 때만 매칭
-    if (normalizedName === normalizedAthleteName) {
-      return { occupation: 'athlete', occupationDetail: '프로 스포츠 선수' };
-    }
-  }
-  
-  return { occupation: 'unknown' };
-}
-
-/**
- * 직업 감지 - V538.3 강화: K-POP 그룹명 및 스포츠 선수 자동 감지
+ * V539: 직업 감지 - 키워드 기반 (Gemini API로 보완)
+ * 하드코딩 목록 폐기, 기본 키워드만 유지
  */
 function detectOccupation(text: string): { occupation: OccupationType; occupationDetail?: string } {
   const lowerText = text.toLowerCase();
-  
-  // V538.3: K-POP 그룹명 감지 → 자동으로 아이돌(artist) 분류
-  for (const groupName of KPOP_GROUP_NAMES) {
-    if (lowerText.includes(groupName.toLowerCase())) {
-      return { occupation: 'artist', occupationDetail: `${groupName} 아이돌` };
-    }
-  }
   
   // 기존 키워드 기반 감지
   for (const [keyword, occupation] of Object.entries(OCCUPATION_KEYWORDS)) {

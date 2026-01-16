@@ -67,7 +67,7 @@ import { GENRE_AUTO_FILL, type ScenarioOptionsV2, type GenreValue } from "@share
 import { useTranslation } from 'react-i18next';
 import { LegalShieldBadge } from "@/components/LegalShieldBadge";
 import { AnonymizationAnimation } from "@/components/AnonymizationAnimation";
-import { extractAllCharacterMetadata, anonymizeStoryText, enrichAllWithPersonaLabels } from "@shared/characterAnonymizer";
+import { extractAllCharacterMetadata, anonymizeStoryText } from "@shared/characterAnonymizer";
 import type { CharacterMetadata } from "@shared/schema";
 
 // 🎭 V310.0: Character Trait Parsing - "이름(설정)" → displayName + characterTrait
@@ -12162,9 +12162,42 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                         const hasCharacters = characterInputChips.length > 0;
                         
                         if (isCreativeMode && hasCharacters) {
-                          // V538: 캐릭터 메타데이터 추출 + personaLabel 생성
+                          // V539: Gemini API로 캐릭터 분석 + personaLabel 생성
                           const rawMetadata = extractAllCharacterMetadata(characterInputChips);
-                          const charMetadata = enrichAllWithPersonaLabels(rawMetadata);
+                          
+                          // V539: API 호출로 personaLabel 동적 생성
+                          let charMetadata = rawMetadata;
+                          try {
+                            const apiResponse = await fetch('/api/analyze-characters', {
+                              method: 'POST',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({
+                                characters: rawMetadata.map(c => c.displayName),
+                                language: selectedCountry === 'KR' ? 'ko' : selectedCountry === 'JP' ? 'ja' : 'en'
+                              })
+                            });
+                            
+                            if (apiResponse.ok) {
+                              const analyzed = await apiResponse.json();
+                              // 분석 결과를 메타데이터에 병합
+                              charMetadata = rawMetadata.map(meta => {
+                                const matchedAnalysis = analyzed.characters?.find(
+                                  (a: { name: string; personaLabel: string; occupation: string }) => 
+                                    a.name === meta.displayName
+                                );
+                                if (matchedAnalysis) {
+                                  return {
+                                    ...meta,
+                                    personaLabel: matchedAnalysis.personaLabel,
+                                    occupation: matchedAnalysis.occupation || meta.occupation
+                                  };
+                                }
+                                return meta;
+                              });
+                            }
+                          } catch (err) {
+                            console.warn('[V539] Character analysis API failed, using fallback:', err);
+                          }
                           
                           if (charMetadata.length > 0) {
                             // 전체 스토리 텍스트 합치기

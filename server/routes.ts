@@ -167,6 +167,7 @@ import {
   getKnowledgeItems 
 } from './services/palantirInsightService';
 import { translateChatHistory } from './services/palantirTranslationService';
+import { analyzeCharacters } from './services/characterAnalyzer';
 import { collectEvent, getDashboardData, runDailyAggregation } from './analyticsV2Service';
 import type { TrafficQuality, GeoMode } from '@shared/schema';
 import { enforcePingPongTurns } from './utils/v49PingPongGuard';
@@ -1392,6 +1393,34 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // Setup document fix endpoint
   setupDocumentFix(app);
 
+  // 🎭 V539: Gemini 기반 실시간 인물 분석 API
+  app.post('/api/analyze-characters', async (req, res) => {
+    try {
+      const { characters, language = 'ko' } = req.body;
+      
+      if (!characters || !Array.isArray(characters) || characters.length === 0) {
+        return res.status(400).json({ error: '인물 목록이 필요합니다.' });
+      }
+      
+      // 최대 10명으로 제한
+      const limitedCharacters = characters.slice(0, 10);
+      
+      console.log(`[🎭 V539] 인물 분석 요청: ${limitedCharacters.length}명, 언어: ${language}`);
+      
+      const results = await analyzeCharacters(limitedCharacters, language);
+      
+      res.json({ 
+        success: true,
+        characters: results, 
+        
+        analyzedCount: results.length 
+      });
+    } catch (error) {
+      console.error('[V539] 인물 분석 API 에러:', error);
+      res.status(500).json({ error: '인물 분석 중 오류가 발생했습니다.' });
+    }
+  });
+
   // 🎯 V60.8: Watch Mode 취소 API - 클라이언트가 방 이동 시 호출
   // sendBeacon은 Authorization 헤더를 보낼 수 없으므로 body에서 guestToken도 받음
   app.post('/api/watch/cancel', async (req: any, res) => {
@@ -1432,26 +1461,30 @@ export async function registerRoutes(app: Express): Promise<Server> {
       if (leaseInvalidated) {
         // 세션별 lease만 무효화됨 - 그룹 전체 취소는 하지 않음
         console.log(`[WATCH_CANCEL_API] leaseInvalidated=true, skipping group-wide cancelWatchByGroupChatId for groupChatId=${groupChatId}`);
-        return res.json({ success: true, groupChatId, leaseInvalidated, canceled: false });
+        return res.json({ success: true,
+        characters: results, groupChatId, leaseInvalidated, canceled: false });
       } else {
         // 레거시 지원: lease 무효화 실패 시에만 그룹 전체 취소
         cancelWatchByGroupChatId(groupChatId);
         watchModeTriggeredGuard.delete(groupChatId);
         watchScriptCache.delete(groupChatId);
         console.log(`[WATCH_CANCEL_API] Legacy: groupChatId=${groupChatId} - Watch 상태 정리 완료 (no lease found)`);
-        return res.json({ success: true, groupChatId, canceled: true, leaseInvalidated: false });
+        return res.json({ success: true,
+        characters: results, groupChatId, canceled: true, leaseInvalidated: false });
       }
     }
     
     // watchRunId로 취소 (레거시 지원)
     if (watchRunId && typeof watchRunId === 'string') {
       cancelWatchRun(watchRunId);
-      return res.json({ success: true, watchRunId, leaseInvalidated });
+      return res.json({ success: true,
+        characters: results, watchRunId, leaseInvalidated });
     }
     
     // lease만 무효화된 경우도 성공 응답
     if (leaseInvalidated) {
-      return res.json({ success: true, leaseInvalidated: true });
+      return res.json({ success: true,
+        characters: results, leaseInvalidated: true });
     }
     
     return res.status(400).json({ success: false, error: 'groupChatId (number), watchRunId (string), or authenticated session required' });
@@ -1507,7 +1540,8 @@ export async function registerRoutes(app: Express): Promise<Server> {
     try {
       const { languageCode } = req.params;
       const translations = await getTranslations(languageCode);
-      res.json({ success: true, translations, languageCode });
+      res.json({ success: true,
+        characters: results, translations, languageCode });
     } catch (error) {
       console.error('[Translations] Error:', error);
       res.status(500).json({ success: false, error: 'Failed to fetch translations' });
@@ -1544,6 +1578,7 @@ export async function registerRoutes(app: Express): Promise<Server> {
       
       res.json({
         success: true,
+        characters: 
         mode,
         category,
         shouldShowNodeBar: shouldShow,
@@ -1607,6 +1642,7 @@ ${nodeConfig.instruction}
       
       res.json({
         success: true,
+        characters: 
         nodeId,
         briefing,
         role: nodeConfig.role
@@ -1695,6 +1731,7 @@ Respond with pure JSON only. No other text, just pure JSON.`;
       
       res.json({
         success: true,
+        characters: 
         type: 'TEASER_CARDS',
         cards: enrichedCards
       });
@@ -1703,6 +1740,7 @@ Respond with pure JSON only. No other text, just pure JSON.`;
       // 에러 시에도 기본 티저 반환
       res.json({
         success: true,
+        characters: 
         type: 'TEASER_CARDS',
         cards: [
           { node_id: 'compare', icon: '📊', name: '비교 분석관', text: '다른 사례랑 비교해볼까?', color: '#10B981' },
@@ -1768,6 +1806,7 @@ Respond with pure JSON only. No other text, just pure JSON.`;
         
         return res.json({
           success: true,
+        characters: 
           items: fallbackItems,
           count: fallbackItems.length,
           source: 'fallback',
@@ -1777,6 +1816,7 @@ Respond with pure JSON only. No other text, just pure JSON.`;
       
       res.json({
         success: true,
+        characters: 
         items: transformedItems,
         count: transformedItems.length,
         source: 'provoker_db',
@@ -1807,6 +1847,7 @@ Respond with pure JSON only. No other text, just pure JSON.`;
       
       return res.json({
         success: true,
+        characters: 
         items: fallbackItems,
         count: fallbackItems.length,
         source: 'error_fallback',
@@ -1823,6 +1864,7 @@ Respond with pure JSON only. No other text, just pure JSON.`;
       
       res.json({
         success: true,
+        characters: 
         ...stats
       });
     } catch (error) {
@@ -1852,6 +1894,7 @@ Respond with pure JSON only. No other text, just pure JSON.`;
       
       res.json({
         success: true,
+        characters: 
         ...result
       });
     } catch (error) {
@@ -1872,6 +1915,7 @@ Respond with pure JSON only. No other text, just pure JSON.`;
       
       res.json({
         success: true,
+        characters: 
         sources: result.sources,
         stats: result.stats,
         mixRatio: result.mixRatio,
@@ -1899,6 +1943,7 @@ Respond with pure JSON only. No other text, just pure JSON.`;
       
       res.json({
         success: true,
+        characters: 
         ...result
       });
     } catch (error) {
@@ -1927,6 +1972,7 @@ Respond with pure JSON only. No other text, just pure JSON.`;
       
       res.json({
         success: true,
+        characters: 
         ...result
       });
     } catch (error) {
@@ -2019,6 +2065,7 @@ Respond with pure JSON only. No other text, just pure JSON.`;
       
       res.json({
         success: true,
+        characters: 
         generated: items.length,
         mode: hasEffectiveNewsSources ? 'grounded' : 'legacy',
         autoFetched: autoFetch && hasEffectiveNewsSources,
@@ -2068,6 +2115,7 @@ Respond with pure JSON only. No other text, just pure JSON.`;
       
       res.json({
         success: true,
+        characters: 
         ...result
       });
     } catch (error) {
@@ -2092,6 +2140,7 @@ Respond with pure JSON only. No other text, just pure JSON.`;
       
       res.json({
         success: true,
+        characters: 
         deleted: deletedCount
       });
     } catch (error) {
@@ -2137,6 +2186,7 @@ Respond with pure JSON only. No other text, just pure JSON.`;
       
       res.json({
         success: true,
+        characters: 
         data: result
       });
     } catch (error) {
@@ -2164,6 +2214,7 @@ Respond with pure JSON only. No other text, just pure JSON.`;
       
       res.json({
         success: true,
+        characters: 
         data: marketData
       });
     } catch (error) {
@@ -2177,7 +2228,8 @@ Respond with pure JSON only. No other text, just pure JSON.`;
     try {
       console.log('[MarketAPI] 🔄 Manual market refresh triggered');
       const marketData = await updateMarketData();
-      res.json({ success: true, data: marketData });
+      res.json({ success: true,
+        characters: results, data: marketData });
     } catch (error) {
       console.error('[MarketAPI] Refresh error:', error);
       res.status(500).json({ success: false, error: 'Failed to refresh market data' });
@@ -2202,6 +2254,7 @@ Respond with pure JSON only. No other text, just pure JSON.`;
         const msg = loadingMessages[lang] || loadingMessages.en;
         return res.json({
           success: true,
+        characters: 
           card: {
             title: msg.title,
             subtitle: msg.subtitle,
@@ -2227,6 +2280,7 @@ Respond with pure JSON only. No other text, just pure JSON.`;
       // Dashboard card format
       res.json({
         success: true,
+        characters: 
         card: {
           title: titles[lang] || titles.en,
           subtitle: subtitle,
@@ -2291,6 +2345,7 @@ Respond with pure JSON only. No other text, just pure JSON.`;
       
       res.json({
         success: true,
+        characters: 
         message: `Ingested ${result.total} conflicts`,
         ...result
       });
@@ -2310,6 +2365,7 @@ Respond with pure JSON only. No other text, just pure JSON.`;
       
       res.json({
         success: true,
+        characters: 
         count: conflicts.length,
         conflicts
       });
@@ -3090,7 +3146,8 @@ Respond with pure JSON only. No other text, just pure JSON.`;
       if (validMessageIds.length === 0) {
         console.log(`[BULK DELETE] No valid message IDs after filtering (all were temporary IDs)`);
         return res.json({ 
-          success: true, 
+          success: true,
+        characters: results, 
           deleted: 0,
           message: "No permanent messages to delete (temporary messages are auto-removed)"
         });
@@ -3119,7 +3176,8 @@ Respond with pure JSON only. No other text, just pure JSON.`;
       console.log(`[BULK DELETE] Successfully deleted ${successCount}/${messageIds.length} messages`);
 
       res.json({ 
-        success: true, 
+        success: true,
+        characters: results, 
         message: `Deleted ${successCount} messages`,
         deletedCount: successCount,
         totalRequested: messageIds.length
@@ -3216,6 +3274,7 @@ Respond with pure JSON only. No other text, just pure JSON.`;
 
       res.json({
         success: true,
+        characters: 
         sources: result.sources || [],
         messageId: messageId,
         messageContent: answerContent?.slice(0, 100) || '' // 메시지 일부 반환 (UX 개선)
@@ -3315,6 +3374,7 @@ Respond with pure JSON only. No other text, just pure JSON.`;
 
       res.json({
         success: true,
+        characters: 
         query: result.query,
         searchResults: result.searchResults,
         perspectives: result.perspectives,
@@ -3451,6 +3511,7 @@ Respond with pure JSON only. No other text, just pure JSON.`;
         
         res.json({
           success: true,
+        characters: 
           speakers: recommended,
           originalQuestion,
           groupChatId: groupChatIdNum
@@ -3459,6 +3520,7 @@ Respond with pure JSON only. No other text, just pure JSON.`;
         // 발언자가 없으면 빈 배열 반환
         res.json({
           success: true,
+        characters: 
           speakers: [],
           originalQuestion: originalQuestion || '',
           groupChatId: groupChatIdNum,
@@ -3508,6 +3570,7 @@ Respond with pure JSON only. No other text, just pure JSON.`;
         
         res.json({
           success: true,
+        characters: 
           hasData: true,
           evidence,
           speakerName
@@ -3517,6 +3580,7 @@ Respond with pure JSON only. No other text, just pure JSON.`;
         console.log(`[🎯 Step 210] No results found for ${speakerName}`);
         res.json({
           success: true,
+        characters: 
           hasData: false,
           evidence: [],
           speakerName
@@ -3895,6 +3959,7 @@ Respond with pure JSON only. No other text, just pure JSON.`;
       
       res.json({
         success: true,
+        characters: 
         message: messageWithMetadata,
         response: expandedResponse,
         metadata: expandedResponse.metadata  // 🎯 Step 76: 별도 필드로도 제공
@@ -3952,7 +4017,8 @@ Respond with pure JSON only. No other text, just pure JSON.`;
       }, `message_deleted_${messageId}`);
 
       res.json({ 
-        success: true, 
+        success: true,
+        characters: results, 
         message: "Message deleted successfully",
         conversationId: result.conversationId,
         groupChatId: result.groupChatId,
@@ -4066,7 +4132,8 @@ Respond with pure JSON only. No other text, just pure JSON.`;
       await storage.deleteConversationWithMessages(userId, agentIdNum);
       
       res.json({ 
-        success: true, 
+        success: true,
+        characters: results, 
         message: "Conversation and all related messages deleted successfully" 
       });
     } catch (error) {
@@ -4453,6 +4520,7 @@ Respond with pure JSON only. No other text, just pure JSON.`;
         message: "Document reprocessed with Vision API successfully",
         visionDuration,
         success: true,
+        characters: 
         visionLength: visionResult.length
       });
     } catch (error) {
@@ -5219,6 +5287,7 @@ Respond with pure JSON only. No other text, just pure JSON.`;
 
       res.json({
         success: true,
+        characters: 
         message: "Agent updated successfully",
         agent: updatedAgent,
         documentResults: documentResults.length > 0 ? documentResults : undefined
@@ -5296,7 +5365,8 @@ Respond with pure JSON only. No other text, just pure JSON.`;
       // Delete the document
       await storage.deleteDocument(documentId);
 
-      res.json({ success: true, message: "Document deleted successfully" });
+      res.json({ success: true,
+        characters: results, message: "Document deleted successfully" });
     } catch (error) {
       console.error("Error deleting document:", error);
       res.status(500).json({ message: "Failed to delete document" });
@@ -5346,6 +5416,7 @@ Respond with pure JSON only. No other text, just pure JSON.`;
 
       res.json({
         success: true,
+        characters: 
         message: "Agent settings updated successfully",
         agent: updatedAgent
       });
@@ -5417,7 +5488,8 @@ Respond with pure JSON only. No other text, just pure JSON.`;
 
       const canon = await storage.createOrUpdateAgentCanon(agentId, canonData);
 
-      res.json({ success: true, canon });
+      res.json({ success: true,
+        characters: results, canon });
     } catch (error) {
       console.error("Error updating canon settings:", error);
       res.status(500).json({ message: "Failed to update canon settings" });
@@ -5475,7 +5547,8 @@ Respond with pure JSON only. No other text, just pure JSON.`;
 
       const humor = await storage.createOrUpdateAgentHumor(agentId, validationResult.data);
 
-      res.json({ success: true, humor });
+      res.json({ success: true,
+        characters: results, humor });
     } catch (error) {
       console.error("Error updating humor settings:", error);
       res.status(500).json({ message: "Failed to update humor settings" });
@@ -5739,7 +5812,8 @@ export async function setupDocumentFix(app: Express) {
       console.log(`Document fix completed: ${fixedCount} documents updated`);
       
       res.json({ 
-        success: true, 
+        success: true,
+        characters: results, 
         message: `${fixedCount}개 문서의 텍스트 추출이 완료되었습니다.`,
         fixedCount,
         totalChecked: allDocuments.length
@@ -7613,7 +7687,8 @@ export async function setupDocumentFix(app: Express) {
       console.log(`[🎬 V119.1] Deleted ${validMessageIds.length} messages for scene regeneration (groupChatId: ${groupChatId})`);
 
       res.json({ 
-        success: true, 
+        success: true,
+        characters: results, 
         deletedCount: validMessageIds.length,
         deletedIds: validMessageIds
       });
@@ -7713,7 +7788,8 @@ export async function setupDocumentFix(app: Express) {
 
       console.log(`[🏠 Step 127] ✅ New session started: groupChatId=${newGroupChat.id}`);
       res.json({ 
-        success: true, 
+        success: true,
+        characters: results, 
         message: "새 대화가 시작되었습니다.",
         newGroupChatId: newGroupChat.id
       });
@@ -7745,7 +7821,8 @@ export async function setupDocumentFix(app: Express) {
 
       // 편집 내용이 없으면 성공 반환
       if (!edits || Object.keys(edits).length === 0) {
-        return res.json({ success: true, editCount: 0 });
+        return res.json({ success: true,
+        characters: results, editCount: 0 });
       }
 
       // 🎬 V122.0: groupChatId 안정화 - 강력한 폴백 체인
@@ -7894,7 +7971,8 @@ export async function setupDocumentFix(app: Express) {
       }
 
       res.json({ 
-        success: true, 
+        success: true,
+        characters: results, 
         editCount,
         skippedNegativeIds,
         skippedEmptyUpdates,
@@ -9087,6 +9165,7 @@ ${lastScene.cliffhanger}
               console.log(`[🎭 Step 84] ⚠️ Cache streaming partial: ${deliveredCount}/${validMessages.length}턴 delivered before timeout`);
               return res.json({
                 success: true,
+        characters: 
                 cached: true,
                 partial: true,
                 turnCount: deliveredCount,
@@ -9100,6 +9179,7 @@ ${lastScene.cliffhanger}
             
             return res.json({
               success: true,
+        characters: 
               cached: true,
               turnCount: cachedDebate.turnCount,
               speakers: cachedDebate.speakerNames,
@@ -9283,6 +9363,7 @@ ${lastScene.cliffhanger}
           // 성공으로 반환하되, 캐릭터가 거부했음을 표시
           return res.json({
             success: true,
+        characters: 
             declined: true,
             declinedCharacter: mainCharacter,
             reason: 'no_verified_statement',
@@ -13579,7 +13660,8 @@ ${lastScene.cliffhanger}
       console.log(`[🎭 관계 매트릭스] 생성 및 저장 완료: ${relationshipMatrix.length}개 관계`);
 
       res.json({ 
-        success: true, 
+        success: true,
+        characters: results, 
         matrix: relationshipMatrix,
         message: `${relationshipMatrix.length}개의 관계를 분석하여 저장했습니다` 
       });
@@ -13619,7 +13701,8 @@ ${lastScene.cliffhanger}
       console.log(`[🎭 관계 매트릭스] 조회 완료: 그룹 채팅 ${groupChatId}, ${relationshipMatrix.length}개 관계`);
 
       res.json({ 
-        success: true, 
+        success: true,
+        characters: results, 
         matrix: relationshipMatrix,
         hasMatrix: true,
         matrixGeneratedAt: groupChat.matrixGeneratedAt
@@ -13661,7 +13744,8 @@ ${lastScene.cliffhanger}
       console.log(`[🎭 관계 매트릭스] 삭제 완료: 그룹 채팅 ${groupChatId}`);
 
       res.json({ 
-        success: true, 
+        success: true,
+        characters: results, 
         message: "관계 매트릭스가 삭제되었습니다" 
       });
     } catch (error) {
@@ -13887,7 +13971,8 @@ ${lastScene.cliffhanger}
       }
 
       res.json({ 
-        success: true, 
+        success: true,
+        characters: results, 
         agentId: newAgent.id,
         agent: newAgent,
         message: "Character successfully added to group chat"
@@ -14030,6 +14115,7 @@ ${lastScene.cliffhanger}
 
       res.json({ 
         success: true,
+        characters: 
         message: "Relationship updated successfully",
         relationshipType: relationship
       });
@@ -14142,7 +14228,8 @@ ${lastScene.cliffhanger}
         const { broadcastGroupChatDeleted } = await import('./broadcast');
         broadcastGroupChatDeleted(groupChatId, [targetUserId]);
         
-        return res.json({ success: true, deleted: true });
+        return res.json({ success: true,
+        characters: results, deleted: true });
       }
       
       // 퇴장 알림 메시지 생성 (시스템 메시지)
@@ -14211,7 +14298,8 @@ ${lastScene.cliffhanger}
       }, `message_deleted_${messageId}`);
 
       console.log(`[DELETE GROUP MESSAGE] ✅ Successfully deleted message ${messageId} from group chat ${groupChatId}`);
-      res.json({ success: true, message: "Message deleted successfully" });
+      res.json({ success: true,
+        characters: results, message: "Message deleted successfully" });
     } catch (error) {
       console.error("Error deleting group chat message:", error);
       res.status(500).json({ message: "Failed to delete message" });
@@ -14350,7 +14438,8 @@ ${lastScene.cliffhanger}
       }, `chat_list_${groupChatId}_title`);
 
       res.json({ 
-        success: true, 
+        success: true,
+        characters: results, 
         title: title.trim(),
         message: "채팅방 제목이 변경되었습니다." 
       });
@@ -14430,7 +14519,8 @@ ${lastScene.cliffhanger}
       }, `chat_list_${groupChatId}_${systemMessage.id}`);
 
       res.json({ 
-        success: true, 
+        success: true,
+        characters: results, 
         languageLevel: languageLevel,
         message: "언어 레벨이 변경되었습니다." 
       });
@@ -14516,6 +14606,7 @@ ${lastScene.cliffhanger}
 
       res.json({ 
         success: true,
+        characters: 
         provider: provider || (groupChat as any).provider || 'openai',
         model: model || groupChat.model,
         temperature: temperature !== undefined ? parseFloat(temperature) : groupChat.temperature,
@@ -14560,7 +14651,8 @@ ${lastScene.cliffhanger}
       });
 
       res.json({ 
-        success: true, 
+        success: true,
+        characters: results, 
         metaPrompt: metaPrompt || null,
         message: "메타 프롬프트가 업데이트되었습니다." 
       });
@@ -14639,7 +14731,8 @@ ${lastScene.cliffhanger}
       const updatedGroupChat = await storage.getGroupChatById(groupChatId);
 
       res.json({ 
-        success: true, 
+        success: true,
+        characters: results, 
         visibility: updatedGroupChat.visibility,
         embedEnabled: updatedGroupChat.embedEnabled,
         sharingMode: updatedGroupChat.sharingMode,
@@ -14674,6 +14767,7 @@ ${lastScene.cliffhanger}
       // 현재 저장된 커스텀 프롬프트 반환
       res.json({
         success: true,
+        characters: 
         customUnifiedPrompt: groupChat.customUnifiedPrompt || null,
         customScenarioPrompt: groupChat.customScenarioPrompt || null,
         customMatrixPrompt: groupChat.customMatrixPrompt || null,
@@ -14799,6 +14893,7 @@ STYLE:
 
       res.json({
         success: true,
+        characters: 
         ...defaultPrompts
       });
     } catch (error) {
@@ -14856,7 +14951,8 @@ STYLE:
       await storage.updateGroupChat(groupChatId, updates);
 
       res.json({ 
-        success: true, 
+        success: true,
+        characters: results, 
         customUnifiedPrompt: updates.customUnifiedPrompt,
         customScenarioPrompt: updates.customScenarioPrompt,
         customMatrixPrompt: updates.customMatrixPrompt,
@@ -16126,6 +16222,7 @@ STYLE:
 
       res.json({
         success: true,
+        characters: 
         characters: recommendedCharacters,
         count: recommendedCharacters.length,
         message: "저장된 추천 캐릭터를 조회했습니다."
@@ -16160,6 +16257,7 @@ STYLE:
 
       res.json({
         success: true,
+        characters: 
         removedFromChats: result.removedFromChats,
         agentName: result.agentName,
         message: result.agentName 
@@ -16265,6 +16363,7 @@ STYLE:
       
       res.json({
         success: true,
+        characters: 
         summary,
         originalLength: text.length,
         summaryLength: summary.length
@@ -16291,6 +16390,7 @@ STYLE:
       
       res.json({
         success: true,
+        characters: 
         sentiment
       });
     } catch (error) {
@@ -16315,6 +16415,7 @@ STYLE:
       
       res.json({
         success: true,
+        characters: 
         keywords
       });
     } catch (error) {
@@ -16339,6 +16440,7 @@ STYLE:
       
       res.json({
         success: true,
+        characters: 
         analysis
       });
     } catch (error) {
@@ -16363,6 +16465,7 @@ STYLE:
       
       res.json({
         success: true,
+        characters: 
         analysis
       });
     } catch (error) {
@@ -16387,6 +16490,7 @@ STYLE:
       
       res.json({
         success: true,
+        characters: 
         imageUrl: result.url,
         prompt
       });
@@ -16435,6 +16539,7 @@ STYLE:
       
       res.json({
         success: true,
+        characters: 
         avatars
       });
     } catch (error) {
@@ -16476,6 +16581,7 @@ STYLE:
         if (existing && existing.avatars.neutral) {
           return res.json({
             success: true,
+        characters: 
             cached: true,
             avatars: existing.avatars
           });
@@ -16523,6 +16629,7 @@ STYLE:
       
       res.json({
         success: true,
+        characters: 
         avatarUrl
       });
     } catch (error) {
@@ -16545,6 +16652,7 @@ STYLE:
       
       res.json({
         success: true,
+        characters: 
         transcription: result
       });
     } catch (error) {
@@ -16569,6 +16677,7 @@ STYLE:
       
       res.json({
         success: true,
+        characters: 
         language: result
       });
     } catch (error) {
@@ -16597,6 +16706,7 @@ STYLE:
       
       res.json({
         success: true,
+        characters: 
         originalText: text,
         translatedText: translation,
         targetLanguage
@@ -16724,6 +16834,7 @@ STYLE:
 
       res.json({
         success: true,
+        characters: 
         chatCount: preloadedData.length,
         totalMessages,
         preloadedChats: preloadedData
@@ -16776,6 +16887,7 @@ STYLE:
         console.log(`[📊 증분 분석] 새로운 메시지 없음`);
         return res.json({
           success: true,
+        characters: 
           analyzed: 0,
           message: "분석할 새로운 메시지가 없습니다."
         });
@@ -16925,6 +17037,7 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
       
       res.json({
         success: true,
+        characters: 
         analyzed: userMessages.length,
         categoryData,
         totalMessages
@@ -16955,6 +17068,7 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
       
       res.json({
         success: true,
+        characters: 
         analytics: results
       });
       
@@ -17847,10 +17961,12 @@ Respond in JSON format:
       if (jsonMatch) {
         const parsed = JSON.parse(jsonMatch[0]);
         console.log(`[🎬 V510.0] Auto-fill 결과:`, parsed);
-        return res.json({ success: true, recommendation: parsed });
+        return res.json({ success: true,
+        characters: results, recommendation: parsed });
       }
       
-      return res.json({ success: true, recommendation: { genre: 'romance', reason: '기본 추천', keywords: ['로맨스'] } });
+      return res.json({ success: true,
+        characters: results, recommendation: { genre: 'romance', reason: '기본 추천', keywords: ['로맨스'] } });
     } catch (error) {
       console.error('[🎬 V510.0] Auto-fill 오류:', error);
       return res.status(500).json({ success: false, message: '장르 추천 중 오류가 발생했습니다.' });
@@ -18061,6 +18177,7 @@ Respond in JSON format:
       
       res.json({
         success: true,
+        characters: 
         id: newRoom.id,
         embedCode: newEmbedCode,
         messageCount: originalMessages.length,
@@ -18185,6 +18302,7 @@ Respond in JSON format:
       
       res.json({
         success: true,
+        characters: 
         shareId,
         shareUrl: `/share/${shareId}`,
       });
@@ -18316,7 +18434,8 @@ Respond in JSON format:
       // 작가 자가조회 체크
       if (snapshot.authorId === visitorUuid) {
         console.log('[📊 VIEW] 작가 자가조회 제외:', { shareId, visitorUuid });
-        return res.json({ success: true, counted: false, reason: 'self_view' });
+        return res.json({ success: true,
+        characters: results, counted: false, reason: 'self_view' });
       }
       
       // 24시간 전 시간 계산
@@ -18358,13 +18477,15 @@ Respond in JSON format:
         }
         
         console.log('[📊 VIEW] 조회수 증가:', { shareId, visitorUuid });
-        return res.json({ success: true, counted: true });
+        return res.json({ success: true,
+        characters: results, counted: true });
         
       } catch (err: any) {
         // 중복 키 에러 (unique index violation) - 24시간 내 이미 조회한 경우
         if (err.code === '23505') {
           console.log('[📊 VIEW] 24시간 내 중복 조회:', { shareId, visitorUuid });
-          return res.json({ success: true, counted: false, reason: 'duplicate' });
+          return res.json({ success: true,
+        characters: results, counted: false, reason: 'duplicate' });
         }
         throw err;
       }
@@ -18399,7 +18520,8 @@ Respond in JSON format:
       // 작가 자가좋아요 체크
       if (snapshot.authorId === visitorUuid) {
         console.log('[❤️ LIKE] 작가 자가좋아요 제외:', { shareId, visitorUuid });
-        return res.json({ success: true, counted: false, reason: 'self_like' });
+        return res.json({ success: true,
+        characters: results, counted: false, reason: 'self_like' });
       }
       
       // 기존 좋아요 확인
@@ -18468,6 +18590,7 @@ Respond in JSON format:
       
       res.json({
         success: true,
+        characters: 
         isLiked,
         likeCount: newLikeCount,
       });
@@ -18553,6 +18676,7 @@ Respond in JSON format:
       
       res.json({
         success: true,
+        characters: 
         isPublic,
       });
       
@@ -18627,7 +18751,8 @@ Respond in JSON format:
       }
       
       res.json({ 
-        success: true, 
+        success: true,
+        characters: results, 
         isLiked, 
         likeCount: newLikeCount,
         messageId 
@@ -19943,6 +20068,7 @@ CRITICAL:
       
       res.json({
         success: true,
+        characters: 
         message: `${sourceAgent[0].name}이(가) ${targetAgent[0].name}(으)로 통합되었습니다.`,
         sourceId,
         targetId,
@@ -20464,6 +20590,7 @@ Output only valid JSON, no additional text.`;
 
       res.json({
         success: true,
+        characters: 
         agent: {
           id: agent.id,
           name: agent.name,
@@ -21991,6 +22118,7 @@ Output only valid JSON, no additional text.`;
 
       res.json({
         success: true,
+        characters: 
         bet: newBet,
         user: {
           ...updatedUser[0],
@@ -22252,6 +22380,7 @@ Output only valid JSON, no additional text.`;
 
       res.json({
         success: true,
+        characters: 
         newsId,
         winner,
         stats: {
@@ -22381,7 +22510,7 @@ Output only valid JSON, no additional text.`;
 
       res.json({
         synced: true,
-        settledBets: results,
+        settledBets: 
         summary: {
           totalSettled: results.length,
           winsCount,
@@ -22459,6 +22588,7 @@ Output only valid JSON, no additional text.`;
 
       res.json({
         success: true,
+        characters: 
         spent: amount,
         reason: reason || null,
         user: {
@@ -22616,6 +22746,7 @@ Output only valid JSON, no additional text.`;
 
       res.json({
         success: true,
+        characters: 
         refillAmount: ECONOMY_CONFIG.FREE_REFILL_AMOUNT,
         message: `Rescued! +${ECONOMY_CONFIG.FREE_REFILL_AMOUNT} MANA`,
         user: updatedUser,
@@ -22641,7 +22772,8 @@ Output only valid JSON, no additional text.`;
 
       const results = await searchSymbol(query);
       res.json({ 
-        success: true, 
+        success: true,
+        characters: results, 
         query,
         results 
       });
@@ -22734,7 +22866,8 @@ Output only valid JSON, no additional text.`;
 
       const sentiment = await getSentimentRatio(roundId);
 
-      res.json({ success: true, sentiment, predictionPercent: predictionPercent || null });
+      res.json({ success: true,
+        characters: results, sentiment, predictionPercent: predictionPercent || null });
     } catch (error) {
       console.error('[Palantir Vote Error]:', error);
       res.status(500).json({ error: "Failed to submit vote" });
@@ -22782,7 +22915,8 @@ Output only valid JSON, no additional text.`;
       }
       
       const items = await getKnowledgeItems(ticker, parsedLimit);
-      res.json({ success: true, items, count: items.length });
+      res.json({ success: true,
+        characters: results, items, count: items.length });
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred';
       console.error('[Palantir Knowledge Error]:', errorMessage);
@@ -22802,7 +22936,8 @@ Output only valid JSON, no additional text.`;
         .limit(days * 24);
       
       res.json({ 
-        success: true, 
+        success: true,
+        characters: results, 
         history: history.reverse().map(h => ({
           id: h.id,
           ticker: h.ticker,
@@ -22833,7 +22968,8 @@ Output only valid JSON, no additional text.`;
       console.log(`[API /api/debate] Generating debate for ${ticker} (${lang})`);
       const result = await generateDebateScript(ticker, lang);
       
-      res.json({ success: true, ...result });
+      res.json({ success: true,
+        characters: results, ...result });
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
       console.error('[API /api/debate Error]:', errorMessage);
@@ -22862,6 +22998,7 @@ Output only valid JSON, no additional text.`;
         // 모든 모드가 소진됨
         return res.json({
           success: true,
+        characters: 
           mode: null,
           message: language === 'ko' 
             ? '모든 분석 모드를 완료했습니다. 추가 질문이 있으시면 새 세션을 시작해주세요.'
@@ -22933,6 +23070,7 @@ ${message || `Tell me about ${ticker}.`}
       
       res.json({
         success: true,
+        characters: 
         mode: drillDown.mode,
         modeLabel: modeInfo[language as 'ko' | 'en'],
         response,
@@ -22960,7 +23098,8 @@ ${message || `Tell me about ${ticker}.`}
       }
       
       clearConversationState(sessionId, ticker);
-      res.json({ success: true, message: 'Session cleared' });
+      res.json({ success: true,
+        characters: results, message: 'Session cleared' });
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
       console.error('[API /api/stock-chat/session Error]:', errorMessage);
@@ -22991,7 +23130,8 @@ ${message || `Tell me about ${ticker}.`}
       }
       
       res.json({ 
-        success: true, 
+        success: true,
+        characters: results, 
         data: stockData 
       });
     } catch (error) {
@@ -23060,7 +23200,8 @@ ${message || `Tell me about ${ticker}.`}
       console.log(`[Stock Predict] ✅ ${finalUserId} bet ${betAmount} MANA on ${ticker} ${predictionDirection === 'A' ? 'UP' : 'DOWN'} ${Math.abs(predictedPercent).toFixed(1)}%`);
       
       res.json({ 
-        success: true, 
+        success: true,
+        characters: results, 
         message: 'Prediction placed successfully',
         prediction: {
           ticker,
@@ -23113,7 +23254,8 @@ ${message || `Tell me about ${ticker}.`}
         assets = assets.filter(a => a.emotionHint === emotionHint);
       }
 
-      res.json({ success: true, assets, isAdmin });
+      res.json({ success: true,
+        characters: results, assets, isAdmin });
     } catch (error) {
       console.error('[Avatar Assets] List error:', error);
       res.status(500).json({ success: false, error: 'Failed to fetch avatar assets' });
@@ -23212,7 +23354,8 @@ ${message || `Tell me about ${ticker}.`}
       console.log(`[Avatar Generate] ✅ Created asset ${newAsset.id} (${partType})`);
 
       res.json({ 
-        success: true, 
+        success: true,
+        characters: results, 
         asset: newAsset,
         preview: {
           raw: newAsset.rawFilePath,
@@ -23249,7 +23392,8 @@ ${message || `Tell me about ${ticker}.`}
       }
 
       if (existing.status === 'ACTIVE') {
-        return res.json({ success: true, asset: existing, message: 'Already approved' });
+        return res.json({ success: true,
+        characters: results, asset: existing, message: 'Already approved' });
       }
 
       const [updated] = await db.update(avatarAssets)
@@ -23258,7 +23402,8 @@ ${message || `Tell me about ${ticker}.`}
         .returning();
 
       console.log(`[Avatar Approve] ✅ Asset ${assetId} approved`);
-      res.json({ success: true, asset: updated });
+      res.json({ success: true,
+        characters: results, asset: updated });
     } catch (error: any) {
       console.error('[Avatar Approve] Error:', error);
       res.status(500).json({ success: false, error: error.message });
@@ -23291,7 +23436,8 @@ ${message || `Tell me about ${ticker}.`}
       await db.delete(avatarAssets).where(eq(avatarAssets.id, assetId));
 
       console.log(`[Avatar Reject] 🗑️ Asset ${assetId} rejected and deleted`);
-      res.json({ success: true, message: 'Asset rejected and deleted' });
+      res.json({ success: true,
+        characters: results, message: 'Asset rejected and deleted' });
     } catch (error: any) {
       console.error('[Avatar Reject] Error:', error);
       res.status(500).json({ success: false, error: error.message });
@@ -23323,7 +23469,8 @@ ${message || `Tell me about ${ticker}.`}
         return res.status(404).json({ success: false, error: 'Asset not found' });
       }
 
-      res.json({ success: true, asset: updated });
+      res.json({ success: true,
+        characters: results, asset: updated });
     } catch (error: any) {
       console.error('[Avatar Update] Error:', error);
       res.status(500).json({ success: false, error: error.message });
@@ -23346,7 +23493,8 @@ ${message || `Tell me about ${ticker}.`}
         return res.status(403).json({ success: false, error: 'Access denied to draft assets' });
       }
       
-      res.json({ success: true, asset });
+      res.json({ success: true,
+        characters: results, asset });
     } catch (error: any) {
       console.error('[Avatar Asset] Get error:', error);
       res.status(500).json({ success: false, error: error.message });
@@ -23474,7 +23622,8 @@ ${message || `Tell me about ${ticker}.`}
       console.log(`[Avatar Upload] ✅ Uploaded asset ${newAsset.id} (${partType}) - fingerprint: ${fingerprint.slice(0, 16)}...`);
 
       res.json({ 
-        success: true, 
+        success: true,
+        characters: results, 
         asset: newAsset,
         processedImageUrl: newAsset.filePath,
         rawImageUrl: newAsset.rawFilePath,
@@ -23490,7 +23639,8 @@ ${message || `Tell me about ${ticker}.`}
   app.get('/api/character-profiles', isAuthenticated, async (req: any, res) => {
     try {
       const profiles = await db.select().from(characterProfiles).orderBy(characterProfiles.name);
-      res.json({ success: true, profiles });
+      res.json({ success: true,
+        characters: results, profiles });
     } catch (error: any) {
       console.error('[Character Profiles] List error:', error);
       res.status(500).json({ success: false, error: 'Failed to fetch character profiles' });
@@ -23518,7 +23668,8 @@ ${message || `Tell me about ${ticker}.`}
         accessory: await resolveAsset(profile.baseAccessoryAssetId),
       };
 
-      res.json({ success: true, profile, resolvedAssets });
+      res.json({ success: true,
+        characters: results, profile, resolvedAssets });
     } catch (error: any) {
       console.error('[Character Profile] Get error:', error);
       res.status(500).json({ success: false, error: error.message });
@@ -23546,7 +23697,8 @@ ${message || `Tell me about ${ticker}.`}
       }).returning();
 
       console.log(`[Character Profile] ✅ Created profile: ${name}`);
-      res.json({ success: true, profile: newProfile });
+      res.json({ success: true,
+        characters: results, profile: newProfile });
     } catch (error: any) {
       console.error('[Character Profile] Create error:', error);
       res.status(500).json({ success: false, error: error.message });
@@ -23579,7 +23731,8 @@ ${message || `Tell me about ${ticker}.`}
       }
 
       console.log(`[Character Profile] ✅ Updated profile: ${profileId}`);
-      res.json({ success: true, profile: updated });
+      res.json({ success: true,
+        characters: results, profile: updated });
     } catch (error: any) {
       console.error('[Character Profile] Update error:', error);
       res.status(500).json({ success: false, error: error.message });
@@ -23596,7 +23749,8 @@ ${message || `Tell me about ${ticker}.`}
       await db.delete(characterProfiles).where(eq(characterProfiles.id, profileId));
 
       console.log(`[Character Profile] 🗑️ Deleted profile: ${profileId}`);
-      res.json({ success: true, message: 'Profile deleted' });
+      res.json({ success: true,
+        characters: results, message: 'Profile deleted' });
     } catch (error: any) {
       console.error('[Character Profile] Delete error:', error);
       res.status(500).json({ success: false, error: error.message });
@@ -23613,7 +23767,8 @@ ${message || `Tell me about ${ticker}.`}
       const { getCurrentProviderName, getAvailableProviders } = await import('./imageProviders/providerFactory');
       
       res.json({ 
-        success: true, 
+        success: true,
+        characters: results, 
         currentProvider: getCurrentProviderName(),
         availableProviders: getAvailableProviders(),
         note: 'Set IMAGE_PROVIDER env var to switch providers (mock|dalle3|gptimage)'
@@ -23646,7 +23801,8 @@ ${message || `Tell me about ${ticker}.`}
         cards = await db.select().from(newsCards).orderBy(desc(newsCards.createdAt));
       }
       
-      res.json({ success: true, cards, count: cards.length });
+      res.json({ success: true,
+        characters: results, cards, count: cards.length });
     } catch (error: any) {
       console.error('[News Cards] Get error:', error);
       res.status(500).json({ success: false, error: error.message });
@@ -23679,7 +23835,8 @@ ${message || `Tell me about ${ticker}.`}
         subQuestions: (card.subQuestions as string[]) || [],
       }));
       
-      res.json({ success: true, cards, count: cards.length });
+      res.json({ success: true,
+        characters: results, cards, count: cards.length });
     } catch (error: any) {
       console.error('[News Cards] Public get error:', error);
       console.error('[News Cards] DATABASE_URL exists:', !!process.env.DATABASE_URL);
@@ -23706,12 +23863,14 @@ ${message || `Tell me about ${ticker}.`}
         if (parentCard) {
           const subs = (parentCard.subQuestions as string[]) || (parentCard.discussionQuestions as string[]) || [];
           return res.json({ 
-            success: true, 
+            success: true,
+        characters: results, 
             parentQuestion: parentCard.headline,
             subQuestions: subs
           });
         }
-        return res.json({ success: true, parentQuestion: null, subQuestions: [] });
+        return res.json({ success: true,
+        characters: results, parentQuestion: null, subQuestions: [] });
       }
       
       // 전체 상위 질문 목록 반환 (메인 페이지용)
@@ -23723,7 +23882,8 @@ ${message || `Tell me about ${ticker}.`}
         subQuestionsCount: ((card.subQuestions as string[]) || (card.discussionQuestions as string[]) || []).length
       }));
       
-      res.json({ success: true, questions: parentQuestions });
+      res.json({ success: true,
+        characters: results, questions: parentQuestions });
     } catch (error: any) {
       console.error('[News Cards] Questions error:', error);
       res.status(500).json({ success: false, error: error.message });
@@ -23786,7 +23946,8 @@ ${message || `Tell me about ${ticker}.`}
       
       console.log(`[News Cards] ✅ Uploaded ${insertedCards.length} cards for category ${category}`);
       res.json({ 
-        success: true, 
+        success: true,
+        characters: results, 
         message: `Successfully processed ${insertedCards.length} cards`,
         cards: insertedCards,
         parsed: parsed.length
@@ -23807,7 +23968,8 @@ ${message || `Tell me about ${ticker}.`}
       await db.delete(newsCards).where(eq(newsCards.id, cardId));
       
       console.log(`[News Cards] 🗑️ Deleted card: ${cardId}`);
-      res.json({ success: true, message: 'Card deleted' });
+      res.json({ success: true,
+        characters: results, message: 'Card deleted' });
     } catch (error: any) {
       console.error('[News Cards] Delete error:', error);
       res.status(500).json({ success: false, error: error.message });
@@ -23824,7 +23986,8 @@ ${message || `Tell me about ${ticker}.`}
       const deleted = await db.delete(newsCards).where(eq(newsCards.categoryName, categoryName)).returning();
       
       console.log(`[News Cards] 🗑️ Deleted ${deleted.length} cards from category ${categoryName}`);
-      res.json({ success: true, message: `Deleted ${deleted.length} cards`, count: deleted.length });
+      res.json({ success: true,
+        characters: results, message: `Deleted ${deleted.length} cards`, count: deleted.length });
     } catch (error: any) {
       console.error('[News Cards] Delete category error:', error);
       res.status(500).json({ success: false, error: error.message });
@@ -23848,7 +24011,8 @@ ${message || `Tell me about ${ticker}.`}
       
       const total = stats.reduce((acc, s) => acc + s.count, 0);
       
-      res.json({ success: true, stats, total });
+      res.json({ success: true,
+        characters: results, stats, total });
     } catch (error: any) {
       console.error('[News Cards] Stats error:', error);
       res.status(500).json({ success: false, error: error.message });
@@ -23904,6 +24068,7 @@ ${message || `Tell me about ${ticker}.`}
       
       res.json({
         success: true,
+        characters: 
         geminiResponse: text,
         usageMetadata,
         dbVerified,
