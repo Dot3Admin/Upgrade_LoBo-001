@@ -533,19 +533,50 @@ export default function SharePage() {
     trackView();
   }, [shareId, sharedData]);
   
+  // 🛡️ V537.1: 익명화 패턴 자동 감지 및 동적 메타데이터 생성
+  const detectedCharacterMetadata = useMemo(() => {
+    if (!sharedData?.messages) return null;
+    
+    // 모든 메시지에서 {{CHAR_N}} 패턴 추출
+    const allContent = sharedData.messages.map((m: SharedMessage) => m.content || '').join('\n');
+    const charPattern = /\{\{CHAR_(\d+)\}\}/g;
+    const foundChars = new Set<number>();
+    let match;
+    while ((match = charPattern.exec(allContent)) !== null) {
+      foundChars.add(parseInt(match[1], 10));
+    }
+    
+    if (foundChars.size === 0) return null;
+    
+    // 동적 characterMetadata 생성
+    return Array.from(foundChars).sort((a, b) => a - b).map(n => ({
+      charKey: `CHAR_${n}`,
+      originalName: `캐릭터 ${n}`, // V537.1: 원본 이름 (플레이스홀더)
+      displayName: `캐릭터 ${n}`,
+      gender: 'unknown' as const,
+      ageGroup: 'unknown' as const,
+      occupation: 'unknown' as const,
+    })) as CharacterMetadata[];
+  }, [sharedData?.messages]);
+  
   // 🛡️ V537: 익명화된 콘텐츠면 소환 브릿지 표시
   useEffect(() => {
     if (!sharedData) return;
+    if (hydratedNameMap) return; // 이미 소환 완료
     
-    const isAnonymized = sharedData.isAnonymized;
-    const hasCharacterMetadata = sharedData.characterMetadata && 
+    // 1. 서버에서 제공한 characterMetadata 우선 사용
+    const hasServerMetadata = sharedData.characterMetadata && 
       Array.isArray(sharedData.characterMetadata) && 
       sharedData.characterMetadata.length > 0;
     
-    if (isAnonymized && hasCharacterMetadata && !hydratedNameMap) {
+    // 2. 본문에서 {{CHAR_N}} 패턴 자동 감지
+    const hasDetectedPattern = detectedCharacterMetadata && detectedCharacterMetadata.length > 0;
+    
+    // 익명화 여부: 서버 플래그 또는 패턴 자동 감지
+    if ((sharedData.isAnonymized && hasServerMetadata) || hasDetectedPattern) {
       setShowSummonBridge(true);
     }
-  }, [sharedData, hydratedNameMap]);
+  }, [sharedData, hydratedNameMap, detectedCharacterMetadata]);
   
   // 🛡️ V537: 소환 완료 핸들러 - 독자 입력값으로 메시지 hydrate
   const handleSummonComplete = (nameMap: Record<string, string>) => {
@@ -675,12 +706,15 @@ export default function SharePage() {
   }
 
   const title = sharedData.title || '';
+  
+  // 🛡️ V537.1: 실제 사용할 characterMetadata 결정 (서버 우선, 없으면 자동 감지)
+  const effectiveCharacterMetadata = (sharedData.characterMetadata as CharacterMetadata[] | null) || detectedCharacterMetadata;
 
   // 🛡️ V537: 소환 브릿지 표시 (익명화된 콘텐츠)
-  if (showSummonBridge && sharedData.isAnonymized && sharedData.characterMetadata) {
+  if (showSummonBridge && effectiveCharacterMetadata && effectiveCharacterMetadata.length > 0) {
     return (
       <SummonBridge
-        characterMetadata={sharedData.characterMetadata as CharacterMetadata[]}
+        characterMetadata={effectiveCharacterMetadata}
         onSummon={handleSummonComplete}
         language={langKey}
       />
