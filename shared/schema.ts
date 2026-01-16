@@ -286,10 +286,16 @@ export const OCCUPATION_CATEGORIES = [
   'celebrity', 'politician', 'entrepreneur', 'military', 'royal', 'noble', 'servant',
   'unemployed', 'retired', 'other', 'unknown'
 ] as const;
+export const CHARACTER_RELATIONSHIP_OPTIONS = [
+  'ex_lover', 'rival', 'mentor', 'student', 'boss', 'subordinate', 'friend', 'enemy',
+  'sibling', 'parent', 'child_rel', 'spouse', 'colleague', 'stranger', 'crush', 'fiance',
+  'stepfamily', 'inlaw', 'benefactor', 'protege', 'unknown'
+] as const;
 
 export type GenderType = typeof GENDER_OPTIONS[number];
 export type AgeGroupType = typeof AGE_GROUP_OPTIONS[number];
 export type OccupationType = typeof OCCUPATION_CATEGORIES[number];
+export type CharacterRelationshipType = typeof CHARACTER_RELATIONSHIP_OPTIONS[number];
 
 export type CharacterMetadata = {
   charKey: string;              // 익명화 키값 (예: "CHAR_1", "CHAR_2")
@@ -300,6 +306,7 @@ export type CharacterMetadata = {
   ageGroup: AgeGroupType;       // 연령대
   occupation: OccupationType;   // 직업 카테고리
   occupationDetail?: string;    // 상세 직업 (예: "IT 스타트업 대표")
+  relationship?: CharacterRelationshipType; // 관계 유형 (예: 전남친, 앙숙, 스승 등)
   customTraits?: string[];      // 추가 특성 (예: ["냉철한", "카리스마"])
 };
 
@@ -312,6 +319,7 @@ export const characterMetadataSchema = z.object({
   ageGroup: z.enum(AGE_GROUP_OPTIONS),
   occupation: z.enum(OCCUPATION_CATEGORIES),
   occupationDetail: z.string().optional(),
+  relationship: z.enum(CHARACTER_RELATIONSHIP_OPTIONS).optional(),
   customTraits: z.array(z.string()).optional(),
 });
 

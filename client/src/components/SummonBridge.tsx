@@ -178,66 +178,157 @@ const OCCUPATION_LABELS: Record<string, Record<string, string>> = {
     ceo: 'CEO', employee: '직장인', student: '학생', professor: '교수', doctor: '의사',
     lawyer: '변호사', artist: '예술가', athlete: '운동선수', celebrity: '연예인',
     politician: '정치인', entrepreneur: '사업가', military: '군인', royal: '왕족',
-    noble: '귀족', servant: '하인', unemployed: '무직', retired: '은퇴자', unknown: ''
+    noble: '귀족', servant: '하인', unemployed: '무직', retired: '은퇴자', other: '기타', unknown: ''
   },
   en: {
     ceo: 'CEO', employee: 'employee', student: 'student', professor: 'professor', doctor: 'doctor',
     lawyer: 'lawyer', artist: 'artist', athlete: 'athlete', celebrity: 'celebrity',
     politician: 'politician', entrepreneur: 'entrepreneur', military: 'military', royal: 'royalty',
-    noble: 'noble', servant: 'servant', unemployed: 'unemployed', retired: 'retired', unknown: ''
+    noble: 'noble', servant: 'servant', unemployed: 'unemployed', retired: 'retired', other: 'other', unknown: ''
   },
   jp: {
     ceo: 'CEO', employee: '会社員', student: '学生', professor: '教授', doctor: '医師',
     lawyer: '弁護士', artist: 'アーティスト', athlete: 'アスリート', celebrity: '芸能人',
     politician: '政治家', entrepreneur: '起業家', military: '軍人', royal: '王族',
-    noble: '貴族', servant: '使用人', unemployed: '無職', retired: '退職者', unknown: ''
+    noble: '貴族', servant: '使用人', unemployed: '無職', retired: '退職者', other: 'その他', unknown: ''
   },
   es: {
     ceo: 'CEO', employee: 'empleado', student: 'estudiante', professor: 'profesor', doctor: 'médico',
     lawyer: 'abogado', artist: 'artista', athlete: 'atleta', celebrity: 'celebridad',
     politician: 'político', entrepreneur: 'empresario', military: 'militar', royal: 'realeza',
-    noble: 'noble', servant: 'sirviente', unemployed: 'desempleado', retired: 'jubilado', unknown: ''
+    noble: 'noble', servant: 'sirviente', unemployed: 'desempleado', retired: 'jubilado', other: 'otro', unknown: ''
   },
   pt: {
     ceo: 'CEO', employee: 'funcionário', student: 'estudante', professor: 'professor', doctor: 'médico',
     lawyer: 'advogado', artist: 'artista', athlete: 'atleta', celebrity: 'celebridade',
     politician: 'político', entrepreneur: 'empresário', military: 'militar', royal: 'realeza',
-    noble: 'nobre', servant: 'servo', unemployed: 'desempregado', retired: 'aposentado', unknown: ''
+    noble: 'nobre', servant: 'servo', unemployed: 'desempregado', retired: 'aposentado', other: 'outro', unknown: ''
   },
   ph: {
     ceo: 'CEO', employee: 'empleyado', student: 'estudyante', professor: 'propesor', doctor: 'doktor',
     lawyer: 'abogado', artist: 'artista', athlete: 'atleta', celebrity: 'celebrity',
     politician: 'politiko', entrepreneur: 'negosyante', military: 'sundalo', royal: 'royalty',
-    noble: 'noble', servant: 'katulong', unemployed: 'walang trabaho', retired: 'retirado', unknown: ''
+    noble: 'noble', servant: 'katulong', unemployed: 'walang trabaho', retired: 'retirado', other: 'iba pa', unknown: ''
   },
   zh: {
     ceo: 'CEO', employee: '职员', student: '学生', professor: '教授', doctor: '医生',
     lawyer: '律师', artist: '艺术家', athlete: '运动员', celebrity: '名人',
     politician: '政治家', entrepreneur: '企业家', military: '军人', royal: '王室',
-    noble: '贵族', servant: '仆人', unemployed: '无业', retired: '退休', unknown: ''
+    noble: '贵族', servant: '仆人', unemployed: '无业', retired: '退休', other: '其他', unknown: ''
   },
   th: {
     ceo: 'CEO', employee: 'พนักงาน', student: 'นักเรียน', professor: 'ศาสตราจารย์', doctor: 'หมอ',
     lawyer: 'ทนายความ', artist: 'ศิลปิน', athlete: 'นักกีฬา', celebrity: 'คนดัง',
     politician: 'นักการเมือง', entrepreneur: 'ผู้ประกอบการ', military: 'ทหาร', royal: 'ราชวงศ์',
-    noble: 'ขุนนาง', servant: 'คนรับใช้', unemployed: 'ว่างงาน', retired: 'เกษียณ', unknown: ''
+    noble: 'ขุนนาง', servant: 'คนรับใช้', unemployed: 'ว่างงาน', retired: 'เกษียณ', other: 'อื่นๆ', unknown: ''
   },
   hi: {
     ceo: 'CEO', employee: 'कर्मचारी', student: 'छात्र', professor: 'प्रोफेसर', doctor: 'डॉक्टर',
     lawyer: 'वकील', artist: 'कलाकार', athlete: 'खिलाड़ी', celebrity: 'सेलिब्रिटी',
     politician: 'राजनेता', entrepreneur: 'उद्यमी', military: 'सैनिक', royal: 'राजशाही',
-    noble: 'कुलीन', servant: 'नौकर', unemployed: 'बेरोजगार', retired: 'सेवानिवृत्त', unknown: ''
+    noble: 'कुलीन', servant: 'नौकर', unemployed: 'बेरोजगार', retired: 'सेवानिवृत्त', other: 'अन्य', unknown: ''
   },
   ru: {
     ceo: 'директор', employee: 'сотрудник', student: 'студент', professor: 'профессор', doctor: 'врач',
     lawyer: 'юрист', artist: 'художник', athlete: 'спортсмен', celebrity: 'знаменитость',
     politician: 'политик', entrepreneur: 'предприниматель', military: 'военный', royal: 'королевская семья',
-    noble: 'дворянин', servant: 'слуга', unemployed: 'безработный', retired: 'пенсионер', unknown: ''
+    noble: 'дворянин', servant: 'слуга', unemployed: 'безработный', retired: 'пенсионер', other: 'другое', unknown: ''
   },
+};
+
+// V537.3: 캐릭터 관계 라벨 (10개 언어)
+const RELATIONSHIP_LABELS: Record<string, Record<string, string>> = {
+  ko: {
+    ex_lover: '전 연인', rival: '라이벌', mentor: '스승', student: '제자', boss: '상사',
+    subordinate: '부하', friend: '친구', enemy: '적', sibling: '형제자매', parent: '부모',
+    child_rel: '자녀', spouse: '배우자', colleague: '동료', stranger: '낯선 사람', crush: '짝사랑',
+    fiance: '약혼자', stepfamily: '의붓가족', inlaw: '시댁/처가', benefactor: '은인', protege: '제자', unknown: ''
+  },
+  en: {
+    ex_lover: 'ex-lover', rival: 'rival', mentor: 'mentor', student: 'student', boss: 'boss',
+    subordinate: 'subordinate', friend: 'friend', enemy: 'enemy', sibling: 'sibling', parent: 'parent',
+    child_rel: 'child', spouse: 'spouse', colleague: 'colleague', stranger: 'stranger', crush: 'crush',
+    fiance: 'fiancé', stepfamily: 'step-family', inlaw: 'in-law', benefactor: 'benefactor', protege: 'protégé', unknown: ''
+  },
+  jp: {
+    ex_lover: '元恋人', rival: 'ライバル', mentor: '師匠', student: '弟子', boss: '上司',
+    subordinate: '部下', friend: '友人', enemy: '敵', sibling: '兄弟姉妹', parent: '親',
+    child_rel: '子供', spouse: '配偶者', colleague: '同僚', stranger: '他人', crush: '片思い',
+    fiance: '婚約者', stepfamily: '義理の家族', inlaw: '義理の家族', benefactor: '恩人', protege: '弟子', unknown: ''
+  },
+  es: {
+    ex_lover: 'ex amante', rival: 'rival', mentor: 'mentor', student: 'estudiante', boss: 'jefe',
+    subordinate: 'subordinado', friend: 'amigo', enemy: 'enemigo', sibling: 'hermano/a', parent: 'padre/madre',
+    child_rel: 'hijo/a', spouse: 'cónyuge', colleague: 'colega', stranger: 'extraño', crush: 'enamoramiento',
+    fiance: 'prometido/a', stepfamily: 'familia política', inlaw: 'suegro/a', benefactor: 'benefactor', protege: 'protegido', unknown: ''
+  },
+  pt: {
+    ex_lover: 'ex-amante', rival: 'rival', mentor: 'mentor', student: 'aluno', boss: 'chefe',
+    subordinate: 'subordinado', friend: 'amigo', enemy: 'inimigo', sibling: 'irmão/irmã', parent: 'pai/mãe',
+    child_rel: 'filho/a', spouse: 'cônjuge', colleague: 'colega', stranger: 'estranho', crush: 'paixonite',
+    fiance: 'noivo/a', stepfamily: 'família adotiva', inlaw: 'sogro/a', benefactor: 'benfeitor', protege: 'protegido', unknown: ''
+  },
+  ph: {
+    ex_lover: 'dating kasintahan', rival: 'karibal', mentor: 'guro', student: 'mag-aaral', boss: 'boss',
+    subordinate: 'nasasakupan', friend: 'kaibigan', enemy: 'kaaway', sibling: 'kapatid', parent: 'magulang',
+    child_rel: 'anak', spouse: 'asawa', colleague: 'katrabaho', stranger: 'estranghero', crush: 'crush',
+    fiance: 'kasintahang may pangako', stepfamily: 'stepfamily', inlaw: 'biyenan', benefactor: 'tagatangkilik', protege: 'protégé', unknown: ''
+  },
+  zh: {
+    ex_lover: '前任', rival: '竞争对手', mentor: '导师', student: '学生', boss: '老板',
+    subordinate: '下属', friend: '朋友', enemy: '敌人', sibling: '兄弟姐妹', parent: '父母',
+    child_rel: '孩子', spouse: '配偶', colleague: '同事', stranger: '陌生人', crush: '暗恋对象',
+    fiance: '未婚夫/妻', stepfamily: '继亲', inlaw: '姻亲', benefactor: '恩人', protege: '门生', unknown: ''
+  },
+  th: {
+    ex_lover: 'อดีตคนรัก', rival: 'คู่แข่ง', mentor: 'อาจารย์', student: 'ลูกศิษย์', boss: 'เจ้านาย',
+    subordinate: 'ลูกน้อง', friend: 'เพื่อน', enemy: 'ศัตรู', sibling: 'พี่น้อง', parent: 'พ่อแม่',
+    child_rel: 'ลูก', spouse: 'คู่สมรส', colleague: 'เพื่อนร่วมงาน', stranger: 'คนแปลกหน้า', crush: 'คนที่แอบชอบ',
+    fiance: 'คู่หมั้น', stepfamily: 'ครอบครัวเลี้ยง', inlaw: 'ญาติทางแต่งงาน', benefactor: 'ผู้มีพระคุณ', protege: 'ลูกศิษย์', unknown: ''
+  },
+  hi: {
+    ex_lover: 'पुराना प्रेमी', rival: 'प्रतिद्वंद्वी', mentor: 'गुरु', student: 'शिष्य', boss: 'बॉस',
+    subordinate: 'अधीनस्थ', friend: 'दोस्त', enemy: 'दुश्मन', sibling: 'भाई-बहन', parent: 'माता-पिता',
+    child_rel: 'बच्चा', spouse: 'पति/पत्नी', colleague: 'सहकर्मी', stranger: 'अजनबी', crush: 'क्रश',
+    fiance: 'मंगेतर', stepfamily: 'सौतेला परिवार', inlaw: 'ससुराल', benefactor: 'उपकारी', protege: 'शिष्य', unknown: ''
+  },
+  ru: {
+    ex_lover: 'бывший/ая', rival: 'соперник', mentor: 'наставник', student: 'ученик', boss: 'начальник',
+    subordinate: 'подчинённый', friend: 'друг', enemy: 'враг', sibling: 'брат/сестра', parent: 'родитель',
+    child_rel: 'ребёнок', spouse: 'супруг/а', colleague: 'коллега', stranger: 'незнакомец', crush: 'влюблённость',
+    fiance: 'жених/невеста', stepfamily: 'сводная семья', inlaw: 'родственник по браку', benefactor: 'благодетель', protege: 'протеже', unknown: ''
+  },
+};
+
+// V537.3: '나의 ~인' 수식어 (10개 언어)
+const MY_RELATIONSHIP_PREFIX: Record<string, { prefix: string; suffix: string }> = {
+  ko: { prefix: '나의 ', suffix: '인' },
+  en: { prefix: 'my ', suffix: '' },
+  jp: { prefix: '私の', suffix: 'である' },
+  es: { prefix: 'mi ', suffix: '' },
+  pt: { prefix: 'meu/minha ', suffix: '' },
+  ph: { prefix: 'aking ', suffix: '' },
+  zh: { prefix: '我的', suffix: '' },
+  th: { prefix: '', suffix: ' ของฉัน' },
+  hi: { prefix: 'मेरे/मेरी ', suffix: '' },
+  ru: { prefix: 'мой/моя ', suffix: '' },
 };
 
 function getCharacterDescription(char: CharacterMetadata, lang: string): string {
   const parts: string[] = [];
+  
+  // V537.3: 관계 정보가 있으면 '나의 {관계}인' 형식으로 추가
+  const relationship = char.relationship;
+  const hasRelationship = relationship && relationship !== 'unknown';
+  
+  if (hasRelationship) {
+    const relLabel = RELATIONSHIP_LABELS[lang]?.[relationship] || RELATIONSHIP_LABELS['en'][relationship] || '';
+    const prefix = MY_RELATIONSHIP_PREFIX[lang]?.prefix || MY_RELATIONSHIP_PREFIX['en'].prefix;
+    const suffix = MY_RELATIONSHIP_PREFIX[lang]?.suffix || MY_RELATIONSHIP_PREFIX['en'].suffix;
+    if (relLabel) {
+      parts.push(`${prefix}${relLabel}${suffix}`);
+    }
+  }
   
   if (char.ageGroup && char.ageGroup !== 'unknown') {
     parts.push(AGE_LABELS[lang]?.[char.ageGroup] || AGE_LABELS['en'][char.ageGroup] || '');
