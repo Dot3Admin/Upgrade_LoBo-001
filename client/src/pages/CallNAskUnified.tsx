@@ -9921,6 +9921,8 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
       }
       
       // 🎬 V536.10: pendingSceneAnchorRef가 설정되어 있으면 Scene 첫 메시지로 스크롤
+      // safeScrollToBottom 건너뛰고, 세션/래치 로직도 진행
+      let didSceneAnchorScroll = false;
       if (pendingSceneAnchorRef.current !== null) {
         const anchorIndex = pendingSceneAnchorRef.current;
         const messageElement = document.querySelector(`[data-message-index="${anchorIndex}"]`);
@@ -9928,16 +9930,12 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
           isProgrammaticScrollRef.current = true;
           messageElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
           console.log(`[🎬 V536.10] Scene anchor scroll to index ${anchorIndex}`);
-          // 래치 설정하여 후속 스크롤 차단
-          firstResponseReceivedRef.current = true;
-          pendingSceneAnchorRef.current = null;
+          pendingSceneAnchorRef.current = null; // 클리어하여 다음 사이클부터 정상 흐름
+          didSceneAnchorScroll = true;
           setTimeout(() => {
             isProgrammaticScrollRef.current = false;
           }, 500);
-          prevMessageCountRef.current = currentCount;
-          return;
         }
-        // 아직 DOM에 없으면 대기 (다음 메시지 추가 시 재시도)
       }
       
       const newestMessage = displayedMessages[displayedMessages.length - 1];
@@ -9957,9 +9955,11 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
       // 앵커 티저(🎙️ 진행자)는 래치 설정하지 않음 - 토론 시작 전
       const isAnchorTeaser = newestMessage?.agentName === '🎙️ 진행자';
       
-      // 스크롤은 항상 허용 (래치 전 + 세션 중)
-      scrollCountDuringLoadingRef.current++;
-      safeScrollToBottom();
+      // 🎬 V536.10: Scene 앵커 스크롤했으면 safeScrollToBottom 건너뜀
+      if (!didSceneAnchorScroll) {
+        scrollCountDuringLoadingRef.current++;
+        safeScrollToBottom();
+      }
       
       // 래치 설정 조건: 새 메시지 + AI 메시지 + 앵커 티저가 아닌 경우
       if (isNewMessage && isAIMessage && !isAnchorTeaser) {
@@ -9967,7 +9967,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
         // 세션 종료: active = false, lastSeenMessageId 업데이트 (후속 스트리밍 청크 필터링용)
         responseSessionRef.current = { active: false, lastSeenMessageId: newestMessage.id };
         console.log(`[🎯 Step 204] Scroll #${scrollCountDuringLoadingRef.current} + LATCH SET (AI response id=${newestMessage.id}, session ended)`);
-      } else {
+      } else if (!didSceneAnchorScroll) {
         console.log(`[🎯 Step 204] Scroll #${scrollCountDuringLoadingRef.current} (no latch - user/teaser/old)`);
       }
     }
