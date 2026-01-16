@@ -5567,8 +5567,18 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
   
   // 🎬 V160.0: 팬픽 불러오기 핸들러
   const handleLoadFanfic = useCallback((fanfic: SavedFanfic) => {
+    // 📖 V535.2: 장르 정규화 및 레거시 호환 - 빈 문자열/undefined는 'other'로 폴백
+    // V520 Visual Narrative는 창작 장르가 필요하므로 레거시 팬픽도 렌더링되도록 보장
+    const normalizedGenre = fanfic.genre && fanfic.genre.trim() ? fanfic.genre : 'other';
+    
     // 옵션 복원
-    setSelectedGenre(fanfic.genre);
+    setSelectedGenre(normalizedGenre);
+    // 📖 V535.2: activeScenarioGenreRef도 동기화 - V520 Visual Narrative 렌더링을 위한 필수 조건
+    // 렌더링 시 effectiveGenre = turn.sceneGenre || activeScenarioGenreRef.current || selectedGenre
+    // 레거시 팬픽(turn.sceneGenre 없음)에서 V520 스타일링이 적용되도록 ref 업데이트
+    activeScenarioGenreRef.current = normalizedGenre;
+    console.log('[📖 V535.2] activeScenarioGenreRef synced for archive load:', normalizedGenre, '(original:', fanfic.genre, ')');
+    
     setCharacterInputChips(fanfic.characters);
     setFanficOptions(fanfic.fanficOptions);
     // V265.0: 토큰 기반 로드, 레거시 턴 기반은 4000으로 변환
