@@ -9894,39 +9894,68 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
   // 핵심: isWaitingForResponse와 독립적으로 작동하여 순차 표시 중에도 정상 동작
   const prevMessageCountRef = useRef(0);
   const scrollCountDuringLoadingRef = useRef(0);
+  const lastProcessedSceneKeyRef = useRef(''); // 🎬 V536.17: 이미 처리한 Scene 키 추적
   useEffect(() => {
     const currentCount = displayedMessages.length;
     const prevCount = prevMessageCountRef.current;
     
-    // 🎬 V536.14: Scene 앵커 스크롤은 모든 조건보다 먼저 처리 (세션/래치/메시지증가 무관)
+    // 🎬 V536.17: Force Skip Bottom Scroll - sceneHistory에서 직접 새 Scene 감지
+    // sceneHistory useEffect의 타이밍 문제를 우회하여 displayedMessages에서 직접 처리
+    let forceSkipBottomScroll = false;
+    if (sceneHistory.length > 0) {
+      const lastScene = sceneHistory[sceneHistory.length - 1];
+      const currentSceneKey = `${lastScene.sceneNumber}:${lastScene.messageStartIndex}`;
+      
+      // Scene 2+이고 아직 처리하지 않은 Scene인 경우
+      if (lastScene.sceneNumber > 1 && currentSceneKey !== lastProcessedSceneKeyRef.current) {
+        // messageStartIndex가 현재 메시지 범위 내에 있는지 확인
+        if (typeof lastScene.messageStartIndex === 'number' && lastScene.messageStartIndex < currentCount) {
+          // pendingSceneAnchorRef가 아직 설정되지 않았다면 설정
+          if (pendingSceneAnchorRef.current === null) {
+            pendingSceneAnchorRef.current = lastScene.messageStartIndex;
+            console.log(`[🎬 V536.17] Force set pendingSceneAnchor to index ${lastScene.messageStartIndex} for Scene ${lastScene.sceneNumber}`);
+          }
+          forceSkipBottomScroll = true;
+          lastProcessedSceneKeyRef.current = currentSceneKey;
+        } else if (typeof lastScene.messageStartIndex === 'number') {
+          // 🎬 V536.17: 메시지가 아직 도착하지 않음 - 앵커 미리 예약하고 스크롤 차단
+          if (pendingSceneAnchorRef.current === null) {
+            pendingSceneAnchorRef.current = lastScene.messageStartIndex;
+            console.log(`[🎬 V536.17] Pre-reserve pendingSceneAnchor to index ${lastScene.messageStartIndex} for Scene ${lastScene.sceneNumber} (messages not ready, currentCount=${currentCount})`);
+          }
+          forceSkipBottomScroll = true;
+          // 메시지 도착 전까지 processedKey 업데이트하지 않음 - 다음 렌더에서 다시 확인
+        }
+      }
+    }
+    
+    // 🎬 V536.17: Scene 앵커 스크롤 처리 (pendingSceneAnchorRef가 설정된 경우)
     let didSceneAnchorScroll = false;
-    let pendingAnchorRetry = false; // DOM이 아직 없어서 재시도 예약됨
+    let pendingAnchorRetry = false;
     const hasPendingAnchor = pendingSceneAnchorRef.current !== null;
     
     if (hasPendingAnchor) {
       const anchorIndex = pendingSceneAnchorRef.current!;
-      // displayedMessages 범위 내인지 확인
       if (anchorIndex < currentCount) {
         const messageElement = document.querySelector(`[data-message-index="${anchorIndex}"]`);
         if (messageElement) {
           isProgrammaticScrollRef.current = true;
           messageElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          console.log(`[🎬 V536.14] Scene anchor scroll to index ${anchorIndex}`);
+          console.log(`[🎬 V536.17] Scene anchor scroll to index ${anchorIndex}`);
           pendingSceneAnchorRef.current = null;
           didSceneAnchorScroll = true;
           setTimeout(() => {
             isProgrammaticScrollRef.current = false;
           }, 500);
         } else {
-          // DOM 아직 없음 - 다음 프레임에서 재시도
-          console.log(`[🎬 V536.14] DOM not ready for index ${anchorIndex}, will retry`);
+          console.log(`[🎬 V536.17] DOM not ready for index ${anchorIndex}, will retry`);
           pendingAnchorRetry = true;
           requestAnimationFrame(() => {
             const retryElement = document.querySelector(`[data-message-index="${anchorIndex}"]`);
             if (retryElement && pendingSceneAnchorRef.current === anchorIndex) {
               isProgrammaticScrollRef.current = true;
               retryElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
-              console.log(`[🎬 V536.14] Scene anchor scroll (retry) to index ${anchorIndex}`);
+              console.log(`[🎬 V536.17] Scene anchor scroll (retry) to index ${anchorIndex}`);
               pendingSceneAnchorRef.current = null;
               setTimeout(() => {
                 isProgrammaticScrollRef.current = false;
@@ -9935,14 +9964,13 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
           });
         }
       } else {
-        // anchorIndex가 현재 메시지 범위 밖 - 메시지가 추가될 때까지 대기
-        console.log(`[🎬 V536.14] Anchor index ${anchorIndex} >= currentCount ${currentCount}, waiting for messages`);
-        pendingAnchorRetry = true; // 메시지 추가 대기 중
+        console.log(`[🎬 V536.17] Anchor index ${anchorIndex} >= currentCount ${currentCount}, waiting for messages`);
+        pendingAnchorRetry = true;
       }
     }
     
-    // 🎬 V536.14: Scene 앵커가 pending이면 safeScrollToBottom 억제 (충돌 방지)
-    const skipBottomScroll = didSceneAnchorScroll || pendingAnchorRetry;
+    // 🎬 V536.17: Scene 앵커 관련이면 safeScrollToBottom 완전 차단
+    const skipBottomScroll = didSceneAnchorScroll || pendingAnchorRetry || forceSkipBottomScroll;
     
     // 메시지 개수가 실제로 증가했을 때만 래치/스크롤 처리
     if (currentCount > prevCount) {
@@ -10001,9 +10029,10 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
       }
     }
     prevMessageCountRef.current = currentCount;
-  }, [displayedMessages, safeScrollToBottom]);
+  }, [displayedMessages, safeScrollToBottom, sceneHistory]); // 🎬 V536.17: sceneHistory 의존성 추가
   
-  // 🎬 V536.16: 새 Scene 생성 시 pendingSceneAnchorRef 설정 - 마지막 Scene의 고유 ID 추적
+  // 🎬 V536.17: V536.16 useEffect는 백업 역할 - displayedMessages에서 이미 처리하므로 비활성화
+  // (displayedMessages useEffect에서 직접 sceneHistory 확인하여 타이밍 문제 해결)
   const prevLastSceneKeyRef = useRef('');
   useEffect(() => {
     if (sceneHistory.length === 0) {
@@ -10012,20 +10041,13 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
     }
     
     const lastScene = sceneHistory[sceneHistory.length - 1];
-    // 고유 키: sceneNumber + messageStartIndex 조합 (같은 Scene이라도 startIndex가 다르면 다른 Scene)
     const currentKey = `${lastScene.sceneNumber}:${lastScene.messageStartIndex}`;
-    const prevKey = prevLastSceneKeyRef.current;
     
-    console.log(`[🎬 V536.16 DEBUG] sceneHistory changed - prevKey="${prevKey}", currentKey="${currentKey}", length=${sceneHistory.length}`);
-    
-    // 🎬 V536.16: 새 Scene 감지 - 키가 다르면 새 Scene (또는 새 메시지 위치)
-    if (currentKey !== prevKey && typeof lastScene.messageStartIndex === 'number') {
-      // Scene 1이 아닌 경우에만 스크롤 앵커 설정 (Scene 1은 초기 로드)
-      if (lastScene.sceneNumber > 1) {
-        pendingSceneAnchorRef.current = lastScene.messageStartIndex;
-        console.log(`[🎬 V536.16] New Scene ${lastScene.sceneNumber} detected - set pendingSceneAnchor to index ${lastScene.messageStartIndex}`);
-      }
+    // V536.17: displayedMessages useEffect에서 이미 처리하므로 로그만 출력
+    if (currentKey !== prevLastSceneKeyRef.current) {
+      console.log(`[🎬 V536.17 BACKUP] sceneHistory changed - key="${currentKey}", length=${sceneHistory.length}`);
     }
+    
     prevLastSceneKeyRef.current = currentKey;
   }, [sceneHistory]);
   
