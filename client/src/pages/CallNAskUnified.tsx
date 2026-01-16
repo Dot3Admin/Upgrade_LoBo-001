@@ -10003,22 +10003,30 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
     prevMessageCountRef.current = currentCount;
   }, [displayedMessages, safeScrollToBottom]);
   
-  // 🎬 V536.10: 새 Scene 생성 시 pendingSceneAnchorRef 설정 (displayedMessages useEffect에서 스크롤 처리)
-  const prevSceneHistoryLengthRef = useRef(sceneHistory.length);
+  // 🎬 V536.16: 새 Scene 생성 시 pendingSceneAnchorRef 설정 - 마지막 Scene의 고유 ID 추적
+  const prevLastSceneKeyRef = useRef('');
   useEffect(() => {
-    const currentLength = sceneHistory.length;
-    const prevLength = prevSceneHistoryLengthRef.current;
+    if (sceneHistory.length === 0) {
+      prevLastSceneKeyRef.current = '';
+      return;
+    }
     
-    // Scene이 새로 추가됐을 때만 처리
-    if (currentLength > prevLength && currentLength > 0) {
-      const newScene = sceneHistory[currentLength - 1];
-      if (newScene && typeof newScene.messageStartIndex === 'number') {
-        // 🎬 V536.10: pendingSceneAnchorRef에 저장 - displayedMessages useEffect에서 처리됨
-        pendingSceneAnchorRef.current = newScene.messageStartIndex;
-        console.log(`[🎬 V536.10] New Scene ${newScene.sceneNumber} - set pendingSceneAnchor to index ${newScene.messageStartIndex}`);
+    const lastScene = sceneHistory[sceneHistory.length - 1];
+    // 고유 키: sceneNumber + messageStartIndex 조합 (같은 Scene이라도 startIndex가 다르면 다른 Scene)
+    const currentKey = `${lastScene.sceneNumber}:${lastScene.messageStartIndex}`;
+    const prevKey = prevLastSceneKeyRef.current;
+    
+    console.log(`[🎬 V536.16 DEBUG] sceneHistory changed - prevKey="${prevKey}", currentKey="${currentKey}", length=${sceneHistory.length}`);
+    
+    // 🎬 V536.16: 새 Scene 감지 - 키가 다르면 새 Scene (또는 새 메시지 위치)
+    if (currentKey !== prevKey && typeof lastScene.messageStartIndex === 'number') {
+      // Scene 1이 아닌 경우에만 스크롤 앵커 설정 (Scene 1은 초기 로드)
+      if (lastScene.sceneNumber > 1) {
+        pendingSceneAnchorRef.current = lastScene.messageStartIndex;
+        console.log(`[🎬 V536.16] New Scene ${lastScene.sceneNumber} detected - set pendingSceneAnchor to index ${lastScene.messageStartIndex}`);
       }
     }
-    prevSceneHistoryLengthRef.current = currentLength;
+    prevLastSceneKeyRef.current = currentKey;
   }, [sceneHistory]);
   
   // 🎯 Step 16v2: 인디케이터 표시 시 스크롤
