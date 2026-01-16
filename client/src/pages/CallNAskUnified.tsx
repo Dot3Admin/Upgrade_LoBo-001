@@ -11159,9 +11159,19 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                 e.target.style.height = 'auto';
                 e.target.style.height = e.target.scrollHeight + 'px';
               }}
+              onInput={(e) => {
+                const target = e.target as HTMLTextAreaElement;
+                target.style.height = 'auto';
+                target.style.height = target.scrollHeight + 'px';
+              }}
+              ref={(el) => {
+                if (el && scenarioFields.coreSituation) {
+                  el.style.height = 'auto';
+                  el.style.height = el.scrollHeight + 'px';
+                }
+              }}
               placeholder={t('callnask:scenario.keySituationPlaceholder')}
-              rows={2}
-              className={`w-full px-3 py-2 text-sm bg-slate-800 border border-slate-600 rounded text-slate-200 placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none resize-none ${
+              className={`w-full px-3 py-2 text-sm bg-slate-800 border border-slate-600 rounded text-slate-200 placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none resize-none overflow-hidden ${
                 isScenarioFieldsLoading ? 'animate-pulse bg-slate-700' : ''
               }`}
               disabled={isScenarioFieldsLoading}
