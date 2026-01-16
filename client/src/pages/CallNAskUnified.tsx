@@ -9953,6 +9953,35 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
     prevMessageCountRef.current = currentCount;
   }, [displayedMessages, safeScrollToBottom]);
   
+  // 🎬 V536.9: 새 Scene 생성 시 첫 번째 메시지로 스크롤 (마지막 대신 상단)
+  const prevSceneHistoryLengthRef = useRef(sceneHistory.length);
+  useEffect(() => {
+    const currentLength = sceneHistory.length;
+    const prevLength = prevSceneHistoryLengthRef.current;
+    
+    // Scene이 새로 추가됐을 때만 처리
+    if (currentLength > prevLength && currentLength > 0) {
+      const newScene = sceneHistory[currentLength - 1];
+      if (newScene && typeof newScene.messageStartIndex === 'number') {
+        // 약간의 지연 후 첫 메시지로 스크롤 (DOM 렌더링 대기)
+        setTimeout(() => {
+          const messageElement = document.querySelector(`[data-message-index="${newScene.messageStartIndex}"]`);
+          if (messageElement) {
+            // 프로그래매틱 스크롤 가드 설정
+            isProgrammaticScrollRef.current = true;
+            messageElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            console.log(`[🎬 V536.9] New Scene ${newScene.sceneNumber} - scrolled to first message at index ${newScene.messageStartIndex}`);
+            // 가드 해제
+            setTimeout(() => {
+              isProgrammaticScrollRef.current = false;
+            }, 500);
+          }
+        }, 200);
+      }
+    }
+    prevSceneHistoryLengthRef.current = currentLength;
+  }, [sceneHistory]);
+  
   // 🎯 Step 16v2: 인디케이터 표시 시 스크롤
   // 🎯 Step 204 v13: 래치 전 + 세션 중에만 스크롤
   useEffect(() => {
