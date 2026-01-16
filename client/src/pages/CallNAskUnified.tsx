@@ -9898,60 +9898,70 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
     const currentCount = displayedMessages.length;
     const prevCount = prevMessageCountRef.current;
     
-    // 메시지 개수가 실제로 증가했을 때만 처리 (교체는 무시)
+    // 🎬 V536.14: Scene 앵커 스크롤은 모든 조건보다 먼저 처리 (세션/래치/메시지증가 무관)
+    let didSceneAnchorScroll = false;
+    let pendingAnchorRetry = false; // DOM이 아직 없어서 재시도 예약됨
+    const hasPendingAnchor = pendingSceneAnchorRef.current !== null;
+    
+    if (hasPendingAnchor) {
+      const anchorIndex = pendingSceneAnchorRef.current!;
+      // displayedMessages 범위 내인지 확인
+      if (anchorIndex < currentCount) {
+        const messageElement = document.querySelector(`[data-message-index="${anchorIndex}"]`);
+        if (messageElement) {
+          isProgrammaticScrollRef.current = true;
+          messageElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          console.log(`[🎬 V536.14] Scene anchor scroll to index ${anchorIndex}`);
+          pendingSceneAnchorRef.current = null;
+          didSceneAnchorScroll = true;
+          setTimeout(() => {
+            isProgrammaticScrollRef.current = false;
+          }, 500);
+        } else {
+          // DOM 아직 없음 - 다음 프레임에서 재시도
+          console.log(`[🎬 V536.14] DOM not ready for index ${anchorIndex}, will retry`);
+          pendingAnchorRetry = true;
+          requestAnimationFrame(() => {
+            const retryElement = document.querySelector(`[data-message-index="${anchorIndex}"]`);
+            if (retryElement && pendingSceneAnchorRef.current === anchorIndex) {
+              isProgrammaticScrollRef.current = true;
+              retryElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              console.log(`[🎬 V536.14] Scene anchor scroll (retry) to index ${anchorIndex}`);
+              pendingSceneAnchorRef.current = null;
+              setTimeout(() => {
+                isProgrammaticScrollRef.current = false;
+              }, 500);
+            }
+          });
+        }
+      } else {
+        // anchorIndex가 현재 메시지 범위 밖 - 메시지가 추가될 때까지 대기
+        console.log(`[🎬 V536.14] Anchor index ${anchorIndex} >= currentCount ${currentCount}, waiting for messages`);
+        pendingAnchorRetry = true; // 메시지 추가 대기 중
+      }
+    }
+    
+    // 🎬 V536.14: Scene 앵커가 pending이면 safeScrollToBottom 억제 (충돌 방지)
+    const skipBottomScroll = didSceneAnchorScroll || pendingAnchorRetry;
+    
+    // 메시지 개수가 실제로 증가했을 때만 래치/스크롤 처리
     if (currentCount > prevCount) {
       // 🎯 Step 204 v13: 세션 확인 - 세션 외에는 스크롤 안함 (히스토리 로드 등)
-      if (!responseSessionRef.current.active) {
+      // 단, Scene 앵커 스크롤 관련이면 통과하여 래치 설정 진행
+      if (!responseSessionRef.current.active && !skipBottomScroll) {
         prevMessageCountRef.current = currentCount;
         return;
       }
       
-      // 🎬 V536.11: Scene 앵커 스크롤을 래치 체크보다 먼저 처리 (래치로 차단되지 않도록)
-      let didSceneAnchorScroll = false;
-      let pendingRetry = false;
-      if (pendingSceneAnchorRef.current !== null) {
-        const anchorIndex = pendingSceneAnchorRef.current;
-        // displayedMessages 범위 내인지 확인
-        if (anchorIndex < currentCount) {
-          const messageElement = document.querySelector(`[data-message-index="${anchorIndex}"]`);
-          if (messageElement) {
-            isProgrammaticScrollRef.current = true;
-            messageElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            console.log(`[🎬 V536.11] Scene anchor scroll to index ${anchorIndex}`);
-            pendingSceneAnchorRef.current = null;
-            didSceneAnchorScroll = true;
-            setTimeout(() => {
-              isProgrammaticScrollRef.current = false;
-            }, 500);
-          } else {
-            // DOM 아직 없음 - 다음 프레임에서 재시도
-            console.log(`[🎬 V536.11] DOM not ready for index ${anchorIndex}, will retry`);
-            pendingRetry = true;
-            requestAnimationFrame(() => {
-              const retryElement = document.querySelector(`[data-message-index="${anchorIndex}"]`);
-              if (retryElement && pendingSceneAnchorRef.current === anchorIndex) {
-                isProgrammaticScrollRef.current = true;
-                retryElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
-                console.log(`[🎬 V536.11] Scene anchor scroll (retry) to index ${anchorIndex}`);
-                pendingSceneAnchorRef.current = null;
-                setTimeout(() => {
-                  isProgrammaticScrollRef.current = false;
-                }, 500);
-              }
-            });
-          }
-        }
-      }
-      
-      // 🎯 Step 204 v13: 래치 확인 - 래치가 설정되면 스크롤 완전 차단 (Scene 앵커 스크롤 제외)
-      if (firstResponseReceivedRef.current && !didSceneAnchorScroll) {
+      // 🎯 Step 204 v13: 래치 확인 - 래치가 설정되면 스크롤 완전 차단 (Scene 앵커 관련 제외)
+      if (firstResponseReceivedRef.current && !skipBottomScroll) {
         console.log(`[🎯 Step 204] Scroll BLOCKED (latch active, count=${currentCount})`);
         prevMessageCountRef.current = currentCount;
         return;
       }
       
-      // 사용자가 위로 스크롤한 경우에도 차단 (Scene 앵커 스크롤 제외)
-      if (userHasScrolledUpRef.current && !didSceneAnchorScroll) {
+      // 사용자가 위로 스크롤한 경우에도 차단 (Scene 앵커 관련 제외)
+      if (userHasScrolledUpRef.current && !skipBottomScroll) {
         console.log(`[🎯 Step 204] Scroll BLOCKED (user scrolled up)`);
         prevMessageCountRef.current = currentCount;
         return;
@@ -9974,8 +9984,8 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
       // 앵커 티저(🎙️ 진행자)는 래치 설정하지 않음 - 토론 시작 전
       const isAnchorTeaser = newestMessage?.agentName === '🎙️ 진행자';
       
-      // 🎬 V536.11: Scene 앵커 스크롤했거나 재시도 중이면 safeScrollToBottom 건너뜀
-      if (!didSceneAnchorScroll && !pendingRetry) {
+      // 🎬 V536.14: Scene 앵커 관련이면 safeScrollToBottom 건너뜀
+      if (!skipBottomScroll) {
         scrollCountDuringLoadingRef.current++;
         safeScrollToBottom();
       }
@@ -9986,7 +9996,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
         // 세션 종료: active = false, lastSeenMessageId 업데이트 (후속 스트리밍 청크 필터링용)
         responseSessionRef.current = { active: false, lastSeenMessageId: newestMessage.id };
         console.log(`[🎯 Step 204] Scroll #${scrollCountDuringLoadingRef.current} + LATCH SET (AI response id=${newestMessage.id}, session ended)`);
-      } else if (!didSceneAnchorScroll && !pendingRetry) {
+      } else if (!skipBottomScroll) {
         console.log(`[🎯 Step 204] Scroll #${scrollCountDuringLoadingRef.current} (no latch - user/teaser/old)`);
       }
     }
