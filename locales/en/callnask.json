@@ -272,7 +272,10 @@
     "public": "Public",
     "private": "Private",
     "copyUrl": "Copy URL",
-    "delete": "Delete"
+    "delete": "Delete",
+    "fileSize": "Size",
+    "lastModified": "Modified",
+    "other": "Other"
   },
   "genre": {
     "romance": "Romance",
@@ -280,7 +283,33 @@
     "office": "Office",
     "school": "Academy",
     "fantasy": "Fantasy",
-    "comedy": "Comedy"
+    "comedy": "Comedy",
+    "other": "Other",
+    "possession": "Possession",
+    "fanfic": "Fanfic"
+  },
+  "trope": {
+    "regression": "Regression",
+    "possession": "Possession",
+    "reincarnation": "Reincarnation",
+    "time_slip": "Time Slip",
+    "isekai": "Isekai",
+    "superpower": "Superpower",
+    "overpowered": "OP",
+    "disguise": "Disguise",
+    "terminal": "Terminal",
+    "amnesia": "Amnesia",
+    "prophecy": "Prophecy",
+    "alpha_omega": "ABO",
+    "guideverse": "Guideverse",
+    "nameverse": "Nameverse",
+    "love_triangle": "Love Triangle",
+    "fake_dating": "Fake Dating",
+    "contract": "Contract",
+    "office": "Office",
+    "school": "School",
+    "fantasy": "Fantasy Space",
+    "entertainment": "Entertainment"
   },
   "directorNote": {
     "title": "Director's Note",

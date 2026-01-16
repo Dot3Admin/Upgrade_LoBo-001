@@ -272,7 +272,10 @@
     "public": "공개",
     "private": "비공개",
     "copyUrl": "URL 복사",
-    "delete": "삭제"
+    "delete": "삭제",
+    "fileSize": "용량",
+    "lastModified": "수정일",
+    "other": "기타"
   },
   "genre": {
     "romance": "로맨스",
@@ -280,7 +283,33 @@
     "office": "오피스",
     "school": "학원물",
     "fantasy": "판타지",
-    "comedy": "코미디"
+    "comedy": "코미디",
+    "other": "기타",
+    "possession": "빙의물",
+    "fanfic": "팬픽"
+  },
+  "trope": {
+    "regression": "회귀",
+    "possession": "빙의",
+    "reincarnation": "환생",
+    "time_slip": "타임슬립",
+    "isekai": "이세계",
+    "superpower": "초능력",
+    "overpowered": "먼치킨",
+    "disguise": "신분위장",
+    "terminal": "시한부",
+    "amnesia": "기억상실",
+    "prophecy": "예언",
+    "alpha_omega": "ABO",
+    "guideverse": "가이드버스",
+    "nameverse": "네임버스",
+    "love_triangle": "삼각관계",
+    "fake_dating": "가짜연애",
+    "contract": "계약관계",
+    "office": "사무실",
+    "school": "학교",
+    "fantasy": "판타지공간",
+    "entertainment": "연예계"
   },
   "directorNote": {
     "title": "디렉터스 노트",
