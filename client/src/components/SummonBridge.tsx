@@ -13,11 +13,68 @@ interface SummonBridgeProps {
   storyTitle?: string;
 }
 
+// V539.2: 역할별 무작위 질문 배열 (톤 차등화)
+const ROLE_QUESTIONS: Record<string, {
+  protagonist: string[];
+  love_interest: string[];
+  supporting: string[];
+}> = {
+  ko: {
+    protagonist: ['이 이야기의 주인공은?', '누구로 소환할까요?', '당신의 최애는?', '어울리는 인물은?'],
+    love_interest: ['설레는 상대역은?', '케미 폭발 상대는?', '심쿵 유발자는?', '로맨스 상대는?'],
+    supporting: ['최적의 캐스팅은?', '어떤 인물이 어울릴까?', '누구를 떠올리나요?', '이 역할엔?'],
+  },
+  en: {
+    protagonist: ['Who is the lead?', 'Your main pick?', 'Who takes the spotlight?', 'The perfect fit?'],
+    love_interest: ['The romantic lead?', 'Chemistry partner?', 'Who steals their heart?', 'The love interest?'],
+    supporting: ['Who fits this role?', 'Your choice?', 'The ideal cast?', 'Who comes to mind?'],
+  },
+  jp: {
+    protagonist: ['主役は誰？', '推しをキャスト！', 'メインは誰？', 'ぴったりなのは？'],
+    love_interest: ['ときめく相手役は？', 'ケミ爆発の相手は？', '胸キュン相手は？', 'ロマンスの相手は？'],
+    supporting: ['最適なキャストは？', '誰が似合う？', '思い浮かぶのは？', 'この役には？'],
+  },
+  es: {
+    protagonist: ['¿Quién es el protagonista?', '¿Tu elección principal?', '¿Quién brilla?', '¿El ajuste perfecto?'],
+    love_interest: ['¿El interés romántico?', '¿Pareja con química?', '¿Quién roba corazones?', '¿El amor?'],
+    supporting: ['¿Quién encaja?', '¿Tu elección?', '¿El elenco ideal?', '¿Quién viene a la mente?'],
+  },
+  pt: {
+    protagonist: ['Quem é o protagonista?', 'Sua escolha principal?', 'Quem brilha?', 'O ajuste perfeito?'],
+    love_interest: ['O par romântico?', 'Parceiro de química?', 'Quem rouba corações?', 'O interesse amoroso?'],
+    supporting: ['Quem se encaixa?', 'Sua escolha?', 'O elenco ideal?', 'Quem vem à mente?'],
+  },
+  ph: {
+    protagonist: ['Sino ang bida?', 'Ang iyong pangunahing pick?', 'Sino ang spotlight?', 'Ang perfect fit?'],
+    love_interest: ['Ang romantic lead?', 'Chemistry partner?', 'Sino ang magnanakaw ng puso?', 'Love interest?'],
+    supporting: ['Sino ang bagay?', 'Ang iyong choice?', 'Ideal cast?', 'Sino ang naiisip mo?'],
+  },
+  zh: {
+    protagonist: ['谁是主角？', '你的首选？', '谁是焦点？', '最合适的是？'],
+    love_interest: ['心动的对象？', '化学反应爆棚？', '谁偷走心？', '恋爱对象？'],
+    supporting: ['谁适合？', '你的选择？', '理想选角？', '想到谁了？'],
+  },
+  th: {
+    protagonist: ['ใครเป็นตัวเอก?', 'ตัวเลือกหลัก?', 'ใครโดดเด่น?', 'เหมาะสมที่สุด?'],
+    love_interest: ['คู่รักในฝัน?', 'เคมีระเบิด?', 'ใครขโมยหัวใจ?', 'คู่รัก?'],
+    supporting: ['ใครเหมาะ?', 'ตัวเลือก?', 'นักแสดงในฝัน?', 'นึกถึงใคร?'],
+  },
+  hi: {
+    protagonist: ['नायक कौन?', 'आपकी पहली पसंद?', 'कौन चमकेगा?', 'सही फिट?'],
+    love_interest: ['रोमांटिक लीड?', 'केमिस्ट्री पार्टनर?', 'दिल चुराने वाला?', 'प्रेम रुचि?'],
+    supporting: ['कौन सही है?', 'आपकी पसंद?', 'आदर्श कास्ट?', 'किसे याद करते हैं?'],
+  },
+  ru: {
+    protagonist: ['Кто главный герой?', 'Ваш выбор?', 'Кто в центре?', 'Идеальный кандидат?'],
+    love_interest: ['Романтический интерес?', 'Партнёр с химией?', 'Кто покорит сердце?', 'Любовный интерес?'],
+    supporting: ['Кто подойдёт?', 'Ваш выбор?', 'Идеальный каст?', 'Кто приходит на ум?'],
+  },
+};
+
 const TRANSLATIONS: Record<string, {
   title: string;
   subtitle: string;
   castingHeader: string;
-  castingQuestion: string;
   placeholder: string;
   summonButton: string;
   fillAllFields: string;
@@ -29,7 +86,6 @@ const TRANSLATIONS: Record<string, {
     title: '캐스팅 보드',
     subtitle: '이 이야기의 등장인물을 당신의 최애로 소환하세요',
     castingHeader: '작가 {author}님의 "{title}"을 읽기 전, 주인공들을 캐스팅해 주세요!',
-    castingQuestion: '[{role}] 역할에는 어떤 최애를 캐스팅할까요?',
     placeholder: '이름을 입력하세요',
     summonButton: '🎬 캐스팅 완료하고 읽기',
     fillAllFields: '모든 캐릭터 이름을 입력해주세요',
@@ -41,7 +97,6 @@ const TRANSLATIONS: Record<string, {
     title: 'Casting Board',
     subtitle: 'Cast your favorites as the characters in this story',
     castingHeader: 'Before reading "{title}" by {author}, cast the protagonists!',
-    castingQuestion: 'Who will you cast for the [{role}] role?',
     placeholder: 'Enter name',
     summonButton: '🎬 Complete Casting & Read',
     fillAllFields: 'Please fill in all character names',
@@ -53,7 +108,6 @@ const TRANSLATIONS: Record<string, {
     title: 'キャスティングボード',
     subtitle: 'この物語の登場人物をあなたの推しでキャスティング',
     castingHeader: '作家{author}さんの「{title}」を読む前に、主人公たちをキャスティングしてください！',
-    castingQuestion: '【{role}】の役には誰を推しでキャスティングしますか？',
     placeholder: '名前を入力',
     summonButton: '🎬 キャスティング完了して読む',
     fillAllFields: 'すべてのキャラクター名を入力してください',
@@ -65,7 +119,6 @@ const TRANSLATIONS: Record<string, {
     title: 'Tablero de Casting',
     subtitle: 'Elige a tus favoritos como los personajes de esta historia',
     castingHeader: 'Antes de leer "{title}" de {author}, ¡elige a los protagonistas!',
-    castingQuestion: '¿A quién elegirás para el rol de [{role}]?',
     placeholder: 'Ingresa el nombre',
     summonButton: '🎬 Completar Casting y Leer',
     fillAllFields: 'Por favor complete todos los nombres de los personajes',
@@ -77,7 +130,6 @@ const TRANSLATIONS: Record<string, {
     title: 'Quadro de Casting',
     subtitle: 'Escolha seus favoritos como os personagens desta história',
     castingHeader: 'Antes de ler "{title}" de {author}, escolha os protagonistas!',
-    castingQuestion: 'Quem você vai escalar para o papel de [{role}]?',
     placeholder: 'Digite o nome',
     summonButton: '🎬 Completar Casting e Ler',
     fillAllFields: 'Por favor preencha todos os nomes dos personagens',
@@ -89,7 +141,6 @@ const TRANSLATIONS: Record<string, {
     title: 'Casting Board',
     subtitle: 'I-cast ang iyong mga paborito bilang mga karakter sa kuwentong ito',
     castingHeader: 'Bago basahin ang "{title}" ni {author}, i-cast ang mga bida!',
-    castingQuestion: 'Sino ang i-ca-cast mo para sa [{role}] role?',
     placeholder: 'Ilagay ang pangalan',
     summonButton: '🎬 Kumpletuhin ang Casting at Basahin',
     fillAllFields: 'Pakikompletuhin ang lahat ng pangalan ng karakter',
@@ -101,7 +152,6 @@ const TRANSLATIONS: Record<string, {
     title: '选角板',
     subtitle: '将你喜欢的人物选为这个故事的角色',
     castingHeader: '在阅读{author}的《{title}》之前，请为主角们选角！',
-    castingQuestion: '【{role}】角色由谁来出演呢？',
     placeholder: '输入名字',
     summonButton: '🎬 完成选角并阅读',
     fillAllFields: '请填写所有角色名称',
@@ -113,7 +163,6 @@ const TRANSLATIONS: Record<string, {
     title: 'กระดานคัดเลือกนักแสดง',
     subtitle: 'เลือกคนที่คุณชื่นชอบมาเป็นตัวละครในเรื่องนี้',
     castingHeader: 'ก่อนอ่าน "{title}" โดย {author} มาเลือกตัวเอกกันเถอะ!',
-    castingQuestion: 'คุณจะเลือกใครมารับบท [{role}]?',
     placeholder: 'ใส่ชื่อ',
     summonButton: '🎬 เสร็จสิ้นการเลือกและอ่าน',
     fillAllFields: 'กรุณากรอกชื่อตัวละครทั้งหมด',
@@ -125,7 +174,6 @@ const TRANSLATIONS: Record<string, {
     title: 'कास्टिंग बोर्ड',
     subtitle: 'इस कहानी के पात्रों के रूप में अपने पसंदीदा को चुनें',
     castingHeader: '{author} की "{title}" पढ़ने से पहले, मुख्य पात्रों को कास्ट करें!',
-    castingQuestion: '[{role}] भूमिका के लिए आप किसे कास्ट करेंगे?',
     placeholder: 'नाम दर्ज करें',
     summonButton: '🎬 कास्टिंग पूरी करें और पढ़ें',
     fillAllFields: 'कृपया सभी पात्रों के नाम भरें',
@@ -137,7 +185,6 @@ const TRANSLATIONS: Record<string, {
     title: 'Доска кастинга',
     subtitle: 'Выберите своих любимцев на роли персонажей этой истории',
     castingHeader: 'Перед прочтением "{title}" от {author}, выберите главных героев!',
-    castingQuestion: 'Кого вы выберете на роль [{role}]?',
     placeholder: 'Введите имя',
     summonButton: '🎬 Завершить кастинг и читать',
     fillAllFields: 'Пожалуйста, заполните все имена персонажей',
@@ -146,6 +193,16 @@ const TRANSLATIONS: Record<string, {
     defaultRole: 'Персонаж',
   },
 };
+
+// V539.2: 역할에 따른 무작위 질문 선택 헬퍼
+function getRandomQuestion(storyRole: string | undefined, language: string): string {
+  const lang = ROLE_QUESTIONS[language] ? language : 'ko';
+  const roleKey = storyRole === 'protagonist' ? 'protagonist' 
+    : storyRole === 'love_interest' ? 'love_interest' 
+    : 'supporting';
+  const questions = ROLE_QUESTIONS[lang][roleKey];
+  return questions[Math.floor(Math.random() * questions.length)];
+}
 
 const GENDER_LABELS: Record<string, Record<string, string>> = {
   ko: { male: '남성', female: '여성', other: '논바이너리', unknown: '' },
@@ -386,6 +443,15 @@ export function SummonBridge({ characterMetadata, onSummon, language = 'ko', aut
       .replace('{title}', title);
   }, [t.castingHeader, t.defaultAuthor, t.defaultTitle, authorName, storyTitle]);
   
+  // V539.2: 랜덤 질문 캐싱 (렌더링 시 변경 방지)
+  const cachedQuestions = useMemo(() => {
+    const questions: Record<string, string> = {};
+    characterMetadata.forEach(char => {
+      questions[char.charKey] = getRandomQuestion(char.storyRole, language);
+    });
+    return questions;
+  }, [characterMetadata, language]);
+  
   useEffect(() => {
     const initial: Record<string, string> = {};
     characterMetadata.forEach(char => {
@@ -482,12 +548,17 @@ export function SummonBridge({ characterMetadata, onSummon, language = 'ko', aut
                   transition={{ delay: index * 0.1 }}
                   className="relative"
                 >
-                  <div className="mb-2 flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-full bg-gradient-to-br from-purple-500 to-fuchsia-500 flex items-center justify-center text-white text-sm font-bold shadow-lg shadow-purple-500/30">
-                      {index + 1}
+                  <div className="mb-2">
+                    <div className="flex items-center gap-2 mb-1">
+                      <div className="w-7 h-7 rounded-full bg-gradient-to-br from-purple-500 to-fuchsia-500 flex items-center justify-center text-white text-xs font-bold shadow-lg shadow-purple-500/30">
+                        {index + 1}
+                      </div>
+                      <span className="text-purple-100 font-medium text-sm">
+                        {description || `${t.defaultRole} ${index + 1}`}
+                      </span>
                     </div>
-                    <span className="text-purple-200 text-sm">
-                      {t.castingQuestion.replace('{role}', description || `${t.defaultRole} ${index + 1}`)}
+                    <span className="text-purple-300/80 text-xs pl-9">
+                      {cachedQuestions[char.charKey]}
                     </span>
                   </div>
                   
