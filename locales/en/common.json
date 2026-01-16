@@ -84,5 +84,49 @@
     "up": "up",
     "down": "down",
     "error": "Error"
+  },
+  "anonymization": {
+    "title": "Anonymization System",
+    "legalShield": "Legal Protection Applied",
+    "anonymized": "Anonymized",
+    "original": "Original",
+    "gender": {
+      "male": "Male",
+      "female": "Female",
+      "other": "Other",
+      "unknown": "Unknown"
+    },
+    "ageGroup": {
+      "child": "Child",
+      "teen": "Teen",
+      "20s": "20s",
+      "30s": "30s",
+      "40s": "40s",
+      "50s": "50s",
+      "60s": "60s",
+      "elderly": "Elderly",
+      "unknown": "Unknown"
+    },
+    "occupation": {
+      "ceo": "CEO/Executive",
+      "employee": "Employee",
+      "student": "Student",
+      "professor": "Professor/Teacher",
+      "doctor": "Medical Professional",
+      "lawyer": "Legal Professional",
+      "artist": "Artist",
+      "athlete": "Athlete",
+      "celebrity": "Celebrity",
+      "politician": "Politician",
+      "entrepreneur": "Entrepreneur",
+      "military": "Military",
+      "royal": "Royal",
+      "noble": "Noble",
+      "servant": "Servant",
+      "unemployed": "Unemployed",
+      "retired": "Retired",
+      "other": "Other",
+      "unknown": "Unknown"
+    }
   }
 }

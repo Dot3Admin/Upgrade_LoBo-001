@@ -274,6 +274,61 @@ export const scenarioSummarySchema = z.object({
   lastUpdatedAt: z.date(),
 });
 
+// ============================================================
+// 🎭 V537.0: Character Metadata & Anonymization System
+// ============================================================
+// 익명화 소환 시스템 - 실명 데이터를 속성으로 변환하여 법적 보호 제공
+
+export const GENDER_OPTIONS = ['male', 'female', 'other', 'unknown'] as const;
+export const AGE_GROUP_OPTIONS = ['child', 'teen', '20s', '30s', '40s', '50s', '60s', 'elderly', 'unknown'] as const;
+export const OCCUPATION_CATEGORIES = [
+  'ceo', 'employee', 'student', 'professor', 'doctor', 'lawyer', 'artist', 'athlete',
+  'celebrity', 'politician', 'entrepreneur', 'military', 'royal', 'noble', 'servant',
+  'unemployed', 'retired', 'other', 'unknown'
+] as const;
+
+export type GenderType = typeof GENDER_OPTIONS[number];
+export type AgeGroupType = typeof AGE_GROUP_OPTIONS[number];
+export type OccupationType = typeof OCCUPATION_CATEGORIES[number];
+
+export type CharacterMetadata = {
+  charKey: string;              // 익명화 키값 (예: "CHAR_1", "CHAR_2")
+  originalName: string;         // 원본 실명 (서버에만 저장, 공유 URL에 포함 금지)
+  displayName: string;          // 표시용 이름 (괄호 내용 제외)
+  traitDescription?: string;    // 괄호 안 설정 (예: "30대 남성 CEO")
+  gender: GenderType;           // 성별
+  ageGroup: AgeGroupType;       // 연령대
+  occupation: OccupationType;   // 직업 카테고리
+  occupationDetail?: string;    // 상세 직업 (예: "IT 스타트업 대표")
+  customTraits?: string[];      // 추가 특성 (예: ["냉철한", "카리스마"])
+};
+
+export const characterMetadataSchema = z.object({
+  charKey: z.string(),
+  originalName: z.string(),
+  displayName: z.string(),
+  traitDescription: z.string().optional(),
+  gender: z.enum(GENDER_OPTIONS),
+  ageGroup: z.enum(AGE_GROUP_OPTIONS),
+  occupation: z.enum(OCCUPATION_CATEGORIES),
+  occupationDetail: z.string().optional(),
+  customTraits: z.array(z.string()).optional(),
+});
+
+export type AnonymizedStoryTemplate = {
+  templateText: string;         // 이름이 {{CHAR_N}}으로 치환된 텍스트
+  characterMap: CharacterMetadata[];  // 캐릭터 매핑 정보 (charKey → 속성)
+  version: string;              // 익명화 버전 (예: "v537.0")
+  createdAt: Date;
+};
+
+export const anonymizedStoryTemplateSchema = z.object({
+  templateText: z.string(),
+  characterMap: z.array(characterMetadataSchema),
+  version: z.string(),
+  createdAt: z.date(),
+});
+
 // 시나리오 요약 저장 테이블
 export const scenarioSummaries = pgTable("scenario_summaries", {
   id: serial("id").primaryKey(),
@@ -3775,6 +3830,10 @@ export const shareSnapshots = pgTable("share_snapshots", {
   isPublic: boolean("is_public").default(true), // V260: 공유 ON/OFF 상태 (기본값: 공개)
   createdBy: varchar("created_by", { length: 100 }), // 생성자 (guest token 또는 userId)
   authorId: varchar("author_id", { length: 36 }), // V2.0: summonAuthors.uuid 참조 (익명 작가 ID)
+  // V537.0: 익명화 소환 시스템 필드
+  storyTemplate: text("story_template"), // 이름이 {{CHAR_N}}으로 치환된 템플릿 텍스트
+  characterMetadata: jsonb("character_metadata"), // CharacterMetadata[] - 캐릭터 속성 정보
+  isAnonymized: boolean("is_anonymized").default(false), // 익명화 적용 여부
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   expiresAt: timestamp("expires_at", { withTimezone: true }), // 선택적 만료 시간
 }, (table) => ({

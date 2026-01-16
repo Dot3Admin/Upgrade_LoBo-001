@@ -84,5 +84,49 @@
     "up": "상승",
     "down": "하락",
     "error": "오류"
+  },
+  "anonymization": {
+    "title": "익명화 시스템",
+    "legalShield": "법적 보호 적용됨",
+    "anonymized": "익명화됨",
+    "original": "원본",
+    "gender": {
+      "male": "남성",
+      "female": "여성",
+      "other": "기타",
+      "unknown": "미지정"
+    },
+    "ageGroup": {
+      "child": "아동",
+      "teen": "청소년",
+      "20s": "20대",
+      "30s": "30대",
+      "40s": "40대",
+      "50s": "50대",
+      "60s": "60대",
+      "elderly": "노년",
+      "unknown": "미지정"
+    },
+    "occupation": {
+      "ceo": "CEO/경영진",
+      "employee": "직장인",
+      "student": "학생",
+      "professor": "교수/교사",
+      "doctor": "의료인",
+      "lawyer": "법조인",
+      "artist": "예술가",
+      "athlete": "운동선수",
+      "celebrity": "연예인",
+      "politician": "정치인",
+      "entrepreneur": "사업가",
+      "military": "군인",
+      "royal": "왕족",
+      "noble": "귀족",
+      "servant": "시종",
+      "unemployed": "무직",
+      "retired": "은퇴",
+      "other": "기타",
+      "unknown": "미지정"
+    }
   }
 }
