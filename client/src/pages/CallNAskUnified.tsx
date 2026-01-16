@@ -11241,14 +11241,14 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
             </div>
           </div>
           
-          {/* 📜 V530: Legal Disclaimer - pointer-events-none으로 하단 푸터 버튼 클릭 허용 */}
+          {/* 📜 V536.4: Legal Disclaimer - 접근성 개선: 폰트 크기 12px, 터치 영역 확대 */}
           <div className="mt-8 mb-4 pb-32 text-center pointer-events-none" data-testid="legal-disclaimer-home">
-            <p className="text-[11px] text-[#888] leading-relaxed">
+            <p className="text-[12px] text-[#999] leading-relaxed">
               myDelu is an AI-powered creative writing platform. All characters and stories generated are fictional and do not represent the views or identities of any real person or entity.
             </p>
             <button
               onClick={() => setShowDisclaimerModal(true)}
-              className="mt-2 text-[11px] text-cyan-500 hover:text-cyan-400 underline transition-colors pointer-events-auto"
+              className="mt-4 text-[12px] text-cyan-500 hover:text-cyan-400 underline transition-colors pointer-events-auto py-3 px-4 min-h-[44px] flex items-center justify-center"
               data-testid="link-disclaimer-terms"
             >
               Disclaimer & Terms of Use

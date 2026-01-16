@@ -833,15 +833,15 @@ export default function SharePage() {
           );
         })}
         
-        {/* 📜 V530: Legal Disclaimer */}
+        {/* 📜 V536.4: Legal Disclaimer - 접근성 개선: 폰트 크기 12px, 터치 영역 확대, 신고 버튼 강조 */}
         <div className="mt-8 pt-6 border-t border-slate-700/50 text-center" data-testid="legal-disclaimer-share">
-          <p className="text-[11px] text-[#888] leading-relaxed max-w-lg mx-auto">
+          <p className="text-[12px] text-[#999] leading-relaxed max-w-lg mx-auto">
             {t('sharePage.disclaimerText')}
           </p>
-          <div className="mt-2 flex items-center justify-center gap-2">
+          <div className="mt-4 flex items-center justify-center gap-6">
             <button
               onClick={() => setShowDisclaimerModal(true)}
-              className="text-[11px] text-cyan-500 hover:text-cyan-400 underline transition-colors"
+              className="text-[12px] text-cyan-500 hover:text-cyan-400 underline transition-colors py-3 px-4 min-h-[44px] flex items-center"
               data-testid="link-disclaimer-terms"
             >
               {t('sharePage.disclaimerTitle')}
@@ -849,10 +849,10 @@ export default function SharePage() {
             <span className="text-slate-600">|</span>
             <button
               onClick={() => setShowReportModal(true)}
-              className="text-[11px] text-red-400 hover:text-red-300 transition-colors flex items-center gap-1"
+              className="text-[12px] text-orange-400 hover:text-orange-300 transition-colors flex items-center gap-1.5 py-3 px-4 min-h-[44px]"
               data-testid="button-report-content"
             >
-              <AlertTriangle className="w-3 h-3" />
+              <AlertTriangle className="w-3.5 h-3.5" />
               {pageT.report}
             </button>
           </div>
