@@ -227,7 +227,7 @@
     "recommendFailed": "レコメンド失敗",
     "scenarioLoadError": "シナリオ設定の取得中にエラーが発生しました。",
     "characterInsufficient": "キャラクターが不足しています",
-    "characterInsufficientDesc": "2人以上のキャラクターを入力してください。",
+    "characterInsufficientDesc": "1人以上のキャラクターを入力してください。",
     "genreRequired": "ジャンルを選択してください",
     "genreRequiredDesc": "AIがジャンルに合ったシナリオをおすすめします。"
   },

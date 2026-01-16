@@ -7934,8 +7934,8 @@ export async function setupDocumentFix(app: Express) {
       
       console.log(`[🎬 V104.0] Scenario auto-recommend request:`, { characters, topic: topic?.substring(0, 50), genre });
       
-      if (!characters?.length || characters.length < 2) {
-        return res.status(400).json({ message: "최소 2명 이상의 캐릭터가 필요합니다." });
+      if (!characters?.length || characters.length < 1) {
+        return res.status(400).json({ message: "최소 1명 이상의 캐릭터가 필요합니다." });
       }
       
       // 🌍 V530.4: Translate character names to output language
@@ -8227,8 +8227,8 @@ Respond in JSON format:
         existingFields: Object.keys(existingFields || {}).filter(k => existingFields[k])
       });
       
-      if (!characters?.length || characters.length < 2) {
-        return res.status(400).json({ message: "최소 2명 이상의 캐릭터가 필요합니다." });
+      if (!characters?.length || characters.length < 1) {
+        return res.status(400).json({ message: "최소 1명 이상의 캐릭터가 필요합니다." });
       }
       
       // V521.3: emptyFields 또는 emptyDropdowns 중 하나라도 있으면 OK

@@ -229,7 +229,7 @@
     "recommendFailed": "추천 실패",
     "scenarioLoadError": "시나리오 설정을 가져오는 중 오류가 발생했습니다.",
     "characterInsufficient": "인물이 부족합니다",
-    "characterInsufficientDesc": "최소 2명 이상의 인물을 입력해주세요.",
+    "characterInsufficientDesc": "최소 1명 이상의 인물을 선택해주세요.",
     "genreRequired": "장르를 선택하세요",
     "genreRequiredDesc": "AI가 장르에 맞는 시나리오를 추천합니다."
   },

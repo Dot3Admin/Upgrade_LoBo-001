@@ -227,7 +227,7 @@
     "recommendFailed": "Recomendação Falhou",
     "scenarioLoadError": "Ocorreu um erro ao carregar as configurações do cenário.",
     "characterInsufficient": "Personagens insuficientes",
-    "characterInsufficientDesc": "Por favor, insira pelo menos 2 personagens.",
+    "characterInsufficientDesc": "Por favor, insira pelo menos 1 personagem.",
     "genreRequired": "Selecione um gênero",
     "genreRequiredDesc": "A IA recomendará um cenário adequado ao gênero."
   },

@@ -227,7 +227,7 @@
     "recommendFailed": "अनुशंसा विफल",
     "scenarioLoadError": "परिदृश्य सेटिंग्स लोड करते समय त्रुटि हुई।",
     "characterInsufficient": "पात्र अपर्याप्त",
-    "characterInsufficientDesc": "कृपया कम से कम 2 पात्र दर्ज करें।",
+    "characterInsufficientDesc": "कृपया कम से कम 1 पात्र दर्ज करें।",
     "genreRequired": "कृपया शैली चुनें",
     "genreRequiredDesc": "AI शैली के अनुसार परिदृश्य सुझाएगा।"
   },

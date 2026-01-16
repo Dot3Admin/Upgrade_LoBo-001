@@ -227,7 +227,7 @@
     "recommendFailed": "Ошибка рекомендации",
     "scenarioLoadError": "Произошла ошибка при загрузке настроек сценария.",
     "characterInsufficient": "Недостаточно персонажей",
-    "characterInsufficientDesc": "Пожалуйста, введите как минимум 2 персонажа.",
+    "characterInsufficientDesc": "Пожалуйста, введите как минимум 1 персонаж.",
     "genreRequired": "Выберите жанр",
     "genreRequiredDesc": "ИИ порекомендует сценарий, подходящий для жанра."
   },

@@ -227,7 +227,7 @@
     "recommendFailed": "Nabigo ang Rekomendasyon",
     "scenarioLoadError": "May error na naganap habang nilo-load ang scenario settings.",
     "characterInsufficient": "Hindi sapat ang mga karakter",
-    "characterInsufficientDesc": "Mag-input ng kahit 2 karakter.",
+    "characterInsufficientDesc": "Mag-input ng kahit 1 karakter.",
     "genreRequired": "Pumili ng genre",
     "genreRequiredDesc": "Magrerekomenda ang AI ng scenario na angkop sa genre."
   },

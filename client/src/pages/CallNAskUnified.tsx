@@ -6543,7 +6543,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
       : speakerChips.filter(s => s.isExisting || s.isNew).map(s => s.name);
     const currentTopic = messageInput.trim();
     
-    if (selectedCharacters.length < 2) {
+    if (selectedCharacters.length < 1) {
       toast({
         title: t('toast.characterInsufficient'),
         description: t('toast.characterInsufficientDesc'),
@@ -10116,7 +10116,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
     );
     
     const hasEmptyFields = hasEmptyBottomFields || hasEmptyDropdowns;
-    const hasMinChars = characterInputChips.length >= 2;
+    const hasMinChars = characterInputChips.length >= 1;
     const hasGenre = !!selectedGenre;
     
     return (

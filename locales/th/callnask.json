@@ -227,7 +227,7 @@
     "recommendFailed": "คำแนะนำล้มเหลว",
     "scenarioLoadError": "เกิดข้อผิดพลาดขณะโหลดการตั้งค่าสถานการณ์",
     "characterInsufficient": "ตัวละครไม่เพียงพอ",
-    "characterInsufficientDesc": "กรุณาใส่ตัวละครอย่างน้อย 2 ตัว",
+    "characterInsufficientDesc": "กรุณาใส่ตัวละครอย่างน้อย 1 ตัว",
     "genreRequired": "กรุณาเลือกประเภท",
     "genreRequiredDesc": "AI จะแนะนำสถานการณ์ที่เหมาะกับประเภท"
   },
