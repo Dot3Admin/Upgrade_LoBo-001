@@ -65,6 +65,10 @@ import { isHomeV2Enabled } from "@/lib/featureFlags";
 import { ScenarioDropdowns, getDefaultScenarioOptionsV2 } from "@/components/ScenarioDropdowns";
 import { GENRE_AUTO_FILL, type ScenarioOptionsV2, type GenreValue } from "@shared/scenarioOptionsV2";
 import { useTranslation } from 'react-i18next';
+import { LegalShieldBadge } from "@/components/LegalShieldBadge";
+import { AnonymizationAnimation } from "@/components/AnonymizationAnimation";
+import { extractAllCharacterMetadata, anonymizeStoryText } from "@shared/characterAnonymizer";
+import type { CharacterMetadata } from "@shared/schema";
 
 // 🎭 V310.0: Character Trait Parsing - "이름(설정)" → displayName + characterTrait
 function parseCharacterDisplayName(input: string): string {
@@ -3743,6 +3747,15 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
   const [appealText, setAppealText] = useState('');
   const [isSubmittingAppeal, setIsSubmittingAppeal] = useState(false);
   
+  // 🛡️ V537: 익명화 애니메이션 상태
+  const [showAnonymizationAnimation, setShowAnonymizationAnimation] = useState(false);
+  const [anonymizationCharacters, setAnonymizationCharacters] = useState<CharacterMetadata[]>([]);
+  const [pendingShareData, setPendingShareData] = useState<{
+    anonymizedMessages: any[];
+    storyTemplate: string;
+    characterMetadata: CharacterMetadata[];
+  } | null>(null);
+  
   // 초기 로드
   useEffect(() => {
     setSavedFanficsList(getSavedFanfics());
@@ -5946,6 +5959,143 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
       return null;
     }
   }, [getSavedFanfics, toast, t]);
+  
+  // 🛡️ V537: 공유 실행 함수 (익명화 포함)
+  const executeShare = useCallback(async (
+    messages: any[],
+    storyTemplate: string | null,
+    characterMetadata: CharacterMetadata[] | null
+  ) => {
+    try {
+      const isAnonymized = storyTemplate !== null && characterMetadata !== null;
+      
+      const response = await fetch('/api/share', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          embedCode,
+          groupChatId: groupChatId,
+          title: messageInput || '대화',
+          messages: messages,
+          speakerChips: speakerChips,
+          metadata: { 
+            directorMode: isDirectorMode,
+            watchMode: !!watchModeScript,
+            createdAt: new Date().toISOString(),
+            genre: selectedGenre || undefined,
+            isWebNovel: !!selectedGenre && isCreativeGenreFE(selectedGenre),
+            scenarioContext: selectedGenre ? {
+              time: scenarioFields.time,
+              location: scenarioFields.location,
+              worldview: scenarioFields.worldview,
+              plot: scenarioFields.plot,
+              // 🛡️ V537: 익명화된 경우 원본 캐릭터 이름 제외, 메타데이터 라벨만 포함
+              characters: isAnonymized && characterMetadata 
+                ? characterMetadata.map(c => `{{${c.charKey}}} (${c.ageGroup || ''} ${c.gender || ''} ${c.occupation || ''})`.trim())
+                : characterInputChips,
+              fanficOptions: fanficOptions,
+            } : undefined,
+          },
+          createdBy: guestToken || 'anonymous',
+          authorId: ensureAuthorUuid(),
+          // 🛡️ V537: 익명화 데이터
+          isAnonymized,
+          storyTemplate: storyTemplate || undefined,
+          characterMetadata: characterMetadata || undefined,
+        }),
+      });
+      
+      const data = await response.json();
+      
+      if (data.success && data.shareUrl) {
+        const fullShareUrl = `${window.location.origin}${data.shareUrl}`;
+        
+        if (editingFanficId && data.shareId) {
+          const existing = getSavedFanfics();
+          const fanficIndex = existing.findIndex(f => f.id === editingFanficId);
+          if (fanficIndex >= 0) {
+            existing[fanficIndex] = { 
+              ...existing[fanficIndex], 
+              shareId: data.shareId,
+              updatedAt: Date.now() 
+            };
+            localStorage.setItem(FANFIC_STORAGE_KEY, JSON.stringify(existing));
+            setSavedFanficsList(existing);
+          }
+        }
+        
+        // 📋 V534: Clipboard API with fallback for iOS Safari
+        let clipboardSuccess = false;
+        try {
+          await navigator.clipboard.writeText(fullShareUrl);
+          clipboardSuccess = true;
+        } catch (clipboardError) {
+          console.warn('[Share] Clipboard API failed, trying fallback:', clipboardError);
+          try {
+            const tempInput = document.createElement('input');
+            tempInput.value = fullShareUrl;
+            tempInput.style.position = 'fixed';
+            tempInput.style.left = '-9999px';
+            document.body.appendChild(tempInput);
+            tempInput.select();
+            tempInput.setSelectionRange(0, 99999);
+            document.execCommand('copy');
+            document.body.removeChild(tempInput);
+            clipboardSuccess = true;
+          } catch (fallbackError) {
+            console.warn('[Share] Fallback copy also failed:', fallbackError);
+          }
+        }
+        
+        const shareLang = SHARE_LANG_MAP[selectedCountry] || 'en';
+        const shareT = SHARE_TOAST_TRANSLATIONS[shareLang] || SHARE_TOAST_TRANSLATIONS['en'];
+        
+        // 🛡️ V537: 익명화 완료 시 안심 메시지 표시
+        if (isAnonymized) {
+          const isKorean = i18n.language?.startsWith('ko');
+          toast({
+            title: isKorean ? '🛡️ 익명화 공유 완료!' : '🛡️ Anonymized Share Complete!',
+            description: isKorean 
+              ? '당신의 최애는 완벽히 익명화되었습니다. 독자가 직접 이름을 넣기 전까지 이 소설은 안전한 템플릿 상태입니다.'
+              : 'Your favorite characters are fully anonymized. This story remains a secure template until readers personalize the names.',
+            duration: 6000,
+          });
+        } else {
+          toast({
+            title: shareT.successTitle,
+            description: clipboardSuccess 
+              ? shareT.successDesc 
+              : `링크가 생성되었습니다: ${fullShareUrl}`,
+          });
+        }
+      } else {
+        throw new Error(data.message || 'Share link creation failed');
+      }
+    } catch (error: any) {
+      console.error('[Share Error]', error);
+      const shareLang = SHARE_LANG_MAP[selectedCountry] || 'en';
+      const shareT = SHARE_TOAST_TRANSLATIONS[shareLang] || SHARE_TOAST_TRANSLATIONS['en'];
+      toast({
+        title: shareT.failTitle,
+        description: error.message || shareT.failDesc,
+        variant: 'destructive',
+      });
+    }
+  }, [embedCode, groupChatId, messageInput, speakerChips, isDirectorMode, watchModeScript, selectedGenre, scenarioFields, characterInputChips, fanficOptions, guestToken, editingFanficId, getSavedFanfics, selectedCountry, toast, i18n.language]);
+  
+  // 🛡️ V537: 익명화 애니메이션 완료 핸들러
+  const handleAnonymizationComplete = useCallback(async () => {
+    if (pendingShareData) {
+      await executeShare(
+        pendingShareData.anonymizedMessages,
+        pendingShareData.storyTemplate,
+        pendingShareData.characterMetadata
+      );
+      setPendingShareData(null);
+    }
+    setShowAnonymizationAnimation(false);
+    setAnonymizationCharacters([]);
+  }, [pendingShareData, executeShare]);
   
   // 🔗 V260: URL 복사 핸들러
   const handleCopyShareUrl = useCallback(async (shareId: string) => {
@@ -11905,6 +12055,11 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                     <Info className="w-5 h-5" />
                   </button>
                   
+                  {/* 🛡️ V537: Legal Shield 배지 (창작 장르 + 캐릭터 있을 때) */}
+                  {selectedGenre && isCreativeGenreFE(selectedGenre) && characterInputChips.length > 0 && (
+                    <LegalShieldBadge variant="header" isActive={true} className="-ml-1" />
+                  )}
+                  
                   {/* 🎬 V531: 중앙 스페이서 - 버튼들을 우측으로 밀기 */}
                   <div className="flex-1" />
                   
@@ -11967,7 +12122,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                     <span className="hidden sm:inline">{t('callnask:actions.edit')}</span>
                   </button>
                   
-                  {/* 📢 V95.0: 공유 버튼 - Cinematic Share 스냅샷 저장 후 공유 */}
+                  {/* 📢 V95.0 + V537: 공유 버튼 - 익명화 애니메이션 후 공유 */}
                   <button
                     onClick={async () => {
                       try {
@@ -11980,101 +12135,55 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                           return;
                         }
                         
-                        const response = await fetch('/api/share', {
-                          method: 'POST',
-                          headers: { 'Content-Type': 'application/json' },
-                          body: JSON.stringify({
-                            embedCode,
-                            groupChatId: groupChatId,
-                            title: messageInput || '대화',
-                            messages: displayedMessages.map((msg: Message) => ({
+                        // 🛡️ V537: 창작 장르 + 캐릭터 있으면 익명화 처리
+                        const isCreativeMode = selectedGenre && isCreativeGenreFE(selectedGenre);
+                        const hasCharacters = characterInputChips.length > 0;
+                        
+                        if (isCreativeMode && hasCharacters) {
+                          // 캐릭터 메타데이터 추출
+                          const charMetadata = extractAllCharacterMetadata(characterInputChips);
+                          
+                          if (charMetadata.length > 0) {
+                            // 전체 스토리 텍스트 합치기
+                            const fullStoryText = displayedMessages.map(m => m.content).join('\n\n');
+                            const storyTemplate = anonymizeStoryText(fullStoryText, charMetadata);
+                            
+                            // 익명화된 메시지 생성
+                            const anonymizedMessages = displayedMessages.map((msg: Message) => ({
                               id: msg.id,
-                              content: msg.content,
+                              content: anonymizeStoryText(msg.content, charMetadata),
                               agentName: msg.agentName,
                               senderName: msg.senderName,
                               sources: msg.sources,
                               isGrounded: msg.isGrounded,
                               metadata: msg.metadata,
                               position: msg.position,
-                            })),
-                            speakerChips: speakerChips,
-                            metadata: { 
-                              directorMode: isDirectorMode,
-                              watchMode: !!watchModeScript,
-                              createdAt: new Date().toISOString(),
-                              // 🎬 V165.2: 웹소설 포맷 감지를 위한 장르 및 시나리오 컨텍스트 추가
-                              genre: selectedGenre || undefined,
-                              isWebNovel: !!selectedGenre && isCreativeGenreFE(selectedGenre),
-                              scenarioContext: selectedGenre ? {
-                                time: scenarioFields.time,
-                                location: scenarioFields.location,
-                                worldview: scenarioFields.worldview,
-                                plot: scenarioFields.plot,
-                                characters: characterInputChips,
-                                fanficOptions: fanficOptions,
-                              } : undefined,
-                            },
-                            createdBy: guestToken || 'anonymous',
-                            authorId: ensureAuthorUuid(),
-                          }),
-                        });
-                        
-                        const data = await response.json();
-                        
-                        if (data.success && data.shareUrl) {
-                          const fullShareUrl = `${window.location.origin}${data.shareUrl}`;
-                          
-                          // ❤️ V2.0: 공유 시 shareId를 현재 팬픽에 저장
-                          if (editingFanficId && data.shareId) {
-                            const existing = getSavedFanfics();
-                            const fanficIndex = existing.findIndex(f => f.id === editingFanficId);
-                            if (fanficIndex >= 0) {
-                              existing[fanficIndex] = { 
-                                ...existing[fanficIndex], 
-                                shareId: data.shareId,
-                                updatedAt: Date.now() 
-                              };
-                              localStorage.setItem(FANFIC_STORAGE_KEY, JSON.stringify(existing));
-                              setSavedFanficsList(existing);
-                            }
+                            }));
+                            
+                            // 애니메이션 데이터 설정
+                            setAnonymizationCharacters(charMetadata);
+                            setPendingShareData({
+                              anonymizedMessages,
+                              storyTemplate,
+                              characterMetadata: charMetadata,
+                            });
+                            setShowAnonymizationAnimation(true);
+                            return; // 애니메이션 완료 후 실제 공유 수행
                           }
-                          
-                          const shareLang = SHARE_LANG_MAP[selectedCountry] || 'en';
-                          const shareT = SHARE_TOAST_TRANSLATIONS[shareLang] || SHARE_TOAST_TRANSLATIONS['en'];
-                          
-                          // 📋 V534: Clipboard API with fallback for iOS Safari
-                          let clipboardSuccess = false;
-                          try {
-                            await navigator.clipboard.writeText(fullShareUrl);
-                            clipboardSuccess = true;
-                          } catch (clipboardError) {
-                            console.warn('[Share] Clipboard API failed, trying fallback:', clipboardError);
-                            // Fallback: create temporary input element
-                            try {
-                              const tempInput = document.createElement('input');
-                              tempInput.value = fullShareUrl;
-                              tempInput.style.position = 'fixed';
-                              tempInput.style.left = '-9999px';
-                              document.body.appendChild(tempInput);
-                              tempInput.select();
-                              tempInput.setSelectionRange(0, 99999);
-                              document.execCommand('copy');
-                              document.body.removeChild(tempInput);
-                              clipboardSuccess = true;
-                            } catch (fallbackError) {
-                              console.warn('[Share] Fallback copy also failed:', fallbackError);
-                            }
-                          }
-                          
-                          toast({
-                            title: shareT.successTitle,
-                            description: clipboardSuccess 
-                              ? shareT.successDesc 
-                              : `링크가 생성되었습니다: ${fullShareUrl}`,
-                          });
-                        } else {
-                          throw new Error(data.message || 'Share link creation failed');
                         }
+                        
+                        // 익명화 없이 바로 공유 (비창작 장르)
+                        await executeShare(displayedMessages.map((msg: Message) => ({
+                          id: msg.id,
+                          content: msg.content,
+                          agentName: msg.agentName,
+                          senderName: msg.senderName,
+                          sources: msg.sources,
+                          isGrounded: msg.isGrounded,
+                          metadata: msg.metadata,
+                          position: msg.position,
+                        })), null, null);
+                        
                       } catch (error: any) {
                         console.error('[Share Error]', error);
                         const shareLang = SHARE_LANG_MAP[selectedCountry] || 'en';
@@ -16039,6 +16148,14 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
         </AlertDialogContent>
       </AlertDialog>
 
+      {/* 🛡️ V537: 익명화 애니메이션 모달 */}
+      <AnonymizationAnimation
+        isOpen={showAnonymizationAnimation}
+        onComplete={() => setShowAnonymizationAnimation(false)}
+        characters={anonymizationCharacters}
+        onAnimationComplete={handleAnonymizationComplete}
+      />
+
       {/* 🎬 V160.3: 팬픽 보관함 Bottom Sheet - max-height 66vh, slide-up 애니메이션 */}
       <Drawer open={showFanficLibrary} onOpenChange={setShowFanficLibrary}>
         <DrawerContent 
@@ -16157,6 +16274,10 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                         <Badge className="bg-red-600/80 text-white text-[10px] px-1.5 py-0.5 font-bold flex-shrink-0">
                           🔞 19+
                         </Badge>
+                      )}
+                      {/* 🛡️ V537: Legal Shield 배지 (캐릭터 있을 때) */}
+                      {fanfic.characters.length > 0 && (
+                        <LegalShieldBadge variant="card" isActive={true} />
                       )}
                     </div>
                     
