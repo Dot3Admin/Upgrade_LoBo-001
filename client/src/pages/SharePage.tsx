@@ -710,13 +710,15 @@ export default function SharePage() {
   // 🛡️ V537.1: 실제 사용할 characterMetadata 결정 (서버 우선, 없으면 자동 감지)
   const effectiveCharacterMetadata = (sharedData.characterMetadata as CharacterMetadata[] | null) || detectedCharacterMetadata;
 
-  // 🛡️ V537: 소환 브릿지 표시 (익명화된 콘텐츠)
+  // 🛡️ V537.2: 소환 브릿지 표시 (캐스팅 보드 컨셉)
   if (showSummonBridge && effectiveCharacterMetadata && effectiveCharacterMetadata.length > 0) {
     return (
       <SummonBridge
         characterMetadata={effectiveCharacterMetadata}
         onSummon={handleSummonComplete}
         language={langKey}
+        authorName={sharedData.authorNickname || undefined}
+        storyTitle={sharedData.title || undefined}
       />
     );
   }

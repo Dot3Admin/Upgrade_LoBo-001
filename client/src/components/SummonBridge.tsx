@@ -9,106 +9,108 @@ interface SummonBridgeProps {
   characterMetadata: CharacterMetadata[];
   onSummon: (nameMap: Record<string, string>) => void;
   language?: string;
+  authorName?: string;
+  storyTitle?: string;
 }
 
 const TRANSLATIONS: Record<string, {
   title: string;
   subtitle: string;
+  castingHeader: string;
+  castingQuestion: string;
   placeholder: string;
   summonButton: string;
-  whoIs: string;
   fillAllFields: string;
-  yourBias: string;
 }> = {
   ko: {
-    title: '캐릭터 소환',
+    title: '캐스팅 보드',
     subtitle: '이 이야기의 등장인물을 당신의 최애로 소환하세요',
+    castingHeader: '작가 {author}님의 "{title}"을 읽기 전, 주인공들을 캐스팅해 주세요!',
+    castingQuestion: '[{role}] 역할에는 어떤 최애를 캐스팅할까요?',
     placeholder: '이름을 입력하세요',
-    summonButton: '소환하기',
-    whoIs: '이 소설의',
+    summonButton: '🎬 캐스팅 완료하고 읽기',
     fillAllFields: '모든 캐릭터 이름을 입력해주세요',
-    yourBias: '는 누구인가요?',
   },
   en: {
-    title: 'Summon Characters',
-    subtitle: 'Summon the characters as your favorites',
+    title: 'Casting Board',
+    subtitle: 'Cast your favorites as the characters in this story',
+    castingHeader: 'Before reading "{title}" by {author}, cast the protagonists!',
+    castingQuestion: 'Who will you cast for the [{role}] role?',
     placeholder: 'Enter name',
-    summonButton: 'SUMMON',
-    whoIs: 'Who is the',
+    summonButton: '🎬 Complete Casting & Read',
     fillAllFields: 'Please fill in all character names',
-    yourBias: 'in this story?',
   },
   jp: {
-    title: 'キャラクター召喚',
-    subtitle: 'この物語の登場人物をあなたの推しで召喚してください',
+    title: 'キャスティングボード',
+    subtitle: 'この物語の登場人物をあなたの推しでキャスティング',
+    castingHeader: '作家{author}さんの「{title}」を読む前に、主人公たちをキャスティングしてください！',
+    castingQuestion: '【{role}】の役には誰を推しでキャスティングしますか？',
     placeholder: '名前を入力',
-    summonButton: '召喚する',
-    whoIs: 'この小説の',
+    summonButton: '🎬 キャスティング完了して読む',
     fillAllFields: 'すべてのキャラクター名を入力してください',
-    yourBias: 'は誰ですか?',
   },
   es: {
-    title: 'Invocar Personajes',
-    subtitle: 'Invoca a los personajes como tus favoritos',
+    title: 'Tablero de Casting',
+    subtitle: 'Elige a tus favoritos como los personajes de esta historia',
+    castingHeader: 'Antes de leer "{title}" de {author}, ¡elige a los protagonistas!',
+    castingQuestion: '¿A quién elegirás para el rol de [{role}]?',
     placeholder: 'Ingresa el nombre',
-    summonButton: 'INVOCAR',
-    whoIs: '¿Quién es',
+    summonButton: '🎬 Completar Casting y Leer',
     fillAllFields: 'Por favor complete todos los nombres de los personajes',
-    yourBias: 'en esta historia?',
   },
   pt: {
-    title: 'Invocar Personagens',
-    subtitle: 'Invoque os personagens como seus favoritos',
+    title: 'Quadro de Casting',
+    subtitle: 'Escolha seus favoritos como os personagens desta história',
+    castingHeader: 'Antes de ler "{title}" de {author}, escolha os protagonistas!',
+    castingQuestion: 'Quem você vai escalar para o papel de [{role}]?',
     placeholder: 'Digite o nome',
-    summonButton: 'INVOCAR',
-    whoIs: 'Quem é',
+    summonButton: '🎬 Completar Casting e Ler',
     fillAllFields: 'Por favor preencha todos os nomes dos personagens',
-    yourBias: 'nesta história?',
   },
   ph: {
-    title: 'I-summon ang Characters',
-    subtitle: 'I-summon ang mga karakter bilang iyong mga paborito',
+    title: 'Casting Board',
+    subtitle: 'I-cast ang iyong mga paborito bilang mga karakter sa kuwentong ito',
+    castingHeader: 'Bago basahin ang "{title}" ni {author}, i-cast ang mga bida!',
+    castingQuestion: 'Sino ang i-ca-cast mo para sa [{role}] role?',
     placeholder: 'Ilagay ang pangalan',
-    summonButton: 'SUMMON',
-    whoIs: 'Sino ang',
+    summonButton: '🎬 Kumpletuhin ang Casting at Basahin',
     fillAllFields: 'Pakikompletuhin ang lahat ng pangalan ng karakter',
-    yourBias: 'sa kuwentong ito?',
   },
   zh: {
-    title: '角色召唤',
-    subtitle: '将故事中的角色召唤为你喜欢的人物',
+    title: '选角板',
+    subtitle: '将你喜欢的人物选为这个故事的角色',
+    castingHeader: '在阅读{author}的《{title}》之前，请为主角们选角！',
+    castingQuestion: '【{role}】角色由谁来出演呢？',
     placeholder: '输入名字',
-    summonButton: '召唤',
-    whoIs: '这个故事中的',
+    summonButton: '🎬 完成选角并阅读',
     fillAllFields: '请填写所有角色名称',
-    yourBias: '是谁?',
   },
   th: {
-    title: 'เรียกตัวละคร',
-    subtitle: 'เรียกตัวละครเป็นคนที่คุณชื่นชอบ',
+    title: 'กระดานคัดเลือกนักแสดง',
+    subtitle: 'เลือกคนที่คุณชื่นชอบมาเป็นตัวละครในเรื่องนี้',
+    castingHeader: 'ก่อนอ่าน "{title}" โดย {author} มาเลือกตัวเอกกันเถอะ!',
+    castingQuestion: 'คุณจะเลือกใครมารับบท [{role}]?',
     placeholder: 'ใส่ชื่อ',
-    summonButton: 'เรียก',
-    whoIs: 'ใครคือ',
+    summonButton: '🎬 เสร็จสิ้นการเลือกและอ่าน',
     fillAllFields: 'กรุณากรอกชื่อตัวละครทั้งหมด',
-    yourBias: 'ในเรื่องนี้?',
   },
   hi: {
-    title: 'पात्रों को बुलाएं',
-    subtitle: 'पात्रों को अपने पसंदीदा के रूप में बुलाएं',
+    title: 'कास्टिंग बोर्ड',
+    subtitle: 'इस कहानी के पात्रों के रूप में अपने पसंदीदा को चुनें',
+    castingHeader: '{author} की "{title}" पढ़ने से पहले, मुख्य पात्रों को कास्ट करें!',
+    castingQuestion: '[{role}] भूमिका के लिए आप किसे कास्ट करेंगे?',
     placeholder: 'नाम दर्ज करें',
-    summonButton: 'बुलाएं',
-    whoIs: 'इस कहानी में',
+    summonButton: '🎬 कास्टिंग पूरी करें और पढ़ें',
     fillAllFields: 'कृपया सभी पात्रों के नाम भरें',
-    yourBias: 'कौन है?',
   },
   ru: {
-    title: 'Призвать персонажей',
-    subtitle: 'Призовите персонажей как своих любимцев',
+    title: 'Доска кастинга',
+    subtitle: 'Выберите своих любимцев на роли персонажей этой истории',
+    castingHeader: 'Перед прочтением "{title}" от {author}, выберите главных героев!',
+    castingQuestion: 'Кого вы выберете на роль [{role}]?',
     placeholder: 'Введите имя',
-    summonButton: 'ПРИЗВАТЬ',
-    whoIs: 'Кто является',
+    summonButton: '🎬 Завершить кастинг и читать',
     fillAllFields: 'Пожалуйста, заполните все имена персонажей',
-    yourBias: 'в этой истории?',
   },
 };
 
@@ -217,12 +219,21 @@ function getCharacterDescription(char: CharacterMetadata, lang: string): string 
   return parts.filter(Boolean).join(' ');
 }
 
-export function SummonBridge({ characterMetadata, onSummon, language = 'ko' }: SummonBridgeProps) {
+export function SummonBridge({ characterMetadata, onSummon, language = 'ko', authorName, storyTitle }: SummonBridgeProps) {
   const [nameInputs, setNameInputs] = useState<Record<string, string>>({});
   const [showError, setShowError] = useState(false);
   const [isHovering, setIsHovering] = useState(false);
   
   const t = useMemo(() => TRANSLATIONS[language] || TRANSLATIONS['ko'], [language]);
+  
+  // V537.2: 동적 헤더 문구 생성
+  const castingHeaderText = useMemo(() => {
+    const author = authorName || '작가';
+    const title = storyTitle || '이 작품';
+    return t.castingHeader
+      .replace('{author}', author)
+      .replace('{title}', title);
+  }, [t.castingHeader, authorName, storyTitle]);
   
   useEffect(() => {
     const initial: Record<string, string> = {};
@@ -295,7 +306,7 @@ export function SummonBridge({ characterMetadata, onSummon, language = 'ko' }: S
             <Sparkles className="w-12 h-12 text-purple-400" style={{ filter: 'drop-shadow(0 0 10px rgba(168, 85, 247, 0.6))' }} />
           </motion.div>
           
-          <h1 className="text-3xl font-bold mb-2"
+          <h1 className="text-2xl font-bold mb-3"
             style={{
               background: 'linear-gradient(90deg, #c084fc, #e879f9, #f0abfc)',
               WebkitBackgroundClip: 'text',
@@ -305,7 +316,7 @@ export function SummonBridge({ characterMetadata, onSummon, language = 'ko' }: S
           >
             {t.title}
           </h1>
-          <p className="text-purple-300/70 text-sm">{t.subtitle}</p>
+          <p className="text-purple-200 text-sm leading-relaxed px-4">{castingHeaderText}</p>
         </div>
         
         <div className="space-y-4 mb-8">
@@ -325,15 +336,7 @@ export function SummonBridge({ characterMetadata, onSummon, language = 'ko' }: S
                       {index + 1}
                     </div>
                     <span className="text-purple-200 text-sm">
-                      {language === 'ko' ? (
-                        <>
-                          {t.whoIs} <span className="font-bold text-fuchsia-300">[{description}]</span>{t.yourBias}
-                        </>
-                      ) : (
-                        <>
-                          {t.whoIs} <span className="font-bold text-fuchsia-300">[{description}]</span> {t.yourBias}
-                        </>
-                      )}
+                      {t.castingQuestion.replace('{role}', description || `캐릭터 ${index + 1}`)}
                     </span>
                   </div>
                   
