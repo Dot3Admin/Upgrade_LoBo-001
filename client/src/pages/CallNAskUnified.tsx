@@ -2084,6 +2084,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   // - 새 메시지(id > lastSeenMessageId) + AI 메시지 → 스크롤 후 래치
   const responseSessionRef = useRef<{ active: boolean; lastSeenMessageId: number }>({ active: false, lastSeenMessageId: -1 });
   const isProgrammaticScrollRef = useRef<boolean>(false); // 🎯 Step 204 Fix: 프로그래매틱 스크롤 가드
+  const pendingSceneAnchorRef = useRef<number | null>(null); // 🎬 V536.10: 새 Scene 생성 시 스크롤할 messageStartIndex (safeScrollToBottom 차단용)
   const lastMessageIdWhenSent = useRef<number>(-1); // Step 28: ID 기반 로딩 종료 (-1 = 미설정)
   const lastSubmitTimeStamp = useRef<number>(0);
   const hasShownTimeoutWarning = useRef<boolean>(false); // Step 99: 타임아웃 경고 중복 방지
@@ -9919,6 +9920,26 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
         return;
       }
       
+      // 🎬 V536.10: pendingSceneAnchorRef가 설정되어 있으면 Scene 첫 메시지로 스크롤
+      if (pendingSceneAnchorRef.current !== null) {
+        const anchorIndex = pendingSceneAnchorRef.current;
+        const messageElement = document.querySelector(`[data-message-index="${anchorIndex}"]`);
+        if (messageElement) {
+          isProgrammaticScrollRef.current = true;
+          messageElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          console.log(`[🎬 V536.10] Scene anchor scroll to index ${anchorIndex}`);
+          // 래치 설정하여 후속 스크롤 차단
+          firstResponseReceivedRef.current = true;
+          pendingSceneAnchorRef.current = null;
+          setTimeout(() => {
+            isProgrammaticScrollRef.current = false;
+          }, 500);
+          prevMessageCountRef.current = currentCount;
+          return;
+        }
+        // 아직 DOM에 없으면 대기 (다음 메시지 추가 시 재시도)
+      }
+      
       const newestMessage = displayedMessages[displayedMessages.length - 1];
       
       // 🎯 Step 204 v13: 새 메시지인지 확인 (id > lastSeenMessageId)
@@ -9953,7 +9974,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
     prevMessageCountRef.current = currentCount;
   }, [displayedMessages, safeScrollToBottom]);
   
-  // 🎬 V536.9: 새 Scene 생성 시 첫 번째 메시지로 스크롤 (마지막 대신 상단)
+  // 🎬 V536.10: 새 Scene 생성 시 pendingSceneAnchorRef 설정 (displayedMessages useEffect에서 스크롤 처리)
   const prevSceneHistoryLengthRef = useRef(sceneHistory.length);
   useEffect(() => {
     const currentLength = sceneHistory.length;
@@ -9963,20 +9984,9 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
     if (currentLength > prevLength && currentLength > 0) {
       const newScene = sceneHistory[currentLength - 1];
       if (newScene && typeof newScene.messageStartIndex === 'number') {
-        // 약간의 지연 후 첫 메시지로 스크롤 (DOM 렌더링 대기)
-        setTimeout(() => {
-          const messageElement = document.querySelector(`[data-message-index="${newScene.messageStartIndex}"]`);
-          if (messageElement) {
-            // 프로그래매틱 스크롤 가드 설정
-            isProgrammaticScrollRef.current = true;
-            messageElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            console.log(`[🎬 V536.9] New Scene ${newScene.sceneNumber} - scrolled to first message at index ${newScene.messageStartIndex}`);
-            // 가드 해제
-            setTimeout(() => {
-              isProgrammaticScrollRef.current = false;
-            }, 500);
-          }
-        }, 200);
+        // 🎬 V536.10: pendingSceneAnchorRef에 저장 - displayedMessages useEffect에서 처리됨
+        pendingSceneAnchorRef.current = newScene.messageStartIndex;
+        console.log(`[🎬 V536.10] New Scene ${newScene.sceneNumber} - set pendingSceneAnchor to index ${newScene.messageStartIndex}`);
       }
     }
     prevSceneHistoryLengthRef.current = currentLength;
@@ -9984,8 +9994,9 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
   
   // 🎯 Step 16v2: 인디케이터 표시 시 스크롤
   // 🎯 Step 204 v13: 래치 전 + 세션 중에만 스크롤
+  // 🎬 V536.10: pendingSceneAnchorRef 활성 시 차단
   useEffect(() => {
-    if (isWaitingForResponse && responseSessionRef.current.active && !firstResponseReceivedRef.current && !userHasScrolledUpRef.current) {
+    if (isWaitingForResponse && responseSessionRef.current.active && !firstResponseReceivedRef.current && !userHasScrolledUpRef.current && pendingSceneAnchorRef.current === null) {
       safeScrollToBottom();
     }
   }, [isWaitingForResponse, safeScrollToBottom]);
