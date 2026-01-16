@@ -12957,13 +12957,19 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                 // 📖 V136.11: 창작 장르에서는 senderName이 있어도 캐릭터 메시지로 처리
                 // 편집 후 senderName이 설정되어도 웹소설 포맷 렌더링이 유지되어야 함
                 // 📖 V510.2: 6개 창작 장르 전체 지원 (romance, regression, office, school, comedy, fanfic)
-                const isWebNovelGenre = selectedGenre && isCreativeGenreFE(selectedGenre.toLowerCase());
+                // 📖 V540.1: 서버 로드 메시지 지원 - message.metadata?.sceneGenre 폴백 추가
+                const messageSceneGenreForVerdict = (cleanedMessage.metadata as any)?.sceneGenre;
+                const effectiveGenreForVerdict = messageSceneGenreForVerdict || selectedGenre || activeScenarioGenreRef.current;
+                const isWebNovelGenre = effectiveGenreForVerdict && isCreativeGenreFE(effectiveGenreForVerdict.toLowerCase?.() || effectiveGenreForVerdict);
                 const hasWebNovelFormatFlag = (cleanedMessage.metadata as any)?.webNovelFormat === true;
+                // 📖 V540.1: 패턴 기반 감지 - [이름] "대사" 패턴이 있으면 무조건 V520 활성화
+                const hasVisualNarrativePatternForVerdict = /\[[^\]]+\]\s*[\u201C\u201D""''][^"'\u201C\u201D]*[\u201C\u201D""'']/.test(cleanContent);
                 const extractedCharName = !isContextBriefing ? extractCharacterNameFromMessage(cleanedMessage.content) : null;
                 // 웹소설 장르/플래그인 경우: senderName 또는 추출된 이름 사용
+                // 📖 V540.1: 패턴 기반 렌더링 추가 - [이름] "대사" 패턴이 있으면 senderName 또는 추출된 이름 사용
                 // 일반 모드: 기존 로직 유지 (senderName 없을 때만 추출)
                 const verdictCharacterName = isContextBriefing ? null 
-                  : (isWebNovelGenre || hasWebNovelFormatFlag) 
+                  : (isWebNovelGenre || hasWebNovelFormatFlag || hasVisualNarrativePatternForVerdict) 
                     ? (cleanedMessage.senderName || extractedCharName)
                     : (!cleanedMessage.senderName ? extractedCharName : null);
                 const isVerdictMessage = !!verdictCharacterName;
@@ -13420,10 +13426,13 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                           // 📖 V131.0: 시나리오 모드 - 웹소설 스타일 렌더링
                           // 말풍선, 아바타, 하트 아이콘 제거, 대사 형식으로 변환
                           // 🎬 V160.16: isWebNovelFormat일 때는 모든 콘텐츠를 WebNovelContent로 통일 (스타일 일관성)
-                          // 📖 V520.18: effectiveGenre 계산 - ref 폴백으로 null 장르 상속
-                          const effectiveGenreForDisplay = selectedGenre || activeScenarioGenreRef.current;
+                          // 📖 V540.1: effectiveGenre 계산 - message.metadata?.sceneGenre 폴백 추가 (서버 로드 팬픽 지원)
+                          // 우선순위: message.metadata?.sceneGenre > selectedGenre > activeScenarioGenreRef
+                          const messageSceneGenre = (message.metadata as any)?.sceneGenre;
+                          const effectiveGenreForDisplay = messageSceneGenre || selectedGenre || activeScenarioGenreRef.current;
                           // 📖 V520.18: 패턴 기반 렌더링 - [이름] "대사" 패턴이 있으면 장르와 관계없이 V520 적용
-                          const hasVisualNarrativePattern = /\[[^\]]+\]\s*[\u201C\u201D""][^"\u201C\u201D]*[\u201C\u201D""]/.test(cleanContent);
+                          // 📖 V540.1: 정규식 확장 - 일반 따옴표("") 및 작은따옴표('') 지원 추가
+                          const hasVisualNarrativePattern = /\[[^\]]+\]\s*[\u201C\u201D""''][^"'\u201C\u201D]*[\u201C\u201D""'']/.test(cleanContent);
                           
                           if (effectiveGenreForDisplay || hasVisualNarrativePattern) {
                             // 📖 V136.0: 창작 장르는 웹소설 포맷 (화자 라벨 숨김 + 지문/대사 분리)
@@ -14180,7 +14189,8 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                         (firstLineIsMetadataOnly || /^[가-힣A-Za-z]/.test(lines[0]));
                       // 📖 V520.18 (effectiveGenre는 V540.0에서 상단으로 이동됨)
                       // 📖 V520.18: 패턴 기반 렌더링 - [이름] "대사" 패턴이 있으면 장르와 관계없이 V520 적용
-                      const hasVisualNarrativePatternWT = /\[[^\]]+\]\s*[\u201C\u201D""][^"\u201C\u201D]*[\u201C\u201D""]/.test(turn.text);
+                      // 📖 V540.1: 정규식 확장 - 일반 따옴표("") 및 작은따옴표('') 지원 추가
+                      const hasVisualNarrativePatternWT = /\[[^\]]+\]\s*[\u201C\u201D""''][^"'\u201C\u201D]*[\u201C\u201D""'']/.test(turn.text);
                       const isWebNovelFormat = hasVisualNarrativePatternWT
                         || (effectiveGenre && isCreativeGenreFE(effectiveGenre.toLowerCase?.() || effectiveGenre))
                         || (hasNarrationStyle && hasQuotedDialogue);
