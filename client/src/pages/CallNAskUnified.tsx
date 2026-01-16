@@ -4533,13 +4533,16 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
         }));
         console.log(`[🎬 V325] AI Recommendation applied (${targetMode}):`, { coreSituation, time, location, plot, worldview });
         
-        // 🔧 V536.3: AI 채우기 후 textarea 높이 자동 조정
+        // 🔧 V536.7: AI 채우기 후 모든 Director's Note textarea 높이 자동 조정
         setTimeout(() => {
-          const coreSituationTextarea = document.querySelector('[data-testid="input-core-situation"]') as HTMLTextAreaElement;
-          if (coreSituationTextarea) {
-            coreSituationTextarea.style.height = 'auto';
-            coreSituationTextarea.style.height = coreSituationTextarea.scrollHeight + 'px';
-          }
+          const textareaIds = ['input-core-situation', 'input-directors-worldview', 'input-directors-plot'];
+          textareaIds.forEach(id => {
+            const textarea = document.querySelector(`[data-testid="${id}"]`) as HTMLTextAreaElement;
+            if (textarea) {
+              textarea.style.height = 'auto';
+              textarea.style.height = textarea.scrollHeight + 'px';
+            }
+          });
         }, 50);
       } else {
         toast({
@@ -15156,9 +15159,14 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                   <textarea
                     value={directorsNoteFields.worldview}
                     onChange={(e) => setDirectorsNoteFields(prev => ({ ...prev, worldview: e.target.value }))}
+                    onInput={(e) => {
+                      const target = e.target as HTMLTextAreaElement;
+                      target.style.height = 'auto';
+                      target.style.height = target.scrollHeight + 'px';
+                    }}
                     placeholder={t('callnask:scenario.worldviewPlaceholder')}
-                    className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-sm text-white placeholder:text-slate-500 focus:border-slate-500 focus:outline-none resize-none"
-                    rows={2}
+                    className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-sm text-white placeholder:text-slate-500 focus:border-slate-500 focus:outline-none resize-none overflow-hidden"
+                    style={{ minHeight: '3rem' }}
                     data-testid="input-directors-worldview"
                   />
                 </div>
@@ -15172,9 +15180,14 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                   <textarea
                     value={directorsNoteFields.plot}
                     onChange={(e) => setDirectorsNoteFields(prev => ({ ...prev, plot: e.target.value }))}
+                    onInput={(e) => {
+                      const target = e.target as HTMLTextAreaElement;
+                      target.style.height = 'auto';
+                      target.style.height = target.scrollHeight + 'px';
+                    }}
                     placeholder={t('callnask:scenario.plotPlaceholder')}
-                    className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-sm text-white placeholder:text-slate-500 focus:border-slate-500 focus:outline-none resize-none"
-                    rows={2}
+                    className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-sm text-white placeholder:text-slate-500 focus:border-slate-500 focus:outline-none resize-none overflow-hidden"
+                    style={{ minHeight: '3rem' }}
                     data-testid="input-directors-plot"
                   />
                 </div>
