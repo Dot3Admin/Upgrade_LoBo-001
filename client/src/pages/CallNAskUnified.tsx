@@ -2939,6 +2939,33 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     };
   }, []);
   
+  // 🎬 V536.31: agentStreamingComplete SSE 이벤트 수신 - Scene 스크롤 잠금 해제
+  // 이것이 가장 신뢰할 수 있는 스트림 완료 신호
+  useEffect(() => {
+    const handleStreamingComplete = (e: CustomEvent) => {
+      const { groupChatId: eventGroupChatId } = e.detail;
+      
+      // groupChatId 필터링 (현재 대화방에 해당하는 이벤트만 처리)
+      const currentGroupChatId = groupChatIdRef.current;
+      if (currentGroupChatId && eventGroupChatId !== currentGroupChatId) {
+        return;
+      }
+      
+      // Scene 스크롤 잠금이 활성화되어 있으면 해제
+      if (activeSceneKeyRef.current !== null) {
+        console.log(`[🎬 V536.31] agentStreamingComplete received, releasing scene lock: ${activeSceneKeyRef.current}`);
+        sceneScrollLockActiveRef.current = false;
+        activeSceneKeyRef.current = null;
+      }
+    };
+    
+    window.addEventListener('agentStreamingComplete', handleStreamingComplete as EventListener);
+    
+    return () => {
+      window.removeEventListener('agentStreamingComplete', handleStreamingComplete as EventListener);
+    };
+  }, []);
+  
   // 📚 displayedMessages가 변경될 때 pending sources 적용
   useEffect(() => {
     if (pendingSourcesRef.current.size === 0) return;
@@ -9813,10 +9840,26 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
     // 사용자가 위로 스크롤한 경우 자동 스크롤 비활성화
     // 맨 아래로 돌아오면 다시 활성화
     userHasScrolledUpRef.current = !isAtBottom;
+    
+    // 🎬 V536.31: 사용자가 수동으로 스크롤하면 Scene 잠금 해제
+    // 이것이 가장 신뢰할 수 있는 완료 신호 - 사용자가 스크롤을 원함
+    if (activeSceneKeyRef.current !== null) {
+      console.log(`[🎬 V536.31] User scrolled manually, releasing scene lock: ${activeSceneKeyRef.current}`);
+      sceneScrollLockActiveRef.current = false;
+      activeSceneKeyRef.current = null;
+    }
   }, []);
   
   // 🎯 Step 204 Fix: 안전한 스크롤 함수 - try/finally로 가드 보장 해제
   const safeScrollToBottom = useCallback(() => {
+    // 🎬 V536.28: activeSceneKeyRef가 설정되어 있으면 즉시 종료
+    // 이것이 가장 신뢰할 수 있는 가드 - Scene 스트리밍 중에는 무조건 차단
+    // isWaitingForResponse와 독립적으로 작동
+    if (activeSceneKeyRef.current !== null) {
+      console.log(`[🎬 V536.28] safeScrollToBottom BLOCKED by activeSceneKey: ${activeSceneKeyRef.current}`);
+      return;
+    }
+    
     const container = messagesContainerRef.current;
     const endElement = messagesEndRef.current;
     
@@ -9894,80 +9937,126 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
   // 핵심: isWaitingForResponse와 독립적으로 작동하여 순차 표시 중에도 정상 동작
   const prevMessageCountRef = useRef(0);
   const scrollCountDuringLoadingRef = useRef(0);
-  const lastProcessedSceneKeyRef = useRef(''); // 🎬 V536.17: 이미 처리한 Scene 키 추적
+  const sceneAnchorQueueRef = useRef<Array<{index: number, key: string}>>([]); // 🎬 V536.29: FIFO 큐
+  const processedSceneKeysRef = useRef<Set<string>>(new Set()); // 🎬 V536.29: 처리된 Scene 키 Set
+  const sceneScrollLockActiveRef = useRef(false); // 🎬 V536.29: Scene 스크롤 잠금 플래그 (safeScrollToBottom 가드)
+  const activeSceneKeyRef = useRef<string | null>(null); // 🎬 V536.29: 현재 스트리밍 중인 Scene 키
+  const lockReleaseTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null); // 🎬 V536.29: debounce 기반 잠금 해제 타이머
   useEffect(() => {
     const currentCount = displayedMessages.length;
     const prevCount = prevMessageCountRef.current;
     
-    // 🎬 V536.17: Force Skip Bottom Scroll - sceneHistory에서 직접 새 Scene 감지
-    // sceneHistory useEffect의 타이밍 문제를 우회하여 displayedMessages에서 직접 처리
+    // 🎬 V536.27: 개선된 Scene 스크롤 로직
+    // 핵심: 새 Scene 헤더 도착 시 이전 잠금 해제 + 현재 Scene 잠금 활성화
     let forceSkipBottomScroll = false;
-    if (sceneHistory.length > 0) {
-      const lastScene = sceneHistory[sceneHistory.length - 1];
-      const currentSceneKey = `${lastScene.sceneNumber}:${lastScene.messageStartIndex}`;
-      
-      // Scene 2+이고 아직 처리하지 않은 Scene인 경우
-      if (lastScene.sceneNumber > 1 && currentSceneKey !== lastProcessedSceneKeyRef.current) {
-        // messageStartIndex가 현재 메시지 범위 내에 있는지 확인
-        if (typeof lastScene.messageStartIndex === 'number' && lastScene.messageStartIndex < currentCount) {
-          // pendingSceneAnchorRef가 아직 설정되지 않았다면 설정
-          if (pendingSceneAnchorRef.current === null) {
-            pendingSceneAnchorRef.current = lastScene.messageStartIndex;
-            console.log(`[🎬 V536.17] Force set pendingSceneAnchor to index ${lastScene.messageStartIndex} for Scene ${lastScene.sceneNumber}`);
-          }
-          forceSkipBottomScroll = true;
-          lastProcessedSceneKeyRef.current = currentSceneKey;
-        } else if (typeof lastScene.messageStartIndex === 'number') {
-          // 🎬 V536.17: 메시지가 아직 도착하지 않음 - 앵커 미리 예약하고 스크롤 차단
-          if (pendingSceneAnchorRef.current === null) {
-            pendingSceneAnchorRef.current = lastScene.messageStartIndex;
-            console.log(`[🎬 V536.17] Pre-reserve pendingSceneAnchor to index ${lastScene.messageStartIndex} for Scene ${lastScene.sceneNumber} (messages not ready, currentCount=${currentCount})`);
-          }
-          forceSkipBottomScroll = true;
-          // 메시지 도착 전까지 processedKey 업데이트하지 않음 - 다음 렌더에서 다시 확인
+    
+    // 🎬 V536.27: 스크롤 잠금이 활성화되어 있으면 즉시 차단
+    if (sceneScrollLockActiveRef.current) {
+      forceSkipBottomScroll = true;
+    }
+    
+    // 🎬 V536.27: 모든 Scene 2+를 큐에 추가 (아직 처리되지 않은 것만)
+    for (const scene of sceneHistory) {
+      if (scene.sceneNumber > 1 && typeof scene.messageStartIndex === 'number') {
+        const sceneKey = `${scene.sceneNumber}:${scene.messageStartIndex}`;
+        
+        // 이미 처리되었거나 큐에 있으면 스킵
+        if (processedSceneKeysRef.current.has(sceneKey)) continue;
+        if (sceneAnchorQueueRef.current.some(q => q.key === sceneKey)) continue;
+        
+        // 🎬 V536.27: 새 Scene 도착 = 이전 Scene 스트리밍 완료
+        // 이전 Scene이 있었다면 잠금 해제 가능 상태로 전환
+        if (activeSceneKeyRef.current !== null && activeSceneKeyRef.current !== sceneKey) {
+          console.log(`[🎬 V536.27] New Scene ${scene.sceneNumber} arrived, previous Scene ${activeSceneKeyRef.current} streaming complete`);
+          // 이전 Scene은 완료되었으므로 잠금 해제 (새 Scene에서 다시 잠금)
         }
+        
+        // 큐에 추가 + 스크롤 잠금 활성화 + 현재 Scene 키 저장
+        sceneAnchorQueueRef.current.push({ index: scene.messageStartIndex, key: sceneKey });
+        sceneScrollLockActiveRef.current = true;
+        activeSceneKeyRef.current = sceneKey;
+        console.log(`[🎬 V536.27] Queued Scene anchor: index=${scene.messageStartIndex}, key=${sceneKey}, queueLength=${sceneAnchorQueueRef.current.length}, lock=ON`);
       }
     }
     
-    // 🎬 V536.17: Scene 앵커 스크롤 처리 (pendingSceneAnchorRef가 설정된 경우)
+    // 🎬 V536.26: 스크롤 잠금이 활성화되어 있으면 차단
+    if (sceneScrollLockActiveRef.current) {
+      forceSkipBottomScroll = true;
+    }
+    
+    // 🎬 V536.26: while 루프로 모든 큐 항목 한 번에 처리
     let didSceneAnchorScroll = false;
     let pendingAnchorRetry = false;
-    const hasPendingAnchor = pendingSceneAnchorRef.current !== null;
     
-    if (hasPendingAnchor) {
-      const anchorIndex = pendingSceneAnchorRef.current!;
-      if (anchorIndex < currentCount) {
-        const messageElement = document.querySelector(`[data-message-index="${anchorIndex}"]`);
+    while (sceneAnchorQueueRef.current.length > 0) {
+      const firstAnchor = sceneAnchorQueueRef.current[0];
+      
+      if (firstAnchor.index < currentCount) {
+        const messageElement = document.querySelector(`[data-message-index="${firstAnchor.index}"]`);
         if (messageElement) {
           isProgrammaticScrollRef.current = true;
           messageElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          console.log(`[🎬 V536.17] Scene anchor scroll to index ${anchorIndex}`);
-          pendingSceneAnchorRef.current = null;
+          console.log(`[🎬 V536.26] Scene anchor scroll to index ${firstAnchor.index}, key=${firstAnchor.key}`);
+          
+          // 처리 완료: 큐에서 제거하고 Set에 추가 (스크롤 잠금은 유지!)
+          sceneAnchorQueueRef.current.shift();
+          processedSceneKeysRef.current.add(firstAnchor.key);
           didSceneAnchorScroll = true;
+          forceSkipBottomScroll = true;
+          
           setTimeout(() => {
             isProgrammaticScrollRef.current = false;
           }, 500);
+          
+          // 다음 항목도 처리 가능하면 계속 (단, DOM이 있어야 함)
+          continue;
         } else {
-          console.log(`[🎬 V536.17] DOM not ready for index ${anchorIndex}, will retry`);
+          // DOM 미준비 - RAF로 재시도하고 루프 종료
+          console.log(`[🎬 V536.26] DOM not ready for index ${firstAnchor.index}, will retry via RAF`);
           pendingAnchorRetry = true;
+          forceSkipBottomScroll = true;
+          
+          const savedAnchor = { ...firstAnchor };
           requestAnimationFrame(() => {
-            const retryElement = document.querySelector(`[data-message-index="${anchorIndex}"]`);
-            if (retryElement && pendingSceneAnchorRef.current === anchorIndex) {
+            const retryElement = document.querySelector(`[data-message-index="${savedAnchor.index}"]`);
+            if (retryElement && sceneAnchorQueueRef.current[0]?.key === savedAnchor.key) {
               isProgrammaticScrollRef.current = true;
               retryElement.scrollIntoView({ behavior: 'smooth', block: 'start' });
-              console.log(`[🎬 V536.17] Scene anchor scroll (retry) to index ${anchorIndex}`);
-              pendingSceneAnchorRef.current = null;
+              console.log(`[🎬 V536.26] Scene anchor scroll (RAF retry) to index ${savedAnchor.index}, key=${savedAnchor.key}`);
+              sceneAnchorQueueRef.current.shift();
+              processedSceneKeysRef.current.add(savedAnchor.key);
               setTimeout(() => {
                 isProgrammaticScrollRef.current = false;
               }, 500);
             }
           });
+          break; // DOM 미준비 시 루프 종료
         }
       } else {
-        console.log(`[🎬 V536.17] Anchor index ${anchorIndex} >= currentCount ${currentCount}, waiting for messages`);
+        // 메시지 미도착 - 대기 후 루프 종료
+        console.log(`[🎬 V536.26] Anchor index ${firstAnchor.index} >= currentCount ${currentCount}, waiting for messages`);
         pendingAnchorRetry = true;
+        forceSkipBottomScroll = true;
+        break;
       }
     }
+    
+    // 🎬 V536.29: 잠금 해제 조건
+    // 1. sceneHistory가 비어있으면 즉시 상태 초기화
+    if (sceneHistory.length === 0 && (processedSceneKeysRef.current.size > 0 || activeSceneKeyRef.current !== null)) {
+      console.log(`[🎬 V536.29] sceneHistory reset, clearing all state and releasing lock`);
+      processedSceneKeysRef.current.clear();
+      sceneAnchorQueueRef.current = [];
+      sceneScrollLockActiveRef.current = false;
+      activeSceneKeyRef.current = null;
+      if (lockReleaseTimeoutRef.current) {
+        clearTimeout(lockReleaseTimeoutRef.current);
+        lockReleaseTimeoutRef.current = null;
+      }
+    }
+    
+    // 🎬 V536.31: 세션 기반 잠금 해제 제거 - agentStreamingComplete 이벤트가 주 신호
+    // 사용자 수동 스크롤도 보조 해제 방법으로 유지
     
     // 🎬 V536.17: Scene 앵커 관련이면 safeScrollToBottom 완전 차단
     const skipBottomScroll = didSceneAnchorScroll || pendingAnchorRetry || forceSkipBottomScroll;
@@ -10029,7 +10118,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
       }
     }
     prevMessageCountRef.current = currentCount;
-  }, [displayedMessages, safeScrollToBottom, sceneHistory]); // 🎬 V536.17: sceneHistory 의존성 추가
+  }, [displayedMessages, safeScrollToBottom, sceneHistory, isWaitingForResponse]); // 🎬 V536.19: isWaitingForResponse 의존성 추가 (스트리밍 완료 감지)
   
   // 🎬 V536.17: V536.16 useEffect는 백업 역할 - displayedMessages에서 이미 처리하므로 비활성화
   // (displayedMessages useEffect에서 직접 sceneHistory 확인하여 타이밍 문제 해결)
