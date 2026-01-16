@@ -5991,13 +5991,33 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
     try {
       const isAnonymized = storyTemplate !== null && characterMetadata !== null;
       
+      // V539.4: 제목 생성 - characterInputChips + 장르명으로 구성 (기본값 "대화" 대신)
+      const genreLabelsByLang: Record<string, Record<string, string>> = {
+        ko: { romance: '로맨스', possession: '빙의', regression: '회귀', office: '오피스', school: '학원물', fantasy: '판타지', comedy: '코미디', fanfic: '팬픽' },
+        en: { romance: 'Romance', possession: 'Possession', regression: 'Regression', office: 'Office', school: 'School', fantasy: 'Fantasy', comedy: 'Comedy', fanfic: 'Fanfic' },
+        ja: { romance: 'ロマンス', possession: '憑依', regression: '回帰', office: 'オフィス', school: '学園', fantasy: 'ファンタジー', comedy: 'コメディ', fanfic: '二次創作' },
+        zh: { romance: '浪漫', possession: '附身', regression: '回归', office: '办公室', school: '校园', fantasy: '奇幻', comedy: '喜剧', fanfic: '同人' },
+        es: { romance: 'Romance', possession: 'Posesión', regression: 'Regresión', office: 'Oficina', school: 'Escuela', fantasy: 'Fantasía', comedy: 'Comedia', fanfic: 'Fanfic' },
+        pt: { romance: 'Romance', possession: 'Possessão', regression: 'Regressão', office: 'Escritório', school: 'Escola', fantasy: 'Fantasia', comedy: 'Comédia', fanfic: 'Fanfic' },
+        th: { romance: 'โรแมนติก', possession: 'สิง', regression: 'ย้อนเวลา', office: 'ออฟฟิศ', school: 'โรงเรียน', fantasy: 'แฟนตาซี', comedy: 'ตลก', fanfic: 'แฟนฟิค' },
+        hi: { romance: 'रोमांस', possession: 'कब्ज़ा', regression: 'प्रतिगमन', office: 'कार्यालय', school: 'स्कूल', fantasy: 'कल्पना', comedy: 'कॉमेडी', fanfic: 'फैनफिक' },
+        ru: { romance: 'Романтика', possession: 'Одержимость', regression: 'Регрессия', office: 'Офис', school: 'Школа', fantasy: 'Фэнтези', comedy: 'Комедия', fanfic: 'Фанфик' },
+      };
+      const countryToLang: Record<string, string> = { kr: 'ko', us: 'en', jp: 'ja', cn: 'zh', tw: 'zh', es: 'es', mx: 'es', pt: 'pt', br: 'pt', th: 'th', in: 'hi', ru: 'ru', ph: 'en' };
+      const derivedLang = countryToLang[selectedCountry?.toLowerCase() || ''] || 'ko';
+      const genreLabelMap = genreLabelsByLang[derivedLang] || genreLabelsByLang['ko'];
+      const genreLabel = selectedGenre ? (genreLabelMap[selectedGenre] || genreLabelMap['fanfic'] || '팬픽') : '';
+      const shareTitle = messageInput.trim() || (characterInputChips.length > 0 
+        ? `${characterInputChips.join(' vs ')}${genreLabel ? ' ' + genreLabel : ''}`
+        : '대화');
+      
       const response = await fetch('/api/share', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           embedCode,
           groupChatId: groupChatId,
-          title: messageInput || '대화',
+          title: shareTitle,
           messages: messages,
           speakerChips: speakerChips,
           metadata: { 
