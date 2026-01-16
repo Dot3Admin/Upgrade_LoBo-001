@@ -3067,6 +3067,9 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   // 세션이 바뀔 때마다 epoch가 증가하여, 이전 세션의 mutation 응답을 무시
   const sessionEpochRef = useRef<number>(0);
   
+  // 📖 V537.4: 보관함 로드 플래그 - Step126 reset이 보관함 복원을 덮어쓰지 않도록 보호
+  const isLoadingFromArchiveRef = useRef<boolean>(false);
+  
   // chatSessionIdRef를 항상 최신 상태로 유지
   useEffect(() => {
     chatSessionIdRef.current = chatSessionId;
@@ -3077,6 +3080,13 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
   const prevChatSessionIdRef = useRef<string>(chatSessionId);
   useEffect(() => {
     if (prevChatSessionIdRef.current !== chatSessionId) {
+      // 📖 V537.4: 보관함 로드 중이면 상태 리셋 건너뛰기 - 복원된 데이터 보호
+      if (isLoadingFromArchiveRef.current) {
+        console.log(`[🔑 Step 126+154] chatSessionId changed BUT skipping reset (archive loading in progress)`);
+        prevChatSessionIdRef.current = chatSessionId;
+        return;
+      }
+      
       console.log(`[🔑 Step 126+154] chatSessionId changed: ${prevChatSessionIdRef.current} -> ${chatSessionId}, clearing local state`);
       prevChatSessionIdRef.current = chatSessionId;
       // 로컬 메시지 상태 초기화
@@ -5620,6 +5630,10 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
   
   // 🎬 V160.0: 팬픽 불러오기 핸들러
   const handleLoadFanfic = useCallback((fanfic: SavedFanfic) => {
+    // 📖 V537.4: 보관함 로드 시작 - Step126 reset이 복원된 데이터를 덮어쓰지 않도록 플래그 설정
+    isLoadingFromArchiveRef.current = true;
+    console.log('[📖 V537.4] Archive load started - protecting restored data from Step126 reset');
+    
     // 📖 V535.2: 장르 정규화 및 레거시 호환 - 빈 문자열/undefined는 'other'로 폴백
     // V520 Visual Narrative는 창작 장르가 필요하므로 레거시 팬픽도 렌더링되도록 보장
     const normalizedGenre = fanfic.genre && fanfic.genre.trim() ? fanfic.genre : 'other';
@@ -5837,6 +5851,14 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
       description: t('toast.loadSuccessDesc', { title: fanfic.title }),
     });
     console.log('[🎬 V160.9] Loaded fanfic:', fanfic.id, 'turns:', restoredTurns.length, 'loadedLength:', loadedDisplayedMessagesLengthRef.current);
+    
+    // 📖 V537.4: 보관함 로드 완료 - 다음 렌더링 사이클 후 플래그 해제
+    // setTimeout을 사용하여 모든 상태 업데이트가 처리된 후 플래그 해제
+    // 참고: handleLoadFanfic에는 early return이 없으므로 항상 이 코드에 도달함
+    setTimeout(() => {
+      isLoadingFromArchiveRef.current = false;
+      console.log('[📖 V537.4] Archive load completed - protection flag cleared');
+    }, 100);
   }, [toast]);
   
   // 🎬 V160.0: 팬픽 삭제 핸들러
