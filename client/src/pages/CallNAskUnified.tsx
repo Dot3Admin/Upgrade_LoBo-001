@@ -14154,8 +14154,13 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                       // 🎯 V68.5: speakerId는 내부용 - UI에는 speakerLabel만 표시 (축약 ID 노출 방지)
                       const effectiveLabel = turn.speakerLabel || '참여자';
                       
-                      // 🎬 V128.0: 시나리오 모드 판별 및 파스텔 색상 사용
-                      const isScenarioMode = !!selectedGenre;
+                      // 📖 V540.0: effectiveGenre 계산을 isScenarioMode 전에 배치 (순서 변경)
+                      // turn.sceneGenre > ref > selectedGenre 3단계 폴백
+                      const effectiveGenre = turn.sceneGenre || activeScenarioGenreRef.current || selectedGenre;
+                      
+                      // 🎬 V128.0+V540.0: 시나리오 모드 판별 - effectiveGenre 기반으로 확장
+                      // 보관함에서 불러온 경우 selectedGenre가 아직 업데이트되지 않아도 effectiveGenre로 판별
+                      const isScenarioMode = !!(selectedGenre || effectiveGenre);
                       
                       // 📖 V136.0: 웹소설 포맷 엔진 - 창작 장르에서 화자 라벨 숨기고 서술+대사 분리 표시
                       // V136.4: 웹소설 포맷 감지 개선 - 대괄호 유무와 관계없이 감지
@@ -14173,9 +14178,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                         !lines[0].startsWith('"') && 
                         !lines[0].startsWith('"') &&
                         (firstLineIsMetadataOnly || /^[가-힣A-Za-z]/.test(lines[0]));
-                      // 📖 V520.18: 3단계 폴백 - turn.sceneGenre > ref > selectedGenre (null 상속 보장)
-                      // selectedGenre가 Scene 전환 시 null이 되어도 저장된 장르로 렌더링 유지
-                      const effectiveGenre = turn.sceneGenre || activeScenarioGenreRef.current || selectedGenre;
+                      // 📖 V520.18 (effectiveGenre는 V540.0에서 상단으로 이동됨)
                       // 📖 V520.18: 패턴 기반 렌더링 - [이름] "대사" 패턴이 있으면 장르와 관계없이 V520 적용
                       const hasVisualNarrativePatternWT = /\[[^\]]+\]\s*[\u201C\u201D""][^"\u201C\u201D]*[\u201C\u201D""]/.test(turn.text);
                       const isWebNovelFormat = hasVisualNarrativePatternWT
