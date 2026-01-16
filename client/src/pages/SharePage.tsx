@@ -125,7 +125,7 @@ const getDialogueSpeakerColor = (speakerName: string): string => {
   return color;
 };
 
-// 🔥 V520.7: 역할 라벨 및 메타데이터 제거 유틸리티 함수 (CallNAskUnified와 동기화)
+// 🔥 V520.17: 역할 라벨 및 메타데이터 제거 유틸리티 함수 (CallNAskUnified와 완전 동기화)
 const stripRoleLabelAndMetadata = (text: string): string => {
   if (!text) return '';
   
@@ -138,7 +138,20 @@ const stripRoleLabelAndMetadata = (text: string): string => {
     result = beforePersonas.replace(/\s*\|\|\|\s*$/, '').trim();
   }
   
+  // 🎬 V520.20: "Scene N 시작 - 이전 장면에서..." 자동 생성 프롬프트 제거
+  result = result.replace(/^Scene\s*\d+\s*시작\s*[-–—]\s*이전\s*장면에서[^\n]*\n*/gim, '');
+  
   return result
+    // 🔥 V520.14: 모든 NARRATOR 패턴 완벽 제거 (위치 무관, 최우선 처리)
+    .replace(/\*?\*?⚖️?\s*_?_?NARRATOR_?_?\s*\*?\*?\s*/gi, '')
+    .replace(/^\s*NARRATOR\s*$/gm, '')
+    .replace(/^\s*\[?NARRATOR\]?\s*$/gm, '')
+    .replace(/^NARRATOR\s+/gm, '')
+    .replace(/\bNARRATOR\b\s*/g, '')
+    // 🔥 V520.12: **[이름]** 볼드 대괄호 패턴 제거 (이름만 추출하지 않고 전체 제거)
+    .replace(/^\*\*\[[^\]]+\]\*\*\s*/gm, '')
+    // 🔥 V520.12: 줄 시작의 **이름** 역할 헤더 제거 (한글/영어 이름)
+    .replace(/^\*\*[가-힣A-Za-z\s]+\*\*\s*/gm, '')
     // 🔥 V520.7: **⚖️ __NARRATOR__** 시작 패턴 완벽 제거
     .replace(/^\*\*⚖️\s*__NARRATOR__\s*\*\*\s*/gm, '')
     .replace(/^\*\*⚖️[^*]*\*\*\s*/gm, '')
@@ -147,7 +160,7 @@ const stripRoleLabelAndMetadata = (text: string): string => {
     .replace(/^\*\*[\u{1F5E3}\uFE0F💬🎭🎤👤🧑‍🎤🎬📢🎯✨🔊📣💡🌟⭐🎪🎨🎶🎵]+\s*[\u{1F5E3}\uFE0F💬🎭🎤👤🧑‍🎤🎬📢🎯✨🔊📣💡🌟⭐🎪🎨🎶🎵]*\s*[^*\n]+\*\*\s*/gmu, '')
     .replace(/^\[?[^:\[\]\n]+::[^:\[\]\n]+::[^:\[\]\n]*\]?\s*/gm, '')
     .replace(/\[([^\[\]]+)::([^\[\]]+)::([^\[\]]*)\]\s*/g, '')
-    // V520.4: ||| 턴 구분자 제거
+    // V520.4: ||| 턴 구분자 제거 (줄 시작/끝/독립)
     .replace(/^\|\|\|\s*/gm, '')
     .replace(/\s*\|\|\|\s*$/gm, '')
     .replace(/\s*\|\|\|/g, '')
@@ -194,10 +207,12 @@ const WebNovelContent = ({
   
   const segments: { type: 'narration' | 'dialogue'; text: string; speaker?: string }[] = [];
   
-  // 🔥 V520.7: Visual Narrative 시스템 - [이름] "대사" 패턴 우선 처리
-  const visualNarrativePattern = /\[([^\]]+)\]\s*"([^"]+)"/g;
-  const hasVisualNarrative = visualNarrativePattern.test(cleanedContent);
-  visualNarrativePattern.lastIndex = 0;
+  // 🔥 V520.17: Visual Narrative 시스템 - [이름] "대사" 패턴 우선 처리 (CallNAskUnified와 완전 동기화)
+  // 📖 V520.17: 곡선 따옴표("") 지원 추가 - LLM이 출력하는 Unicode 따옴표도 매칭
+  // Unicode: " = \u201C (LEFT), " = \u201D (RIGHT), " = straight quote
+  const hasVisualNarrative = /\[[^\]]+\]\s*["\u201C\u201D]/.test(cleanedContent);
+  // 🔥 V520.17: 시작/끝 모두 직선/곡선 따옴표 허용 (CallNAskUnified 동일)
+  const visualNarrativePattern = /\[([^\]]+)\]\s*["\u201C\u201D]([^"\u201C\u201D\n]+)["\u201C\u201D]/g;
   
   if (hasVisualNarrative) {
     let lastIndex = 0;
@@ -210,8 +225,9 @@ const WebNovelContent = ({
         segments.push({ type: 'narration', text: narrationBefore });
       }
       
-      // 🔥 V520.7: [이름] 태그 숨기고 대사만 표시, speaker로 색상 결정
+      // 🔥 V520.17: [이름] 태그 숨기고 대사만 표시, speaker로 색상 결정
       const speaker = match[1].trim();
+      // 📖 V520.17: Unicode 곡선 따옴표로 통일 출력
       const dialogueText = `"${match[2]}"`;
       segments.push({
         type: 'dialogue',
