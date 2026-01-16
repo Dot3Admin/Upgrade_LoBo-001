@@ -308,6 +308,7 @@ export type CharacterMetadata = {
   occupationDetail?: string;    // 상세 직업 (예: "IT 스타트업 대표")
   relationship?: CharacterRelationshipType; // 관계 유형 (예: 전남친, 앙숙, 스승 등)
   customTraits?: string[];      // 추가 특성 (예: ["냉철한", "카리스마"])
+  personaLabel?: string;        // V538: AI 생성 익명 페르소나 라벨 (예: "글로벌 K-POP 그룹 멤버")
 };
 
 export const characterMetadataSchema = z.object({
@@ -321,6 +322,7 @@ export const characterMetadataSchema = z.object({
   occupationDetail: z.string().optional(),
   relationship: z.enum(CHARACTER_RELATIONSHIP_OPTIONS).optional(),
   customTraits: z.array(z.string()).optional(),
+  personaLabel: z.string().optional(), // V538: AI 생성 익명 페르소나 라벨
 });
 
 export type AnonymizedStoryTemplate = {

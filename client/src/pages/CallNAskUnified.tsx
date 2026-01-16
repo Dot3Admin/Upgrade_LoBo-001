@@ -67,7 +67,7 @@ import { GENRE_AUTO_FILL, type ScenarioOptionsV2, type GenreValue } from "@share
 import { useTranslation } from 'react-i18next';
 import { LegalShieldBadge } from "@/components/LegalShieldBadge";
 import { AnonymizationAnimation } from "@/components/AnonymizationAnimation";
-import { extractAllCharacterMetadata, anonymizeStoryText } from "@shared/characterAnonymizer";
+import { extractAllCharacterMetadata, anonymizeStoryText, enrichAllWithPersonaLabels } from "@shared/characterAnonymizer";
 import type { CharacterMetadata } from "@shared/schema";
 
 // 🎭 V310.0: Character Trait Parsing - "이름(설정)" → displayName + characterTrait
@@ -12162,8 +12162,9 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                         const hasCharacters = characterInputChips.length > 0;
                         
                         if (isCreativeMode && hasCharacters) {
-                          // 캐릭터 메타데이터 추출
-                          const charMetadata = extractAllCharacterMetadata(characterInputChips);
+                          // V538: 캐릭터 메타데이터 추출 + personaLabel 생성
+                          const rawMetadata = extractAllCharacterMetadata(characterInputChips);
+                          const charMetadata = enrichAllWithPersonaLabels(rawMetadata);
                           
                           if (charMetadata.length > 0) {
                             // 전체 스토리 텍스트 합치기

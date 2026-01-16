@@ -315,32 +315,39 @@ const MY_RELATIONSHIP_PREFIX: Record<string, { prefix: string; suffix: string }>
 };
 
 function getCharacterDescription(char: CharacterMetadata, lang: string): string {
-  const parts: string[] = [];
-  
-  // V537.3: 관계 정보가 있으면 '나의 {관계}인' 형식으로 추가
+  // V538: personaLabel이 있으면 우선 사용 (AI 생성 익명 페르소나 라벨)
   const relationship = char.relationship;
   const hasRelationship = relationship && relationship !== 'unknown';
   
-  if (hasRelationship) {
+  // V538: personaLabel 우선 사용, 없으면 폴백 로직
+  let roleLabel = char.personaLabel;
+  
+  if (!roleLabel) {
+    // 폴백: 기존 로직 (나이 + 성별 + 직업 조합)
+    const fallbackParts: string[] = [];
+    if (char.ageGroup && char.ageGroup !== 'unknown') {
+      fallbackParts.push(AGE_LABELS[lang]?.[char.ageGroup] || AGE_LABELS['en'][char.ageGroup] || '');
+    }
+    if (char.gender && char.gender !== 'unknown') {
+      fallbackParts.push(GENDER_LABELS[lang]?.[char.gender] || GENDER_LABELS['en'][char.gender] || '');
+    }
+    if (char.occupation && char.occupation !== 'unknown') {
+      fallbackParts.push(OCCUPATION_LABELS[lang]?.[char.occupation] || OCCUPATION_LABELS['en'][char.occupation] || '');
+    }
+    roleLabel = fallbackParts.filter(Boolean).join(' ');
+  }
+  
+  // V537.3 + V538: 관계 정보와 조합 - "나의 {관계}인 {personaLabel}" 형식
+  if (hasRelationship && roleLabel) {
     const relLabel = RELATIONSHIP_LABELS[lang]?.[relationship] || RELATIONSHIP_LABELS['en'][relationship] || '';
     const prefix = MY_RELATIONSHIP_PREFIX[lang]?.prefix || MY_RELATIONSHIP_PREFIX['en'].prefix;
     const suffix = MY_RELATIONSHIP_PREFIX[lang]?.suffix || MY_RELATIONSHIP_PREFIX['en'].suffix;
     if (relLabel) {
-      parts.push(`${prefix}${relLabel}${suffix}`);
+      return `${prefix}${relLabel}${suffix} ${roleLabel}`;
     }
   }
   
-  if (char.ageGroup && char.ageGroup !== 'unknown') {
-    parts.push(AGE_LABELS[lang]?.[char.ageGroup] || AGE_LABELS['en'][char.ageGroup] || '');
-  }
-  if (char.gender && char.gender !== 'unknown') {
-    parts.push(GENDER_LABELS[lang]?.[char.gender] || GENDER_LABELS['en'][char.gender] || '');
-  }
-  if (char.occupation && char.occupation !== 'unknown') {
-    parts.push(OCCUPATION_LABELS[lang]?.[char.occupation] || OCCUPATION_LABELS['en'][char.occupation] || '');
-  }
-  
-  return parts.filter(Boolean).join(' ');
+  return roleLabel || '';
 }
 
 export function SummonBridge({ characterMetadata, onSummon, language = 'ko', authorName, storyTitle }: SummonBridgeProps) {

@@ -240,6 +240,120 @@ export function extractAllCharacterMetadata(characters: string[]): CharacterMeta
   return characters.map((char, index) => extractCharacterMetadata(char, index));
 }
 
+// ============================================================
+// 🛡️ V538: Safety Filter - 익명 페르소나 라벨 생성
+// ============================================================
+// 규칙: 고유명사 금지, 범주화, 조합 제한, 아키타입 중심
+
+// 직업별 익명 라벨 템플릿 (아키타입 중심)
+const PERSONA_LABEL_TEMPLATES: Record<OccupationType, string[]> = {
+  ceo: ['대기업 경영자', '재벌 오너', '글로벌 기업의 CEO', '업계 거물'],
+  employee: ['회사원', '직장인', '열심히 일하는 직원', '베테랑 회사원'],
+  student: ['학생', '캠퍼스 청춘', '열정적인 대학생', '모범생'],
+  professor: ['대학교수', '학계의 권위자', '존경받는 선생님', '연구자'],
+  doctor: ['의료인', '생명을 구하는 의사', '백의의 천사', '전문의'],
+  lawyer: ['법조인', '정의를 추구하는 변호사', '법률 전문가', '검사'],
+  artist: ['예술가', '창작자', '감성적인 아티스트', '영감이 넘치는 예술인'],
+  athlete: ['운동선수', '스포츠 스타', '땀과 열정의 선수', '챔피언'],
+  celebrity: ['연예인', '스타', '대중의 사랑을 받는 스타', '엔터테이너'],
+  politician: ['정치인', '공직자', '국가 지도자', '국회의원'],
+  entrepreneur: ['창업가', '사업가', '도전하는 기업인', '스타트업 대표'],
+  military: ['군인', '호국의 용사', '군 장교', '국방을 책임지는 군인'],
+  royal: ['왕족', '고귀한 혈통의 인물', '왕실의 일원', '황족'],
+  noble: ['귀족', '상류층 인물', '명문가 출신', '귀족 가문의 후예'],
+  servant: ['시종', '헌신적인 조력자', '주인을 섬기는 이', '충직한 하인'],
+  unemployed: ['무직자', '자유인', '휴식 중인 사람', '구직 중인 인물'],
+  retired: ['은퇴자', '인생 2막을 시작한 이', '원로', '경험 많은 선배'],
+  other: ['다양한 분야에서 활동하는 인물', '유니크한 존재', '특별한 배경을 가진 인물'],
+  unknown: ['미스터리한 인물', '정체불명의 인물', '수수께끼 같은 존재'],
+};
+
+// 아이돌/가수 전용 템플릿 (더 구체적인 아키타입)
+const IDOL_PERSONA_TEMPLATES = [
+  '글로벌 차트를 점령한 K-POP 그룹의 멤버',
+  '청량한 매력을 가진 걸그룹 멤버',
+  '강렬한 카리스마의 보이그룹 멤버',
+  '국민 아이돌로 사랑받는 K-POP 스타',
+  '춤과 노래로 팬들을 사로잡는 아이돌',
+  '글로벌 팬덤을 보유한 K-POP 아티스트',
+];
+
+// 배우 전용 템플릿
+const ACTOR_PERSONA_TEMPLATES = [
+  '연기력으로 인정받는 배우',
+  '스크린을 빛내는 스타 배우',
+  '감동적인 연기로 유명한 배우',
+  '다양한 장르를 소화하는 연기파 배우',
+];
+
+/**
+ * V538: Safety Filter - 규칙 기반 익명 페르소나 라벨 생성
+ * 특정인을 절대 지명하거나 유추할 수 없도록 일반화된 라벨 생성
+ * 
+ * @param metadata 캐릭터 메타데이터
+ * @returns 익명화된 페르소나 라벨
+ */
+export function generatePersonaLabel(metadata: CharacterMetadata): string {
+  const { occupation, occupationDetail, gender, ageGroup, customTraits } = metadata;
+  
+  // 1. 직업 상세 정보에서 아이돌/가수/배우 특화 처리
+  const detailLower = (occupationDetail || '').toLowerCase();
+  const isIdol = /아이돌|idol|가수|singer|그룹|group|k-pop|kpop|걸그룹|보이그룹|멤버/.test(detailLower);
+  const isActor = /배우|actor|actress/.test(detailLower);
+  
+  let baseLabel: string;
+  
+  if (isIdol && (occupation === 'artist' || occupation === 'celebrity')) {
+    // 아이돌/가수 특화 라벨
+    baseLabel = IDOL_PERSONA_TEMPLATES[Math.floor(Math.random() * IDOL_PERSONA_TEMPLATES.length)];
+  } else if (isActor && (occupation === 'artist' || occupation === 'celebrity')) {
+    // 배우 특화 라벨
+    baseLabel = ACTOR_PERSONA_TEMPLATES[Math.floor(Math.random() * ACTOR_PERSONA_TEMPLATES.length)];
+  } else {
+    // 일반 직업 템플릿
+    const templates = PERSONA_LABEL_TEMPLATES[occupation] || PERSONA_LABEL_TEMPLATES.unknown;
+    baseLabel = templates[Math.floor(Math.random() * templates.length)];
+  }
+  
+  // 2. 성별 수식어 추가 (선택적)
+  let genderPrefix = '';
+  if (gender === 'male' && Math.random() > 0.5) {
+    genderPrefix = '남성 ';
+  } else if (gender === 'female' && Math.random() > 0.5) {
+    genderPrefix = '여성 ';
+  }
+  
+  // 3. 커스텀 특성에서 형용사 추출 (조합 제한: 1개만)
+  let traitPrefix = '';
+  if (customTraits && customTraits.length > 0 && Math.random() > 0.3) {
+    const safeTrait = customTraits[0]; // 첫 번째 특성만 사용
+    traitPrefix = safeTrait + ' ';
+  }
+  
+  // 4. 최종 라벨 조합 (고유명사 없이)
+  const finalLabel = `${traitPrefix}${genderPrefix}${baseLabel}`.trim();
+  
+  return finalLabel;
+}
+
+/**
+ * V538: 메타데이터에 personaLabel 추가
+ * extractCharacterMetadata 호출 후 personaLabel을 자동 생성
+ */
+export function enrichWithPersonaLabel(metadata: CharacterMetadata): CharacterMetadata {
+  return {
+    ...metadata,
+    personaLabel: generatePersonaLabel(metadata),
+  };
+}
+
+/**
+ * V538: 여러 캐릭터의 메타데이터에 personaLabel 일괄 추가
+ */
+export function enrichAllWithPersonaLabels(metadataList: CharacterMetadata[]): CharacterMetadata[] {
+  return metadataList.map(enrichWithPersonaLabel);
+}
+
 /**
  * 원본 텍스트에서 캐릭터 이름을 {{CHAR_N}} 키로 치환
  * @param text 원본 스토리 텍스트
