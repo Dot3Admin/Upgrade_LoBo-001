@@ -15854,7 +15854,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
               )}
             </DrawerTitle>
             <p className="text-xs text-slate-500 mt-1">
-              저장된 스토리를 탭하여 불러오기
+              {t('callnask:archiveModal.tapToLoad')}
             </p>
           </DrawerHeader>
           
@@ -15862,25 +15862,60 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
             {savedFanficsList.length === 0 ? (
               <div className="flex flex-col items-center justify-center py-12 text-slate-500">
                 <Heart className="w-12 h-12 mb-4 opacity-50" />
-                <p className="font-medium">보관함이 비어있습니다</p>
-                <p className="text-xs mt-2 text-center">스토리 생성 후 저장 버튼을 눌러 저장하세요</p>
+                <p className="font-medium">{t('callnask:archiveModal.emptyTitle')}</p>
+                <p className="text-xs mt-2 text-center">{t('callnask:archiveModal.emptyDesc')}</p>
               </div>
             ) : (
               savedFanficsList.map((fanfic) => {
                 const isCurrentlyEditing = editingFanficId === fanfic.id;
                 const isPublic = fanfic.shareId && fanfic.isPublic !== false;
-                const genreLabel = fanfic.genre === 'romance' ? t('callnask:genre.romance') 
-                  : fanfic.genre === 'regression' ? t('callnask:genre.regression') 
-                  : fanfic.genre === 'office' ? t('callnask:genre.office') 
-                  : fanfic.genre === 'school' ? t('callnask:genre.school') 
-                  : fanfic.genre === 'fantasy' ? t('callnask:genre.fantasy')
-                  : t('callnask:genre.comedy');
-                const genreEmoji = fanfic.genre === 'romance' ? '💕' 
-                  : fanfic.genre === 'regression' ? '🔄' 
-                  : fanfic.genre === 'office' ? '🏢' 
-                  : fanfic.genre === 'school' ? '🏫' 
-                  : fanfic.genre === 'fantasy' ? '🏰'
-                  : '😂';
+                
+                // V536: 동적 장르 조합 로직 - 선택된 트로프들을 합쳐서 표시
+                const TROPE_KEYS = ['regression', 'possession', 'reincarnation', 'time_slip', 'isekai', 'superpower', 'overpowered', 'disguise', 'terminal', 'amnesia', 'prophecy', 'alpha_omega', 'guideverse', 'nameverse', 'love_triangle', 'fake_dating', 'contract', 'office', 'school', 'fantasy', 'entertainment'] as const;
+                const selectedTropes: string[] = [];
+                
+                // V536.1: fanficOptions 안전 파싱 (문자열인 경우 JSON.parse)
+                let opts: Record<string, any> | undefined;
+                try {
+                  if (typeof fanfic.fanficOptions === 'string') {
+                    opts = JSON.parse(fanfic.fanficOptions);
+                  } else {
+                    opts = fanfic.fanficOptions as Record<string, any> | undefined;
+                  }
+                } catch { opts = undefined; }
+                
+                if (opts) {
+                  // V536.2: 모든 소스에서 트로프 추출 후 중복 제거
+                  const hooks = Array.isArray(opts.hook) ? opts.hook : (opts.hook ? [opts.hook] : []);
+                  const tropes = Array.isArray(opts.trope) ? opts.trope : (opts.trope ? [opts.trope] : []);
+                  const plots = Array.isArray(opts.plot) ? opts.plot : (opts.plot ? [opts.plot] : []);
+                  
+                  // 모든 소스에서 유효한 트로프만 수집
+                  [...hooks, ...tropes, ...plots].forEach((item: string) => {
+                    if (TROPE_KEYS.includes(item as any) && !selectedTropes.includes(item)) {
+                      selectedTropes.push(item);
+                    }
+                  });
+                }
+                
+                // 트로프를 번역된 이름으로 변환하여 조합
+                const combinedGenre = selectedTropes.length > 0 
+                  ? selectedTropes.map(tr => t(`callnask:trope.${tr}`, tr)).join(' · ')
+                  : t('callnask:archive.other');
+                
+                // V536: 파일 크기 계산 (JSON 문자열 기준 추정)
+                const estimatedSize = JSON.stringify(fanfic).length;
+                const fileSizeStr = estimatedSize < 1024 
+                  ? `${estimatedSize} B` 
+                  : estimatedSize < 1024 * 1024 
+                    ? `${(estimatedSize / 1024).toFixed(1)} KB` 
+                    : `${(estimatedSize / (1024 * 1024)).toFixed(1)} MB`;
+                
+                // V536: 최종 수정일 (updatedAt 또는 createdAt)
+                const lastModified = fanfic.updatedAt || fanfic.createdAt;
+                const lastModifiedStr = lastModified 
+                  ? new Date(lastModified).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+                  : '';
                 
                 return (
                 <div
@@ -15900,8 +15935,8 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                   }}
                   data-testid={`fanfic-card-${fanfic.id}`}
                 >
-                  {/* V534.4: 수직 레이아웃 - Vertical Stack */}
-                  <div className="flex flex-col gap-2.5">
+                  {/* V536: 수직 레이아웃 리뉴얼 */}
+                  <div className="flex flex-col gap-2">
                     
                     {/* 1. 제목 + 차단/편집중 뱃지 */}
                     <div className="flex items-center gap-2 flex-wrap">
@@ -15918,6 +15953,11 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                           {t('callnask:archive.editing')}
                         </Badge>
                       )}
+                      {fanfic.scenarioFields?.isAdult && (
+                        <Badge className="bg-red-600/80 text-white text-[10px] px-1.5 py-0.5 font-bold flex-shrink-0">
+                          🔞 19+
+                        </Badge>
+                      )}
                     </div>
                     
                     {/* 2. 등장인물 태그 (캡슐형) */}
@@ -15929,57 +15969,24 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                       ))}
                     </div>
                     
-                    {/* 3. 장르/설정/19금 (한 줄 통합) */}
-                    <div className="flex items-center gap-2 flex-wrap text-xs">
-                      <Badge variant="outline" className="border-pink-700/50 text-pink-400 px-2 py-0.5">
-                        {genreEmoji} {genreLabel}
-                      </Badge>
-                      {fanfic.scenarioFields?.isAdult && (
-                        <Badge className="bg-red-600/80 text-white px-2 py-0.5 font-bold">
-                          🔞 19+
-                        </Badge>
-                      )}
-                      {fanfic.scenarioFields?.location && (
-                        <span className="text-slate-500 flex items-center gap-1">
-                          📍 {fanfic.scenarioFields.location}
-                        </span>
-                      )}
+                    {/* 3. 조합형 장르 라인 */}
+                    <p className="text-xs text-pink-400">
+                      📚 {combinedGenre}
+                    </p>
+                    
+                    {/* 4. 파일 크기 + 수정일 (i18n 라벨) */}
+                    <div className="flex items-center gap-3 text-[11px] text-slate-500">
+                      <span>💾 {t('callnask:archive.fileSize')}: {fileSizeStr}</span>
+                      {lastModifiedStr && <span>📅 {t('callnask:archive.lastModified')}: {lastModifiedStr}</span>}
                     </div>
                     
-                    {/* 4. 내용 요약 (최대 2줄) */}
-                    {fanfic.scenarioFields?.coreSituation && (
-                      <p className="text-xs text-slate-400 line-clamp-2 leading-relaxed">
-                        🌟 {fanfic.scenarioFields.coreSituation}
-                      </p>
-                    )}
-                    
-                    {/* 5. 데이터 바 (분량/조회수/좋아요) */}
-                    <div className="flex items-center gap-4 text-[11px] text-slate-500 pt-1">
-                      <span className="flex items-center gap-1">
-                        🎬 {fanfic.totalTurns || fanfic.turns?.length || 0} {t('callnask:archive.turns')}
-                      </span>
-                      <span className="flex items-center gap-1">
-                        📖 {fanfic.sceneCount || 1} {t('callnask:archive.scenes')}
-                      </span>
-                      {fanfic.shareId && !fanfic.isBlocked && (
-                        <>
-                          <span className="flex items-center gap-1 text-cyan-400">
-                            👁 {fanfic.viewCount ?? 0}
-                          </span>
-                          <span className="flex items-center gap-1 text-rose-400">
-                            ❤️ {fanfic.likeCount ?? 0}
-                          </span>
-                        </>
-                      )}
-                    </div>
-                    
-                    {/* 6. 하단 액션 바 (Bottom Action Bar) */}
+                    {/* 5. 하단 액션 바 (공개토글 | URL복사 | 삭제) */}
                     <div 
-                      className="flex items-center justify-between gap-4 pt-3 mt-1 border-t border-slate-700/50"
+                      className="flex items-center gap-3 pt-3 mt-1 border-t border-slate-700/50"
                       onClick={(e) => e.stopPropagation()}
                     >
-                      {/* 공개/비공개 토글 */}
-                      <div className="flex items-center gap-2">
+                      {/* 공개/비공개 토글 (V536.1: 모바일 터치 영역 36px 보장) */}
+                      <div className="flex items-center gap-2 px-2 py-1.5 min-h-[36px] rounded-lg hover:bg-slate-700/30 transition-colors">
                         <span className={`text-xs ${isPublic ? 'text-cyan-400' : 'text-slate-500'}`}>
                           {isPublic ? t('callnask:archive.public') : t('callnask:archive.private')}
                         </span>
@@ -16004,7 +16011,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                             e.stopPropagation();
                             handleCopyShareUrl(fanfic.shareId!);
                           }}
-                          className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-cyan-400 hover:text-cyan-300 hover:bg-cyan-900/30 rounded-lg transition-all"
+                          className="flex items-center gap-1.5 px-3 py-2 text-xs text-cyan-400 hover:text-cyan-300 hover:bg-cyan-900/30 rounded-lg transition-all min-h-[36px]"
                           data-testid={`button-copy-url-${fanfic.id}`}
                         >
                           <Copy className="w-4 h-4" />
@@ -16018,7 +16025,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                           e.stopPropagation();
                           handleDeleteFanfic(fanfic.id, fanfic.title);
                         }}
-                        className="flex items-center gap-1.5 px-3 py-1.5 text-xs text-slate-500 hover:text-red-400 hover:bg-red-900/30 rounded-lg transition-all ml-auto"
+                        className="flex items-center gap-1.5 px-3 py-2 text-xs text-slate-500 hover:text-red-400 hover:bg-red-900/30 rounded-lg transition-all ml-auto min-h-[36px]"
                         data-testid={`button-delete-fanfic-${fanfic.id}`}
                       >
                         <Trash2 className="w-4 h-4" />
@@ -16039,7 +16046,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                 className="w-full border-slate-600 text-slate-300 hover:bg-slate-800"
                 data-testid="button-close-fanfic-library"
               >
-                닫기
+                {t('callnask:archiveModal.close')}
               </Button>
             </DrawerClose>
           </div>

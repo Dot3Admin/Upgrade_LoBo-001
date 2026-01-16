@@ -251,9 +251,13 @@
   "archiveModal": {
     "title": "보관함",
     "empty": "저장된 작품이 없습니다",
+    "emptyTitle": "보관함이 비어있습니다",
+    "emptyDesc": "스토리 생성 후 저장 버튼을 눌러 저장하세요",
+    "tapToLoad": "저장된 스토리를 탭하여 불러오기",
     "deleteConfirm": "이 작품을 삭제하시겠습니까?",
     "load": "불러오기",
-    "delete": "삭제"
+    "delete": "삭제",
+    "close": "닫기"
   },
   "archive": {
     "blocked": "공유 제한됨",

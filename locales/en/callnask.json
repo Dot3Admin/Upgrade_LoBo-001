@@ -251,9 +251,13 @@
   "archiveModal": {
     "title": "Archive",
     "empty": "No saved works",
+    "emptyTitle": "Archive is empty",
+    "emptyDesc": "Create a story and save it using the save button",
+    "tapToLoad": "Tap a saved story to load it",
     "deleteConfirm": "Delete this work?",
     "load": "Load",
-    "delete": "Delete"
+    "delete": "Delete",
+    "close": "Close"
   },
   "archive": {
     "blocked": "Sharing Restricted",
