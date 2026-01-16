@@ -315,26 +315,26 @@ const MY_RELATIONSHIP_PREFIX: Record<string, { prefix: string; suffix: string }>
 };
 
 function getCharacterDescription(char: CharacterMetadata, lang: string): string {
-  // V538: personaLabel이 있으면 우선 사용 (AI 생성 익명 페르소나 라벨)
+  // V538.2: 드라이한 아키타입 규칙 - 폴백 순서: personaLabel → traitDescription → occupation
   const relationship = char.relationship;
   const hasRelationship = relationship && relationship !== 'unknown';
   
-  // V538: personaLabel 우선 사용, 없으면 폴백 로직
+  // V538.2: 3단계 폴백 로직
   let roleLabel = char.personaLabel;
   
   if (!roleLabel) {
-    // 폴백: 기존 로직 (나이 + 성별 + 직업 조합)
-    const fallbackParts: string[] = [];
-    if (char.ageGroup && char.ageGroup !== 'unknown') {
-      fallbackParts.push(AGE_LABELS[lang]?.[char.ageGroup] || AGE_LABELS['en'][char.ageGroup] || '');
+    // 폴백 1: traitDescription 사용 (괄호 안 설정)
+    if (char.traitDescription && char.traitDescription.trim()) {
+      roleLabel = char.traitDescription.trim();
+    } else {
+      // 폴백 2: 기본 직업군만 표시 (드라이하게)
+      if (char.occupation && char.occupation !== 'unknown') {
+        roleLabel = OCCUPATION_LABELS[lang]?.[char.occupation] || OCCUPATION_LABELS['en'][char.occupation] || '';
+      } else {
+        // 최종 폴백: 민간인
+        roleLabel = lang === 'ko' ? '민간인' : 'civilian';
+      }
     }
-    if (char.gender && char.gender !== 'unknown') {
-      fallbackParts.push(GENDER_LABELS[lang]?.[char.gender] || GENDER_LABELS['en'][char.gender] || '');
-    }
-    if (char.occupation && char.occupation !== 'unknown') {
-      fallbackParts.push(OCCUPATION_LABELS[lang]?.[char.occupation] || OCCUPATION_LABELS['en'][char.occupation] || '');
-    }
-    roleLabel = fallbackParts.filter(Boolean).join(' ');
   }
   
   // V537.3 + V538: 관계 정보와 조합 - "나의 {관계}인 {personaLabel}" 형식
