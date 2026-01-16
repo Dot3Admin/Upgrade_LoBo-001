@@ -12179,20 +12179,28 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                             
                             if (apiResponse.ok) {
                               const analyzed = await apiResponse.json();
-                              // 분석 결과를 메타데이터에 병합
-                              charMetadata = rawMetadata.map(meta => {
+                              // V539.1: 분석 결과를 메타데이터에 병합 (성별, 연령대, 스토리역할 포함)
+                              charMetadata = rawMetadata.map((meta, idx) => {
                                 const matchedAnalysis = analyzed.characters?.find(
-                                  (a: { name: string; personaLabel: string; occupation: string }) => 
+                                  (a: { name: string; personaLabel: string; occupation: string; gender?: string; ageGroup?: string; storyRole?: string }) => 
                                     a.name === meta.displayName
                                 );
                                 if (matchedAnalysis) {
                                   return {
                                     ...meta,
-                                    personaLabel: matchedAnalysis.personaLabel,
-                                    occupation: matchedAnalysis.occupation || meta.occupation
+                                    personaLabel: matchedAnalysis.personaLabel || meta.personaLabel,
+                                    occupation: matchedAnalysis.occupation || meta.occupation,
+                                    // V539.1: 기존 값 유지하며 병합 (undefined 덮어쓰기 방지)
+                                    gender: matchedAnalysis.gender && matchedAnalysis.gender !== 'unknown' ? matchedAnalysis.gender : meta.gender,
+                                    ageGroup: matchedAnalysis.ageGroup || meta.ageGroup,
+                                    storyRole: matchedAnalysis.storyRole || (idx === 0 ? 'protagonist' : idx === 1 ? 'love_interest' : 'supporting'),
                                   };
                                 }
-                                return meta;
+                                // V539.1: 매칭 실패 시에도 순서 기반 storyRole 부여
+                                return {
+                                  ...meta,
+                                  storyRole: idx === 0 ? 'protagonist' : idx === 1 ? 'love_interest' : 'supporting',
+                                };
                               });
                             }
                           } catch (err) {

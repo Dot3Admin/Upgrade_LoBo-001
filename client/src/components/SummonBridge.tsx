@@ -314,6 +314,13 @@ const MY_RELATIONSHIP_PREFIX: Record<string, { prefix: string; suffix: string }>
   ru: { prefix: 'мой/моя ', suffix: '' },
 };
 
+// V539.1: 스토리 역할 라벨
+const STORY_ROLE_LABELS: Record<string, Record<string, string>> = {
+  ko: { protagonist: '주인공', love_interest: '상대역', rival: '라이벌', supporting: '조연', unknown: '' },
+  en: { protagonist: 'Lead', love_interest: 'Love Interest', rival: 'Rival', supporting: 'Supporting', unknown: '' },
+  ja: { protagonist: '主人公', love_interest: '相手役', rival: 'ライバル', supporting: '脇役', unknown: '' },
+};
+
 function getCharacterDescription(char: CharacterMetadata, lang: string): string {
   // V538.2: 드라이한 아키타입 규칙 - 폴백 순서: personaLabel → traitDescription → occupation
   const relationship = char.relationship;
@@ -337,17 +344,30 @@ function getCharacterDescription(char: CharacterMetadata, lang: string): string 
     }
   }
   
+  // V539.1: 성별, 연령대 추가
+  const genderLabel = char.gender ? (GENDER_LABELS[lang]?.[char.gender] || GENDER_LABELS['en'][char.gender] || '') : '';
+  const ageGroupLabel = char.ageGroup || '';
+  const storyRoleLabel = char.storyRole ? (STORY_ROLE_LABELS[lang]?.[char.storyRole] || STORY_ROLE_LABELS['en'][char.storyRole] || '') : '';
+  
+  // V539.1: 조합 형식 - "[스토리역할] 연령대 성별 personaLabel"
+  // 예: "[주인공] 30대 남성 국가대표 축구 선수"
+  const parts: string[] = [];
+  if (storyRoleLabel) parts.push(`[${storyRoleLabel}]`);
+  if (ageGroupLabel) parts.push(ageGroupLabel);
+  if (genderLabel) parts.push(genderLabel);
+  if (roleLabel) parts.push(roleLabel); // V539.1: 빈 값 방지
+  
   // V537.3 + V538: 관계 정보와 조합 - "나의 {관계}인 {personaLabel}" 형식
   if (hasRelationship && roleLabel) {
     const relLabel = RELATIONSHIP_LABELS[lang]?.[relationship] || RELATIONSHIP_LABELS['en'][relationship] || '';
     const prefix = MY_RELATIONSHIP_PREFIX[lang]?.prefix || MY_RELATIONSHIP_PREFIX['en'].prefix;
     const suffix = MY_RELATIONSHIP_PREFIX[lang]?.suffix || MY_RELATIONSHIP_PREFIX['en'].suffix;
     if (relLabel) {
-      return `${prefix}${relLabel}${suffix} ${roleLabel}`;
+      return `${prefix}${relLabel}${suffix} ${parts.join(' ')}`;
     }
   }
   
-  return roleLabel || '';
+  return parts.join(' ').trim() || '';
 }
 
 export function SummonBridge({ characterMetadata, onSummon, language = 'ko', authorName, storyTitle }: SummonBridgeProps) {

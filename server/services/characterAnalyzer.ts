@@ -18,6 +18,10 @@ export interface CharacterAnalysisResult {
   occupationDetail?: string;
   isPublicFigure: boolean;
   confidence: number;
+  // V539.1: 추가 필드
+  gender?: 'male' | 'female' | 'unknown';
+  ageGroup?: string; // 10대, 20대, 30대, 40대, 50대+
+  storyRole?: 'protagonist' | 'love_interest' | 'rival' | 'supporting' | 'unknown';
 }
 
 // 금지 수식어 (드라이한 아키타입 규칙 위반)
@@ -38,7 +42,7 @@ export async function analyzeCharacters(
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     console.error('[❌ V539] GEMINI_API_KEY 없음');
-    return characterNames.map(name => createFallbackResult(name, language));
+    return characterNames.map((name, idx) => createFallbackResult(name, language, idx));
   }
 
   if (!characterNames || characterNames.length === 0) {
@@ -96,11 +100,11 @@ export async function analyzeCharacters(
     }
 
     console.warn('[V539] JSON 파싱 실패, 폴백 사용');
-    return parsedNames.map(p => createFallbackResult(p.original, language));
+    return parsedNames.map((p, idx) => createFallbackResult(p.original, language, idx));
 
   } catch (error) {
     console.error('[V539] Gemini 호출 실패:', error);
-    return parsedNames.map(p => createFallbackResult(p.original, language));
+    return parsedNames.map((p, idx) => createFallbackResult(p.original, language, idx));
   }
 }
 
@@ -156,6 +160,16 @@ ${namesForAnalysis}
 
 ${languageInstructions[language]}
 
+═══════════════════════════════════════════════════════════════
+[V539.1 추가 필드]
+═══════════════════════════════════════════════════════════════
+5. **성별(gender)**: 인물의 성별을 분석하세요. (male/female/unknown)
+6. **연령대(ageGroup)**: 대략적인 연령대를 추정하세요. (10대/20대/30대/40대/50대+)
+7. **스토리 역할(storyRole)**: 입력 순서를 기반으로 역할을 부여하세요.
+   - 첫 번째 인물: "protagonist" (주인공)
+   - 두 번째 인물: "love_interest" (로맨스) 또는 "rival" (경쟁)
+   - 나머지: "supporting" (조연)
+
 JSON 배열로 응답하세요:
 [
   {
@@ -164,7 +178,10 @@ JSON 배열로 응답하세요:
     "occupation": "직업 카테고리 (ceo|athlete|artist|politician|actor|employee|student|professor|doctor|lawyer|military|royal|noble|other|unknown)",
     "occupationDetail": "상세 직업 설명",
     "isPublicFigure": true/false,
-    "confidence": 0.0-1.0
+    "confidence": 0.0-1.0,
+    "gender": "male|female|unknown",
+    "ageGroup": "10대|20대|30대|40대|50대+",
+    "storyRole": "protagonist|love_interest|rival|supporting|unknown"
   }
 ]`;
 }
@@ -187,7 +204,7 @@ function sanitizeLabel(label: string): string {
 /**
  * 폴백 결과 생성 (API 실패 시)
  */
-function createFallbackResult(input: string, language: SupportedLanguage): CharacterAnalysisResult {
+function createFallbackResult(input: string, language: SupportedLanguage, index: number = 0): CharacterAnalysisResult {
   const match = input.match(/^([^(]+)(?:\(([^)]+)\))?$/);
   const name = match ? match[1].trim() : input.trim();
   const traits = match ? match[2]?.trim() : undefined;
@@ -205,11 +222,18 @@ function createFallbackResult(input: string, language: SupportedLanguage): Chara
     ru: 'гражданин',
   };
   
+  // V539.1: 입력 순서 기반 역할 부여
+  const storyRoles: Array<'protagonist' | 'love_interest' | 'supporting'> = ['protagonist', 'love_interest', 'supporting'];
+  const storyRole = index === 0 ? 'protagonist' : (index === 1 ? 'love_interest' : 'supporting');
+  
   return {
     name,
     personaLabel: traits || fallbackLabels[language],
     occupation: 'unknown',
     isPublicFigure: false,
     confidence: 0.3,
+    gender: 'unknown',
+    ageGroup: '20대',
+    storyRole,
   };
 }

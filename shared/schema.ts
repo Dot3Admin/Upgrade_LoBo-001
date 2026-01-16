@@ -309,6 +309,7 @@ export type CharacterMetadata = {
   relationship?: CharacterRelationshipType; // 관계 유형 (예: 전남친, 앙숙, 스승 등)
   customTraits?: string[];      // 추가 특성 (예: ["냉철한", "카리스마"])
   personaLabel?: string;        // V538: AI 생성 익명 페르소나 라벨 (예: "글로벌 K-POP 그룹 멤버")
+  storyRole?: 'protagonist' | 'love_interest' | 'rival' | 'supporting' | 'unknown'; // V539.1: 스토리 역할
 };
 
 export const characterMetadataSchema = z.object({
@@ -323,6 +324,7 @@ export const characterMetadataSchema = z.object({
   relationship: z.enum(CHARACTER_RELATIONSHIP_OPTIONS).optional(),
   customTraits: z.array(z.string()).optional(),
   personaLabel: z.string().optional(), // V538: AI 생성 익명 페르소나 라벨
+  storyRole: z.enum(['protagonist', 'love_interest', 'rival', 'supporting', 'unknown']).optional(), // V539.1
 });
 
 export type AnonymizedStoryTemplate = {
