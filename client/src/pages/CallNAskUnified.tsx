@@ -507,6 +507,61 @@ const DIALOGUE_SPEAKER_COLORS = [
 const dialogueSpeakerColorCache: Record<string, string> = {};
 let dialogueSpeakerColorIndex = 0;
 
+// 🛡️ V520.21: 화자 이름 정규화 레지스트리 - 다국어 변형을 동일 색상에 매핑
+// key: 변형 이름 (소문자), value: 정규화된 기준 이름
+const speakerNameRegistry: Record<string, string> = {};
+
+// 🛡️ V520.21: 화자 이름 등록 - 모든 변형을 같은 기준 이름에 매핑
+const registerSpeakerVariation = (canonicalName: string, variation: string) => {
+  const normalizedVariation = variation.toLowerCase().trim();
+  if (!speakerNameRegistry[normalizedVariation]) {
+    speakerNameRegistry[normalizedVariation] = canonicalName;
+  }
+};
+
+// 🛡️ V520.21: 화자 이름 정규화 - 변형 이름을 기준 이름으로 변환
+const normalizeSpeakerName = (speakerName: string): string => {
+  const normalized = speakerName.toLowerCase().trim();
+  // 레지스트리에 등록된 경우 기준 이름 반환
+  if (speakerNameRegistry[normalized]) {
+    return speakerNameRegistry[normalized];
+  }
+  // 등록되지 않은 경우 첫 번째 출현을 기준으로 등록
+  speakerNameRegistry[normalized] = speakerName;
+  return speakerName;
+};
+
+// 🛡️ V520.21: CharacterMetadata에서 nameVariations을 사용하여 정규화 레지스트리 시드
+// 🛡️ V520.21.1: 기존 항목 덮어쓰기 + 색상 캐시 클리어로 렌더링 타이밍 이슈 해결
+const seedSpeakerNormalizationFromMetadata = (characterMetadata: CharacterMetadata[] | null | undefined): void => {
+  if (!characterMetadata || characterMetadata.length === 0) return;
+  
+  // 색상 캐시 클리어 - 새 정규화 매핑이 적용되도록
+  Object.keys(dialogueSpeakerColorCache).forEach(key => delete dialogueSpeakerColorCache[key]);
+  
+  for (const char of characterMetadata) {
+    const canonicalName = char.displayName;
+    if (!canonicalName) continue;
+    
+    // displayName 등록 (덮어쓰기 - 항상 canonical이 우선)
+    speakerNameRegistry[canonicalName.toLowerCase().trim()] = canonicalName;
+    
+    // nameVariations의 모든 변형 등록 (덮어쓰기)
+    if (char.nameVariations && char.nameVariations.length > 0) {
+      for (const variation of char.nameVariations) {
+        if (variation) {
+          speakerNameRegistry[variation.toLowerCase().trim()] = canonicalName;
+        }
+      }
+    }
+    
+    // originalName도 등록 (덮어쓰기)
+    if (char.originalName) {
+      speakerNameRegistry[char.originalName.toLowerCase().trim()] = canonicalName;
+    }
+  }
+};
+
 // V155.0: 서술문에서 화자 이름 감지
 const extractSpeakerFromNarration = (narration: string): string | null => {
   // 한국어 패턴: "이름은", "이름이", "이름의", "이름도"
@@ -525,13 +580,17 @@ const extractSpeakerFromNarration = (narration: string): string | null => {
 };
 
 // V520.0: 화자별 HSLA 해시 기반 고유 색상 반환
+// 🛡️ V520.21: 정규화된 이름으로 색상 캐싱 - 다국어 변형 동일 색상 보장
 const getDialogueSpeakerColor = (speakerName: string): string => {
-  if (dialogueSpeakerColorCache[speakerName]) {
-    return dialogueSpeakerColorCache[speakerName];
+  // V520.21: 이름 정규화 - 한글/영어 변형을 같은 색상에 매핑
+  const normalizedName = normalizeSpeakerName(speakerName);
+  
+  if (dialogueSpeakerColorCache[normalizedName]) {
+    return dialogueSpeakerColorCache[normalizedName];
   }
-  // V520.0: HSLA 해시 사용 - 이름 기반 고유 색상
-  const color = generateHSLAColorFromName(speakerName);
-  dialogueSpeakerColorCache[speakerName] = color;
+  // V520.0: HSLA 해시 사용 - 정규화된 이름 기반 고유 색상
+  const color = generateHSLAColorFromName(normalizedName);
+  dialogueSpeakerColorCache[normalizedName] = color;
   return color;
 };
 
@@ -541,6 +600,16 @@ const stripRoleLabelAndMetadata = (text: string): string => {
   if (!text) return '';
   
   let result = text;
+  
+  // 🛡️ V520.21: V520 화자 태그 보존 - sanitization 전에 플레이스홀더로 대체
+  // [이름] "대사" 패턴을 임시 플레이스홀더로 보호
+  const v520Placeholders: string[] = [];
+  const v520Pattern = /\[([^\]]{1,30})\]\s*(["\u201C\u201D])/g;
+  result = result.replace(v520Pattern, (match, speaker, quote) => {
+    const placeholder = `__V520_SPEAKER_${v520Placeholders.length}__${quote}`;
+    v520Placeholders.push(speaker);
+    return placeholder;
+  });
   
   // 🔥 V520.7: ||| ###PERSONAS### 및 이후 모든 텍스트 완전 제거 (최우선 처리)
   const personasIndex = result.indexOf('###PERSONAS###');
@@ -553,7 +622,8 @@ const stripRoleLabelAndMetadata = (text: string): string => {
   // 🎬 V520.20: "Scene N 시작 - 이전 장면에서..." 자동 생성 프롬프트 제거
   result = result.replace(/^Scene\s*\d+\s*시작\s*-\s*이전\s*장면에서\s*이어지는\s*이야기를?\s*자연스럽게\s*전개해\s*주세요\.?\s*$/gm, '');
   
-  return result
+  // 🛡️ V520.21: Sanitization 후 V520 화자 태그 복원
+  result = result
     // 🔥 V520.14: 모든 NARRATOR 패턴 완벽 제거 (위치 무관, 최우선 처리)
     // 모든 **...NARRATOR...** 변형 (이모지 포함/미포함, 공백 변형 모두 포함)
     .replace(/\*\*[^*]*NARRATOR[^*]*\*\*/gi, '')
@@ -581,6 +651,14 @@ const stripRoleLabelAndMetadata = (text: string): string => {
     .replace(/\s*\|\|\|\s*$/gm, '')
     .replace(/\s*\|\|\|/g, '')
     .trim();
+  
+  // 🛡️ V520.21: V520 화자 태그 복원 - 플레이스홀더를 원래 [이름] 형식으로 되돌림
+  v520Placeholders.forEach((speaker, idx) => {
+    const placeholderPattern = new RegExp(`__V520_SPEAKER_${idx}__(["\u201C\u201D])`, 'g');
+    result = result.replace(placeholderPattern, `[${speaker}] $1`);
+  });
+  
+  return result;
 };
 
 // 📖 V520.18: 중앙 정수기 (Universal Sanitizer) - 모든 Markdown 출력은 이 컴포넌트를 통해야 함
@@ -639,8 +717,9 @@ const WebNovelContent = ({
   
   // 🔥 V520.7: 간결한 [이름] "대사" 패턴만 지원 - 대괄호 + 단일 큰따옴표만 허용
   // 📖 V520.17: 곡선 따옴표("") 지원 추가 - LLM이 출력하는 Unicode 따옴표도 매칭
+  // 🛡️ V520.21: 화자 이름은 30자 이하로 제한 - Scene 설명 [...] 과 구분
   // Unicode: " = \u201C (LEFT DOUBLE QUOTATION MARK), " = \u201D (RIGHT DOUBLE QUOTATION MARK)
-  const hasVisualNarrative = /\[[^\]]+\]\s*["\u201C\u201D]/.test(cleanedContent);
+  const hasVisualNarrative = /\[[^\]]{1,30}\]\s*["\u201C\u201D]/.test(cleanedContent);
   
   if (hasVisualNarrative) {
     // 🔥 V520.7: Visual Narrative 모드 - [이름] 먼저 읽어 색상 할당, 그 후 [이름] 태그 숨김
@@ -649,7 +728,8 @@ const WebNovelContent = ({
     
     // 🔥 V520.7: 단순화된 정규식 - [화자] + "대사" (직선/곡선 따옴표 모두 지원)
     // 📖 V520.17: ["\u201C\u201D] 시작, [^"\u201C\u201D\n]+ 내용 (줄바꿈 제외), ["\u201C\u201D] 종료
-    const dialoguePattern = /\[([^\]]+)\]\s*["\u201C\u201D]([^"\u201C\u201D\n]+)["\u201C\u201D]/g;
+    // 🛡️ V520.21: 화자 이름 30자 제한으로 Scene 설명과 구분
+    const dialoguePattern = /\[([^\]]{1,30})\]\s*["\u201C\u201D]([^"\u201C\u201D\n]+)["\u201C\u201D]/g;
     let match;
     
     while ((match = dialoguePattern.exec(cleanedContent)) !== null) {
@@ -3770,6 +3850,16 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
   useEffect(() => {
     setSavedFanficsList(getSavedFanfics());
   }, [getSavedFanfics]);
+  
+  // 🛡️ V520.21.2: useMemo를 사용하여 렌더링 전에 정규화 레지스트리 시드
+  // useMemo는 렌더링 전에 동기적으로 실행되므로 첫 렌더링에서도 올바른 색상 보장
+  const speakerNormalizationSeeded = useMemo(() => {
+    if (anonymizationCharacters && anonymizationCharacters.length > 0) {
+      seedSpeakerNormalizationFromMetadata(anonymizationCharacters);
+      return true;
+    }
+    return false;
+  }, [anonymizationCharacters]);
   
   // ❤️ V2.0: 보관함 열 때 공유된 팬픽의 좋아요/조회수 + 🚨 V533: 차단 상태 가져오기
   useEffect(() => {

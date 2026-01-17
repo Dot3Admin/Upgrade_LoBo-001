@@ -122,12 +122,79 @@ const generateHSLAColorFromName = (name: string): string => {
 
 // 🔥 V520.7: 화자별 대사 색상 캐시 및 함수 (CallNAskUnified와 동일)
 const dialogueSpeakerColorCache: Record<string, string> = {};
-const getDialogueSpeakerColor = (speakerName: string): string => {
-  if (dialogueSpeakerColorCache[speakerName]) {
-    return dialogueSpeakerColorCache[speakerName];
+
+// 🛡️ V520.21: 다국어 이름 정규화 레지스트리 - 화자 이름 변형을 정규화하여 색상 일관성 보장
+const speakerNameNormalizationRegistry: Map<string, string> = new Map();
+
+// 🛡️ V520.21: 화자 이름 정규화 함수 - 레지스트리에서 정규화된 이름 검색
+const normalizeSpeakerName = (name: string): string => {
+  const trimmedName = name.trim();
+  return speakerNameNormalizationRegistry.get(trimmedName.toLowerCase()) || trimmedName;
+};
+
+// 🛡️ V520.21: 콘텐츠에서 화자 이름 변형 추출 및 레지스트리 등록
+const registerSpeakerVariations = (content: string): void => {
+  const v520Pattern = /\[([^\]]{1,30})\]\s*["\u201C\u201D]/g;
+  let match;
+  const speakers: string[] = [];
+  
+  while ((match = v520Pattern.exec(content)) !== null) {
+    const speaker = match[1].trim();
+    if (speaker && !speakers.includes(speaker)) {
+      speakers.push(speaker);
+    }
   }
-  const color = generateHSLAColorFromName(speakerName);
-  dialogueSpeakerColorCache[speakerName] = color;
+  
+  // 첫 번째로 등장한 화자를 정규화된 이름으로 사용
+  if (speakers.length > 0) {
+    const canonicalName = speakers[0];
+    speakers.forEach(name => {
+      if (!speakerNameNormalizationRegistry.has(name.toLowerCase())) {
+        speakerNameNormalizationRegistry.set(name.toLowerCase(), canonicalName);
+      }
+    });
+  }
+};
+
+// 🛡️ V520.21: CharacterMetadata에서 nameVariations을 사용하여 정규화 레지스트리 시드
+// 🛡️ V520.21.1: 기존 항목 덮어쓰기 + 색상 캐시 클리어로 렌더링 타이밍 이슈 해결
+const seedSpeakerNormalizationFromMetadata = (characterMetadata: CharacterMetadata[] | null | undefined): void => {
+  if (!characterMetadata || characterMetadata.length === 0) return;
+  
+  // 색상 캐시 클리어 - 새 정규화 매핑이 적용되도록
+  Object.keys(dialogueSpeakerColorCache).forEach(key => delete dialogueSpeakerColorCache[key]);
+  
+  for (const char of characterMetadata) {
+    const canonicalName = char.displayName;
+    if (!canonicalName) continue;
+    
+    // displayName 등록 (덮어쓰기 허용)
+    speakerNameNormalizationRegistry.set(canonicalName.toLowerCase(), canonicalName);
+    
+    // nameVariations의 모든 변형 등록 (덮어쓰기 허용)
+    if (char.nameVariations && char.nameVariations.length > 0) {
+      for (const variation of char.nameVariations) {
+        if (variation) {
+          speakerNameNormalizationRegistry.set(variation.toLowerCase(), canonicalName);
+        }
+      }
+    }
+    
+    // originalName도 등록 (덮어쓰기 허용)
+    if (char.originalName) {
+      speakerNameNormalizationRegistry.set(char.originalName.toLowerCase(), canonicalName);
+    }
+  }
+};
+
+const getDialogueSpeakerColor = (speakerName: string): string => {
+  // 🛡️ V520.21: 정규화된 이름으로 색상 조회
+  const normalizedName = normalizeSpeakerName(speakerName);
+  if (dialogueSpeakerColorCache[normalizedName]) {
+    return dialogueSpeakerColorCache[normalizedName];
+  }
+  const color = generateHSLAColorFromName(normalizedName);
+  dialogueSpeakerColorCache[normalizedName] = color;
   return color;
 };
 
@@ -136,6 +203,15 @@ const stripRoleLabelAndMetadata = (text: string): string => {
   if (!text) return '';
   
   let result = text;
+  
+  // 🛡️ V520.21: V520 화자 태그 보존 - sanitization 전에 플레이스홀더로 대체
+  const v520Placeholders: string[] = [];
+  const v520Pattern = /\[([^\]]{1,30})\]\s*(["\u201C\u201D])/g;
+  result = result.replace(v520Pattern, (match, speaker, quote) => {
+    const placeholder = `__V520_SPEAKER_${v520Placeholders.length}__${quote}`;
+    v520Placeholders.push(speaker);
+    return placeholder;
+  });
   
   // 🔥 V520.7: ||| ###PERSONAS### 및 이후 모든 텍스트 완전 제거 (최우선 처리)
   const personasIndex = result.indexOf('###PERSONAS###');
@@ -147,7 +223,8 @@ const stripRoleLabelAndMetadata = (text: string): string => {
   // 🎬 V520.20: "Scene N 시작 - 이전 장면에서..." 자동 생성 프롬프트 제거
   result = result.replace(/^Scene\s*\d+\s*시작\s*[-–—]\s*이전\s*장면에서[^\n]*\n*/gim, '');
   
-  return result
+  // 🛡️ V520.21: Sanitization 후 V520 화자 태그 복원
+  result = result
     // 🔥 V520.14: 모든 NARRATOR 패턴 완벽 제거 (위치 무관, 최우선 처리)
     .replace(/\*?\*?⚖️?\s*_?_?NARRATOR_?_?\s*\*?\*?\s*/gi, '')
     .replace(/^\s*NARRATOR\s*$/gm, '')
@@ -171,6 +248,14 @@ const stripRoleLabelAndMetadata = (text: string): string => {
     .replace(/\s*\|\|\|\s*$/gm, '')
     .replace(/\s*\|\|\|/g, '')
     .trim();
+  
+  // 🛡️ V520.21: V520 화자 태그 복원 - 플레이스홀더를 원래 [이름] 형식으로 되돌림
+  v520Placeholders.forEach((speaker, idx) => {
+    const placeholderPattern = new RegExp(`__V520_SPEAKER_${idx}__(["\u201C\u201D])`, 'g');
+    result = result.replace(placeholderPattern, `[${speaker}] $1`);
+  });
+  
+  return result;
 };
 
 // V165.1: 서술문에서 화자 이름 감지 (CallNAskUnified와 동일)
@@ -213,12 +298,17 @@ const WebNovelContent = ({
   
   const segments: { type: 'narration' | 'dialogue'; text: string; speaker?: string }[] = [];
   
+  // 🛡️ V520.21: 화자 이름 변형 레지스트리에 등록 (색상 일관성 보장)
+  registerSpeakerVariations(cleanedContent);
+  
   // 🔥 V520.17: Visual Narrative 시스템 - [이름] "대사" 패턴 우선 처리 (CallNAskUnified와 완전 동기화)
   // 📖 V520.17: 곡선 따옴표("") 지원 추가 - LLM이 출력하는 Unicode 따옴표도 매칭
+  // 🛡️ V520.21: 화자 이름은 30자 이하로 제한 - Scene 설명 [...] 과 구분
   // Unicode: " = \u201C (LEFT), " = \u201D (RIGHT), " = straight quote
-  const hasVisualNarrative = /\[[^\]]+\]\s*["\u201C\u201D]/.test(cleanedContent);
+  const hasVisualNarrative = /\[[^\]]{1,30}\]\s*["\u201C\u201D]/.test(cleanedContent);
   // 🔥 V520.17: 시작/끝 모두 직선/곡선 따옴표 허용 (CallNAskUnified 동일)
-  const visualNarrativePattern = /\[([^\]]+)\]\s*["\u201C\u201D]([^"\u201C\u201D\n]+)["\u201C\u201D]/g;
+  // 🛡️ V520.21: 화자 이름 30자 제한으로 Scene 설명과 구분
+  const visualNarrativePattern = /\[([^\]]{1,30})\]\s*["\u201C\u201D]([^"\u201C\u201D\n]+)["\u201C\u201D]/g;
   
   if (hasVisualNarrative) {
     let lastIndex = 0;
@@ -753,6 +843,16 @@ export default function SharePage() {
   
   // 🛡️ V537.1: 실제 사용할 characterMetadata 결정 (서버 우선, 없으면 자동 감지)
   const effectiveCharacterMetadata = (sharedData.characterMetadata as CharacterMetadata[] | null) || detectedCharacterMetadata;
+
+  // 🛡️ V520.21.2: useMemo를 사용하여 렌더링 전에 정규화 레지스트리 시드
+  // useMemo는 렌더링 전에 동기적으로 실행되므로 첫 렌더링에서도 올바른 색상 보장
+  const speakerNormalizationSeeded = useMemo(() => {
+    if (effectiveCharacterMetadata && effectiveCharacterMetadata.length > 0) {
+      seedSpeakerNormalizationFromMetadata(effectiveCharacterMetadata);
+      return true;
+    }
+    return false;
+  }, [effectiveCharacterMetadata]);
 
   // 🛡️ V537.2: 소환 브릿지 표시 (캐스팅 보드 컨셉)
   if (showSummonBridge && effectiveCharacterMetadata && effectiveCharacterMetadata.length > 0) {
