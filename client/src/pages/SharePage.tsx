@@ -187,6 +187,34 @@ const seedSpeakerNormalizationFromMetadata = (characterMetadata: CharacterMetada
   }
 };
 
+// 🛡️ V541.9: 캐스팅 이름을 정규화 레지스트리에 등록 - Hydration 후 색상 일관성 보장
+// nameMap: { "캐릭터1": "손예지", "캐릭터2": "이명복" }
+// 캐스팅된 이름(손예지)을 원본 이름(캐릭터1)과 동일한 canonical name으로 매핑
+const registerCastNamesFromNameMap = (nameMap: Record<string, string>): void => {
+  if (!nameMap || Object.keys(nameMap).length === 0) return;
+  
+  // 색상 캐시 클리어 - 새 캐스팅 이름이 올바른 색상을 받도록
+  Object.keys(dialogueSpeakerColorCache).forEach(key => delete dialogueSpeakerColorCache[key]);
+  
+  // nameMap의 각 항목: key = 원본 이름(캐릭터1), value = 캐스팅 이름(손예지)
+  for (const [originalName, castName] of Object.entries(nameMap)) {
+    if (!castName) continue;
+    
+    // 🔥 V541.9: 캐스팅 이름을 캐스팅 이름 자체를 canonical로 등록
+    // 동일 인물의 캐스팅 이름끼리 같은 색상을 받도록 함
+    const normalizedCast = castName.toLowerCase().trim();
+    const normalizedOriginal = originalName.toLowerCase().trim();
+    
+    // 캐스팅 이름을 canonical name으로 설정
+    if (!speakerNameNormalizationRegistry.has(normalizedCast)) {
+      speakerNameNormalizationRegistry.set(normalizedCast, castName);
+    }
+    
+    // 원본 이름도 캐스팅 이름과 같은 canonical로 매핑 (동일 인물 색상 일치)
+    speakerNameNormalizationRegistry.set(normalizedOriginal, castName);
+  }
+};
+
 const getDialogueSpeakerColor = (speakerName: string): string => {
   // 🛡️ V520.21: 정규화된 이름으로 색상 조회
   const normalizedName = normalizeSpeakerName(speakerName);
@@ -801,6 +829,10 @@ export default function SharePage() {
         newMetadata.hydratedStoryTemplate = hydrateStoryTemplate(sharedData.storyTemplate, nameMap);
       }
     }
+    
+    // 🛡️ V541.9: 캐스팅 이름을 정규화 레지스트리에 등록 - 색상 일관성 보장
+    // 이 호출로 hydrate된 콘텐츠의 캐스팅 이름이 올바른 색상을 받음
+    registerCastNamesFromNameMap(nameMap);
     
     setHydratedMessages(hydrated);
     setHydratedMetadata(newMetadata);
