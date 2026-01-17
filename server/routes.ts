@@ -10628,7 +10628,7 @@ ${lastScene.cliffhanger}
                 // 아키타입별 사용 카운터 (첫 번째는 canonical, 이후는 대체)
                 const archetypeUsageCount = new Map<string, number>();
                 
-                const chipsWithArchetypes = suggestionChipsData.map((chip: any) => {
+                let chipsWithArchetypes = suggestionChipsData.map((chip: any) => {
                   // stance 정규화 후 아키타입 결정
                   const normalizedStance = normalizeStance(chip.stance);
                   const canonicalArchetype = stanceToArchetype[normalizedStance];
