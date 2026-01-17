@@ -20419,55 +20419,45 @@ export default function CallNAskUnified({
                                       </span>
                                     )}
                                     {/* 📖 V136.0: 웹소설 포맷은 서술문+대사 전체를 그대로 렌더링 (따옴표 감싸기 생략) */}
+                                    {/* 🎬 V520.5: Director Mode에서도 WebNovelContent 사용 - Visual Narrative 스타일 유지 */}
                                     {isWebNovelFormat ? (
                                       <div
                                         className={NOVEL_STYLE.webNovelContent}
                                       >
-                                        {isDirectorMode ? (
-                                          <div
-                                            contentEditable
-                                            suppressContentEditableWarning
-                                            onBlur={(e) => {
-                                              const newContent =
-                                                getTextFromContentEditable(
-                                                  e.currentTarget,
-                                                );
-                                              updateDirectorEdit(
-                                                watchMessageId,
-                                                { content: newContent },
-                                              );
-                                            }}
-                                            onKeyDown={(e) => {
-                                              if (
-                                                e.key === "Enter" &&
-                                                !e.shiftKey
-                                              ) {
-                                                e.preventDefault();
-                                                e.currentTarget.blur();
-                                              }
-                                            }}
-                                            className={NOVEL_STYLE.editable}
-                                            data-testid={`editable-watch-webnovel-${idx}`}
-                                            dangerouslySetInnerHTML={{
-                                              __html:
-                                                textToSafeHtml(watchContent),
-                                            }}
-                                          />
-                                        ) : (
-                                          <WebNovelContent
-                                            content={watchContent}
-                                            speakerColor={
-                                              directorEditedMessages[
-                                                watchMessageId
-                                              ]?.textColor
-                                            }
-                                            narrationColor={
-                                              directorEditedMessages[
-                                                watchMessageId
-                                              ]?.narrationColor
-                                            }
-                                          />
-                                        )}
+                                        <WebNovelContent
+                                          content={
+                                            directorEditedMessages[
+                                              watchMessageId
+                                            ]?.content ?? watchContent
+                                          }
+                                          speakerColor={
+                                            directorEditedMessages[
+                                              watchMessageId
+                                            ]?.textColor
+                                          }
+                                          narrationColor={
+                                            directorEditedMessages[
+                                              watchMessageId
+                                            ]?.narrationColor
+                                          }
+                                          isEditable={isDirectorMode}
+                                          messageId={watchMessageId}
+                                          onContentChange={(newContent) =>
+                                            updateDirectorEdit(watchMessageId, {
+                                              content: newContent,
+                                            })
+                                          }
+                                          onDialogueColorChange={(color) =>
+                                            updateDirectorEdit(watchMessageId, {
+                                              textColor: color,
+                                            })
+                                          }
+                                          onNarrationColorChange={(color) =>
+                                            updateDirectorEdit(watchMessageId, {
+                                              narrationColor: color,
+                                            })
+                                          }
+                                        />
                                       </div>
                                     ) : (
                                       <>
