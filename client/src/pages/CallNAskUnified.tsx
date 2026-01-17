@@ -16485,7 +16485,15 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
           className="bg-slate-900 border-slate-700 pb-safe flex flex-col animate-in slide-in-from-bottom duration-300"
           style={{ maxHeight: '66vh' }}
         >
-          <DrawerHeader className="text-left pb-2 flex-shrink-0 border-b border-slate-800">
+          <DrawerHeader className="text-left pb-2 flex-shrink-0 border-b border-slate-800 relative">
+            <DrawerClose asChild>
+              <button 
+                className="absolute right-4 top-3 p-1 text-slate-400 hover:text-white transition-colors rounded-lg hover:bg-slate-700/50"
+                data-testid="button-close-archive-header"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </DrawerClose>
             <DrawerTitle className="text-lg font-bold text-white flex items-center gap-2">
               <Heart className="w-5 h-5 text-pink-400" />
               {t('callnask:dialog.myArchive')}
@@ -16560,9 +16568,9 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                 return (
                 <div
                   key={fanfic.id}
-                  className={`relative border rounded-xl p-4 transition-colors cursor-pointer group ${
+                  className={`relative border-2 rounded-xl p-4 transition-all cursor-pointer group ${
                     isCurrentlyEditing 
-                      ? 'bg-emerald-900/30 border-emerald-600/50 hover:bg-emerald-900/40' 
+                      ? 'bg-emerald-900/40 border-emerald-500 ring-2 ring-emerald-400/50 shadow-lg shadow-emerald-500/20 hover:bg-emerald-900/50' 
                       : 'bg-slate-800/60 border-slate-700 hover:bg-slate-800 hover:border-pink-700/50'
                   }`}
                   onClick={() => {
@@ -16681,18 +16689,6 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
               );
               })
             )}
-          </div>
-          
-          <div className="p-4 flex-shrink-0">
-            <DrawerClose asChild>
-              <Button 
-                variant="outline" 
-                className="w-full border-slate-600 text-slate-300 hover:bg-slate-800"
-                data-testid="button-close-fanfic-library"
-              >
-                {t('callnask:archiveModal.close')}
-              </Button>
-            </DrawerClose>
           </div>
         </DrawerContent>
       </Drawer>
