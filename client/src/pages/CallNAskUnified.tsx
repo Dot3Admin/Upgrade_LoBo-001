@@ -10857,7 +10857,21 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
         {hasEmptyFields ? (
           <button
             type="button"
-            onClick={requestScenarioAutoRecommend}
+            onClick={() => {
+              // --- 🚀 GA4 하단 유도 버튼 추적 ---
+              try {
+                if (window.gtag) {
+                  window.gtag('event', 'click_ai_autofill_footer', {
+                    'event_category': 'engagement',
+                    'location': 'footer_sticky_bar',
+                    'selected_genre': selectedGenre || 'none'
+                  });
+                  console.log("✅ GA4: 하단 보라색 버튼 클릭 전송!");
+                }
+              } catch (e) { console.error("GA4 Error:", e); }
+              // 기존 기능 실행
+              requestScenarioAutoRecommend();
+            }}
             disabled={scenarioAutoRecommendCooldown > 0 || isScenarioFieldsLoading}
             className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-lg font-medium transition-all ${
               scenarioAutoRecommendCooldown > 0 || isScenarioFieldsLoading
