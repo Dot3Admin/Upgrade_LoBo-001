@@ -578,27 +578,69 @@ export default function SharePage() {
     }
   }, [sharedData, hydratedNameMap, detectedCharacterMetadata]);
   
-  // 🛡️ V537: 소환 완료 핸들러 - 독자 입력값으로 메시지 hydrate
+  // 🛡️ V541.2: 소환 완료 핸들러 - storyTemplate 기반 리캐스팅 (aliasMap 활용)
   const handleSummonComplete = (nameMap: Record<string, string>) => {
     if (!sharedData?.messages) return;
     
-    // 각 메시지의 content를 hydrate
-    const hydrated = sharedData.messages.map((msg: SharedMessage) => ({
-      ...msg,
-      content: hydrateStoryTemplate(msg.content, nameMap),
-    }));
+    let hydrated: SharedMessage[];
     
-    // 🛡️ V537: metadata의 scenarioContext도 hydrate (V520 내러티브 지원)
+    // V541.2: 익명화된 스냅샷인데 storyTemplate이 없으면 hydration 중단
+    if (sharedData.isAnonymized && !sharedData.storyTemplate) {
+      console.warn('[V541.2] 익명화된 스냅샷이지만 storyTemplate 누락 - 원본 표시');
+      // 원본 메시지 그대로 표시 (hydration 시도 안 함)
+      setHydratedMessages(null);
+      setShowSummonBridge(false);
+      return;
+    }
+    
+    // V541.2: storyTemplate이 있으면 구조화된 템플릿에서 hydrate
+    if (sharedData.storyTemplate && sharedData.isAnonymized) {
+      // 구조화된 형식 파싱: [MSG_IDX]sender:::content\n---MSG_SEP---\n...
+      const msgParts = sharedData.storyTemplate.split('\n---MSG_SEP---\n');
+      
+      hydrated = sharedData.messages.map((msg: SharedMessage, idx: number) => {
+        // 해당 인덱스의 익명화된 파트 찾기
+        const part = msgParts.find(p => p.startsWith(`[MSG_${idx}]`));
+        if (part) {
+          // [MSG_IDX]sender:::content 형식 파싱
+          const match = part.match(/^\[MSG_\d+\](.*):::(.*)$/s);
+          if (match) {
+            const anonymizedSender = match[1];
+            const anonymizedContent = match[2];
+            // hydrate 적용
+            const hydratedContent = hydrateStoryTemplate(anonymizedContent, nameMap);
+            const hydratedSender = anonymizedSender ? hydrateStoryTemplate(anonymizedSender, nameMap) : msg.senderName;
+            return {
+              ...msg,
+              content: hydratedContent,
+              senderName: hydratedSender || msg.senderName,
+            };
+          }
+        }
+        // 파싱 실패 시 원본 유지 (hybrid 방지)
+        console.warn(`[V541.2] 메시지 ${idx} 파싱 실패 - 원본 유지`);
+        return msg;
+      });
+    } else {
+      // 레거시: 익명화 안 된 스냅샷 - 원본 그대로 사용 (hydration 시도 안 함)
+      hydrated = sharedData.messages;
+    }
+    
+    // 🛡️ V541.2: metadata 처리
     let newMetadata = sharedData.metadata;
     if (sharedData.metadata) {
       newMetadata = { ...sharedData.metadata };
+      
+      // anonymizedTitle이 있으면 hydrate
+      if (newMetadata.anonymizedTitle) {
+        newMetadata.hydratedTitle = hydrateStoryTemplate(newMetadata.anonymizedTitle, nameMap);
+      }
       
       // scenarioContext.characters hydrate (캐릭터 표시용)
       if (newMetadata.scenarioContext?.characters) {
         newMetadata.scenarioContext = {
           ...newMetadata.scenarioContext,
           characters: newMetadata.scenarioContext.characters.map((char: string) => {
-            // {{CHAR_N}} 패턴을 독자 입력값으로 치환
             return hydrateStoryTemplate(char, nameMap);
           }),
         };
@@ -705,7 +747,9 @@ export default function SharePage() {
     );
   }
 
-  const title = sharedData.title || '';
+  // V541.1: 리캐스팅 시 hydratedTitle 사용, 없으면 원본 title
+  const effectiveMetadata = hydratedMetadata || sharedData.metadata;
+  const title = effectiveMetadata?.hydratedTitle || sharedData.title || '';
   
   // 🛡️ V537.1: 실제 사용할 characterMetadata 결정 (서버 우선, 없으면 자동 감지)
   const effectiveCharacterMetadata = (sharedData.characterMetadata as CharacterMetadata[] | null) || detectedCharacterMetadata;

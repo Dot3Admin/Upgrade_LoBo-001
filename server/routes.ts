@@ -31,8 +31,9 @@ import { sseClients, getNextEventId, broadcastGroupChatMessage, broadcastMessage
 import { generateRelationshipMatrix, CharacterInfo } from "./relationshipMatrix";
 import { createAssistantForRoom, appendMessageToThread } from "./assistantManager";
 import { createHash } from 'crypto';
-import type { Agent } from '@shared/schema';
+import type { Agent, CharacterMetadata } from '@shared/schema';
 import { agentDocumentChunks, documents, insertAgentCanonSchema, insertAgentHumorSchema, groupChatAgents, groupChats, guestSessions, guestAnalytics, insertGuestSessionSchema, insertGuestAnalyticsSchema, users, groupChatUserAgentSettings, agentStats, characterSpeakingPatterns, tokenUsage, groupChatMessages, agentCanon, agentHumor, summonAnalytics, summonSessions, ghostUsers, bets, newsOdds, priceHistory, insertGhostUserSchema, insertBetSchema, type GhostUser, type Bet, type NewsOdds, avatarAssets, characterProfiles, provokerItems, messageLikes, shareSnapshots, insertShareSnapshotSchema, summonAuthors, insertSummonAuthorSchema, summonReactions, summonFollows } from '@shared/schema';
+import { anonymizeStoryText, extractNameVariationsFromContent } from '@shared/characterAnonymizer';
 import { db } from './db';
 import { eq, and, desc, sql, gte, lt, isNotNull, like, ne } from 'drizzle-orm';
 import { transformResponseForCanonLock } from "./canonLockTransformer";
@@ -18122,6 +18123,143 @@ Respond in JSON format:
         return res.status(400).json({ message: '메시지가 필요합니다.' });
       }
       
+      // V541.2: 캐릭터 이름 익명화 처리 (speaker 기반 변형 추출 + aliasMap 저장)
+      let processedCharacterMetadata: CharacterMetadata[] | null = characterMetadata || null;
+      let anonymizedTitle: string | null = null;
+      let storyTemplate: string | null = null;
+      let templateAliasMap: Record<string, string> | null = null;
+      
+      if (processedCharacterMetadata && Array.isArray(processedCharacterMetadata) && processedCharacterMetadata.length > 0) {
+        try {
+          // V541.2: Speaker 기반으로 각 캐릭터별 이름 변형 수집
+          const charVariationsMap: Record<string, Set<string>> = {};
+          
+          // 초기화: 각 캐릭터의 displayName을 기본 변형으로 설정
+          for (const meta of processedCharacterMetadata) {
+            charVariationsMap[meta.charKey] = new Set([meta.displayName, meta.displayName.toLowerCase().trim()]);
+          }
+          
+          // V541.3: 메시지에서 고유 speaker 추출 (출현 순서 유지)
+          const uniqueSpeakers: string[] = [];
+          const speakerToMessagesMap: Record<string, string[]> = {};
+          
+          for (const msg of messages) {
+            if (!msg.content) continue;
+            
+            // V520 형식에서 speaker 이름 추출: [이름] "대사"
+            const v520Match = msg.content.match(/^\[([^\]]+)\]\s*["「『""]/);
+            const speakerFromContent = v520Match ? v520Match[1].trim() : null;
+            const speakerName = msg.senderName || speakerFromContent;
+            
+            if (speakerName) {
+              const normalizedSpeaker = speakerName.toLowerCase().trim();
+              if (!uniqueSpeakers.includes(normalizedSpeaker)) {
+                uniqueSpeakers.push(normalizedSpeaker);
+              }
+              // 이 speaker의 메시지 콘텐츠 수집
+              if (!speakerToMessagesMap[normalizedSpeaker]) {
+                speakerToMessagesMap[normalizedSpeaker] = [];
+              }
+              speakerToMessagesMap[normalizedSpeaker].push(msg.content);
+            }
+          }
+          
+          // V541.3: Speaker를 캐릭터에 매핑 (1. 이름 매칭 시도, 2. 출현 순서로 fallback)
+          const unmatchedSpeakers = new Set(uniqueSpeakers);
+          
+          // 1차: 이름 유사도로 매칭 시도
+          for (const speaker of uniqueSpeakers) {
+            for (const meta of processedCharacterMetadata) {
+              const nameVariants = [meta.displayName.toLowerCase(), ...(meta.nameVariations || []).map(v => v.toLowerCase())];
+              if (nameVariants.includes(speaker)) {
+                charVariationsMap[meta.charKey].add(speaker);
+                // 원래 대소문자 유지 버전도 추가
+                const originalCase = uniqueSpeakers.find(s => s.toLowerCase().trim() === speaker);
+                if (originalCase) charVariationsMap[meta.charKey].add(originalCase);
+                unmatchedSpeakers.delete(speaker);
+                
+                // 이 speaker의 메시지에서 추가 변형 추출
+                for (const content of (speakerToMessagesMap[speaker] || [])) {
+                  const additionalVariations = extractNameVariationsFromContent(content, meta.displayName);
+                  additionalVariations.forEach(v => charVariationsMap[meta.charKey].add(v));
+                }
+                break;
+              }
+            }
+          }
+          
+          // 2차: 매칭 안 된 speaker들은 출현 순서로 캐릭터에 배정
+          const unmatchedArray = Array.from(unmatchedSpeakers);
+          let charIdx = 0;
+          for (const speaker of unmatchedArray) {
+            // 아직 speaker가 배정되지 않은 캐릭터 찾기
+            while (charIdx < processedCharacterMetadata.length) {
+              const meta = processedCharacterMetadata[charIdx];
+              // 이 캐릭터에 아직 다른 변형이 많이 없으면 (displayName만 있으면) 배정
+              if (charVariationsMap[meta.charKey].size <= 2) {
+                charVariationsMap[meta.charKey].add(speaker);
+                // 원래 대소문자 유지 버전도 추가
+                for (const msg of messages) {
+                  const v520Match = msg.content?.match(/^\[([^\]]+)\]\s*["「『""]/);
+                  const originalSpeaker = v520Match ? v520Match[1].trim() : msg.senderName;
+                  if (originalSpeaker && originalSpeaker.toLowerCase().trim() === speaker) {
+                    charVariationsMap[meta.charKey].add(originalSpeaker);
+                  }
+                }
+                
+                console.log(`[🎭 V541.3] Speaker "${speaker}" → ${meta.charKey} (${meta.displayName}) 출현 순서 매핑`);
+                charIdx++;
+                break;
+              }
+              charIdx++;
+            }
+          }
+          
+          // V541.2: aliasMap 생성 (alias → charKey, 긴 이름부터 정렬)
+          const allAliases: Array<{alias: string, charKey: string}> = [];
+          for (const [charKey, variations] of Object.entries(charVariationsMap)) {
+            for (const alias of variations) {
+              if (alias && alias.length > 0) {
+                allAliases.push({ alias, charKey });
+              }
+            }
+          }
+          // 긴 이름부터 정렬 (부분 매칭 방지)
+          allAliases.sort((a, b) => b.alias.length - a.alias.length);
+          
+          // templateAliasMap 저장용
+          templateAliasMap = {};
+          for (const { alias, charKey } of allAliases) {
+            templateAliasMap[alias] = charKey;
+          }
+          
+          // 메타데이터에 nameVariations 업데이트
+          processedCharacterMetadata = processedCharacterMetadata.map((meta: CharacterMetadata) => ({
+            ...meta,
+            nameVariations: Array.from(charVariationsMap[meta.charKey] || [meta.displayName]),
+          }));
+          
+          // 타이틀 익명화
+          anonymizedTitle = anonymizeStoryText(title || 'SUMMON 대화', processedCharacterMetadata);
+          
+          // storyTemplate 생성 (익명화된 전체 텍스트)
+          const anonymizedParts = messages.map((msg: any, idx: number) => {
+            const anonymizedContent = msg.content ? anonymizeStoryText(msg.content, processedCharacterMetadata!) : '';
+            const senderKey = msg.senderName ? anonymizeStoryText(msg.senderName, processedCharacterMetadata!) : '';
+            return `[MSG_${idx}]${senderKey}:::${anonymizedContent}`;
+          });
+          storyTemplate = anonymizedParts.join('\n---MSG_SEP---\n');
+          
+          console.log('[🎭 V541.2] 캐릭터 익명화 완료:', {
+            charCount: processedCharacterMetadata.length,
+            aliasCount: Object.keys(templateAliasMap).length,
+            chars: processedCharacterMetadata.map(c => ({ key: c.charKey, name: c.displayName, variations: c.nameVariations?.length || 0 })),
+          });
+        } catch (anonymizeError) {
+          console.error('[🎭 V541.2] 익명화 실패, 원본 유지:', anonymizeError);
+        }
+      }
+      
       // V2.0: authorId 검증
       let validAuthorId: string | null = null;
       if (authorId && typeof authorId === 'string' && authorId.length === 36) {
@@ -18150,11 +18288,17 @@ Respond in JSON format:
         shareId = existingSnapshot.shareId;
         await db.update(shareSnapshots)
           .set({
-            title: title || 'SUMMON 대화',
-            messages: messages,
+            title: title || 'SUMMON 대화',  // 원본 타이틀 유지
+            messages: messages,  // 원본 메시지 유지 (작가 본인 보기용)
             speakerChips: speakerChips || [],
-            metadata: metadata || {},
-          characterMetadata: characterMetadata || null,
+            metadata: {
+              ...(metadata || {}),
+              anonymizedTitle: anonymizedTitle,
+              templateAliasMap: templateAliasMap,  // V541.2: 역방향 hydration용 alias 맵
+            },
+            characterMetadata: processedCharacterMetadata,
+            storyTemplate: storyTemplate,  // 익명화된 템플릿 (리캐스팅용)
+            isAnonymized: processedCharacterMetadata !== null && storyTemplate !== null,
           })
           .where(eq(shareSnapshots.id, existingSnapshot.id));
         console.log('[🔄 SHARE] 기존 스냅샷 업데이트:', { shareId, id: existingSnapshot.id });
@@ -18167,11 +18311,17 @@ Respond in JSON format:
           shareId,
           embedCode: embedCode || null,
           groupChatId: groupChatId || null,
-          title: title || 'SUMMON 대화',
-          messages: messages,
+          title: title || 'SUMMON 대화',  // 원본 타이틀 유지
+          messages: messages,  // 원본 메시지 유지 (작가 본인 보기용)
           speakerChips: speakerChips || [],
-          metadata: metadata || {},
-          characterMetadata: characterMetadata || null,
+          metadata: {
+            ...(metadata || {}),
+            anonymizedTitle: anonymizedTitle,
+            templateAliasMap: templateAliasMap,  // V541.2: 역방향 hydration용 alias 맵
+          },
+          characterMetadata: processedCharacterMetadata,
+          storyTemplate: storyTemplate,  // 익명화된 템플릿 (리캐스팅용)
+          isAnonymized: processedCharacterMetadata !== null && storyTemplate !== null,
           createdBy: createdBy || 'anonymous',
           authorId: validAuthorId,
         }).returning();

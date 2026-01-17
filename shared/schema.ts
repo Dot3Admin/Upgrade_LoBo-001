@@ -301,6 +301,7 @@ export type CharacterMetadata = {
   charKey: string;              // 익명화 키값 (예: "CHAR_1", "CHAR_2")
   originalName: string;         // 원본 실명 (서버에만 저장, 공유 URL에 포함 금지)
   displayName: string;          // 표시용 이름 (괄호 내용 제외)
+  nameVariations?: string[];    // V541: 다국어 이름 변형 (예: ["윤아", "Yoona", "ユナ"]) - 익명화 매칭용
   traitDescription?: string;    // 괄호 안 설정 (예: "30대 남성 CEO")
   gender: GenderType;           // 성별
   ageGroup: AgeGroupType;       // 연령대
@@ -316,6 +317,7 @@ export const characterMetadataSchema = z.object({
   charKey: z.string(),
   originalName: z.string(),
   displayName: z.string(),
+  nameVariations: z.array(z.string()).optional(), // V541: 다국어 이름 변형
   traitDescription: z.string().optional(),
   gender: z.enum(GENDER_OPTIONS),
   ageGroup: z.enum(AGE_GROUP_OPTIONS),

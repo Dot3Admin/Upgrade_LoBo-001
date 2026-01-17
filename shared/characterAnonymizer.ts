@@ -486,7 +486,69 @@ export function enrichAllWithPersonaLabels(metadataList: CharacterMetadata[]): C
 }
 
 /**
+ * V541: AI 생성 콘텐츠에서 캐릭터 이름의 다국어 변형 추출
+ * @param content AI 생성 콘텐츠
+ * @param displayName 원본 표시 이름
+ * @returns 발견된 이름 변형 배열 (displayName 포함)
+ */
+export function extractNameVariationsFromContent(content: string, displayName: string): string[] {
+  const variations = new Set<string>([displayName]);
+  
+  // V520 형식 "[이름] \"대사\"" 에서 이름 추출
+  const v520Pattern = /\[([^\]]+)\]\s*["「『""]/g;
+  let match;
+  while ((match = v520Pattern.exec(content)) !== null) {
+    const foundName = match[1].trim();
+    if (foundName && foundName.length > 0 && foundName.length < 50) {
+      variations.add(foundName);
+    }
+  }
+  
+  // 일반 대화 형식 "이름: 대사" 에서 이름 추출
+  const colonPattern = /^([^:\n]{1,30}):/gm;
+  while ((match = colonPattern.exec(content)) !== null) {
+    const foundName = match[1].trim();
+    // 시스템 라벨이나 일반 단어 제외
+    if (foundName && 
+        foundName.length > 0 && 
+        foundName.length < 30 &&
+        !['NARRATOR', 'HOST', 'System', 'Note', 'Scene'].includes(foundName)) {
+      variations.add(foundName);
+    }
+  }
+  
+  return Array.from(variations);
+}
+
+/**
+ * V541: 캐릭터 메타데이터에서 모든 이름 변형을 수집하여 이름-charKey 매핑 생성
+ * @param characterMetadata 캐릭터 메타데이터 배열
+ * @returns 이름 → charKey 매핑 (긴 이름부터 정렬)
+ */
+function buildNameToCharKeyMap(characterMetadata: CharacterMetadata[]): Array<{ name: string; charKey: string }> {
+  const mappings: Array<{ name: string; charKey: string }> = [];
+  
+  for (const meta of characterMetadata) {
+    // displayName 추가
+    mappings.push({ name: meta.displayName, charKey: meta.charKey });
+    
+    // nameVariations 추가 (있는 경우)
+    if (meta.nameVariations && meta.nameVariations.length > 0) {
+      for (const variation of meta.nameVariations) {
+        if (variation && variation !== meta.displayName) {
+          mappings.push({ name: variation, charKey: meta.charKey });
+        }
+      }
+    }
+  }
+  
+  // 긴 이름부터 정렬 (부분 매칭 방지)
+  return mappings.sort((a, b) => b.name.length - a.name.length);
+}
+
+/**
  * 원본 텍스트에서 캐릭터 이름을 {{CHAR_N}} 키로 치환
+ * V541: nameVariations 배열의 모든 변형도 치환
  * @param text 원본 스토리 텍스트
  * @param characterMetadata 캐릭터 메타데이터 배열
  * @returns 치환된 템플릿 텍스트
@@ -494,18 +556,16 @@ export function enrichAllWithPersonaLabels(metadataList: CharacterMetadata[]): C
 export function anonymizeStoryText(text: string, characterMetadata: CharacterMetadata[]): string {
   let result = text;
   
-  // 이름 길이 순으로 정렬 (긴 이름부터 치환하여 부분 매칭 방지)
-  const sortedMetadata = [...characterMetadata].sort(
-    (a, b) => b.displayName.length - a.displayName.length
-  );
+  // V541: 모든 이름 변형을 포함한 매핑 생성
+  const nameMappings = buildNameToCharKeyMap(characterMetadata);
   
-  for (const meta of sortedMetadata) {
+  for (const { name, charKey } of nameMappings) {
     // 정규식 특수문자 이스케이프
-    const escapedName = meta.displayName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const escapedName = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     
     // 단어 경계를 고려한 치환 (한글은 단어 경계가 없으므로 간단히 처리)
     const regex = new RegExp(escapedName, 'g');
-    result = result.replace(regex, `{{${meta.charKey}}}`);
+    result = result.replace(regex, `{{${charKey}}}`);
   }
   
   return result;
