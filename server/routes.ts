@@ -10653,6 +10653,23 @@ ${lastScene.cliffhanger}
                 const lang = (effectiveLanguageCode === 'ko' ? 'ko' : 'en') as 'ko' | 'en';
                 
                 if (isCreativeGenreForChips) {
+                  // 🎬 V547.0: Character Fallback - scenarioContext.characters에서 폴백
+                  if (chipsWithArchetypes.length === 0 && scenarioContext?.characters && scenarioContext.characters.length > 0) {
+                    console.log(`[🎬 V547.0 CHARACTER FALLBACK] chipsWithArchetypes 비어있음 - scenarioContext.characters에서 ${scenarioContext.characters.length}명 복구`);
+                    chipsWithArchetypes = scenarioContext.characters.map((name, idx) => ({
+                      name,
+                      nameLocal: name,
+                      stance: 'neutral',
+                      archetypeId: idx === 0 ? 'protagonist' : 'authority',
+                      isParticipant: true,
+                    }));
+                  }
+                  
+                  // 🎬 V547.0: 여전히 비어있으면 경고 로그
+                  if (chipsWithArchetypes.length === 0) {
+                    console.warn(`[⚠️ V547.0 CHARACTER EMPTY] 창작 장르 (${scenarioGenreForChips}) - 캐릭터 없음! LLM이 임의 캐릭터 생성 가능`);
+                  }
+                  
                   // 🎬 V109.0: 창작 장르 - 확장 없이 사용자 캐스팅만 사용
                   suggestionChipsData = chipsWithArchetypes;
                   console.log(`[🎬 V109.0 CHARACTER ISOLATION] Creative genre (${scenarioGenreForChips}) - 12개 확장 스킵, 캐스팅된 ${chipsWithArchetypes.length}명만 사용`);
