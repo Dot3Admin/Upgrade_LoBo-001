@@ -9828,11 +9828,56 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
     
     // 🎯 Step 206 Fix: Context briefing을 먼저 표시하고 지연 후 mutation 시작
     const startMutation = () => {
-      // 🎬 V99.0 + V113.0: ScenarioObject 통합 - BasicInput + ExpandedInput + Character Lockdown
-      // V113.0: characters와 genre를 포함하여 백엔드에서 캐릭터 격리 가능
-      const selectedCharactersForContext = characterInputChips.length > 0 
-        ? characterInputChips 
-        : speakerChips.filter(s => s.isExisting || s.isNew).map(s => s.name);
+      // 🎬 V99.0 + V113.0 + V547.2: ScenarioObject 통합 - Character Lockdown 강화
+      // V547.2: 4단계 독립적 캐릭터 복구 (else if 체인 제거)
+      let selectedCharactersForContext: string[] = [];
+      
+      // 1단계: characterInputChips에서 가져오기 (사용자가 직접 입력한 캐릭터)
+      if (characterInputChips.length > 0) {
+        selectedCharactersForContext = [...characterInputChips];
+        console.log('[🎬 V547.2] Characters from characterInputChips:', selectedCharactersForContext.length);
+      }
+      
+      // 2단계: speakerChips에서 가져오기 (기존 화자들) - 독립 단계
+      if (selectedCharactersForContext.length === 0 && speakerChips.length > 0) {
+        const validSpeakers = speakerChips
+          .filter(s => s.name && s.name !== '__NARRATOR__' && !s.name.startsWith('__'))
+          .map(s => s.name);
+        if (validSpeakers.length > 0) {
+          selectedCharactersForContext = validSpeakers;
+          console.log('[🎬 V547.2] Characters from speakerChips:', selectedCharactersForContext.length);
+        }
+      }
+      
+      // 3단계: sceneHistory에서 가져오기 (이전 씬의 캐릭터들) - 독립 단계
+      if (selectedCharactersForContext.length === 0 && sceneHistory.length > 0) {
+        const lastSceneChars = sceneHistory[sceneHistory.length - 1]?.characters || [];
+        if (lastSceneChars.length > 0) {
+          selectedCharactersForContext = [...lastSceneChars];
+          console.log('[🎬 V547.2] Characters from sceneHistory:', selectedCharactersForContext.length);
+        }
+      }
+      
+      // 4단계: displayedMessages에서 화자 추출 (최후의 폴백) - 개선된 정규식
+      if (selectedCharactersForContext.length === 0 && displayedMessages.length > 0) {
+        const speakersFromMessages = new Set<string>();
+        displayedMessages.forEach(m => {
+          // 대화 화자 패턴: [한글/영문 이름] (숫자/특수문자 제외, 1-20자)
+          const matches = (m.content || '').matchAll(/\[([A-Za-z가-힣\s]{1,20})\]/g);
+          for (const match of matches) {
+            const name = match[1].trim();
+            // 단어 블랙리스트: 스테이지 디렉션 키워드 제외
+            const blacklist = ['note', 'scene', 'act', 'end', 'cut', 'fade', 'time', '시간', '장소', '배경', '효과'];
+            if (name && !blacklist.some(b => name.toLowerCase().includes(b))) {
+              speakersFromMessages.add(name);
+            }
+          }
+        });
+        if (speakersFromMessages.size > 0) {
+          selectedCharactersForContext = Array.from(speakersFromMessages);
+          console.log('[🎬 V547.2] Characters from displayedMessages:', selectedCharactersForContext.length);
+        }
+      }
       
       // 🎬 V116.0: coreSituation 우선순위 - directorsNoteFields (최신) > scenarioFields (기존)
       const activeSituation = directorsNoteFields.coreSituation || scenarioFields.coreSituation || undefined;
