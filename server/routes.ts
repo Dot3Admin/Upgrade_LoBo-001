@@ -9703,7 +9703,16 @@ ${lastScene.cliffhanger}
           // 세션에 저장된 언어가 있는지 확인
           const lockedLanguage = sessionCache.get(sessionLanguageKey) as string | undefined;
           
-          if (countryDerivedLang) {
+          // 🎬 V545.2: 창작 장르에서는 명시적 languageCode(= storyLanguage)가 국가 언어보다 우선
+          // isCreativeGenreNormalized()를 사용하여 한국어/영어 장르 모두 처리 (예: '로맨스', 'romance')
+          const isCreativeGenreForLang = isCreativeGenreNormalized(scenarioContext?.genre);
+          const hasExplicitLanguageCode = languageCode && languageCode.trim() !== '';
+          
+          if (isCreativeGenreForLang && hasExplicitLanguageCode) {
+            // 🌐 V545.2: 창작 장르에서는 storyLanguage(= languageCode)가 최우선
+            effectiveLanguageCode = normalizeLanguageCode(languageCode);
+            console.log(`[🌐 V545.2 STORY_LANGUAGE_PRIORITY] 창작 장르 (${scenarioContext?.genre}) - storyLanguage 우선: ${effectiveLanguageCode} (languageCode=${languageCode}, 국가=${selectedCountry})`);
+          } else if (countryDerivedLang) {
             // 🌍 V530.2: selectedCountry 기반 언어가 있으면 LANGUAGE_LOCK 우회
             effectiveLanguageCode = countryDerivedLang;
             console.log(`[🌍 V530.2 COUNTRY_PRIORITY] 국가 기반 언어 우선 적용: ${effectiveLanguageCode} (selectedCountry: ${selectedCountry})`);
