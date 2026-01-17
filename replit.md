@@ -38,6 +38,7 @@ The backend is developed with Node.js, Express.js (TypeScript), and Replit Auth.
 -   **Persona Orchestration**: Features dynamic mentioned persona extraction, inline objective summary for new conversations, and "Persona Rampage Direct Injection" for LLM-generated titles and casual speech patterns.
 -   **Multi-Language Prompt Template System**: Supports ko/en/ja across all debate prompts with language-neutral output.
 -   **Turn Guarantee System**: Implements smart retry logic with forced alert messages to ensure minimum turn counts.
+-   **V545.4 Scene Description Echo Prevention**: Prevents AI from copying Director's Note "coreSituation" text verbatim into responses. Added V545.4 directives to V134.0/V136.0 Literary Content Engine forbidden sections (ko/en) and stakeholderHeader templates (ko/en/ja). Key rule: After Stage Direction, jump straight into dialogue/action without restating the core situation as a summary paragraph. This ensures situations are shown through dialogue and behavior rather than duplicated as text descriptions.
 
 ### System Design Choices
 The project utilizes PostgreSQL (Neon serverless) with Drizzle ORM. The database schema supports users, agents, conversations, messages, documents, card folders, card layouts, guest sessions, and guest analytics, including document embeddings and structured timeline data.
