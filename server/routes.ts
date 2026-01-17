@@ -8901,19 +8901,29 @@ ${lastScene.cliffhanger}
         }
       }
       
-      // 사용자 질문 메시지 저장 (🎯 Step 16v2: DEEPDIVE 프리픽스 제거된 cleanQuestion 사용)
-      const userMessage = await storage.createGroupChatMessage({
-        groupChatId: groupChatId,
-        content: displayQuestion,
-        senderId: null,
-        senderName: guestToken ? 'Guest' : 'Anonymous',
-        agentId: null,
-        questionAsked: null,
-        analysisResult: null,
-        debateMode: null,
-        metaPromptSnapshot: null,
-        matrixSnapshot: null
-      });
+      // 🎬 V546.4: coreSituation이 question으로 전달된 경우 사용자 메시지 저장 스킵
+      // Director's Note에서 coreSituation만 입력한 경우, 이 텍스트가 화면에 표시되지 않도록 함
+      const isCoreSituationAsQuestion = scenarioContext?.coreSituation && 
+        displayQuestion.trim() === scenarioContext.coreSituation.trim();
+      
+      let userMessage: any = null;
+      if (!isCoreSituationAsQuestion) {
+        // 사용자 질문 메시지 저장 (🎯 Step 16v2: DEEPDIVE 프리픽스 제거된 cleanQuestion 사용)
+        userMessage = await storage.createGroupChatMessage({
+          groupChatId: groupChatId,
+          content: displayQuestion,
+          senderId: null,
+          senderName: guestToken ? 'Guest' : 'Anonymous',
+          agentId: null,
+          questionAsked: null,
+          analysisResult: null,
+          debateMode: null,
+          metaPromptSnapshot: null,
+          matrixSnapshot: null
+        });
+      } else {
+        console.log(`[🎬 V546.4] Skipping user message save - coreSituation used as question (${displayQuestion.length} chars)`);
+      }
 
       // lastMessageAt 업데이트
       await storage.updateGroupChat(groupChat.id, {
@@ -9345,7 +9355,8 @@ ${lastScene.cliffhanger}
       }
       
       // 🎬 Step 43: userTurnId 생성 (스트리밍 추적용)
-      const userTurnId = userMessage.id;
+      // 🎬 V546.4: userMessage가 null일 수 있음 (coreSituation 스킵 시)
+      const userTurnId = userMessage?.id;
       
       // 🎯 Step 62: 앵커 티저 전에 Evidence 수집 (하이브리드 접근)
       // 시간에 민감한 사실 오류 방지 (예: BTS 재결합 vs 흩어짐)
@@ -11524,8 +11535,9 @@ ${lastScene.cliffhanger}
       // 🧠 Step 51: Deep Search 가용성 명시적 플래그
       const deepSearchAvailable = finalPoolId !== null;
       
+      // 🎬 V546.4: userMessage가 null일 수 있음 (coreSituation 스킵 시)
       res.json({ 
-        message: userMessage,
+        message: userMessage || { id: null, content: null, skipped: true },
         status: 'processing',
         info: '시나리오 생성 중입니다. 잠시 후 답변이 표시됩니다.',
         poolId: finalPoolId,  // 🧠 Step 51 Fix: 이제 항상 유효한 poolId 반환
