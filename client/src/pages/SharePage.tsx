@@ -290,6 +290,11 @@ const WebNovelContent = ({
   
   let cleanedContent = stripRoleLabelAndMetadata(content);
   
+  // 🛡️ V541.6: 이중 따옴표("") → 단일 따옴표(") 정규화
+  // DB에서 [이름] ""대사"" 형식으로 저장된 경우 V520 패턴 매칭이 실패함
+  // 이중 따옴표를 단일 따옴표로 변환하여 정규식이 정상 매칭되도록 함
+  cleanedContent = cleanedContent.replace(/""/g, '"');
+  
   // 전체를 감싸는 바깥 따옴표 제거
   if ((cleanedContent.startsWith('"') && cleanedContent.endsWith('"')) ||
       (cleanedContent.startsWith('"') && cleanedContent.endsWith('"'))) {
