@@ -766,6 +766,20 @@ export default function SharePage() {
       />
     );
   }
+  
+  // 🛡️ V541.4: 익명화된 콘텐츠인데 아직 hydration 전이면 로딩 표시 (플레이스홀더 노출 방지)
+  const needsHydration = (sharedData.isAnonymized || detectedCharacterMetadata?.length) && !hydratedNameMap;
+  if (needsHydration && !showSummonBridge) {
+    // useEffect에서 showSummonBridge가 설정될 때까지 대기
+    return (
+      <div className="min-h-screen bg-gradient-to-b from-[#0a1929] via-[#1a1a3a] to-[#0a0a1a] flex items-center justify-center">
+        <div className="text-center">
+          <div className="w-12 h-12 border-4 border-purple-500/30 border-t-purple-500 rounded-full animate-spin mx-auto mb-4" />
+          <p className="text-slate-400">Loading...</p>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className={NOVEL_STYLE.wrapper}>
