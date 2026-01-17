@@ -2110,6 +2110,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
     speakerId: string;
     speakerLabel: string;
     text: string;
+    rawContent?: string;  // 🛡️ V520.22: 원본 V520 패턴 보존 (공유 시 [이름] "대사" 포맷 유지)
     linkedReceiptIds?: number[];
     references?: TurnReference[];  // 🎯 V86.0: AI 추론 근거
     speakerPosition?: 'left' | 'right';  // 🎬 V132.9: Director Mode 위치 편집 저장용
@@ -2744,6 +2745,7 @@ export default function CallNAskUnified({ embedCode, guestToken, agents, groupCh
               speakerId: turn.speakerId,
               speakerLabel: turn.speakerLabel,
               text: turn.text,
+              rawContent: turn.text,  // 🛡️ V520.22: 원본 V520 패턴 보존 (공유 시 [이름] "대사" 포맷 유지)
               linkedReceiptIds: turn.linkedReceiptIds,
               references: turn.references,  // 🎯 V86.0: AI 추론 근거 전달
               sceneGenre: activeScenarioGenreRef.current || normalizeGenreFE(selectedGenre) || undefined,  // 📖 V520.17: ref 우선 (Scene 전환 후에도 유지)
@@ -3722,6 +3724,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
   interface SavedFanficTurn {
     speaker: string;
     content: string;
+    rawContent?: string;  // 🛡️ V520.22: 원본 V520 패턴 보존 (공유 시 [이름] "대사" 포맷 유지)
     // 🎬 V160.10: 스타일 정보 추가
     textColor?: string;         // 대사 색상 (Director 편집)
     narrationColor?: string;    // 지문 색상 (Director 편집)
@@ -3965,6 +3968,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
           return { 
             speaker: speakerLabel, 
             content: edited?.content ?? t.text,
+            rawContent: t.rawContent || t.text,  // 🛡️ V520.22: 원본 V520 패턴 보존
             textColor: edited?.textColor ?? cachedColor?.primary,
             narrationColor: edited?.narrationColor,
             position: edited?.position,
@@ -3982,6 +3986,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
           return { 
             speaker: speakerLabel, 
             content: edited?.content ?? m.content,
+            rawContent: m.content,  // 🛡️ V520.22: 원본 V520 패턴 보존
             textColor: edited?.textColor ?? cachedColor?.primary,
             narrationColor: edited?.narrationColor,
             position: edited?.position,
@@ -5586,6 +5591,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
           return { 
             speaker: speakerLabel, 
             content: edited?.content ?? t.text,
+            rawContent: t.rawContent || t.text,  // 🛡️ V520.22: 원본 V520 패턴 보존
             textColor: edited?.textColor ?? cachedColor?.primary,
             narrationColor: edited?.narrationColor,
             position: edited?.position,
@@ -5603,6 +5609,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
           return { 
             speaker: speakerLabel, 
             content: edited?.content ?? m.content,
+            rawContent: m.content,  // 🛡️ V520.22: 원본 V520 패턴 보존
             textColor: edited?.textColor ?? cachedColor?.primary,
             narrationColor: edited?.narrationColor,
             position: edited?.position,
@@ -5816,6 +5823,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
             speakerId: t.speaker,
             speakerLabel: t.speaker, 
             text: t.content,
+            rawContent: t.rawContent || t.content,  // 🛡️ V520.22: 원본 V520 패턴 복원
             // 🎬 V160.10: speakerPosition도 복원
             speakerPosition: t.position,
             // 📖 V520.17: sceneGenre 복원 - 저장된 per-turn 장르 우선, fanfic.genre는 레거시 폴백
@@ -6016,9 +6024,10 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
       const authorUuid = localStorage.getItem('summon_author_uuid_v2') || localStorage.getItem('summon_author_uuid') || ensureAuthorUuid();
       
       // 메시지 형식 변환 (turns → messages)
+      // 🛡️ V520.22: rawContent 우선 사용 (V520 패턴 [이름] "대사" 보존)
       const messages = fanfic.turns.map((turn, idx) => ({
         id: idx,
-        content: turn.content,
+        content: turn.rawContent || turn.content,  // 🛡️ V520.22: 원본 V520 패턴 우선
         senderName: turn.speaker,
         createdAt: fanfic.updatedAt || new Date().toISOString(),
       }));
@@ -7709,6 +7718,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
           speakerId: m.senderName || m.agentName || '화자',
           speakerLabel: m.senderName || m.agentName || '화자',
           text: m.content,
+          rawContent: m.content,  // 🛡️ V520.22: 원본 V520 패턴 보존 (공유 시 [이름] "대사" 포맷 유지)
           linkedReceiptIds: undefined,
           references: undefined,
           speakerPosition: m.position as 'left' | 'right' | undefined,
