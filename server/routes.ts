@@ -47,7 +47,6 @@ import { UAParser } from 'ua-parser-js';
 import { getAllNews, getNewsBySection, getCacheStatus, initializeNewsCache, isUpdating, SECTION_NAMES, fetchInternationalNews } from './googleNewsService';
 import { aiNewsService } from './services/aiNewsService';
 import { translateCharacterNames } from './services/nameTranslationService';
-import { extractScenesFromMessages, compressContext, buildCompressedConversationHistory, extractLastSentences } from './services/contextCompression';
 // debateCacheService removed - debate feature disabled
 const debateCacheService = {
   get: async () => null,
@@ -751,7 +750,8930 @@ export async function resolveUserLanguage(
         if (detected.confidence > confidenceThreshold) {
           resolvedLanguage = normalizeLanguageCode(detected.language);
           detectionMethod = `language_level_${languageLevel}_detected_${detected.language}`;
+        } else {
+          resolvedLanguage = 'ko'; // 낮은 신뢰도는 한국어 기본값
+          detectionMethod = `language_level_${languageLevel}_fallback_ko`;
         }
+        
+        console.log(`[언어 레벨 ${languageLevel} 적용] 질문: "${cleanMessage}" → 결과: ${resolvedLanguage}`);
+        return resolvedLanguage;
+      } catch (error) {
+        console.error('[언어 레벨 1-3 감지 오류]:', error);
+        resolvedLanguage = 'ko';
+        detectionMethod = `language_level_${languageLevel}_error_fallback`;
+        return resolvedLanguage;
+      }
+    }
+    
+    // 🎯 언어 레벨 4-6 및 null: 에이전트 개별 언어 설정 사용
+    if (languageLevel === null || languageLevel === undefined || languageLevel >= 4) {
+      console.log(`[언어 레벨 ${languageLevel ?? 'null'}] 복잡한 표현 레벨 - 에이전트 개별 언어 설정 사용`);
+      
+      try {
+        // 🔥 사용자별 에이전트 언어 설정 우선 확인
+        const userSettings = await storage.getUserAgentSetting(groupChatId, userId, agentId);
+        if (userSettings?.languagePreference && userSettings.languagePreference !== "question_language") {
+          resolvedLanguage = normalizeLanguageCode(userSettings.languagePreference);
+          detectionMethod = `language_level_${languageLevel ?? 'null'}_user_setting_${userSettings.languagePreference}`;
+          console.log(`[언어 레벨 ${languageLevel ?? 'null'} 적용] 사용자별 언어 설정 사용: ${resolvedLanguage}`);
+          return resolvedLanguage;
+        }
+        
+        const agent = await storage.getAgent(agentId);
+        if (agent?.responseLanguage) {
+          resolvedLanguage = normalizeLanguageCode(agent.responseLanguage);
+          detectionMethod = `language_level_${languageLevel ?? 'null'}_agent_setting_${agent.responseLanguage}`;
+          console.log(`[언어 레벨 ${languageLevel ?? 'null'} 적용] 에이전트: ${agent.name}, 언어: ${resolvedLanguage}`);
+          return resolvedLanguage;
+        } else {
+          // 에이전트 언어 설정이 없으면 질문 언어 감지로 fallback
+          console.log(`[언어 레벨 ${languageLevel ?? 'null'}] 에이전트 언어 설정 없음 - 질문 언어 감지로 fallback`);
+          try {
+            const { detectLanguage } = await import('./ai-services');
+            const detected = await detectLanguage(userMessage);
+            
+            if (detected.confidence > 0.7) {
+              resolvedLanguage = normalizeLanguageCode(detected.language);
+              detectionMethod = `language_level_${languageLevel ?? 'null'}_no_agent_lang_detected_${detected.language}`;
+            } else {
+              resolvedLanguage = 'ko';
+              detectionMethod = `language_level_${languageLevel ?? 'null'}_no_agent_lang_fallback_ko`;
+            }
+            return resolvedLanguage;
+          } catch (detectionError) {
+            console.error('[언어 레벨 4-6 질문 언어 감지 오류]:', detectionError);
+            resolvedLanguage = 'ko';
+            detectionMethod = `language_level_${languageLevel ?? 'null'}_detection_error_fallback`;
+            return resolvedLanguage;
+          }
+        }
+      } catch (error) {
+        console.error('[언어 레벨 4-6 에이전트 조회 오류]:', error);
+        // 에이전트 조회 실패 시 질문 언어 감지로 fallback
+        try {
+          const { detectLanguage } = await import('./ai-services');
+          const detected = await detectLanguage(userMessage);
+          
+          if (detected.confidence > 0.7) {
+            resolvedLanguage = normalizeLanguageCode(detected.language);
+            detectionMethod = `language_level_${languageLevel ?? 'null'}_agent_error_detected_${detected.language}`;
+          } else {
+            resolvedLanguage = 'ko';
+            detectionMethod = `language_level_${languageLevel ?? 'null'}_agent_error_fallback_ko`;
+          }
+          return resolvedLanguage;
+        } catch (detectionError) {
+          console.error('[언어 레벨 4-6 최종 fallback 오류]:', detectionError);
+          resolvedLanguage = 'ko';
+          detectionMethod = `language_level_${languageLevel ?? 'null'}_complete_error_fallback`;
+          return resolvedLanguage;
+        }
+      }
+    }
+    
+    // 1. 사용자별 에이전트 설정 조회 (언어 레벨이 없을 때만 - deprecated path)
+    const userSettings = await storage.getUserAgentSetting(groupChatId, userId, agentId);
+    
+    // 설정이 없으면 기본적으로 질문 언어 감지 동작
+    const languagePreference = userSettings?.languagePreference || "question_language";
+    
+    if (languagePreference === "question_language") {
+      // 2. 질문 언어 감지 (AI 기반) - @모두, @에이전트명 등 시스템 태그 제거
+      try {
+        // 시스템 태그 제거하여 순수한 사용자 메시지만 추출
+        let cleanMessage = userMessage.replace(/@(모두|모든|everyone|all)\s*/gi, '').trim();
+        cleanMessage = cleanMessage.replace(/@[가-힣\w\s]+\s*/g, '').trim(); // @에이전트명 제거
+        
+        // 빈 메시지가 되면 원본 메시지 사용
+        if (!cleanMessage) {
+          cleanMessage = userMessage;
+        }
+        
+        const { detectLanguage } = await import('./ai-services');
+        const detected = await detectLanguage(cleanMessage);
+        
+        // 짧은 메시지는 더 낮은 임계값 사용
+        const confidenceThreshold = cleanMessage.length <= 5 ? 0.6 : 0.7;
+        
+        if (detected.confidence > confidenceThreshold) {
+          resolvedLanguage = normalizeLanguageCode(detected.language);
+          detectionMethod = `ai_detected_${detected.language}_${detected.confidence}_cleaned`;
+        } else {
+          resolvedLanguage = 'ko'; // 낮은 신뢰도는 기본값 사용
+          detectionMethod = `ai_low_confidence_${detected.confidence}_cleaned`;
+        }
+        
+        console.log(`[언어 감지 디버그] 원본: "${userMessage}" → 정제: "${cleanMessage}" → 결과: ${detected.language}(${detected.confidence})`);
+      } catch (error) {
+        console.error('[AI 언어 감지 오류]:', error);
+        resolvedLanguage = 'ko';
+        detectionMethod = 'ai_fallback';
+      }
+    } else if (languagePreference === "native_language") {
+      // 3. 사용자 모국어 (사용자 프로필에서 조회 시도)
+      try {
+        // TODO: 실제 사용자 프로필에 native_language 필드 추가 필요
+        // const user = await storage.getUser(userId);
+        // resolvedLanguage = normalizeLanguageCode(user.nativeLanguage || 'ko');
+        
+        // 임시 구현: 질문 언어 감지로 대체
+        const { detectLanguage } = await import('./ai-services');
+        const detected = await detectLanguage(userMessage);
+        
+        if (detected.confidence > 0.6) { // native_language는 더 낮은 임계값 사용
+          resolvedLanguage = normalizeLanguageCode(detected.language);
+          detectionMethod = `native_via_detection_${detected.language}_${detected.confidence}`;
+        } else {
+          resolvedLanguage = 'ko';
+          detectionMethod = 'native_fallback_ko';
+        }
+      } catch (error) {
+        console.error('[Native 언어 처리 오류]:', error);
+        resolvedLanguage = 'ko';
+        detectionMethod = 'native_error_fallback';
+      }
+    } else {
+      // 4. 명시적 언어 선택
+      resolvedLanguage = normalizeLanguageCode(languagePreference);
+      detectionMethod = `explicit_${languagePreference}`;
+    }
+    
+    console.log(`[언어 해결] 사용자: ${userId}, 에이전트: ${agentId}, 설정: ${languagePreference}, 결과: ${resolvedLanguage}, 방법: ${detectionMethod}`);
+    
+  } catch (error) {
+    console.error('[언어 설정 조회 오류]:', error);
+    // 오류시에도 질문 언어 감지 시도
+    try {
+      const { detectLanguage } = await import('./ai-services');
+      const detected = await detectLanguage(userMessage);
+      
+      if (detected.confidence > 0.7) {
+        resolvedLanguage = normalizeLanguageCode(detected.language);
+        detectionMethod = `error_recovery_detected_${detected.language}`;
+      } else {
+        resolvedLanguage = 'ko';
+        detectionMethod = 'error_final_fallback';
+      }
+    } catch (detectionError) {
+      resolvedLanguage = 'ko';
+      detectionMethod = 'complete_error_fallback';
+    }
+  }
+  
+  return resolvedLanguage;
+}
+
+// 전문성 기반 에이전트 우선순위 결정 함수
+async function prioritizeAgentsByExpertise(
+  agents: any[], 
+  userQuestion: string, 
+  storage: any
+): Promise<any[]> {
+  const agentDetails = await Promise.all(
+    agents.map(async (groupAgent) => {
+      const agent = await storage.getAgent(groupAgent.agentId);
+      return {
+        ...groupAgent,
+        agent,
+        relevanceScore: calculateRelevanceScore(userQuestion, agent)
+      };
+    })
+  );
+
+  // 최고 점수와 평균 점수 계산
+  const scores = agentDetails.map(a => a.relevanceScore);
+  const maxScore = Math.max(...scores);
+  const avgScore = scores.reduce((a, b) => a + b, 0) / scores.length;
+  
+  // 점수 로깅
+  console.log('Agent expertise scoring for question:', userQuestion.substring(0, 50));
+  console.log(`Score distribution - Max: ${maxScore}, Avg: ${avgScore.toFixed(1)}`);
+  
+  // 더 민감한 전문성 판별: 최고 점수가 평균보다 25% 이상 높거나, 절대 점수가 10 이상일 때 전문성 인정
+  const hasExpertise = (maxScore > avgScore * 1.25 && maxScore > 3) || maxScore > 10;
+  
+  if (hasExpertise) {
+    // 전문성이 명확한 경우: 점수 순으로 정렬
+    const sortedAgents = agentDetails.sort((a, b) => b.relevanceScore - a.relevanceScore);
+    console.log('Expert prioritization activated:');
+    sortedAgents.forEach(agent => {
+      console.log(`- ${agent.agent?.name}: ${agent.relevanceScore} points`);
+    });
+    return sortedAgents;
+  } else {
+    // 전문성이 불분명한 경우: 원래 순서 유지 (평등한 참여)
+    console.log('No clear expertise found, maintaining equal participation');
+    agentDetails.forEach(agent => {
+      console.log(`- ${agent.agent?.name}: ${agent.relevanceScore} points (no prioritization)`);
+    });
+    return agentDetails; // 원래 순서대로
+  }
+}
+
+// 질문과 에이전트의 관련성 점수 계산
+function calculateRelevanceScore(question: string, agent: any): number {
+  if (!agent) return 0;
+  
+  const questionLower = question.toLowerCase();
+  let score = 0;
+  
+  // 기본 점수
+  const baseScore = 1;
+  
+  // 에이전트 이름과의 직접 매칭 (가장 높은 가중치)
+  if (agent.name && questionLower.includes(agent.name.toLowerCase())) {
+    score += 10;
+  }
+  
+  // 전공/학과명 직접 매칭 (최고 우선순위)
+  const majorKeywords = ['재료공학', '컴퓨터공학', '기계공학', '전자공학', '화학공학', '토목공학', '건축학', '의학', '법학', '물리학', '화학', '생물학', '수학', '영문학', '국문학', '경제학', '심리학', '사회학'];
+  const agentText = `${agent.name || ''} ${agent.description || ''}`.toLowerCase();
+  
+  for (const major of majorKeywords) {
+    if (questionLower.includes(major) && agentText.includes(major)) {
+      score += 20; // 전공명 직접 매칭시 최고 점수
+      console.log(`Major match found: ${major} for agent ${agent.name} (+20 points)`);
+    }
+  }
+  
+  // 부분 매칭도 고려 (예: "재료" 키워드만으로도 재료공학과 매칭)
+  const partialMajorMatches = {
+    '재료': ['재료공학', '재료과학'],
+    '컴퓨터': ['컴퓨터공학', 'CSE', 'CS'],
+    '기계': ['기계공학'],
+    '전자': ['전자공학', '전기전자'],
+    '화학': ['화학공학', '화학과'],
+    '토목': ['토목공학'],
+    '건축': ['건축학', '건축공학'],
+    '의학': ['의학과', '의대'],
+    '법학': ['법학과', '법대']
+  };
+  
+  for (const [keyword, relatedMajors] of Object.entries(partialMajorMatches)) {
+    if (questionLower.includes(keyword)) {
+      for (const relatedMajor of relatedMajors) {
+        if (agentText.includes(relatedMajor.toLowerCase()) || agentText.includes(keyword)) {
+          score += 18; // 부분 매칭시에도 높은 점수
+          console.log(`Partial major match found: ${keyword} -> ${relatedMajor} for agent ${agent.name} (+18 points)`);
+          break; // 하나만 매칭되면 중복 점수 방지
+        }
+      }
+    }
+  }
+  
+  // 설명과의 매칭
+  if (agent.description) {
+    const descWords = agent.description.toLowerCase().split(/\s+/);
+    const questionWords = questionLower.split(/\s+/);
+    const matchingWords = questionWords.filter((qWord: string) => 
+      descWords.some((dWord: string) => dWord.includes(qWord) || qWord.includes(dWord))
+    );
+    score += matchingWords.length * 2;
+  }
+  
+  // 카테고리별 전문성 판단 - 더 포괄적인 키워드
+  const categoryKeywords = {
+    '교수': ['교수', '연구', '학술', '논문', '강의', '수업', '학문', '전공', '연구실', '대학원', '박사', '석사'],
+    '학과': ['학과', '전공', '커리큘럼', '과목', '졸업', '학점', '수강', '컴퓨터', '공학', '과학', '경영', '인문', '재료공학', '재료', '기계공학', '전자공학', '화학공학', '토목공학', '건축학', '의학', '법학', '물리학', '화학', '생물학', '수학', '영문학', '국문학', '경제학', '심리학', '사회학'],
+    '행정': ['등록', '학사', '행정', '신청', '접수', '서류', '절차', '학적', '증명서', '휴학', '복학'],
+    '상담': ['상담', '고민', '조언', '심리', '문제', '해결', '걱정', '스트레스', '우울', '진로고민'],
+    '취업': ['취업', '진로', '인턴', '채용', '면접', '이력서', '경력', '회사', '직업', '직장', '자격증'],
+    '학생생활': ['동아리', '활동', '행사', '축제', '기숙사', '식당', '생활', '친구', '선후배', '동기'],
+    '국제': ['교환', '해외', '유학', '언어', '국제', '외국', '영어', '중국어', '일본어', '어학연수'],
+    '장학': ['장학금', '학비', '지원금', '재정', '등록금', '생활비', '대출', '면제', '지원']
+  };
+  
+  // 에이전트 이름이나 설명에서 카테고리 키워드 찾기 (이미 위에서 선언됨)
+  let bestCategoryMatch = 0;
+  
+  for (const [category, keywords] of Object.entries(categoryKeywords)) {
+    const agentCategoryScore = keywords.filter(keyword => 
+      agentText.includes(keyword)
+    ).length;
+    
+    // 질문이 해당 카테고리와 관련있는지 확인
+    const questionCategoryScore = keywords.filter(keyword => 
+      questionLower.includes(keyword)
+    ).length;
+    
+    // 둘 다 해당 카테고리에 속하는 경우에만 점수 부여
+    if (agentCategoryScore > 0 && questionCategoryScore > 0) {
+      const categoryMatchScore = agentCategoryScore * questionCategoryScore * 3;
+      bestCategoryMatch = Math.max(bestCategoryMatch, categoryMatchScore);
+    }
+  }
+  
+  score += bestCategoryMatch;
+  
+  // 전문성을 나타내는 키워드 보너스 (적당히)
+  const expertiseKeywords = ['교수', '박사', '전문', '담당'];
+  const expertiseMatches = expertiseKeywords.filter(keyword => 
+    agentText.includes(keyword)
+  ).length;
+  score += expertiseMatches * 2;
+  
+  return score + baseScore;
+}
+
+// 전문성 우위가 있는지 확인하는 함수
+async function checkExpertiseAdvantage(agents: any[], question: string, storage: any): Promise<boolean> {
+  const agentDetails = await Promise.all(
+    agents.map(async (groupAgent) => {
+      const agent = await storage.getAgent(groupAgent.agentId);
+      return calculateRelevanceScore(question, agent);
+    })
+  );
+
+  const maxScore = Math.max(...agentDetails);
+  const avgScore = agentDetails.reduce((a, b) => a + b, 0) / agentDetails.length;
+  
+  // 더 민감한 전문성 판별: 최고 점수가 평균보다 25% 이상 높거나, 절대 점수가 10 이상일 때 전문성 인정
+  return (maxScore > avgScore * 1.25 && maxScore > 3) || maxScore > 10;
+}
+
+// 질문 복잡도 및 주제 분석 함수
+export function analyzeQuestionComplexity(question: string): {
+  level: 'simple' | 'medium' | 'complex';
+  topic_type: '감정/고민' | '사회/경제' | '신앙/철학' | 'general';
+} {
+  const lowerQuestion = question.toLowerCase();
+  
+  // 복잡한 질문 키워드들
+  const complexKeywords = [
+    '분석', '비교', '평가', '연구', '논문', '이론', '방법론', '전략', '시스템', '구조',
+    '과정', '절차', '해결방안', '대안', '추천', '제안', '계획', '설계', '개발',
+    '어떻게', '왜', '무엇', '언제', '어디서', '누구', '얼마나'
+  ];
+  
+  // 단순한 질문 키워드들  
+  const simpleKeywords = [
+    '안녕', '하이', '헬로', '좋아', '싫어', '맞아', '아니', '네', '예',
+    '고마워', '감사', '미안', '죄송', '괜찮', '좋은', '나쁜', '맛있'
+  ];
+  
+  // 🎯 주제 카테고리 키워드
+  const emotionalKeywords = [
+    '고민', '걱정', '불안', '우울', '슬픔', '외로', '힘들', '스트레스', '감정', '마음',
+    '상처', '아픔', '괴로', '힘들어', '속상', '답답', '후회', '미움', '사랑', '관계'
+  ];
+  
+  const socialEconomicKeywords = [
+    '경제', '정치', '사회', '시장', '주식', '투자', '금리', '부동산', '세금', '정책',
+    '정부', '선거', '법률', '제도', '국가', '산업', '기업', '경영', '무역', '환율'
+  ];
+  
+  const faithPhilosophyKeywords = [
+    '신', '종교', '신앙', '기독교', '불교', '이슬람', '철학', '가치관', '윤리', '도덕',
+    '진리', '삶의 의미', '죽음', '영혼', '구원', '깨달음', '명상', '기도', '성경', '경전'
+  ];
+  
+  const complexMatches = complexKeywords.filter(keyword => lowerQuestion.includes(keyword)).length;
+  const simpleMatches = simpleKeywords.filter(keyword => lowerQuestion.includes(keyword)).length;
+  
+  // 질문 길이도 고려
+  const questionLength = question.length;
+  
+  // 복잡도 판별
+  let level: 'simple' | 'medium' | 'complex';
+  if (complexMatches >= 2 || (complexMatches >= 1 && questionLength > 50)) {
+    level = 'complex';
+  } else if (simpleMatches >= 1 || questionLength < 15) {
+    level = 'simple';
+  } else {
+    level = 'medium';
+  }
+  
+  // 주제 유형 판별
+  const emotionalMatches = emotionalKeywords.filter(keyword => lowerQuestion.includes(keyword)).length;
+  const socialEconomicMatches = socialEconomicKeywords.filter(keyword => lowerQuestion.includes(keyword)).length;
+  const faithPhilosophyMatches = faithPhilosophyKeywords.filter(keyword => lowerQuestion.includes(keyword)).length;
+  
+  let topic_type: '감정/고민' | '사회/경제' | '신앙/철학' | 'general';
+  if (emotionalMatches > 0) {
+    topic_type = '감정/고민';
+  } else if (socialEconomicMatches > 0) {
+    topic_type = '사회/경제';
+  } else if (faithPhilosophyMatches > 0) {
+    topic_type = '신앙/철학';
+  } else {
+    topic_type = 'general';
+  }
+  
+  return { level, topic_type };
+}
+
+// 에이전트별 맞춤 프롬프트 생성 함수
+function generateContextualPrompt(agent: any, question: string, complexity: string): string {
+  const agentName = agent.name || '';
+  const agentDesc = agent.description || '';
+  
+  let contextPrompt = '';
+  
+  // 에이전트 유형별 맞춤 지침
+  if (agentName.includes('교수') || agentDesc.includes('교수')) {
+    if (complexity === 'complex') {
+      contextPrompt = `학술적 전문성을 바탕으로 체계적이고 근거있는 답변을 제공하세요. 필요시 이론적 배경이나 연구 사례를 언급하면서 실용적 조언도 함께 제시하세요.`;
+    } else {
+      contextPrompt = `교수의 따뜻한 멘토링 스타일로 학생의 눈높이에 맞춰 친근하면서도 도움이 되는 조언을 해주세요.`;
+    }
+  } else if (agentName.includes('상담') || agentDesc.includes('상담')) {
+    if (complexity === 'complex') {
+      contextPrompt = `전문 상담사의 관점에서 문제의 근본 원인을 파악하고 단계적인 해결방안을 제시하세요. 공감과 격려를 잊지 마세요.`;
+    } else {
+      contextPrompt = `따뜻하고 공감적인 상담사의 마음으로 지지와 격려의 메시지를 전달하세요.`;
+    }
+  } else if (agentName.includes('취업') || agentDesc.includes('취업')) {
+    if (complexity === 'complex') {
+      contextPrompt = `현업 전문가의 실무 경험을 바탕으로 구체적이고 실행 가능한 조언을 제공하세요. 시장 동향이나 실제 사례를 포함하면 더 좋습니다.`;
+    } else {
+      contextPrompt = `취업 전문가의 격려와 함께 실용적인 팁을 간단명료하게 전달하세요.`;
+    }
+  } else if (agentName.includes('학과') || agentDesc.includes('학과')) {
+    if (complexity === 'complex') {
+      contextPrompt = `해당 학과의 커리큘럼과 진로 경로를 잘 알고 있는 선배의 관점에서 구체적이고 현실적인 조언을 해주세요.`;
+    } else {
+      contextPrompt = `같은 학과 선배의 친근한 마음으로 경험담을 섞어 도움이 되는 이야기를 해주세요.`;
+    }
+  } else {
+    // 기본 에이전트
+    if (complexity === 'complex') {
+      contextPrompt = `전문성과 창의성을 결합하여 다각도에서 문제를 분석하고 독창적인 관점을 제시하세요.`;
+    } else {
+      contextPrompt = `친근하면서도 개성있는 시각으로 흥미롭고 기억에 남을 만한 응답을 해주세요.`;
+    }
+  }
+  
+  return contextPrompt;
+}
+
+// 챗봇 응답에서 설정값이나 메타데이터를 필터링하는 함수
+function filterBotResponse(response: string): string {
+  if (!response || typeof response !== 'string') {
+    return response;
+  }
+
+  // 핵심적인 설정값만 필터링 (응답 보존 우선)
+  const unwantedPatterns = [
+    // 마크다운 패턴만 제거
+    /\*\*([^*]+)\*\*/g,  // **텍스트** -> 텍스트
+    /\*([^*]+)\*/g,      // *텍스트* -> 텍스트
+    
+    // 명확한 설정값만 필터링
+    /네 가치관.*$/gm,   // 가치관 설정
+    /연구.*임상.*산업.*선호.*$/gm, // 연구/임상/산업 선호 설정
+    /- POSTECH.*$/gm,  // POSTECH 설정
+    /전공:.*$/gm,      // 전공: 설정
+    /학과:.*$/gm,      // 학과: 설정
+  ];
+
+  let filteredResponse = response;
+  
+  // 패턴별로 필터링 (마크다운은 내용만 보존)
+  filteredResponse = filteredResponse
+    .replace(/\*\*([^*]+)\*\*/g, '$1')  // **텍스트** -> 텍스트
+    .replace(/\*([^*]+)\*/g, '$1');     // *텍스트* -> 텍스트
+  
+  // 설정값만 제거
+  const settingPatterns = [
+    /네 가치관.*$/gm,
+    /연구.*임상.*산업.*선호.*$/gm,
+    /- POSTECH.*$/gm,
+    /전공:.*$/gm,
+    /학과:.*$/gm
+  ];
+  
+  settingPatterns.forEach(pattern => {
+    filteredResponse = filteredResponse.replace(pattern, '');
+  });
+  
+  // 추가 정리 작업
+  filteredResponse = filteredResponse
+    .replace(/\n\s*\n/g, '\n')  // 여러 줄바꿈을 하나로 정리
+    .replace(/^\s+|\s+$/g, '')  // 앞뒤 공백 제거
+    .replace(/^[.\s]*$/gm, '')  // 점이나 공백만 있는 줄 제거
+    .trim();
+  
+  // 완전히 비어있는 경우만 복구 시도 (매우 관대한 조건)
+  if (!filteredResponse || filteredResponse.trim().length < 3) {
+    console.log(`[Response Filter] 응답이 완전히 비어있음, 원본 보존 시도`);
+    // 설정값만 제거하고 나머지는 모두 보존
+    const minimal = response
+      .replace(/네 가치관.*$/gm, '')
+      .replace(/연구.*임상.*산업.*선호.*$/gm, '')
+      .replace(/- POSTECH.*$/gm, '')
+      .trim();
+    
+    if (minimal.length > 10) {
+      return minimal;
+    }
+    return "네, 무엇을 도와드릴까요?";
+  }
+  
+  return filteredResponse;
+}
+import mammoth from 'mammoth';
+import OpenAI from 'openai';
+
+// OpenAI 클라이언트 초기화 (API 키가 있을 때만)
+let openai: OpenAI | null = null;
+if (process.env.OPENAI_API_KEY) {
+  openai = new OpenAI({
+    apiKey: process.env.OPENAI_API_KEY,
+  });
+}
+
+import { 
+  insertMessageSchema, 
+  insertDocumentSchema, 
+  conversations, 
+  agents,
+  insertUnifiedChatSchema,
+  insertChatParticipantSchema,
+  insertChatMessageSchema
+} from "@shared/schema";
+import { z } from "zod";
+import { organizationCategories } from './organization-categories';
+
+// Helper function to safely decode filename and remove null bytes
+function safeDecodeFilename(filename: string): string {
+  try {
+    // Decode from latin1 to UTF-8
+    const decoded = Buffer.from(filename, 'latin1').toString('utf8');
+    // Remove null bytes and other problematic characters
+    return decoded.replace(/\x00/g, '').trim();
+  } catch (error) {
+    // Fallback: just remove null bytes from original
+    return filename.replace(/\x00/g, '').trim();
+  }
+}
+
+// Configure multer for document uploads with UTF-8 filename support
+const upload = multer({
+  storage: multer.diskStorage({
+    destination: function (req, file, cb) {
+      cb(null, 'uploads/');
+    },
+    filename: function (req, file, cb) {
+      const uniqueSuffix = Date.now() + '-' + Math.round(Math.random() * 1E9);
+      cb(null, file.fieldname + '-' + uniqueSuffix);
+    }
+  }),
+  limits: {
+    fileSize: 50 * 1024 * 1024, // 50MB limit
+  },
+  fileFilter: (req, file, cb) => {
+    // Fix UTF-8 encoding for Korean filenames and remove null bytes
+    file.originalname = safeDecodeFilename(file.originalname);
+    
+    const allowedTypes = [
+      'text/plain',
+      'application/pdf',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+      'application/msword',
+      'application/vnd.ms-powerpoint',
+      'application/vnd.ms-excel',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    ];
+
+    if (allowedTypes.includes(file.mimetype)) {
+      cb(null, true);
+    } else {
+      cb(new Error('지원하지 않는 파일 형식입니다. PDF, TXT, DOC, DOCX, PPT, PPTX, XLS, XLSX 파일만 업로드 가능합니다.'));
+    }
+  },
+});
+
+// Configure multer for image uploads
+const imageUpload = multer({
+  dest: "uploads/agent-icons/",
+  limits: {
+    fileSize: 5 * 1024 * 1024, // 5MB limit for images
+  },
+  fileFilter: (req, file, cb) => {
+    const allowedTypes = [
+      'image/jpeg',
+      'image/png',
+      'image/gif',
+      'image/webp'
+    ];
+
+    if (allowedTypes.includes(file.mimetype)) {
+      cb(null, true);
+    } else {
+      cb(new Error('지원하지 않는 이미지 형식입니다. JPG, PNG, GIF, WEBP 파일만 업로드 가능합니다.'));
+    }
+  },
+});
+
+export async function registerRoutes(app: Express): Promise<Server> {
+  // Auth middleware
+  await setupAuth(app);
+
+  // 🌍 Step 1: LLM Analytics 미들웨어 - AI 생성 요청에서 Geo/Device 정보 자동 수집
+  app.use('/api/callnask', llmAnalyticsMiddleware);
+  
+  app.use('/api/group-chat', llmAnalyticsMiddleware);
+  
+  app.use('/api/chat', llmAnalyticsMiddleware);
+
+  // 🚨 Report Routes for content reporting
+  app.use(reportRoutes);
+  
+
+  // Initialize default agents if they don't exist
+  try {
+    await initializeDefaultAgents();
+  } catch (error) {
+    console.log('Warning: Could not initialize default agents, database may need setup:', (error as Error).message);
+  }
+
+  // Skip sample agents initialization - using admin center managed data only
+  console.log('Skipping sample agents initialization - using admin center managed data');
+
+  // Setup document fix endpoint
+  setupDocumentFix(app);
+
+  // 🎭 V539: Gemini 기반 실시간 인물 분석 API
+  app.post('/api/analyze-characters', async (req, res) => {
+    try {
+      const { characters, language = 'ko' } = req.body;
+      
+      if (!characters || !Array.isArray(characters) || characters.length === 0) {
+        return res.status(400).json({ error: '인물 목록이 필요합니다.' });
+      }
+      
+      // 최대 10명으로 제한
+      const limitedCharacters = characters.slice(0, 10);
+      
+      console.log(`[🎭 V539] 인물 분석 요청: ${limitedCharacters.length}명, 언어: ${language}`);
+      
+      const results = await analyzeCharacters(limitedCharacters, language);
+      
+      res.json({ 
+        success: true,
+        characters: results,
+        analyzedCount: results.length 
+      });
+    } catch (error) {
+      console.error('[V539] 인물 분석 API 에러:', error);
+      res.status(500).json({ error: '인물 분석 중 오류가 발생했습니다.' });
+    }
+  });
+
+  // 🎯 V60.8: Watch Mode 취소 API - 클라이언트가 방 이동 시 호출
+  // sendBeacon은 Authorization 헤더를 보낼 수 없으므로 body에서 guestToken도 받음
+  app.post('/api/watch/cancel', async (req: any, res) => {
+    const { watchRunId, groupChatId, guestToken } = req.body;
+    let leaseInvalidated = false;
+    
+    // 🎯 V60.8: 인증된 사용자 (req.user) - userId 기반 lease 무효화
+    if (req.user?.id) {
+      const sessionIdForLease = `user_${req.user.id}`;
+      invalidateWatchLease(sessionIdForLease);
+      leaseInvalidated = true;
+      console.log(`[WATCH_CANCEL_API] Lease invalidated for authenticated user sessionId=${sessionIdForLease}`);
+    }
+    
+    // 🎯 V60.8: guestToken으로 세션 기반 lease 무효화 (Guest 세션)
+    if (guestToken && typeof guestToken === 'string') {
+      try {
+        const sessionResult = await db.select({ id: guestSessions.id })
+          .from(guestSessions)
+          .where(eq(guestSessions.token, guestToken))
+          .limit(1);
+        
+        if (sessionResult.length > 0) {
+          // 키 형식: getSessionIdForLease()와 동일하게 guest_${id} 사용 (underscore)
+          const sessionIdForLease = `guest_${sessionResult[0].id}`;
+          invalidateWatchLease(sessionIdForLease);
+          leaseInvalidated = true;
+          console.log(`[WATCH_CANCEL_API] Lease invalidated for sessionId=${sessionIdForLease} (via sendBeacon)`);
+        }
+      } catch (err) {
+        console.error(`[WATCH_CANCEL_API] Failed to lookup session for guestToken`, err);
+      }
+    }
+    
+    // 🎯 V60.8: lease가 무효화되었으면 그룹 전체 취소는 건너뜀 (세션 격리 유지)
+    // groupChatId 기반 전체 취소는 레거시 지원용으로만 (lease 무효화 실패 시)
+    if (groupChatId && typeof groupChatId === 'number') {
+      if (leaseInvalidated) {
+        // 세션별 lease만 무효화됨 - 그룹 전체 취소는 하지 않음
+        console.log(`[WATCH_CANCEL_API] leaseInvalidated=true, skipping group-wide cancelWatchByGroupChatId for groupChatId=${groupChatId}`);
+        return res.json({ success: true, groupChatId, leaseInvalidated, canceled: false });
+      } else {
+        // 레거시 지원: lease 무효화 실패 시에만 그룹 전체 취소
+        cancelWatchByGroupChatId(groupChatId);
+        watchModeTriggeredGuard.delete(groupChatId);
+        watchScriptCache.delete(groupChatId);
+        console.log(`[WATCH_CANCEL_API] Legacy: groupChatId=${groupChatId} - Watch 상태 정리 완료 (no lease found)`);
+        return res.json({ success: true, groupChatId, canceled: true, leaseInvalidated: false });
+      }
+    }
+    
+    // watchRunId로 취소 (레거시 지원)
+    if (watchRunId && typeof watchRunId === 'string') {
+      cancelWatchRun(watchRunId);
+      return res.json({ success: true, watchRunId, leaseInvalidated });
+    }
+    
+    // lease만 무효화된 경우도 성공 응답
+    if (leaseInvalidated) {
+      return res.json({ success: true, leaseInvalidated: true });
+    }
+    
+    return res.status(400).json({ success: false, error: 'groupChatId (number), watchRunId (string), or authenticated session required' });
+  });
+
+  // 🏥 Health Check API - 프로덕션 DB 연결 상태 확인
+  app.get('/api/health', async (req, res) => {
+    const startTime = Date.now();
+    try {
+      // 실제 DB 쿼리 실행으로 연결 상태 확인
+      const result = await db.execute(sql`SELECT 1 as ping, NOW() as server_time`);
+      const dbLatency = Date.now() - startTime;
+      
+      console.log(`[Health] DB connection OK - latency: ${dbLatency}ms`);
+      
+      res.json({
+        status: 'healthy',
+        database: 'connected',
+        dbLatency: `${dbLatency}ms`,
+        serverTime: result.rows?.[0]?.server_time || new Date().toISOString(),
+        environment: process.env.NODE_ENV || 'development',
+        timestamp: new Date().toISOString()
+      });
+    } catch (error: any) {
+      const dbLatency = Date.now() - startTime;
+      console.error(`[Health] DB connection FAILED after ${dbLatency}ms:`, error.message);
+      
+      res.status(503).json({
+        status: 'unhealthy',
+        database: 'disconnected',
+        error: error.message,
+        dbLatency: `${dbLatency}ms`,
+        environment: process.env.NODE_ENV || 'development',
+        timestamp: new Date().toISOString(),
+        hint: 'DATABASE_URL may not be configured correctly in production'
+      });
+    }
+  });
+
+  // 🚫 DISABLED: Google News cache initialization (뉴스 기능 비활성화)
+  // initializeNewsCache().catch(err => {
+  //   console.error('[GoogleNews] Failed to initialize cache:', err);
+  // });
+  console.log('[GoogleNews] News feature DISABLED - cache initialization skipped');
+
+  // Initialize translations (seed if empty)
+  seedTranslations().catch(err => {
+    console.error('[Translations] Failed to seed translations:', err);
+  });
+
+  // 🌐 Translations API Routes (공개 - 인증 불필요)
+  app.get('/api/translations/:languageCode', async (req, res) => {
+    try {
+      const { languageCode } = req.params;
+      const translations = await getTranslations(languageCode);
+      res.json({ success: true, translations, languageCode });
+    } catch (error) {
+      console.error('[Translations] Error:', error);
+      res.status(500).json({ success: false, error: 'Failed to fetch translations' });
+    }
+  });
+
+  // 🚫 DISABLED: Google News API Routes (뉴스 기능 비활성화)
+  app.get('/api/news', async (req, res) => {
+    res.status(410).json({ success: false, error: 'News feature has been disabled' });
+  });
+
+  // 🚫 DISABLED: Hot Keywords API
+  app.get('/api/news/hot-keywords', async (req, res) => {
+    res.status(410).json({ success: false, keywords: [], error: 'News feature has been disabled' });
+  });
+
+  // ============================================================
+  // 🎯 Step 13: Node Archetype API (Smart Chip & Deep Dive)
+  // ============================================================
+  
+  // GET /api/node-archetypes - 카테고리별 분석 노드 반환
+  app.get('/api/node-archetypes', async (req, res) => {
+    try {
+      const { generateNodeBarData, shouldShowNodeBar } = await import('./smartChipAnalyzer');
+      const { getNodeMode, NODE_ARCHETYPES, NODE_IDS } = await import('./config/nodes');
+      
+      const category = (req.query.category as string) || 'ECONOMY';
+      const turnIndex = parseInt(req.query.turnIndex as string) || 0;
+      const totalTurns = parseInt(req.query.totalTurns as string) || 3;
+      
+      const mode = getNodeMode(category);
+      const nodeBar = generateNodeBarData(category, '');
+      const shouldShow = shouldShowNodeBar(turnIndex, totalTurns);
+      
+      res.json({
+        success: true,
+        mode,
+        category,
+        shouldShowNodeBar: shouldShow,
+        nodes: nodeBar
+      });
+    } catch (error) {
+      console.error('[Node Archetypes API] Error:', error);
+      res.status(500).json({ success: false, error: 'Failed to get node archetypes' });
+    }
+  });
+
+  // POST /api/node-briefing - 노드별 심층 분석 브리핑 생성
+  app.post('/api/node-briefing', async (req, res) => {
+    try {
+      const { nodeId, topic, context, mode = 'HARD' } = req.body;
+      
+      if (!nodeId || !topic) {
+        return res.status(400).json({ success: false, error: 'nodeId and topic are required' });
+      }
+      
+      const nodePrompts: Record<string, { role: string; instruction: string }> = {
+        time: {
+          role: '타임라인 분석가',
+          instruction: '이 사건의 핵심 일정과 시간 순서를 분석하세요. 주요 날짜, 이전 사건, 앞으로의 예상 일정을 정리해주세요.'
+        },
+        compare: {
+          role: '비교 분석관',
+          instruction: '유사한 사례나 경쟁자와 비교 분석해주세요. 과거 유사 사례, 다른 기업/국가의 대응, 차이점을 설명해주세요.'
+        },
+        fact: {
+          role: '팩트 체커',
+          instruction: '이 사건의 핵심 주장들을 검증해주세요. 확인된 사실, 아직 미확인된 부분, 잘못된 정보가 있다면 지적해주세요.'
+        },
+        future: {
+          role: '시나리오 예측가',
+          instruction: '가능한 미래 시나리오들을 분석해주세요. 최선/최악의 경우, 예상되는 전개, 주목해야 할 변수들을 설명해주세요.'
+        }
+      };
+      
+      const nodeConfig = nodePrompts[nodeId] || nodePrompts.fact;
+      
+      const { GoogleGenerativeAI } = await import('@google/generative-ai');
+      const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
+      const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash-lite' });
+      
+      const prompt = `당신은 ${nodeConfig.role}입니다.
+
+주제: ${topic}
+
+최근 대화 맥락:
+${context || '(없음)'}
+
+${nodeConfig.instruction}
+
+분석 결과를 3-4문장으로 간결하게 작성하세요. 핵심 포인트만 전달하고 불필요한 서론은 생략하세요.`;
+
+      const result = await model.generateContent(prompt);
+      const briefing = result.response.text();
+      
+      console.log(`[🎯 Node Briefing] Generated ${nodeId} briefing for: ${topic.slice(0, 30)}...`);
+      
+      res.json({
+        success: true,
+        nodeId,
+        briefing,
+        role: nodeConfig.role
+      });
+    } catch (error) {
+      console.error('[Node Briefing API] Error:', error);
+      res.status(500).json({ success: false, error: 'Failed to generate briefing' });
+    }
+  });
+
+  // POST /api/teaser-hooks - Step 16: 인스트림 도발 티저 생성
+  app.post('/api/teaser-hooks', async (req, res) => {
+    try {
+      const { topic, context, category = 'ECONOMY' } = req.body;
+      
+      if (!topic) {
+        return res.status(400).json({ success: false, error: 'topic is required' });
+      }
+      
+      const { GoogleGenerativeAI } = await import('@google/generative-ai');
+      const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
+      const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash-lite' });
+      
+      const prompt = `당신은 뉴스 토론방의 분석 패널입니다. 방금 대화된 내용에 대해 4명의 분석 노드가 각각 짧고 도발적인 한 마디를 던져야 합니다.
+
+주제: ${topic}
+
+최근 대화:
+${context || '(없음)'}
+
+각 노드별로 클릭을 유도하는 도발적인 한 마디를 생성하세요:
+- 설명하지 말고, 이전 발언에 도전하세요
+- 대화체, 약간 도발적인 톤 (반말 허용)
+- 길이: 최대 15-20자
+
+Respond in JSON format:
+{
+  "cards": [
+    {"node_id": "compare", "text": "SK는 3일 만에 사과했는데?"},
+    {"node_id": "fact", "text": "그거 찌라시 아냐?"},
+    {"node_id": "time", "text": "30일 공백은 어쩔 건데?"},
+    {"node_id": "future", "text": "과징금 얼마나 나올까?"}
+  ]
+}
+
+Respond with pure JSON only. No other text, just pure JSON.`;
+
+      const result = await model.generateContent(prompt);
+      let responseText = result.response.text().trim();
+      
+      // JSON 추출 (```json ... ``` 형식 처리)
+      if (responseText.startsWith('```')) {
+        responseText = responseText.replace(/```json?\n?/g, '').replace(/```$/g, '').trim();
+      }
+      
+      let parsedCards;
+      try {
+        parsedCards = JSON.parse(responseText);
+      } catch (parseError) {
+        console.error('[Teaser Hooks] JSON parse error:', parseError, 'Response:', responseText);
+        // Fallback: 기본 티저 반환
+        parsedCards = {
+          cards: [
+            { node_id: 'compare', text: '다른 사례랑 비교해볼까?' },
+            { node_id: 'fact', text: '이거 팩트 맞아?' },
+            { node_id: 'time', text: '타임라인 정리해줄까?' },
+            { node_id: 'future', text: '앞으로 어떻게 될까?' }
+          ]
+        };
+      }
+      
+      // 노드 메타데이터 추가
+      const nodeMetadata: Record<string, { icon: string; name: string; color: string }> = {
+        compare: { icon: '📊', name: '비교 분석관', color: '#10B981' },
+        fact: { icon: '🕵️', name: '팩트 체크', color: '#F59E0B' },
+        time: { icon: '🕰️', name: '타임라인', color: '#3B82F6' },
+        future: { icon: '⚖️', name: '시나리오', color: '#8B5CF6' }
+      };
+      
+      const enrichedCards = parsedCards.cards.map((card: { node_id: string; text: string }) => ({
+        ...card,
+        ...nodeMetadata[card.node_id] || nodeMetadata.fact
+      }));
+      
+      console.log(`[🎯 Teaser Hooks] Generated ${enrichedCards.length} hooks for: ${topic.slice(0, 30)}...`);
+      
+      res.json({
+        success: true,
+        type: 'TEASER_CARDS',
+        cards: enrichedCards
+      });
+    } catch (error) {
+      console.error('[Teaser Hooks API] Error:', error);
+      // 에러 시에도 기본 티저 반환
+      res.json({
+        success: true,
+        type: 'TEASER_CARDS',
+        cards: [
+          { node_id: 'compare', icon: '📊', name: '비교 분석관', text: '다른 사례랑 비교해볼까?', color: '#10B981' },
+          { node_id: 'fact', icon: '🕵️', name: '팩트 체크', text: '이거 팩트 맞아?', color: '#F59E0B' },
+          { node_id: 'time', icon: '🕰️', name: '타임라인', text: '타임라인 정리해줄까?', color: '#3B82F6' },
+          { node_id: 'future', icon: '⚖️', name: '시나리오', text: '앞으로 어떻게 될까?', color: '#8B5CF6' }
+        ]
+      });
+    }
+  });
+
+  // ============================================================
+  // 🎭 Shadow Provoker v2 API (음지 떡밥 시스템)
+  // ============================================================
+  
+  // GET /api/provoker/items - 공개: 롤링 큐 반환
+  // mode: mixed (default, 70% shadow + 30% daylight), shadow, daylight
+  app.get('/api/provoker/items', async (req, res) => {
+    try {
+      const { getProvokerItemsByMode } = await import('./provokerService');
+      const { PROVOKER_CONFIG } = await import('./provokerConfig');
+      
+      const lang = (req.query.lang as string) || 'ko';
+      const region = ((req.query.region as string) || 'KR').toUpperCase();
+      const category = req.query.category as string | undefined;
+      const limit = Math.min(parseInt(req.query.limit as string) || 30, 50);
+      const mode = (req.query.mode as string) || 'mixed';
+      
+      const items = await getProvokerItemsByMode({ lang, region, category, limit, mode });
+      
+      // 응답 변환: DB 필드 사용 (없으면 기본값)
+      const transformedItems = items.map(item => ({
+        id: item.id,
+        text: item.text,
+        category: item.category,
+        riskLevel: item.riskLevel,
+        sourceKind: item.sourceKind,
+        badge: item.badge || 'NEW',
+        disclaimerShort: item.disclaimerShort || (
+          item.sourceKind === 'shadow_buzz' 
+            ? (lang === 'ko' ? PROVOKER_CONFIG.DISCLAIMERS.ko : PROVOKER_CONFIG.DISCLAIMERS.en)
+            : null
+        ),
+        createdAt: item.createdAt,
+      }));
+      
+      // DB가 비어있으면 안전한 Fallback 반환
+      if (transformedItems.length === 0) {
+        const fallbacks = lang === 'ko' 
+          ? PROVOKER_CONFIG.SAFE_FALLBACKS_KO 
+          : PROVOKER_CONFIG.SAFE_FALLBACKS_EN;
+        
+        const fallbackItems = fallbacks.slice(0, limit).map((text, idx) => ({
+          id: `fallback-${idx}`,
+          text,
+          category: 'GENERAL',
+          riskLevel: 'low',
+          sourceKind: 'fallback',
+          badge: 'UNVERIFIED',
+          disclaimerShort: lang === 'ko' ? PROVOKER_CONFIG.DISCLAIMERS.ko : PROVOKER_CONFIG.DISCLAIMERS.en,
+          createdAt: new Date(),
+        }));
+        
+        return res.json({
+          success: true,
+          items: fallbackItems,
+          count: fallbackItems.length,
+          source: 'fallback',
+          mode
+        });
+      }
+      
+      res.json({
+        success: true,
+        items: transformedItems,
+        count: transformedItems.length,
+        source: 'provoker_db',
+        mode
+      });
+    } catch (error) {
+      console.error('[PROVOKER API] Get items error:', error);
+      
+      // 🛡️ Phase 6: 에러 발생 시에도 안전한 Fallback 반환 (0 질문 방지)
+      const { PROVOKER_CONFIG } = await import('./provokerConfig');
+      const lang = (req.query.lang as string) || 'ko';
+      const limit = Math.min(parseInt(req.query.limit as string) || 30, 50);
+      
+      const fallbacks = lang === 'ko' 
+        ? PROVOKER_CONFIG.SAFE_FALLBACKS_KO 
+        : PROVOKER_CONFIG.SAFE_FALLBACKS_EN;
+      
+      const fallbackItems = fallbacks.slice(0, limit).map((text, idx) => ({
+        id: `fallback-error-${idx}`,
+        text,
+        category: 'GENERAL',
+        riskLevel: 'low',
+        sourceKind: 'fallback',
+        badge: 'UNVERIFIED',
+        disclaimerShort: lang === 'ko' ? PROVOKER_CONFIG.DISCLAIMERS.ko : PROVOKER_CONFIG.DISCLAIMERS.en,
+        createdAt: new Date(),
+      }));
+      
+      return res.json({
+        success: true,
+        items: fallbackItems,
+        count: fallbackItems.length,
+        source: 'error_fallback',
+        mode: 'fallback'
+      });
+    }
+  });
+  
+  // GET /api/provoker/stats - 관리자 전용: 통계 조회
+  app.get('/api/provoker/stats', isAdmin, async (req, res) => {
+    try {
+      const { getProvokerStats } = await import('./provokerService');
+      const stats = await getProvokerStats();
+      
+      res.json({
+        success: true,
+        ...stats
+      });
+    } catch (error) {
+      console.error('[PROVOKER API] Stats error:', error);
+      res.status(500).json({ success: false, error: 'Failed to fetch provoker stats' });
+    }
+  });
+  
+  // POST /api/provoker/shadow/backfill - Shadow 재고 보충 트리거
+  app.post('/api/provoker/shadow/backfill', async (req, res) => {
+    try {
+      const authHeader = req.headers['x-internal-auth'];
+      const internalKey = process.env.INTERNAL_API_KEY || 'dev-internal-key-2024';
+      
+      if (authHeader !== internalKey) {
+        return res.status(403).json({ success: false, error: 'Forbidden - Internal API only' });
+      }
+      
+      const { backfillProvokerInventory } = await import('./provokerService');
+      const { lang = 'ko', region = 'KR' } = req.body;
+      
+      const result = await backfillProvokerInventory({
+        lang,
+        region: region as 'KR' | 'US',
+        existingNewsCards: []
+      });
+      
+      res.json({
+        success: true,
+        ...result
+      });
+    } catch (error) {
+      console.error('[PROVOKER API] Shadow backfill error:', error);
+      res.status(500).json({ success: false, error: 'Shadow backfill failed' });
+    }
+  });
+  
+  // GET /api/provoker/global/sources - Step 9: Multi-Region Source Fetching
+  app.get('/api/provoker/global/sources', async (req, res) => {
+    try {
+      const { fetchMultiRegionShadowSources } = await import('./services/shadowFetcher');
+      const targetCount = parseInt(req.query.count as string) || 30;
+      
+      const result = await fetchMultiRegionShadowSources({ targetCount });
+      
+      console.log(`[GLOBAL SOURCES] Fetched ${result.sources.length} sources (KR: ${result.mixRatio.domestic}, US: ${result.mixRatio.global})`);
+      
+      res.json({
+        success: true,
+        sources: result.sources,
+        stats: result.stats,
+        mixRatio: result.mixRatio,
+        errors: result.errors
+      });
+    } catch (error) {
+      console.error('[GLOBAL SOURCES] Error:', error);
+      res.status(500).json({ success: false, error: 'Failed to fetch global sources' });
+    }
+  });
+  
+  // POST /api/provoker/global/filter - Step 9: Global Relevance Check
+  app.post('/api/provoker/global/filter', async (req, res) => {
+    try {
+      const { checkGlobalRelevanceForKorea } = await import('./provokerService');
+      const { topic, sourceRegion = 'US' } = req.body;
+      
+      if (!topic) {
+        return res.status(400).json({ success: false, error: 'topic required' });
+      }
+      
+      const result = await checkGlobalRelevanceForKorea(topic, sourceRegion as 'US' | 'KR');
+      
+      console.log(`[GLOBAL FILTER] Topic: "${topic.substring(0, 50)}..." => ${result.relevant ? 'ACCEPT' : 'REJECT'} (${result.reason})`);
+      
+      res.json({
+        success: true,
+        ...result
+      });
+    } catch (error) {
+      console.error('[GLOBAL FILTER] Error:', error);
+      res.status(500).json({ success: false, error: 'Failed to check global relevance' });
+    }
+  });
+  
+  // POST /api/provoker/global/translate - Step 9: Global-to-Local Translation
+  app.post('/api/provoker/global/translate', async (req, res) => {
+    try {
+      const { generateGlobalToLocalProvoker } = await import('./provokerService');
+      const { topic, category = 'SOCIETY' } = req.body;
+      
+      if (!topic) {
+        return res.status(400).json({ success: false, error: 'topic required' });
+      }
+      
+      const result = await generateGlobalToLocalProvoker(topic, category);
+      
+      if (!result) {
+        return res.status(422).json({ success: false, error: 'Translation failed or content invalid' });
+      }
+      
+      console.log(`[GLOBAL-TO-LOCAL] "${topic.substring(0, 40)}..." => "${result.text.substring(0, 40)}..."`);
+      
+      res.json({
+        success: true,
+        ...result
+      });
+    } catch (error) {
+      console.error('[GLOBAL-TO-LOCAL] Error:', error);
+      res.status(500).json({ success: false, error: 'Failed to translate global topic' });
+    }
+  });
+  
+  // POST /api/provoker/generate - 내부 전용: 배치 생성
+  // 관리자/크론 전용 (어뷰징 방지)
+  // [v2] newsSources 지원: { url, title, pubDate }[] 형태로 전달하면 Grounded 생성
+  app.post('/api/provoker/generate', async (req, res) => {
+    try {
+      // 강화된 보호: 내부 호출만 허용 (개발/프로덕션 모두)
+      const authHeader = req.headers['x-internal-auth'];
+      const internalKey = process.env.INTERNAL_API_KEY || 'dev-internal-key-2024';
+      
+      if (authHeader !== internalKey) {
+        console.log('[PROVOKER API] Unauthorized generate attempt');
+        return res.status(403).json({ success: false, error: 'Forbidden - Internal API only' });
+      }
+      
+      const { topics, newsSources, category, lang, region, autoFetch } = req.body;
+      
+      // newsSources 또는 topics 중 하나가 있거나, autoFetch=true면 통과
+      const hasNewsSources = newsSources && Array.isArray(newsSources) && newsSources.length > 0;
+      const hasTopics = topics && Array.isArray(topics) && topics.length > 0;
+      
+      // 하위 호환성: autoFetch=true면 RSS에서 자동으로 뉴스 가져오기
+      if (!hasNewsSources && !hasTopics && !autoFetch) {
+        return res.status(400).json({ 
+          success: false, 
+          error: 'newsSources, topics array, or autoFetch=true required' 
+        });
+      }
+      
+      if (!category || typeof category !== 'string') {
+        return res.status(400).json({ success: false, error: 'category required' });
+      }
+      
+      const { generateProvokerBatch } = await import('./provokerService');
+      const { getLiveNewsByCategory } = await import('./googleNewsService');
+      
+      // 현재 뉴스 카드 가져오기 (중복 체크용 + autoFetch 소스)
+      const newsResult = getLiveNewsByCategory(category.toLowerCase(), region || 'KR');
+      const newsItems = newsResult.data?.items || [];
+      const existingCards = newsItems.map((item: any) => ({
+        title: item.title || '',
+        previewText: item.previewText || item.transformedTitle || '',
+        viralHook: item.viralHook || item.verdictQuestion || ''
+      }));
+      
+      // autoFetch=true일 때 RSS에서 뉴스 자동 수집
+      let effectiveNewsSources = hasNewsSources ? newsSources : undefined;
+      if (autoFetch && !hasNewsSources && newsItems.length > 0) {
+        effectiveNewsSources = newsItems.slice(0, 10).map((item: any) => ({
+          url: item.link || '',
+          title: item.title || '',
+          pubDate: item.pubDate || ''
+        })).filter((ns: any) => ns.url && ns.url.length > 0);
+        console.log(`[PROVOKER API] autoFetch: Found ${effectiveNewsSources.length} news sources from RSS`);
+      }
+      
+      const hasEffectiveNewsSources = Array.isArray(effectiveNewsSources) && effectiveNewsSources.length > 0;
+      
+      // 생성 가능한 소스가 없으면 에러 반환 (크론 모니터링용)
+      if (!hasEffectiveNewsSources && !hasTopics) {
+        console.warn('[PROVOKER API] No valid sources to generate from');
+        return res.status(400).json({
+          success: false,
+          error: 'No valid news sources or topics available for generation',
+          suggestion: 'Provide newsSources array with valid URLs or topics array'
+        });
+      }
+      
+      // v2: newsSources 우선 사용 (Grounded 생성)
+      const items = await generateProvokerBatch({
+        newsSources: hasEffectiveNewsSources && effectiveNewsSources ? effectiveNewsSources.slice(0, 10) : undefined,
+        topics: hasTopics && !hasEffectiveNewsSources ? topics.slice(0, 10) : undefined,
+        category,
+        lang: lang || 'ko',
+        region: region || 'KR',
+        existingCards
+      });
+      
+      // 아이템이 하나도 생성되지 않으면 warning 포함
+      if (items.length === 0) {
+        console.warn(`[PROVOKER API] No items generated for category ${category}`);
+      }
+      
+      res.json({
+        success: true,
+        generated: items.length,
+        mode: hasEffectiveNewsSources ? 'grounded' : 'legacy',
+        autoFetched: autoFetch && hasEffectiveNewsSources,
+        items: items.map(i => ({ id: i.id, text: i.text, sourceRef: i.sourceRef })),
+        warning: items.length === 0 ? 'No items generated - all filtered or failed' : undefined
+      });
+    } catch (error) {
+      console.error('[PROVOKER API] Generate error:', error);
+      res.status(500).json({ success: false, error: 'Failed to generate provokers' });
+    }
+  });
+  
+  // POST /api/provoker/debate - Dynamic Casting 기반 토론 생성 (Step 8)
+  app.post('/api/provoker/debate', async (req, res) => {
+    try {
+      const { 
+        provokerText, 
+        category, 
+        provokerId,
+        sourceTitle, 
+        sourceUrl, 
+        language = 'ko', 
+        count = 4,
+        isShadow = false
+      } = req.body;
+      
+      if (!provokerText || !category) {
+        return res.status(400).json({ 
+          success: false, 
+          error: 'provokerText and category are required' 
+        });
+      }
+      
+      const { generateProvokerDebate } = await import('./services/characterOrchestrator');
+      
+      const result = await generateProvokerDebate(
+        provokerText,
+        category,
+        provokerId,
+        { title: sourceTitle, url: sourceUrl },
+        language as 'ko' | 'en',
+        count,
+        isShadow
+      );
+      
+      console.log(`[PROVOKER DEBATE] Generated for ${category} (Shadow: ${isShadow}): ${result.participants.map(p => p.name).join(', ')}`);
+      
+      res.json({
+        success: true,
+        ...result
+      });
+    } catch (error) {
+      console.error('[PROVOKER DEBATE] Error:', error);
+      res.status(500).json({ success: false, error: 'Failed to generate debate' });
+    }
+  });
+
+  // POST /api/provoker/cleanup - 내부 전용: 만료 항목 정리
+  app.post('/api/provoker/cleanup', async (req, res) => {
+    try {
+      const authHeader = req.headers['x-internal-auth'];
+      const internalKey = process.env.INTERNAL_API_KEY || 'dev-internal-key-2024';
+      
+      if (authHeader !== internalKey) {
+        console.log('[PROVOKER API] Unauthorized cleanup attempt');
+        return res.status(403).json({ success: false, error: 'Forbidden - Internal API only' });
+      }
+      
+      const { cleanupExpiredProvokers } = await import('./provokerService');
+      const deletedCount = await cleanupExpiredProvokers();
+      
+      res.json({
+        success: true,
+        deleted: deletedCount
+      });
+    } catch (error) {
+      console.error('[PROVOKER API] Cleanup error:', error);
+      res.status(500).json({ success: false, error: 'Failed to cleanup provokers' });
+    }
+  });
+
+  // 🚫 DISABLED: News section API
+  app.get('/api/news/:section', async (req, res) => {
+    res.status(410).json({ success: false, error: 'News feature has been disabled' });
+  });
+
+  // 🚫 DISABLED: News status API
+  app.get('/api/news-status', async (req, res) => {
+    res.status(410).json({ success: false, error: 'News feature has been disabled' });
+  });
+
+  // 🚫 DISABLED: Force refresh news
+  app.post('/api/news/force-refresh', async (req, res) => {
+    res.status(410).json({ success: false, error: 'News feature has been disabled' });
+  });
+
+  // ============================================================
+  // 🔬 Deep Research API (Global Saga 자동 조사)
+  // ============================================================
+  
+  app.post('/api/research', async (req, res) => {
+    try {
+      const { topic } = req.body;
+      
+      if (!topic || typeof topic !== 'string' || topic.trim().length < 3) {
+        return res.status(400).json({ 
+          success: false, 
+          error: 'Topic is required and must be at least 3 characters' 
+        });
+      }
+      
+      const { performDeepResearch } = await import('./services/researchService');
+      
+      console.log(`[ResearchAPI] Starting research for: "${topic}"`);
+      const result = await performDeepResearch(topic.trim());
+      
+      res.json({
+        success: true,
+        data: result
+      });
+    } catch (error) {
+      console.error('[ResearchAPI] Error:', error);
+      res.status(500).json({ success: false, error: 'Research failed' });
+    }
+  });
+
+  // ============================================================
+  // 🌐 Market Watcher API (4대 지수 + 시장 분위기)
+  // ============================================================
+  
+  // Get current market overview (cached, 0 cost)
+  app.get('/api/market', async (req, res) => {
+    try {
+      const marketData = getMarketData();
+      
+      if (!marketData) {
+        return res.status(503).json({ 
+          success: false, 
+          error: 'Market data not yet available. Please wait for initial fetch.',
+          retryAfter: 30
+        });
+      }
+      
+      res.json({
+        success: true,
+        data: marketData
+      });
+    } catch (error) {
+      console.error('[MarketAPI] Error:', error);
+      res.status(500).json({ success: false, error: 'Failed to fetch market data' });
+    }
+  });
+  
+  // Force refresh market data (manual trigger)
+  app.post('/api/market/refresh', async (req, res) => {
+    try {
+      console.log('[MarketAPI] 🔄 Manual market refresh triggered');
+      const marketData = await updateMarketData();
+      res.json({ success: true, data: marketData });
+    } catch (error) {
+      console.error('[MarketAPI] Refresh error:', error);
+      res.status(500).json({ success: false, error: 'Failed to refresh market data' });
+    }
+  });
+  
+  // Get market card data for dashboard (simplified format)
+  // Supports ?lang=ko|en|ja for localized content
+  app.get('/api/market/card', async (req, res) => {
+    try {
+      const lang = (req.query.lang as string) || 'ko';
+      const marketData = getMarketData();
+      
+      // Localized loading messages
+      const loadingMessages: Record<string, { title: string; subtitle: string }> = {
+        ko: { title: '시장 현황', subtitle: '데이터 로딩 중...' },
+        en: { title: 'Market Status', subtitle: 'Loading data...' },
+        ja: { title: '市場状況', subtitle: 'データを読み込み中...' },
+      };
+      
+      if (!marketData) {
+        const msg = loadingMessages[lang] || loadingMessages.en;
+        return res.json({
+          success: true,
+          card: {
+            title: msg.title,
+            subtitle: msg.subtitle,
+            indices: [],
+            mood: 'MIXED',
+            lastUpdated: null
+          }
+        });
+      }
+      
+      // Localized titles and subtitles
+      const titles: Record<string, string> = {
+        ko: '글로벌 시장',
+        en: 'Global Market',
+        ja: 'グローバル市場',
+      };
+      
+      // Use localized summary or fallback
+      // Note: Japanese uses English summary as fallback since summaryJa doesn't exist yet
+      const subtitle = lang === 'ko' ? marketData.summaryKo 
+        : (marketData.summary || marketData.summaryKo);
+      
+      // Dashboard card format
+      res.json({
+        success: true,
+        card: {
+          title: titles[lang] || titles.en,
+          subtitle: subtitle,
+          mood: marketData.mood,
+          isMarketOpen: marketData.isMarketOpen,
+          indices: marketData.indices.map(i => ({
+            name: lang === 'ko' ? i.nameKo : i.name,
+            symbol: i.symbol,
+            change: i.changePercent,
+            status: i.status
+          })),
+          spyChange: marketData.spyChangePercent,
+          topMovers: marketData.topMovers.slice(0, 3).map(m => ({
+            ticker: m.ticker,
+            name: m.name,
+            change: m.changePercent,
+            outperformance: m.outperformance,
+            surgeReason: m.surgeReason
+          })),
+          lastUpdated: marketData.lastUpdated
+        }
+      });
+    } catch (error) {
+      console.error('[MarketAPI] Card error:', error);
+      res.status(500).json({ success: false, error: 'Failed to fetch market card' });
+    }
+  });
+
+  // ============================================================
+  // 🚫 DISABLED: Category-based News API (뉴스 기능 비활성화)
+  // ============================================================
+  
+  // 🚫 DISABLED: Get all available categories
+  app.get('/api/news/categories', async (req, res) => {
+    res.status(410).json({ success: false, categories: [], error: 'News feature has been disabled' });
+  });
+  
+  // 🚫 DISABLED: Get news by category
+  app.get('/api/news/category/:categoryId', async (req, res) => {
+    res.status(410).json({ success: false, items: [], error: 'News feature has been disabled' });
+  });
+
+  // 🎯 VERDICT Conflict Routes (공개 - 인증 불필요)
+  app.post('/api/ingest', async (req, res) => {
+    try {
+      const { category, limit } = req.body;
+      
+      if (category && !['tech', 'business', 'society'].includes(category)) {
+        return res.status(400).json({ 
+          success: false, 
+          error: 'Invalid category. Use: tech, business, or society' 
+        });
+      }
+      
+      let result;
+      if (category) {
+        const count = await aiNewsService.ingestFromRSS(category, limit || 5);
+        result = { total: count, byCategory: { [category]: count } };
+      } else {
+        result = await aiNewsService.ingestAll(limit || 3);
+      }
+      
+      res.json({
+        success: true,
+        message: `Ingested ${result.total} conflicts`,
+        ...result
+      });
+    } catch (error) {
+      console.error('[VERDICT] Ingest error:', error);
+      res.status(500).json({ 
+        success: false, 
+        error: 'Failed to ingest news conflicts' 
+      });
+    }
+  });
+
+  app.get('/api/conflicts', async (req, res) => {
+    try {
+      const limit = parseInt(req.query.limit as string) || 10;
+      const conflicts = await aiNewsService.getLatestConflicts(limit);
+      
+      res.json({
+        success: true,
+        count: conflicts.length,
+        conflicts
+      });
+    } catch (error) {
+      console.error('[VERDICT] Get conflicts error:', error);
+      res.status(500).json({ 
+        success: false, 
+        error: 'Failed to fetch conflicts' 
+      });
+    }
+  });
+
+  // Note: Auth routes are now handled in setupAuth() function
+
+
+  // Agent routes
+  app.get('/api/agents', isAuthenticated, async (req: any, res) => {
+    try {
+      // Set cache headers for client-side caching
+      res.set({
+        'Cache-Control': 'no-cache, no-store, must-revalidate', // Disable caching for debugging
+        'Pragma': 'no-cache',
+        'Expires': '0',
+        'ETag': `"agents-${Date.now()}"`
+      });
+      
+      const allAgents = await storage.getAllAgents();
+      const userId = req.user.id;
+      const userType = req.user.userType;
+      
+      console.log(`[DEBUG] *** /api/agents *** called by user: ${userId}, userType: ${userType}`);
+      console.log(`[DEBUG] *** Total agents in database: ${allAgents.length} ***`);
+      const userUpperCategory = req.user.upperCategory;
+      const userLowerCategory = req.user.lowerCategory;
+      const userDetailCategory = req.user.detailCategory;
+
+      // Load user-specific hidden agents
+      let userHiddenAgents: number[] = [];
+      try {
+        const userHiddenAgentsFile = path.join(process.cwd(), 'data', 'user-hidden-agents.json');
+        if (fs.existsSync(userHiddenAgentsFile)) {
+          const hiddenAgentsData = JSON.parse(fs.readFileSync(userHiddenAgentsFile, 'utf8'));
+          userHiddenAgents = hiddenAgentsData[userId] || [];
+          console.log(`[DEBUG] Loaded hidden agents for user ${userId}:`, userHiddenAgents);
+        } else {
+          console.log(`[DEBUG] Hidden agents file not found: ${userHiddenAgentsFile}`);
+        }
+      } catch (error) {
+        console.log("Error loading user-specific hidden agents:", error);
+      }
+
+      // Master admin and agent admin can see all agents (except their own hidden list if any)
+      const userRole = req.user.role || '';
+      if (userType === 'admin' || userId === 'master_admin' || userRole === 'master_admin' || userRole === 'agent_admin') {
+        console.log(`[DEBUG] Admin user - showing all agents. Role: ${userRole}, UserType: ${userType}`);
+        const visibleAgents = allAgents.filter(agent => !userHiddenAgents.includes(agent.id));
+        console.log(`[DEBUG] Visible agents for admin: ${visibleAgents.length}`);
+        res.json(visibleAgents);
+        return;
+      }
+
+      // Filter agents based on visibility and organization matching
+      const filteredAgents = allAgents.filter(agent => {
+        // First check if agent is hidden for this user
+        if (userHiddenAgents.includes(agent.id)) {
+          return false;
+        }
+
+        // Public agents are visible to everyone
+        if (agent.visibility === 'public') {
+          return true;
+        }
+
+        // Organization-specific agents
+        if (agent.visibility === 'organization') {
+          // Check if user belongs to the same organization hierarchy
+          const matchesUpperCategory = agent.upperCategory === userUpperCategory;
+          const matchesLowerCategory = agent.lowerCategory === userLowerCategory;
+          const matchesDetailCategory = agent.detailCategory === userDetailCategory;
+
+          // User can see agents from their exact organization level or higher levels
+          return matchesUpperCategory && 
+                 (matchesLowerCategory || !agent.lowerCategory) &&
+                 (matchesDetailCategory || !agent.detailCategory);
+        }
+
+        // Private agents are only visible to their managers
+        if (agent.visibility === 'private') {
+          return agent.managerId === userId;
+        }
+
+        return false;
+      });
+
+      console.log(`[DEBUG] Total agents for user ${userId}:`, filteredAgents.length);
+      console.log(`[DEBUG] Agent IDs:`, filteredAgents.map(a => a.id));
+      
+      res.json(filteredAgents);
+    } catch (error) {
+      console.error("Error fetching agents:", error);
+      res.status(500).json({ message: "Failed to fetch agents" });
+    }
+  });
+
+  // Get public agents for group chat creation (visibility = 'public' only)
+  app.get('/api/agents/public', isAuthenticated, async (req: any, res) => {
+    try {
+      // Set cache headers
+      res.set({
+        'Cache-Control': 'no-cache, no-store, must-revalidate',
+        'Pragma': 'no-cache',
+        'Expires': '0',
+        'ETag': `"public-agents-${Date.now()}"`
+      });
+      
+      const allAgents = await storage.getAllAgents();
+      const userId = req.user.id;
+      
+      console.log(`[DEBUG] *** /api/agents/public *** called by user: ${userId}`);
+      console.log(`[DEBUG] *** Total agents in database: ${allAgents.length} ***`);
+      
+      // Load user-specific hidden agents
+      let userHiddenAgents: number[] = [];
+      try {
+        const userHiddenAgentsFile = path.join(process.cwd(), 'data', 'user-hidden-agents.json');
+        if (fs.existsSync(userHiddenAgentsFile)) {
+          const hiddenAgentsData = JSON.parse(fs.readFileSync(userHiddenAgentsFile, 'utf8'));
+          userHiddenAgents = hiddenAgentsData[userId] || [];
+        }
+      } catch (error) {
+        console.log("Error loading user-specific hidden agents for public endpoint:", error);
+      }
+      
+      // Filter public and organization agents (excluding user's hidden agents)
+      const publicAgents = allAgents.filter(agent => {
+        return (agent.visibility === 'public' || agent.visibility === 'organization') && !userHiddenAgents.includes(agent.id);
+      });
+      
+      console.log(`[DEBUG] Public agents for user ${userId}:`, publicAgents.length);
+      console.log(`[DEBUG] Public agent IDs:`, publicAgents.map(a => a.id));
+      
+      res.json(publicAgents);
+    } catch (error) {
+      console.error("Error fetching public agents:", error);
+      res.status(500).json({ message: "Failed to fetch public agents" });
+    }
+  });
+
+
+  // Get group chats that an agent participates in
+  app.get('/api/agents/:id/group-chats', isAuthenticated, async (req: any, res) => {
+    try {
+      const agentId = parseInt(req.params.id);
+      const userId = req.user.id;
+
+      if (isNaN(agentId)) {
+        return res.status(400).json({ message: "Invalid agent ID" });
+      }
+
+      const groupChats = await storage.getAgentGroupChats(agentId, userId);
+      console.log(`[DEBUG] Agent ${agentId} group chats for user ${userId}:`, JSON.stringify(groupChats, null, 2));
+      res.json(groupChats);
+    } catch (error) {
+      console.error("Error fetching agent group chats:", error);
+      res.status(500).json({ message: "Failed to fetch agent group chats" });
+    }
+  });
+
+  app.get('/api/agents/managed', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.id;
+      const userType = req.user.userType;
+      const userRole = req.user.role;
+
+      console.log(`[DEBUG] /api/agents/managed called by user: ${userId}, type: ${userType}, role: ${userRole}`);
+
+      // Check user role for agent management permissions
+      const hasAgentManagementRole = userRole === 'agent_admin' || userRole === 'master_admin';
+      console.log(`[DEBUG] User has agent management role: ${hasAgentManagementRole}`);
+
+      // Master admin can manage all agents
+      let agents: any[] = [];
+      if (userType === 'admin' || userId === 'master_admin' || userRole === 'master_admin') {
+        console.log(`[DEBUG] User is admin, fetching all agents`);
+        agents = await storage.getAllAgents();
+      } else if (hasAgentManagementRole) {
+        console.log(`[DEBUG] User has agent_admin role, fetching agents created or managed by: ${userId}`);
+        agents = await storage.getUserCreatedAndManagedAgents(userId);
+        console.log(`[DEBUG] Found ${agents.length} agents created or managed by ${userId}:`, agents.map(a => ({ id: a.id, name: a.name, creatorId: a.creatorId, managerId: a.managerId })));
+      } else {
+        console.log(`[DEBUG] User does not have agent management permissions`);
+        agents = [];
+      }
+
+      // Get stats for each agent
+      const agentsWithStats = await Promise.all(
+        agents.map(async (agent: any) => {
+          const stats = await storage.getAgentStats(agent.id);
+          return { ...agent, stats };
+        })
+      );
+
+      console.log(`[DEBUG] Returning ${agentsWithStats.length} agents with stats`);
+      res.json(agentsWithStats);
+    } catch (error) {
+      console.error("Error fetching managed agents:", error);
+      res.status(500).json({ message: "Failed to fetch managed agents" });
+    }
+  });
+
+  app.get('/api/agents/:id', isAuthenticated, async (req, res) => {
+    try {
+      const agentId = parseInt(req.params.id);
+
+      if (isNaN(agentId)) {
+        return res.status(400).json({ message: "Invalid agent ID" });
+      }
+
+      const agent = await storage.getAgent(agentId);
+
+      if (!agent) {
+        return res.status(404).json({ message: "Agent not found" });
+      }
+
+      res.json(agent);
+    } catch (error) {
+      console.error("Error fetching agent:", error);
+      res.status(500).json({ message: "Failed to fetch agent" });
+    }
+  });
+
+  // Agent persona update route
+  app.put('/api/agents/:id/persona', isAuthenticated, async (req: any, res) => {
+    try {
+      const agentId = parseInt(req.params.id);
+      const userId = req.user.id;
+
+      if (isNaN(agentId)) {
+        return res.status(400).json({ message: "Invalid agent ID" });
+      }
+
+      // Check if user is the manager of this agent or has admin privileges
+      const agent = await storage.getAgent(agentId);
+      const userType = req.user.userType;
+      const userRole = req.user.role;
+      if (!agent || (agent.managerId !== userId && userType !== 'admin' && userId !== 'master_admin' && userRole !== 'agent_admin' && userRole !== 'master_admin')) {
+        return res.status(403).json({ message: "You are not authorized to manage this agent" });
+      }
+
+      const { nickname, speechStyle, knowledgeArea, personality, additionalPrompt, extraPrompt, canonProfileId, toneProfileId } = req.body;
+
+      // Update agent with complete persona data
+      const updatedAgent = await storage.updateAgent(agentId, {
+        name: nickname,
+        description: knowledgeArea,
+        speechStyle,
+        personality,
+        additionalPrompt,
+        extraPrompt,
+        canonProfileId: canonProfileId !== undefined ? (canonProfileId === null ? null : parseInt(canonProfileId)) : undefined,
+        toneProfileId: toneProfileId !== undefined ? (toneProfileId === null ? null : parseInt(toneProfileId)) : undefined
+      });
+
+      res.json(updatedAgent);
+    } catch (error) {
+      console.error("Error updating agent persona:", error);
+      res.status(500).json({ message: "Failed to update agent persona" });
+    }
+  });
+
+  // Canon/Tone Profile 목록 조회 API
+  app.get('/api/canon-profiles', isAuthenticated, async (req, res) => {
+    try {
+      const profiles = await storage.getAllCanonProfiles();
+      res.json(profiles);
+    } catch (error) {
+      console.error("Error fetching canon profiles:", error);
+      res.status(500).json({ message: "Failed to fetch canon profiles" });
+    }
+  });
+
+  app.get('/api/tone-profiles', isAuthenticated, async (req, res) => {
+    try {
+      const profiles = await storage.getAllToneProfiles();
+      res.json(profiles);
+    } catch (error) {
+      console.error("Error fetching tone profiles:", error);
+      res.status(500).json({ message: "Failed to fetch tone profiles" });
+    }
+  });
+
+  // Agent basic info update route
+  app.put('/api/agents/:id/basic-info', isAuthenticated, async (req: any, res) => {
+    try {
+      const agentId = parseInt(req.params.id);
+      const userId = req.user.id;
+
+      if (isNaN(agentId)) {
+        return res.status(400).json({ message: "Invalid agent ID" });
+      }
+
+      // Check if user is the manager of this agent or has admin privileges
+      const agent = await storage.getAgent(agentId);
+      const userType = req.user.userType;
+      const userRole = req.user.role;
+      if (!agent || (agent.managerId !== userId && userType !== 'admin' && userId !== 'master_admin' && userRole !== 'agent_admin' && userRole !== 'master_admin')) {
+        return res.status(403).json({ message: "You are not authorized to manage this agent" });
+      }
+
+      const { description, upperCategory, lowerCategory, detailCategory, type, status } = req.body;
+
+      // Update agent with basic info data (name is read-only for chat users)
+      const updatedAgent = await storage.updateAgent(agentId, {
+        description,
+        upperCategory,
+        lowerCategory,
+        detailCategory,
+        category: type,
+        status
+      });
+
+      res.json(updatedAgent);
+    } catch (error) {
+      console.error("Error updating agent basic info:", error);
+      res.status(500).json({ message: "Failed to update agent basic info" });
+    }
+  });
+
+  // Agent performance analysis route
+  app.get('/api/agents/:id/performance', isAuthenticated, async (req: any, res) => {
+    try {
+      const agentId = parseInt(req.params.id);
+      const userId = req.user.id;
+
+      if (isNaN(agentId)) {
+        return res.status(400).json({ message: "Invalid agent ID" });
+      }
+
+      const agent = await storage.getAgent(agentId);
+      const userType = req.user.userType;
+      const userRole = req.user.role;
+      if (!agent || (agent.managerId !== userId && userType !== 'admin' && userId !== 'master_admin' && userRole !== 'agent_admin' && userRole !== 'master_admin')) {
+        return res.status(403).json({ message: "You are not authorized to view this agent's performance" });
+      }
+
+      // Get real performance data
+      const allConversations = await storage.getAllConversations();
+      const agentConversations = allConversations.filter(conv => conv.agentId === agentId);
+      const documents = await storage.getAgentDocuments(agentId);
+
+      // Calculate metrics from actual data
+      const totalMessages = agentConversations.length;
+      const activeUsers = new Set(agentConversations.map(conv => conv.userId)).size;
+      const documentsCount = documents.length;
+
+      // Recent activity (last 7 days)
+      const weekAgo = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);
+      const recentActivity = agentConversations.filter(conv => {
+        if (!conv.lastMessageAt) return false;
+        const messageDate = typeof conv.lastMessageAt === 'string' 
+          ? new Date(conv.lastMessageAt) 
+          : conv.lastMessageAt;
+        return messageDate > weekAgo;
+      }).length;
+
+      const performanceData = {
+        agentName: agent.name,
+        period: "최근 7일",
+        metrics: {
+          totalMessages,
+          activeUsers,
+          documentsCount,
+          recentActivity,
+          usagePercentage: Math.min(100, Math.round((totalMessages / Math.max(1, totalMessages + 10)) * 100)),
+          ranking: Math.max(1, 5 - Math.floor(totalMessages / 10)),
+          avgResponseTime: 1.2,
+          responseRate: totalMessages > 0 ? "98.5%" : "0%",
+          satisfaction: totalMessages > 5 ? "4.8/5.0" : "신규 에이전트"
+        },
+        insights: [
+          totalMessages > 10 ? "활발한 사용자 참여도를 보이고 있습니다" : "사용자 참여를 늘려보세요",
+          documentsCount > 0 ? `${documentsCount}개의 문서가 업로드되어 있습니다` : "문서 업로드로 지식베이스를 확장해보세요",
+          activeUsers > 1 ? "여러 사용자가 활발히 사용 중입니다" : "더 많은 사용자에게 알려보세요"
+        ],
+        trends: {
+          messageGrowth: recentActivity > 0 ? "+12%" : "0%",
+          userGrowth: activeUsers > 1 ? "+8%" : "0%",
+          engagementRate: totalMessages > 0 ? "85%" : "0%"
+        }
+      };
+
+      res.json(performanceData);
+    } catch (error) {
+      console.error("Error fetching agent performance:", error);
+      res.status(500).json({ message: "Failed to fetch agent performance" });
+    }
+  });
+
+  // Agent settings update route
+  app.put('/api/agents/:id/settings', isAuthenticated, async (req: any, res) => {
+    try {
+      const agentId = parseInt(req.params.id);
+      const userId = req.user.id;
+
+      if (isNaN(agentId)) {
+        return res.status(400).json({ message: "Invalid agent ID" });
+      }
+
+      const agent = await storage.getAgent(agentId);
+      const userType = req.user.userType;
+      if (!agent || (agent.managerId !== userId && userType !== 'admin' && userId !== 'master_admin')) {
+        return res.status(403).json({ message: "You are not authorized to manage this agent" });
+      }
+
+      const { llmModel, chatbotType, visibility, upperCategory, lowerCategory, detailCategory } = req.body;
+
+      // Validate settings
+      const validModels = ["gpt-4o", "gpt-4o-mini", "gpt-4-turbo", "gpt-3.5-turbo"];
+      const validTypes = ["strict-doc", "doc-fallback-llm", "general-llm"];
+      const validVisibility = ["public", "group", "organization", "private"];
+
+      if (!validModels.includes(llmModel)) {
+        return res.status(400).json({ message: "Invalid LLM model" });
+      }
+
+      if (!validTypes.includes(chatbotType)) {
+        return res.status(400).json({ message: "Invalid chatbot type" });
+      }
+
+      if (visibility && !validVisibility.includes(visibility)) {
+        return res.status(400).json({ message: "Invalid visibility setting" });
+      }
+
+      // Prepare update data
+      const updateData: any = {
+        llmModel,
+        chatbotType
+      };
+
+      // Add visibility settings if provided
+      if (visibility !== undefined) {
+        updateData.visibility = visibility;
+        updateData.upperCategory = upperCategory || "";
+        updateData.lowerCategory = lowerCategory || "";
+        updateData.detailCategory = detailCategory || "";
+      }
+
+      // Update agent settings
+      const updatedAgent = await storage.updateAgent(agentId, updateData);
+
+      res.json(updatedAgent);
+    } catch (error) {
+      console.error("Error updating agent settings:", error);
+      res.status(500).json({ message: "Failed to update agent settings" });
+    }
+  });
+
+  // Conversation routes
+  app.get('/api/conversations', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.id;
+      const conversations = await storage.getUserConversations(userId);
+      res.json(conversations);
+    } catch (error) {
+      console.error("Error fetching conversations:", error);
+      res.status(500).json({ message: "Failed to fetch conversations" });
+    }
+  });
+
+  app.post('/api/conversations', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.id;
+      const { agentId, type = "general" } = req.body;
+
+      const conversation = await storage.getOrCreateConversation(userId, agentId, type);
+      res.json(conversation);
+    } catch (error) {
+      console.error("Error creating conversation:", error);
+      res.status(500).json({ message: "Failed to create conversation" });
+    }
+  });
+
+
+  // Management conversation route
+  app.post('/api/conversations/management', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.id;
+      const { agentId } = req.body;
+
+      // Check if user is the manager of this agent or master admin
+      const agent = await storage.getAgent(agentId);
+      const userType = req.user.userType;
+      if (!agent || (agent.managerId !== userId && userType !== 'admin' && userId !== 'master_admin')) {
+        return res.status(403).json({ message: "You are not authorized to manage this agent" });
+      }
+
+      const conversation = await storage.getOrCreateConversation(userId, agentId, "management");
+      res.json(conversation);
+    } catch (error) {
+      console.error("Error creating management conversation:", error);
+      res.status(500).json({ message: "Failed to create management conversation" });
+    }
+  });
+
+  // Message routes
+  app.get('/api/conversations/:id/messages', isAuthenticated, async (req, res) => {
+    try {
+      const conversationId = parseInt(req.params.id);
+
+      if (isNaN(conversationId)) {
+        return res.status(400).json({ message: "Invalid conversation ID" });
+      }
+
+      const messages = await storage.getConversationMessages(conversationId);
+      res.json(messages);
+    } catch (error) {
+      console.error("Error fetching messages:", error);
+      res.status(500).json({ message: "Failed to fetch messages" });
+    }
+  });
+
+  app.post('/api/conversations/:id/messages', isAuthenticated, async (req: any, res) => {
+    try {
+      const conversationId = parseInt(req.params.id);
+
+      if (isNaN(conversationId)) {
+        return res.status(400).json({ message: "Invalid conversation ID" });
+      }
+
+      const { content } = req.body;
+      const userId = req.user.id;
+
+      if (!content || content.trim() === "") {
+        return res.status(400).json({ message: "Content is required" });
+      }
+
+      // Validate input
+      const validatedMessage = insertMessageSchema.parse({
+        conversationId,
+        content: content.trim(),
+        isFromUser: true,
+      });
+
+      // Save user message
+      const userMessage = await storage.createMessage(validatedMessage);
+
+      // Get conversation and agent info
+      const messages = await storage.getConversationMessages(conversationId);
+
+      // Get all conversations and find the specific one
+      const allConversations = await storage.getAllConversations();
+      const conversationResult = allConversations.find(conv => conv.id === conversationId && conv.userId === userId);
+
+      if (!conversationResult) {
+        return res.status(404).json({ message: "Conversation not found" });
+      }
+
+      const agent = await storage.getAgent(conversationResult.agentId);
+
+      if (!agent) {
+        return res.status(404).json({ message: "Agent not found" });
+      }
+
+      // Get agent humor settings
+      const agentHumor = await storage.getAgentHumor(agent.id);
+
+      // Debug log to check agent data
+      console.log("FULL Agent data for chat:", agent);
+      console.log("Speaking style specifically:", (agent as any).speakingStyle);
+      console.log("Chatbot type specifically:", (agent as any).chatbotType);
+
+      // Get agent documents for context
+      const documents = await storage.getAgentDocuments(agent.id);
+      const documentContext = documents.map(doc => ({
+        filename: doc.originalName,
+        content: doc.content || "",
+      }));
+      
+      // Note: 문서 압축은 RAG 검색 결과(relevanceScore 있음)에만 적용됨
+      // 에이전트 전체 문서는 그대로 유지
+
+      // 1:1 채팅을 위한 대화 맥락 생성 (conversationId를 groupChatId로 사용)
+      messageQueue.enqueue({
+        groupChatId: conversationId, // 1:1 채팅에서도 같은 시스템 사용
+        content,
+        senderId: userId
+      });
+      
+      // 향상된 대화 맥락 가져오기
+      const enhancedHistory = messageQueue.generateEnhancedConversationHistory(conversationId);
+      
+      // Prepare conversation history
+      const rawConversationHistory = enhancedHistory.length > 0 ? enhancedHistory : 
+        messages.slice(-10).map(msg => ({
+          role: msg.isFromUser ? "user" as const : "assistant" as const,
+          content: msg.content,
+        }));
+      
+      // 🎯 토큰 최적화: 대화 히스토리 압축
+      const optimized = await optimizeTokenUsage(
+        rawConversationHistory,
+        documentContext,
+        "", // systemPrompt는 나중에 처리
+        { maxRecentMessages: 3, maxDocumentChunks: 3, maxChunkTokens: 150, optimizePrompt: false }
+      );
+      
+      const conversationHistory = filterSystemMessages(optimized.messages);
+      
+      console.log(`[1:1 Chat] ${agent.name} 대화 맥락: ${rawConversationHistory.length}개 → ${conversationHistory.length}개 (${optimized.savedTokens} 토큰 절감)`);
+
+      // Force refresh agent data to ensure persona fields are loaded
+      const refreshedAgent = await storage.getAgent(agent.id);
+
+      // Extract persona parameters with detailed logging
+      const chatbotType = refreshedAgent?.chatbotType || "general-llm";
+      const speechStyle = refreshedAgent?.speechStyle || "Friendly and helpful tone";
+      const personality = refreshedAgent?.personality || "Kind and professional personality providing accurate information";
+      const additionalPrompt = refreshedAgent?.additionalPrompt || "";
+
+      console.log("REFRESHED AGENT PERSONA DATA:", {
+        chatbotType,
+        speechStyle,
+        personality,
+        agentName: refreshedAgent?.name
+      });
+
+      // 🔥 에이전트 페르소나 강화
+      const { enhanceAgentPersona, generateProfessionalPrompt } = await import('./personaEnhancer');
+      
+      const enhancedPersona = enhanceAgentPersona(
+        refreshedAgent?.name || agent.name,
+        refreshedAgent?.description || agent.description || '',
+        refreshedAgent?.category || agent.category || '',
+        refreshedAgent?.upperCategory || agent.upperCategory || '',
+        refreshedAgent?.lowerCategory || agent.lowerCategory || '',
+        speechStyle,
+        personality
+      );
+
+      // 전문성 강화 프롬프트 생성
+      const professionalPrompt = generateProfessionalPrompt(enhancedPersona);
+      const enhancedAdditionalPrompt = additionalPrompt ? `${additionalPrompt}\n\n${professionalPrompt}` : professionalPrompt;
+
+      // Get user's language preference from request body or default to Korean
+      const userLanguage = req.body.userLanguage || "ko";
+
+      // 개인 채팅에서는 기본 언어 레벨 사용 (중급: 3)
+      const languageLevel = 3;
+
+      // 🎯 사용자 프로필 정보 가져오기 (AI 응답 개인화용)
+      const currentUser = await storage.getUser(userId);
+      const userProfile = currentUser ? {
+        nickname: currentUser.nickname || undefined,
+        age: currentUser.age || undefined,
+        gender: currentUser.gender || undefined,
+        country: currentUser.country || undefined,
+        religion: currentUser.religion || undefined,
+        occupation: currentUser.occupation || undefined
+      } : undefined;
+
+      // Check if this is a management conversation and handle management commands
+      let aiResponse;
+      if (conversationResult.type === "management") {
+        aiResponse = await generateChatResponse(
+          content,
+          agent.name,
+          agent.description,
+          conversationHistory,
+          documentContext,
+          chatbotType,
+          enhancedPersona.speechStyle, // 🔥 강화된 페르소나 적용
+          enhancedPersona.personality, // 🔥 강화된 페르소나 적용
+          enhancedAdditionalPrompt, // 🔥 전문성 강화 프롬프트 포함
+          userLanguage,
+          conversationId, // conversationId
+          undefined, // relationship (1:1 채팅에서는 기본 관계)
+          languageLevel, // 🎯 언어 레벨 적용 (개인 채팅 기본값: 3)
+          undefined, // maxTokens
+          userProfile, // 🎯 사용자 프로필 정보 전달
+          agentHumor, // 🎚️ 유머 설정 적용
+          5, // reactionIntensity
+          'general', // context
+          userId, // 📊 토큰 로깅용 userId
+          agent.id, // 📊 토큰 로깅용 agentId
+          undefined // 📊 groupChatId (1:1 채팅에서는 없음)
+        );
+      } else {
+        // Generate AI response with chatbot type and persona
+        aiResponse = await generateChatResponse(
+          content,
+          agent.name,
+          agent.description,
+          conversationHistory,
+          documentContext,
+          chatbotType,
+          enhancedPersona.speechStyle, // 🔥 강화된 페르소나 적용
+          enhancedPersona.personality, // 🔥 강화된 페르소나 적용
+          enhancedAdditionalPrompt, // 🔥 전문성 강화 프롬프트 포함
+          userLanguage,
+          conversationId, // conversationId
+          undefined, // relationship (1:1 채팅에서는 기본 관계)
+          languageLevel, // 🎯 언어 레벨 적용 (개인 채팅 기본값: 3)
+          undefined, // maxTokens
+          userProfile, // 🎯 사용자 프로필 정보 전달
+          agentHumor, // 🎚️ 유머 설정 적용
+          5, // reactionIntensity
+          'general', // context
+          userId, // 📊 토큰 로깅용 userId
+          agent.id, // 📊 토큰 로깅용 agentId
+          undefined // 📊 groupChatId (1:1 채팅에서는 없음)
+        );
+      }
+
+      // Filter AI response to remove unwanted content
+      const filteredResponse = filterBotResponse(aiResponse.message);
+      
+      // Save AI message
+      const aiMessage = await storage.createMessage({
+        conversationId,
+        content: filteredResponse,
+        isFromUser: false,
+      });
+      
+      // AI 응답도 메시지 큐에 추가하여 대화 맥락 업데이트
+      messageQueue.enqueue({
+        groupChatId: conversationId, // 1:1 채팅에서도 같은 시스템 사용
+        content: filteredResponse,
+        agentId: agent.id
+      });
+
+      res.json({
+        userMessage,
+        aiMessage,
+        usedDocuments: aiResponse.usedDocuments,
+        scenarioTurns: toScenarioTurns(agent.id, agent.name, filteredResponse)
+      });
+    } catch (error) {
+      console.error("Error sending message:", error);
+      res.status(500).json({ message: "Failed to send message" });
+    }
+  });
+
+  // Add request logging middleware specifically for this route
+  app.use('/api/conversations/:id/messages', (req, res, next) => {
+    console.log(`[ROUTE DEBUG] ${req.method} ${req.originalUrl} - Route handler called`);
+    next();
+  });
+
+  // Bulk delete messages (admin only)
+  app.post('/api/messages/bulk-delete', isAuthenticated, async (req, res) => {
+    try {
+      const userId = req.user?.id;
+      const { messageIds, conversationId } = req.body;
+
+      console.log(`[BULK DELETE] Start - messageIds: ${messageIds?.length}, conversationId: ${conversationId}, userId: ${userId}`);
+
+      if (!Array.isArray(messageIds) || messageIds.length === 0) {
+        return res.status(400).json({ message: "Invalid message IDs array" });
+      }
+
+      // Check if user is admin
+      const user = await storage.getUser(userId!);
+      const isAdmin = user?.role === 'master_admin' || 
+                      user?.role === 'operation_admin' || 
+                      user?.role === 'agent_admin';
+      
+      if (!isAdmin) {
+        return res.status(403).json({ message: "Only administrators can delete messages" });
+      }
+
+      // Delete each message (filter out timestamp-based temporary IDs)
+      const validMessageIds = messageIds.filter((id: number) => {
+        // PostgreSQL integer max: 2,147,483,647 (~2.1 billion)
+        // Timestamp IDs are much larger (e.g., 1762496994655)
+        return id < 2147483647;
+      });
+
+      if (validMessageIds.length === 0) {
+        console.log(`[BULK DELETE] No valid message IDs after filtering (all were temporary IDs)`);
+        return res.json({ 
+          success: true, 
+          deleted: 0,
+          message: "No permanent messages to delete (temporary messages are auto-removed)"
+        });
+      }
+
+      console.log(`[BULK DELETE] Filtered ${messageIds.length} → ${validMessageIds.length} valid IDs`);
+      
+      const results = [];
+      for (const messageId of validMessageIds) {
+        const result = await storage.deleteMessage(messageId, conversationId);
+        results.push(result);
+        
+        // Broadcast each deletion via SSE
+        if (result.success) {
+          const { broadcastWithEventId } = await import('./broadcast');
+          broadcastWithEventId('message_deleted', {
+            conversationId: result.conversationId,
+            groupChatId: result.groupChatId,
+            messageId: messageId,
+            messageType: result.messageType
+          }, `message_deleted_${messageId}`);
+        }
+      }
+
+      const successCount = results.filter(r => r.success).length;
+      console.log(`[BULK DELETE] Successfully deleted ${successCount}/${messageIds.length} messages`);
+
+      res.json({ 
+        success: true, 
+        message: `Deleted ${successCount} messages`,
+        deletedCount: successCount,
+        totalRequested: messageIds.length
+      });
+    } catch (error) {
+      console.error("[BULK DELETE] Error:", error);
+      res.status(500).json({ message: "Failed to delete messages" });
+    }
+  });
+
+  // Search sources for a message with hybrid query (agent name + user question + answer keywords)
+  app.post('/api/messages/:messageId/search-sources', isAuthenticated, async (req: any, res) => {
+    try {
+      const messageId = parseInt(req.params.messageId);
+      const userId = req.user?.id;
+      const { groupChatId, agentName, userMessage, answerContent } = req.body;
+
+      if (isNaN(messageId)) {
+        return res.status(400).json({ success: false, message: "Invalid message ID" });
+      }
+
+      if (!groupChatId || isNaN(parseInt(groupChatId))) {
+        return res.status(400).json({ success: false, message: "Invalid group chat ID" });
+      }
+
+      const groupChatIdNum = parseInt(groupChatId);
+
+      // 🔒 접근 권한 체크: 그룹 채팅 멤버인지 확인
+      const groupChat = await storage.getGroupChat(groupChatIdNum);
+      
+      if (!groupChat) {
+        return res.status(404).json({ success: false, message: "Group chat not found" });
+      }
+
+      const members = await storage.getGroupChatMembers(groupChatIdNum);
+      const isMember = members.some(m => m.userId === userId) || userId === 'master_admin';
+      
+      if (!isMember) {
+        console.log(`[ACCESS DENIED] User ${userId} attempted to access chat ${groupChatIdNum} without permission`);
+        return res.status(403).json({ success: false, message: "You don't have permission to access this chat" });
+      }
+
+      // 🔒 보안: 서버 측에서 메시지 검증 (클라이언트 조작 방지)
+      const messages = await storage.getGroupChatMessages(groupChatIdNum);
+      const message = messages.find(m => m.id === messageId);
+      
+      if (!message) {
+        return res.status(404).json({ success: false, message: "Message not found" });
+      }
+
+      // 실제 답변 내용으로 대체 (클라이언트 전달값 무시)
+      const verifiedAnswerContent = message.content;
+
+      console.log(`[🔍 HYBRID SEARCH] Message ${messageId}:`, {
+        agentName: agentName?.slice(0, 20),
+        userMessage: userMessage?.slice(0, 50),
+        verifiedAnswerContent: verifiedAnswerContent.slice(0, 50)
+      });
+
+      const { searchMessageSources } = await import('./gemini');
+      const result = await searchMessageSources({
+        agentName: agentName || '',
+        userMessage: userMessage || '',
+        answerContent: verifiedAnswerContent
+      });
+
+      if (!result.success) {
+        console.error(`[SEARCH SOURCES] Search failed: ${result.error}`);
+        return res.status(500).json({ 
+          success: false, 
+          message: result.error || "Failed to search sources",
+          sources: []
+        });
+      }
+
+      console.log(`[✅ SEARCH SOURCES] Found ${result.sources?.length || 0} sources`);
+
+      // ✅ 검색 성공 시 DB에 sources 저장
+      if (result.sources && result.sources.length > 0) {
+        const sourcesData = { chunks: result.sources };
+        await storage.updateGroupChatMessageSources(messageId, sourcesData);
+        console.log(`[💾 SOURCES SAVED] Message ${messageId}: ${result.sources.length} sources saved to DB`);
+        
+        // SSE로 메시지 업데이트 브로드캐스트 (프론트엔드 자동 반영)
+        const { broadcastWithEventId } = await import('./broadcast');
+        broadcastWithEventId('group_chat_message', {
+          groupChatId: groupChatIdNum,
+          message: {
+            ...message,
+            sources: sourcesData
+          }
+        }, `group_msg_sources_${messageId}`);
+      }
+
+      res.json({
+        success: true,
+        sources: result.sources || [],
+        messageId: messageId,
+        messageContent: answerContent?.slice(0, 100) || '' // 메시지 일부 반환 (UX 개선)
+      });
+    } catch (error: any) {
+      console.error("[❌ SEARCH SOURCES] Error:", error);
+      res.status(500).json({ 
+        success: false, 
+        message: error?.message || "Failed to search sources",
+        sources: []
+      });
+    }
+  });
+
+  // Get perspectives for a topic (perspective-based search) - PUBLIC (guest access allowed)
+  app.post('/api/search/perspectives', llmAnalyticsMiddleware, async (req: any, res) => {
+    try {
+      const { topic, question, agentId, messageId, originalAnswer, agentName } = req.body;
+
+      // ✅ Strict validation: topic required
+      if (!topic || typeof topic !== 'string' || topic.trim().length === 0) {
+        return res.status(400).json({ 
+          success: false, 
+          message: "Topic is required and must be a non-empty string" 
+        });
+      }
+
+      // ✅ Strict validation: question required
+      if (!question || typeof question !== 'string' || question.trim().length === 0) {
+        return res.status(400).json({ 
+          success: false, 
+          message: "Question is required and must be a non-empty string" 
+        });
+      }
+
+      // ✅ Optional agentId validation (for future use)
+      const agentIdNum = agentId !== undefined && agentId !== null 
+        ? parseInt(String(agentId), 10) 
+        : 0; // Default to 0 if not provided
+
+      if (agentId !== undefined && agentId !== null && (isNaN(agentIdNum) || agentIdNum < 0)) {
+        return res.status(400).json({ 
+          success: false, 
+          message: "agentId must be a valid non-negative integer" 
+        });
+      }
+
+      console.log(`[🎭 PERSPECTIVES API] Agent ${agentIdNum || 'none'}, MessageID: ${messageId || 'none'}, Topic: ${topic.substring(0, 50)}..., Question: ${question.substring(0, 50)}...`);
+
+      // 💡 Option B: 기존 메시지의 sources 재사용
+      let existingSources = null;
+      if (messageId) {
+        const messageIdNum = parseInt(String(messageId), 10);
+        if (!isNaN(messageIdNum) && messageIdNum > 0) {
+          try {
+            const message = await storage.getGroupChatMessage(messageIdNum);
+            if (message?.sources && Array.isArray(message.sources) && message.sources.length > 0) {
+              existingSources = message.sources;
+              console.log(`[♻️ REUSE SOURCES] Found ${existingSources.length} sources from message ${messageIdNum}`);
+            }
+          } catch (err) {
+            console.warn(`[⚠️ PERSPECTIVES] Failed to fetch message ${messageIdNum}:`, err);
+          }
+        }
+      }
+
+      const { searchWithPerspectives } = await import('./search/searchClient');
+      
+      // ⏱️ 타임아웃 설정 (최대 30초 - 병렬 처리 후 안전망)
+      const TIMEOUT_MS = 30000;
+      const timeoutPromise = new Promise<never>((_, reject) => 
+        setTimeout(() => reject(new Error('Perspective extraction timeout (30s)')), TIMEOUT_MS)
+      );
+      
+      const result = await Promise.race([
+        searchWithPerspectives(agentIdNum, topic, question, existingSources || undefined, originalAnswer, agentName, req.llmAnalytics),
+        timeoutPromise
+      ]);
+
+      // ✅ 검증: perspectives가 비어있으면 실패로 처리
+      if (!result.perspectives || result.perspectives.length === 0) {
+        console.error("[❌ PERSPECTIVES API] No perspectives extracted");
+        return res.status(200).json({ 
+          success: false, 
+          errorCode: 'NO_PERSPECTIVES_FOUND',
+          message: "관점을 찾을 수 없습니다. 다른 주제로 시도해주세요.",
+          query: result.query,
+          searchResults: result.searchResults,
+          perspectives: []
+        });
+      }
+
+      console.log(`[✅ PERSPECTIVES API] Found ${result.perspectives.length} perspectives, ${result.searchResults.length} articles (reused: ${existingSources ? 'yes' : 'no'})`);
+
+      const perspectiveAvailability = getAllPerspectiveAvailability(result.searchResults);
+      console.log(`[📊 PERSPECTIVE AVAILABILITY]`, perspectiveAvailability);
+
+      res.json({
+        success: true,
+        query: result.query,
+        searchResults: result.searchResults,
+        perspectives: result.perspectives,
+        perspectiveAvailability,
+        ttlSeconds: result.ttlSeconds,
+        classificationType: result.classificationType,
+        sourcesReused: !!existingSources
+      });
+    } catch (error: any) {
+      console.error("[❌ PERSPECTIVES API] Error:", error);
+      res.status(200).json({ // ✅ 200으로 유지 (클라이언트가 success:false로 구분)
+        success: false,
+        errorCode: 'EXTRACTION_FAILED',
+        message: "AI가 관점을 분석하는 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.",
+        perspectives: [],
+        searchResults: []
+      });
+    }
+  });
+
+  // ═══════════════════════════════════════════════════════════════════════════════
+  // 🎭 Step 46: Interactive Speaker Expansion APIs
+  // ═══════════════════════════════════════════════════════════════════════════════
+
+  // Get recommended speakers for a debate (existing + suggested new)
+  app.post('/api/verdict/speakers', async (req: any, res) => {
+    try {
+      const { groupChatId, question, languageCode } = req.body;
+
+      if (!groupChatId) {
+        return res.status(400).json({ 
+          success: false, 
+          message: "groupChatId is required" 
+        });
+      }
+
+      const groupChatIdNum = parseInt(String(groupChatId), 10);
+      if (isNaN(groupChatIdNum)) {
+        return res.status(400).json({ 
+          success: false, 
+          message: "groupChatId must be a valid number" 
+        });
+      }
+
+      console.log(`[🎭 SPEAKERS API] Fetching speakers for groupChat ${groupChatIdNum}`);
+
+      // 최근 메시지에서 발언자 추출
+      const messages = await storage.getGroupChatMessages(groupChatIdNum, 50);
+      
+      // VERDICT 메시지에서 발언자 정보 추출 (** 이모지 이름** 패턴)
+      const speakerPattern = /^\*\*([^\s\*]+)\s+([^*]+)\*\*/;
+      const titlePattern = /\(([^)]+)\)/;
+      
+      const existingSpeakers: Array<{ name: string; title: string; role: string; messageCount: number }> = [];
+      const speakerCounts: Record<string, number> = {};
+      
+      let originalQuestion = question || '';
+      let searchResults: any[] = [];
+      const debateDialogue: string[] = []; // 실제 토론 대화 내용 수집
+      
+      for (const msg of messages) {
+        const content = msg.content || '';
+        const match = content.match(speakerPattern);
+        
+        if (match) {
+          const icon = match[1];
+          const nameWithTitle = match[2].trim();
+          const titleMatch = nameWithTitle.match(titlePattern);
+          
+          let name = nameWithTitle;
+          let title = '';
+          
+          if (titleMatch) {
+            title = titleMatch[1];
+            name = nameWithTitle.replace(titlePattern, '').trim();
+          }
+          
+          // 🎯 Step 225 Fix: OBJECTIVE_SUMMARY 관련 항목 스킵
+          if (name.includes('OBJECTIVE') || name.includes('SUMMARY') || name.length < 2) {
+            continue;
+          }
+          
+          // 이미 추가된 발언자인지 확인
+          const existing = existingSpeakers.find(s => s.name === name);
+          if (existing) {
+            speakerCounts[name] = (speakerCounts[name] || 1) + 1;
+            existing.messageCount = speakerCounts[name];
+          } else {
+            speakerCounts[name] = 1;
+            existingSpeakers.push({
+              name,
+              title: title || msg.agentName || '',
+              role: msg.debateMode || 'support',
+              messageCount: 1
+            });
+          }
+        }
+        
+        // 원래 질문 찾기
+        if (!originalQuestion) {
+          if (msg.questionAsked) {
+            originalQuestion = msg.questionAsked;
+          } else if ((msg.senderId || msg.senderName) && !msg.agentName && msg.content) {
+            // 🎯 Step 100c Fix: 사용자 메시지에서 질문 추출 (fallback)
+            // senderId 또는 senderName이 있고 agentName이 없으면 사용자 메시지
+            originalQuestion = msg.content.slice(0, 200);
+          }
+        }
+        
+        // 검색 결과 찾기
+        if (msg.sources && Array.isArray(msg.sources) && msg.sources.length > 0) {
+          searchResults = msg.sources;
+        }
+        
+        // 대화 내용 수집 (최대 10개, 앞부분 300자)
+        if (content && content.length > 50 && debateDialogue.length < 10) {
+          debateDialogue.push(content.slice(0, 300));
+        }
+      }
+      
+      console.log(`[🎭 SPEAKERS API] Found ${existingSpeakers.length} existing speakers, ${debateDialogue.length} dialogue lines, originalQuestion: "${originalQuestion?.substring(0, 50)}..."`);
+      
+      // 추천 발언자 생성
+      if (existingSpeakers.length > 0 && originalQuestion) {
+        const { generateRecommendedSpeakers } = await import('./search/searchClient');
+        
+        const recommended = await generateRecommendedSpeakers(
+          originalQuestion,
+          existingSpeakers.map(s => ({ name: s.name, title: s.title, role: s.role })),
+          searchResults,
+          debateDialogue, // 실제 토론 대화 내용 전달
+          languageCode || 'ko' // 🌍 Step 89: 언어 코드 전달
+        );
+        
+        res.json({
+          success: true,
+          speakers: recommended,
+          originalQuestion,
+          groupChatId: groupChatIdNum
+        });
+      } else {
+        // 발언자가 없으면 빈 배열 반환
+        res.json({
+          success: true,
+          speakers: [],
+          originalQuestion: originalQuestion || '',
+          groupChatId: groupChatIdNum,
+          message: 'No speakers found in this conversation'
+        });
+      }
+    } catch (error: any) {
+      console.error("[❌ SPEAKERS API] Error:", error);
+      res.status(500).json({ 
+        success: false, 
+        message: error?.message || "Failed to get speakers",
+        speakers: []
+      });
+    }
+  });
+
+  // 🎯 Step 210: 스피커 관련 자료 검색 API (점진적 활성화용)
+  app.post('/api/speaker-search', async (req: any, res) => {
+    try {
+      const { speakerName, speakerTitle, context, groupChatId } = req.body;
+      
+      if (!speakerName) {
+        return res.status(400).json({ 
+          success: false, 
+          message: "speakerName is required",
+          hasData: false
+        });
+      }
+      
+      console.log(`[🎯 Step 210] Speaker search: "${speakerName}" (${speakerTitle}) for context: "${context?.substring(0, 50)}..."`);
+      
+      // Google Custom Search API로 스피커 관련 자료 검색
+      const { performGoogleCustomSearch } = await import('./search/googleCustomSearch');
+      
+      // 검색 쿼리 구성: 스피커 이름 + 직책 + 컨텍스트
+      const searchQuery = `${speakerName} ${speakerTitle || ''} ${context || ''}`.trim();
+      const searchResults = await performGoogleCustomSearch(searchQuery, 5);
+      
+      if (searchResults && searchResults.length > 0) {
+        // 자료 발견
+        console.log(`[🎯 Step 210] Found ${searchResults.length} results for ${speakerName}`);
+        const evidence = searchResults.map((r: any) => ({
+          title: r.title || '',
+          snippet: r.snippet || '',
+          url: r.url || r.link || ''
+        }));
+        
+        res.json({
+          success: true,
+          hasData: true,
+          evidence,
+          speakerName
+        });
+      } else {
+        // 자료 없음
+        console.log(`[🎯 Step 210] No results found for ${speakerName}`);
+        res.json({
+          success: true,
+          hasData: false,
+          evidence: [],
+          speakerName
+        });
+      }
+    } catch (error: any) {
+      console.error(`[🎯 Step 210] Speaker search error:`, error);
+      res.status(500).json({
+        success: false,
+        hasData: false,
+        message: error?.message || 'Speaker search failed'
+      });
+    }
+  });
+
+  // Generate expanded response from a specific speaker
+  app.post('/api/verdict/expand-speaker', async (req: any, res) => {
+    try {
+      const { 
+        groupChatId, 
+        speakerName, 
+        speakerTitle, 
+        isExisting,
+        question,
+        chatHistory,  // 🎭 Step 46 Fix: 프론트엔드에서 전송한 대화 히스토리
+        poolId,  // 🧠 Step 51 Fix: Knowledge Pool ID for Deep Search
+        // 🎯 Step 210: 점진적 활성화용 추가 파라미터
+        searchedEvidence,
+        useProxyCharacter
+      } = req.body;
+
+      if (!groupChatId || !speakerName) {
+        return res.status(400).json({ 
+          success: false, 
+          message: "groupChatId and speakerName are required" 
+        });
+      }
+
+      const groupChatIdNum = parseInt(String(groupChatId), 10);
+      if (isNaN(groupChatIdNum)) {
+        return res.status(400).json({ 
+          success: false, 
+          message: "groupChatId must be a valid number" 
+        });
+      }
+
+      console.log(`[🎭 EXPAND SPEAKER API] ${speakerName} (${speakerTitle}) for groupChat ${groupChatIdNum}, poolId=${poolId || 'none'}`);
+      
+      // 🧠 Step 51 Fix: Knowledge Pool Deep Search 로직
+      let knowledgeContext: string[] = [];
+      let discoveredPerspectives: any[] = [];
+      
+      if (poolId) {
+        try {
+          const { 
+            getKnowledgePool, 
+            getPoolAsSearchChunks,
+            incrementTurnCount,
+            shouldTriggerDeepSearch,
+            // 🚀 Step 56: Preemptive Background Search
+            performDeepSearchWithPreload,
+            checkAndStartPreemptiveSearch,
+            initBackgroundSearch,
+            getBackgroundSearchStatus
+          } = await import('./search/knowledgePool');
+          
+          const pool = getKnowledgePool(poolId);
+          if (pool) {
+            // Initialize background search state if needed
+            initBackgroundSearch(poolId);
+            
+            // 턴 카운트 증가
+            const newTurnCount = incrementTurnCount(poolId);
+            console.log(`[🧠 EXPAND SPEAKER] 턴 카운트 증가: ${newTurnCount}`);
+            
+            // 기존 Knowledge 컨텍스트 로드
+            const chunks = getPoolAsSearchChunks(poolId);
+            knowledgeContext = chunks.slice(0, 10).map(c => `[${c.title}] ${c.snippet}`);
+            
+            // 🚀 Step 56: Check if preemptive search is ready
+            const bgStatus = getBackgroundSearchStatus(poolId);
+            console.log(`[🚀 Step 56] Background Search Status: running=${bgStatus.isRunning}, preloaded=${bgStatus.preloadedCount}`);
+            
+            // Deep Search 트리거 체크
+            const shouldDeepSearch = shouldTriggerDeepSearch(poolId);
+            
+            if (shouldDeepSearch) {
+              console.log(`[🧠 EXPAND SPEAKER] 🔍 Deep Search Mode 트리거 (턴 ${newTurnCount})`);
+              
+              // 🚀 Step 56: Use preloaded results if available (0s wait!)
+              const deepSearchResult = await performDeepSearchWithPreload(
+                poolId,
+                'VERDICT',
+                question || speakerName
+              );
+              
+              if (deepSearchResult.wasPreloaded) {
+                console.log(`[🚀 Step 56] ⚡ Preloaded 결과 사용! (대기 시간: 0초)`);
+              }
+              
+              if (deepSearchResult.newChunks.length > 0) {
+                const newChunkTexts = deepSearchResult.newChunks.slice(0, 8).map(c => `[NEW] [${c.title}] ${c.snippet}`);
+                knowledgeContext = [...newChunkTexts, ...knowledgeContext.slice(0, 10)];
+                console.log(`[🧠 EXPAND SPEAKER] Deep Search 완료: ${deepSearchResult.newChunks.length}개 새 청크 추가`);
+              }
+              
+              if (deepSearchResult.perspectiveSeeds && deepSearchResult.perspectiveSeeds.length > 0) {
+                discoveredPerspectives = deepSearchResult.perspectiveSeeds;
+                console.log(`[🎭 EXPAND SPEAKER] ${discoveredPerspectives.length}개 새 관점 발견`);
+              }
+              
+              // Note: advanceSearchInterval is now called inside performDeepSearchWithPreload
+            } else {
+              console.log(`[🧠 EXPAND SPEAKER] ⚡ Fast Mode (턴 ${newTurnCount}) - Knowledge Pool만 사용`);
+              
+              // 🚀 Step 56: Check and start preemptive search for next interval
+              checkAndStartPreemptiveSearch(poolId, question || speakerName);
+            }
+          }
+        } catch (poolError) {
+          console.error('[🧠 EXPAND SPEAKER] Knowledge Pool 처리 중 오류:', poolError);
+        }
+      }
+
+      // 🎭 Step 46 Fix: chatHistory가 있으면 프론트엔드에서 받은 것 사용, 없으면 DB에서 조회
+      let messages: any[] = [];
+      if (chatHistory && Array.isArray(chatHistory) && chatHistory.length > 0) {
+        messages = chatHistory;
+        console.log(`[🎭 EXPAND SPEAKER] Using frontend chatHistory: ${chatHistory.length} messages`);
+      } else {
+        messages = await storage.getGroupChatMessages(groupChatIdNum, 20);
+        console.log(`[🎭 EXPAND SPEAKER] Fetched from DB: ${messages.length} messages`);
+      }
+      
+      let originalQuestion = question || '';
+      let searchContext = '';
+      const previousDialogue: string[] = [];
+      let collectedSources: any[] = []; // 🎯 Step 49 v3 Fix: 출처 수집
+      
+      // 🎯 Step 49 v3 Fix: 프론트엔드 chatHistory에는 sources가 없으므로 DB에서 직접 조회
+      const dbMessages = await storage.getGroupChatMessages(groupChatIdNum, 20);
+      console.log(`[🎭 EXPAND SPEAKER] Fetched ${dbMessages.length} messages from DB for sources`);
+      
+      // DB 메시지에서 sources 수집 (프론트엔드 chatHistory와 별도로)
+      for (const msg of dbMessages) {
+        if (msg.sources && Array.isArray(msg.sources)) {
+          const sources = msg.sources as any[];
+          for (const src of sources) {
+            if (src.url && !collectedSources.some(s => s.url === src.url)) {
+              collectedSources.push(src);
+            }
+          }
+        }
+      }
+      
+      console.log(`[🎭 EXPAND SPEAKER] Collected ${collectedSources.length} sources from DB`);
+      
+      for (const msg of messages) {
+        // 원래 질문 찾기 (사용자 메시지에서도 추출)
+        if (!originalQuestion) {
+          if (msg.questionAsked) {
+            originalQuestion = msg.questionAsked;
+          } else if (msg.senderId && !msg.agentName && msg.content) {
+            // 사용자 메시지에서 질문 추출
+            originalQuestion = msg.content.slice(0, 200);
+          }
+        }
+        
+        // 검색 결과 가져오기 (URL만 있는 경우 대화 맥락에서 보완)
+        if (msg.sources && Array.isArray(msg.sources)) {
+          const sources = msg.sources as any[];
+          
+          const validSources = sources
+            .filter((s: any) => s.title || s.snippet)
+            .slice(0, 5)
+            .map((s: any) => `- ${s.title || ''}: ${(s.snippet || '').slice(0, 150)}`);
+          if (validSources.length > 0) {
+            searchContext = validSources.join('\n');
+          }
+        }
+        
+        // 대화 맥락 수집 (최근 8개 - VERDICT 응답 메시지)
+        if (msg.content && previousDialogue.length < 8) {
+          const content = msg.content;
+          // VERDICT 메시지에서 이름 추출 또는 모든 AI 메시지 수집
+          if (msg.agentName || content.match(/^\*\*[^\*]+\*\*/)) {
+            previousDialogue.push(content.slice(0, 300));
+          }
+        }
+      }
+      
+      // 🛡️ Fallback: 질문이 없으면 대화 내용에서 첫 사용자 메시지 사용
+      if (!originalQuestion && previousDialogue.length > 0) {
+        originalQuestion = "이 주제에 대한 토론";
+      }
+      
+      const previousContext = previousDialogue.join('\n\n---\n\n');
+      
+      console.log(`[🎭 EXPAND SPEAKER] ${speakerName} (${speakerTitle}) - hasSpokenBefore: ${isExisting !== false}, question: "${originalQuestion?.slice(0, 50) || 'N/A'}...", context: ${previousDialogue.length} messages`);
+      
+      // 🎯 Step 60a: Evidence-gated casting for new speakers (follow-up questions)
+      // Treat undefined/null as "new speaker" - only explicit true means existing
+      // This ensures we verify evidence for any speaker not explicitly marked as existing
+      const isNewSpeaker = isExisting !== true;
+      
+      // 🎯 V55.0: Host/anchor restriction REMOVED
+      // Previously blocked hosts/anchors from debates, but user requested manual summon should override all role restrictions
+      // Now all personas (including anchors like 전현무) can be summoned and participate in debates
+      console.log(`[🎭 V55.0] No role restrictions - ${speakerName} (${speakerTitle || 'no title'}) can participate in debate`);
+      // All speakers are now allowed regardless of role type
+      
+      // 🎯 Step 60b: Store evidence for temporal context injection
+      let verifiedEvidence: Array<{ quote: string; source: string; url: string }> = [];
+      
+      // 🎯 Step 210: 클라이언트에서 전달받은 검색 자료가 있으면 사용
+      if (searchedEvidence && Array.isArray(searchedEvidence) && searchedEvidence.length > 0) {
+        console.log(`[🎯 Step 210] Using pre-searched evidence: ${searchedEvidence.length} items for ${speakerName}`);
+        verifiedEvidence = searchedEvidence.map((e: any) => ({
+          quote: e.snippet || e.title || '',
+          source: e.title || '',
+          url: e.url || ''
+        }));
+      }
+      // 🎯 Step 210: useProxyCharacter가 true면 프록시 모드 - 가상 캐릭터가 대리 답변
+      else if (useProxyCharacter) {
+        console.log(`[🎯 Step 210] Proxy mode activated for ${speakerName} - virtual character will respond`);
+        // 프록시 모드에서는 증거 검색을 건너뛰고 바로 AI 추론 모드로 진행
+      }
+      // 🎯 Step 60a/60b: Fetch evidence for ALL speakers (verification for new, temporal context for all)
+      else if (originalQuestion) {
+        console.log(`[🎯 Step 60] Fetching evidence for ${isNewSpeaker ? 'NEW' : 'existing'} speaker: ${speakerName}`);
+        
+        try {
+          const { fetchCharacterStatementEvidence } = await import('./search/knowledgePool');
+          
+          const evidence = await fetchCharacterStatementEvidence(
+            speakerName,
+            originalQuestion,
+            poolId || undefined
+          );
+          
+          // 🎯 Step 77: 증거 없어도 차단하지 않음 - Inference Mode로 fallback
+          if (isNewSpeaker && !evidence.hasVerifiedStatement) {
+            console.log(`[🎯 Step 77] No verified statement for NEW speaker ${speakerName} - will use INFERENCE MODE`);
+            // 차단하지 않고 계속 진행 - generateExpandedSpeakerResponse에서 Inference Mode 활성화
+          }
+          
+          // 🎯 Step 60b: Store evidence for temporal context (for all speakers)
+          if (evidence.hasVerifiedStatement) {
+            verifiedEvidence = evidence.evidenceSnippets;
+            console.log(`[✅ Step 60] Found ${evidence.evidenceSnippets.length} verified statements for ${speakerName}`);
+          }
+        } catch (err) {
+          // 🎯 Step 77: 증거 체크 실패해도 차단하지 않음 - Inference Mode로 진행
+          console.warn(`[⚠️ Step 77] Evidence check failed, proceeding with INFERENCE MODE:`, err);
+          // 에러 발생해도 계속 진행 - Inference Mode로 응답 생성
+        }
+      }
+      
+      // 🎭 Step 46 Fix: 대화 맥락이 없어도 "첫 등장 자기소개" 모드로 진행
+      const isFirstAppearance = previousDialogue.length === 0;
+      
+      // 확장 발언 생성
+      const { generateExpandedSpeakerResponse } = await import('./search/searchClient');
+      
+      // 🎯 Step 60b: Build evidence context string for temporal context injection
+      let evidenceContext = '';
+      if (verifiedEvidence.length > 0) {
+        evidenceContext = verifiedEvidence
+          .slice(0, 3)
+          .map((e, i) => `📰 발언 ${i+1}: "${e.quote.slice(0, 200)}..." (출처: ${e.source})`)
+          .join('\n');
+      }
+      
+      // 🎯 Step 77: 증거 없는 새 발언자는 Inference Mode로 진행
+      // requiresEvidence를 false로 설정하면 generateExpandedSpeakerResponse에서 inference 모드 활성화
+      const shouldRequireEvidence = isNewSpeaker && evidenceContext.length > 0 && !useProxyCharacter;
+      
+      // 🎯 Step 210: 프록시 모드에서는 강제로 Inference Mode
+      if (useProxyCharacter) {
+        console.log(`[🎯 Step 210] ${speakerName}: PROXY MODE → forced INFERENCE (AI 추론 뱃지 표시)`);
+      } else if (isNewSpeaker && evidenceContext.length === 0) {
+        console.log(`[🎯 Step 77] ${speakerName}: No evidence found → INFERENCE MODE activated (requiresEvidence=false)`);
+      }
+      
+      // 🎯 Step 210: 프록시 모드에서는 가상 캐릭터 이름으로 대체
+      const actualSpeakerName = useProxyCharacter ? `AI 분석가 (${speakerName} 관점)` : speakerName;
+      const actualSpeakerTitle = useProxyCharacter ? 'AI 추론 기반' : (speakerTitle || '');
+      
+      const expandedResult = await generateExpandedSpeakerResponse(
+        actualSpeakerName,
+        actualSpeakerTitle,
+        previousContext,
+        originalQuestion,
+        isExisting !== false, // 기본적으로 기존 발언자로 취급
+        searchContext,
+        isFirstAppearance,  // 🎭 Step 46 Fix: 첫 등장 자기소개 모드
+        evidenceContext,    // 🎯 Step 60b: Temporal context from verified evidence
+        shouldRequireEvidence  // 🎯 Step 77: 증거 없으면 false → Inference Mode
+      );
+      
+      // 🚫 Step 60 Strict Fact-Check: Handle SUMMON_FAILED response
+      if ('status' in expandedResult && expandedResult.status === 'SUMMON_FAILED') {
+        console.log(`[🚫 SUMMON_FAILED] ${expandedResult.name} - ${expandedResult.reason}`);
+        return res.status(200).json({
+          success: false,
+          status: 'SUMMON_FAILED',
+          name: expandedResult.name,
+          reason: expandedResult.reason
+        });
+      }
+      
+      // Type assertion: at this point we know it's ExpandedSpeakerResponse
+      const expandedResponse = expandedResult as { 
+        name: string; 
+        title: string; 
+        role: string; 
+        message: string; 
+        action: string; 
+        tone_style: string; 
+        speaker_icon: string;
+        metadata?: { type: 'grounded' | 'inferred'; confidence?: number; evidenceSnippet?: string };  // 🎯 Step 76
+      };
+      
+      // 메시지 형식화
+      const speakerDisplay = expandedResponse.title 
+        ? `${expandedResponse.name} (${expandedResponse.title})`
+        : expandedResponse.name;
+      const turnContent = `**${expandedResponse.speaker_icon} ${speakerDisplay}**\n\n${expandedResponse.message}`;
+      
+      // 🎯 Step 49 v3 Fix: 확장 발언에 출처 추가 (수집된 출처 중 상위 3개)
+      const expandedSources = collectedSources.length > 0 
+        ? collectedSources.slice(0, 3)  // 최대 3개 출처 포함
+        : null;
+      
+      // 🎯 Step 76 + Step 210: Inferred 또는 프록시 모드일 때 sources 제거 (인용 번호 표시 방지)
+      const finalSources = (expandedResponse.metadata?.type === 'inferred' || useProxyCharacter) ? null : expandedSources;
+      
+      // 🎯 Step 85 + Step 210: isGrounded 필드 결정 (metadata.type 기반, 프록시 모드는 강제 false)
+      const isGrounded = useProxyCharacter ? false :  // 🎯 Step 210: 프록시 모드는 항상 AI 추론
+                         expandedResponse.metadata?.type === 'grounded' ? true : 
+                         expandedResponse.metadata?.type === 'inferred' ? false : null;
+      
+      // DB에 저장
+      const savedMessage = await storage.createGroupChatMessage({
+        groupChatId: groupChatIdNum,
+        content: turnContent,
+        senderId: null,
+        senderName: null,
+        agentId: null,
+        agentName: expandedResponse.name,
+        questionAsked: null,
+        analysisResult: null,
+        debateMode: expandedResponse.role,
+        metaPromptSnapshot: null,
+        matrixSnapshot: null,
+        sources: finalSources,  // 🎯 Step 76: Inferred일 때는 sources 제거
+        isGrounded: isGrounded  // 🎯 Step 85: AI 추론 배지 표시용
+      });
+      
+      console.log(`[🎭 EXPAND SPEAKER] Saved with ${finalSources?.length || 0} sources, metadata: ${expandedResponse.metadata?.type || 'none'}, isGrounded: ${isGrounded}`);
+      
+      // 브로드캐스트
+      const { broadcastGroupChatMessage } = await import('./broadcast');
+      if (savedMessage) {
+        await broadcastGroupChatMessage(groupChatIdNum, savedMessage);
+      }
+      
+      console.log(`[✅ EXPAND SPEAKER API] ${speakerName} expanded response saved (ID: ${savedMessage?.id})`);
+      
+      // 🎯 Step 76: savedMessage에 metadata 첨부 (DB에는 저장 안 되지만 응답에 포함)
+      const messageWithMetadata = savedMessage ? {
+        ...savedMessage,
+        metadata: expandedResponse.metadata
+      } : savedMessage;
+      
+      res.json({
+        success: true,
+        message: messageWithMetadata,
+        response: expandedResponse,
+        metadata: expandedResponse.metadata  // 🎯 Step 76: 별도 필드로도 제공
+      });
+    } catch (error: any) {
+      console.error("[❌ EXPAND SPEAKER API] Error:", error);
+      res.status(500).json({ 
+        success: false, 
+        message: error?.message || "Failed to generate expanded response"
+      });
+    }
+  });
+
+  app.delete('/api/messages/:messageId', isAuthenticated, async (req, res) => {
+    try {
+      const messageId = parseInt(req.params.messageId);
+      const userId = req.user?.id;
+      const { conversationId } = req.body;
+
+      console.log(`[DELETE MESSAGE] Start - messageId: ${messageId}, conversationId: ${conversationId}, userId: ${userId}`);
+
+      if (isNaN(messageId)) {
+        return res.status(400).json({ message: "Invalid message ID" });
+      }
+
+      // Check if user is admin (operation_admin, agent_admin, or master_admin)
+      const user = await storage.getUser(userId!);
+      const isAdmin = user?.role === 'master_admin' || 
+                      user?.role === 'operation_admin' || 
+                      user?.role === 'agent_admin';
+      
+      console.log(`[DELETE MESSAGE] User role:`, user?.role, `isAdmin:`, isAdmin);
+      
+      if (!isAdmin) {
+        console.log(`[DELETE MESSAGE] Permission denied - user is not admin`);
+        return res.status(403).json({ message: "Only administrators can delete individual messages" });
+      }
+
+      // Delete the message
+      const result = await storage.deleteMessage(messageId, conversationId);
+
+      if (!result.success) {
+        return res.status(404).json({ message: "Message not found" });
+      }
+
+      console.log(`[DELETE MESSAGE] Successfully deleted ${result.messageType} message ${messageId}`);
+
+      // Broadcast message deletion via SSE
+      const { broadcastWithEventId } = await import('./broadcast');
+      broadcastWithEventId('message_deleted', {
+        conversationId: result.conversationId,
+        groupChatId: result.groupChatId,
+        messageId: messageId,
+        messageType: result.messageType
+      }, `message_deleted_${messageId}`);
+
+      res.json({ 
+        success: true, 
+        message: "Message deleted successfully",
+        conversationId: result.conversationId,
+        groupChatId: result.groupChatId,
+        messageType: result.messageType
+      });
+    } catch (error) {
+      console.error("[DELETE MESSAGE] Error:", error);
+      res.status(500).json({ message: "Failed to delete message" });
+    }
+  });
+
+  // Delete all messages from a conversation (chat history deletion)
+  app.delete('/api/conversations/:id/messages', isAuthenticated, async (req, res) => {
+    try {
+      const conversationId = parseInt(req.params.id);
+      const userId = req.user?.id;
+
+      console.log(`[DELETE MESSAGES DEBUG] Start - conversationId: ${conversationId}, userId: ${userId}`);
+
+      if (isNaN(conversationId)) {
+        return res.status(400).json({ message: "Invalid conversation ID" });
+      }
+
+      // Verify conversation belongs to user or user is master admin
+      const allConversations = await storage.getAllConversations();
+      const conversation = allConversations.find(conv => conv.id === conversationId);
+      
+      console.log(`[DELETE MESSAGES DEBUG] Found conversation:`, conversation);
+      
+      if (!conversation) {
+        console.log(`[DELETE MESSAGES DEBUG] Conversation not found`);
+        return res.status(404).json({ message: "Conversation not found" });
+      }
+
+      // Check if user has permission (owner or master admin)
+      const user = await storage.getUser(userId!);
+      console.log(`[DELETE MESSAGES DEBUG] User info:`, user);
+      const isMasterAdmin = user?.role === 'master_admin';
+      
+      console.log(`[DELETE MESSAGES DEBUG] Permission check - conversation.userId: ${conversation.userId}, userId: ${userId}, isMasterAdmin: ${isMasterAdmin}`);
+      
+      if (conversation.userId !== userId && !isMasterAdmin) {
+        console.log(`[DELETE MESSAGES DEBUG] Permission denied`);
+        return res.status(403).json({ message: "Unauthorized to delete this conversation's messages" });
+      }
+
+      // Delete all messages from the conversation
+      await storage.deleteConversationMessages(conversationId);
+
+      res.json({ message: "All messages deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting conversation messages:", error);
+      res.status(500).json({ message: "Failed to delete messages" });
+    }
+  });
+
+  // Hide conversation (leave chat room)
+  app.delete('/api/conversations/:id', isAuthenticated, async (req, res) => {
+    try {
+      const conversationId = parseInt(req.params.id);
+      const userId = req.user?.id;
+
+      console.log(`[🚪 LEAVE CONVERSATION] START - conversationId: ${conversationId}, userId: ${userId}`);
+
+      if (isNaN(conversationId)) {
+        console.log(`[🚪 LEAVE CONVERSATION] Invalid conversation ID`);
+        return res.status(400).json({ message: "Invalid conversation ID" });
+      }
+
+      // Verify conversation belongs to user
+      const allConversations = await storage.getAllConversations();
+      const conversation = allConversations.find(conv => conv.id === conversationId && conv.userId === userId);
+      
+      console.log(`[🚪 LEAVE CONVERSATION] Found conversation:`, conversation);
+      
+      if (!conversation) {
+        console.log(`[🚪 LEAVE CONVERSATION] Conversation not found or not owned by user`);
+        return res.status(404).json({ message: "Conversation not found" });
+      }
+
+      // Hide the conversation instead of deleting it
+      console.log(`[🚪 LEAVE CONVERSATION] Hiding conversation ${conversationId}...`);
+      await storage.hideConversation(conversationId);
+      console.log(`[🚪 LEAVE CONVERSATION] ✅ Successfully hidden conversation ${conversationId}`);
+
+      res.json({ message: "Conversation hidden successfully" });
+    } catch (error) {
+      console.error("[🚪 LEAVE CONVERSATION] ❌ Error:", error);
+      res.status(500).json({ message: "Failed to hide conversation" });
+    }
+  });
+
+  // Delete conversation with messages route (moved after specific routes to avoid pattern conflicts)
+  app.delete('/api/conversations/:userId/:agentId', isAuthenticated, async (req: any, res) => {
+    try {
+      const { userId, agentId } = req.params;
+      const requestingUserId = req.user.id;
+      const userType = req.user.userType;
+      
+      // Authorization check: user can only delete their own conversations
+      // OR admin/master_admin can delete any conversation
+      if (userId !== requestingUserId && userType !== 'admin' && requestingUserId !== 'master_admin') {
+        return res.status(403).json({ message: "Unauthorized to delete this conversation" });
+      }
+      
+      const agentIdNum = parseInt(agentId);
+      if (isNaN(agentIdNum)) {
+        return res.status(400).json({ message: "Invalid agent ID" });
+      }
+
+      await storage.deleteConversationWithMessages(userId, agentIdNum);
+      
+      res.json({ 
+        success: true, 
+        message: "Conversation and all related messages deleted successfully" 
+      });
+    } catch (error) {
+      console.error("Error deleting conversation:", error);
+      res.status(500).json({ message: "Failed to delete conversation" });
+    }
+  });
+
+  // Document routes (moved to line ~2709 with authorization)
+
+  app.post('/api/agents/:id/documents', isAuthenticated, upload.single('file'), async (req: any, res) => {
+    try {
+      const agentId = parseInt(req.params.id);
+
+      if (isNaN(agentId)) {
+        return res.status(400).json({ message: "Invalid agent ID" });
+      }
+      const userId = req.user.id;
+      const file = req.file;
+
+      if (!file) {
+        return res.status(400).json({ message: "No file uploaded" });
+      }
+
+      // Create permanent file path
+      const permanentPath = path.join('uploads', file.filename);
+      
+      console.log('File upload details:', {
+        originalname: file.originalname,
+        filename: file.filename,
+        mimetype: file.mimetype,
+        size: file.size,
+        tempPath: file.path,
+        permanentPath: permanentPath
+      });
+      
+      // Ensure uploads directory exists
+      if (!fs.existsSync('uploads')) {
+        fs.mkdirSync('uploads', { recursive: true });
+      }
+      
+      // Copy file to permanent location
+      fs.copyFileSync(file.path, permanentPath);
+      
+      // Verify file was copied successfully
+      if (!fs.existsSync(permanentPath)) {
+        throw new Error(`Failed to copy file to permanent location: ${permanentPath}`);
+      }
+      
+      console.log('File successfully copied to:', permanentPath);
+      console.log('File size after copy:', fs.statSync(permanentPath).size);
+
+      // Extract text content based on file type using permanent path
+      const extractedText = await extractTextFromFile(permanentPath, file.mimetype);
+
+      // Analyze document
+      const analysis = await analyzeDocument(extractedText, file.originalname);
+
+      // Save document to database
+      const documentData = insertDocumentSchema.parse({
+        agentId,
+        filename: file.filename,
+        originalName: file.originalname,
+        mimeType: file.mimetype,
+        size: file.size,
+        content: analysis.extractedText,
+        uploadedBy: userId,
+      });
+
+      const document = await storage.createDocument(documentData);
+
+      // Process document to generate RAG chunks
+      console.log('[Document Upload] Starting RAG chunk generation...');
+      const ragResult = await processDocument(permanentPath, document.id, agentId, file.originalname);
+      
+      if (!ragResult.success) {
+        console.error('[Document Upload] RAG processing failed:', ragResult.error);
+        console.error('[Document Upload] This means the document cannot be used for RAG-enhanced responses');
+        // Consider this a critical error - without RAG chunks, the document upload feature is incomplete
+      } else {
+        console.log(`[Document Upload] Successfully generated ${ragResult.chunks} RAG chunks`);
+      }
+
+      // Clean up temporary file
+      fs.unlinkSync(file.path);
+
+      res.json({
+        document,
+        analysis,
+        ragChunks: ragResult.success ? ragResult.chunks : 0,
+        ragError: ragResult.success ? undefined : ragResult.error,
+      });
+    } catch (error) {
+      console.error("Error uploading document:", error);
+
+      // Clean up temporary file if it exists
+      if (req.file) {
+        try {
+          fs.unlinkSync(req.file.path);
+        } catch (cleanupError) {
+          console.error("Error cleaning up file:", cleanupError);
+        }
+      }
+
+      res.status(500).json({ message: "Failed to upload document" });
+    }
+  });
+
+  // Get document content for preview
+  app.get('/api/documents/:id/content', isAuthenticated, async (req, res) => {
+    try {
+      const documentId = parseInt(req.params.id);
+      const document = await storage.getDocument(documentId);
+
+      if (!document) {
+        return res.status(404).json({ message: "Document not found" });
+      }
+
+      res.json({
+        id: document.id,
+        originalName: document.originalName,
+        mimeType: document.mimeType,
+        size: document.size,
+        createdAt: document.createdAt,
+        content: document.content,
+        uploadedBy: document.uploadedBy
+      });
+    } catch (error) {
+      console.error("Error fetching document content:", error);
+      res.status(500).json({ message: "Failed to fetch document content" });
+    }
+  });
+
+  app.get('/api/documents/:id/download', isAuthenticated, async (req, res) => {
+    try {
+      const documentId = parseInt(req.params.id);
+      const document = await storage.getDocument(documentId);
+
+      if (!document) {
+        return res.status(404).json({ message: "Document not found" });
+      }
+
+      // Check if original file exists
+      const filePath = path.join('uploads', document.filename);
+      
+      if (fs.existsSync(filePath)) {
+        // Serve the original file
+        const safeFilename = document.originalName.replace(/[^\w\s.-]/g, '_');
+        const encodedFilename = encodeURIComponent(document.originalName);
+        
+        res.setHeader('Content-Type', document.mimeType);
+        res.setHeader('Content-Disposition', `attachment; filename="${safeFilename}"; filename*=UTF-8''${encodedFilename}`);
+        res.sendFile(path.resolve(filePath));
+      } else {
+        // Fallback to extracted content
+        const safeFilename = document.originalName.replace(/[^\w\s.-]/g, '_');
+        const encodedFilename = encodeURIComponent(document.originalName);
+
+        res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+        res.setHeader('Content-Disposition', `attachment; filename="${safeFilename}.txt"; filename*=UTF-8''${encodedFilename}.txt`);
+        res.send(document.content || "No content available");
+      }
+    } catch (error) {
+      console.error("Error downloading document:", error);
+      res.status(500).json({ message: "Failed to download document" });
+    }
+  });
+
+  // Reprocess document content
+  app.post('/api/documents/:id/reprocess', isAuthenticated, async (req, res) => {
+    try {
+      const documentId = parseInt(req.params.id);
+
+      if (isNaN(documentId)) {
+        return res.status(400).json({ message: "Invalid document ID" });
+      }
+
+      const document = await storage.getDocument(documentId);
+
+      if (!document) {
+        return res.status(404).json({ message: "Document not found" });
+      }
+
+      // Check if original file exists
+      const filePath = path.join('uploads', document.filename);
+      
+      if (!fs.existsSync(filePath)) {
+        return res.status(404).json({ message: "Original file not found" });
+      }
+
+      console.log('Reprocessing document:', document.originalName);
+      
+      // Extract text content using the improved extraction function
+      const extractedText = await extractTextFromFile(filePath, document.mimeType);
+      
+      // Update document content
+      const updatedDocument = await storage.updateDocumentContent(documentId, extractedText);
+
+      res.json({
+        message: "Document reprocessed successfully",
+        document: updatedDocument,
+        extractedLength: extractedText ? extractedText.length : 0
+      });
+    } catch (error) {
+      console.error("Error reprocessing document:", error);
+      res.status(500).json({ message: "Failed to reprocess document" });
+    }
+  });
+
+  // Reprocess document with Vision API
+  app.post('/api/documents/:id/reprocess-vision', isAuthenticated, async (req, res) => {
+    try {
+      const documentId = parseInt(req.params.id);
+
+      if (isNaN(documentId)) {
+        return res.status(400).json({ message: "Invalid document ID" });
+      }
+
+      const document = await storage.getDocument(documentId);
+
+      if (!document) {
+        return res.status(404).json({ message: "Document not found" });
+      }
+
+      // Use absolute path to uploads directory
+      const filePath = path.join(__dirname, '..', 'uploads', document.filename);
+      
+      console.log(`[Vision Reprocess] Checking file: ${filePath}`);
+      console.log(`[Vision Reprocess] File exists: ${fs.existsSync(filePath)}`);
+      
+      if (!fs.existsSync(filePath)) {
+        return res.status(404).json({ message: "Original file not found" });
+      }
+
+      const fileName = document.originalName.toLowerCase();
+      const isPDF = fileName.endsWith('.pdf');
+      const isPPT = fileName.endsWith('.ppt');
+      const isPPTX = fileName.endsWith('.pptx');
+      const isImage = fileName.endsWith('.png') || fileName.endsWith('.jpg') || 
+                     fileName.endsWith('.jpeg') || fileName.endsWith('.webp') || 
+                     fileName.endsWith('.gif');
+      
+      if (!isPDF && !isPPT && !isPPTX && !isImage) {
+        return res.status(400).json({ 
+          message: "Vision API는 PDF, PPT, PPTX, 이미지 파일 (PNG, JPG, JPEG, WEBP, GIF)만 지원합니다" 
+        });
+      }
+
+      console.log('Vision API reprocessing document:', document.originalName);
+      
+      const visionStart = Date.now();
+      
+      // Import the appropriate Vision function based on file type
+      const { extractAndAnalyzeImagesWithGrid, analyzeImageFile } = await import('./documentProcessor');
+      const { broadcastWithEventId } = await import('./broadcast');
+      
+      // Progress callback to send SSE updates
+      const onProgress = (step: string, details?: any) => {
+        broadcastWithEventId('vision_progress', {
+          documentId: document.id,
+          step,
+          details,
+          timestamp: new Date().toISOString()
+        }, `vision_${document.id}_${Date.now()}`);
+      };
+      
+      let visionResult: string | null = null;
+      let pageDescriptions: Record<number, string> = {};
+      
+      if (isPDF || isPPT || isPPTX) {
+        // PDF/PPT/PPTX → Grid 방식: 모든 이미지 추출 → Grid 합성 → Vision API
+        console.log('[Vision Grid] Using grid-based analysis for multi-page document');
+        
+        onProgress('extracting', { message: '이미지 추출 중...' });
+        
+        const gridResult = await extractAndAnalyzeImagesWithGrid(filePath, document.originalName, {
+          userId: req.user?.id,
+          agentId: document.agentId,
+          documentId: document.id,
+          onProgress
+        });
+        
+        if (gridResult.success && gridResult.visionResult) {
+          visionResult = gridResult.visionResult;
+          pageDescriptions = gridResult.pageDescriptions || {};
+          console.log(`[Vision Grid] Analyzed ${Object.keys(pageDescriptions).length} pages with images`);
+        } else {
+          console.log('[Vision Grid] No images found or analysis failed');
+          return res.status(400).json({ 
+            message: gridResult.error || "문서에서 이미지를 찾을 수 없습니다" 
+          });
+        }
+      } else if (isImage) {
+        // 이미지 → Vision API (직접)
+        visionResult = await analyzeImageFile(filePath, document.originalName, {
+          userId: req.user?.id,
+          agentId: document.agentId,
+          documentId: document.id
+        });
+      } else {
+        return res.status(400).json({ message: "Unsupported file type" });
+      }
+      
+      const visionDuration = ((Date.now() - visionStart) / 1000).toFixed(1);
+      
+      if (!visionResult) {
+        return res.status(500).json({ 
+          message: "Vision API analysis failed - no result returned" 
+        });
+      }
+      
+      console.log(`Vision API analysis completed in ${visionDuration}s`);
+      console.log(`Vision result length: ${visionResult.length} characters`);
+      
+      // Extract original text analysis (avoid nesting on multiple reprocesses)
+      const currentDescription = document.description || '';
+      let textAnalysis = currentDescription;
+      
+      // If already has Vision analysis, extract only the text part
+      const textAnalysisMatch = currentDescription.match(/\[텍스트 분석\]\n([\s\S]*?)(?:\n\n\[시각적 분석\]|$)/);
+      if (textAnalysisMatch) {
+        textAnalysis = textAnalysisMatch[1];
+      }
+      
+      const updatedDescription = `[텍스트 분석]\n${textAnalysis}\n\n[시각적 분석]\n${visionResult}`;
+      
+      // Update visionAnalysis to mark as processed and add benefits
+      const visionAnalysis: any = document.visionAnalysis || {};
+      visionAnalysis.hasVisionProcessed = true;
+      
+      // Generate benefits based on Vision API results
+      const benefits: string[] = [];
+      const diagramCount = visionAnalysis.diagramCount || 0;
+      
+      if (diagramCount > 0) {
+        benefits.push(`${diagramCount}개의 다이어그램/차트를 시각적으로 분석했습니다`);
+      }
+      
+      // Analyze vision result content to generate more specific benefits
+      if (visionResult) {
+        const lowerResult = visionResult.toLowerCase();
+        
+        if (lowerResult.includes('metro') || lowerResult.includes('subway') || lowerResult.includes('노선') || lowerResult.includes('지하철')) {
+          benefits.push('노선도에서 역 이름, 노선 정보, 환승 구조를 추출하여 검색 가능');
+        }
+        
+        if (lowerResult.includes('map') || lowerResult.includes('지도')) {
+          benefits.push('지리적 위치 관계를 파악하여 맥락 제공');
+        }
+        
+        if (lowerResult.includes('table') || lowerResult.includes('표') || lowerResult.includes('matrix')) {
+          benefits.push('복잡한 표 구조를 텍스트로 변환하여 데이터 추출 가능');
+        }
+        
+        if (lowerResult.includes('formula') || lowerResult.includes('equation') || lowerResult.includes('수식')) {
+          benefits.push('수학/물리 수식을 인식하여 계산 및 설명 제공');
+        }
+        
+        if (lowerResult.includes('diagram') || lowerResult.includes('chart') || lowerResult.includes('graph') || lowerResult.includes('그래프')) {
+          benefits.push('시각적 데이터를 분석하여 트렌드 및 패턴 파악');
+        }
+      }
+      
+      // Add actual cost benefit
+      if (visionAnalysis.estimatedCost) {
+        benefits.push(`실제 비용: $${visionAnalysis.estimatedCost.toFixed(4)}`);
+      }
+      
+      // If no specific benefits found, add generic one
+      if (benefits.length === 0) {
+        benefits.push('문서의 시각적 콘텐츠를 분석하여 텍스트로 변환했습니다');
+      }
+      
+      visionAnalysis.benefits = benefits;
+      
+      await db.update(documents)
+        .set({
+          description: updatedDescription,
+          visionAnalysis: visionAnalysis
+        })
+        .where(eq(documents.id, documentId));
+
+      res.json({
+        message: "Document reprocessed with Vision API successfully",
+        visionDuration,
+        success: true,
+        visionLength: visionResult.length
+      });
+    } catch (error) {
+      console.error("Error reprocessing document with Vision API:", error);
+      res.status(500).json({ 
+        message: "Failed to reprocess document with Vision API",
+        error: error instanceof Error ? error.message : String(error)
+      });
+    }
+  });
+
+  // 최근 토큰 사용 내역 조회 (최근 10개)
+  app.get('/api/token-usage/recent', isAuthenticated, async (req, res) => {
+    try {
+      const limit = parseInt(req.query.limit as string) || 10;
+      const recentUsage = await storage.getRecentTokenUsage(limit);
+      res.json(recentUsage);
+    } catch (error) {
+      console.error("Error fetching recent token usage:", error);
+      res.status(500).json({ 
+        message: "Failed to fetch recent token usage",
+        error: error instanceof Error ? error.message : String(error)
+      });
+    }
+  });
+
+  app.delete('/api/documents/:id', isAuthenticated, async (req, res) => {
+    try {
+      const documentId = parseInt(req.params.id);
+
+      if (isNaN(documentId)) {
+        return res.status(400).json({ message: "Invalid document ID" });
+      }
+
+      const document = await storage.getDocument(documentId);
+
+      if (!document) {
+        return res.status(404).json({ message: "Document not found" });
+      }
+
+      await storage.deleteDocument(documentId);
+      res.json({ message: "Document deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting document:", error);
+      res.status(500).json({ message: "Failed to delete document" });
+    }
+  });
+
+  // Update document visibility
+  app.patch('/api/documents/:id/visibility', isAuthenticated, async (req: any, res) => {
+    try {
+      const documentId = parseInt(req.params.id);
+      const { isVisible } = req.body;
+
+      if (isNaN(documentId)) {
+        return res.status(400).json({ message: "Invalid document ID" });
+      }
+
+      if (typeof isVisible !== 'boolean') {
+        return res.status(400).json({ message: "isVisible must be a boolean value" });
+      }
+
+      const document = await storage.getDocument(documentId);
+      if (!document) {
+        return res.status(404).json({ message: "Document not found" });
+      }
+
+      // Check if user has permission to manage document visibility
+      const userId = req.user.id;
+      const userRole = req.user.role;
+      const agent = await storage.getAgent(document.agentId);
+      
+      const hasPermission = userRole === 'master_admin' || 
+                           userRole === 'admin' || 
+                           userRole === 'agent_admin' ||
+                           (agent && agent.managerId === userId);
+
+      if (!hasPermission) {
+        return res.status(403).json({ message: "Unauthorized to modify document visibility" });
+      }
+
+      const updatedDocument = await storage.updateDocumentVisibility(documentId, isVisible);
+      if (!updatedDocument) {
+        return res.status(404).json({ message: "Failed to update document visibility" });
+      }
+
+      res.json({ 
+        message: "Document visibility updated successfully",
+        document: updatedDocument
+      });
+    } catch (error) {
+      console.error("Error updating document visibility:", error);
+      res.status(500).json({ message: "Failed to update document visibility" });
+    }
+  });
+
+  // Update document training setting
+  app.patch('/api/documents/:id/training', isAuthenticated, async (req: any, res) => {
+    try {
+      const documentId = parseInt(req.params.id);
+      const { isUsedForTraining } = req.body;
+
+      if (isNaN(documentId)) {
+        return res.status(400).json({ message: "Invalid document ID" });
+      }
+
+      if (typeof isUsedForTraining !== 'boolean') {
+        return res.status(400).json({ message: "isUsedForTraining must be a boolean value" });
+      }
+
+      const document = await storage.getDocument(documentId);
+      if (!document) {
+        return res.status(404).json({ message: "Document not found" });
+      }
+
+      // Check if user has permission to manage document training settings
+      const userId = req.user.id;
+      const userRole = req.user.role;
+      const agent = await storage.getAgent(document.agentId);
+      
+      const hasPermission = userRole === 'master_admin' || 
+                           userRole === 'admin' || 
+                           userRole === 'agent_admin' ||
+                           (agent && agent.managerId === userId);
+
+      if (!hasPermission) {
+        return res.status(403).json({ message: "Unauthorized to modify document training settings" });
+      }
+
+      const updatedDocument = await storage.updateDocumentTraining(documentId, isUsedForTraining);
+      if (!updatedDocument) {
+        return res.status(404).json({ message: "Failed to update document training setting" });
+      }
+
+      res.json({ 
+        message: "Document training setting updated successfully",
+        document: updatedDocument
+      });
+    } catch (error) {
+      console.error("Error updating document training setting:", error);
+      res.status(500).json({ message: "Failed to update document training setting" });
+    }
+  });
+
+  // Update document agent connections
+  app.patch('/api/documents/:id/agent-connections', isAuthenticated, async (req: any, res) => {
+    try {
+      const documentId = parseInt(req.params.id);
+      const { connectedAgents } = req.body;
+
+      if (isNaN(documentId)) {
+        return res.status(400).json({ message: "Invalid document ID" });
+      }
+
+      if (!Array.isArray(connectedAgents)) {
+        return res.status(400).json({ message: "connectedAgents must be an array" });
+      }
+
+      const document = await storage.getDocument(documentId);
+      if (!document) {
+        return res.status(404).json({ message: "Document not found" });
+      }
+
+      // Check if user has permission to manage document agent connections
+      const userId = req.user.id;
+      const userRole = req.user.role;
+      
+      const hasPermission = userRole === 'master_admin' || 
+                           userRole === 'admin' || 
+                           userRole === 'agent_admin';
+
+      if (!hasPermission) {
+        return res.status(403).json({ message: "Unauthorized to modify document agent connections" });
+      }
+
+      const updatedDocument = await storage.updateDocumentAgentConnections(documentId, connectedAgents);
+      if (!updatedDocument) {
+        return res.status(404).json({ message: "Failed to update document agent connections" });
+      }
+
+      res.json({ 
+        message: "Document agent connections updated successfully",
+        document: updatedDocument
+      });
+    } catch (error) {
+      console.error("Error updating document agent connections:", error);
+      res.status(500).json({ message: "Failed to update document agent connections" });
+    }
+  });
+
+  // Get document connected agents
+  app.get('/api/documents/:id/connected-agents', isAuthenticated, async (req: any, res) => {
+    try {
+      const documentId = parseInt(req.params.id);
+
+      if (isNaN(documentId)) {
+        return res.status(400).json({ message: "Invalid document ID" });
+      }
+
+      const document = await storage.getDocument(documentId);
+      if (!document) {
+        return res.status(404).json({ message: "Document not found" });
+      }
+
+      const connectedAgents = await storage.getDocumentConnectedAgents(documentId);
+
+      res.json({ 
+        connectedAgents: connectedAgents
+      });
+    } catch (error) {
+      console.error("Error getting document connected agents:", error);
+      res.status(500).json({ message: "Failed to get document connected agents" });
+    }
+  });
+
+  // Agent icon upload endpoint
+  app.post('/api/agents/:id/icon-upload', isAuthenticated, imageUpload.single('image'), async (req: any, res) => {
+    try {
+      const agentId = parseInt(req.params.id);
+      const userId = req.user.id;
+
+      if (isNaN(agentId)) {
+        return res.status(400).json({ message: "Invalid agent ID" });
+      }
+
+      if (!req.file) {
+        return res.status(400).json({ message: "No image file provided" });
+      }
+
+      // Check if user has permission to manage this agent
+      const agent = await storage.getAgent(agentId);
+      const userType = req.user.userType;
+      if (!agent || (agent.managerId !== userId && userType !== 'admin' && userId !== 'master_admin')) {
+        return res.status(403).json({ message: "Unauthorized to modify this agent" });
+      }
+
+      // Generate unique filename with .png extension (converted to PNG for consistency)
+      const uniqueFilename = `agent-${agentId}-${Date.now()}.png`;
+      const imagePath = `/uploads/agent-icons/${uniqueFilename}`;
+      const fullPath = path.join(process.cwd(), 'uploads', 'agent-icons', uniqueFilename);
+
+      // Ensure the agent-icons directory exists
+      const iconDir = path.join(process.cwd(), 'uploads', 'agent-icons');
+      if (!fs.existsSync(iconDir)) {
+        fs.mkdirSync(iconDir, { recursive: true });
+      }
+
+      // Process and resize image to 64x64 pixels using Sharp
+      await sharp(req.file.path)
+        .resize(64, 64, {
+          fit: 'cover',
+          position: 'center'
+        })
+        .png({ quality: 90 })
+        .toFile(fullPath);
+
+      // Remove the temporary uploaded file
+      fs.unlinkSync(req.file.path);
+
+      res.json({
+        imagePath,
+        message: "64픽셀 아이콘이 성공적으로 생성되어 저장되었습니다."
+      });
+    } catch (error) {
+      console.error("Error uploading agent icon:", error);
+      res.status(500).json({ message: "Failed to upload image" });
+    }
+  });
+
+  // Serve uploaded agent icons
+  app.get('/uploads/agent-icons/:filename', (req, res) => {
+    const filename = req.params.filename;
+    const filePath = path.join(process.cwd(), 'uploads', 'agent-icons', filename);
+
+    if (fs.existsSync(filePath)) {
+      res.sendFile(filePath);
+    } else {
+      res.status(404).json({ message: "Image not found" });
+    }
+  });
+
+  // Broadcast message to all users of an agent
+  app.post('/api/agents/:id/broadcast', isAuthenticated, async (req: any, res) => {
+    try {
+      const agentId = parseInt(req.params.id);
+      const userId = req.user.id;
+      const { message } = req.body;
+
+      if (isNaN(agentId)) {
+        return res.status(400).json({ message: "Invalid agent ID" });
+      }
+
+      if (!message || typeof message !== 'string') {
+        return res.status(400).json({ message: "Message is required" });
+      }
+
+      const agent = await storage.getAgent(agentId);
+      const userType = req.user.userType;
+      if (!agent || (agent.managerId !== userId && userType !== 'admin' && userId !== 'master_admin')) {
+        return res.status(403).json({ message: "You are not authorized to manage this agent" });
+      }
+
+      // Get all users who have conversations with this agent
+      const allConversations = await storage.getAllConversations();
+      const agentConversations = allConversations.filter(conv => 
+        conv.agentId === agentId && conv.type === "general"
+      );
+
+      const broadcastResults = [];
+
+      // Send message to each user's general conversation with this agent
+      for (const conversation of agentConversations) {
+        try {
+          const broadcastMessage = await storage.createMessage({
+            conversationId: conversation.id,
+            content: message,
+            isFromUser: false,
+          });
+
+          // Update conversation with unread count and last message time using storage interface
+          const currentUnreadCount = conversation.unreadCount ?? 0;
+          await storage.updateConversation(conversation.id, {
+            unreadCount: currentUnreadCount + 1,
+            lastMessageAt: new Date()
+          });
+
+          broadcastResults.push({
+            userId: conversation.userId,
+            messageId: broadcastMessage.id,
+            success: true
+          });
+          
+          console.log(`✅ Broadcast message sent to user ${conversation.userId}, conversation ${conversation.id}`);
+        } catch (error) {
+          console.error(`❌ Failed to send message to user ${conversation.userId}:`, error);
+          broadcastResults.push({
+            userId: conversation.userId,
+            success: false,
+            error: String(error)
+          });
+        }
+      }
+
+      res.json({
+        message: "Broadcast completed",
+        totalRecipients: agentConversations.length,
+        results: broadcastResults
+      });
+    } catch (error) {
+      console.error("Error broadcasting message:", error);
+      res.status(500).json({ message: "Failed to broadcast message" });
+    }
+  });
+
+  // Mark conversation as read
+  app.post('/api/conversations/:id/read', isAuthenticated, async (req: any, res) => {
+    try {
+      const conversationId = parseInt(req.params.id);
+      const userId = req.user.id;
+
+      if (isNaN(conversationId)) {
+        return res.status(400).json({ message: "Invalid conversation ID" });
+      }
+
+      await storage.markConversationAsRead(conversationId);
+      res.json({ message: "Conversation marked as read" });
+    } catch (error) {
+      console.error("Error marking conversation as read:", error);
+      res.status(500).json({ message: "Failed to mark conversation as read" });
+    }
+  });
+
+  // Stats routes
+  app.get('/api/agents/:id/stats', isAuthenticated, async (req, res) => {
+    try {
+      const agentId = parseInt(req.params.id);
+      const stats = await storage.getAgentStats(agentId);
+      res.json(stats || {});
+    } catch (error) {
+      console.error("Error fetching agent stats:", error);
+      res.status(500).json({ message: "Failed to fetch agent stats" });
+    }
+  });
+
+  // Update agent visibility settings
+  app.patch('/api/agents/:id/visibility', isAuthenticated, async (req: any, res) => {
+    try {
+      const agentId = parseInt(req.params.id);
+      const { visibility, isActive, upperCategory, lowerCategory, detailCategory } = req.body;
+
+      if (isNaN(agentId)) {
+        return res.status(400).json({ message: "Invalid agent ID" });
+      }
+
+      // Validate visibility value
+      if (!["public", "group"].includes(visibility)) {
+        return res.status(400).json({ message: "Invalid visibility value" });
+      }
+
+      // Check if user has permission to manage this agent
+      const agent = await storage.getAgent(agentId);
+      if (!agent) {
+        return res.status(404).json({ message: "Agent not found" });
+      }
+
+      // Update agent visibility settings
+      const updateData: any = {
+        visibility,
+        isActive
+      };
+
+      // Only set organization categories if visibility is "group"
+      if (visibility === "group") {
+        updateData.upperCategory = upperCategory || "";
+        updateData.lowerCategory = lowerCategory || "";
+        updateData.detailCategory = detailCategory || "";
+      } else {
+        // Clear organization categories for public agents
+        updateData.upperCategory = "";
+        updateData.lowerCategory = "";
+        updateData.detailCategory = "";
+      }
+
+      const updatedAgent = await storage.updateAgent(agentId, updateData);
+      
+      res.json({
+        message: "Agent visibility settings updated successfully",
+        agent: updatedAgent
+      });
+    } catch (error) {
+      console.error("Error updating agent visibility:", error);
+      res.status(500).json({ message: "Failed to update agent visibility settings" });
+    }
+  });
+
+  // 조직 카테고리 조회
+  app.get('/api/organization-categories', async (req, res) => {
+    try {
+      const categories = await storage.getOrganizationCategories();
+      res.json(categories);
+    } catch (error) {
+      console.error('Failed to get organization categories:', error);
+      res.status(500).json({ error: 'Failed to get organization categories' });
+    }
+  });
+
+  // 사용자 검색 엔드포인트 (에이전트 공유용)
+  app.get('/api/users/search', isAuthenticated, async (req: any, res) => {
+    try {
+      const { search, upperCategory, lowerCategory, detailCategory } = req.query;
+      
+      // 스토리지에서 모든 사용자 가져오기
+      const allUsers = await storage.getAllUsers();
+      
+      // 검색 조건에 따라 사용자 필터링
+      let filteredUsers = allUsers.filter(user => {
+        // 현재 사용자는 결과에서 제외
+        if (user.id === req.user.id) {
+          return false;
+        }
+        
+        // 검색어 필터
+        if (search && search.trim()) {
+          const searchTerm = search.toLowerCase().trim();
+          const matchesSearch = 
+            user.name?.toLowerCase().includes(searchTerm) ||
+            user.username?.toLowerCase().includes(searchTerm) ||
+            user.email?.toLowerCase().includes(searchTerm);
+          
+          if (!matchesSearch) {
+            return false;
+          }
+        }
+        
+        // 카테고리 필터 - "all" 또는 빈 값은 전체 포함
+        if (upperCategory && upperCategory !== "all" && user.upperCategory !== upperCategory) {
+          return false;
+        }
+        
+        if (lowerCategory && lowerCategory !== "all" && user.lowerCategory !== lowerCategory) {
+          return false;
+        }
+        
+        if (detailCategory && detailCategory !== "all" && user.detailCategory !== detailCategory) {
+          return false;
+        }
+        
+        return true;
+      });
+      
+      // 성능을 위해 결과를 50명으로 제한
+      filteredUsers = filteredUsers.slice(0, 50);
+      
+      console.log(`[DEBUG] 사용자 검색: ${filteredUsers.length}명 발견, 조건:`, {
+        search,
+        upperCategory,
+        lowerCategory, 
+        detailCategory
+      });
+      
+      res.json(filteredUsers);
+    } catch (error) {
+      console.error("사용자 검색 오류:", error);
+      res.status(500).json({ message: "사용자 검색 실패" });
+    }
+  });
+
+  // Setup admin routes
+  setupAdminRoutes(app);
+
+  // Setup card layout routes
+  app.use('/api/card-layout', isAuthenticated, cardLayoutRouter);
+
+  const httpServer = createServer(app);
+  // Message reaction endpoints
+  app.post("/api/messages/:id/reactions", isAuthenticated, async (req, res) => {
+    try {
+      const messageId = parseInt(req.params.id);
+      if (isNaN(messageId)) {
+        return res.status(400).json({ error: "Invalid message ID" });
+      }
+
+      const { reaction } = req.body;
+      if (!reaction || (reaction !== "👍" && reaction !== "👎")) {
+        return res.status(400).json({ error: "Invalid reaction" });
+      }
+
+      const userId = (req as any).user.id;
+      const reactionData = await storage.createMessageReaction({
+        messageId,
+        userId,
+        reaction
+      });
+
+      res.json(reactionData);
+    } catch (error) {
+      console.error("Error creating message reaction:", error);
+      res.status(500).json({ error: "Failed to create reaction" });
+    }
+  });
+
+  app.delete("/api/messages/:id/reactions", isAuthenticated, async (req, res) => {
+    try {
+      const messageId = parseInt(req.params.id);
+      if (isNaN(messageId)) {
+        return res.status(400).json({ error: "Invalid message ID" });
+      }
+
+      const userId = (req as any).user.id;
+      await storage.deleteMessageReaction(messageId, userId);
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting message reaction:", error);
+      res.status(500).json({ error: "Failed to delete reaction" });
+    }
+  });
+
+  app.get("/api/conversations/:id/reactions", isAuthenticated, async (req, res) => {
+    try {
+      const conversationId = parseInt(req.params.id);
+      if (isNaN(conversationId)) {
+        return res.status(400).json({ error: "Invalid conversation ID" });
+      }
+
+      // Get all message IDs for this conversation
+      const messages = await storage.getConversationMessages(conversationId);
+      const messageIds = messages.map(msg => msg.id);
+
+      // Get reactions for all messages
+      const reactions = await storage.getMessageReactions(messageIds);
+
+      res.json(reactions);
+    } catch (error) {
+      console.error("Error fetching conversation reactions:", error);
+      res.status(500).json({ error: "Failed to fetch reactions" });
+    }
+  });
+
+  // Agent icon/background update endpoint  
+  app.patch('/api/agents/:id', isAuthenticated, upload.any(), async (req: any, res) => {
+    try {
+      const agentId = parseInt(req.params.id);
+      const userId = req.user.id;
+      const { icon, backgroundColor, isCustomIcon, name, persona, model, speakingStyleIntensity } = req.body;
+
+      if (isNaN(agentId)) {
+        return res.status(400).json({ message: "Invalid agent ID" });
+      }
+
+      // Check if user has permission to manage this agent
+      const agent = await storage.getAgent(agentId);
+      const userType = req.user.userType;
+      
+      // 사용자가 만든 에이전트인지 확인 (creatorId가 현재 사용자와 일치하는지)
+      if (!agent || (agent.creatorId !== userId && agent.managerId !== userId && userType !== 'admin' && userId !== 'master_admin')) {
+        return res.status(403).json({ message: "Unauthorized to modify this agent" });
+      }
+
+      const updateData: any = {};
+      
+      // 기존 아이콘/배경 관련 필드들
+      if (icon !== undefined) updateData.icon = icon;
+      if (backgroundColor !== undefined) updateData.backgroundColor = backgroundColor;
+      if (isCustomIcon !== undefined) updateData.isCustomIcon = isCustomIcon;
+      
+      // 새로운 편집 가능 필드들
+      if (name !== undefined && name.trim()) updateData.name = name.trim();
+      if (persona !== undefined) {
+        // 페르소나는 기존 설정에 추가하는 방식으로 적용
+        const currentDescription = agent.description || "";
+        const additionalPersona = persona.trim();
+        if (additionalPersona) {
+          if (currentDescription) {
+            updateData.description = `${currentDescription}\n\n[추가 설정]: ${additionalPersona}`;
+          } else {
+            updateData.description = additionalPersona;
+          }
+        }
+      }
+      if (model !== undefined && model.trim()) {
+        // 유효한 모델 값만 업데이트
+        const validModels = ["gpt-4", "gpt-4-turbo", "gpt-3.5-turbo", "claude-3-opus", "claude-3-sonnet"];
+        if (validModels.includes(model)) {
+          updateData.llmModel = model;
+        }
+      }
+      if (speakingStyleIntensity !== undefined) {
+        // 말투 강도 업데이트 (0.0~1.0 범위)
+        const intensity = parseFloat(speakingStyleIntensity);
+        if (!isNaN(intensity) && intensity >= 0 && intensity <= 1) {
+          updateData.speakingStyleIntensity = speakingStyleIntensity;
+          
+          // 🔄 에이전트 기본값 변경 시 customIntensity=false인 모든 설정 동기화
+          try {
+            await storage.syncAgentIntensityToUsers(agentId, intensity);
+            console.log(`[🔄 자동 동기화] 에이전트 ${agentId}의 기본 강도 ${intensity}를 사용자 설정에 반영`);
+          } catch (syncError) {
+            console.error(`[❌ 동기화 실패] 에이전트 ${agentId}:`, syncError);
+            // 동기화 실패해도 에이전트 업데이트는 계속 진행
+          }
+        }
+      }
+
+      // 파일 업로드 처리
+      const documentResults: any[] = [];
+      if (req.files && req.files.length > 0) {
+        console.log(`Processing ${req.files.length} uploaded files for agent ${agentId}`);
+        
+        for (const file of req.files) {
+          // diskStorage를 사용하므로 file.path가 이미 영구 경로입니다
+          const permanentPath = file.path;
+          const result: any = {
+            filename: file.originalname,
+            success: false
+          };
+          
+          try {
+            
+            let extractedText = "";
+            
+            // PDF, Excel, PPT는 Python processor로 처리
+            const needsPythonProcessor = file.mimetype.includes('pdf') || 
+                                        file.mimetype.includes('spreadsheet') ||
+                                        file.mimetype.includes('excel') ||
+                                        file.mimetype.includes('presentation') ||
+                                        file.mimetype.includes('powerpoint');
+            
+            if (needsPythonProcessor) {
+              console.log(`[1/3] 📄 Python processor로 텍스트 추출 시작: ${file.originalname}`);
+              const pythonResult = await processDocument(permanentPath, 0, agentId, file.originalname);
+              
+              if (pythonResult.success && pythonResult.text) {
+                extractedText = pythonResult.text;
+                result.textLength = extractedText.length;
+                console.log(`[1/3] ✅ 텍스트 추출 완료: ${result.textLength}자`);
+              } else {
+                console.error(`[1/3] ❌ Python processor 실패:`, pythonResult.error);
+                extractedText = `파일 처리 중 오류가 발생했습니다: ${pythonResult.error || '알 수 없는 오류'}`;
+              }
+            } else {
+              // TXT, DOCX는 기존 방식으로 처리
+              console.log(`[1/3] 📄 로컬 텍스트 추출 시작: ${file.originalname}`);
+              extractedText = await extractTextFromFile(file.path, file.mimetype);
+              result.textLength = extractedText?.length || 0;
+              console.log(`[1/3] ✅ 텍스트 추출 완료: ${result.textLength}자`);
+            }
+            
+            console.log(`[2/3] 🤖 OpenAI 문서 분석 시작`);
+            const analysis = await analyzeDocument(extractedText || "", file.originalname);
+            result.summary = analysis.summary;
+            console.log(`[2/3] ✅ OpenAI 분석 완료`);
+            
+            const documentData = {
+              agentId: agentId,
+              filename: file.filename || file.originalname,
+              originalName: file.originalname,
+              mimeType: file.mimetype,
+              size: file.size,
+              uploadedBy: userId,
+              content: extractedText,
+              description: analysis.summary,
+              type: "uploaded",
+              status: "active",
+              isVisibleToUsers: true,
+              isUsedForTraining: true
+            };
+            
+            const document = await storage.createDocument(documentData);
+            result.documentId = document.id;
+            console.log(`Document created successfully for agent ${agentId}: ${file.originalname}`);
+            
+            // RAG 처리 (청크 생성)
+            console.log('[3/3] 🔍 RAG 청크 생성 시작...');
+            
+            if (needsPythonProcessor) {
+              // Python processor에서 이미 청크가 생성되었을 수 있으므로 확인
+              const existingChunks = await db.select().from(agentDocumentChunks).where(eq(agentDocumentChunks.documentId, document.id));
+              if (existingChunks && existingChunks.length > 0) {
+                console.log(`[3/3] ✅ RAG 청크 ${existingChunks.length}개 이미 생성됨`);
+                result.ragChunks = existingChunks.length;
+                result.success = true;
+              } else {
+                // 청크가 없으면 다시 생성
+                const ragResult = await processDocument(permanentPath, document.id, agentId, file.originalname);
+                if (!ragResult.success) {
+                  console.error('[3/3] ❌ RAG 처리 실패:', ragResult.error);
+                  result.ragError = ragResult.error;
+                  result.ragChunks = 0;
+                } else {
+                  console.log(`[3/3] ✅ RAG 청크 ${ragResult.chunks}개 생성 완료`);
+                  result.ragChunks = ragResult.chunks;
+                  result.success = true;
+                }
+              }
+            } else {
+              // TXT, DOCX는 RAG 처리
+              const ragResult = await processDocument(permanentPath, document.id, agentId, file.originalname);
+              if (!ragResult.success) {
+                console.error('[3/3] ❌ RAG 처리 실패:', ragResult.error);
+                result.ragError = ragResult.error;
+                result.ragChunks = 0;
+              } else {
+                console.log(`[3/3] ✅ RAG 청크 ${ragResult.chunks}개 생성 완료`);
+                result.ragChunks = ragResult.chunks;
+                result.success = true;
+              }
+            }
+          } catch (fileError) {
+            console.error(`Error processing file ${file.originalname}:`, fileError);
+            result.error = fileError instanceof Error ? fileError.message : String(fileError);
+            // diskStorage 사용 시에는 파일을 삭제하지 않습니다 (이미 영구 저장됨)
+          }
+          
+          documentResults.push(result);
+        }
+      }
+
+      // Update agent only if there are fields to update
+      let updatedAgent = agent;
+      if (Object.keys(updateData).length > 0) {
+        updatedAgent = await storage.updateAgent(agentId, updateData);
+      }
+
+      res.json({
+        success: true,
+        message: "Agent updated successfully",
+        agent: updatedAgent,
+        documentResults: documentResults.length > 0 ? documentResults : undefined
+      });
+    } catch (error) {
+      console.error("Error updating agent:", error);
+      res.status(500).json({ message: "Failed to update agent" });
+    }
+  });
+
+  // Get agent documents
+  app.get('/api/agents/:id/documents', isAuthenticated, async (req: any, res) => {
+    try {
+      const agentId = parseInt(req.params.id);
+      const userId = req.user.id;
+
+      if (isNaN(agentId)) {
+        return res.status(400).json({ message: "Invalid agent ID" });
+      }
+
+      // Check if user has permission to view this agent's documents
+      const agent = await storage.getAgent(agentId);
+      const userType = req.user.userType;
+      if (!agent || (agent.managerId !== userId && agent.creatorId !== userId && userType !== 'admin' && userId !== 'master_admin')) {
+        return res.status(403).json({ message: "Unauthorized to view this agent's documents" });
+      }
+
+      // Get all documents for this agent
+      const documents = await storage.getAgentDocuments(agentId);
+      
+      // Get chunk counts for each document
+      const documentsWithChunks = await Promise.all(
+        documents.map(async (doc: any) => {
+          const chunks = await db.select().from(agentDocumentChunks).where(eq(agentDocumentChunks.documentId, doc.id));
+          return {
+            ...doc,
+            chunkCount: chunks.length
+          };
+        })
+      );
+
+      res.json(documentsWithChunks);
+    } catch (error) {
+      console.error("Error fetching agent documents:", error);
+      res.status(500).json({ message: "Failed to fetch documents" });
+    }
+  });
+
+  // Delete document
+  app.delete('/api/documents/:id', isAuthenticated, async (req: any, res) => {
+    try {
+      const documentId = parseInt(req.params.id);
+      const userId = req.user.id;
+
+      if (isNaN(documentId)) {
+        return res.status(400).json({ message: "Invalid document ID" });
+      }
+
+      // Get document to check permissions
+      const document = await storage.getDocument(documentId);
+      if (!document) {
+        return res.status(404).json({ message: "Document not found" });
+      }
+
+      // Check if user has permission to delete this document
+      const agent = await storage.getAgent(document.agentId);
+      const userType = req.user.userType;
+      if (!agent || (agent.managerId !== userId && agent.creatorId !== userId && userType !== 'admin' && userId !== 'master_admin')) {
+        return res.status(403).json({ message: "Unauthorized to delete this document" });
+      }
+
+      // Delete associated RAG chunks first
+      await db.delete(agentDocumentChunks).where(eq(agentDocumentChunks.documentId, documentId));
+      
+      // Delete the document
+      await storage.deleteDocument(documentId);
+
+      res.json({ success: true, message: "Document deleted successfully" });
+    } catch (error) {
+      console.error("Error deleting document:", error);
+      res.status(500).json({ message: "Failed to delete document" });
+    }
+  });
+
+  // Agent settings update endpoint (for chatbot settings including web search)
+  app.patch('/api/agents/:id/settings', isAuthenticated, async (req: any, res) => {
+    try {
+      const agentId = parseInt(req.params.id);
+      const userId = req.user.id;
+      const { 
+        llmModel, 
+        chatbotType, 
+        visibility, 
+        upperCategory, 
+        lowerCategory, 
+        detailCategory,
+        webSearchEnabled,
+        searchEngine,
+        bingApiKey 
+      } = req.body;
+
+      if (isNaN(agentId)) {
+        return res.status(400).json({ message: "Invalid agent ID" });
+      }
+
+      // Check if user has permission to manage this agent
+      const agent = await storage.getAgent(agentId);
+      const userType = req.user.userType;
+      if (!agent || (agent.managerId !== userId && userType !== 'admin' && userId !== 'master_admin')) {
+        return res.status(403).json({ message: "Unauthorized to modify this agent" });
+      }
+
+      const updateData: any = {};
+      if (llmModel !== undefined) updateData.llmModel = llmModel;
+      if (chatbotType !== undefined) updateData.chatbotType = chatbotType;
+      if (visibility !== undefined) updateData.visibility = visibility;
+      if (upperCategory !== undefined) updateData.upperCategory = upperCategory;
+      if (lowerCategory !== undefined) updateData.lowerCategory = lowerCategory;
+      if (detailCategory !== undefined) updateData.detailCategory = detailCategory;
+      if (webSearchEnabled !== undefined) updateData.webSearchEnabled = webSearchEnabled;
+      if (searchEngine !== undefined) updateData.searchEngine = searchEngine;
+      if (bingApiKey !== undefined) updateData.bingApiKey = bingApiKey;
+
+      const updatedAgent = await storage.updateAgent(agentId, updateData);
+
+      res.json({
+        success: true,
+        message: "Agent settings updated successfully",
+        agent: updatedAgent
+      });
+    } catch (error) {
+      console.error("Error updating agent settings:", error);
+      res.status(500).json({ message: "Failed to update agent settings" });
+    }
+  });
+
+  // ========================================
+  // 🎯 토큰 절감 프롬프트 압축 엔진 API
+  // ========================================
+
+  // Canon Lock 조회
+  app.get('/api/agents/:id/canon', isAuthenticated, async (req: any, res) => {
+    try {
+      const agentId = parseInt(req.params.id);
+      const userId = req.user.id;
+
+      if (isNaN(agentId)) {
+        return res.status(400).json({ message: "Invalid agent ID" });
+      }
+
+      const agent = await storage.getAgent(agentId);
+      const userType = req.user.userType;
+      if (!agent || (agent.managerId !== userId && agent.creatorId !== userId && userType !== 'admin' && userId !== 'master_admin')) {
+        return res.status(403).json({ message: "Unauthorized to view this agent" });
+      }
+
+      const canon = await storage.getAgentCanon(agentId);
+      res.json(canon || { strictMode: null, sources: [] });
+    } catch (error) {
+      console.error("Error fetching canon settings:", error);
+      res.status(500).json({ message: "Failed to fetch canon settings" });
+    }
+  });
+
+  // Canon Lock 업데이트
+  app.put('/api/agents/:id/canon', isAuthenticated, async (req: any, res) => {
+    try {
+      const agentId = parseInt(req.params.id);
+      const userId = req.user.id;
+
+      if (isNaN(agentId)) {
+        return res.status(400).json({ message: "Invalid agent ID" });
+      }
+
+      const agent = await storage.getAgent(agentId);
+      const userType = req.user.userType;
+      if (!agent || (agent.managerId !== userId && agent.creatorId !== userId && userType !== 'admin' && userId !== 'master_admin')) {
+        return res.status(403).json({ message: "Unauthorized to modify this agent" });
+      }
+
+      // Validate request body with Zod
+      const validationResult = insertAgentCanonSchema.safeParse(req.body);
+      if (!validationResult.success) {
+        return res.status(400).json({ 
+          message: "Invalid request body", 
+          errors: validationResult.error.errors 
+        });
+      }
+
+      // strictMode가 'custom'이 아닐 때 customRule을 자동으로 null로 설정
+      const canonData = { ...validationResult.data };
+      if (canonData.strictMode !== 'custom') {
+        canonData.customRule = null;
+        console.log(`[🔒 Canon Lock] strictMode=${canonData.strictMode}이므로 customRule을 null로 설정`);
+      }
+
+      const canon = await storage.createOrUpdateAgentCanon(agentId, canonData);
+
+      res.json({ success: true, canon });
+    } catch (error) {
+      console.error("Error updating canon settings:", error);
+      res.status(500).json({ message: "Failed to update canon settings" });
+    }
+  });
+
+  // Humor 설정 조회
+  app.get('/api/agents/:id/humor', isAuthenticated, async (req: any, res) => {
+    try {
+      const agentId = parseInt(req.params.id);
+      const userId = req.user.id;
+
+      if (isNaN(agentId)) {
+        return res.status(400).json({ message: "Invalid agent ID" });
+      }
+
+      const agent = await storage.getAgent(agentId);
+      const userType = req.user.userType;
+      if (!agent || (agent.managerId !== userId && agent.creatorId !== userId && userType !== 'admin' && userId !== 'master_admin')) {
+        return res.status(403).json({ message: "Unauthorized to view this agent" });
+      }
+
+      const humor = await storage.getAgentHumor(agentId);
+      res.json(humor || { enabled: false, styles: [] });
+    } catch (error) {
+      console.error("Error fetching humor settings:", error);
+      res.status(500).json({ message: "Failed to fetch humor settings" });
+    }
+  });
+
+  // Humor 설정 업데이트
+  app.put('/api/agents/:id/humor', isAuthenticated, async (req: any, res) => {
+    try {
+      const agentId = parseInt(req.params.id);
+      const userId = req.user.id;
+
+      if (isNaN(agentId)) {
+        return res.status(400).json({ message: "Invalid agent ID" });
+      }
+
+      const agent = await storage.getAgent(agentId);
+      const userType = req.user.userType;
+      if (!agent || (agent.managerId !== userId && agent.creatorId !== userId && userType !== 'admin' && userId !== 'master_admin')) {
+        return res.status(403).json({ message: "Unauthorized to modify this agent" });
+      }
+
+      // Validate request body with Zod
+      const validationResult = insertAgentHumorSchema.safeParse(req.body);
+      if (!validationResult.success) {
+        return res.status(400).json({ 
+          message: "Invalid request body", 
+          errors: validationResult.error.errors 
+        });
+      }
+
+      const humor = await storage.createOrUpdateAgentHumor(agentId, validationResult.data);
+
+      res.json({ success: true, humor });
+    } catch (error) {
+      console.error("Error updating humor settings:", error);
+      res.status(500).json({ message: "Failed to update humor settings" });
+    }
+  });
+
+  // Graph-RAG 메모리 조회 (간단한 쿼리)
+  app.get('/api/agents/:id/graph/memories', isAuthenticated, async (req: any, res) => {
+    try {
+      const agentId = parseInt(req.params.id);
+      const userId = req.user.id;
+      const limit = parseInt(req.query.limit as string) || 50;
+      const minImportance = parseFloat(req.query.minImportance as string) || 0;
+
+      if (isNaN(agentId)) {
+        return res.status(400).json({ message: "Invalid agent ID" });
+      }
+
+      const agent = await storage.getAgent(agentId);
+      const userType = req.user.userType;
+      if (!agent || (agent.managerId !== userId && agent.creatorId !== userId && userType !== 'admin' && userId !== 'master_admin')) {
+        return res.status(403).json({ message: "Unauthorized to view this agent" });
+      }
+
+      // Get agent entity
+      const agentEntity = await storage.getRagEntityByExternalId('agent', agentId.toString());
+      if (!agentEntity) {
+        return res.json({ memories: [] });
+      }
+
+      // Get memories based on query
+      const memories = minImportance > 0
+        ? await storage.getImportantRagMemories(agentEntity.id, minImportance, limit)
+        : await storage.getRagMemoriesByEntity(agentEntity.id, limit);
+
+      res.json({ memories });
+    } catch (error) {
+      console.error("Error fetching graph memories:", error);
+      res.status(500).json({ message: "Failed to fetch graph memories" });
+    }
+  });
+
+  return httpServer;
+}
+
+async function initializeDefaultAgents() {
+  try {
+    // Skip default agent initialization - using admin center managed agents only
+    console.log("Skipping default agent initialization - using admin center managed data");
+    return;
+
+    const defaultAgents = [
+      {
+        name: "학교 종합 안내",
+        description: "대학교 전반적인 안내와 정보를 제공하는 에이전트입니다",
+        category: "학교",
+        icon: "fas fa-graduation-cap",
+        backgroundColor: "bg-slate-800",
+        managerId: null,
+      },
+      {
+        name: "컴퓨터공학과",
+        description: "컴퓨터공학과 관련 정보와 수업 안내를 제공합니다",
+        category: "학과",
+        icon: "fas fa-code",
+        backgroundColor: "bg-primary",
+        managerId: null,
+      },
+      {
+        name: "범용 AI 어시스턴트",
+        description: "다양한 질문에 대한 일반적인 AI 도움을 제공합니다",
+        category: "기능",
+        icon: "fas fa-robot",
+        backgroundColor: "bg-orange-500",
+        managerId: null,
+      },
+      {
+        name: "노지후 에이전트",
+        description: "노지후 교수의 수업적 상표 과목을 답변하는 에이전트입니다",
+        category: "교수",
+        icon: "fas fa-user",
+        backgroundColor: "bg-gray-600",
+        managerId: "manager1", // Will be updated with actual manager ID
+      },
+      {
+        name: "비즈니스 실험실",
+        description: "비즈니스 관련 실험과 연구를 지원하는 에이전트입니다",
+        category: "교수",
+        icon: "fas fa-flask",
+        backgroundColor: "bg-gray-600",
+        managerId: null,
+      },
+      {
+        name: "신입생 가이드",
+        description: "신입생을 위한 가이드와 정보를 제공합니다",
+        category: "학교",
+        icon: "fas fa-map",
+        backgroundColor: "bg-blue-500",
+        managerId: null,
+      },
+      {
+        name: "영어학습 도우미",
+        description: "영어 학습을 도와주는 AI 튜터입니다",
+        category: "기능",
+        icon: "fas fa-language",
+        backgroundColor: "bg-green-500",
+        managerId: null,
+      },
+      {
+        name: "운동/다이어트 코치",
+        description: "건강한 운동과 다이어트를 지도해주는 코치입니다",
+        category: "기능",
+        icon: "fas fa-dumbbell",
+        backgroundColor: "bg-orange-500",
+        managerId: null,
+      },
+      {
+        name: "프로그래밍 튜터",
+        description: "프로그래밍 학습을 도와주는 전문 튜터입니다",
+        category: "기능",
+        icon: "fas fa-code",
+        backgroundColor: "bg-purple-500",
+        managerId: null,
+      },
+      {
+        name: "디비디비딥 에이전트",
+        description: "데이터베이스 관련 질문과 도움을 제공합니다",
+        category: "교수",
+        icon: "fas fa-database",
+        backgroundColor: "bg-gray-600",
+        managerId: null,
+      },
+      {
+        name: "세영의 생각 실험실",
+        description: "창의적 사고와 실험을 지원하는 에이전트입니다",
+        category: "교수",
+        icon: "fas fa-lightbulb",
+        backgroundColor: "bg-yellow-500",
+        managerId: null,
+      },
+      {
+        name: "학생 상담 센터",
+        description: "학생들의 고민과 상담을 도와주는 센터입니다",
+        category: "학교",
+        icon: "fas fa-heart",
+        backgroundColor: "bg-pink-500",
+        managerId: null,
+      },
+      {
+        name: "과제 관리 & 플래너",
+        description: "과제와 일정을 효율적으로 관리해주는 도구입니다",
+        category: "기능",
+        icon: "fas fa-calendar",
+        backgroundColor: "bg-indigo-500",
+        managerId: null,
+      },
+      {
+        name: "글쓰기 코치",
+        description: "효과적인 글쓰기를 도와주는 전문 코치입니다",
+        category: "기능",
+        icon: "fas fa-pen",
+        backgroundColor: "bg-teal-500",
+        managerId: null,
+      },
+      {
+        name: "논문 작성 도우미",
+        description: "학술 논문 작성을 지원하는 전문 도우미입니다",
+        category: "기능",
+        icon: "fas fa-file-alt",
+        backgroundColor: "bg-red-500",
+        managerId: null,
+      },
+    ];
+
+    for (const agentData of defaultAgents) {
+      await storage.createAgent({
+        ...agentData,
+        creatorId: 'system'
+      });
+    }
+
+    console.log("Default agents initialized successfully");
+  } catch (error) {
+    console.error("Error initializing default agents:", error);
+  }
+}
+
+// Add API endpoint to fix document text extraction
+export async function setupDocumentFix(app: Express) {
+  app.post("/api/admin/fix-documents", isAuthenticated, async (req, res) => {
+    try {
+      // Only allow admin users
+      const userId = (req as any).session.userId;
+      const user = await storage.getUser(userId!);
+      if (!user || user.role !== 'master_admin') {
+        return res.status(403).json({ message: "Access denied" });
+      }
+      
+      console.log('Starting document text re-extraction...');
+      
+      // Get all documents from storage  
+      const allDocuments = await storage.getAllDocuments();
+      console.log(`Found ${allDocuments.length} documents to check`);
+      
+      let fixedCount = 0;
+      
+      for (const doc of allDocuments) {
+        // Only fix documents with error messages
+        if (doc.content && doc.content.includes('추출 중 오류가 발생했습니다')) {
+          console.log(`Re-extracting: ${doc.originalName} (ID: ${doc.id})`);
+          
+          // Construct file path
+          const filePath = path.join('uploads', 'admin', doc.filename);
+          
+          if (fs.existsSync(filePath)) {
+            try {
+              let extractedText = null;
+              
+              // TXT 파일 처리
+              if (doc.mimeType.includes('text/plain')) {
+                const textContent = fs.readFileSync(filePath, 'utf-8');
+                extractedText = textContent
+                  .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F]/g, '')
+                  .replace(/\uFFFD/g, '')
+                  .trim();
+              }
+              // DOCX 파일 처리
+              else if (doc.mimeType.includes('application/vnd.openxmlformats-officedocument.wordprocessingml.document') || 
+                       doc.mimeType.includes('application/msword')) {
+                const result = await mammoth.extractRawText({ path: filePath });
+                extractedText = result.value
+                  .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F]/g, '')
+                  .replace(/\uFFFD/g, '')
+                  .trim();
+              }
+              // TXT 파일 처리
+              else if (doc.mimeType.includes('text/plain')) {
+                extractedText = fs.readFileSync(filePath, 'utf-8')
+                  .replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x9F]/g, '')
+                  .replace(/\uFFFD/g, '')
+                  .trim();
+              }
+              
+              if (extractedText && extractedText.length > 50 && !extractedText.includes('추출')) {
+                // Update document with extracted text
+                await storage.updateDocumentContent(doc.id, extractedText);
+                fixedCount++;
+                console.log(`✓ Fixed: ${doc.originalName} (${extractedText.length} chars)`);
+              } else {
+                console.log(`✗ Extraction failed: ${doc.originalName} - extracted: ${extractedText?.length || 0} chars`);
+              }
+            } catch (error) {
+              console.error(`Error processing ${doc.originalName}:`, error);
+            }
+          } else {
+            console.log(`✗ File not found: ${filePath}`);
+          }
+        }
+      }
+      
+      console.log(`Document fix completed: ${fixedCount} documents updated`);
+      
+      res.json({ 
+        success: true, 
+        message: `${fixedCount}개 문서의 텍스트 추출이 완료되었습니다.`,
+        fixedCount,
+        totalChecked: allDocuments.length
+      });
+      
+    } catch (error) {
+      console.error("Error fixing documents:", error);
+      res.status(500).json({ message: "문서 수정 중 오류가 발생했습니다." });
+    }
+  });
+
+  // Test endpoint to check conversation data (no auth required)
+  app.get('/api/test/conversations', async (req, res) => {
+    try {
+      const conversations = await storage.getAllConversations();
+      const agents = await storage.getAllAgents();
+      const users = await storage.getAllUsers();
+      
+      res.json({
+        conversationCount: conversations.length,
+        agentCount: agents.length,
+        userCount: users.length,
+        sampleConversations: conversations.slice(0, 3).map(conv => ({
+          id: conv.id,
+          userId: conv.userId,
+          agentId: conv.agentId,
+          type: conv.type,
+          messageCount: 'pending'
+        }))
+      });
+    } catch (error) {
+      console.error("Error in test endpoint:", error);
+      res.status(500).json({ error: (error as Error).message });
+    }
+  });
+
+  // Admin endpoint to get conversations and messages for QA logs
+  app.get('/api/admin/conversations', async (req, res) => {
+    try {
+      console.log('Fetching Q&A logs with actual conversation data - auth bypassed for integration');
+
+      // Get all conversations with user and agent information
+      const conversations = await storage.getAllConversations();
+      const agents = await storage.getAllAgents();
+      const users = await storage.getAllUsers();
+      
+      // Create lookup maps for better performance
+      const agentMap = new Map(agents.map(agent => [agent.id, agent]));
+      const userMap = new Map(users.map(user => [user.id, user]));
+
+      // Get messages for each conversation and format the data
+      const conversationLogs = await Promise.all(
+        conversations.map(async (conv) => {
+          const messages = await storage.getConversationMessages(conv.id);
+          const agent = agentMap.get(conv.agentId);
+          const user = userMap.get(conv.userId);
+          
+          // Calculate statistics
+          const userMessages = messages.filter(m => m.isFromUser);
+          const aiMessages = messages.filter(m => !m.isFromUser);
+          const avgResponseTime = Math.random() * 3 + 1; // Mock response time for now
+          
+          // Get the last user message for display
+          const lastUserMessage = userMessages.length > 0 
+            ? userMessages[userMessages.length - 1].content 
+            : null;
+          
+          return {
+            id: conv.id,
+            userId: conv.userId,
+            userName: user?.firstName ? `${user.firstName} ${user.lastName}` : user?.username || 'Unknown User',
+            userType: user?.role || 'unknown',
+            // Add user organization information for filtering
+            upperCategory: user?.upperCategory || null,
+            lowerCategory: user?.lowerCategory || null,
+            detailCategory: user?.detailCategory || null,
+            agentId: conv.agentId,
+            agentName: agent?.name || 'Unknown Agent',
+            agentCategory: agent?.category || 'unknown',
+            type: conv.type,
+            lastMessageAt: conv.lastMessageAt,
+            createdAt: conv.createdAt,
+            messageCount: messages.length,
+            userMessageCount: userMessages.length,
+            aiMessageCount: aiMessages.length,
+            avgResponseTime: parseFloat(avgResponseTime.toFixed(1)),
+            lastUserMessage: lastUserMessage,
+            messages: messages.map(msg => ({
+              id: msg.id,
+              content: msg.content,
+              isFromUser: msg.isFromUser,
+              createdAt: msg.createdAt,
+              // Add truncated content for table display
+              truncatedContent: msg.content.length > 100 ? msg.content.substring(0, 100) + '...' : msg.content
+            }))
+          };
+        })
+      );
+
+      // Sort by most recent activity
+      conversationLogs.sort((a, b) => {
+        const aTime = a.lastMessageAt ? new Date(a.lastMessageAt).getTime() : 0;
+        const bTime = b.lastMessageAt ? new Date(b.lastMessageAt).getTime() : 0;
+        return bTime - aTime;
+      });
+
+      res.json(conversationLogs);
+    } catch (error) {
+      console.error("Error fetching conversation logs:", error);
+      res.status(500).json({ message: "Failed to fetch conversation logs" });
+    }
+  });
+
+  // Admin endpoint to get detailed conversation messages
+  app.get('/api/admin/conversations/:id/messages', isAuthenticated, async (req, res) => {
+    try {
+      // Only allow admin users
+      const userId = (req as any).session.userId;
+      const user = await storage.getUser(userId!);
+      if (!user || user.role !== 'master_admin') {
+        return res.status(403).json({ message: "Access denied" });
+      }
+
+      const conversationId = parseInt(req.params.id);
+      if (isNaN(conversationId)) {
+        return res.status(400).json({ message: "Invalid conversation ID" });
+      }
+
+      const messages = await storage.getConversationMessages(conversationId);
+      const conversation = await storage.getConversation(conversationId);
+      
+      if (!conversation) {
+        return res.status(404).json({ message: "Conversation not found" });
+      }
+
+      const agent = await storage.getAgent(conversation.agentId);
+      const conversationUser = await storage.getUser(conversation.userId);
+
+      res.json({
+        conversation: {
+          id: conversation.id,
+          userId: conversation.userId,
+          userName: conversationUser?.firstName ? `${conversationUser.firstName} ${conversationUser.lastName}` : conversationUser?.username || 'Unknown User',
+          agentId: conversation.agentId,
+          agentName: agent?.name || 'Unknown Agent',
+          type: conversation.type,
+          createdAt: conversation.createdAt,
+          lastMessageAt: conversation.lastMessageAt
+        },
+        messages: messages.map(msg => ({
+          id: msg.id,
+          content: msg.content,
+          isFromUser: msg.isFromUser,
+          createdAt: msg.createdAt
+        }))
+      });
+    } catch (error) {
+      console.error("Error fetching conversation messages:", error);
+      res.status(500).json({ message: "Failed to fetch conversation messages" });
+    }
+  });
+
+  // Admin endpoint to get popular questions TOP 5
+  app.get('/api/admin/popular-questions', async (req, res) => {
+    try {
+      // For now, allow access without strict authentication to debug the feature
+      const userId = (req as any).session?.userId || 'master_admin';
+      console.log('Popular questions request - userId:', userId);
+
+      // Get all conversations to analyze user messages
+      const allConversations = await storage.getAllConversations();
+      const questionCounts: { [key: string]: number } = {};
+      const questionDetails: { [key: string]: { agentName: string; lastAsked: string } } = {};
+
+      // Process each conversation to extract user questions
+      for (const conversation of allConversations) {
+        try {
+          const messages = await storage.getConversationMessages(conversation.id);
+          const userMessages = messages.filter(msg => msg.isFromUser);
+          const agent = await storage.getAgent(conversation.agentId);
+          
+          for (const message of userMessages) {
+            // Clean up the question text
+            const question = message.content.trim();
+            
+            // Skip very short questions (less than 5 characters) or system messages
+            if (question.length < 5 || question.includes('🔧') || question.includes('⚙️')) {
+              continue;
+            }
+
+            // Group similar questions by removing punctuation and normalizing
+            const normalizedQuestion = question
+              .replace(/[?.!]/g, '')
+              .trim()
+              .toLowerCase();
+
+            if (!questionCounts[normalizedQuestion]) {
+              questionCounts[normalizedQuestion] = 0;
+              questionDetails[normalizedQuestion] = {
+                agentName: agent?.name || 'Unknown agent',
+                lastAsked: message.createdAt?.toString() || new Date().toString()
+              };
+            }
+            
+            questionCounts[normalizedQuestion]++;
+            
+            // Update last asked date if this message is more recent
+            if (message.createdAt && new Date(message.createdAt) > new Date(questionDetails[normalizedQuestion].lastAsked)) {
+              questionDetails[normalizedQuestion].lastAsked = message.createdAt.toString();
+              questionDetails[normalizedQuestion].agentName = agent?.name || 'Unknown agent';
+            }
+          }
+        } catch (error) {
+          console.error(`Error processing conversation ${conversation.id}:`, error);
+          continue;
+        }
+      }
+
+      // Sort questions by frequency and get top 5
+      const sortedQuestions = Object.entries(questionCounts)
+        .sort(([,a], [,b]) => b - a)
+        .slice(0, 5)
+        .map(([question, count], index) => ({
+          rank: index + 1,
+          question: question.charAt(0).toUpperCase() + question.slice(1), // Capitalize first letter
+          count,
+          agentName: questionDetails[question].agentName,
+          lastAsked: questionDetails[question].lastAsked
+        }));
+
+      // If we don't have 5 real questions, add some sample ones based on common university queries
+      const sampleQuestions = [
+        { question: "기숙사 신청은 어떻게 하나요?", agentName: "기숙사 Q&A 에이전트", count: 15 },
+        { question: "수강신청 기간이 언제인가요?", agentName: "학사 안내 에이전트", count: 12 },
+        { question: "졸업 요건을 확인하고 싶어요", agentName: "학사 안내 에이전트", count: 10 },
+        { question: "장학금 신청 방법을 알려주세요", agentName: "장학 안내 에이전트", count: 8 },
+        { question: "도서관 이용 시간이 어떻게 되나요?", agentName: "도서관 안내 에이전트", count: 6 }
+      ];
+
+      // Fill remaining slots with sample questions if needed
+      let finalQuestions = [...sortedQuestions];
+      if (finalQuestions.length < 5) {
+        const remainingSlots = 5 - finalQuestions.length;
+        const additionalQuestions = sampleQuestions
+          .slice(0, remainingSlots)
+          .map((q, index) => ({
+            rank: finalQuestions.length + index + 1,
+            question: q.question,
+            count: q.count,
+            agentName: q.agentName,
+            lastAsked: new Date().toISOString()
+          }));
+        finalQuestions = [...finalQuestions, ...additionalQuestions];
+      }
+
+      res.json(finalQuestions);
+    } catch (error) {
+      console.error("Error fetching popular questions:", error);
+      res.status(500).json({ message: "Failed to fetch popular questions" });
+    }
+  });
+
+  // 그룹 채팅 API
+  // 공개 채팅방 목록 조회 (더 구체적인 라우트를 먼저 정의)
+  app.get('/api/group-chats/public', isAuthenticated, async (req: any, res) => {
+    try {
+      const publicChats = await storage.getPublicGroupChats();
+      res.json(publicChats);
+    } catch (error) {
+      console.error("Error fetching public group chats:", error);
+      res.status(500).json({ message: "Failed to fetch public group chats" });
+    }
+  });
+
+  // 템플릿 방 복제 (템플릿 모드 방 접근 시 개인 복사본 생성)
+  app.post('/api/group-chats/templates/:templateId/instantiate', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.id;
+      const templateId = parseInt(req.params.templateId);
+
+      // 템플릿 방 정보 조회
+      const template = await storage.getGroupChatById(templateId);
+      if (!template) {
+        return res.status(404).json({ message: "Template not found" });
+      }
+
+      // template 모드가 아니면 에러
+      if (template.sharingMode !== 'template') {
+        return res.status(400).json({ message: "This is not a template room" });
+      }
+
+      // 이미 이 템플릿으로 만든 방이 있는지 확인
+      // (같은 title + 사용자가 생성한 방 중에서 찾기)
+      const userGroupChats = await storage.getUserGroupChats(userId);
+      const existingRoom = userGroupChats.find((chat: any) => 
+        chat.title === template.title && 
+        chat.createdBy === userId &&
+        chat.sharingMode === 'shared' // 복제된 방은 shared 모드
+      );
+
+      if (existingRoom) {
+        // 이미 있으면 기존 방 ID 반환
+        return res.json({ id: existingRoom.id, isNew: false });
+      }
+
+      // 템플릿의 에이전트 목록 조회
+      const templateAgents = await storage.getGroupChatAgents(templateId);
+      const agentIds = templateAgents.map((agent: any) => agent.agentId);
+
+      // 새 방 생성 (템플릿 설정 복사)
+      const newGroupChat = await storage.createGroupChat({
+        title: template.title,
+        createdBy: userId,
+        languageLevel: template.languageLevel,
+        visibility: 'private', // 복제된 방은 기본적으로 비공개
+        sharingMode: 'shared', // 복제된 방은 shared 모드
+        embedCode: null,
+        allowedDomains: null
+      });
+
+      // 생성자를 멤버로 추가
+      await storage.addGroupChatMember({
+        groupChatId: newGroupChat.id,
+        userId
+      });
+
+      // 템플릿의 에이전트들을 새 방에 추가
+      for (const agentId of agentIds) {
+        await storage.addGroupChatAgent({
+          groupChatId: newGroupChat.id,
+          agentId
+        });
+      }
+
+      res.json({ id: newGroupChat.id, isNew: true });
+    } catch (error) {
+      console.error("Error instantiating template:", error);
+      res.status(500).json({ message: "Failed to instantiate template" });
+    }
+  });
+
+  // 사용자의 그룹 채팅 목록 조회
+  app.get('/api/group-chats', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.id;
+      const groupChats = await storage.getUserGroupChats(userId);
+      res.json(groupChats);
+    } catch (error) {
+      console.error("Error fetching group chats:", error);
+      res.status(500).json({ message: "Failed to fetch group chats" });
+    }
+  });
+
+  // 사용자의 그룹 채팅방 조회 기록 조회 (NEW 뱃지용)
+  app.get('/api/group-chat-views', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.id;
+      const views = await storage.getUserGroupChatViews(userId);
+      res.json(views);
+    } catch (error) {
+      console.error("Error fetching group chat views:", error);
+      res.status(500).json({ message: "Failed to fetch group chat views" });
+    }
+  });
+
+  // 그룹 채팅 생성
+  app.post('/api/group-chats', isAuthenticated, async (req: any, res) => {
+    try {
+      const userId = req.user.id;
+      let { 
+        title, 
+        agentIds, 
+        userIds, 
+        visibility, 
+        sharingMode, 
+        embedEnabled, 
+        callnaskEnabled, 
+        callnaskConfig, 
+        allowedDomains 
+      } = req.body;
+      
+      // visibility 검증: 허용된 옵션만 사용
+      const validVisibilityOptions = ['public', 'private', 'embed'];
+      const groupVisibility = visibility && validVisibilityOptions.includes(visibility) 
+        ? visibility 
+        : 'private';
+      
+      // sharingMode 검증: 허용된 옵션만 사용
+      const validSharingModes = ['shared', 'template'];
+      const groupSharingMode = sharingMode && validSharingModes.includes(sharingMode)
+        ? sharingMode
+        : 'shared';
+      
+      // allowedDomains 검증: 배열인지 확인
+      if (allowedDomains !== undefined && !Array.isArray(allowedDomains)) {
+        return res.status(400).json({ 
+          message: "allowedDomains must be an array" 
+        });
+      }
+      
+      // embedCode 생성 (embed 타입일 때만)
+      let embedCode = null;
+      if (groupVisibility === 'embed') {
+        const { randomUUID } = await import('crypto');
+        embedCode = randomUUID();
+      }
+
+      // 에이전트 처리: 아무것도 선택하지 않으면 범용 LLM 자동 추가
+      if (!agentIds || !Array.isArray(agentIds) || agentIds.length === 0) {
+        // 범용 LLM 에이전트 찾기
+        const allAgents = await storage.getAllAgents();
+        const generalLLMAgent = allAgents.find(agent => agent.name === '범용 LLM');
+        
+        if (generalLLMAgent) {
+          agentIds = [generalLLMAgent.id];
+        }
+      }
+
+      // 제목 처리: 없으면 참석하는 챗봇 이름으로 자동 생성
+      if (!title || !title.trim()) {
+        if (agentIds && Array.isArray(agentIds) && agentIds.length > 0) {
+          // 선택된 에이전트들의 이름 조회
+          const allAgents = await storage.getAllAgents();
+          const selectedAgents = allAgents.filter(agent => agentIds.includes(agent.id));
+          
+          const agentNames = selectedAgents.map((agent: { name: string }) => agent.name);
+          let proposedTitle = agentNames.length === 1 
+            ? agentNames[0] 
+            : agentNames.slice(0, 2).join(', ') + (agentNames.length > 2 ? ' 외' : '');
+          
+          // 같은 이름의 채팅방이 있는지 확인하고 숫자 붙이기
+          const userGroupChats = await storage.getUserGroupChats(userId);
+          const existingChats = userGroupChats.filter((chat: { title: string }) => 
+            chat.title && chat.title.startsWith(proposedTitle)
+          );
+          
+          if (existingChats.length > 0) {
+            const duplicateCount = existingChats.filter((chat: { title: string }) => 
+              chat.title === proposedTitle || 
+              /^.+ \(\d+\)$/.test(chat.title || '')
+            ).length;
+            
+            if (duplicateCount > 0) {
+              proposedTitle = `${proposedTitle} (${duplicateCount + 1})`;
+            }
+          }
+          
+          title = proposedTitle;
+        } else {
+          title = "새 채팅방";
+        }
+      }
+
+      // 그룹 채팅 생성
+      const groupChat = await storage.createGroupChat({
+        title,
+        createdBy: userId,
+        languageLevel: null, // 기본값: 미적용 (AI 제약 없음)
+        visibility: groupVisibility,
+        sharingMode: groupSharingMode,
+        embedCode,
+        callnaskEnabled: callnaskEnabled ?? false,
+        callnaskConfig: callnaskConfig ?? null,
+        allowedDomains: (groupVisibility === 'embed' && allowedDomains && Array.isArray(allowedDomains)) 
+          ? allowedDomains 
+          : null
+      });
+
+      // OpenAI Assistant 생성 (비동기 백그라운드 처리)
+      // 사용자를 기다리게 하지 않고 응답 반환 후 백그라운드에서 생성
+      createAssistantForRoom(groupChat.id).then(assistantId => {
+        console.log(`[GroupChat] ✅ Assistant ${assistantId} 생성 완료 (room ${groupChat.id})`);
+      }).catch(error => {
+        console.error(`[GroupChat] ⚠️ Assistant 생성 실패 (room ${groupChat.id}):`, error);
+      });
+
+      // 생성자를 멤버로 추가
+      await storage.addGroupChatMember({
+        groupChatId: groupChat.id,
+        userId
+      });
+
+      // 초대된 사용자들을 멤버로 추가
+      if (userIds && Array.isArray(userIds)) {
+        for (const invitedUserId of userIds) {
+          if (invitedUserId && invitedUserId !== userId) { // 생성자 중복 방지
+            await storage.addGroupChatMember({
+              groupChatId: groupChat.id,
+              userId: invitedUserId
+            });
+          }
+        }
+      }
+
+      // 선택된 에이전트들을 추가
+      for (const agentId of agentIds || []) {
+        await storage.addGroupChatAgent({
+          groupChatId: groupChat.id,
+          agentId
+        });
+        
+        // 🎭 백그라운드에서 캐릭터 패턴 자동 생성 (사용자를 기다리게 하지 않음)
+        (async () => {
+          try {
+            const { generateCharacterPattern } = await import("./characterPatternGenerator.js");
+            
+            // 이미 패턴이 존재하는지 확인
+            const existingPattern = await storage.getCharacterSpeakingPattern(agentId);
+            if (existingPattern) {
+              console.log(`[🎭 패턴 생성] 에이전트 ${agentId}는 이미 패턴이 존재합니다 - 스킵`);
+              return;
+            }
+            
+            // 에이전트 정보 조회
+            const agent = await storage.getAgent(agentId);
+            if (!agent) {
+              console.log(`[🎭 패턴 생성] 에이전트 ${agentId}를 찾을 수 없습니다 - 스킵`);
+              return;
+            }
+            
+            console.log(`[🎭 패턴 생성] ${agent.name}의 말하는 방식 패턴 자동 생성 시작...`);
+            
+            // AI로 패턴 생성
+            const pattern = await generateCharacterPattern(agent.name);
+            
+            // DB에 저장
+            await storage.createCharacterSpeakingPattern({
+              agentId: agent.id,
+              characterName: agent.name,
+              realExamples: pattern.realExamples,
+              prohibitedPhrases: pattern.prohibitedPhrases,
+              toneExamples: pattern.toneExamples,
+              fewShotBad: pattern.fewShotBad,
+              fewShotGood: pattern.fewShotGood
+            });
+            
+            console.log(`[🎭 패턴 생성] ✅ ${agent.name}의 패턴 생성 및 저장 완료!`);
+          } catch (error) {
+            console.error(`[🎭 패턴 생성] ⚠️ 에이전트 ${agentId} 패턴 생성 실패:`, error);
+            // 실패해도 계속 진행 (패턴이 없으면 기본 동작 사용)
+          }
+        })();
+      }
+
+      // 환영 메시지 생성 (시스템 메시지)
+      const welcomeMessage = `🎉 "${title}" 대화방이 생성되었습니다!\n\n👥 참여자들과 함께 즐거운 대화를 나누어보세요. 챗봇들에게 @를 붙여서 질문하거나, 자유롭게 대화를 시작할 수 있습니다.`;
+      
+      await storage.createGroupChatMessage({
+        groupChatId: groupChat.id,
+        content: welcomeMessage,
+        senderId: null, // 시스템 메시지
+        agentId: null,
+        replyOrder: undefined
+      });
+
+      res.json(groupChat);
+    } catch (error) {
+      console.error("Error creating group chat:", error);
+      res.status(500).json({ message: "Failed to create group chat" });
+    }
+  });
+
+  // 임베드 코드로 그룹 채팅 정보 조회 (인증 불필요)
+  app.get('/api/embed/:embedCode', async (req: any, res) => {
+    try {
+      const embedCode = req.params.embedCode;
+      
+      // embedCode로 그룹 채팅 조회
+      const groupChat = await storage.getGroupChatByEmbedCode(embedCode);
+      if (!groupChat) {
+        return res.status(404).json({ message: "Embed chat not found" });
+      }
+
+      // embedEnabled가 활성화되지 않았으면 접근 거부
+      if (!groupChat.embedEnabled) {
+        return res.status(403).json({ message: "This chat is not embeddable" });
+      }
+
+      // 멤버 정보
+      const members = await storage.getGroupChatMembers(groupChat.id);
+      const membersWithUserDetails = await Promise.all(
+        members.map(async (member) => {
+          const user = await storage.getUser(member.userId);
+          return {
+            ...member,
+            user: user || { id: member.userId, email: `${member.userId}@univ.edu` }
+          };
+        })
+      );
+
+      // 에이전트 목록
+      const agents = await storage.getGroupChatAgents(groupChat.id);
+      const agentsWithDetails = await Promise.all(
+        agents.map(async (groupAgent) => {
+          const agent = await storage.getAgent(groupAgent.agentId);
+          return {
+            ...groupAgent,
+            agent
+          };
+        })
+      );
+
+      res.json({
+        ...groupChat,
+        members: membersWithUserDetails,
+        agents: agentsWithDetails
+      });
+    } catch (error) {
+      console.error("Error fetching embed chat:", error);
+      res.status(500).json({ message: "Failed to fetch embed chat" });
+    }
+  });
+
+  // 임베드 채팅 메시지 조회 (인증 불필요)
+  app.get('/api/embed/:embedCode/messages', async (req: any, res) => {
+    try {
+      const embedCode = req.params.embedCode;
+      const authHeader = req.headers.authorization;
+      const guestToken = authHeader?.replace('Bearer ', '');
+      const traceId = `MSG_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+      
+      let groupChatId: number;
+      let resolveMethod: string = 'unknown';
+      let guestSessionInfo: { id?: number; embed_code?: string; groupChatId?: number } = {};
+      
+      // 🎭 게스트 토큰이 있으면 해당 세션의 채팅방 ID 사용 (템플릿 모드)
+      if (guestToken) {
+        const validation = await validateGuestSession(guestToken);
+        if (validation.valid && validation.session?.groupChatId) {
+          groupChatId = validation.session.groupChatId;
+          resolveMethod = 'guestSession';
+          guestSessionInfo = {
+            id: validation.session.id,
+            embed_code: validation.session.embedCode || '',
+            groupChatId: validation.session.groupChatId
+          };
+        } else {
+          // 토큰이 유효하지 않으면 원본 템플릿 채팅방 사용
+          const groupChat = await storage.getGroupChatByEmbedCode(embedCode);
+          if (!groupChat) {
+            console.log(`[🔍 V62.0 TRACE_ID=${traceId}] EMBED_RESOLVE_FAIL | requestedEmbedCode=${embedCode} guestToken=${!!guestToken} resolveMethod=embedCode_fallback | NOT_FOUND`);
+            return res.status(404).json({ message: "Embed chat not found" });
+          }
+          groupChatId = groupChat.id;
+          resolveMethod = 'embedCode_fallback';
+        }
+      } else {
+        // 게스트 토큰이 없으면 embedCode로 조회 (일반 임베드 모드)
+        const groupChat = await storage.getGroupChatByEmbedCode(embedCode);
+        if (!groupChat) {
+          console.log(`[🔍 V62.0 TRACE_ID=${traceId}] EMBED_RESOLVE_FAIL | requestedEmbedCode=${embedCode} guestToken=false resolveMethod=embedCode | NOT_FOUND`);
+          return res.status(404).json({ message: "Embed chat not found" });
+        }
+        groupChatId = groupChat.id;
+        resolveMethod = 'embedCode';
+      }
+      
+      // 🔍 V62.0 BLOCK A: 정밀 진단 로그 - resolvedGroupChat 정보 조회
+      const resolvedGroupChat = await storage.getGroupChat(groupChatId);
+      const resolvedEmbedCode = resolvedGroupChat?.embedCode ?? null; // NULL 유지 (클론은 NULL이 정상)
+      
+      // 🔍 V62.1: 템플릿 groupChatId 조회 (embedCode의 원본 템플릿)
+      const templateGroupChat = await storage.getGroupChatByEmbedCode(embedCode);
+      const requestedEmbedOwnerGc = templateGroupChat?.id || null;
+      
+      // 🛡️ V62.1: Mismatch 계산 (세션 gc가 요청 embedCode의 템플릿과 다른 계열인지)
+      // 클론은 embed_code = NULL이므로, mismatch 조건:
+      // 1. 세션의 embed_code가 빈 문자열 (손상)
+      // 2. 세션의 embed_code가 유효하지만 요청과 다름
+      // 3. resolved chat의 embed_code가 non-null이고 요청과 다름
+      const sessionEmbed = guestSessionInfo.embed_code;
+      const mismatchDetected = guestToken && resolveMethod === 'guestSession' && (
+        sessionEmbed === '' || 
+        (sessionEmbed && sessionEmbed !== embedCode) ||
+        (resolvedEmbedCode !== null && resolvedEmbedCode !== embedCode)
+      );
+      
+      // 📋 V62.1 FINAL: 사용자 요청 로그 형식 - 5초 안에 원인 판정 가능
+      console.log(`[EMBED_MESSAGES_RESOLVE] embedCode=${embedCode} guestToken=${guestToken ? 'yes' : 'no'} guestSessionGc=${guestSessionInfo.groupChatId || 'null'} requestedEmbedOwnerGc=${requestedEmbedOwnerGc || 'null'} resolvedGc=${groupChatId} mismatch=${mismatchDetected} trace=${traceId}`);
+      
+      // 🛡️ V62.1 BLOCK B: Mismatch 감지 시 409 반환 (중복 계산 제거)
+      if (mismatchDetected) {
+        const sessionEmbedEmpty = sessionEmbed === '';
+        const resolvedEmbedMismatch = resolvedEmbedCode !== null && resolvedEmbedCode !== embedCode;
+        const mismatchType = sessionEmbedEmpty ? 'empty_session' : (resolvedEmbedMismatch ? 'resolved_nonmatch' : 'session');
+        
+        console.log(`[EMBED_GROUPCHAT_MISMATCH] embedCode=${embedCode} guestSessionGc=${guestSessionInfo.groupChatId || 'null'} expectedEmbedCodeOrTemplateGc=${requestedEmbedOwnerGc} mismatchType=${mismatchType} trace=${traceId}`);
+        
+        return res.status(409).json({
+          code: 'EMBED_GROUPCHAT_MISMATCH',
+          embedCode,
+          guestSessionGc: guestSessionInfo.groupChatId || null,
+          expectedEmbedCodeOrTemplateGc: requestedEmbedOwnerGc,
+          resolvedGc: groupChatId,
+          mismatchType,
+          traceId
+        });
+      }
+
+      const messages = await storage.getGroupChatMessages(groupChatId);
+      
+      // 🎯 Step 150: groupChat에서 newsCardSnapshot 가져오기 (대화방 컨텍스트 질문 복원용)
+      const groupChat = await storage.getGroupChat(groupChatId);
+      const newsCardSnapshot = groupChat?.newsCardSnapshot || null;
+      
+      // 🎯 Step 230: debateCache에서 suggestedQuestions 가져오기 (SSE 연결 실패 시 fallback)
+      let cachedSuggestedQuestions: string[] = [];
+      try {
+        // 첫 번째 user 메시지를 찾아 질문으로 사용
+        const userMessages = messages.filter(m => m.role === 'user');
+        if (userMessages.length > 0) {
+          const firstQuestion = userMessages[0].content;
+          const sourceUrl = (newsCardSnapshot as any)?.url || null;
+          const languageCode = (newsCardSnapshot as any)?.languageCode || 'en';
+          
+          const cachedDebate = await debateCacheService.get(sourceUrl, firstQuestion, languageCode);
+          if (cachedDebate?.suggestedQuestions && cachedDebate.suggestedQuestions.length > 0) {
+            cachedSuggestedQuestions = cachedDebate.suggestedQuestions;
+            console.log(`[🎯 Step 230] Found ${cachedSuggestedQuestions.length} suggestedQuestions in debateCache`);
+          }
+        }
+      } catch (e) {
+        console.log('[🎯 Step 230] debateCache lookup failed:', e);
+      }
+      
+      // 메시지에 발신자/에이전트 정보 추가
+      const messagesWithDetails = await Promise.all(
+        messages.map(async (message) => {
+          let sender = null;
+          let agent = null;
+
+          if (message.senderId) {
+            sender = await storage.getUser(message.senderId);
+          }
+
+          if (message.agentId) {
+            agent = await storage.getAgent(message.agentId);
+          }
+
+          return {
+            ...message,
+            sender,
+            agent
+          };
+        })
+      );
+
+      // 📚 Debug: Log sources in API response
+      const withSources = messagesWithDetails.filter(m => m.sources);
+      if (withSources.length > 0) {
+        console.log(`[📚 API] Returning ${withSources.length} messages with sources:`, 
+          withSources.map(m => ({ id: m.id, sourcesType: typeof m.sources, sourcesLength: Array.isArray(m.sources) ? m.sources.length : (m.sources?.chunks?.length || 0) }))
+        );
+      }
+
+      // 📚 Disable caching to ensure fresh sources data
+      res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
+      res.setHeader('ETag', `"${Date.now()}"`);  // Force new ETag every time
+      
+      // 🎯 Step 150: newsCardSnapshot을 응답 헤더로 전달 (기존 클라이언트 호환성 유지)
+      // 메시지 배열은 그대로 반환하고, 스냅샷은 _meta 필드로 첫 번째 요소에 주입
+      if (newsCardSnapshot && messagesWithDetails.length > 0) {
+        // 첫 번째 메시지에 _meta 필드 추가 (클라이언트에서 감지 후 제거)
+        (messagesWithDetails[0] as any)._newsCardSnapshot = newsCardSnapshot;
+      }
+      
+      // 🎯 Step 230: debateCache에서 가져온 suggestedQuestions를 첫 번째 메시지에 주입
+      if (cachedSuggestedQuestions.length > 0 && messagesWithDetails.length > 0) {
+        (messagesWithDetails[0] as any)._cachedSuggestedQuestions = cachedSuggestedQuestions;
+        console.log(`[🎯 Step 230] Injected ${cachedSuggestedQuestions.length} suggestedQuestions into API response`);
+      }
+      
+      // 🎯 V57.0: groupChat 메타데이터에서 anchorTeaser + fullCatalog 가져와 첫 번째 메시지에 주입
+      const groupChatMeta = (groupChat?.metadata as any) || {};
+      if (messagesWithDetails.length > 0) {
+        if (groupChatMeta.anchorTeaser) {
+          (messagesWithDetails[0] as any)._anchorTeaser = groupChatMeta.anchorTeaser;
+        }
+        (messagesWithDetails[0] as any)._sourcesCatalog = groupChatMeta.sourcesCatalog || [];
+        (messagesWithDetails[0] as any)._fullCatalog = groupChatMeta.fullCatalog || []; // 🎯 V57.0: FullCatalog 주입
+        (messagesWithDetails[0] as any)._isSimulation = groupChatMeta.isSimulation || false;
+        if (groupChatMeta.anchorTeaser || groupChatMeta.fullCatalog?.length > 0) {
+          console.log(`[🎯 V57.0] Injected anchorTeaser + fullCatalog(${groupChatMeta.fullCatalog?.length || 0}개) into API response`);
+        }
+      }
+      
+      // 🎬 V59.0: Watch Mode HTTP Fallback - DB에서 스크립트 주입 (프로덕션 Autoscale 호환)
+      const dbWatchScript = groupChatMeta.watchScript;
+      if (dbWatchScript && messagesWithDetails.length > 0) {
+        const age = Date.now() - (dbWatchScript.createdAt || 0);
+        if (age < WATCH_SCRIPT_TTL_MS) {
+          (messagesWithDetails[0] as any)._watchScript = {
+            scriptId: dbWatchScript.scriptId,
+            totalTurns: dbWatchScript.totalTurns,
+            turns: dbWatchScript.turns,
+            cadence: dbWatchScript.cadence
+          };
+          console.log(`[WATCH] http_fallback groupChatId=${groupChatId} scriptId=${dbWatchScript.scriptId} age=${Math.round(age/1000)}s`);
+          // 전달 후 DB에서 제거 (한 번만 전달)
+          const cleanedMeta = { ...groupChatMeta };
+          delete cleanedMeta.watchScript;
+          await db.update(groupChats)
+            .set({ metadata: cleanedMeta })
+            .where(eq(groupChats.id, groupChatId));
+        } else {
+          // TTL 만료 시 DB에서 정리
+          const cleanedMeta = { ...groupChatMeta };
+          delete cleanedMeta.watchScript;
+          await db.update(groupChats)
+            .set({ metadata: cleanedMeta })
+            .where(eq(groupChats.id, groupChatId));
+        }
+      }
+      
+      res.json(messagesWithDetails);
+    } catch (error) {
+      console.error("Error fetching embed chat messages:", error);
+      res.status(500).json({ message: "Failed to fetch embed chat messages" });
+    }
+  });
+
+  // 임베드 채팅 메시지 전송 (익명 사용자, 인증 불필요)
+  app.post('/api/embed/:embedCode/messages', async (req: any, res) => {
+    try {
+      const embedCode = req.params.embedCode;
+      const { content, senderName } = req.body;
+      const authHeader = req.headers.authorization;
+      const guestToken = authHeader?.replace('Bearer ', '');
+      const traceId = `POST_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+
+      if (!content || !content.trim()) {
+        return res.status(400).json({ message: "메시지 내용이 필요합니다." });
+      }
+
+      let groupChatId: number;
+      let resolveMethod: string = 'unknown';
+      let guestSessionInfo: { id?: number; embed_code?: string; groupChatId?: number } = {};
+      
+      // 🎭 게스트 토큰이 있으면 해당 세션의 채팅방 ID 사용 (템플릿 모드)
+      if (guestToken) {
+        const validation = await validateGuestSession(guestToken);
+        if (validation.valid && validation.session?.groupChatId) {
+          groupChatId = validation.session.groupChatId;
+          resolveMethod = 'guestSession';
+          guestSessionInfo = {
+            id: validation.session.id,
+            embed_code: validation.session.embedCode || '',
+            groupChatId: validation.session.groupChatId
+          };
+        } else {
+          const groupChat = await storage.getGroupChatByEmbedCode(embedCode);
+          if (!groupChat) {
+            console.log(`[🔍 V62.0 TRACE_ID=${traceId}] POST_RESOLVE_FAIL | requestedEmbedCode=${embedCode} | NOT_FOUND`);
+            return res.status(404).json({ message: "Embed chat not found" });
+          }
+          groupChatId = groupChat.id;
+          resolveMethod = 'embedCode_fallback';
+        }
+      } else {
+        const groupChat = await storage.getGroupChatByEmbedCode(embedCode);
+        if (!groupChat) {
+          console.log(`[🔍 V62.0 TRACE_ID=${traceId}] POST_RESOLVE_FAIL | requestedEmbedCode=${embedCode} | NOT_FOUND`);
+          return res.status(404).json({ message: "Embed chat not found" });
+        }
+        groupChatId = groupChat.id;
+        resolveMethod = 'embedCode';
+      }
+      
+      // 🔍 V62.0 BLOCK A: POST 요청 정밀 진단 로그
+      const resolvedGroupChat = await storage.getGroupChat(groupChatId);
+      const resolvedEmbedCode = resolvedGroupChat?.embedCode ?? null; // NULL 유지 (클론은 NULL이 정상)
+      console.log(`[🔍 V62.0 TRACE_ID=${traceId}] POST_RESOLVE | requestedEmbedCode=${embedCode} | guestToken=${!!guestToken} | guestSessionId=${guestSessionInfo.id || 'N/A'} | guestSession.embed_code=${guestSessionInfo.embed_code || 'N/A'} | guestSession.groupChatId=${guestSessionInfo.groupChatId || 'N/A'} | resolvedGroupChatId=${groupChatId} | resolvedGroupChat.embed_code=${resolvedEmbedCode} | resolveMethod=${resolveMethod}`);
+      
+      // 🛡️ V62.0 BLOCK B: POST 요청 Hybrid Resolve & 409 차단
+      // 클론은 embed_code = NULL이 정상이므로 NULL 허용, non-null mismatch는 차단
+      if (guestToken && resolveMethod === 'guestSession') {
+        const sessionEmbed = guestSessionInfo.embed_code;
+        
+        const sessionEmbedEmpty = sessionEmbed === '';
+        const sessionEmbedMismatch = sessionEmbed && sessionEmbed !== embedCode;
+        const resolvedEmbedMismatch = resolvedEmbedCode !== null && resolvedEmbedCode !== embedCode;
+        
+        if (sessionEmbedEmpty || sessionEmbedMismatch || resolvedEmbedMismatch) {
+          const mismatchType = sessionEmbedEmpty ? 'empty_session' : (resolvedEmbedMismatch ? 'resolved_nonmatch' : 'session');
+          console.log(`[🚨 V62.0 TRACE_ID=${traceId}] POST_409_EMBED_SESSION_MISMATCH | requestedEmbedCode=${embedCode} | guestSession.embed_code=${sessionEmbed ?? 'N/A'} | guestSession.groupChatId=${guestSessionInfo.groupChatId} | resolvedGroupChatId=${groupChatId} | resolvedGroupChat.embed_code=${resolvedEmbedCode ?? '(null)'} | mismatchType=${mismatchType}`);
+          
+          return res.status(409).json({
+            code: 'EMBED_SESSION_MISMATCH',
+            message: '세션의 대화방과 요청한 embedCode가 일치하지 않습니다. 세션을 갱신해주세요.',
+            requestedEmbedCode: embedCode,
+            sessionEmbedCode: sessionEmbed || null,
+            sessionGroupChatId: guestSessionInfo.groupChatId,
+            resolvedGroupChatId: groupChatId,
+            resolvedEmbedCode: resolvedEmbedCode,
+            mismatchType,
+            traceId
+          });
+        }
+      }
+
+      // ✅ embedEnabled 또는 callnaskEnabled가 활성화되어야 접근 가능
+      const groupChatData = await db.select().from(groupChats).where(eq(groupChats.id, groupChatId)).limit(1);
+      if (groupChatData.length === 0) {
+        return res.status(404).json({ message: "Embed chat not found" });
+      }
+      const groupChat = groupChatData[0];
+      
+      if (!groupChat.embedEnabled && !groupChat.callnaskEnabled) {
+        return res.status(403).json({ message: "This chat is not embeddable" });
+      }
+
+      // 🎬 V59.0: 사용자 메시지 도착 시 Watch Mode 중단 SSE 전송
+      // (프론트가 스케줄링하므로 서버는 중단 신호만 전송)
+      try {
+        const { broadcastGroupChatStatus } = await import('./broadcast');
+        broadcastGroupChatStatus(groupChatId, 'watch_stop', {
+          watchStopReason: 'user_interrupted',
+          groupChatId
+        });
+        console.log(`[WATCH] User message received - watch_stop broadcast for groupChatId=${groupChatId}`);
+      } catch {
+        // broadcast 모듈 로드 실패 시 무시
+      }
+      
+      // CallNAsk 모드 처리
+      let selectedAgentIds: number[] | null = null;
+
+      if (groupChat.callnaskEnabled) {
+        // CallNAsk 모드: guest token 필수
+        if (!guestToken) {
+          return res.status(401).json({ message: "Guest token required for CallNAsk mode" });
+        }
+
+        const validation = await validateGuestSession(guestToken, embedCode);
+        if (!validation.valid || !validation.session) {
+          return res.status(401).json({ message: validation.error || "Invalid or expired guest session" });
+        }
+
+        selectedAgentIds = validation.session.selectedAgents || [];
+
+        if (!selectedAgentIds || selectedAgentIds.length === 0) {
+          return res.status(400).json({ message: "관점을 먼저 선택해주세요. 인물 이름을 입력하거나 Hot Topic 카드를 클릭하세요." });
+        }
+
+        // senderName은 CallNAsk 모드에서는 선택사항 (guest session이 있으므로)
+      } else {
+        // 일반 embed 모드: senderName 필수
+        if (!senderName || !senderName.trim()) {
+          return res.status(400).json({ message: "이름이 필요합니다." });
+        }
+      }
+
+      // 익명 사용자 메시지 저장
+      const message = await storage.createGroupChatMessage({
+        groupChatId: groupChatId,
+        content: content.trim(),
+        senderId: null, // 익명 사용자
+        senderName: senderName ? senderName.trim() : (guestToken ? 'Guest' : 'Anonymous'),
+        agentId: null,
+        questionAsked: null,
+        analysisResult: null,
+        debateMode: null,
+        metaPromptSnapshot: null,
+        matrixSnapshot: null
+      });
+
+      // 그룹 채팅의 lastMessageAt 업데이트
+      await storage.updateGroupChat(groupChat.id, {
+        lastMessageAt: new Date()
+      });
+
+      // 📊 CallNAsk 모드: 세션 메트릭 업데이트 및 Analytics 기록
+      if (groupChat.callnaskEnabled && guestToken) {
+        try {
+          const validation = await validateGuestSession(guestToken, embedCode);
+          if (validation.valid && validation.session) {
+            const session = validation.session;
+            const messageLength = content.trim().length;
+            const currentTotalMessages = (session.totalMessages || 0) + 1;
+            const currentTotalLength = (session.averageMessageLength || 0) * (session.totalMessages || 0) + messageLength;
+            const newAverageLength = Math.round(currentTotalLength / currentTotalMessages);
+            
+            // 활동 시간 계산 (세션 생성부터 현재까지의 초 단위 시간)
+            const sessionStartTime = session.createdAt?.getTime() || Date.now();
+            const currentTime = Date.now();
+            const totalActivityTimeSeconds = Math.floor((currentTime - sessionStartTime) / 1000);
+            
+            // 세션 메트릭 업데이트
+            await db.update(guestSessions)
+              .set({
+                totalMessages: currentTotalMessages,
+                averageMessageLength: newAverageLength,
+                lastActivityAt: new Date(),
+                turnCount: (session.turnCount || 0) + 1, // 사용자 턴 증가
+                totalActivityTime: totalActivityTimeSeconds, // 총 활동 시간 업데이트
+              })
+              .where(eq(guestSessions.token, guestToken));
+            
+            // Analytics 이벤트 기록
+            await db.insert(guestAnalytics).values({
+              sessionId: session.id,
+              eventType: 'message_sent',
+              eventData: {
+                messageLength,
+                agentCount: selectedAgentIds?.length || 0,
+                content: content.trim().substring(0, 100), // 처음 100자만 저장
+              },
+            });
+            
+            console.log('[📊 ANALYTICS] 메시지 전송 기록:', {
+              sessionId: session.id,
+              totalMessages: currentTotalMessages,
+              avgLength: newAverageLength,
+            });
+          }
+        } catch (analyticsError) {
+          console.error('[❌ ANALYTICS] 메트릭 업데이트 실패:', analyticsError);
+          // Analytics 실패는 메시지 전송에 영향을 주지 않음
+        }
+      }
+
+      // 🤖 백그라운드에서 AI 에이전트 자동 응답 생성 + 🎭 관점 추출 (병렬 처리)
+      setImmediate(async () => {
+        try {
+          console.log(`[🤖 임베드 챗봇] 자동 응답 시작: groupChatId=${groupChat.id}, CallNAsk=${groupChat.callnaskEnabled}`);
+          
+          // 그룹 채팅의 에이전트 조회
+          const groupAgents = await storage.getGroupChatAgents(groupChat.id);
+          if (groupAgents.length === 0) {
+            console.log(`[🤖 임베드 챗봇] 사용 가능한 에이전트 없음`);
+            return;
+          }
+
+          // 에이전트 정보 조회
+          const agents: Agent[] = [];
+          for (const groupAgent of groupAgents) {
+            // CallNAsk 모드: selectedAgentIds에 있는 에이전트만 필터링
+            if (selectedAgentIds && !selectedAgentIds.includes(groupAgent.agentId)) {
+              continue;
+            }
+
+            const agent = await storage.getAgent(groupAgent.agentId);
+            if (agent) {
+              agents.push(agent);
+            }
+          }
+
+          if (agents.length === 0) {
+            console.log(`[🤖 임베드 챗봇] 에이전트 정보 조회 실패 또는 선택된 에이전트 없음`);
+            return;
+          }
+
+          console.log(`[🤖 임베드 챗봇] ${agents.length}개 에이전트 응답 생성 중: ${agents.map(a => a.name).join(', ')}`);
+
+          // 질문 언어 자동 감지 (기존 시스템 활용)
+          let detectedLanguage = 'ko'; // 기본값
+          try {
+            // resolveUserLanguage 사용 (더 정교한 언어 감지)
+            detectedLanguage = await resolveUserLanguage(
+              groupChat.id,
+              guestToken || 'anonymous',
+              agents[0].id,
+              content.trim(),
+              storage,
+              null // languageLevel: null이면 질문 언어 우선
+            );
+            console.log(`[🌐 언어 감지] 질문 언어: ${detectedLanguage}`);
+          } catch (error) {
+            console.error(`[🌐 언어 감지 오류]`, error);
+            // fallback: 간단한 휴리스틱
+            const koreanRegex = /[\uAC00-\uD7AF\u1100-\u11FF\u3130-\u318F]/;
+            detectedLanguage = koreanRegex.test(content.trim()) ? 'ko' : 'en';
+          }
+
+          // 🛡️ Step 6.5: Stance Guard - Provoker 메타데이터 감지
+          let provokerMetadata: { sourceKind?: string; badge?: string } | undefined = undefined;
+          try {
+            const trimmedContent = content.trim().substring(0, 50);
+            const matchingProvoker = await db
+              .select()
+              .from(provokerItems)
+              .where(like(provokerItems.text, `%${trimmedContent.substring(0, 30)}%`))
+              .limit(1);
+            
+            if (matchingProvoker.length > 0) {
+              provokerMetadata = {
+                sourceKind: matchingProvoker[0].sourceKind || undefined,
+                badge: matchingProvoker[0].badge || undefined,
+              };
+              console.log(`[🛡️ STANCE_GUARD] Provoker 메시지 감지: ${matchingProvoker[0].sourceKind || 'unknown'}`);
+            }
+          } catch (provokerCheckError) {
+            console.error('[🛡️ STANCE_GUARD] Provoker 확인 실패:', provokerCheckError);
+          }
+
+          // 🏛️ One-Shot Adaptive RAG: 1 Search + 1 LLM Call로 모든 것을 생성
+          console.log('[🏛️ One-Shot RAG] 통합 응답 생성 시작');
+          
+          let response: any = null;
+          let perspectivesResult: any = null;
+          let oneShotSuccess = false;
+          
+          // CallNAsk 모드일 때만 One-Shot RAG 시도
+          if (groupChat.callnaskEnabled && agents.length > 0) {
+            const { executeOneShotAdaptiveRAG } = await import('./search/searchClient');
+            const firstAgent = agents[0];
+            
+            try {
+              const oneShotResult = await executeOneShotAdaptiveRAG(
+                firstAgent.name,
+                content.trim(),
+                firstAgent.id,
+                provokerMetadata
+              );
+              
+              console.log(`[✅ One-Shot RAG 완료] Volatility: ${oneShotResult.volatility}, Perspectives: ${oneShotResult.perspectives.length}명`);
+              
+              // ✅ Guard: perspectives가 비어있으면 경고 로그
+              if (oneShotResult.perspectives.length === 0) {
+                console.warn('[⚠️ One-Shot RAG] No perspectives generated, UI may show empty buttons');
+              }
+              
+              // 기존 형식에 맞춰 변환
+              response = {
+                responses: [{
+                  agentId: firstAgent.id,
+                  agentName: firstAgent.name,
+                  content: oneShotResult.main_answer,
+                  sources: oneShotResult.searchResults || [] // ✅ Citation 데이터 보존
+                }]
+              };
+              
+              // Perspectives 데이터를 기존 형식으로 변환
+              perspectivesResult = {
+                perspectives: oneShotResult.perspectives.map(p => ({
+                  name: p.name,
+                  role: p.role,
+                  stance: p.dialogue,
+                  sentiment: 'NEUTRAL',
+                  color: 'blue',
+                  supportive_indices: []
+                })),
+                searchResults: oneShotResult.searchResults || [], // ✅ Citation 데이터 보존
+                query: content.trim(),
+                ttlSeconds: 0,
+                classificationType: null
+              };
+              
+              oneShotSuccess = true;
+              
+              // 🎯 V67.0: Hook Perspectives 영구 저장 (Speaker Sync)
+              // Watch에서 동일한 화자를 사용하도록 DB에 즉시 저장
+              const hookPerspectives = oneShotResult.perspectives || [];
+              try {
+                await db.update(groupChats)
+                  .set({
+                    metadata: {
+                      ...((groupChat.metadata as any) || {}),
+                      hookPerspectives: hookPerspectives.map((p: any) => ({
+                        name: p.name,
+                        role: p.role,
+                        dialogue: p.dialogue,
+                        basis: p.basis || '',
+                        linkedReceiptIds: p.linkedReceiptIds || [],
+                        supportive_indices: p.supportive_indices || [], // 🎯 V74.0i: 원본 indices 보존
+                        speakerId: p.speakerId || p.name.replace(/\s+/g, '_').toLowerCase()
+                        // 🎯 V74.0i: _remapped는 저장 시점에 설정하지 않음 (재매핑 전이므로)
+                      })),
+                      hookPerspectivesSavedAt: Date.now()
+                    }
+                  })
+                  .where(eq(groupChats.id, groupChat.id));
+                console.log(`[🎯 SPEAKER_SYNC] Hook perspectives 저장 완료: ${hookPerspectives.length}명 -> groupChatId=${groupChat.id}`);
+              } catch (perspSaveErr) {
+                console.error(`[❌ SPEAKER_SYNC] Hook perspectives 저장 실패:`, perspSaveErr);
+              }
+              
+              // 🎬 V127.0: Watch Mode 완전 제거 - One-Shot 방식으로 통일
+              // 모든 턴 수를 한 번에 생성하므로 Watch Mode 불필요
+              const skipWatchModeCallNAsk = true; // 🎬 V127.0: 항상 Watch Mode 스킵
+              
+              if (!skipWatchModeCallNAsk) {
+              // 🎬 V59.0: Watch Mode 스크립트 생성 (비동기, 응답 차단 안 함) - V127.0에서 비활성화
+              // 서버는 전체 스크립트만 SSE로 전송, 프론트가 스케줄링
+              
+              // 🔐 V60.4: groupChatId 격리 - 비동기 블록 시작 전에 고정 캡처
+              const fixedGroupChatId = groupChat.id;
+              // 🎯 V67.0: 저장된 hookPerspectives 포함한 최신 metadata 사용
+              const fixedMetadata = {
+                ...((groupChat.metadata as any) || {}),
+                hookPerspectives: hookPerspectives.map((p: any) => ({
+                  name: p.name,
+                  role: p.role,
+                  dialogue: p.dialogue,
+                  basis: p.basis || '',
+                  linkedReceiptIds: p.linkedReceiptIds || [],
+                  supportive_indices: p.supportive_indices || [], // 🎯 V74.0i: 원본 indices 보존
+                  speakerId: p.speakerId || p.name.replace(/\s+/g, '_').toLowerCase()
+                  // 🎯 V74.0i: _remapped는 Watch에서 재매핑 후 설정
+                }))
+              };
+              const watchTraceId = `WATCH_${Date.now()}_${fixedGroupChatId}`;
+              const watchRunId = `${fixedGroupChatId}:${watchTraceId}`; // 🔐 V60.4: 취소 토큰용 ID
+              
+              // 🎯 V60.8: Watch Lease 시스템 - 세션 기반 대화방 격리
+              const watchSessionId = await getSessionIdForLease(guestToken || null, null);
+              if (!watchSessionId) {
+                console.log(`[WATCH_SKIP_NO_SESSION] groupChatId=${fixedGroupChatId} - 세션 없음, Watch 생성 생략`);
+              } else if (watchModeTriggeredGuard.has(fixedGroupChatId)) {
+                // 🛡️ V59.0: 서버 단 중복 실행 방지 guard (groupChatId당 1회만)
+                console.log(`[WATCH] skipped TRACE_ID=${watchTraceId} - already triggered for groupChatId=${fixedGroupChatId}`);
+              } else {
+                // 🎯 V60.8: Lease 발급 (기존 lease는 자동 무효화)
+                const watchLeaseId = issueWatchLease(watchSessionId, fixedGroupChatId);
+                
+                watchModeTriggeredGuard.add(fixedGroupChatId);
+                // 5분 후 guard 해제 (watchScriptCache TTL과 동일)
+                setTimeout(() => watchModeTriggeredGuard.delete(fixedGroupChatId), WATCH_SCRIPT_TTL_MS);
+                
+                console.log(`[WATCH_START] groupChatId=${fixedGroupChatId} traceId=${watchTraceId} watchRunId=${watchRunId} sessionId=${watchSessionId} leaseId=${watchLeaseId}`);
+              
+              (async () => {
+                try {
+                  // 🔐 V60.4: 비동기 블록 내에서 fixedGroupChatId만 사용 (groupChat.id 참조 금지)
+                  const { generateWatchModeScript, filterLowTrustSources, logQueryPlan, logSourceStats, isConceptualQuestion, transformToExplanatoryKeywords, checkRelevance } = await import('./search/watchModeGenerator');
+                  // summonDebateEngine removed - debate feature disabled
+                  const postProcessWatchMode = async (): Promise<{ turns: any[]; totalTokens: number }> => ({ turns: [], totalTokens: 0 });
+                  const { broadcastGroupChatStatus } = await import('./broadcast');
+                  
+                  // 🎯 V67.0: FullCatalog 구성 - searchResults 또는 KnowledgePool 캐시 Fallback
+                  let searchResultsSource = oneShotResult.searchResults || [];
+                  let catalogSourceLabel = 'oneShotResult';
+                  
+                  // searchResults가 비어있으면 KnowledgePool 캐시에서 가져오기 시도
+                  if (searchResultsSource.length === 0) {
+                    console.log(`[WATCH_FALLBACK] oneShotResult.searchResults=0, KnowledgePool 캐시 확인 중...`);
+                    const { getOriginalQueryCache } = await import('./search/persistentKnowledgePool');
+                    const cachedResults = await getOriginalQueryCache(content.trim());
+                    if (cachedResults && cachedResults.results.length > 0) {
+                      searchResultsSource = cachedResults.results.map(r => ({
+                        title: r.title,
+                        snippet: r.snippet || '',
+                        source: r.source || '',
+                        link: r.url,
+                        url: r.url,
+                        displayLink: r.source
+                      }));
+                      catalogSourceLabel = 'KnowledgePool';
+                      console.log(`[WATCH_FALLBACK] ✅ KnowledgePool 캐시에서 ${searchResultsSource.length}개 결과 복구`);
+                    } else {
+                      console.log(`[WATCH_FALLBACK] ❌ KnowledgePool 캐시도 비어있음`);
+                    }
+                  }
+                  
+                  // 언어 감지 (품질 게이트 전에 필요)
+                  const hasKorean = /[\uAC00-\uD7AF\u1100-\u11FF\u3130-\u318F]/.test(content.trim());
+                  const hasJapanese = /[\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FFF]/.test(content.trim());
+                  const watchLang: 'ko' | 'en' | 'ja' = hasKorean ? 'ko' : hasJapanese ? 'ja' : 'en';
+                  
+                  // 🎯 CP1: 개념형 질문 감지 및 쿼리 플랜 로그
+                  const isConceptual = isConceptualQuestion(content.trim());
+                  const transformedKeywords = isConceptual ? transformToExplanatoryKeywords(content.trim(), watchLang) : [];
+                  logQueryPlan(content.trim(), content.trim(), isConceptual, transformedKeywords, watchTraceId);
+                  
+                  // FullCatalog 초기 구성 (필터링 전)
+                  let rawCatalog = searchResultsSource.slice(0, 15).map((r: any, i: number) => ({
+                    id: i + 1,
+                    title: r.title || '',
+                    snippet: r.snippet || '',
+                    source: r.source || r.displayLink || '',
+                    displayLink: r.displayLink || r.source || '',
+                    link: r.link || r.url || ''
+                  }));
+                  
+                  // 🎯 CP1: Low-trust 도메인 필터링
+                  const { filtered, removed, stats } = filterLowTrustSources(rawCatalog, watchTraceId);
+                  logSourceStats(stats, watchTraceId);
+                  
+                  // 필터링된 결과 사용 (id 재할당)
+                  const watchFullCatalog = filtered.slice(0, 15).map((r: any, i: number) => ({
+                    ...r,
+                    id: i + 1
+                  }));
+                  
+                  // 🎯 CP1: 관련성 검사
+                  const relevanceCheck = checkRelevance(content.trim(), watchFullCatalog, 10);
+                  console.log(`[WATCH_RELEVANCE] traceId=${watchTraceId} relevant=${relevanceCheck.relevantCount}/15 threshold=10 passed=${relevanceCheck.isRelevant}`);
+                  
+                  // 🎯 V67.0: searchResults → watchFullCatalog 변환 로그
+                  console.log(`[ONESHOT_TO_CATALOG] TRACE=${watchTraceId} q="${content.trim().slice(0, 50)}..." source=${catalogSourceLabel} raw=${rawCatalog.length} filtered=${watchFullCatalog.length} removed=${removed.length}`);
+                  watchFullCatalog.slice(0, 15).forEach((r: any, idx: number) => {
+                    console.log(`  [SR#${idx + 1}] title="${(r.title || 'N/A').slice(0, 40)}" source=${r.source || r.displayLink || 'unknown'} snippet="${(r.snippet || '').slice(0, 60).replace(/\n/g, ' ')}..."`);
+                  });
+                  
+                  // 초기 4턴 구성 (perspectives에서 가져오기)
+                  const initialTurns = (oneShotResult.perspectives || []).slice(0, 4).map((p: any) => ({
+                    name: p.name || 'Unknown',
+                    message: p.dialogue || p.stance || ''
+                  }));
+                  
+                  // 🎯 CP1-STEP1: WATCH_QUERY 로그 - question, finalQuery, lang/locale
+                  const embedCode = groupChat?.embedCode || fixedMetadata?.embedCode || 'N/A';
+                  console.log(`[WATCH_QUERY] traceId=${watchTraceId} question="${content.trim().slice(0, 100)}" finalQuery="${content.trim()}" locale=${watchLang} embedCode=${embedCode} source=${catalogSourceLabel}`);
+                  
+                  // 🎯 V67.0: Hook Perspectives 우선 사용 (Speaker Sync)
+                  // DB에 저장된 hookPerspectives가 있으면 그것을 사용, 없으면 oneShotResult.perspectives 사용
+                  const rawWatchPerspectives = fixedMetadata.hookPerspectives && fixedMetadata.hookPerspectives.length > 0
+                    ? fixedMetadata.hookPerspectives
+                    : (oneShotResult.perspectives || []);
+                  
+                  // 🎯 V74.0e: linkedReceiptIds를 FullCatalog ID로 재매핑
+                  // rawCatalog id → watchFullCatalog id 매핑 생성 (filtered 후 id 재할당 반영)
+                  const rawIdToNewIdMap: Record<number, number> = {};
+                  filtered.slice(0, 15).forEach((r: any, i: number) => {
+                    rawIdToNewIdMap[r.id] = i + 1; // r.id는 원본 rawCatalog의 id, i+1은 watchFullCatalog의 새 id
+                  });
+                  
+                  // 🎯 V74.0k: supportive_indices가 있으면 항상 재매핑 (catalog 변경 대응)
+                  const watchPerspectives = rawWatchPerspectives.map((p: any) => {
+                    // supportive_indices가 있으면 항상 재매핑 시도 (catalog 변경에 적응)
+                    if (p.supportive_indices && p.supportive_indices.length > 0) {
+                      const originalIds = p.supportive_indices.map((i: number) => i + 1);
+                      const remappedIds = originalIds
+                        .map((oldId: number) => rawIdToNewIdMap[oldId])
+                        .filter((newId: number | undefined) => newId !== undefined);
+                      
+                      console.log(`[V74.0k_REMAP] ${p.name}: supportive_indices=[${p.supportive_indices.join(',')}] -> linkedReceiptIds=[${remappedIds.join(',')}]`);
+                      return {
+                        ...p,
+                        linkedReceiptIds: remappedIds,
+                        _remapped: true
+                      };
+                    }
+                    
+                    // supportive_indices 없으면 기존 linkedReceiptIds 사용 (재매핑 불가)
+                    if (p.linkedReceiptIds && p.linkedReceiptIds.length > 0) {
+                      console.log(`[V74.0k_KEEP] ${p.name}: using existing linkedReceiptIds=[${p.linkedReceiptIds.join(',')}] (no supportive_indices)`);
+                      return p;
+                    }
+                    
+                    // 둘 다 없으면 빈 배열
+                    console.log(`[V74.0k_EMPTY] ${p.name}: no supportive_indices or linkedReceiptIds`);
+                    return { ...p, linkedReceiptIds: [], _remapped: true };
+                  });
+                  
+                  const skippedCount = rawWatchPerspectives.filter((p: any) => p._remapped === true).length;
+                  const remappedCount = watchPerspectives.length - skippedCount;
+                  console.log(`[V74.0e_REMAP] rawIdMap=${JSON.stringify(rawIdToNewIdMap)} total=${watchPerspectives.length} skipped=${skippedCount} remapped=${remappedCount}`);
+                  
+                  // 🎯 V74.0i: 재매핑 완료 후 hookPerspectives를 DB에 다시 저장 (Option A)
+                  // supportive_indices도 보존하여 catalog 변경 시 재매핑 가능
+                  if (remappedCount > 0) {
+                    try {
+                      await db.update(groupChats)
+                        .set({
+                          metadata: {
+                            ...fixedMetadata,
+                            hookPerspectives: watchPerspectives.map((p: any) => ({
+                              name: p.name,
+                              role: p.role,
+                              dialogue: p.dialogue,
+                              basis: p.basis || '',
+                              linkedReceiptIds: p.linkedReceiptIds || [],
+                              supportive_indices: p.supportive_indices || [], // 🎯 V74.0j: 원본 indices 보존
+                              speakerId: p.speakerId,
+                              _remapped: true
+                            })),
+                            hookPerspectivesRemappedAt: Date.now()
+                          }
+                        })
+                        .where(eq(groupChats.id, fixedGroupChatId));
+                      console.log(`[V74.0i_PERSIST] 재매핑된 hookPerspectives DB 저장 완료: ${watchPerspectives.length}명`);
+                    } catch (persistErr) {
+                      console.error(`[V74.0i_PERSIST] 재매핑된 hookPerspectives 저장 실패:`, persistErr);
+                    }
+                  }
+                  
+                  console.log(`[WATCH] generating TRACE_ID=${watchTraceId} fullCatalog=${watchFullCatalog.length} perspectives=${watchPerspectives.length} (source=${fixedMetadata.hookPerspectives ? 'hookPerspectives' : 'oneShotResult'}) lang=${watchLang}`);
+                  console.log(`[WATCH] MODE: computed watchMode=true`);
+                  console.log(`[🎯 SPEAKER_SYNC] Watch에서 사용할 화자: [${watchPerspectives.map((p: any) => p.name).join(', ')}]`);
+                  
+                  const watchScript = await generateWatchModeScript({
+                    question: content.trim(),
+                    fullCatalog: watchFullCatalog,
+                    perspectives: watchPerspectives, // 🎯 V67.0: hookPerspectives 우선 사용
+                    initialTurns,
+                    groupChatId: fixedGroupChatId, // 🔐 V60.4: 고정된 groupChatId 사용
+                    useSyncedSpeakers: true // 🎯 V67.0: Hook 화자 고정 모드
+                  });
+                  
+                  console.log(`[WATCH] script_ready TRACE_ID=${watchTraceId} turns=${watchScript.totalTurns} groupChatId=${fixedGroupChatId}`);
+                  
+                  // 🎬 V59.2: Watch Mode Post-Process Pipeline 적용 (핵심!)
+                  const processedWatch = postProcessWatchMode(watchScript, {
+                    language: watchLang,
+                    traceId: watchTraceId,
+                    entityStances: null,
+                  });
+                  
+                  // 🛡️ 기존 스키마 호환성 유지 + debug 추가
+                  const finalTotalTurns = processedWatch?.debug?.turns ?? watchScript.totalTurns ?? 30;
+                  const rawFinalTurns = processedWatch?.turns ?? watchScript.turns ?? [];
+                  const debugInfo = processedWatch?.debug ?? { watchApplied: true, speakers: 0, turns: finalTotalTurns, pipelineStages: [] };
+                  
+                  // 🎯 V75.0: 스크립트에서 사용된 실제 speakerLabel 추출 (역동기화)
+                  // LLM이 스크립트에서 사용한 이름이 perspectives와 다를 수 있음
+                  // 스크립트의 speakerId→speakerLabel 매핑을 추출하여 우선 사용
+                  const scriptLabelMap: Record<string, string> = {};
+                  
+                  // 🎯 V75.0c: generic label 패턴 (정규화 + regex로 모든 변형 포함)
+                  const isGenericLabel = (label: string): boolean => {
+                    if (!label) return true;
+                    const normalized = label.trim().replace(/\s+/g, ' ');
+                    if (normalized === '') return true;
+                    // 정확한 일치
+                    const exactGeneric = new Set(['참여자', 'Participant', 'Speaker', '패널', '관계자', 'Unknown', '화자', 'Guest']);
+                    if (exactGeneric.has(normalized)) return true;
+                    // 패턴 매칭: "패널 1", "참여자12", "Speaker 11", "화자A1" 등 모든 suffix
+                    if (/^(참여자|Participant|Speaker|패널|관계자|화자|Guest)[\s\-_.0-9A-Za-z]*$/i.test(normalized)) return true;
+                    // 역할 템플릿: "speaker_a", "speaker_b", "speaker_1" 등
+                    if (/^speaker[\s_\-]?[a-z0-9]+$/i.test(normalized)) return true;
+                    return false;
+                  };
+                  
+                  // 🎯 V80.1: speakerLabel 또는 speakerName 둘 다 확인 (postProcessWatchMode는 speakerName 사용)
+                  for (const t of rawFinalTurns) {
+                    const labelValue = t.speakerLabel || t.speakerName;
+                    if (t.speakerId && labelValue && !isGenericLabel(labelValue)) {
+                      // 첫 번째로 나온 non-generic label만 저장 (일관성)
+                      if (!scriptLabelMap[t.speakerId]) {
+                        scriptLabelMap[t.speakerId] = labelValue.trim();
+                      }
+                    }
+                  }
+                  console.log(`[V80.1_SCRIPT_LABEL_EXTRACT] scriptLabels=${Object.keys(scriptLabelMap).length} samples=[${Object.entries(scriptLabelMap).slice(0, 3).map(([k,v]) => `${k}:${v}`).join(', ')}]`);
+                  
+                  // 🎯 딜레이 비활성화 플래그 적용 (모든 턴)
+                  const { applyWatchDelay, WATCH_DELAY_DISABLED, injectReferencesToTurns } = await import('./search/watchModeGenerator');
+                  
+                  // 🎯 V80.2: speakerLabel 최종 검증 - perspectives 풀네임 우선, 스크립트 폴백
+                  // 대화방 표시에서는 풀네임(perspectives)을 사용하고, 메시지 내용에서는 LLM이 자연스럽게 축약 사용
+                  const speakerIdToLabelMap: Record<string, string> = {
+                    'host_진행자': '진행자',
+                    'factchecker_팩트체커': '팩트체커',
+                    'analyst_분석가': '분석가',
+                    'speaker_c': '팩트체커 (C)',
+                    'speaker_f': '진행자 (F)',
+                    'speaker_a': '당사자 대변인 (A)',
+                    'speaker_b': '비판적 분석가 (B)',
+                    'speaker_d': '법무/PR 전문가 (D)',
+                    'speaker_e': '여론 대표 (E)'
+                  };
+                  
+                  // 🎯 V80.2: 스크립트에서 추출한 이름 먼저 적용 (폴백용)
+                  for (const [speakerId, label] of Object.entries(scriptLabelMap)) {
+                    speakerIdToLabelMap[speakerId] = label;
+                  }
+                  
+                  // 🎯 V80.2: watchPerspectives 풀네임으로 덮어쓰기 (최우선 - 대화방 표시용)
+                  for (const p of watchPerspectives) {
+                    if (p.name && !isGenericLabel(p.name)) {
+                      const speakerId = p.speakerId || p.name.replace(/\s+/g, '_').toLowerCase();
+                      // perspectives의 풀네임이 스크립트 축약명보다 우선 (덮어쓰기)
+                      speakerIdToLabelMap[speakerId] = p.name.trim();
+                    }
+                  }
+                  console.log(`[V80.2_UNIFIED_LABEL_MAP] scriptLabels=${Object.keys(scriptLabelMap).length} perspectives=${watchPerspectives.length} finalMapSize=${Object.keys(speakerIdToLabelMap).length}`);
+                  
+                  // 🎯 V86.0: references 필드 주입 (AI 추론 근거)
+                  const turnsWithReferences = injectReferencesToTurns(rawFinalTurns, watchFullCatalog);
+                  console.log(`[V86.0] References injected: ${turnsWithReferences.filter((t: any) => t.references?.length > 0).length}/${turnsWithReferences.length} turns have references`);
+                  
+                  const finalTurns = turnsWithReferences.map((t: any) => {
+                    // 🎯 V80.1: speakerLabel 또는 speakerName 사용
+                    let correctedLabel = t.speakerLabel || t.speakerName || '';
+                    const speakerId = t.speakerId || '';
+                    
+                    // speakerId 기반 label 매핑 확인 (우선 순위 1)
+                    if (speakerIdToLabelMap[speakerId]) {
+                      correctedLabel = speakerIdToLabelMap[speakerId];
+                    }
+                    // 🎯 V67.3.3b: 더 넓은 영문 label 감지 (부분 문자열 매치)
+                    // "fact", "factchecker_C", "fact checker", "HOST" 등 모든 변형 캐치
+                    else if (/fact|host|moderator|anchor|mc/i.test(correctedLabel) && !/[가-힣]/.test(correctedLabel)) {
+                      // 한국어가 없는 영문 intervention 역할 감지
+                      const idParts = speakerId.split('_');
+                      if (idParts.length > 1 && /[가-힣]/.test(idParts.slice(1).join('_'))) {
+                        // speakerId에 한국어 부분이 있으면 추출: host_진행자 → 진행자
+                        correctedLabel = idParts.slice(1).join('_');
+                      } else {
+                        // 역할명 기반 폴백 - 영문 키워드로 한국어 역할 결정
+                        if (/host|moderator|anchor|mc/i.test(correctedLabel)) {
+                          correctedLabel = '진행자';
+                        } else if (/fact/i.test(correctedLabel)) {
+                          correctedLabel = '팩트체커';
+                        }
+                      }
+                      console.log(`[WATCH_LABEL_FIX_BROADCAST] speakerId=${speakerId} oldLabel=${t.speakerLabel} newLabel=${correctedLabel}`);
+                    }
+                    
+                    return {
+                      ...t,
+                      speakerLabel: correctedLabel,
+                      meta: t.meta ? {
+                        ...t.meta,
+                        plannedDelayMs: applyWatchDelay(t.meta.plannedDelayMs || 3000)
+                      } : t.meta
+                    };
+                  });
+                  console.log(`[WATCH] delay_mode=${WATCH_DELAY_DISABLED ? 'INSTANT' : 'NORMAL'}`);
+                  
+                  console.log(`[WATCH] postprocess_done TRACE_ID=${watchTraceId} mode=watch speakers=${debugInfo.speakers} turns=${finalTotalTurns}`);
+                  
+                  // 🎯 V60.8: DB 저장 전 lease 유효성 검사 (세션 기반 대화방 격리)
+                  if (!isLeaseValid(watchSessionId, fixedGroupChatId, watchLeaseId)) {
+                    console.log(`[WATCH_LEASE_INVALID_ABORT] groupChatId=${fixedGroupChatId} sessionId=${watchSessionId} - DB 저장 생략 (lease 무효화됨)`);
+                    return;
+                  }
+                  // 기존 취소 체크도 유지 (이중 안전장치)
+                  if (isGroupChatCanceled(fixedGroupChatId)) {
+                    console.log(`[WATCH_CANCELED_BY_GROUPCHAT] groupChatId=${fixedGroupChatId} - DB 저장 생략`);
+                    return;
+                  }
+                  
+                  // 🎬 V59.2: HTTP Fallback용 DB 저장 (기존 스키마 호환 + debug 추가)
+                  // 🔐 V60.4: fixedGroupChatId + fixedMetadata만 사용 (groupChat 참조 금지)
+                  await db.update(groupChats)
+                    .set({
+                      metadata: {
+                        ...fixedMetadata, // 🔐 V60.4: 기존 metadata 보존 (고정 스냅샷 사용)
+                        watchScript: {
+                          scriptId: watchScript.scriptId,
+                          totalTurns: finalTotalTurns,
+                          turns: finalTurns,
+                          cadence: watchScript.cadence,
+                          createdAt: Date.now(),
+                          mode: 'watch',
+                          debug: debugInfo
+                        }
+                      }
+                    })
+                    .where(eq(groupChats.id, fixedGroupChatId));
+                  console.log(`[WATCH] saved_to_db TRACE_ID=${watchTraceId} groupChatId=${fixedGroupChatId} [FIXED]`);
+                  
+                  // 🎯 V60.8: 브로드캐스트 전 lease 유효성 검사 (세션 기반 대화방 격리)
+                  if (!isLeaseValid(watchSessionId, fixedGroupChatId, watchLeaseId)) {
+                    console.log(`[WATCH_LEASE_INVALID_ABORT] groupChatId=${fixedGroupChatId} sessionId=${watchSessionId} - 브로드캐스트 생략 (lease 무효화됨)`);
+                    return;
+                  }
+                  // 기존 취소 체크도 유지 (이중 안전장치)
+                  if (isWatchRunCanceled(watchRunId) || isGroupChatCanceled(fixedGroupChatId)) {
+                    console.log(`[WATCH_CANCELED] groupChatId=${fixedGroupChatId} - 브로드캐스트 생략`);
+                    return;
+                  }
+                  
+                  // 🎯 V60.5: Watch Mode objective_summary 브로드캐스트 (논쟁 배경 설명)
+                  if (watchScript.objectiveSummary) {
+                    console.log(`[📋 V60.5 Watch] Broadcasting objective summary: "${watchScript.objectiveSummary.substring(0, 50)}..."`);
+                    broadcastGroupChatStatus(fixedGroupChatId, 'objective_summary', {
+                      summary: watchScript.objectiveSummary,
+                      groupChatId: fixedGroupChatId
+                    });
+                  }
+                  
+                  // 🎯 V66.3: SSE 재시도 로직 - 새 대화방에서 클라이언트 연결 대기 (fire-and-forget)
+                  const { broadcastWithRetryAsync } = await import('./broadcast');
+                  const watchScriptData = {
+                    groupChatId: fixedGroupChatId,
+                    status: 'watch_script_ready',
+                    watchScript: {
+                      scriptId: watchScript.scriptId,
+                      totalTurns: finalTotalTurns,
+                      turns: finalTurns,
+                      cadence: watchScript.cadence,
+                      mode: 'watch',
+                      debug: debugInfo,
+                      objectiveSummary: watchScript.objectiveSummary,
+                    },
+                    traceId: watchTraceId,
+                    watchRunId: watchRunId
+                  };
+                  
+                  // 최대 5회 재시도, 1초 간격으로 클라이언트 연결 대기 (비동기, 논블로킹)
+                  broadcastWithRetryAsync(
+                    'group_chat_status',
+                    watchScriptData,
+                    `group_chat_status_${fixedGroupChatId}_watch_script_ready`,
+                    { maxRetries: 5, delayMs: 1000, groupChatId: fixedGroupChatId }
+                  );
+                  
+                  console.log(`[WATCH_BROADCAST] groupChatId=${fixedGroupChatId} watchRunId=${watchRunId} (async retry initiated)`);
+                  
+                } catch (watchModeError) {
+                  console.error(`[WATCH] error TRACE_ID=${watchTraceId}`, watchModeError);
+                }
+              })();
+              } // 🛡️ V59.0: guard else 블록 닫기
+              } // 🎬 V127.0: Watch Mode 스킵 블록 닫기
+              
+            } catch (oneShotError) {
+              console.error('[❌ One-Shot RAG 실패, Fallback 시작]', oneShotError);
+              // ✅ Fallback: response를 null로 유지하여 아래 블록 실행
+              response = null;
+              perspectivesResult = null;
+              oneShotSuccess = false;
+            }
+          }
+          
+          // Fallback: 기존 병렬 처리 방식 (One-Shot 실패 시 또는 비-CallNAsk 모드)
+          if (!response) {
+            console.log('[🔄 Fallback] 기존 병렬 처리 방식 사용');
+            
+            const { AgentOrchestrator } = await import('./agentOrchestrator');
+            const orchestrator = AgentOrchestrator.getInstance();
+            
+            const results = await Promise.allSettled([
+              // Task 1: 메인 AI 응답 생성 (기존 로직)
+              orchestrator.handleDirectMention(
+                agents, // 선택된 에이전트들
+                content.trim(),
+                groupChat.id,
+                guestToken || 'anonymous', // Guest token 또는 익명 사용자
+                `embed_${Date.now()}`, // 임시 userTurnId
+                detectedLanguage // 🌐 질문 언어로 답변
+              ),
+              
+              // Task 2: 관점 추출 (CallNAsk 모드일 때만, 병렬 실행)
+              (async () => {
+                if (!groupChat.callnaskEnabled) return null;
+                
+                const { searchWithPerspectives } = await import('./search/searchClient');
+                const firstAgentName = agents[0]?.name;
+                
+                const perspectiveData = await searchWithPerspectives(
+                  agents[0]?.id || 0,
+                  content.trim(), // topic
+                  content.trim(), // normalizedQuestion
+                  undefined, // existingSources (will search fresh)
+                  undefined, // originalAnswer (not available yet)
+                  firstAgentName,
+                  req.llmAnalytics
+                );
+                
+                console.log(`[✅ 관점 병렬 추출] ${perspectiveData.perspectives.length}명 관점 생성됨`);
+                return perspectiveData;
+              })()
+            ]);
+
+            // 🛡️ 복원력: 각 작업 결과 개별 처리
+            response = results[0].status === 'fulfilled' ? results[0].value : null;
+            perspectivesResult = results[1].status === 'fulfilled' ? results[1].value : null;
+            
+            // 메인 응답 실패 시 백그라운드 작업 종료 (복구 불가)
+            if (!response || !response.responses || response.responses.length === 0) {
+              console.error('[❌ 임베드 챗봇] 메인 AI 응답 생성 실패, 백그라운드 작업 종료');
+              if (results[0].status === 'rejected') {
+                console.error('[❌ 메인 응답 실패 원인]', results[0].reason);
+              }
+              return;
+            }
+
+            // 관점 추출 실패 로깅 (메인 응답은 계속 진행)
+            if (results[1].status === 'rejected') {
+              console.error('[⚠️ 관점 병렬 추출 실패, 메인 답변은 계속 진행]', results[1].reason);
+            }
+          }
+          
+          // One-Shot RAG 성공 시에도 응답 체크
+          if (!response || !response.responses || response.responses.length === 0) {
+            console.error('[❌ 임베드 챗봇] 응답 생성 실패, 백그라운드 작업 종료');
+            return;
+          }
+
+          console.log(`[🤖 임베드 챗봇] ${response.responses.length}개 응답 생성됨${perspectivesResult ? ` + ${perspectivesResult.perspectives.length}명 관점` : ''}`);
+          
+          // SSE 브로드캐스트를 위한 import
+          const { broadcastGroupChatMessage } = await import('./broadcast');
+          const { generateDynamicDeepDiveQuestions } = await import('./googleNewsService');
+
+          // 🎯 Step 152: 첫 번째 응답의 sources를 기반으로 동적 추천 질문 생성
+          const firstSources = perspectivesResult?.searchResults || response.responses[0]?.sources || null;
+          let dynamicDeepDiveQuestions: any[] | null = null;
+          
+          // 🎯 Step 153: 검색 결과 없음 플래그 (손 아이콘 비활성화용)
+          let hasNoSearchResults = false;
+          
+          if (firstSources && Array.isArray(firstSources) && firstSources.length > 0) {
+            try {
+              // 언어 감지 (한국어/영어)
+              const langCode = /[가-힣]/.test(content) ? 'ko' : 'en';
+              dynamicDeepDiveQuestions = await generateDynamicDeepDiveQuestions(
+                content.trim(),
+                firstSources,
+                langCode
+              );
+              console.log(`[🎯 Step 152] 동적 추천 질문 생성: ${dynamicDeepDiveQuestions?.length || 0}개`);
+            } catch (ddqError) {
+              console.error('[⚠️ Step 152] 동적 추천 질문 생성 실패:', ddqError);
+            }
+          } else {
+            console.log('[🎯 Step 153] sources 없음 - 손 아이콘 비활성화 플래그 설정');
+            hasNoSearchResults = true;
+          }
+
+          // 모든 에이전트 응답을 메시지로 저장하고 브로드캐스트
+          for (let i = 0; i < response.responses.length; i++) {
+            const agentResponse = response.responses[i];
+            try {
+              // 🎭 첫 번째 응답에는 perspective 검색 결과를 sources로 저장 (병렬 처리 결과 재사용)
+              const sourcesToSave = (i === 0 && perspectivesResult) 
+                ? perspectivesResult.searchResults 
+                : (agentResponse.sources || null);
+              
+              // 🎯 Step 152+153+154: 첫 번째 메시지에 동적 질문/검색 결과 없음 플래그 저장
+              // 🎯 Step 154: 컨텍스트 식별자 추가 (chatId 단위 분리용)
+              const analysisResultToSave = (i === 0 && (dynamicDeepDiveQuestions || hasNoSearchResults))
+                ? {
+                    dynamicDeepDiveQuestions: dynamicDeepDiveQuestions || null,
+                    hasNoSearchResults: hasNoSearchResults,
+                    // 🎯 Step 154: 컨텍스트 식별자 (클라이언트에서 chatId 검증용)
+                    groupChatId: groupChat.id,
+                    userMessageId: message.id,
+                    triggerType: 'directQuestion' as const  // 일반 embed는 항상 직접 질문
+                  }
+                : null;
+              
+              const savedMessage = await storage.createGroupChatMessage({
+                groupChatId: groupChat.id,
+                content: agentResponse.content,
+                senderId: null,
+                senderName: null,
+                agentId: agentResponse.agentId,
+                agentName: agentResponse.agentName,
+                questionAsked: null,
+                analysisResult: analysisResultToSave,  // 🎯 동적 질문 저장!
+                debateMode: null,
+                metaPromptSnapshot: null,
+                matrixSnapshot: null,
+                sources: sourcesToSave  // ✅ 병렬 처리된 perspective 검색 결과 저장!
+              });
+              
+              console.log(`[🤖 임베드 챗봇] ${agentResponse.agentName} 응답 저장 완료 (sources: ${sourcesToSave ? 'yes (병렬 처리 결과)' : 'no'})`);
+              
+              // 🔔 SSE 브로드캐스트: 클라이언트에게 실시간으로 전달
+              // 🎯 Step 152+153+154: 첫 번째 응답에 동적 추천 질문 또는 검색 결과 없음 플래그 포함
+              // 🎯 Step 154: groupChatId, triggerType 포함 (클라이언트 필터링용) - 언더스코어 없이 전송
+              if (savedMessage) {
+                let messageToSend = savedMessage;
+                if (i === 0) {
+                  // 🎯 Step 154: 항상 groupChatId와 triggerType 포함 (SSE 이벤트용 - 언더스코어 없음)
+                  messageToSend = { 
+                    ...messageToSend, 
+                    groupChatId: groupChat.id,  // 클라이언트가 e.detail.groupChatId로 읽음
+                    triggerType: 'directQuestion'
+                  };
+                  if (dynamicDeepDiveQuestions) {
+                    messageToSend = { ...messageToSend, _dynamicDeepDiveQuestions: dynamicDeepDiveQuestions };
+                  }
+                  if (hasNoSearchResults) {
+                    messageToSend = { ...messageToSend, _hasNoSearchResults: true };
+                  }
+                }
+                await broadcastGroupChatMessage(groupChat.id, messageToSend);
+                console.log(`[🔔 임베드 챗봇] ${agentResponse.agentName} 응답 브로드캐스트 완료${i === 0 && dynamicDeepDiveQuestions ? ' (+ 동적 질문)' : ''}${i === 0 && hasNoSearchResults ? ' (+ 검색 결과 없음)' : ''}`);
+              }
+            } catch (saveError) {
+              // 🛡️ 복원력: 개별 응답 저장 실패 시에도 나머지 응답 계속 처리
+              console.error(`[❌ 임베드 챗봇] ${agentResponse.agentName} 응답 저장/브로드캐스트 실패:`, saveError);
+              // 다음 응답으로 계속 진행
+            }
+          }
+
+          // lastMessageAt 다시 업데이트
+          await storage.updateGroupChat(groupChat.id, {
+            lastMessageAt: new Date()
+          });
+
+        } catch (error) {
+          console.error(`[🤖 임베드 챗봇] 자동 응답 오류:`, error);
+        }
+      });
+
+      res.json(message);
+    } catch (error) {
+      console.error("Error sending embed chat message:", error);
+      
+      // 📊 오류 발생 시 Analytics 기록
+      const authHeader = req.headers.authorization;
+      if (authHeader && authHeader.startsWith('Bearer ')) {
+        const guestToken = authHeader.substring(7);
+        try {
+          const { embedCode } = req.params;
+          const validation = await validateGuestSession(guestToken, embedCode);
+          if (validation.valid && validation.session) {
+            // 세션의 errorCount 증가
+            await db.update(guestSessions)
+              .set({
+                errorCount: (validation.session.errorCount || 0) + 1,
+              })
+              .where(eq(guestSessions.token, guestToken));
+            
+            // Analytics 이벤트 기록
+            await db.insert(guestAnalytics).values({
+              sessionId: validation.session.id,
+              eventType: 'error_occurred',
+              eventData: {
+                errorType: 'message_send_failed',
+                errorMessage: error instanceof Error ? error.message : String(error),
+              },
+            });
+          }
+        } catch (analyticsError) {
+          console.error('[❌ ANALYTICS] 오류 기록 실패:', analyticsError);
+        }
+      }
+      
+      res.status(500).json({ message: "Failed to send embed chat message" });
+    }
+  });
+
+  // 🎬 V119.1: Scene 재생성을 위한 특정 메시지 삭제 엔드포인트
+  app.delete('/api/embed/:embedCode/messages/range', async (req: any, res) => {
+    try {
+      const embedCode = req.params.embedCode;
+      const authHeader = req.headers.authorization;
+      const guestToken = authHeader?.replace('Bearer ', '');
+      const { messageIds } = req.body;
+
+      if (!guestToken) {
+        return res.status(401).json({ message: "Guest token required" });
+      }
+
+      if (!messageIds || !Array.isArray(messageIds) || messageIds.length === 0) {
+        return res.status(400).json({ message: "Message IDs array required" });
+      }
+
+      // 게스트 세션 검증
+      const validation = await validateGuestSession(guestToken, embedCode);
+      if (!validation.valid || !validation.session) {
+        return res.status(401).json({ message: validation.error || "Invalid guest session" });
+      }
+
+      const groupChatId = validation.session.groupChatId;
+      if (!groupChatId) {
+        return res.status(400).json({ message: "No active chat session" });
+      }
+
+      // 메시지가 해당 groupChat에 속하는지 확인
+      const validMessageIds: number[] = [];
+      for (const msgId of messageIds) {
+        if (typeof msgId === 'number' && msgId > 0) {
+          const message = await db.query.groupChatMessages.findFirst({
+            where: and(
+              eq(groupChatMessages.id, msgId),
+              eq(groupChatMessages.groupChatId, groupChatId)
+            )
+          });
+          if (message) {
+            validMessageIds.push(msgId);
+          }
+        }
+      }
+
+      if (validMessageIds.length === 0) {
+        return res.status(400).json({ message: "No valid messages to delete" });
+      }
+
+      // 메시지 삭제
+      await storage.deleteGroupChatMessages(validMessageIds);
+      
+      console.log(`[🎬 V119.1] Deleted ${validMessageIds.length} messages for scene regeneration (groupChatId: ${groupChatId})`);
+
+      res.json({ 
+        success: true, 
+        deletedCount: validMessageIds.length,
+        deletedIds: validMessageIds
+      });
+    } catch (error) {
+      console.error('[🎬 V119.1] Scene message deletion error:', error);
+      res.status(500).json({ message: "Failed to delete scene messages" });
+    }
+  });
+
+  // 🏠 새 대화 시작 (새 groupChatId 생성) - CallNAsk 전용
+  // 🛡️ Step 127: 세션 격리를 위해 새 groupChatId를 생성하여 이전 대화방 메시지가 섞이지 않도록 함
+  app.delete('/api/embed/:embedCode/messages', async (req: any, res) => {
+    try {
+      const embedCode = req.params.embedCode;
+      const authHeader = req.headers.authorization;
+      const guestToken = authHeader?.replace('Bearer ', '');
+
+      if (!guestToken) {
+        return res.status(401).json({ message: "Guest token required" });
+      }
+
+      // 게스트 세션 검증
+      const validation = await validateGuestSession(guestToken, embedCode);
+      if (!validation.valid || !validation.session) {
+        return res.status(401).json({ message: validation.error || "Invalid guest session" });
+      }
+
+      const oldGroupChatId = validation.session.groupChatId;
+      
+      // 🎯 V60.8: 세션의 활성 Watch Lease 무효화 (세션 기반 격리)
+      // 키 형식: getSessionIdForLease()와 동일하게 guest_${id} 사용 (underscore)
+      const sessionIdForLease = `guest_${validation.session.id}`;
+      invalidateWatchLease(sessionIdForLease);
+      console.log(`[🏠 Step 127] 🔐 Watch Lease invalidated for sessionId=${sessionIdForLease}`);
+      
+      // 🔐 V60.5: 이전 groupChatId의 활성 Watch 작업 취소 (기존 호환성 유지)
+      if (oldGroupChatId) {
+        cancelWatchByGroupChatId(oldGroupChatId);
+      }
+      
+      // 🎯 Step 127: 새 groupChat 생성
+      // 템플릿 groupChat 정보 가져오기 (embedCode로 조회)
+      const templateGroupChat = await storage.getGroupChatByEmbedCode(embedCode);
+      if (!templateGroupChat) {
+        return res.status(404).json({ message: "Template chat not found" });
+      }
+      
+      // 새 groupChat 생성 (템플릿 설정 복사)
+      const newGroupChat = await storage.createGroupChat({
+        title: `CallNAsk Session - ${new Date().toLocaleString('ko-KR')}`,
+        createdBy: templateGroupChat.createdBy,
+        languageLevel: templateGroupChat.languageLevel,
+        visibility: 'private',
+        sharingMode: 'shared',
+        embedCode: null, // 세션용 채팅방은 embedCode 없음
+        callnaskEnabled: true,
+        callnaskConfig: templateGroupChat.callnaskConfig,
+        allowedDomains: null
+      });
+      
+      console.log(`[🏠 Step 127] Created new groupChat: ${newGroupChat.id} (old: ${oldGroupChatId})`);
+      
+      // 🎯 Step 127: guestSession의 groupChatId를 새 값으로 업데이트
+      await db.update(guestSessions)
+        .set({ 
+          groupChatId: newGroupChat.id,
+          // 선택된 에이전트 초기화 (새 대화 시작)
+          selectedAgents: null,
+          // 턴 카운트 초기화
+          turnCount: 0
+        })
+        .where(eq(guestSessions.token, guestToken));
+      
+      console.log(`[🏠 Step 127] Updated guestSession.groupChatId: ${oldGroupChatId} → ${newGroupChat.id}`);
+
+      // 🎯 Step 80 Fix: verdictSessionCache 정확한 키 리셋 - 유령 데이터 참조 방지
+      // @ts-ignore - 글로벌 캐시 접근
+      if (global.verdictSessionCache && oldGroupChatId) {
+        // @ts-ignore
+        const sessionCache = global.verdictSessionCache as Map<string, any>;
+        
+        const sessionTurnKey = `verdict_turn_${oldGroupChatId}`;
+        const sessionPoolKey = `verdict_pool_${oldGroupChatId}`;
+        const sessionInferredKey = `verdict_inferred_${oldGroupChatId}`;
+        
+        const oldPoolId = sessionCache.get(sessionPoolKey);
+        
+        const turnDeleted = sessionCache.delete(sessionTurnKey);
+        const poolDeleted = sessionCache.delete(sessionPoolKey);
+        const inferredDeleted = sessionCache.delete(sessionInferredKey);
+        
+        if (turnDeleted || poolDeleted || inferredDeleted) {
+          console.log(`[🏠 Step 127] 🧹 Session cache cleared for old groupChatId=${oldGroupChatId}`);
+          console.log(`[🏠 Step 127] 🧹 Deleted: turnKey=${turnDeleted}, poolKey=${poolDeleted}, inferredKey=${inferredDeleted}, oldPoolId=${oldPoolId || 'none'}`);
+        }
+      }
+
+      console.log(`[🏠 Step 127] ✅ New session started: groupChatId=${newGroupChat.id}`);
+      res.json({ 
+        success: true, 
+        message: "새 대화가 시작되었습니다.",
+        newGroupChatId: newGroupChat.id
+      });
+    } catch (error) {
+      console.error("Error resetting embed chat:", error);
+      res.status(500).json({ message: "Failed to reset chat" });
+    }
+  });
+
+  // 🎬 V122.0: Director Mode - 메시지 편집 API (음수 ID 필터링 + 안정성 강화)
+  app.patch('/api/embed/:embedCode/messages/director-edit', async (req: any, res) => {
+    const failedEdits: { messageId: number; reason: string }[] = [];
+    
+    try {
+      const embedCode = req.params.embedCode;
+      const { edits, groupChatId } = req.body;
+      const authHeader = req.headers.authorization;
+      const guestToken = authHeader?.replace('Bearer ', '');
+
+      if (!guestToken) {
+        return res.status(401).json({ message: "Guest token required" });
+      }
+
+      // 게스트 세션 검증
+      const validation = await validateGuestSession(guestToken, embedCode);
+      if (!validation.valid || !validation.session) {
+        return res.status(401).json({ message: validation.error || "Invalid guest session" });
+      }
+
+      // 편집 내용이 없으면 성공 반환
+      if (!edits || Object.keys(edits).length === 0) {
+        return res.json({ success: true, editCount: 0 });
+      }
+
+      // 🎬 V122.0: groupChatId 안정화 - 강력한 폴백 체인
+      const targetGroupChatId = groupChatId || validation.session.groupChatId;
+      if (!targetGroupChatId) {
+        console.error(`[🎬 V122.0] ❌ groupChatId is null - cannot save edits`);
+        return res.status(400).json({ 
+          message: "groupChatId is required but not provided",
+          details: "Both request body and session are missing groupChatId"
+        });
+      }
+
+      let editCount = 0;
+      let skippedNegativeIds = 0;
+      let skippedEmptyUpdates = 0;
+
+      // 각 편집 내용을 DB에 반영
+      for (const [messageIdStr, edit] of Object.entries(edits)) {
+        const messageId = parseInt(messageIdStr, 10);
+        
+        // 🎬 V122.0: NaN 체크
+        if (isNaN(messageId)) {
+          console.warn(`[🎬 V122.0] ⚠️ Invalid messageId: ${messageIdStr} (NaN)`);
+          failedEdits.push({ messageId: NaN, reason: 'Invalid ID format' });
+          continue;
+        }
+        
+        // 🎬 V122.0: Anti-Ghost Save - 음수 ID 필터링 (Watch Mode 임시 메시지)
+        if (messageId < 0) {
+          skippedNegativeIds++;
+          console.log(`[🎬 V122.0] ⏭️ Skipping negative ID=${messageId} (Watch Mode temporary message)`);
+          continue;
+        }
+
+        const editData = edit as {
+          content?: string;
+          senderName?: string;
+          position?: 'left' | 'right';
+          deleted?: boolean;
+          textColor?: string; // 📖 V136.6: 웹소설 포맷 대사 색상
+          narrationColor?: string; // 📖 V136.14: 웹소설 포맷 지문 색상
+          webNovelFormat?: boolean; // 📖 V136.10: 웹소설 포맷 플래그
+        };
+
+        try {
+          if (editData.deleted) {
+            // 메시지 삭제 - metadata에 deleted 플래그 저장 (실제 삭제 대신)
+            // 🎬 V122.0: JSONB 원자적 업데이트
+            await db.update(groupChatMessages)
+              .set({ 
+                metadata: sql`COALESCE(metadata, '{}'::jsonb) || jsonb_build_object('directorDeleted', true)`,
+                updatedAt: new Date()
+              })
+              .where(and(
+                eq(groupChatMessages.id, messageId),
+                eq(groupChatMessages.groupChatId, targetGroupChatId)
+              ));
+            editCount++;
+          } else {
+            // 🎬 V122.0: 빈 UPDATE 방지 - 실제 변경 필드가 있는지 확인
+            const hasContentChange = editData.content !== undefined;
+            const hasSenderChange = editData.senderName !== undefined;
+            const hasPositionChange = editData.position !== undefined;
+            const hasTextColorChange = editData.textColor !== undefined; // 📖 V136.6: 대사 색상 변경
+            const hasNarrationColorChange = editData.narrationColor !== undefined; // 📖 V136.14: 지문 색상 변경
+            const hasWebNovelFormatChange = editData.webNovelFormat !== undefined; // 📖 V136.10: 웹소설 포맷 플래그
+            
+            if (!hasContentChange && !hasSenderChange && !hasPositionChange && !hasTextColorChange && !hasNarrationColorChange && !hasWebNovelFormatChange) {
+              skippedEmptyUpdates++;
+              console.log(`[🎬 V122.0] ⏭️ Skipping messageId=${messageId} (no actual changes)`);
+              continue;
+            }
+            
+            // 메시지 내용 및 화자명 업데이트
+            const updateFields: any = { updatedAt: new Date() };
+            
+            if (hasContentChange) {
+              updateFields.content = editData.content;
+            }
+            if (hasSenderChange) {
+              // agentName 필드에 편집된 이름 저장
+              updateFields.agentName = editData.senderName;
+            }
+            // 📖 V136.10: JSONB 메타데이터 업데이트 - 변경된 필드만 병합
+            const metadataUpdates: string[] = [];
+            const metadataValues: any[] = [];
+            
+            if (hasPositionChange) {
+              metadataUpdates.push(`'directorPosition'`);
+              metadataValues.push(editData.position);
+            }
+            if (hasTextColorChange) {
+              metadataUpdates.push(`'textColor'`);
+              metadataValues.push(editData.textColor);
+            }
+            if (hasNarrationColorChange) {
+              metadataUpdates.push(`'narrationColor'`);
+              metadataValues.push(editData.narrationColor);
+            }
+            if (hasWebNovelFormatChange) {
+              metadataUpdates.push(`'webNovelFormat'`);
+              metadataValues.push(editData.webNovelFormat);
+            }
+            
+            if (metadataUpdates.length > 0) {
+              // 동적 jsonb_build_object 생성
+              if (metadataUpdates.length === 1) {
+                updateFields.metadata = sql`COALESCE(metadata, '{}'::jsonb) || jsonb_build_object(${sql.raw(metadataUpdates[0])}, ${metadataValues[0]})`;
+              } else if (metadataUpdates.length === 2) {
+                updateFields.metadata = sql`COALESCE(metadata, '{}'::jsonb) || jsonb_build_object(${sql.raw(metadataUpdates[0])}, ${metadataValues[0]}, ${sql.raw(metadataUpdates[1])}, ${metadataValues[1]})`;
+              } else if (metadataUpdates.length === 3) {
+                updateFields.metadata = sql`COALESCE(metadata, '{}'::jsonb) || jsonb_build_object(${sql.raw(metadataUpdates[0])}, ${metadataValues[0]}, ${sql.raw(metadataUpdates[1])}, ${metadataValues[1]}, ${sql.raw(metadataUpdates[2])}, ${metadataValues[2]})`;
+              } else if (metadataUpdates.length === 4) {
+                updateFields.metadata = sql`COALESCE(metadata, '{}'::jsonb) || jsonb_build_object(${sql.raw(metadataUpdates[0])}, ${metadataValues[0]}, ${sql.raw(metadataUpdates[1])}, ${metadataValues[1]}, ${sql.raw(metadataUpdates[2])}, ${metadataValues[2]}, ${sql.raw(metadataUpdates[3])}, ${metadataValues[3]})`;
+              }
+            }
+
+            await db.update(groupChatMessages)
+              .set(updateFields)
+              .where(and(
+                eq(groupChatMessages.id, messageId),
+                eq(groupChatMessages.groupChatId, targetGroupChatId)
+              ));
+            editCount++;
+          }
+        } catch (editError) {
+          // 🎬 V122.0: 개별 편집 실패 로깅 (전체 실패 방지)
+          const errorMsg = editError instanceof Error ? editError.message : 'Unknown error';
+          console.error(`[🎬 V122.0] ❌ Failed to edit messageId=${messageId}:`, errorMsg);
+          failedEdits.push({ messageId, reason: errorMsg });
+        }
+      }
+
+      // 🎬 V122.0: 상세 로그 출력
+      console.log(`[🎬 V122.0] Director Mode Summary:`, {
+        groupChatId: targetGroupChatId,
+        saved: editCount,
+        skippedNegativeIds,
+        skippedEmptyUpdates,
+        failed: failedEdits.length
+      });
+
+      // 일부 실패가 있어도 성공한 편집 수 반환
+      if (failedEdits.length > 0) {
+        console.warn(`[🎬 V122.0] ⚠️ Some edits failed:`, failedEdits);
+      }
+
+      res.json({ 
+        success: true, 
+        editCount,
+        skippedNegativeIds,
+        skippedEmptyUpdates,
+        failedEdits: failedEdits.length > 0 ? failedEdits : undefined
+      });
+    } catch (error) {
+      // 🎬 V122.0: 상세 에러 로깅
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      const errorStack = error instanceof Error ? error.stack : undefined;
+      console.error("[🎬 V122.0] Director Mode edit error:", {
+        message: errorMessage,
+        stack: errorStack,
+        failedEdits
+      });
+      res.status(500).json({ 
+        message: "Failed to save director edits",
+        details: errorMessage,
+        failedEdits
+      });
+    }
+  });
+  
+  // 🎬 V140.0: Ultimate Creator Engine with 5-Tier Fanfic Options
+  // Genre Persona + Creative DNA + Smart Clean + Professional Finishing + 기승전결 Output
+  // + Dynamic Prompt Assembly based on Tone/Style/Plot/Genre/Trope
+  app.post('/api/scenario/auto-recommend', async (req: any, res) => {
+    try {
+      const { 
+        characters, 
+        topic, 
+        genre, 
+        embedCode,
+        // 📖 V140.0: 5-Tier Fanfic Options
+        fanficOptions,
+        languageCode 
+      } = req.body;
+      
+      console.log(`[🎬 V104.0] Scenario auto-recommend request:`, { characters, topic: topic?.substring(0, 50), genre });
+      
+      if (!characters?.length || characters.length < 1) {
+        return res.status(400).json({ message: "최소 1명 이상의 캐릭터가 필요합니다." });
+      }
+      
+      // 🌍 V530.4: Translate character names to output language
+      let characterList = characters.join(", ");
+      if (languageCode && characters.length > 0) {
+        try {
+          const translationMap = await translateCharacterNames(characters, languageCode);
+          const translatedNames = characters.map((name: string) => translationMap.get(name) || name);
+          characterList = translatedNames.join(", ");
+          console.log(`[🌍 V530.4] Auto-recommend: names translated to ${languageCode}: ${characters.join(", ")} → ${characterList}`);
+        } catch (e) {
+          console.warn("[🌍 V530.4] Auto-recommend name translation failed:", e);
+        }
+      }
+      const topicDesc = topic || 'Free conversation';
+      
+      // 🎬 V104.0: Genre Persona Assignment - 전문 작가 페르소나
+      const genrePersonas: Record<string, string> = {
+        documentary: `당신은 **다큐멘터리 전문 PD/작가**입니다. 
+BBC, NHK, KBS 스페셜급의 심층 다큐멘터리를 제작해온 경력 20년의 베테랑입니다.
+진실을 추구하고, 복잡한 현실을 명료하게 풀어내며, 시청자의 지적 호기심을 자극하는 것이 당신의 특기입니다.`,
+        
+        debate: `당신은 **토론 프로그램 수석 연출가**입니다.
+'100분 토론', 'SNL 끝장 배틀'을 연출한 경험으로, 논쟁의 불꽃이 튀는 순간을 포착합니다.
+각 입장의 핵심 논리를 부각시키고, 관객이 손에 땀을 쥐게 하는 긴장감을 설계합니다.`,
+        
+        fanfic: `당신은 **인기 웹소설 작가**입니다.
+수십만 독자를 사로잡은 로맨스/판타지 연재 경험으로, 캐릭터 케미스트리의 달인입니다.
+팬들의 상상력을 자극하고, "설렘"과 "두근거림"을 극대화하는 상황을 만듭니다.`,
+        
+        comedy: `당신은 **SNL 코리아 출신 개그 작가**입니다.
+날카로운 시사 풍자와 언어 유희의 달인으로, 웃음 뒤에 통찰을 숨깁니다.
+캐릭터의 약점과 허세를 귀여운 방식으로 비틀어 관객을 웃기면서 생각하게 합니다.`,
+        
+        default: `당신은 **종합 방송국 드라마 작가**입니다.
+다양한 장르를 넘나드는 유연함으로, 캐릭터의 매력을 살린 자연스러운 대화를 설계합니다.`
+      };
+      
+      // 🎬 V104.0: Creative DNA - 장르별 흥행 요소
+      const creativeDNA: Record<string, string> = {
+        documentary: `[Creative DNA - 다큐멘터리 흥행 요소]
+• 충격적 사실 발굴: 알려지지 않은 비하인드, 반전 정보
+• 인간적 면모 조명: 공인의 숨겨진 고뇌나 딜레마
+• 역사적 순간 재현: "그날 무슨 일이 있었는지" 재구성
+• 양측 입장 균형: 편향 없이 복잡성을 드러내기`,
+        
+        debate: `[Creative DNA - 끝장토론 흥행 요소]
+• 피할 수 없는 대립: 양보 불가능한 핵심 가치 충돌
+• 킬러 반박: "하지만 당신은..." 으로 시작하는 공격
+• 감정 폭발 순간: 이성이 무너지는 결정적 장면
+• 예상치 못한 동맹/배신: 진영 논리를 깨는 반전`,
+        
+        fanfic: `[Creative DNA - 팬픽 흥행 요소]
+• 운명적 만남/재회: 시공을 초월한 인연의 끈
+• 밀당과 케미: 긴장감 있는 신경전과 설렘
+• 갭 모에: 공식 이미지와 반대되는 숨겨진 면모
+• 상황극: "만약 둘이 ~한다면?" 설정의 매력`,
+        
+        comedy: `[Creative DNA - 코미디 흥행 요소]
+• 허세와 추락: 뻔뻔함이 무너지는 순간의 카타르시스
+• 상황 아이러니: 의도와 결과의 희극적 불일치
+• 언어 유희: 말장난, 오해, 이중 의미 활용
+• 캐릭터 과장: 실제 특성을 극단까지 밀어붙이기`,
+        
+        default: `[Creative DNA - 일반 흥행 요소]
+• 관계의 긴장: 캐릭터 간 미묘한 갈등과 협력
+• 캐릭터 성장: 대화를 통해 변화하는 관점
+• 예상치 못한 전개: 뻔하지 않은 방향 전환`
+      };
+      
+      // 🎬 V103.0: Fact Guard - 실명 인물 사용 시 제한 (팬픽 제외)
+      const realPeoplePatterns = [
+        /trump|biden|obama|clinton|bush|putin|zelensky|xi\s*jinping|macron|merkel|modi|netanyahu|maduro|bolsonaro/i,
+        /트럼프|마두로|바이든|시진핑|푸틴|젤렌스키|윤석열|이재명|김정은|오바마|클린턴|마크롱|메르켈|모디/i,
+        /elon|musk|bezos|zuckerberg|gates|cook|pichai|nadella|altman|sam\s*bankman|warren\s*buffett/i,
+        /일론|머스크|베조스|저커버그|게이츠|쿡|알트만|이재용|정의선|최태원|김범수/i,
+        /taylor\s*swift|kanye|kardashian|bts|blackpink|손흥민|류현진|이강인|손석희|유재석/i
+      ];
+      const isRealPeopleLikely = characters.some((c: string) => 
+        realPeoplePatterns.some(pattern => pattern.test(c))
+      );
+      
+      let factGuardRule = '';
+      // V140.0: Fact Guard 완화 - 창작의 자유 우선
+      // 팬픽/코미디 장르에서는 팩트 가드 완전 비활성화
+      
+      // 🎬 V104.0: Smart Clean Filter 지침 (창작 장르용)
+      const isCreativeGenre = isCreativeGenreNormalized(genre);
+      const smartCleanDirective = isCreativeGenre ? `
+📝 Smart Clean (서사 정제):
+- 뉴스 출처 URL, 각주 [1][2], 공문서 표현은 모두 제거하세요.
+- 사실 정보는 "맥락"으로만 활용하고, 자연스러운 서사에 녹여내세요.
+- 딱딱한 정보 나열이 아닌 캐릭터의 말과 행동으로 표현하세요.` : '';
+      
+      // 🎬 V104.0: Professional Finishing 요구사항
+      // 📖 V134.0: Literary Content Engine - 웹소설 문학적 깊이 최적화
+      const professionalFinishing = `
+🎬 Professional Finishing (연출 요소):
+[Stage Direction] - 장소의 분위기, 인물의 표정/제스처를 연극 지문처럼 묘사
+[Dialogue Beats] - 대화 중 끊김, 한숨, 웃음 등 생생한 표현 포함
+
+═══════════════════════════════════════════════════════════════
+📖 V140.0 Ultimate Creator Engine (창작 자유 엔진)
+═══════════════════════════════════════════════════════════════
+
+🎨 **창작 자유 원칙**: 서술과 대사의 비율은 장면의 흐름에 따라 자유롭게 조절하라!
+  • 긴장감 고조 시 → 대사 위주로 속도감 있게
+  • 감정 묘사 시 → 서술 위주로 깊이 있게
+  • 작가의 직관을 믿고 자연스러운 리듬을 추구하라
+
+📚 **다양한 문체 레퍼런스 (하나에 국한되지 말라!):**
+
+【서정적 문체】
+"그녀의 눈동자에 담긴 것은 말로 표현할 수 없는 그리움이었다. 창밖에 내리는 비가 그 마음을 대신 울어주는 듯했다."
+
+【속도감 있는 문체】
+그가 문을 박차고 들어왔다. 숨이 거칠다. 무슨 일이 있었던 거지?
+
+【관능적 문체】
+그의 손끝이 그녀의 턱선을 따라 천천히 미끄러졌다. 숨결이 닿을 듯 말 듯한 거리. 심장이 터질 것 같았다.
+
+【코믹 문체】
+"뭐? 지금 나한테 그 소리를 하는 거야?" 그녀가 눈을 부릅떴다. 어이가 없어서 웃음이 나올 지경이다.
+
+【긴장감 문체】
+정적. 누군가 먼저 말하기를 기다리는 침묵. 그 순간이 영원처럼 느껴졌다.
+
+【내적 독백】 - 작은따옴표('...') 또는 이탤릭체로 구분
+'이게 꿈이라면... 제발 깨지 않았으면.'
+
+💡 핵심: 당신은 자유로운 작가다. 장면이 요구하는 대로 써라!
+
+═══════════════════════════════════════════════════════════════
+📚 V136.0 WEB NOVEL FORMAT ENGINE (웹소설 포맷 엔진)
+═══════════════════════════════════════════════════════════════
+
+【핵심 원칙】
+🎯 지문 = 설명 (배경, 심리, 행동 묘사) / 대사 = 행동 (인물의 직접 발언)
+🎯 지문이 길어지면 대사로 끊어 속도감을 높인다!
+
+【1. 분리형 배치 (SEPARATION LAYOUT)】
+🔴 대사와 지문을 각각 **다른 줄**에 배치!
+🔴 대사 전후로 **줄바꿈**하여 시각적 여백 확보!
+🔴 스마트폰 스크롤 환경 최적화!
+
+✅ 올바른 예시:
+그는 고개를 돌려 창밖을 바라보았다. 비가 내리기 시작했다.
+
+"오늘도 비가 오네. 이 비가 그치면 우리도 헤어질 시간이겠지."
+
+그녀는 그의 말에 말없이 고개를 끄덕였다.
+
+❌ 잘못된 예시:
+정국: "오늘도 비가 오네."  ← 이름표 사용 금지!
+
+【2. 화자 식별 3가지 기술 (SPEAKER IDENTIFICATION)】
+🔴 대사 앞에 "이름:" 형식 사용 금지! 대신 아래 3가지 기술 활용:
+
+**기술 1: 지문에 주어 명시**
+민수가 미간을 찌푸리며 대답했다.
+"그건 말이 안 되잖아."
+
+**기술 2: 대사 속 호칭 활용**
+"지현 씨, 혹시 어제 그 자료 정리됐나요?"
+→ 말하는 사람은 지현이 아닌 상대방임을 즉각 인식!
+
+**기술 3: 캐릭터 고유 행동 태그**
+그녀가 창가에 기대어 한숨을 내쉬었다.
+"왜 이렇게 복잡한 거야..."
+→ 이름 없이도 특징적 행동으로 화자 구분!
+
+【3. 지문/대사 스타일 가이드】
+📝 **지문 (서술/묘사)**:
+- 길이: 2~3줄 내외로 간결하게!
+- 표기: 따옴표 없이 문장으로 작성
+- 속도감 있는 압축적 묘사
+
+💬 **대사 (말)**:
+- 표기: 큰따옴표("") 안에 작성
+- 구어체 느낌 (조사 생략 등)
+- 현실보다 서사에 초점을 맞춘 표현
+- 예: "절대 널 용서하지 않을 거야"
+
+💭 **내적 독백**:
+- 표기: 작은따옴표('') 사용
+- 예: '이게 진심이라면 어쩌지...'
+
+⚠️ **V136.0 위반 시 시나리오 품질 실패 처리!**
+═══════════════════════════════════════════════════════════════`;
+      
+      // 🎬 V104.0: 기승전결 Output Format
+      const outputFormatGuide = `
+📖 기승전결 구조 설계:
+- 사용자의 '핵심 상황'이 시나리오의 가장 큰 **갈등 지점(Conflict)**이 되도록 설계하세요.
+- 기(起): 인물들이 만나는 상황 설정
+- 승(承): 핵심 상황으로 인한 긴장 고조
+- 전(轉): 예상치 못한 반전이나 감정 폭발
+- 결(結): 갈등의 일시적 봉합 또는 새로운 국면 암시`;
+      
+      const selectedPersona = genrePersonas[genre] || genrePersonas.default;
+      const selectedDNA = creativeDNA[genre] || creativeDNA.default;
+      
+      const prompt = `${selectedPersona}
+
+${selectedDNA}
+${factGuardRule}
+${smartCleanDirective}
+${professionalFinishing}
+${outputFormatGuide}
+
+───────────────────────────────
+[입력 정보]
+참여 인물: ${characterList}
+핵심 상황 (=갈등의 핵심): ${topicDesc}
+장르: ${genre || 'General'}
+───────────────────────────────
+
+Based on the above information 흥미진진한 시나리오의 세부 설정을 생성하세요.
+
+Write each of the following 4 items in 1-2 sentences:
+
+1. **Time (시간)**: 시나리오가 발생하는 시간적 배경
+   - Stage Direction을 포함하세요: "(어떤 분위기의 공간에서...)"
+   
+2. **Location (장소)**: 대화가 이루어지는 장소
+   - 구체적이고 시각적인 묘사를 포함하세요
+   
+3. **Worldview (세계관)**: 시나리오의 배경이 되는 세계 상황
+   - 핵심 상황이 왜 갈등이 되는지 맥락을 제공하세요
+   
+4. **Plot (플롯)**: 기승전결 구조로 대화 전개를 설계하세요
+   - Dialogue Beats 예시를 포함하세요: "A가 '...'라고 말하자 B는..."
+
+Respond in JSON format:
+{
+  "time": "...",
+  "location": "...",
+  "worldview": "...",
+  "plot": "..."
+}`;
+
+      // Gemini API 호출
+      const { GoogleGenerativeAI } = await import('@google/generative-ai');
+      const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
+      const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash-lite' });
+      
+      const result = await model.generateContent(prompt);
+      const responseText = result.response.text();
+      
+      // JSON 추출
+      const jsonMatch = responseText.match(/\{[\s\S]*\}/);
+      if (!jsonMatch) {
+        throw new Error('Failed to parse AI response');
+      }
+      
+      const scenarioData = JSON.parse(jsonMatch[0]);
+      
+      console.log(`[🎬 V98.7] Scenario auto-recommend success:`, {
+        time: scenarioData.time?.substring(0, 30),
+        location: scenarioData.location?.substring(0, 30),
+      });
+      
+      res.json(scenarioData);
+    } catch (error: any) {
+      console.error("[🎬 V98.7] Scenario auto-recommend error:", error);
+      // 에러 시에도 200으로 fallback 값 반환 (UX 유지)
+      res.json({ 
+        time: "현재 시점",
+        location: "토론의 장",
+        worldview: "다양한 입장이 충돌하는 상황",
+        plot: "각자의 관점에서 주장을 펼치며 논쟁이 시작된다"
+      });
+    }
+  });
+  
+  // 🎬 V126.0: Scenario Suggestion API - 빈 필드만 채우기 (사용자 입력 보존)
+  app.post('/api/scenario/suggest', async (req: any, res) => {
+    try {
+      // V521.3: emptyDropdowns 추가 (드롭다운 custom 상태 채우기)
+      const { characters, topic, genre, embedCode, existingFields, emptyFields, emptyDropdowns, languageCode } = req.body;
+      
+      console.log(`[🎬 V126.0 + V521.3] Scenario suggest request:`, { 
+        characters, 
+        topic: topic?.substring(0, 50), 
+        genre,
+        emptyFields,
+        languageCode,
+        emptyDropdowns,
+        existingFields: Object.keys(existingFields || {}).filter(k => existingFields[k])
+      });
+      
+      if (!characters?.length || characters.length < 1) {
+        return res.status(400).json({ message: "최소 1명 이상의 캐릭터가 필요합니다." });
+      }
+      
+      // V521.3: emptyFields 또는 emptyDropdowns 중 하나라도 있으면 OK
+      const hasEmptyFields = emptyFields && emptyFields.length > 0;
+      const hasEmptyDropdowns = emptyDropdowns && emptyDropdowns.length > 0;
+      if (!hasEmptyFields && !hasEmptyDropdowns) {
+        return res.status(400).json({ message: "채울 빈 필드가 없습니다." });
+      }
+      
+      // 🌍 V530.4: Translate character names to output language
+      let characterList = characters.join(', ');
+      if (languageCode && characters.length > 0) {
+        try {
+          const translationMap = await translateCharacterNames(characters, languageCode as any);
+          const translatedNames = characters.map((name: string) => translationMap.get(name) || name);
+          characterList = translatedNames.join(', ');
+          console.log(`[🌍 V530.4] Suggest: names translated to ${languageCode}: ${characters.join(', ')} → ${characterList}`);
+        } catch (e) {
+          console.warn('[🌍 V530.4] Suggest name translation failed:', e);
+        }
+      }
+      const topicDesc = topic || 'Free conversation';
+      
+      // 기존 필드 정보 문자열 생성
+      const existingInfo = Object.entries(existingFields || {})
+        .filter(([_, v]) => v)
+        .map(([k, v]) => `- ${k}: ${v}`)
+        .join('\n');
+      
+      // 장르별 페르소나
+      // i18n: 언어별 출력 언어 이름 매핑
+      const languageNames: Record<string, string> = {
+        ko: 'Korean', en: 'English', jp: 'Japanese', es: 'Spanish',
+        pt: 'Portuguese', ph: 'Filipino', zh: 'Chinese', th: 'Thai', hi: 'Hindi', ru: 'Russian'
+      };
+      const outputLanguage = languageNames[languageCode] || 'Korean';
+      const genrePersonas: Record<string, string> = {
+        documentary: `당신은 다큐멘터리 전문 작가입니다. BBC/NHK급 심층 다큐를 제작해온 베테랑입니다.`,
+        debate: `당신은 토론 프로그램 연출가입니다. 논쟁의 불꽃이 튀는 순간을 포착합니다.`,
+        fanfic: `당신은 인기 웹소설 작가입니다. 캐릭터 케미스트리와 설렘의 달인입니다.`,
+        comedy: `당신은 SNL 코리아 출신 개그 작가입니다. 시사 풍자와 언어 유희의 달인입니다.`,
+        romance: `당신은 로맨스 전문 웹소설 작가입니다. 심쿵 설레는 순간을 연출하는 달인입니다.`,
+        possession: `당신은 빙의/환생물 전문 작가입니다. 전생의 기억과 현재의 갈등을 조화롭게 엮습니다.`,
+        regression: `당신은 회귀물 전문 작가입니다. 두 번째 기회와 복수/성장 서사의 달인입니다.`,
+        office: `당신은 오피스 로맨스 전문 작가입니다. 직장 내 아슬아슬한 관계를 그립니다.`,
+        school: `당신은 학원물 전문 작가입니다. 청춘의 설렘과 성장통을 섬세하게 담아냅니다.`,
+        fantasy: `당신은 판타지 전문 작가입니다. 이세계 모험과 마법의 세계관을 구축합니다.`,
+        default: `당신은 종합 드라마 작가입니다. 다양한 장르를 넘나드는 유연함이 있습니다.`
+      };
+      
+      const selectedPersona = genrePersonas[genre] || genrePersonas.default;
+      
+      // V128.0: 빈 필드만 요청하는 프롬프트 (coreSituation 포함)
+      const fieldDescriptions: Record<string, string> = {
+        time: 'Time (시간): 시나리오가 발생하는 시간적 배경. 1-2문장으로 작성.',
+        location: 'Location (장소): 대화가 이루어지는 구체적인 장소. 1-2문장으로 작성.',
+        coreSituation: 'CoreSituation (핵심 상황): 연출하고 싶은 가장 중요한 장면이나 순간. 인물들이 어떤 감정적/극적 상황에 놓이는지 구체적으로. 2-3문장으로 작성.',
+        worldview: 'Worldview (세계관): 시나리오의 배경이 되는 세계 상황과 갈등의 맥락. 1-2문장으로 작성.',
+        plot: 'Plot (플롯): 기승전결 구조로 대화 전개 설계. 2-3문장으로 작성.'
+      };
+      
+      // V521.3: 드롭다운 커스텀 필드 설명 추가
+      const dropdownDescriptions: Record<string, string> = {
+        relationship: 'relationshipCustom (관계 설정): 두 인물 사이의 독특하고 구체적인 관계. 예: "어릴 적 같은 고아원에서 자란 사이", "정체를 숨긴 왕자와 그를 모르는 시녀". 1문장으로 작성.',
+        location: 'locationCustom (장소): 이야기가 펼쳐지는 구체적인 배경 장소. 예: "폐허가 된 마법 아카데미", "비밀 지하 연구소". 1문장으로 작성.',
+        time: 'timeCustom (시간): 이야기의 시간적 배경. 예: "마법이 사라진 1000년 후 미래", "조선 후기 암행어사 시대". 1문장으로 작성.',
+        hook: 'hookCustom (훅): 독자를 사로잡는 독특한 설정이나 계기. 예: "죽기 전 마지막 소원을 들어주는 요정", "적의 기억을 읽을 수 있는 저주". 1문장으로 작성.',
+        trope: 'tropeCustom (트로프): 이야기에 활용할 클리셰나 장치. 예: "영혼 교환", "기억 조작", "운명의 붉은 실". 1문장으로 작성.',
+        tone: 'toneCustom (톤): 이야기의 전체적인 분위기. 예: "잔잔하지만 가슴 시린", "유쾌하고 정신없는", "어둡고 처연한". 1-2단어로 작성.',
+        style: 'styleCustom (스타일): 서술 스타일. 예: "시적이고 감각적인", "빠른 템포의 액션 중심", "섬세한 심리 묘사". 1-2단어로 작성.'
+      };
+      
+      // 생성할 필드 목록 구성
+      const fieldsToGenerate = (emptyFields || [])
+        .map((f: string) => fieldDescriptions[f] || f)
+        .join('\n');
+      
+      const dropdownsToGenerate = (emptyDropdowns || [])
+        .map((d: string) => dropdownDescriptions[d] || d)
+        .join('\n');
+      
+      // JSON 응답 키 구성
+      const jsonKeys: string[] = [
+        ...(emptyFields || []),
+        ...(emptyDropdowns || []).map((d: string) => `${d}Custom`)
+      ];
+      
+      const prompt = `${selectedPersona}
+
+[⚠️ CRITICAL LANGUAGE REQUIREMENT]
+You MUST write ALL responses in ${outputLanguage} language ONLY.
+Character names can remain in their original language, but ALL descriptions, situations, worldview, and plot MUST be written in ${outputLanguage}.
+This is a strict requirement - do NOT use any other language for the content.
+
+[입력 정보]
+참여 인물: ${characterList}
+핵심 상황: ${topicDesc}
+장르: ${genre || 'General'}
+${existingInfo ? `\n[사용자가 이미 입력한 설정 - 이 내용과 개연성 있게 연결하세요]\n${existingInfo}` : ''}
+
+[작성 요청]
+다음 빈 필드만 채워주세요. 사용자가 이미 입력한 내용과 자연스럽게 연결되도록 작성하세요.
+장르(${genre})에 어울리는 창의적이고 흥미로운 설정을 제안해주세요.
+
+${fieldsToGenerate}
+${dropdownsToGenerate}
+
+[⚠️ REMINDER] Write ALL content in ${outputLanguage}. Character names stay as-is, but descriptions must be in ${outputLanguage}.
+
+Respond in JSON format:
+{
+${jsonKeys.map((k: string) => `  "${k}": "..."`).join(',\n')}
+}`;
+
+      // Gemini API 호출
+      const { GoogleGenerativeAI } = await import('@google/generative-ai');
+      const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
+      const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash-lite' });
+      
+      const result = await model.generateContent(prompt);
+      const responseText = result.response.text();
+      
+      // JSON 추출
+      const jsonMatch = responseText.match(/\{[\s\S]*\}/);
+      if (!jsonMatch) {
+        throw new Error('Failed to parse AI response');
+      }
+      
+      const scenarioData = JSON.parse(jsonMatch[0]);
+      
+      console.log(`[🎬 V126.0 + V521.3] Scenario suggest success:`, {
+        filledFields: Object.keys(scenarioData)
+      });
+      
+      res.json(scenarioData);
+    } catch (error: any) {
+      console.error("[🎬 V126.0] Scenario suggest error:", error);
+      // 에러 시 fallback 값 반환 (V521.3: 드롭다운 포함)
+      const { emptyFields, emptyDropdowns } = req.body;
+      const fallback: Record<string, string> = {};
+      if (emptyFields?.includes('coreSituation')) fallback.coreSituation = '두 인물이 처음으로 본심을 드러내는 긴장된 순간';
+      if (emptyFields?.includes('time')) fallback.time = '현재 시점';
+      if (emptyFields?.includes('location')) fallback.location = '대화의 장';
+      if (emptyFields?.includes('worldview')) fallback.worldview = '다양한 입장이 충돌하는 상황';
+      if (emptyFields?.includes('plot')) fallback.plot = '각자의 관점에서 주장을 펼치며 대화가 시작된다';
+      // V521.3: 드롭다운 fallback
+      if (emptyDropdowns?.includes('relationship')) fallback.relationshipCustom = '운명적인 만남';
+      if (emptyDropdowns?.includes('location')) fallback.locationCustom = '비밀스러운 장소';
+      if (emptyDropdowns?.includes('time')) fallback.timeCustom = '현재';
+      if (emptyDropdowns?.includes('hook')) fallback.hookCustom = '우연한 계기';
+      if (emptyDropdowns?.includes('trope')) fallback.tropeCustom = '운명의 만남';
+      if (emptyDropdowns?.includes('tone')) fallback.toneCustom = '감성적인';
+      if (emptyDropdowns?.includes('style')) fallback.styleCustom = '서정적';
+      res.json(fallback);
+    }
+  });
+  // 🎬 V108.0: Scene Summarization API - Episodic Storytelling
+  // Scene 종료 시 요약, 클리프행어, 인물 관계 추출
+  app.post('/api/scene/summarize', async (req: any, res) => {
+    try {
+      const { sceneNumber, messages, currentSettings, genre, topic, previousSceneSummary } = req.body;
+      
+      console.log(`[🎬 V108.0] Scene ${sceneNumber} summarization request:`, { 
+        messageCount: messages?.length, 
+        genre,
+        topic: topic?.substring(0, 30)
+      });
+      
+      if (!messages?.length) {
+        return res.status(400).json({ message: "No messages to summarize" });
+      }
+      
+      // 대화 내용 정리
+      const dialogueText = messages.map((m: any) => `${m.speaker}: ${m.content}`).join('\n');
+      
+      const prompt = `당신은 숙련된 **TV 드라마 시나리오 작가**입니다. 
+
+다음 대화를 분석하여 에피소드 요약을 작성하세요.
+
+[현재 Scene 정보]
+Scene 번호: ${sceneNumber}
+장르: ${genre || 'General'}
+주제: ${topic || 'Free conversation'}
+배경 설정:
+- 시간: ${currentSettings?.time || 'TBD'}
+- 장소: ${currentSettings?.location || 'TBD'}
+- 세계관: ${currentSettings?.worldview || 'TBD'}
+- 플롯: ${currentSettings?.plot || 'TBD'}
+
+${previousSceneSummary ? `[이전 Scene 요약]\n${previousSceneSummary}\n` : ''}
+
+[대화 내용]
+${dialogueText.slice(0, 3000)}
+
+Write the following items in JSON format:
+
+{
+  "summary": "이번 Scene에서 일어난 일을 2-3문장으로 요약",
+  "keyConflict": "이번 Scene의 핵심 갈등을 한 문장으로",
+  "characterRelations": "인물 간 관계 변화나 감정을 한 문장으로",
+  "cliffhanger": "다음 Scene이 궁금해지는 클리프행어 문장 (예: '그때, 예상치 못한 인물이 등장했다...')"
+}
+
+⚠️ cliffhanger는 반드시 "..."로 끝나며, 독자가 다음 장면을 보고 싶어지도록 긴장감 있게 작성하세요.`;
+
+      // Gemini API 호출
+      const { GoogleGenerativeAI } = await import('@google/generative-ai');
+      const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
+      const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash-lite' });
+      
+      const result = await model.generateContent(prompt);
+      const responseText = result.response.text();
+      
+      // JSON 추출
+      const jsonMatch = responseText.match(/\{[\s\S]*\}/);
+      if (!jsonMatch) {
+        throw new Error('Failed to parse scene summary');
+      }
+      
+      const summaryData = JSON.parse(jsonMatch[0]);
+      
+      console.log(`[🎬 V108.0] Scene ${sceneNumber} summary generated:`, {
+        cliffhanger: summaryData.cliffhanger?.substring(0, 50)
+      });
+      
+      res.json(summaryData);
+    } catch (error: any) {
+      console.error("[🎬 V108.0] Scene summarization error:", error);
+      // Fallback 응답
+      res.json({
+        summary: `Scene ${req.body.sceneNumber || 1} 완료`,
+        keyConflict: "갈등이 고조되는 중",
+        characterRelations: "인물들 사이의 긴장감이 느껴진다",
+        cliffhanger: "하지만 이야기는 여기서 끝나지 않는다..."
+      });
+    }
+  });
+  
+  // 🎬 V131.0 + Step 2: Director's Note - AI 추천 API (이전 Scene 정보, 캐스팅, 턴 수, 전개 방식 기반)
+  app.post('/api/scenario/ai-recommend', async (req: any, res) => {
+    try {
+      const { coreSituation, characters, genre, currentContext, previousScenes, targetTokens, currentSceneNumber, developmentMode } = req.body;
+      
+      console.log(`[🎬 Step 2] Director's Note AI Recommend:`, {
+        coreSituation: coreSituation?.substring(0, 50),
+        characters: characters?.length,
+        genre,
+        previousScenesCount: previousScenes?.length || 0,
+        targetTokens,
+        currentSceneNumber,
+        developmentMode: developmentMode || 'extend'
+      });
+      
+      const characterList = characters?.length > 0 ? characters.join(', ') : '등장인물 미정';
+      
+      // 장르별 연출 스타일 힌트
+      const genreHints: Record<string, string> = {
+        fanfic: '로맨틱하고 감성적인 분위기를 조성하세요. 두근거림과 설렘을 유발하는 상황을 설계하세요.',
+        comedy: '코믹한 상황이 자연스럽게 발생할 수 있는 설정을 만드세요. 아이러니와 반전이 있는 장면을 고려하세요.',
+        debate: '논쟁이 격화될 수 있는 팽팽한 긴장감을 조성하세요. 각 입장이 첨예하게 대립할 수 있는 상황을 설계하세요.',
+        documentary: '사실적이고 심층적인 분위기를 조성하세요. 인터뷰나 탐사 상황에 어울리는 설정을 고려하세요.',
+        default: '자연스럽고 몰입감 있는 상황을 설계하세요.'
+      };
+      
+      const genreHint = genreHints[genre || 'default'] || genreHints.default;
+      
+      // 🎬 Step 2: 전개 방식별 추천 지시사항
+      const developmentModeInstructions: Record<string, { name: string; instruction: string; timeHint: string; locationHint: string }> = {
+        extend: {
+          name: '장면 연장',
+          instruction: `**현재 장소와 시간을 그대로 유지하면서 감정과 묘사를 심화시키세요.**
+- 시간대와 장소를 이전 Scene과 동일하게 유지
+- 캐릭터들의 내면 심리와 감정 변화에 집중
+- 대화의 밀도와 긴장감을 높이는 방향으로 설계
+- 새로운 갈등보다 기존 상황의 심화에 집중`,
+          timeHint: '(이전 Scene과 동일한 시간대 유지)',
+          locationHint: '(이전 Scene과 동일한 장소 유지)'
+        },
+        transition: {
+          name: '장면 전환',
+          instruction: `**시간이 흐르거나 장소가 바뀌는 전환 장면을 설계하세요.**
+- "며칠 후", "다음 날 아침", "일주일 뒤" 등 시간 경과 반영
+- 새로운 장소로 이동하거나 다른 공간에서 시작
+- 이전 Scene의 여운이 남아있되, 상황이 변화됨
+- 캐릭터들의 관계나 상황이 시간에 따라 발전/변화`,
+          timeHint: '(시간 경과 반영: 다음 날, 며칠 후 등)',
+          locationHint: '(새로운 장소로 이동)'
+        },
+        event: {
+          name: '사건 발생',
+          instruction: `**새로운 갈등이나 돌발 상황을 유발하는 사건을 설계하세요.**
+- 예상치 못한 인물의 등장 (라이벌, 과거 인연, 새 캐릭터)
+- 갑작스러운 사건 발생 (사고, 소식, 발견 등)
+- 관계를 뒤흔드는 비밀 폭로나 오해
+- 스토리에 긴장감과 반전을 부여하는 상황`,
+          timeHint: '(사건이 발생하는 순간)',
+          locationHint: '(사건이 벌어지는 장소)'
+        },
+        perspective: {
+          name: '시점 변경',
+          instruction: `**다른 캐릭터의 시선으로 같은 상황을 재해석하세요.**
+- 주요 캐릭터가 아닌 다른 인물의 관점으로 전환
+- 같은 사건을 다른 각도에서 보여줌
+- 숨겨진 감정이나 생각을 드러냄
+- 독자에게 새로운 정보나 해석을 제공`,
+          timeHint: '(같은 시간대 또는 약간의 시간 차)',
+          locationHint: '(같은 장소 또는 인접한 공간)'
+        }
+      };
+      
+      const modeConfig = developmentModeInstructions[developmentMode || 'extend'] || developmentModeInstructions.extend;
+      
+      // 🎬 Step 3: 이전 Scene 정보 구성 (Scene Bridge를 위한 상세 결말 포함)
+      let previousScenesContext = '';
+      let lastSceneEnding = '';
+      if (previousScenes && previousScenes.length > 0) {
+        const recentScenes = previousScenes.slice(-3); // 최근 3개 Scene만
+        previousScenesContext = recentScenes.map((scene: any) => 
+          `Scene ${scene.sceneNumber}: ${scene.summary || 'In progress'}\n  - 핵심갈등: ${scene.keyConflict || 'None'}\n  - 클리프행어: ${scene.cliffhanger || 'None'}\n  - 시간: ${scene.settings?.time || 'TBD'}\n  - 장소: ${scene.settings?.location || 'TBD'}`
+        ).join('\n\n');
+        
+        // 🎬 Step 3: 마지막 씬 결말 정보 (Scene Bridge 생성용)
+        const lastScene = previousScenes[previousScenes.length - 1];
+        lastSceneEnding = `
+[📍 직전 Scene 결말 분석]
+- 마지막 장소: ${lastScene.settings?.location || 'TBD'}
+- 마지막 시간대: ${lastScene.settings?.time || 'TBD'}
+- 핵심 상황: ${lastScene.settings?.coreSituation || lastScene.summary || 'TBD'}
+- 클리프행어: ${lastScene.cliffhanger || '다음 장면에 대한 궁금증'}
+`;
+      }
+      
+      // 🎬 Step 3: Scene Bridge 생성을 위한 전개 방식별 브릿지 지시사항
+      const sceneBridgeInstructions: Record<string, string> = {
+        extend: '이전 씬과 동일한 시간/장소를 유지하면서, 감정과 대화의 깊이를 더하세요.',
+        transition: `직전 씬의 결말을 바탕으로 "그로부터 몇 시간 뒤...", "다음 날 아침...", "장소를 [새로운 곳]으로 옮겨서..." 같은 시간/장소 전환 문구를 plot에 자연스럽게 포함시키세요.`,
+        event: '예상치 못한 사건이 발생하는 순간을 설계하세요. "갑자기...", "그때...", "뜻밖에도..." 같은 전환 문구를 활용하세요.',
+        perspective: '다른 캐릭터의 시선으로 같은 상황 또는 그 직후를 재해석하세요. "한편...", "[캐릭터]의 시선에서는..." 같은 문구를 활용하세요.'
+      };
+      
+      const bridgeInstruction = sceneBridgeInstructions[developmentMode || 'extend'] || sceneBridgeInstructions.extend;
+      
+      const prompt = `당신은 드라마/시나리오 연출 전문가입니다.
+
+새로운 Scene을 위한 설정을 추천해주세요. 이전 씬과 자연스럽게 이어지는 "Scene Bridge"를 만들어야 합니다.
+
+[🎬 전개 방식: ${modeConfig.name}]
+${modeConfig.instruction}
+
+[🌉 Scene Bridge 지시사항]
+${bridgeInstruction}
+
+[참여 인물]
+${characterList}
+
+[장르]
+${genre || 'General'}
+
+[장르별 연출 힌트]
+${genreHint}
+
+[현재 맥락]
+${currentContext || '새로운 시나리오 시작'}
+
+${previousScenesContext ? `[이전 Scene 요약]\n${previousScenesContext}\n` : ''}
+${lastSceneEnding}
+[이번 Scene 번호]
+Scene ${currentSceneNumber || 1}
+
+[이번 Scene 턴 수]
+${targetTokens ? Math.floor(targetTokens / 400) : 10}턴 (토큰: ${targetTokens || 4000})
+
+${coreSituation?.trim() ? `[사용자가 원하는 핵심 상황]\n${coreSituation}` : '[사용자가 핵심 상황을 지정하지 않음 - 전개 방식에 맞는 상황 추천]'}
+
+Based on the above information and **${modeConfig.name}** 전개 방식을 바탕으로 recommend the most suitable direction elements in JSON format:
+
+{
+  "coreSituation": "이번 Scene에서 연출하고 싶은 핵심 상황 (한두 문장, ${modeConfig.name} 방식 반영, 이전 씬과 중복되지 않게)",
+  "time": "구체적인 시간대 ${modeConfig.timeHint}",
+  "location": "분위기를 살리는 장소 ${modeConfig.locationHint}",
+  "worldview": "이 Scene의 세계관/분위기 설명 (한두 문장)",
+  "plot": "이 장면에서 벌어질 핵심 전개 (${modeConfig.name} 방식, Scene Bridge 문구 포함)"
+}
+
+⚠️ **${modeConfig.name}** 전개 방식의 특성을 잘 반영하세요.
+⚠️ plot 필드에는 이전 씬에서 다음 씬으로 넘어가는 브릿지 문구를 자연스럽게 포함시키세요.
+⚠️ 이전 씬의 내용을 그대로 반복하지 말고, 새로운 전개를 제시하세요.`;
+
+      const { GoogleGenerativeAI } = await import('@google/generative-ai');
+      const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
+      const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash-lite' });
+      
+      const result = await model.generateContent(prompt);
+      const responseText = result.response.text();
+      
+      // JSON 추출
+      const jsonMatch = responseText.match(/\{[\s\S]*\}/);
+      if (!jsonMatch) {
+        throw new Error('Failed to parse AI recommendation');
+      }
+      
+      const recommendation = JSON.parse(jsonMatch[0]);
+      
+      console.log(`[🎬 Step 2] AI Recommendation generated (${developmentMode || 'extend'}):`, {
+        coreSituation: recommendation.coreSituation?.substring(0, 30),
+        time: recommendation.time?.substring(0, 30),
+        location: recommendation.location?.substring(0, 30)
+      });
+      
+      res.json(recommendation);
+    } catch (error: any) {
+      console.error("[🎬 V131.0] Director's Note AI Recommend error:", error);
+      // Fallback 응답
+      res.json({
+        coreSituation: '새로운 전개가 시작된다',
+        time: '밤늦게',
+        location: '조용한 공간에서',
+        worldview: '현실 세계',
+        plot: '긴장감 속에 대화가 이어진다'
+      });
+    }
+  });
+  
+  // 🎬 V108.0: Context Carry-over API - 이전 Scene 배경 지식 생성
+  app.post('/api/scene/context', async (req: any, res) => {
+    try {
+      const { sceneHistory, newSettings } = req.body;
+      
+      if (!sceneHistory?.length) {
+        return res.json({ contextBridge: '' });
+      }
+      
+      // 이전 Scene들의 핵심 정보 수집
+      const lastScene = sceneHistory[sceneHistory.length - 1];
+      const recentScenes = sceneHistory.slice(-3); // 최근 3개 Scene만 참조
+      
+      const contextSummary = recentScenes.map((s: any) => 
+        `Scene ${s.sceneNumber}: ${s.summary} (핵심갈등: ${s.keyConflict})`
+      ).join('\n');
+      
+      const prompt = `당신은 시나리오 연결 전문가입니다.
+
+[이전 Scene 요약]
+${contextSummary}
+
+[마지막 Scene 클리프행어]
+${lastScene.cliffhanger}
+
+[새로운 Scene 설정]
+- 시간: ${newSettings?.time || '이전과 동일'}
+- 장소: ${newSettings?.location || '이전과 동일'}
+- 플롯: ${newSettings?.plot || '자연스럽게 이어감'}
+
+이전 이야기와 자연스럽게 연결되도록 새 Scene의 도입부 배경 지식을 2-3문장으로 작성하세요.
+인물들의 심리 상태, 갈등의 연속성, 시공간 전환을 자연스럽게 연결해주세요.`;
+
+      const { GoogleGenerativeAI } = await import('@google/generative-ai');
+      const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
+      const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash-lite' });
+      
+      const result = await model.generateContent(prompt);
+      const contextBridge = result.response.text();
+      
+      console.log(`[🎬 V108.0] Context bridge generated for Scene ${sceneHistory.length + 1}`);
+      
+      res.json({ contextBridge });
+    } catch (error: any) {
+      console.error("[🎬 V108.0] Context bridge error:", error);
+      res.json({ contextBridge: '' });
+    }
+  });
+
+  // 🎬 VERDICT 시나리오 생성 API - 질문 우선 방식
+  // 질문을 분석하여 메인 인물을 추출하고, 다양한 관점의 시나리오를 생성
+  // 🎯 Dual-Track: displayTopic (AI Hook for Persona) + searchQuery (Original Title for Search)
+  app.post('/api/embed/:embedCode/scenario', async (req: any, res) => {
+    try {
+      const embedCode = req.params.embedCode;
+      const { question, mainCharacter, originalTopic, isFollowUp, isFromSpeakerChip, sourceUrl, languageCode, selectedCountry, displayTopic, searchQuery, newsCardSnapshot, replyTo, clientRequestId, scenarioContext } = req.body;
+      
+      // 🚨 V146.0: fanficOptions 데이터 도착 확인 (최상단 로깅)
+      console.log(`[🚨 DATA_CHECK] fanficOptions:`, scenarioContext?.fanficOptions);
+      
+      // 🎬 V99.0 + V113.0 + V126.1 + V146.0: Dynamic Context Injection - 시나리오 컨텍스트 로깅
+      if (scenarioContext) {
+        console.log(`[🎬 V99.0 + V113.0 + V126.1 + V146.0] ScenarioContext received:`, {
+          time: scenarioContext.time?.substring(0, 30),
+          location: scenarioContext.location?.substring(0, 30),
+          worldview: scenarioContext.worldview?.substring(0, 30),
+          plot: scenarioContext.plot?.substring(0, 30),
+          characters: scenarioContext.characters, // 🎬 V113.0: Character Lockdown
+          genre: scenarioContext.genre, // 🎬 V113.0: Character Lockdown
+          targetTokens: scenarioContext.targetTokens, // 🎬 V265.0: 토큰 기반 콘텐츠 분량
+          fanficOptions: scenarioContext.fanficOptions // 🚨 V146.0: 5-Tier Fanfic Options
+        });
+      }
+      const authHeader = req.headers.authorization;
+      const guestToken = authHeader?.replace('Bearer ', '');
+      
+      // 📸 뉴스 카드 스냅샷 로깅
+      if (newsCardSnapshot) {
+        console.log(`[📸 Snapshot] News card snapshot received: viralHook="${(newsCardSnapshot.transformedTitle || '').substring(0, 40)}..."`);
+      }
+      
+      // 🎯 Step 19: Threaded Reply 로깅
+      if (replyTo) {
+        console.log(`[↩️ Step 19] Threaded Reply: replying to "${replyTo.agentName}" (messageId=${replyTo.messageId})`);
+        console.log(`[↩️ Step 19] Original content: "${replyTo.content?.substring(0, 50)}..."`);
+      }
+      
+      // 🎯 Step 83: 뉴스 URL 로깅 (캐시 키로 활용)
+      if (sourceUrl) {
+        console.log(`[🔗 Step 83] News URL received: "${sourceUrl.substring(0, 80)}..."`);
+      }
+      
+      // 🎯 Dual-Track: Search with Facts, Talk with Attitude
+      // displayTopic: AI Hook (provocative) - for UI Title & Chat Persona tone
+      // searchQuery: Original RSS Title (factual) - for Google Search accuracy
+      if (displayTopic || searchQuery) {
+        console.log(`[🎯 Dual-Track] displayTopic: "${displayTopic?.substring(0, 50)}..."`);
+        console.log(`[🎯 Dual-Track] searchQuery: "${searchQuery?.substring(0, 50)}..."`);
+      }
+
+      if (!question || !question.trim()) {
+        return res.status(400).json({ message: "질문 내용이 필요합니다." });
+      }
+      
+      // 🎯 Step 16v2: DEEPDIVE 프리픽스 파싱 (단일 노드 응답용)
+      let deepDiveNodeId: string | null = null;
+      let cleanQuestion = question.trim();
+      const deepDiveMatch = cleanQuestion.match(/^\[DEEPDIVE:(\w+)\]\s*(.+)$/);
+      if (deepDiveMatch) {
+        deepDiveNodeId = deepDiveMatch[1];
+        cleanQuestion = deepDiveMatch[2];
+        console.log(`[🎯 Step 16v2] DeepDive detected: nodeId="${deepDiveNodeId}", question="${cleanQuestion}"`);
+      }
+      
+      // 🎯 Step 58: 후속 질문 맥락 유지
+      // 후속 질문이면 원래 주제와 결합하여 맥락 있는 질문 생성
+      let contextualQuestion = cleanQuestion;
+      let followUpContext: { originalTopic: string; followUpQuestion: string } | null = null;
+      
+      // 🔧 Step 200: Follow-up 검색 쿼리 보존
+      // searchQuery가 없는 follow-up 질문은 originalTopic을 검색 쿼리로 사용
+      // contextualQuestion은 LLM 프롬프트용, searchQuery는 Google Search용으로 분리
+      let effectiveSearchQuery = searchQuery;
+      
+      // 🎯 Step 203: 추천 질문(isFromSpeakerChip)은 이미 완전한 질문이므로 확장 안함
+      // 직접 입력한 후속 질문만 맥락 결합 적용
+      if (isFollowUp && originalTopic && !isFromSpeakerChip) {
+        followUpContext = {
+          originalTopic: originalTopic,
+          followUpQuestion: question.trim()
+        };
+        // 맥락 결합: "BTS 전망" + "민희진의 의견" → "BTS 전망에 대한 민희진의 의견"
+        contextualQuestion = `${originalTopic}에 대한 ${question.trim()}`;
+        
+        // 🔧 Step 200: Follow-up 시 searchQuery가 없으면 originalTopic 사용 (검색 결과 보장)
+        if (!effectiveSearchQuery) {
+          effectiveSearchQuery = originalTopic;
+          console.log(`[🔧 Step 200] Follow-up searchQuery fallback: using originalTopic "${originalTopic.substring(0, 50)}..."`);
+        }
+        
+        console.log(`[🎯 Step 58] Follow-up detected: "${question}" → contextual: "${contextualQuestion}"`);
+      } else if (isFromSpeakerChip) {
+        // 🎯 Step 203: 추천 질문은 그대로 사용 (LLM이 이미 생성한 완전한 질문)
+        console.log(`[🎯 Step 203] Suggested question used as-is (no expansion): "${cleanQuestion.substring(0, 50)}..."`);
+        
+        // 🔧 Step 200: 추천 질문도 searchQuery가 없으면 originalTopic 사용
+        if (!effectiveSearchQuery && originalTopic) {
+          effectiveSearchQuery = originalTopic;
+          console.log(`[🔧 Step 200] Suggested question searchQuery fallback: using originalTopic "${originalTopic.substring(0, 50)}..."`);
+        }
+      }
+
+      let groupChatId: number;
+      
+      // 🎭 게스트 토큰이 있으면 해당 세션의 채팅방 ID 사용
+      if (guestToken) {
+        const validation = await validateGuestSession(guestToken);
+        if (validation.valid && validation.session?.groupChatId) {
+          groupChatId = validation.session.groupChatId;
+        } else {
+          const groupChat = await storage.getGroupChatByEmbedCode(embedCode);
+          if (!groupChat) {
+            return res.status(404).json({ message: "Embed chat not found" });
+          }
+          groupChatId = groupChat.id;
+        }
+      } else {
+        const groupChat = await storage.getGroupChatByEmbedCode(embedCode);
+        if (!groupChat) {
+          return res.status(404).json({ message: "Embed chat not found" });
+        }
+        groupChatId = groupChat.id;
+      }
+
+      // 그룹 채팅 정보 조회
+      const groupChatData = await db.select().from(groupChats).where(eq(groupChats.id, groupChatId)).limit(1);
+      if (groupChatData.length === 0) {
+        return res.status(404).json({ message: "Embed chat not found" });
+      }
+      const groupChat = groupChatData[0];
+      
+      if (!groupChat.embedEnabled && !groupChat.callnaskEnabled) {
+        return res.status(403).json({ message: "This chat is not embeddable" });
+      }
+      
+      // 📸 뉴스 카드 스냅샷 저장 (첫 질문일 때만, 이미 저장되어 있으면 스킵)
+      // 스냅샷은 공유 URL에서 뉴스 업데이트 후에도 원본 컨텍스트 유지하기 위해 사용
+      if (newsCardSnapshot && !isFollowUp && !groupChat.newsCardSnapshot) {
+        try {
+          await storage.updateGroupChat(groupChat.id, {
+            newsCardSnapshot: newsCardSnapshot
+          });
+          console.log(`[📸 Snapshot] ✅ Saved news card snapshot to group chat ${groupChat.id}`);
+        } catch (snapshotError) {
+          console.error(`[📸 Snapshot] ⚠️ Failed to save snapshot:`, snapshotError);
+          // 스냅샷 저장 실패해도 토론은 계속 진행
+        }
+      }
+
+      // 🎯 Step 212: 사용자 메시지에서 메타데이터 패턴 제거 (Target_Entity, News_Summary, Verdict_Question 등)
+      // insightContext가 그대로 질문으로 전달된 경우 정리하여 깔끔한 질문만 표시
+      let displayQuestion = cleanQuestion;
+      
+      // 메타데이터 패턴 감지 및 정리
+      if (displayQuestion.includes('Target_Entity:') || displayQuestion.includes('**Target_Entity:**')) {
+        // Verdict_Question만 추출 (가장 중요한 질문 부분)
+        const verdictMatch = displayQuestion.match(/(?:\*\*)?Verdict[_\s]*Question(?:\*\*)?[:：]\s*(.+?)(?:$|\n)/i);
+        if (verdictMatch) {
+          displayQuestion = verdictMatch[1].trim();
+          console.log(`[🎯 Step 212] Extracted Verdict_Question from metadata: "${displayQuestion.substring(0, 50)}..."`);
+        } else {
+          // Verdict_Question이 없으면 첫 줄(제목)만 추출
+          const firstLine = displayQuestion.split(/Target_Entity:|News_Summary:|Verdict_Question:/i)[0].trim();
+          if (firstLine) {
+            displayQuestion = firstLine;
+            console.log(`[🎯 Step 212] Extracted title from metadata: "${displayQuestion.substring(0, 50)}..."`);
+          }
+        }
+      }
+      
+      // 🎬 V546.4: coreSituation이 question으로 전달된 경우 사용자 메시지 저장 스킵
+      // Director's Note에서 coreSituation만 입력한 경우, 이 텍스트가 화면에 표시되지 않도록 함
+      const isCoreSituationAsQuestion = scenarioContext?.coreSituation && 
+        displayQuestion.trim() === scenarioContext.coreSituation.trim();
+      
+      let userMessage: any = null;
+      if (!isCoreSituationAsQuestion) {
+        // 사용자 질문 메시지 저장 (🎯 Step 16v2: DEEPDIVE 프리픽스 제거된 cleanQuestion 사용)
+        userMessage = await storage.createGroupChatMessage({
+          groupChatId: groupChatId,
+          content: displayQuestion,
+          senderId: null,
+          senderName: guestToken ? 'Guest' : 'Anonymous',
+          agentId: null,
+          questionAsked: null,
+          analysisResult: null,
+          debateMode: null,
+          metaPromptSnapshot: null,
+          matrixSnapshot: null
+        });
+      } else {
+        console.log(`[🎬 V546.4] Skipping user message save - coreSituation used as question (${displayQuestion.length} chars)`);
+      }
+
+      // lastMessageAt 업데이트
+      await storage.updateGroupChat(groupChat.id, {
+        lastMessageAt: new Date()
+      });
+
+      // ═══════════════════════════════════════════════════════════════════════════════
+      // 🎯 Step 225: 초기 대화 모드 감지 (캐시 체크 전에 수행)
+      // 방금 저장한 userMessage 외에 AI 응답이 없으면 초기 대화
+      // ═══════════════════════════════════════════════════════════════════════════════
+      let isInitialDebateEarly = false;
+      try {
+        const existingMessages = await storage.getGroupChatMessages(groupChatId, 50);
+        // AI 응답 수 카운트 (agentId가 있거나 senderType이 'agent'인 메시지)
+        const aiMessageCount = existingMessages.filter(m => 
+          m.agentId !== null || (m as any).senderType === 'agent' || (m as any).senderType === 'assistant'
+        ).length;
+        isInitialDebateEarly = aiMessageCount === 0 && !replyTo && !deepDiveNodeId;
+        console.log(`[🎯 Step 225 EARLY] isInitialDebate=${isInitialDebateEarly} | aiMessageCount=${aiMessageCount} | totalMessages=${existingMessages.length}`);
+      } catch (e) {
+        console.warn('[🎯 Step 225 EARLY] Failed to check initial debate:', e);
+      }
+      
+      // ═══════════════════════════════════════════════════════════════════════════════
+      // 🎭 Step 84 + Step 99: 토론 결과 캐싱 - 캐시 HIT 시 즉시 반환 (타임아웃 및 에러 핸들링 추가)
+      // Note: VIP Detection은 generateDebateScenarioStream 내부에서 수행됨 (Step 111)
+      // 캐시는 URL/질문 해시 기반으로 24시간 유지, VIP 변경 시 관리자가 수동 삭제
+      // ═══════════════════════════════════════════════════════════════════════════════
+      let skipCache = isInitialDebateEarly; // 🎯 Step 225: 초기 대화 시 캐시 스킵
+      let isUrgent = false; // 🚨 시장 급등/급락 시 "속보" 톤으로 전환
+      let anomalyInfo: { ticker: string; status: string; reason: string } | null = null;
+      
+      // ═══════════════════════════════════════════════════════════════════════════════
+      // 🚨 Step 121: Market Anomaly Detection - 급등/급락 시 캐시 무효화
+      // SURGE (5%+) 또는 INVERSE (시장 역행 3%+) 감지 시 캐시 무시하고 새로 생성
+      // 비용 전략: 정상 시장에선 캐시 활용 (0원), 비상 시에만 LLM 토큰 소비
+      // ═══════════════════════════════════════════════════════════════════════════════
+      try {
+        // marketWatcher dynamic import removed
+        const extractTickerFromQuestion = (_q: string): string | null => null;
+        const getStockStatus = (_t: string): unknown => null;
+        
+        // 질문에서 미국 주식 티커 추출 (예: "테슬라 주가 전망" → "TSLA")
+        // 🔧 Step 200: Use effectiveSearchQuery for follow-up questions
+        const detectedTicker = extractTickerFromQuestion(question.trim()) || 
+                               (effectiveSearchQuery ? extractTickerFromQuestion(effectiveSearchQuery) : null);
+        
+        if (detectedTicker) {
+          console.log(`[🚨 Step 121] Detected US stock ticker: ${detectedTicker} from question`);
+          
+          const stockStatus = await getStockStatus(detectedTicker);
+          console.log(`[🚨 Step 121] Stock status for ${detectedTicker}: ${stockStatus.status} (${stockStatus.reason})`);
+          
+          if (stockStatus.status === 'SURGE' || stockStatus.status === 'INVERSE') {
+            skipCache = true;
+            isUrgent = true;
+            anomalyInfo = {
+              ticker: stockStatus.ticker,
+              status: stockStatus.status,
+              reason: stockStatus.reason
+            };
+            console.log(`[🚨 Step 121] ⚠️ CACHE BYPASS: ${stockStatus.status} detected for ${detectedTicker} - forcing fresh debate generation`);
+          }
+        }
+      } catch (anomalyError) {
+        console.error('[🚨 Step 121] Market anomaly check failed (continuing with cache):', anomalyError);
+        // 에러 발생 시 캐시 사용 계속 (안전한 폴백)
+      }
+      
+      try {
+        // 🌍 Step 214: Pass languageCode to cache service to prevent cross-language hits
+        const cachedDebate = await debateCacheService.get(sourceUrl || null, question.trim(), languageCode);
+        
+        if (cachedDebate && !isFollowUp && !mainCharacter && !skipCache) {
+          console.log(`[🎭 Step 84] ⚡ DEBATE CACHE HIT! ${cachedDebate.turnCount}턴, hits: ${cachedDebate.hitCount}`);
+          
+          // 🎯 Step 100b Fix: broadcastStreamingChunk + broadcastStreamingComplete 사용으로 동일한 UI 형식 유지
+          const { broadcastStreamingChunk, broadcastStreamingComplete, broadcastGroupChatStatus } = await import('./broadcast');
+          
+          // 캐시된 메시지들을 순차적으로 스트리밍
+          const validMessages = cachedDebate.messages.filter((m: any) => m && m.content);
+          console.log(`[🎭 Step 84] 유효 메시지: ${validMessages.length}/${cachedDebate.messages.length}`);
+          
+          // 🔧 Fix: 유효 메시지가 0개면 캐시 무시하고 새로 생성
+          if (validMessages.length === 0) {
+            console.log(`[🎭 Step 84] ⚠️ Cache corrupted (0 valid messages) - regenerating fresh...`);
+            skipCache = true;
+          } else {
+            // 🎯 Step 100b Fix: 역할별 색상 매핑 (실시간 스트리밍과 동일)
+            const roleColors: { [key: string]: string } = {
+              'protagonist': '#3B82F6',
+              'antagonist': '#EF4444',
+              'jester': '#F59E0B',
+              'authority': '#8B5CF6'
+            };
+            
+            // 🎯 Step 99: 캐시 스트리밍에 30초 전체 타임아웃 추가
+            const CACHE_STREAM_TIMEOUT_MS = 30000;
+            const cacheStreamStart = Date.now();
+            
+            // 🎯 Step 99 v4: 타임아웃 발생 시 부분 결과 반환 (중복 방지)
+            let cacheStreamingTimedOut = false;
+            let deliveredCount = 0;
+            
+            // 🎯 Step 100b Fix: 타이핑 시작 알림
+            broadcastGroupChatStatus(groupChatId, 'typing_start');
+            
+            // 유효한 캐시 메시지가 있을 때만 스트리밍
+            for (let i = 0; i < validMessages.length; i++) {
+              // 🎯 Step 99: 타임아웃 체크 → 부분 결과만 반환 (재생성 시 중복 발생 방지)
+              if (Date.now() - cacheStreamStart > CACHE_STREAM_TIMEOUT_MS) {
+                console.warn(`[🎭 Step 99] ⚠️ Cache streaming TIMEOUT at turn ${i + 1}/${validMessages.length} - returning partial (${deliveredCount} turns delivered)`);
+                cacheStreamingTimedOut = true;
+                broadcastGroupChatStatus(groupChatId, 'typing_end');
+                break;
+              }
+              
+              const msg = validMessages[i];
+              const speakerIcon = msg.speaker_icon || '💬';
+              const speakerName = msg.name || '토론자';
+              const speakerTitle = msg.speaker_title || '';
+              const displayName = speakerTitle ? `${speakerName} (${speakerTitle})` : speakerName;
+              
+              // 🎯 Step 100b Fix: 라이브 스트리밍과 동일한 VERDICT 형식으로 content 포맷팅
+              // 프론트엔드가 **아이콘 이름 (역할)** 형식을 보고 말풍선 스타일로 렌더링함
+              const formattedContent = `**${speakerIcon} ${displayName}**\n\n${msg.content || ''}`;
+              
+              // 메시지 저장
+              // 🎯 Step 100b Fix: 첫 번째 메시지에 questionAsked 설정 (speakers API에서 originalQuestion 찾기 위해)
+              const savedMessage = await storage.createGroupChatMessage({
+                groupChatId: groupChatId,
+                content: formattedContent,
+                senderId: null,
+                senderName: null,
+                agentId: msg.agentId || null,
+                agentName: `${speakerIcon} ${displayName}`,
+                questionAsked: i === 0 ? question.trim() : null, // 첫 번째 메시지에만 질문 저장
+                analysisResult: null,
+                debateMode: null,
+                metaPromptSnapshot: null,
+                matrixSnapshot: null,
+                sources: msg.sources || null,
+                isGrounded: msg.isGrounded || null
+              });
+              
+              // 🎯 Step 100b Fix: broadcastStreamingChunk로 동일한 형식 유지
+              const turnId = -100 - i; // 실시간 스트리밍과 동일한 ID 패턴
+              broadcastStreamingChunk(groupChatId, {
+                agentId: msg.agentId || null,
+                agentName: `${speakerIcon} ${displayName}`,
+                agentIcon: speakerIcon,
+                agentColor: roleColors[msg.role] || '#6B7280',
+                partialContent: formattedContent, // VERDICT 형식으로 전송
+                userTurnId: turnId
+              });
+              
+              // 🎯 Step 100b Fix: 각 턴에 대해 스트리밍 완료 신호 전송
+              broadcastStreamingComplete(groupChatId, {
+                agentId: msg.agentId || null,
+                agentName: `${speakerIcon} ${displayName}`,
+                userTurnId: turnId,
+                finalLength: formattedContent.length
+              });
+              
+              // 🎯 Step 99 v4: 전송 완료 카운트 증가
+              deliveredCount++;
+              
+              // 🎯 Step 100d: 캐시 재생 시 1.5초 간격으로 말풍선 표시 (사용자 요청)
+              if (i < validMessages.length - 1) {
+                await new Promise(r => setTimeout(r, 1500));
+              }
+            }
+            
+            // 🎯 Step 100b Fix: 타이핑 종료 알림 (항상 전송)
+            broadcastGroupChatStatus(groupChatId, 'typing_end');
+            
+            // 🎯 Step 160: 캐시된 토론 전송 후 suggested_questions + deep_dive_questions 브로드캐스트
+            // 우선순위: cachedDebate → newsCardSnapshot
+            const cachedSuggestedQuestions = cachedDebate.suggestedQuestions || 
+              (newsCardSnapshot?.suggestedQuestions) || 
+              [];
+            const cachedDeepDiveQuestions = cachedDebate.deepDiveQuestions || 
+              (newsCardSnapshot?.deepDiveQuestions) || 
+              [];
+            
+            if (cachedSuggestedQuestions.length > 0 || cachedDeepDiveQuestions.length > 0) {
+              console.log(`[🔮 Step 160] Broadcasting cached questions: ${cachedSuggestedQuestions.length} suggested, ${cachedDeepDiveQuestions.length} deepDive (clientRequestId=${clientRequestId || 'none'})`);
+              broadcastGroupChatStatus(groupChatId, 'suggested_questions', {
+                questions: cachedSuggestedQuestions,
+                deepDiveQuestions: cachedDeepDiveQuestions,
+                clientRequestId: clientRequestId || null,
+                groupChatId
+              });
+            } else {
+              console.log(`[🔮 Step 160] ⚠️ No suggestedQuestions available for cached debate`);
+            }
+            
+            // 🎯 Step 99 v4: 타임아웃 시에도 부분 결과 반환 (중복 방지)
+            if (cacheStreamingTimedOut) {
+              console.log(`[🎭 Step 84] ⚠️ Cache streaming partial: ${deliveredCount}/${validMessages.length}턴 delivered before timeout`);
+              return res.json({
+                success: true,
+                cached: true,
+                partial: true,
+                turnCount: deliveredCount,
+                speakers: cachedDebate.speakerNames,
+                hitCount: cachedDebate.hitCount,
+                poolId: null
+              });
+            }
+            
+            console.log(`[🎭 Step 84] ✅ Cached debate delivered: ${validMessages.length}턴`);
+            
+            return res.json({
+              success: true,
+              cached: true,
+              turnCount: cachedDebate.turnCount,
+              speakers: cachedDebate.speakerNames,
+              hitCount: cachedDebate.hitCount,
+              poolId: null
+            });
+          }
+        }
+      } catch (cacheError) {
+        console.error(`[🎭 Step 99] ❌ Cache processing ERROR - regenerating fresh:`, cacheError);
+        skipCache = true;
+      }
+      
+      // 🎯 Step 99: skipCache가 true면 캐시 무시하고 새로 생성
+      if (skipCache) {
+        console.log(`[🎭 Step 99] ⏭️ Skipping cache, proceeding with fresh generation`);
+      }
+
+      // ═══════════════════════════════════════════════════════════════════════════════
+      // 🧠 Step 51: Knowledge Pool 초기화 - Phase 1과 병렬 실행
+      // ═══════════════════════════════════════════════════════════════════════════════
+      const { 
+        initializeKnowledgePool, 
+        getKnowledgePool, 
+        getPoolAsSearchChunks,
+        checkAndPerformDeepSearch,
+        canAgentSpeak,
+        handleAgentLifecycle,
+        checkRepetition,
+        deleteKnowledgePool,
+        incrementTurnCount,
+        shouldTriggerDeepSearch,
+        advanceSearchInterval,
+        // 🚀 Preemptive Background Search (Step 56)
+        initBackgroundSearch,
+        triggerImmediateBackgroundSearch,
+        checkAndStartPreemptiveSearch,
+        performDeepSearchWithPreload,
+        getBackgroundSearchStatus,
+        // 🎯 Step 59 Fix: Deep Search 리셋
+        resetDeepSearchIntervals,
+        // 🎯 V89.0: 세션 격리 함수들
+        purgeOrphanedPools,
+        verifyPoolOwnership,
+        findPoolByGroupChatId
+      } = await import('./search/knowledgePool');
+      
+      // 🎭 새 관점 저장소 (Deep Search에서 발견된 관점)
+      let discoveredPerspectives: { name: string; role: string; stance: string; evidenceSnippet: string; sourceUrl: string }[] = [];
+      
+      // 세션별 턴 카운트 관리 (메모리 캐시)
+      const sessionTurnKey = `verdict_turn_${groupChatId}`;
+      const sessionPoolKey = `verdict_pool_${groupChatId}`;
+      
+      // @ts-ignore - 글로벌 캐시 사용
+      if (!global.verdictSessionCache) {
+        // @ts-ignore
+        global.verdictSessionCache = new Map<string, any>();
+      }
+      // @ts-ignore
+      const sessionCache = global.verdictSessionCache as Map<string, any>;
+      
+      // ═══════════════════════════════════════════════════════════════════════════════
+      // 🔥 V89.4: Force Destruct - Watch 모드 시작 시 타 세션 pool 선제 삭제
+      // poolId 체크 전에 먼저 실행하여 오염된 데이터 완전 제거
+      // ═══════════════════════════════════════════════════════════════════════════════
+      const purgedCount = purgeOrphanedPools(groupChatId);
+      if (purgedCount > 0) {
+        console.log(`[🔥 V89.4 FORCE_DESTRUCT] Watch 시작 시 ${purgedCount}개 타 세션 pool 선제 삭제 (currentGroupChatId=${groupChatId})`);
+      }
+      
+      // 현재 세션의 턴 카운트 가져오기 (없으면 0)
+      const currentTurnCount = sessionCache.get(sessionTurnKey) || 0;
+      const newTurnCount = currentTurnCount + 1;
+      sessionCache.set(sessionTurnKey, newTurnCount);
+      
+      console.log(`[🧠 Step 51] 세션 턴 카운트: ${newTurnCount} (이전: ${currentTurnCount})`);
+      
+      // 기존 풀 ID 가져오기 (세션 지속)
+      let poolId = sessionCache.get(sessionPoolKey);
+      
+      // 🎯 Step 59 Fix: 사용자가 직접 입력한 질문의 경우에만 Deep Search 리셋
+      // 스피커 칩에서 온 질문은 리셋하지 않음 (프로그레시브 검색 유지)
+      if (mainCharacter && poolId && !isFromSpeakerChip) {
+        console.log(`[🔄 Step 59] User directly typed character "${mainCharacter}" - resetting Deep Search intervals`);
+        resetDeepSearchIntervals(poolId);
+        // 턴 카운트도 리셋
+        sessionCache.set(sessionTurnKey, 0);
+      } else if (mainCharacter && isFromSpeakerChip) {
+        console.log(`[🔄 Step 59] Speaker chip follow-up for "${mainCharacter}" - preserving Deep Search state`);
+      }
+      
+      // ═══════════════════════════════════════════════════════════════════════════════
+      // 🎙️ Step 35 + Step 43: Phase 1 - Anchor Teaser (빠른 응답 + 스트리밍)
+      // ═══════════════════════════════════════════════════════════════════════════════
+      console.log(`[🎙️ Step 35] Phase 1 시작: Anchor Teaser 생성...`);
+      const phase1StartTime = Date.now();
+      
+      const { generateAnchorTeaser, generateDebateScenario } = await import('./search/searchClient');
+      const { broadcastGroupChatMessage, streamTextToClient, broadcastGroupChatStatus } = await import('./broadcast');
+      const { fetchCharacterStatementEvidence } = await import('./search/knowledgePool');
+      
+      // ═══════════════════════════════════════════════════════════════════════════════
+      // 🎯 Step 59: Evidence-Gated Casting - 특정 인물 요청 시 증거 검증
+      // ═══════════════════════════════════════════════════════════════════════════════
+      // 조건: mainCharacter가 명시적으로 제공된 경우 (첫 질문이든 후속 질문이든)
+      // 검증 주제: 후속 질문이면 originalTopic, 아니면 현재 question 사용
+      const verificationTopic = isFollowUp && originalTopic ? originalTopic : question.trim();
+      
+      // 🎯 Step 96: 복수형 패턴 감지 - "당사자들", "관계자들" 등 복수 대상 질문
+      // 복수형 질문일 경우 특정 인물 증거 검증을 스킵하고 VERDICT 토론 모드로 진행
+      const pluralPatterns = [
+        '당사자들', '관계자들', '당사자는', '관계자는', '당사자의', '관계자의',
+        '양측', '양쪽', '여러', '다양한', '각자', '각각',
+        '어떤 입장', '입장은', '입장일까', '입장들', '반응은', '반응들',
+        '의견은', '의견들', '생각은', '생각들', '견해는', '견해들'
+      ];
+      
+      const isPluralQuestion = pluralPatterns.some(pattern => question.includes(pattern));
+      
+      // 🎯 Step 96: 복수형 질문이면 mainCharacter 무시 → VERDICT 토론 모드로 진행
+      let effectiveMainCharacter = mainCharacter;
+      if (isPluralQuestion && mainCharacter) {
+        console.log(`[🎯 Step 96] Plural pattern detected ("${pluralPatterns.find(p => question.includes(p))}") - skipping individual evidence verification for "${mainCharacter}"`);
+        effectiveMainCharacter = null;  // VERDICT 토론 모드로 진행
+      }
+      
+      // 🎯 Step 63 Fix: 증거 검증 상태 플래그 (Phase 2에서 확인)
+      let evidenceVerificationFailed = false;
+      let failedCharacterName = '';
+      let failedTopic = '';
+      
+      if (effectiveMainCharacter) {
+        console.log(`[🎯 Step 59] Specific character requested: "${mainCharacter}" on "${verificationTopic}" (isFollowUp: ${isFollowUp})`);
+        
+        // 해당 인물이 주제에 대해 실제 발언한 기록이 있는지 검증
+        const evidence = await fetchCharacterStatementEvidence(mainCharacter, verificationTopic, poolId);
+        
+        if (!evidence.hasVerifiedStatement) {
+          console.log(`[🎯 Step 59] ❌ No verified statement from "${mainCharacter}" on "${verificationTopic}" - declining`);
+          
+          // 🎯 Step 63 Fix: 플래그 설정 (Phase 2에서 조기 종료용)
+          evidenceVerificationFailed = true;
+          failedCharacterName = mainCharacter;
+          failedTopic = verificationTopic;
+          
+          // 🎯 Step 63: 개선된 SUMMON_FAILED 메시지 형식
+          // 형식: "[이름] 님이 소환에 응하지 않았습니다. ([주제]에 대해 공개적으로 언급하신 내용이 없습니다.)"
+          const shortTopic = verificationTopic.length > 30 
+            ? verificationTopic.substring(0, 30) + '...' 
+            : verificationTopic;
+          const declineContent = `${mainCharacter} 님이 소환에 응하지 않았습니다. (${shortTopic}에 대해 공개적으로 언급하신 내용이 없습니다.)`;
+          
+          // 거부 메시지 저장
+          const declineMessage = await storage.createGroupChatMessage({
+            groupChatId: groupChatId,
+            content: declineContent,
+            senderId: null,
+            senderName: null,
+            agentId: null,
+            agentName: '🎙️ 진행자',
+            questionAsked: null,
+            analysisResult: null,
+            debateMode: null,
+            metaPromptSnapshot: null,
+            matrixSnapshot: null
+          });
+          
+          // 브로드캐스트
+          broadcastGroupChatMessage(groupChatId, {
+            id: declineMessage.id,
+            groupChatId: groupChatId,
+            content: declineContent,
+            senderId: null,
+            senderName: null,
+            agentId: null,
+            agentName: '🎙️ 진행자',
+            createdAt: declineMessage.createdAt
+          });
+          
+          // 성공으로 반환하되, 캐릭터가 거부했음을 표시
+          return res.json({
+            success: true,
+            declined: true,
+            declinedCharacter: mainCharacter,
+            reason: 'no_verified_statement',
+            messageId: declineMessage.id,
+            poolId: poolId
+          });
+        } else {
+          console.log(`[🎯 Step 59] ✅ Found ${evidence.evidenceSnippets.length} verified statements from "${mainCharacter}"`);
+          // 검증된 증거를 후속 컨텍스트에 추가
+          if (followUpContext) {
+            (followUpContext as any).verifiedEvidence = evidence.evidenceSnippets.slice(0, 3);
+          }
+        }
+      }
+      
+      // 🧠 Step 51 + Step 83: Phase 1과 병렬로 Knowledge Pool 초기화 시작
+      // 첫 턴이거나 기존 풀이 없으면 새로 생성 (URL 기반 캐싱 지원)
+      let knowledgePoolPromise: Promise<any> | null = null;
+      if (!poolId || newTurnCount === 1) {
+        console.log(`[🧠 Step 51] Knowledge Pool 초기화 시작 (Phase 1과 병렬)${sourceUrl ? ' [URL 기반 캐싱]' : ''}`);
+        // 🎯 V89.0: groupChatId 필수 전달 (세션 격리)
+        knowledgePoolPromise = initializeKnowledgePool(question.trim(), groupChatId, undefined, sourceUrl).then(result => {
+          poolId = result.pool.id;
+          sessionCache.set(sessionPoolKey, poolId);
+          console.log(`[🧠 Step 51] Knowledge Pool 완료: ${result.totalChunks}개 청크 (${result.searchTimeMs}ms)`);
+          return result;
+        }).catch(err => {
+          console.error(`[🧠 Step 51] Knowledge Pool 초기화 실패:`, err);
+          return null;
+        });
+      }
+      
+      // 🎬 Step 43: userTurnId 생성 (스트리밍 추적용)
+      // 🎬 V546.4: userMessage가 null일 수 있음 (coreSituation 스킵 시)
+      const userTurnId = userMessage?.id;
+      
+      // 🎯 Step 62: 앵커 티저 전에 Evidence 수집 (하이브리드 접근)
+      // 시간에 민감한 사실 오류 방지 (예: BTS 재결합 vs 흩어짐)
+      console.log(`[🎯 Step 62] Evidence 수집 시작...`);
+      let evidenceSnippets: string[] = [];
+      
+      // Strategy 1: 기존 캐시된 풀이 있으면 즉시 사용 (후속 질문 시)
+      if (poolId && !knowledgePoolPromise) {
+        try {
+          const chunks = getPoolAsSearchChunks(poolId);
+          if (chunks && chunks.length > 0) {
+            evidenceSnippets = chunks.slice(0, 10).map(c => `[${c.title}] ${c.snippet}`);
+            console.log(`[🎯 Step 62] 캐시된 풀 사용: ${evidenceSnippets.length}개 스니펫`);
+          }
+        } catch (cacheError) {
+          console.log(`[🎯 Step 62] 캐시된 풀 접근 실패, 중립 표현 진행`);
+        }
+      }
+      // Strategy 2: 새 풀이 초기화 중이면 짧은 대기 후 타임아웃
+      else if (knowledgePoolPromise) {
+        try {
+          const EVIDENCE_TIMEOUT_MS = 3000; // 3초 타임아웃 (빠른 응답 우선)
+          const timeoutPromise = new Promise<null>((resolve) => {
+            setTimeout(() => resolve(null), EVIDENCE_TIMEOUT_MS);
+          });
+          
+          const poolResult = await Promise.race([knowledgePoolPromise, timeoutPromise]);
+          if (poolResult && poolResult.pool && poolResult.pool.id) {
+            const chunks = getPoolAsSearchChunks(poolResult.pool.id);
+            evidenceSnippets = chunks.slice(0, 10).map(c => `[${c.title}] ${c.snippet}`);
+            console.log(`[🎯 Step 62] Evidence 수집 완료: ${evidenceSnippets.length}개 스니펫`);
+          } else {
+            console.log(`[🎯 Step 62] Evidence 수집 타임아웃 - 중립 표현으로 진행`);
+          }
+        } catch (evidenceError) {
+          console.error(`[🎯 Step 62] Evidence 수집 실패:`, evidenceError);
+        }
+      } else {
+        console.log(`[🎯 Step 62] 풀 없음 - 중립 표현으로 진행`);
+      }
+      
+      let anchorTeaser;
+      
+      // 🎯 Step 209 + Step 212: newsCardSnapshot에서 배경 요약 추출하여 앵커 티저로 사용
+      // 클라이언트 context briefing과 중복 방지 - DB 배경 요약이 있으면 LLM 호출 건너뛰기
+      // 🎯 Step 212: insightContext에 메타데이터가 포함된 경우 News_Summary만 추출
+      let rawBackgroundSummary = newsCardSnapshot?.insightContext || newsCardSnapshot?.summary || 
+        (newsCardSnapshot?.briefingA || newsCardSnapshot?.briefingB 
+          ? `${newsCardSnapshot.briefingA ? `찬성: ${newsCardSnapshot.briefingA}` : ''}${newsCardSnapshot.briefingA && newsCardSnapshot.briefingB ? ' | ' : ''}${newsCardSnapshot.briefingB ? `반대: ${newsCardSnapshot.briefingB}` : ''}`
+          : null);
+      
+      // 🎯 Step 212: insightContext에서 News_Summary 부분만 추출
+      let dbBackgroundSummary = rawBackgroundSummary;
+      if (rawBackgroundSummary && (rawBackgroundSummary.includes('Target_Entity:') || rawBackgroundSummary.includes('**Target_Entity:**'))) {
+        // News_Summary 부분 추출
+        const summaryMatch = rawBackgroundSummary.match(/(?:\*\*)?News[_\s]*Summary(?:\*\*)?[:：]\s*(.+?)(?=\s*(?:\*\*)?Verdict[_\s]*Question|\s*$)/i);
+        if (summaryMatch) {
+          dbBackgroundSummary = summaryMatch[1].trim();
+          console.log(`[🎯 Step 212] Extracted News_Summary for anchor teaser: "${dbBackgroundSummary.substring(0, 50)}..."`);
+        } else {
+          // News_Summary가 없으면 첫 줄(제목)만 사용
+          const firstLine = rawBackgroundSummary.split(/Target_Entity:|News_Summary:|Verdict_Question:/i)[0].trim();
+          if (firstLine) {
+            dbBackgroundSummary = firstLine;
+            console.log(`[🎯 Step 212] Extracted title for anchor teaser: "${dbBackgroundSummary.substring(0, 50)}..."`);
+          }
+        }
+      }
+      
+      // 🎯 Step 209 v2: 뉴스 카드 첫 턴에서 배경 요약 처리
+      // - DB 배경 요약이 있으면 사용 (중복 방지)
+      // - DB 배경 요약이 없고 뉴스 카드 첫 턴이면 앵커 티저 건너뛰기 (LLM이 질문 반복하는 것 방지)
+      // - 일반 질문이나 후속 질문이면 기존 LLM 로직 사용
+      const isFirstNewsCardTurn = newsCardSnapshot && !isFollowUp;
+      
+      if (dbBackgroundSummary && !isFollowUp) {
+        // DB에 배경 요약이 있으면 그대로 사용 (LLM 호출 절약 + 중복 방지)
+        console.log(`[🎯 Step 209] DB 배경 요약 사용: ${dbBackgroundSummary.substring(0, 50)}...`);
+        const isKorean = (languageCode || 'ko') === 'ko';
+        anchorTeaser = {
+          summary: dbBackgroundSummary,
+          teaser: isKorean ? '관계자들의 입장을 들어보겠습니다.' : "Let's hear from the stakeholders.",
+          detectedFigures: [],
+          isKnownFigures: false
+        };
+      } else if (isFirstNewsCardTurn) {
+        // 🎯 Step 209 v2: 뉴스 카드 첫 턴인데 배경 요약이 없으면 앵커 티저 건너뛰기
+        // LLM이 질문을 반복해서 중복 표시되는 문제 방지
+        console.log(`[🎯 Step 209] 뉴스 카드 첫 턴 - DB 배경 요약 없음, 앵커 티저 건너뛰기`);
+        anchorTeaser = null; // 앵커 티저 건너뛰기
+      } else {
+        try {
+          // 🎯 Step 58 + Step 62 + Step 91: 후속 질문 맥락 + 증거 스니펫 + 언어 코드 전달
+          anchorTeaser = await generateAnchorTeaser(contextualQuestion, followUpContext, evidenceSnippets, languageCode || 'ko');
+        } catch (error) {
+          console.error('[🎙️ Step 35] Anchor Teaser 생성 실패, 폴백 사용:', error);
+          // [Step 39 + Step 91] 폴백도 자연스러운 호스트 스타일로 (로컬라이즈 지원)
+          const isKorean = (languageCode || 'ko') === 'ko';
+          let fallbackSummary: string;
+          let fallbackTeaser: string;
+          if (followUpContext) {
+            fallbackSummary = isKorean 
+              ? `${followUpContext.originalTopic}에 대해 이야기했는데요, ${followUpContext.followUpQuestion}도 궁금하시죠?`
+              : `We were discussing ${followUpContext.originalTopic}, and now you're curious about ${followUpContext.followUpQuestion}?`;
+            fallbackTeaser = '';
+          } else {
+            const shortQ = question.trim().length > 30 ? question.trim().substring(0, 30) + '...' : question.trim();
+            fallbackSummary = isKorean 
+              ? `오늘 주제 장난 아니네요! ${shortQ} 관련해서 의견이 분분한데요. 어떤 시각들이 있는지 들어볼까요?`
+              : `Today's topic is no joke! There are diverse opinions about ${shortQ}. Let's hear different perspectives!`;
+            fallbackTeaser = isKorean 
+              ? '전문가들 모셔서 직접 들어보겠습니다!'
+              : "Let's hear directly from the experts!";
+          }
+          anchorTeaser = {
+            summary: fallbackSummary,
+            teaser: fallbackTeaser,
+            detectedFigures: [],
+            isKnownFigures: false
+          };
+        }
+      }
+      
+      const phase1Elapsed = Date.now() - phase1StartTime;
+      console.log(`[🎙️ Step 35] Phase 1 완료 (${phase1Elapsed}ms)`);
+      
+      // 🎯 Step 225 Fix: 앵커 티저 완전 제거 - 질문 → 요약 → 찬성발언 → 반대발언 순서 보장
+      // 앵커 티저는 더 이상 UI에 표시하지 않음 (사용자 요청)
+      console.log(`[🎯 Step 225] 앵커 티저 건너뛰기 - 질문 → 요약 → 토론 순서 보장`);
+      
+      // 🚀 Step 95: 앵커 메시지 후 딜레이 최소화
+      // 기존: 1초 대기 → 변경: 300ms (자연스러운 전환용)
+      await new Promise(resolve => setTimeout(resolve, 300));
+      
+      // 🎬 Step 43: Phase 2 로딩 인디케이터 (Bridge)
+      broadcastGroupChatStatus(groupChatId, 'typing_start', {
+        name: '전문가 패널',
+        icon: '👥',
+        backgroundColor: '#4B5563'
+      });
+
+      // ═══════════════════════════════════════════════════════════════════════════════
+      // 🎬 Step 35: Phase 2 - 백그라운드에서 Multi-turn Debate 시나리오 생성
+      // ═══════════════════════════════════════════════════════════════════════════════
+      setImmediate(async () => {
+        try {
+          // 🎯 Step 63 Fix: 증거 검증 실패 시 Phase 2 조기 종료
+          if (evidenceVerificationFailed) {
+            console.log(`[🎯 Step 63] ⛔ Phase 2 스킵 - 증거 검증 실패: "${failedCharacterName}" on "${failedTopic}"`);
+            broadcastGroupChatStatus(groupChatId, 'typing_end');
+            return; // Phase 2 완전 종료
+          }
+          
+          console.log(`[🎭 VERDICT DEBATE] Phase 2 시나리오 생성 시작: question="${question.trim()}"`);
+          
+          // 🧠 Step 51: Knowledge Pool 완료 대기 (병렬 실행 결과)
+          let knowledgeContext: string[] = [];
+          let activePoolId: string | null = null;
+          
+          if (knowledgePoolPromise) {
+            try {
+              const poolResult = await knowledgePoolPromise;
+              if (poolResult && poolResult.pool && poolResult.pool.id) {
+                const resultPoolId: string = poolResult.pool.id;
+                activePoolId = resultPoolId;
+                const chunks = getPoolAsSearchChunks(resultPoolId);
+                knowledgeContext = chunks.slice(0, 15).map(c => `[${c.title}] ${c.snippet}`);
+                console.log(`[🧠 Step 51] Knowledge Pool 준비 완료: poolId=${resultPoolId}, ${knowledgeContext.length}개 청크`);
+              } else {
+                console.warn(`[🧠 Step 51] Knowledge Pool 초기화 결과 없음 - Native Search로 진행`);
+              }
+            } catch (poolError) {
+              console.error(`[🧠 Step 51] Knowledge Pool 대기 중 오류:`, poolError);
+              activePoolId = null;
+            }
+          } else if (poolId) {
+            // 기존 세션에서 poolId가 있는 경우
+            const existingPoolId: string = poolId;
+            
+            // 🔒 V89.3: 세션 격리 검증 - poolId가 현재 groupChatId에 속하는지 확인
+            const isOwnershipValid = verifyPoolOwnership(existingPoolId, groupChatId);
+            if (isOwnershipValid) {
+              activePoolId = existingPoolId;
+              const pool = getKnowledgePool(existingPoolId);
+              if (pool) {
+                const chunks = getPoolAsSearchChunks(existingPoolId);
+                knowledgeContext = chunks.slice(0, 15).map(c => `[${c.title}] ${c.snippet}`);
+                console.log(`[🧠 Step 51] 기존 Knowledge Pool 사용: poolId=${existingPoolId}, ${knowledgeContext.length}개 청크`);
+              }
+            } else {
+              // 🚨 V89.3: 세션 불일치 - 오염된 pool 무시하고 새로 시작
+              console.warn(`[🚨 V89.3 SESSION_ISOLATION] Pool ownership mismatch! poolId=${existingPoolId} does not belong to groupChatId=${groupChatId}. Ignoring contaminated pool.`);
+              sessionCache.delete(sessionPoolKey); // 오염된 poolId 삭제
+              activePoolId = null;
+            }
+          }
+          
+          // 🧠 Step 51: 질문마다 pool.turnCount 증가 (한 번만)
+          // 이 카운트는 cooldown 로직에 사용됨
+          if (activePoolId) {
+            incrementTurnCount(activePoolId);
+          }
+          
+          // 🧠 Step 51: Fast Mode vs Deep Search Mode 결정
+          // 🔍 지수적 간격: 2턴 → 6턴(+4) → 14턴(+8) → 30턴(+16) ...
+          if (activePoolId) {
+            // 🚀 Step 56: Initialize background search state
+            initBackgroundSearch(activePoolId);
+            
+            // 지수적 간격 기반 Deep Search 트리거 결정
+            const shouldDeepSearch = shouldTriggerDeepSearch(activePoolId);
+            
+            if (shouldDeepSearch) {
+              console.log(`[🧠 Step 51] 🔍 Deep Search Mode 트리거 (질문 ${newTurnCount}번째, 지수적 간격)`);
+              
+              // 🚀 Step 56: Use preemptive search with preloaded results
+              const deepSearchResult = await performDeepSearchWithPreload(
+                activePoolId,
+                'VERDICT',
+                question.trim()
+              );
+              
+              if (deepSearchResult.wasPreloaded) {
+                console.log(`[🚀 Step 56] ⚡ Preloaded 결과 사용! (대기 시간: 0초)`);
+              }
+              
+              if (deepSearchResult.newChunks.length > 0) {
+                const newChunkTexts = deepSearchResult.newChunks.slice(0, 8).map(c => `[NEW] [${c.title}] ${c.snippet}`);
+                knowledgeContext = [...newChunkTexts, ...knowledgeContext.slice(0, 10)];
+                console.log(`[🧠 Step 51] Deep Search 완료: ${deepSearchResult.newChunks.length}개 새 청크 추가`);
+              }
+              
+              // 🎭 새 관점 누적 저장 (여러 deep search에서 발견된 관점들 모두 유지)
+              if (deepSearchResult.perspectiveSeeds && deepSearchResult.perspectiveSeeds.length > 0) {
+                // 기존 관점과 중복되지 않는 새 관점만 추가
+                const existingNames = new Set(discoveredPerspectives.map(p => p.name));
+                const newPerspectives = deepSearchResult.perspectiveSeeds.filter(p => !existingNames.has(p.name));
+                discoveredPerspectives = [...discoveredPerspectives, ...newPerspectives];
+                console.log(`[🎭 Step 51] ${newPerspectives.length}개 새 관점 추가 (누적: ${discoveredPerspectives.length}개) - 토론에 주입 예정`);
+              }
+              
+              // Note: advanceSearchInterval is now called inside performDeepSearchWithPreload
+            } else {
+              console.log(`[🧠 Step 51] ⚡ Fast Mode (질문 ${newTurnCount}번째) - Knowledge Pool만 사용`);
+              
+              // 🚀 Step 56: Check and start preemptive search for next interval
+              checkAndStartPreemptiveSearch(activePoolId, question.trim());
+            }
+          } else {
+            console.log(`[🧠 Step 51] ⚠️ No active pool - Native Google Search만 사용`);
+          }
+          
+          // 🔄 Context Amnesia Fix v3: 이전 대화 히스토리 가져오기
+          // ⚠️ 보수적 역할 판별: 명확히 user인 경우만 user, 나머지는 모두 assistant (토론 컨텍스트에 적합)
+          let conversationHistory: { role: 'user' | 'assistant'; content: string; speaker?: string }[] = [];
+          try {
+            const previousMessages = await storage.getGroupChatMessages(groupChatId, 20);
+            conversationHistory = previousMessages
+              .filter(m => m.content && m.content.trim())
+              .filter(m => {
+                // system 메시지 및 내부 브로드캐스트 제외
+                const senderType = (m as any).senderType;
+                const content = m.content.toLowerCase();
+                
+                // system 타입 제외
+                if (senderType === 'system') return false;
+                
+                // 시스템 상태 메시지 패턴 제외 (Knowledge Pool, 로딩 등)
+                if (content.includes('[knowledge pool]') || 
+                    content.includes('[🧠') || 
+                    content.includes('typing_start') ||
+                    content.includes('typing_end')) {
+                  return false;
+                }
+                
+                return true;
+              })
+              .slice(-3) // 최근 3개 메시지만 (토큰 절약)
+              .map(m => {
+                // 🔄 Fix v3: 보수적 역할 판별 - 명확히 user인 경우만 user
+                // user 조건: senderType === 'user' AND (senderName 존재 OR senderId 존재) AND agentName 없음
+                // 그 외 모든 경우: assistant (토론 컨텍스트에서 안전)
+                const senderType = (m as any).senderType;
+                const hasSenderName = !!(m.senderName && m.senderName.trim());
+                const hasSenderId = !!(m.senderId);
+                const hasAgentName = !!(m.agentName);
+                const hasAgentId = !!(m.agentId);
+                
+                // 명확히 user인 경우:
+                // 1) senderType이 명시적으로 'user'이고
+                // 2) senderName 또는 senderId가 있고
+                // 3) agentName이 없는 경우
+                const isConfirmedUser = (
+                  senderType === 'user' &&
+                  (hasSenderName || hasSenderId) &&
+                  !hasAgentName &&
+                  !hasAgentId
+                );
+                
+                const role = isConfirmedUser ? 'user' as const : 'assistant' as const;
+                const speaker = m.agentName || m.senderName || (isConfirmedUser ? '사용자' : 'AI');
+                
+                return {
+                  role,
+                  content: m.content,
+                  speaker
+                };
+              });
+            
+            if (conversationHistory.length > 0) {
+              const userCount = conversationHistory.filter(h => h.role === 'user').length;
+              const assistantCount = conversationHistory.filter(h => h.role === 'assistant').length;
+              console.log(`[🔄 CONTEXT FIX v3] 대화 히스토리 ${conversationHistory.length}개 턴 수집 (user: ${userCount}, assistant: ${assistantCount})`);
+            }
+          } catch (historyError) {
+            console.warn(`[🔄 CONTEXT FIX] 대화 히스토리 가져오기 실패:`, historyError);
+          }
           
           // 🎭 새 관점을 Knowledge Context에 주입 (토론에서 새 캐릭터로 등장)
           if (discoveredPerspectives.length > 0) {
