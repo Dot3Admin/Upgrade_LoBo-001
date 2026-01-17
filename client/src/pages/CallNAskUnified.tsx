@@ -10808,6 +10808,18 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                 <User className="w-3.5 h-3.5" />
                 <span>{hasPersona ? t('callnask:characters.addMe') : t('callnask:characters.setProfile')}</span>
               </button>
+              {/* V543.1: 프로필 편집 버튼 - 프로필 설정된 경우에만 표시 */}
+              {hasPersona && (
+                <button
+                  type="button"
+                  onClick={() => setShowUserPersonaModal(true)}
+                  className="flex items-center justify-center w-8 h-8 rounded-full bg-slate-700 border border-slate-600 text-slate-400 hover:bg-slate-600 hover:text-cyan-400 transition-all"
+                  title={t('callnask:characters.editProfile')}
+                  data-testid="button-edit-profile-v2"
+                >
+                  <Edit3 className="w-3.5 h-3.5" />
+                </button>
+              )}
             </div>
           </div>
 
@@ -11413,6 +11425,18 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
               <User className="w-3.5 h-3.5" />
               <span>{hasPersona ? t('callnask:characters.addMe') : t('callnask:characters.setProfile')}</span>
             </button>
+            {/* V543.1: 프로필 편집 버튼 - 프로필 설정된 경우에만 표시 */}
+            {hasPersona && (
+              <button
+                type="button"
+                onClick={() => setShowUserPersonaModal(true)}
+                className="flex items-center justify-center w-8 h-8 rounded-full bg-slate-700 border border-slate-600 text-slate-400 hover:bg-slate-600 hover:text-cyan-400 transition-all"
+                title={t('callnask:characters.editProfile')}
+                data-testid="button-edit-profile"
+              >
+                <Edit3 className="w-3.5 h-3.5" />
+              </button>
+            )}
           </div>
         </div>
       )}
