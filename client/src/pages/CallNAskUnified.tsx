@@ -10037,8 +10037,9 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
       let storySoFar: string | undefined;
       let recentContext: string | undefined;
       
-      // 🎬 V550.1 DEBUG: sceneHistory와 watchModeTurns 상태 로깅
-      console.log(`[🎬 V550.1 DEBUG] sceneHistory.length=${sceneHistory.length}, watchModeTurns.length=${watchModeTurns.length}, currentSceneNumber=${currentSceneNumber}`);
+      // 🎬 V550.1 DEBUG: 전체 상태 로깅 (displayedMessages 포함)
+      const assistantMsgs = displayedMessages.filter(m => m.role === 'assistant');
+      console.log(`[🎬 V550.1 DEBUG] sceneHistory=${sceneHistory.length}, watchModeTurns=${watchModeTurns.length}, displayedMessages=${displayedMessages.length}, assistantMsgs=${assistantMsgs.length}, currentScene=${currentSceneNumber}`);
       if (sceneHistory.length > 0) {
         console.log(`[🎬 V550.1 DEBUG] sceneHistory summaries:`, sceneHistory.map(s => ({ sceneNumber: s.sceneNumber, hasSummary: !!s.summary, summaryPreview: s.summary?.slice(0, 50) })));
       }
@@ -10063,16 +10064,18 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
       
       // 직전 씬의 마지막 15문장 추출 (원본 그대로)
       // 🎬 V550.1: watchModeTurns 우선, 없으면 displayedMessages fallback
-      const turnsSource = watchModeTurns.length > 0 ? watchModeTurns : displayedMessages.filter(m => m.role === 'assistant');
+      const turnsSource = watchModeTurns.length > 0 ? watchModeTurns : assistantMsgs;
+      console.log(`[🎬 V550.1 DEBUG] turnsSource: using ${watchModeTurns.length > 0 ? 'watchModeTurns' : 'assistantMsgs'}, count=${turnsSource.length}`);
+      
       if (turnsSource.length > 0) {
         const recentTurns = turnsSource.slice(-10); // 최근 10턴
         const allContent = recentTurns.map(t => t.content).join('\n');
         // 문장 분리 후 마지막 15문장
         const sentences = allContent.split(/(?<=[.!?。！？])\s+/).filter(s => s.trim().length > 5);
         recentContext = sentences.slice(-15).join(' ');
-        if (recentContext) {
-          console.log(`[🎬 V550.1] recentContext from ${watchModeTurns.length > 0 ? 'watchModeTurns' : 'displayedMessages'}: ${sentences.length} sentences → last 15`);
-        }
+        console.log(`[🎬 V550.1] recentContext generated: ${sentences.length} sentences → ${recentContext?.length || 0} chars`);
+      } else {
+        console.log(`[🎬 V550.1 DEBUG] turnsSource is empty - no recentContext generated`);
       }
       
       const scenarioContext = {
