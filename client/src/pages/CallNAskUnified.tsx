@@ -10899,7 +10899,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
           <button
             type="button"
             disabled={!hasMinChars || !hasGenre}
-            onClick={() => {
+            onClick={() =>
               // 🌍 V530.3: Multi-language genre labels based on selectedCountry
               const genreLabelsByLang: Record<string, Record<string, string>> = {
                 ko: { romance: '로맨스', possession: '빙의', regression: '회귀', office: '오피스', school: '학원물', fantasy: '판타지', comedy: '코미디', fanfic: '팬픽' },
