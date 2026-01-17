@@ -9264,6 +9264,20 @@ ${displayNames.map((name: string, i: number) => `  ${i + 1}. ${name}`).join('\n'
 ═══════════════════════════════════════════════════════════════════════════════`)
       : '';
       
+      // 🎬 V550.0: 컨텍스트 재구성 - storySoFar (요약) + recentContext (직전 15문장)
+      const storySoFar = options?.scenarioContext?.storySoFar;
+      const recentContext = options?.scenarioContext?.recentContext;
+      const hasContextReconstruction = !!(storySoFar || recentContext);
+      
+      const contextReconstructionBlock = hasContextReconstruction ? (isKoreanLangFallback
+        ? `\n📚 **[STORY CONTEXT - 이야기 맥락]**\n═══════════════════════════════════════════════════════════════════════════════\n${storySoFar ? `📖 **지금까지의 줄거리:**\n${storySoFar}\n\n` : ''}${recentContext ? `📍 **직전 문맥 (최근 15문장):**\n"${recentContext}"\n\n` : ''}⚠️ **필수 지시사항:**\n1. 위 맥락을 바탕으로 이야기를 자연스럽게 이어가라!\n2. 이전 씬에서 설정된 인물 관계, 감정 상태, 갈등을 유지하라!\n3. 갑작스러운 성격 변화나 설정 충돌을 피하라!\n═══════════════════════════════════════════════════════════════════════════════`
+        : `\n📚 **[STORY CONTEXT]**\n═══════════════════════════════════════════════════════════════════════════════\n${storySoFar ? `📖 **Story So Far:**\n${storySoFar}\n\n` : ''}${recentContext ? `📍 **Recent Context (Last 15 sentences):**\n"${recentContext}"\n\n` : ''}⚠️ **Requirements:**\n1. Continue the story naturally based on the context above!\n2. Maintain character relationships, emotional states, and conflicts from previous scenes!\n3. Avoid sudden personality changes or setting contradictions!\n═══════════════════════════════════════════════════════════════════════════════`)
+      : '';
+      
+      if (hasContextReconstruction) {
+        console.log(`[🎬 V550.0] Context Reconstruction applied: storySoFar=${storySoFar?.length || 0}chars, recentContext=${recentContext?.length || 0}chars`);
+      }
+      
       // 🔄 Step 1: Scene Continuation Guard - 장면 확장 시 반복 방지
       const previousSceneLastContent = options?.scenarioContext?.previousSceneLastContent;
       const currentSceneLabel = options?.scenarioContext?.currentSceneLabel;
@@ -9531,6 +9545,7 @@ ${languageEnforcementRule}
 ${situationPriorityRule}
 ${separationGuardRule}
 ${honorificsFreeze}
+${contextReconstructionBlock}
 ${sceneContinuationGuard}
 ${literaryContentEngine}
 `
@@ -9558,6 +9573,7 @@ ${languageEnforcementRule}
 ${situationPriorityRule}
 ${separationGuardRule}
 ${honorificsFreeze}
+${contextReconstructionBlock}
 ${sceneContinuationGuard}
 ${literaryContentEngine}
 `;

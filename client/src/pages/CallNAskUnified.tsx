@@ -4953,6 +4953,54 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
         // Scene break 마커 추가 (현재 턴 수를 Scene 1의 종료 지점으로 기록)
         setSceneBreakMarkers(prev => [...prev, currentTurnCount]);
         console.log(`[🎬 V162.8] Scene break marker added at turn ${currentTurnCount}`);
+        
+        // 🎬 V550.0: 씬 완료 시 자동 요약 생성 - 종료된 씬의 내용을 2~3줄로 요약
+        const endingSceneNumber = currentSceneNumber;
+        const endingSceneStartIndex = sceneBreakMarkers.length > 0 ? sceneBreakMarkers[sceneBreakMarkers.length - 1] : 0;
+        const endingSceneTurns = watchModeTurns.slice(endingSceneStartIndex, currentTurnCount);
+        
+        if (endingSceneTurns.length > 0) {
+          console.log(`[🎬 V550.0] Auto-summarizing Scene ${endingSceneNumber}: ${endingSceneTurns.length} turns`);
+          
+          // 비동기 요약 생성 (UI 블로킹 없음)
+          (async () => {
+            try {
+              setIsGeneratingSceneSummary(true);
+              const messagesForSummary = endingSceneTurns.map(t => ({
+                speaker: t.speaker || 'Narrator',
+                content: t.content
+              }));
+              
+              const summaryResponse = await fetch('/api/scene/summarize', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                  sceneNumber: endingSceneNumber,
+                  messages: messagesForSummary,
+                  currentSettings: scenarioFields,
+                  genre: selectedGenre,
+                  topic: originalTopic
+                })
+              });
+              
+              if (summaryResponse.ok) {
+                const summaryData = await summaryResponse.json();
+                console.log(`[🎬 V550.0] Scene ${endingSceneNumber} summary generated:`, summaryData.summary?.slice(0, 100));
+                
+                // sceneHistory에 요약 저장
+                setSceneHistory(prev => prev.map(s => 
+                  s.sceneNumber === endingSceneNumber 
+                    ? { ...s, summary: summaryData.summary || '', keyConflict: summaryData.keyConflict || '', cliffhanger: summaryData.cliffhanger || '' }
+                    : s
+                ));
+              }
+            } catch (err) {
+              console.error(`[🎬 V550.0] Scene summary generation failed:`, err);
+            } finally {
+              setIsGeneratingSceneSummary(false);
+            }
+          })();
+        }
       }
     } else {
       // Case B: 설정 유지 → 대화 이어가기
@@ -9978,6 +10026,36 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
       const adjustedTokens = Math.max(1000, Math.round(scenarioTargetTokens * tokenMultiplier));
       console.log(`[🎬 V535.1] Token budget: ${scenarioTargetTokens} × ${tokenMultiplier} (${characterCount} chars) = ${adjustedTokens}`);
       
+      // 🎬 V550.0: 컨텍스트 재구성 - storySoFar (요약) + recentContext (직전 15문장)
+      // 오래된 씬들: 저장된 sceneSummary들만 합쳐서 '지금까지의 줄거리' 섹션
+      // 가장 최근 씬: 마지막 15문장 정도를 원본 그대로 '직전 문맥' 섹션
+      let storySoFar: string | undefined;
+      let recentContext: string | undefined;
+      
+      if (sceneHistory.length > 1) {
+        // 오래된 씬들의 요약만 합침 (마지막 씬 제외)
+        const olderScenes = sceneHistory.slice(0, -1);
+        const summaries = olderScenes
+          .filter(s => s.summary && s.summary.trim())
+          .map(s => `[Scene ${s.sceneNumber}] ${s.summary}`);
+        if (summaries.length > 0) {
+          storySoFar = summaries.join('\n');
+          console.log(`[🎬 V550.0] storySoFar: ${olderScenes.length} scenes summarized`);
+        }
+      }
+      
+      // 직전 씬의 마지막 15문장 추출 (원본 그대로)
+      if (watchModeTurns.length > 0) {
+        const recentTurns = watchModeTurns.slice(-10); // 최근 10턴
+        const allContent = recentTurns.map(t => t.content).join('\n');
+        // 문장 분리 후 마지막 15문장
+        const sentences = allContent.split(/(?<=[.!?。！？])\s+/).filter(s => s.trim().length > 5);
+        recentContext = sentences.slice(-15).join(' ');
+        if (recentContext) {
+          console.log(`[🎬 V550.0] recentContext: ${sentences.length} sentences → last 15`);
+        }
+      }
+      
       const scenarioContext = {
         time: inheritedTime,
         location: inheritedLocation,
@@ -9992,12 +10070,15 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
         fanficOptions: mergedFanficOptions,
         // 🎬 V520.10: Visual Narrative 플래그 - 창작 장르면 무조건 true
         visualNarrative: isCreativeGenre ? true : undefined,
-        // 🎬 Step 1: 이전 씬 마지막 컨텐츠 (반복 방지용)
+        // 🎬 Step 1: 이전 씬 마지막 컨텐츠 (반복 방지용) - V550.0에서 recentContext로 대체
         previousSceneLastContent,
         // 🎬 Step 1: Scene 라벨 (연장 추적용)
         currentSceneLabel,
         // 🎭 V500.0: Phase 5 - 유저 프로필 ("나" 인물 정보)
         userPersonaInfo,
+        // 🎬 V550.0: 새로운 컨텍스트 포맷 - 토큰 효율적인 맥락 전달
+        storySoFar,
+        recentContext,
       };
       
       // 🌐 V545: 첫 씬 생성 시 스토리 언어 고정 - 이후 씬은 동일 언어로 생성됨

@@ -8753,6 +8753,16 @@ ${lastScene.cliffhanger}
           targetTokens: scenarioContext.targetTokens, // 🎬 V265.0: 토큰 기반 콘텐츠 분량
           fanficOptions: scenarioContext.fanficOptions // 🚨 V146.0: 5-Tier Fanfic Options
         });
+        
+        // 🎬 V550.0: 컨텍스트 재구성 로깅 - storySoFar (요약) + recentContext (직전 15문장)
+        if (scenarioContext.storySoFar || scenarioContext.recentContext) {
+          console.log(`[🎬 V550.0] Context Reconstruction:`, {
+            storySoFarLength: scenarioContext.storySoFar?.length || 0,
+            recentContextLength: scenarioContext.recentContext?.length || 0,
+            storySoFarPreview: scenarioContext.storySoFar?.substring(0, 100) || 'N/A',
+            recentContextPreview: scenarioContext.recentContext?.substring(0, 100) || 'N/A'
+          });
+        }
       }
       const authHeader = req.headers.authorization;
       const guestToken = authHeader?.replace('Bearer ', '');
