@@ -10685,10 +10685,49 @@ ${isSummonScenario ? `
         }
         
         // 창작 장르용 단일 서술 턴 생성 - 빈 응답 안전 처리
-        const finalNarrativeText = (narrativeText || '').trim();
+        let finalNarrativeText = (narrativeText || '').trim();
         if (!finalNarrativeText) {
           console.log(`[⚠️ V510.3] 창작 장르 응답이 비어있음 - 기본 메시지 사용`);
         }
+        
+        // 🎬 V546.3: coreSituation 에코 필터 - LLM 응답에서 Director's Note 중복 제거
+        const coreSituationToFilter = options?.scenarioContext?.coreSituation?.trim();
+        if (coreSituationToFilter && coreSituationToFilter.length > 15 && finalNarrativeText) {
+          // Jaccard 유사도 계산 헬퍼
+          const getSimilarity = (a: string, b: string): number => {
+            if (!a || !b) return 0;
+            const setA = new Set(a.toLowerCase().split(/\s+/));
+            const setB = new Set(b.toLowerCase().split(/\s+/));
+            const intersection = new Set([...setA].filter(x => setB.has(x)));
+            const union = new Set([...setA, ...setB]);
+            return intersection.size / union.size;
+          };
+          
+          console.log(`[🎬 V546.3 DEBUG] coreSituation: "${coreSituationToFilter.substring(0, 50)}...", narrativeLength: ${finalNarrativeText.length}`);
+          
+          // 첫 문단 에코 체크 (80% 이상 유사시 제거)
+          const paragraphs = finalNarrativeText.split('\n\n');
+          const firstParagraph = paragraphs[0]?.trim() || '';
+          const firstSimilarity = getSimilarity(firstParagraph, coreSituationToFilter);
+          
+          if (firstSimilarity > 0.8) {
+            finalNarrativeText = paragraphs.slice(1).join('\n\n').trim();
+            console.log(`[🎬 V546.3] 첫 문단 에코 제거 (유사도 ${(firstSimilarity * 100).toFixed(0)}%)`);
+          }
+          
+          // 모든 문단에서 95% 이상 일치하는 coreSituation 제거
+          const filteredParagraphs = finalNarrativeText.split('\n\n').filter((p: string) => {
+            const trimmed = p.trim();
+            const similarity = getSimilarity(trimmed, coreSituationToFilter);
+            if (similarity > 0.95) {
+              console.log(`[🎬 V546.3] 에코 문단 제거 (유사도 ${(similarity * 100).toFixed(0)}%)`);
+              return false;
+            }
+            return true;
+          });
+          finalNarrativeText = filteredParagraphs.join('\n\n').trim();
+        }
+        
         const creativeNarrativeTurns: DebateTurn[] = [{
           role: 'authority',  // 클라이언트가 AI 메시지로 처리
           name: '__NARRATOR__',  // V510.4: 특수 마커 - 클라이언트에서 숨김 처리
