@@ -133,6 +133,7 @@ const normalizeSpeakerName = (name: string): string => {
 };
 
 // 🛡️ V520.21: 콘텐츠에서 화자 이름 변형 추출 및 레지스트리 등록
+// 🛡️ V541.10: 각 화자를 자기 자신의 canonical name으로 등록 (첫 번째 화자로 통일 제거)
 const registerSpeakerVariations = (content: string): void => {
   const v520Pattern = /\[([^\]]{1,30})\]\s*["\u201C\u201D]/g;
   let match;
@@ -145,15 +146,16 @@ const registerSpeakerVariations = (content: string): void => {
     }
   }
   
-  // 첫 번째로 등장한 화자를 정규화된 이름으로 사용
-  if (speakers.length > 0) {
-    const canonicalName = speakers[0];
-    speakers.forEach(name => {
-      if (!speakerNameNormalizationRegistry.has(name.toLowerCase())) {
-        speakerNameNormalizationRegistry.set(name.toLowerCase(), canonicalName);
-      }
-    });
-  }
+  // 🛡️ V541.10: 각 화자를 개별 canonical name으로 등록 - 독립적인 색상 해시 보장
+  // 이전 로직: speakers[0]을 모든 화자의 canonical로 설정 → 모든 대사 동일 색상 버그
+  // 새 로직: 각 화자가 자기 자신을 canonical로 등록 → 각 화자별 고유 색상
+  speakers.forEach(name => {
+    const normalizedName = name.toLowerCase();
+    // 이미 등록된 경우 덮어쓰지 않음 (registerCastNamesFromNameMap 우선)
+    if (!speakerNameNormalizationRegistry.has(normalizedName)) {
+      speakerNameNormalizationRegistry.set(normalizedName, name);
+    }
+  });
 };
 
 // 🛡️ V520.21: CharacterMetadata에서 nameVariations을 사용하여 정규화 레지스트리 시드
