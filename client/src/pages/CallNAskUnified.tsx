@@ -5793,6 +5793,16 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
     if (fanfic.storyLanguage) {
       setStoryLanguage(fanfic.storyLanguage);
       console.log('[🌐 V545] storyLanguage restored from archive:', fanfic.storyLanguage);
+    } else if (fanfic.turns && fanfic.turns.length > 0) {
+      // 🌐 V545.1: 레거시 팬픽 - 기존 콘텐츠에서 언어 감지
+      const sampleText = fanfic.turns.slice(0, 3).map(t => t.content).join(' ').slice(0, 500);
+      // 한글 문자 비율로 언어 판별 (한글 5% 이상이면 한국어)
+      const koreanChars = (sampleText.match(/[\uAC00-\uD7AF\u1100-\u11FF\u3130-\u318F]/g) || []).length;
+      const totalChars = sampleText.replace(/\s/g, '').length || 1;
+      const koreanRatio = koreanChars / totalChars;
+      const detectedLanguage = koreanRatio > 0.05 ? 'ko' : 'en';
+      setStoryLanguage(detectedLanguage);
+      console.log('[🌐 V545.1] storyLanguage detected from legacy content:', detectedLanguage, '(koreanRatio:', koreanRatio.toFixed(2), ')');
     }
     
     setCharacterInputChips(fanfic.characters);
