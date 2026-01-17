@@ -332,5 +332,15 @@
     "saveAndMove": "保存并继续",
     "myArchive": "我的收藏",
     "items": "个"
+  },
+  "developmentModes": {
+    "extend": "场景延续",
+    "extendDesc": "保持当前地点/时间，深化情感",
+    "transition": "场景转换",
+    "transitionDesc": "反映时间流逝/地点变化",
+    "event": "事件发生",
+    "eventDesc": "新冲突/人物登场",
+    "perspective": "视角变换",
+    "perspectiveDesc": "从另一个角色的视角重新诠释"
   }
 }

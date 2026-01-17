@@ -344,6 +344,16 @@
     "apply": "적용",
     "reset": "초기화"
   },
+  "developmentModes": {
+    "extend": "장면 연장",
+    "extendDesc": "현재 장소/시간 유지, 감정 심화",
+    "transition": "장면 전환",
+    "transitionDesc": "시간 흐름/장소 이동 반영",
+    "event": "사건 발생",
+    "eventDesc": "새로운 갈등/인물 등장",
+    "perspective": "시점 변경",
+    "perspectiveDesc": "다른 캐릭터 시선으로 재해석"
+  },
   "sharePage": {
     "question": "질문",
     "aiInference": "AI 추론",

@@ -332,5 +332,15 @@
     "saveAndMove": "保存して移動",
     "myArchive": "マイアーカイブ",
     "items": "件"
+  },
+  "developmentModes": {
+    "extend": "シーン延長",
+    "extendDesc": "現在の場所/時間を維持、感情を深める",
+    "transition": "シーン転換",
+    "transitionDesc": "時間経過/場所移動を反映",
+    "event": "イベント発生",
+    "eventDesc": "新たな葛藤/人物の登場",
+    "perspective": "視点変更",
+    "perspectiveDesc": "別のキャラクターの視点で再解釈"
   }
 }

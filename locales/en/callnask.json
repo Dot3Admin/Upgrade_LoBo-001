@@ -344,6 +344,16 @@
     "apply": "Apply",
     "reset": "Reset"
   },
+  "developmentModes": {
+    "extend": "Extend Scene",
+    "extendDesc": "Maintain current location/time, deepen emotions",
+    "transition": "Scene Transition",
+    "transitionDesc": "Reflect time flow/location change",
+    "event": "Event Occurs",
+    "eventDesc": "New conflict/character appears",
+    "perspective": "Change POV",
+    "perspectiveDesc": "Reinterpret from another character's viewpoint"
+  },
   "sharePage": {
     "question": "Question",
     "aiInference": "AI Inference",
