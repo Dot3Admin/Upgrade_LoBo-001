@@ -1,15 +1,4 @@
-import {
-  useState,
-  useEffect,
-  useRef,
-  useCallback,
-  useMemo,
-  Fragment,
-  Children,
-  isValidElement,
-  cloneElement,
-  type ReactNode,
-} from "react";
+import { useState, useEffect, useRef, useCallback, useMemo, Fragment, Children, isValidElement, cloneElement, type ReactNode } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Input } from "@/components/ui/input";
@@ -17,95 +6,15 @@ import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import {
-  AlertDialog,
-  AlertDialogContent,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogCancel,
-} from "@/components/ui/alert-dialog";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel } from "@/components/ui/alert-dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import {
-  Drawer,
-  DrawerContent,
-  DrawerHeader,
-  DrawerTitle,
-  DrawerClose,
-} from "@/components/ui/drawer";
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@/components/ui/collapsible";
-import {
-  Send,
-  ExternalLink,
-  Plus,
-  MessageCircle,
-  Check,
-  Home,
-  RotateCcw,
-  Newspaper,
-  Globe,
-  Building2,
-  Laptop,
-  Tv,
-  Trophy,
-  Heart,
-  Star,
-  TrendingUp,
-  Link2,
-  Lightbulb,
-  Swords,
-  ChevronRight,
-  Sparkles,
-  Share2,
-  ChevronDown,
-  Target,
-  Zap,
-  Search,
-  Loader2,
-  X,
-  Reply,
-  Info,
-  Users,
-  AlertTriangle,
-  Edit3,
-  Trash2,
-  ArrowLeftRight,
-  Save,
-  Play,
-  RefreshCw,
-  User,
-  Copy,
-  FileText,
-  FolderOpen,
-} from "lucide-react";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Drawer, DrawerContent, DrawerHeader, DrawerTitle, DrawerClose } from "@/components/ui/drawer";
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
+import { Send, ExternalLink, Plus, MessageCircle, Check, Home, RotateCcw, Newspaper, Globe, Building2, Laptop, Tv, Trophy, Heart, Star, TrendingUp, Link2, Lightbulb, Swords, ChevronRight, Sparkles, Share2, ChevronDown, Target, Zap, Search, Loader2, X, Reply, Info, Users, AlertTriangle, Edit3, Trash2, ArrowLeftRight, Save, Play, RefreshCw, User, Copy, FileText, FolderOpen } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 // NodeBar removed - replaced by inline TeaserCarousel (Step 16)
 import { SmartChip, type SmartChipData } from "@/components/SmartChip";
@@ -114,25 +23,11 @@ import { TeaserCarousel, type TeaserCard } from "@/components/TeaserCarousel";
 import { COUNTRY_CONFIGS, type CountryCode } from "@/lib/countryConfig";
 import { useToast } from "@/hooks/use-toast";
 import { useSSE } from "@/hooks/useSSE";
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
-import type {
-  MessageReference,
-  FollowUpQuestion,
-  TrendingTopic,
-} from "@shared/schema";
-import {
-  getRandomQuestions,
-  extractCharacterName,
-  type SampleQuestion,
-} from "@/data/sampleQuestions";
-import {
-  EmotionAvatar,
-  extractCharacterNameFromMessage,
-  mapEmotionalToneToEmotion,
-  analyzeEmotionFromContent,
-  type AvatarEmotionType,
-} from "@/components/EmotionAvatar";
+import ReactMarkdown from 'react-markdown';
+import remarkGfm from 'remark-gfm';
+import type { MessageReference, FollowUpQuestion, TrendingTopic } from "@shared/schema";
+import { getRandomQuestions, extractCharacterName, type SampleQuestion } from "@/data/sampleQuestions";
+import { EmotionAvatar, extractCharacterNameFromMessage, mapEmotionalToneToEmotion, analyzeEmotionFromContent, type AvatarEmotionType } from "@/components/EmotionAvatar";
 // 🚫 DISABLED: 배팅 기능 관련 (이 버전에서 제외)
 // import { useGhostWallet, formatPoints, NewsOdds } from "@/hooks/useGhostWallet";
 // import { getTierByPoints } from "@/utils/tierSystem";
@@ -141,4327 +36,39 @@ import {
 // import { BetHistoryModal } from "@/components/BetHistoryModal";
 import { PalantirInsightCard } from "@/components/PalantirInsightCard";
 import { MarketOverviewCard } from "@/components/MarketOverviewCard";
-import {
-  StockArenaCarousel,
-  type ArenaCard,
-} from "@/components/StockArenaCarousel";
+import { StockArenaCarousel, type ArenaCard } from "@/components/StockArenaCarousel";
 import { FearGreedGauge } from "@/components/FearGreedGauge";
 import { MarketTickerBar } from "@/components/MarketTickerBar";
 import { UnifiedStockPredictionModal } from "@/components/UnifiedStockPredictionModal";
 import { PixelHand } from "@/components/ui/PixelHand";
 import { OnboardingModal } from "@/components/OnboardingModal";
-import type {
-  SuggestedQuestion,
-  ProvokerQueueItem,
-  QuestionSource,
-} from "@/types/news";
+import type { SuggestedQuestion, ProvokerQueueItem, QuestionSource } from "@/types/news";
 import { isValidProvokerQuestion, getTextFingerprint } from "@/types/news";
-import {
-  initAnalytics,
-  trackTabSelect,
-  trackCardClick,
-  trackSearchSubmit,
-  trackRoomEnter,
-  trackHandShown,
-  trackHandClickShuffle,
-  trackHandClickInsert,
+import { 
+  initAnalytics, 
+  trackTabSelect, 
+  trackCardClick, 
+  trackSearchSubmit, 
+  trackRoomEnter, 
+  trackHandShown, 
+  trackHandClickShuffle, 
+  trackHandClickInsert, 
   trackSuggestedQuestionSubmit,
   trackPageView,
 } from "@/lib/analyticsTracker";
-import {
-  SYSTEM_TAGS,
-  SYSTEM_TAG_NAMES,
-  isInvalidPersonaName,
-} from "@/constants/summonConfig";
+import { SYSTEM_TAGS, SYSTEM_TAG_NAMES, isInvalidPersonaName } from "@/constants/summonConfig";
 import { cleanAgentName, sanitizeMessageContent } from "@/utils/streamParser";
 import { ensureAuthorUuid, useSummonAuthor } from "@/hooks/useSummonAuthor";
-import {
-  useUserPersona,
-  getUserPersonaFromStorage,
-} from "@/hooks/useUserPersona";
+import { useUserPersona, getUserPersonaFromStorage } from "@/hooks/useUserPersona";
 import { UserPersonaModal } from "@/components/UserPersonaModal";
 import { isHomeV2Enabled } from "@/lib/featureFlags";
-import {
-  ScenarioDropdowns,
-  getDefaultScenarioOptionsV2,
-} from "@/components/ScenarioDropdowns";
-import {
-  GENRE_AUTO_FILL,
-  type ScenarioOptionsV2,
-  type GenreValue,
-} from "@shared/scenarioOptionsV2";
-import { useTranslation } from "react-i18next";
+import { ScenarioDropdowns, getDefaultScenarioOptionsV2 } from "@/components/ScenarioDropdowns";
+import { GENRE_AUTO_FILL, type ScenarioOptionsV2, type GenreValue } from "@shared/scenarioOptionsV2";
+import { useTranslation } from 'react-i18next';
 import { LegalShieldBadge } from "@/components/LegalShieldBadge";
 import { AnonymizationAnimation } from "@/components/AnonymizationAnimation";
-import {
-  extractAllCharacterMetadata,
-  anonymizeStoryText,
-} from "@shared/characterAnonymizer";
+import { extractAllCharacterMetadata, anonymizeStoryText } from "@shared/characterAnonymizer";
 import type { CharacterMetadata } from "@shared/schema";
-
-""""""""
-  
-           
-
-   ""
-   
-     ""
-   ""
-   "",
- 
-   ""
-   
-     ""
-   ""
-   "",
- 
-   ""
-   
-     ""
-   ""
-   "",
- 
-   ""
-   
-     ""
-   ""
-   "",
- 
-   ""
-   
-     ""
-   ""
-   "",
- 
-   ""
-   
-     ""
-   ""
-   "",
- 
-   ""
-   ""
-   ""
-   "",
- 
-   ""
-   
-     ""
-   ""
-   "",
- 
-   ""
-   
-     ""
-   ""
-   "",
- 
-   ""
-   
-     ""
-   ""
-   "",
- ""
- ""
- ""
- ""
- ""
- ""
- ""
- ""
- ""
- ""
-    
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   ,
-  
-    
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   ,
-  
-    
-   
-   
-   
-   
-   
-   
-   
-   ,
-  
-    
-   
-   
-   
-   
-   
-   
-   
-   
-   ,
-  ()""""""""
-
-     
-     
-     
-     ;
-   """""""""""""""""""""""""""""""""""""""""""","""""""""""""""""",""
-   ""
-   ""
-   "",
- 
-   ""
-   ""
-   "",
- 
-   ""
-   ""
-   "",
- 
-   ""
-   ""
-   ""
-},
-   ""
-   ""
-   "",
- 
-   ""
-   ""
-   "",
- 
-   ""
-   ""
-   "",
- 
-   ""
-   ""
-   "",
- 
-   ""
-   ""
-   "",
- 
-   ""
-   ""
-   "",
- 
-   ""
-   ""
-   "",
- 
-   ""
-   ""
-   "",
- 
-   ""
-   ""
-   "",
- 
-   ""
-   ""
-   "",
- 
-   ""
-   ""
-   "",
- 
-   ""
-   ""
-   "",
- 
-  
- ()
-""""""""""""""""""""""""
-   """"""""""
-   """"""""""""""""""""""
-   """"""""""""""""""""""""""
-  ,
-
-    (),);
-
-       """"""
-    
-   "",);
-"""""""""""" :�""""""
-      
-     "",
-    
-      
-     "",
-    """"""""""
-      
-     "",
-    
- 
- 
- 
- ,
-
-     
-     
-     
-    
-    ""
-   ""
-   ""
-   ""
-   ""
-   ""
-   ""
-   "",
-  ,
-    
-  
-   """"
-   
-   ;
- 
-    ,);
-
-     
-        
-        
-          ""
-          """",""
-      
-      ()
-      ()()
-          ,
-        """",
-       
-          
-          """"""""""
-         
-         
-         ,
-       ""
-              
-             ""
-             ""
-            
-               
-                  
-                """"""
-                      ()
-                      """"""""""
-                      ()
-                      """"""
-       
-       
-       ,
-     ""
-             
-                
-              
-   
-      
-    ()
-  ,
-""
-    ""
-    """"""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""""
-  
- 
-    
-   
-   
-   ;
-  ,
-""(),,
-              ,
-            
-                    
-                  ,
-          
-         ,
-        ),
-      ""
-      ""
-   ""
-   ""
-   
-   """"
-               
-                 ""
-                 ""  
-            
-               """"
-             
-                   
- ""
- ""  
-                
-  
-         
-""""
-     """"""
-     """"""
-     """"""
-     """"""
- 
- ""
- 
- 
- ,
-
-   ""? "참고 자료"
-:""? "参考資料"
-:""
-         ""
-         ""
-   ""
-     "":""
-       "":""
-         ""
-         """"""
-              
-            
-                
-              
-    
-   
-   
-   ;
-  
- 
- 
- 
- ""
- 
- 
- 
- 
- 
- ,
-
-        
-       
-       
-      
-       
-     
-   ""
-   ""
-   
-   
-     
- 
- 
-           
-           
-           
-           ,
-         
-       
-       
-     
-       
-       ;
-     """"""""""""""""""""""""""
-     
-    
-          ()
-        
-           
-                     
- 
- 
-               
-           
-           
-           
-               """"""""""""""""""""
-        ,
-      
-          ""
-               ,
-        ,""""""""""
-         ""
-         """"? "Chrome"
-   : ""
-           "":""
-             ""
-             """"
- 
- 
- 
- 
- ,
-""""
-   
-   
-   
-   
-   
-   ,
- ""
-    ,);
-""""
-    
-  
-        
-       
-      
-          ,
-        
-            
-                 ,  ,
-          
-         
-       
-          ,
-        
-         
-       
-        ""  ,  ,);
-
-          ,
-        ()
-              ,
-            
-              "",
-            
-              ,
-            """"""""""""""""""
-     """",
-      ja: "jp"""""""
-     """"
-     """"
-     """"
-     """"""
-     """"
-     """"""
-     """"
-     """"
-     """"""
-     """"
-     """"
-     """"""
-     """"""
-     """"""
-     """"
-     """"""
-     """"""
-     """"""""
-     """"""""""""""""""
-       """"
-       """"""""
-       """"
-       """"""""
-       """"
-       """"""""
-       """"
-       """"""""
-       """"
-       """"""""
-       """"
-       """"""""
-       """"
-       """"""""
-       """"
-       """"""""""
-   
-   ;
- 
-    ,
-  ""
-          ,
-        ""
-            ""
-           ,  );}
-""
-          
-         
-        
-            ""
-           ,);
-
-            
-           
-          
-        ,
-      
-          
-         
-         
-        
-            ""
-           
-             ,
-          
-           
-           ,
-         
-     
-   
-    
-  
-    
-      
-     
-     
-     
-     ;
-    
-  
-    
-      
-     
-     
-     
-     
-     
-     
-     ;
-    
-  """"""
-    "",
-  
-    ,
-  
-         | ""
-         ""
-         ""
-         ""
-         """"""""
-                    """"    
-  
-    ,
-  
-   
-   
-    
-  
-    ,
-  
-             
-    
-  
-    ,
-  
-   
-   ;
- 
-   
-   ;
- 
-    
-  
-    
-  """"""""
-   ""
-   """"
-     ""
-     ""
-        ,
-      
-          ,
-        
-          
-         
-         
-         
-         ;
-           ,
-    
-          ,
-        
-        
-       ,);
-
-      ""
-     ,);
-
-        ""
-       ,
-      
-              
-         
-         
-         
-         ;
-           ,
-    ""
-        
-       """",);
-
-        
-       
-       
-      ,
-          "",
-        
-        ,
-      
-            
-           
-           
-          
-              "",
-            
-           }
-
-        
-       
-       
-      
-          ,
-        
-          ,
-        ,
-            
-                 ,  ,
-          
-            "",
-          
-         
-       
-      ""
-     ,);
-
-        ""
-       ,
-      
-              ,
-    ""
-          ,
-        
-          ,
-        
-          ,
-        
-      ""
-     ,);
-
-        ""
-       ,
-      
-              
-          
-         
-         
-         
-         ;
-          
-          
-         
-         
-         
-         
-         
-         
-         ;
-            ,
-    ""
-          ,
-        
-          ,
-        
-          ,
-        
-          ,
-        
-          ,
-        
-          ,
-        
-      ""
-     ,);
-
-        ""
-       ,
-      """"""""
-      
-         
-        ,  );
-    ()    ""  ""  
-            
-   ,  
-  ""  ""  
-                """",
-                    ""  ""  """"    ,    
-                ,
-                      ""  ""  """"    ""  ,    
-              ,
-                  
-            
-           ,
-                
-   ,);
-
-       
-          ,
-        
-        ,);
-
-       }
-
-                                      """"  ,
-    
-          ,
-        
-          ,
-        ""
-          ""
-         
-         ,
-        
-          ,);
-""""""()
-             
-             """""""",
-            ()"",
-          (),""
-           
-           """"""""
-           
-           
-           
-           ""
-             
-   
-                 
-             
-             
-             
-             ,
-           ""
-                  ""  ()  
-               ,
-              
-                  ""  
-                   
-                   
-                   
-                   ,
-                   
-               ,
-              
-              ""
-
-               
-               
-               
-               ,
- });
-  ()
-                
-                                               
-                   
-                   
-                       ,
-                  
-                "",  );
-      ""  
-      ""  ""  ""
-  ""  
-                                  ""
-                    ""    ""        
-                     ,
-                            
-           ,
-          
-           ""
-      ""
-     ,);
-
-        ""
-       ,
-      ()
-            
-          
-         
-         
-         
-         
-         
-         
-         ;
-          ,
-    ""
-          ,
-        
-          ,
-        
-          ,
-        ()
-      ""
-     ,);
-
-        ""
-       ,
-      
-            
-         
-         
-         
-         ;
-         ,
-    ""
-          ,
-        
-          ,
-        
-          ,);
-
-          ,
-        """"""""""
-             """"
-             """"
-             """"
-             ""
-             ""()""()""""()()""""""
-            ""
-           ""
-           ""
-           ""
-           ""
-           ""
-           "",
-          
-            ()
-           ""
-          
-             ""
-             
-             """",
-            ,
-          
-      ""
-     ,);
-
-        ""
-       ,
-      
-    
-  ,()()
-            ,
-          (),
-            ,
-          
-            
-           ,
-          
-            ,
-          
-              ,
-    
-        
-       
-       
-      
-        ,);
-
-      ""
-     ,);
-
-        ""
-       ,
-      
-          ,
-        
-      ""
-     ,);
-
-        ""
-       ,
-      ()()(),
-          ,
-        """"""""""""""""""""""
-          ,
-        
-            
-           
-           
-          
-              ""
-             
-             "",
-            
-       }
-""""
-        "",
-      
-    ,
-   ,
-  
-          ,
-        
-        ,
-      
-        
-       
-      
-          ,
-        
-         
-       
-    
-  
-    
-   ,
-  
-    
-  
-    ,
-  
-    
-      
-      ;;; 
-    
-  
-   
-   
-   
-   
-   
-   
-   
-   ;
- 
-   
-   ""
-    """"""""
-  ""
-   ""
-    
-      
-                 """"                
-    
-  
-    
-  
-    
-  
-    
-  """"""""
-                      
-       """"
-       ;
-       """"    
-       
-       
-  
-       ""
-         
-  ""  
-       
-       
-         (""  ""  ""  ""  ""  ""  ""  "");
-       
-  
-       ""
-       ""
-  
-       ""
- 
-  
-       
-       
-       
-       
-       
-       
-  ""  
-       
-       
-  
-       
-         """"  
-   ,);
-""""""""""""
-   """"""""""
-   ""
-   ""
-    """"""""
-  """"""""""""""""""
-    """"""""
-  
-                  
-       
-       
-       
-       
-       
-                 
-  
-    ,
-  """"
-    "",
-  
-    
-  
-   ()"""""""",,      }),
-  ()    
-              "",
-                
-        ()  ""  """"
-   
-    ,
-  
-      
-  
-   
-    
-  ""
-         
-         
-         
-         
-         ,
-       """"""""""
-            ,
-          ,
-            
-           ,  );  }
-
-    
-   
-   ,
-  """"""""
-    
-  
-    ,
-  
-   | ""
-   ""
-   ""
-   ""
-   ""
-   ""
-   ""
-   ""
-   ""    
-    ""
-   ""
-   ""
-   ""
-   ""
-   ""
-   ""
-   ""
-   "",
-        
-    ,
-          romance: ""
-     ""  ""
-     ""
-     ""  ""
-     ""
-     ""
-     """"  ""
-     ""
-     ""  ""
-     ""  ""
-     ""
-     ""
-     ""  ""
-     ""
-     ""
-     """"  ""
-     ""  ""
-     "",          
-    ,
-      """"                  
-    ,
-  
-        ""
-       ,
-      ""
-   
-   
-   ;
- 
-   
-   
-   ,
- 
-   | ""
-   ""
-   ""
-   ""
-   ""
-   ""
-   ""
-   ""
-   ""
-   ""
-   ""
-   ""
-   | ""
-   ""
-   ""
-   ""
-   ""
-   ""
-   ""
-   ""
-   ""
-   ""
-   ""
-   | ""
-   ""
-   ""
-   ""
-   ""
-   ""
-   ""
-   ""
-   ""
-   ""
-   ""
-   ""
-   | ""
-   ""
-   ""
-   ""
-   ""
-   ""
-   ""
-   ""
-   ""
-   ""
-   ""
-   ""
-    ,);
-""""
-      
-     
-    """"
-          ()            
-          
-         ,
-                ""      
-   ,);
-
-        ()          ""      
-   ,);
-
-   
-   ;
- ""
-   
-    
-  ()
-            ,);
-()
-                
-               
-              
-                
-              ""
-          
-         ,
-        
-     
-       
-       ()
-     
-      ,);
-
-                 
-                   
- 
-           pu�        ()    ""  ""        
- 
-             
-               
-               
-                   
-     ""
-      
-      ()
-      ""
-      
-     
- ()      ""  ""  ""  ""    ""  ""  ""  ""  ""            
-                        ""    ""    ""    ""        ""    ""    ""    ""    ""                    ,      ];
-
-      
-     
-    """"""""""""
-       ""
-       ()
-         
-       
-        ""
-       
-       ""
-       ,
-      
-    
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   ,
-  
-     
-    
-   
-   
-   ,
-  ""
-      
-     
-     
-    """""""""""""""""",,""
-    
-   
-   
-   
-   
-   ,
-  
-      
-     
-     
-    
-     
-      
-     
-    (),
-        ,
-      
-         
-           
-           """""""""""""""""",,()
-          ,
-        
-      
-     
-     
-    (),
-        ,
-      
-    
-   
-   
-   
-   
-   
-   ,
-  ()()()""()""""""
-         
-            ,
-          ()
-   "",
-      ,);
-""
-      
-     
-     
-    ()""""""""""
-             
-             
-             ,  ,});
-
-              ""
-             
-             "",
-            ""
-             ""
-             ""
-             ""
-             ""
-             "",
-           
-             ""
-             ""
-             ""
-             ""
-             "",
-           
-             ""
-             ""
-             ""
-             ""
-             "",
-           
-             ""
-             ""
-             ""
-             ""
-             "",
-           ,
-    
-   
-   
-   
-   
-   
-   ,
-  """"""""
-          ,
-        "",
-            ,
-          """"
-     
-     ()()()""""
-        
-       ,
-      """"
-           """"""""
-        
-      ""
-    
-   
-   
-   
-   ,
-  ""
-      (),
-    
-     
-     
-     
-      (),
-    
-    
-   
-   
-   
-   ,
-  
-        ,);
-
-        
-       
-      
-          ()
-        ()(),,
-              ,
-            
-          ,
-        """""""",
-     
- 
- 
-         
-         
-         "",,,
-      ,);
-()
-    
-   
-   
-   
-   
-   ,
-  
-    
-      
-     
-     
-     
-     ,
-        ""    
-   ,);
-
-    
-      
-     ,
-      
-       
-      ""    ()  
-  
-
-       
-()  
-        ,  );
-      ,    
-   ,);
-
-     
-     
-     
-     """"()""()()
-    """"""""    
-        
-
-    ()          ,  
-""  ""    """"  ,      ""                  ,  ,  
-  
-             ()            ,    
-           
-           
-           
-           
-           ,  });
-      
-              ""
-             ""
-             "",
-              ()  
-                ,
-                  ""  ""            ""  ""  "",        ""    ""  ""  "",          
-   
-      
-     
-     
-     
-     
-     
-     
-     
-     
-     ,
-    ,);
-"",
-          ,
-        
-      
-     
-     
-    ""
-        
-       ,);
-      ,
-            ,
-          
-          ,
-        """"
-           ,,
-        ,);
-()""
-            
-           ,
-          
-            
-             ""    """"  ,    ,  ,);
-
-              ,
-            
-              ""
-             ,
-            ""
-          
-          ()      ,  
-          ,
-        ()(),""
-       
-       
-       ""
-         ,
-       "",,
-     ""
-     (),
-      
-     
-       
-         
-    
-        ,);
-"""",()()
-          ,
-        
-        ,  );}
-
-      "",);
-
-        "",
-      
-        
-       ,
-      ""
-        
-       ,
-      
-        ""
-       ,
-      
-        ,
-      
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   ,
-        
-
-        
-       ,  );
-    ""    ""  ""  ""  ""  "",                            
-   ,);
-
-        
-  
-        ,
-          """"  
-      
-   ,);
-
-      "",);
-"""""""""""",""
-       ""
-         """""""""",""
-if ( ""
-     
-    
-        
-       ,
-      ""
-      ""
-     ""
-    
-          
-         ,
-        
-    
-   
-   
-   
-   ,
-  ""
-    
-      
-     
-     ,
-      
-        
-       
-       """",  );
-  
-                        
-
-        ,
-        
-   ,);
-
-    ,
-  
-      ,
-    (),,
-   "",,()
-      "",);
-""
-        ,
-      ""
-      ,);
-
-   
-      (),
-    ""
-     ,
-   """"
-     ,
-   """"
-      """"
-     ,);
-""""
-   
-   ;
- 
-      ,
-    ""
-        ,
-      ""
-        "",
-      ""
-     ""
-     ""
-     ""
-     ""
-     ""
-     "",
-   ""
-      ,);
-""
-      ,);
-
-   
-      (),
-    ""
-     ,
-   """"
-     ,
-   """"""""""
-   
-   
-   ;
- 
-      ,);
-
-        ,);
-
-          ,
-        
-          
-         ,
-        """"
-      ,
-    """"()
-        ,
-      
-      ""
-     ,);
-
-      ""
-     
-     ,
-    
-      ""
-     ,
-    
-            ""  ""          
-  
-       
-                       
-                           
-   
-                                       ()        ""    ""    
-                           
-   
-                           
-                 
-                 
-                         
-      ""  ""          
-  
-        
-        ()
-        ""
-        
-  
-       
- 
- ""
-
-    
-       
-   ()            ""    ""    ""    ""        ""    ""    ""    ""    ""                        
-                                ""      ""      ""      ""            ""      ""      ""      ""      ""                              ,        ];
-    
-        
-       
-            
-                  ""  ""  ""  ""  ""  ""                
-         ""  
-         ()
-              
-             
-            ""  ""              ""  ""            
-   
-      
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     ,
-    ,);
-
-          
-        "",  );
-      
-       ""
-            
-        ""
-       
-       ""
-       
-       "",  );
-        
-          ""
-         ,
-              
-          
-          ()
-          ""
-              
-          
-          ""    """"    
-          ""
-         
-         ""
-         
-         "",
-          
-      
-        
-         ,
-                      
-          
-  
-        
-       
-                
-          ""
-         ,
-                                  
-         
-           
-               
-                   
-          ""
-         ,
-          
-  
-        
-                   """"            
-      
-        
-                                                               
-           
-                       
-                             
-      
-          ""
-         ,
-              }
-  
-      
-        
-                                                         ),
-        
-      
-  
-    (
-            ),
-                      
-            ,
-                  
-      
-           
-      ,    
-  
-               
-          ,
-                    ""  ""  ""  ""    ""  ""  ""  ""  "",        ,            
-          ""      
-  
-  ""  ""    
-        ""
-       
-       ""
-       
-       ""
-       ,  );
-            
-          "",
-            
-   ,);
-
-      ""            ""  ""      
-   ,);
-
-          
-         ""
-         ""      ""  ""        
-  ""  """"    
-  ""}
-
-  ()
- ,      
-  
-           ""
-           ""  
-           ""
-           ""      ""    ""  ""        
-   ,
-  
-        
-         ""
-         ""
-         
-              
-""  ""  """"                      ""      
-  ""  
-  
-  ()
- 
-           
-           ,      
-  ""  ""  
-    ""    ""  ""          
-   ,);
-
-            ,      
-         
-    
-           ""
-           ""
-           ""
-           ""
-           ""
-           ""
-           ""
-           "",
-           
-           ""
-           ""
-           ""
-           ""
-           ""
-           ""
-           ""
-           "",
-           
-           ""
-           ""
-           ""
-           ""
-           ""
-           ""
-           ""
-           "",
-           
-           ""
-           ""
-           ""
-           ""
-           ""
-           ""
-           ""
-           "",
-           
-           ""
-           ""
-           ""
-           ""
-           ""
-           ""
-           ""
-           "",
-           
-           ""
-           ""
-           ""
-           ""
-           ""
-           ""
-           ""
-           "",
-           
-           ""
-           ""
-           ""
-           ""
-           ""
-           ""
-           ""
-           "",
-           
-           ""
-           ""
-           ""
-           ""
-           ""
-           ""
-           ""
-           "",
-           
-           ""
-           ""
-           ""
-           ""
-           ""
-           ""
-           ""
-           "",
-             
-         ""
-         ""
-         ""
-         ""
-         ""
-         ""
-         ""
-         ""
-         ""
-         ""
-         ""
-         ""
-         "",
-         
-         """"  
-         ""  
-         """"
-         ""  
-         
-         
-   """"""    ""
-""  ""  """"              
-           
-                                                   
-                     
-       ()
-                           """""",
-                                              
-                   ""              
-
-  
-        
-              (),
-                
- 
-   ,    
-                
-               ,
-                  }
-              
-              ""
-             ,
-                ""    ""  ""        ""        ""  }
-  ""  
-           
-           ""
-    ""    
-               ""
-               ""  
- ""  ""            
- 
-         ""      ""  ""  
-         ""        ""      
-   
-      
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     ,
-    ,);
-,
-              ""        ""    ""  ""        
-   ,);
-
-   ()""""
-        
-         ""  """"    ,);
-(),""""
-             ""
-             """"""""""""""
-    
-   
-   
-   
-   
-   ,
-  ""
-          "",  );}
-
-        
-             """"          
-      ()
-                "",
-              
-                  ,
-                
-           
-            
-            ,  );  }
-
-        ,);
-
-          
-           ""  
- """"              ,);
-""()
-          ()      
-      
-             
-      
-    
-                "",
-                       }
-                    
-                       
-                 
-                   || 
-   
-         
-          
-         ()""
-                  
-      
-             ?? ?? """"
-    
-                     
-            
-                   
-          
-       
-   ""
-           ""
-        ,
-      ""
-         
-           
-           """"""""""""
-      ""      ""  
-   ,);
-
-        ""
-    ""  ""
-      ""    
-      ""
-  ""
-  ""
-  ""  ""
-  ""
-    ""  ""  ""  ""    
-  ""
-  
-  
-   ,);
-
-    
-      
-                 """"            ,
-      ()              
-   ,
-  
-    
-      """"""
-     
-     
-     ,
-      ()  
-""                
-
-    
-            (),
-              
-            ,
-              
-           
-   
-   
-               
-    ""  
-  
-             
-  : "";
-  
-             
- (
-       );
-             
- (        );
-  
-                ""
-               ""
-                      
-      ""  
-
-               (
-       
-    
-                ""
-               ""
-                
-                 
-                 ,
-                       
-      
-   ,);
-
-    
-      """"""
-     
-     
-     """",
-      ()  
-""  
-           
-           ,
-                     
-
-  
-            (),
-            
-            ,
-            
-           
-   
-   
-               
-    ""  
-  
-             
-   : "";
-  
-               (
-         
-               (          
-  
-                ""
-               ""
-                
-                 
-                 ,    ;          });
-        ""  
-
-               (
-       
-    
-                ""
-               ""
-                
-                 
-                 ,
-                       
-      
-   ,);
-()""""
-    
-   
-   
-   ,
-  
-       
- 
-            ()
-            ()""""""""
-     """"""""""
-        ""
-       
-      ""
-        ""
-       
-      ""
-        ""
-       
-      ""
-        ""
-       
-      ""
-        ""
-       
-      ""
-        ""
-       
-      ""
-        ""
-       
-      """""""""",
-           
-           
-           
-           """"
-        """"""""""
-      
-        """"""""""
-      ""()()()""()
-             
-             ,
-           ()()""""
-         ,
-       """"""
-    
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   
-   ,
-  ""
-    
-   ,
-  
-     
-     ,
-   
-     
-     ()
-       
-       
-       ,
-     ,(),()
-          
-         ,
-        ,""""""
-         "",
-       ,(),()
-              
-             ,
-            ,""(),
-       "",
-     ""
-        "",);
-"""""",,""
-          ,
-        
-     
-        (),
-      
-       ,
-     "",,""""
-         "",})""
-      ()
- ""
- ""
- 
- "",
-      
-     
-     
-    """"
-      ()
- ""
- ""
-   "",
-      
-     ,);
-
-      
-     
-    ()
-       
-         
-     
-     ,
-           }   ,
-      
-    ""
-   
-   ""
-   ,
-  
-    
-  """""""",,
-          ""
-         ""
-        ""
-            ,
-          ,,,,,
-               : [];
-"",
-   
- ""()""
-      ,);
-
-      
-     
-    
-        ,);
-
-        
-       
-       
-      
-          ,
-        
-        
-       
-       
-      
-                          ""  ""  ""  "",      ""  ""  ""  "",        
-               
-               
-                 ""  "",    
-          
-            ,
-          
-      
-     
-    
-       
-            ,
-          
-          ,
-        
-      
-     
-    
-        ,
-      ""
-        ""
-       "",);
-"""",,
-       
-            ,
-          
-            ,
-          
-          
-         
-        
-            ,
-          
-            "",
-          ""
-        "",
-      """"""
-        "",
-      ()
-      ()
-      ""
-        
-       
-      
-          ,
-        ""()()
-      ()
- "",
-     
-     ()
-        ,
-      ()()
-        ,
-      
-       """"""""""
-           
-           
-           ()
-          ,
-        
-        ,
-      
-        ,
-      
-       
-        ,
-      
-        ,
-      ()
-       
-          ()
-   "",  ,
-      ()
-      (),
-    
-        ,
-      ()
-       ,
-      ()
-        ()""
-        (),
-(m)=>,
-        "",
-      
-      ,);
-
-        ""
-       ,
-      ()
-      ,
-    
-     
-        ,
-      
-     ()
-       
-          ,
-        
-         ()()
-          ,);
-
-    
-   
-   ,
-  
-      ,
-    ()"""""""""""",,,""
-          ""
-         ,);
-()
-         ,);
-
-          ,);
-()
-         ,);
-
-        
-       ,);
-()()(),(),
-            ,
-          (),
-          
-         ,
-        ""
-          "",
-        ""()
-       ,);
-
-         
-       
-       
-       "",""
-          ,
-        
-    
-   
-   
-   
-   ,
-  ,,""""""""""
-          ,
-        """"
-        "",
-      ""
-          ,
-        """"
-   
-   ;
- 
-      ""
-     
-     ,
-    
-        ,
-      """"
-          ,
-      
-     
-      ""
-     ""  ,);
-""""""""""
-            ""
-           ""
-          
-            ""
-           ,
-          
-          "",);
-
-         """",
-       ""
-   
-   
-     
-     
-     
-     
-     ;
-   ;
- """"""
-   
-   ;
- """"""
-   ""  ()                  
- ()                    ()    
-                |
-                             ()                """"""""""""""
-                
-                  ,
-                  
-             ,
-            """"""""
-              ,
-            ""
-    
-   
-   
-   
-   
-   
-   ,
-  "",""""
-      ""
-       ,);
-
-      
-     
-    
-        
-             ,  ,
-      
-        ""
-       
-       
-       "",
-      ""
-   
-   ;
- ""
-        ,
-      """"""""""""""""""""
-     """"""""""""""""""
-     """"""""""""(
-      
-    )""""
-   
-   
-   
-   ,
- ""
-        ,
-      """"
-            ""    ""  ""                  ""      ,);
-
-   
-   ""
-   """""""",""
-       
-       
-       ,
-     
-     """"
-     
-     
-     ;
-   
-        
-       
-      
-          ,
-        ""
-        ""
-       
-      
-     
-     
-     
-     ;
-   """""",""
-     """"
-     
-     ;
-   "",
-        
-         ""    """"    ,      ,
-      ""
-       
-       
-       ,
-     
-     
-     
-     
-     ;
-   
-          "",
-        
-        
-       
-      
-          ,
-        
-        
-       
-      """""",""
-       ,
-     
-       ,
-     
-        
-       
-      
-            ,);
-
-         
-           
-           ,
-         """""""",
-            ""
-           ""
-          """"
-         
-         
-         ,
-       
-          "",
-        
-        
-       
-      
-          ,
-        
-       """",
-     ""
-          "",
-        
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     
-     ,
-   
-       
-       
-       
-       
-       
-       
-       
-       
-       
-       
-       
-       
-       ;
-     """""""",
-           
-           
-           
-           
-           
-           
-           
-           
-           
-           
-           
-           
-           
-           ,
-         
-            ""
-           ""
-          """"
-         
-         
-         ,
-       
-          "",
-        
-        
-       
-      
-          ,
-        
-       
-          ,
-        
-         """",
-       
-        
-       ""
-      
-       
-          "",
-        
-       """",
-     ""
-          "",
-        
-     
-       
-       ""
-       ""
-       ""
-       ""
-        ,
-      
-         
-    
-  """""",
-         
-         "",
-       ""
-          "",
-        
-          
- ""
- ""  ,
-          ,
-        "",""(),"""""",,""
-     """""""",()
-       """",
-     
-        
-       
-      
-            
-           
-          ""
-          "",
-        
-     
-         ,
-        ,
-      ()()
-          ,
-        
-          ""  ,  ,
-        
-      
-     
-     
-    
-    
-   
-   ,
-  
-      
-     
-     
-    
-        
-       
-      
-     
- 
- (),
-        
-       
-       
-      
-          ,);
-
-                ""  """"""  """"""  "",  ,);
-()()
-            (),);
-
-              ,
-            ()
-             
-             ,
-           
-              ,
-            
-     
-      
-     
-     
-     
-    
-        ,
-      
-    
-   
-   
-   
-   
-   
-   ,
-  
-    
-   
-   ,
-  """"()""""()
-     
-     ,
-   
-     
-     
-     
-       
-       ,
-     
-        ,
-      
-     
-       
-       ,
-     
-        ,
-      
-           ()  """""""""",,
-            ,
-          ()
-         
-           
-           ,
-         
-           
-           ,
-         
-            ,
-          
-         
-           
-           ,
-         
-       
-      
-     
-    
-        ,
-      
-      ()
- 
- ,
-        ,
-      
-      ,);
-()"",,
-    
-   
-   
-   
-   
-   
-   
-     
-     
-     
-     ;
-   ,
-  
-      
-     
-     
-     
-     
-     
-    """"""
-        "",
-      """"
-          ,
-        
-        
-       
-      
-         ,
-       
-         ""
-       ,    ""                ,                    ,    
-        ,
-      
-      "",);
-""
-       ""
-       """"
-       """"
-       ""
-       """"
-       """"
-       """"
-       "",
-       ""
-        ,
-      
-      ,);
-
-   
-      ()
- ""
- ""
- 
- "",
-     
-     
-     
-     ,
-   
-        ,
-      
-        ,
-      ,
-          ""
-         ""
-         ""
-         ""
-         ""
-         ""
-         ""
-         ""
-         ""
-         "",
-        
-            ,
-          
-      """"
-             ,);
-
-      ""
-     """"
-     ""
-     
-     ""
-     ,);
-
-          ""
-         ,
-        
-        
-       
-      
-            ()
-             """",
-          ()
-            ""
-           ,  );  }
-
-        
-       
-      
-         
-            ""
-           ,
-          
-        
-       
-      ()""
-            ,
-          
-              ""
-             ""
-             ""
-             ""
-             ""
-             ""
-             ""
-             ""
-             ""
-             ""
-             "",
-            
-              
-             ()
-            
-            ""
-           ,
-          
-       
-       
-       
-            ()
-             ""
-             
-             "",
-          ()""
-                
-                ()""()""
-              ,  );  }
-
-         
-           
-           
-           ""
-           """"()
-       ,
-      
-       
-       
-       
- 
- 
-           
-           
-       
-       
-       ""
-         ""
-                   
-              
-             ,
-                
-              
-             ,
-                
-              
-             ,
-                
-              
-             ,
-                
-              
-             ,
-                
-              
-             ,
-                
-              
-             ,
-                    
-       
-       
-         
-         
-           
-           
-             
-             
-        
-       ,
-      
-        ,);
-
-       ""
-          ""
-         ,
-        ()
-         
-         ,
-      "",
-    """"
-        
-       
-       ,
-      
-                     ,    
-     
-        
-       
-       
-       
-       
-       
-       ,
-      
-        
-       
-       
-       
-       
-       
-       ,
-      ,_��
-      ,);
-
-   
-     
-     ,
-   ""
-     
-     
-     
-     
-       ""
-     
-     ,
-   """""",
-       ,
-     ()
-        ,
-      
-        ,
-      ""
-           """" ; 
-    ,
-  
-        
-       ""
-      ()
-         
-          
-         
-        
-            ,
-          
-         
-         ,
-       
-          ,
-        
-          ,
-        """"
-            ,);
-
-            ,
-          
-              ,
-            
-              
-             
-            
-               ""
-               "",
-             
-                ,
-              
-          ,
-        
-      
-     
-       
-    
-        ,
-      
-     
-          ,
-        
-       
-       
-       
-       """"
-         
-         ,
-       
-          ,
-        
-          ,
-        
-    
-   
-   
-   ,
-  """"
-        ,
-      
-      
-     
-     
-     
-     
-    
-    ,
-  
-          
-         
-        
-            ,
-          
-       """"
-        
-       
-       
-       
-      
-          ,
-        
-       
-        
-       
-       
-      
-          ,
-        """"
-     """""""""",
-   
- 
- 
-   
- 
- 
-     ()      ""  ,    ""
-       
-         ""
-       
-     (""
-         ""
-           ""
-           ""
-           ""
-           ""
-           ""
-         
-       
-       
-      """""""""""""",
-              
-            """""""""""""""",
-                
-               
-              
-                 ""
-                 ""
-                 ""
-                 ""
-                 ""
-                 ""
-                 ""
-                 "",
-               
-                 ""
-                 ""
-                 ""
-                 ""
-                 ""
-                 ""
-                 ""
-                 "",
-               
-                 ""
-                 ""
-                 ""
-                 ""
-                 ""
-                 ""
-                 ""
-                 "",
-               
-                 ""
-                 ""
-                 ""
-                 ""
-                 ""
-                 ""
-                 ""
-                 "",
-               
-                 ""
-                 ""
-                 ""
-                 ""
-                 ""
-                 ""
-                 ""
-                 "",
-               
-                 ""
-                 ""
-                 ""
-                 ""
-                 ""
-                 ""
-                 ""
-                 "",
-               
-                 ""
-                 ""
-                 ""
-                 ""
-                 ""
-                 ""
-                 ""
-                 "",
-               
-                 ""
-                 ""
-                 ""
-                 ""
-                 ""
-                 ""
-                 ""
-                 "",
-               
-                 ""
-                 ""
-                 ""
-                 ""
-                 ""
-                 ""
-                 ""
-                 "",
-               
-               ""
-               ""
-               ""
-               ""
-               ""
-               ""
-               ""
-               ""
-               ""
-               ""
-               ""
-               ""
-               "",
-             
-               """"
-               ""
-               
-               ""
-               ""
-               
-               ""
-                ""
-               
-                 
-                 
-                 ,
-               ,
-              ()""""""
-    
-   ,
-  
-     
-     
-     >
-              ""
-            
-                    
-                  
-                     ()
-                       ,
-                      
-                    ""
-                      ""
-                      ()
-                      ()()""""()
-                      
-                     ,
-                    ""
-                    ""
-                   
-                   
-                  ()
-                  
-                   ""
-                   ""
-                ""
-                    
-                   ()
-                     ,
-                    
-                  ()
-                 ()
-                   "",
-                  """"""
-                  
-                 ()
-                   "",
-                  
-                
-                  
-                   ""
-                   ""
-                """"""""""""""""""""""""""""""""""()
-                   
-                   
-                   ,
-                 """"()
-                 
-                 ,
-               
-               ""
-               ""
-               ""
-               "",
-             
-               ""
-               ""
-               ""
-               
-                 "",
-             
-               ""
-               ""
-               ""
-               "",
-             
-               ""
-               ""
-               ""
-               "",
-             
-               ""
-               ""
-               ""
-               
-                 "",
-             
-               ""
-               ""
-               ""
-               
-                 "",
-             
-                 ()
-                   ,
-                  
-                """"
-       
-       
-               
-                  
-                        ()      ""  ""    
-                    
-                     
-                     
-                        """"""""                  ,    
-                        ""
-                       ,
-                                        ,                            ""          ,                    
-                                         ,                                    
-                      
-                        
-                       
-                         
-                         
-                      
-                    
-                     ""  
-                      
-                        
-                       
-                         
-                         
-                      
-                    
-                     ""  
-                      
-                        
-                       
-                         
-                         
-                      
-                    
-                     ""  
-                      
-                        
-                       
-                         
-                         
-                      
-                    
-                     ""  """"  ""    ""    ,          
-  
-                   
-                   
-                     
-                       
-                   
-                   
-                     
-                       
-                   
-                   
-                     
-                       
-                   
-                   
-                     
-      :true);
-        
-  ""
-                   ,
-                   
-  
-                    
-                   
-                     
-                     
-                     
-                     ;
-                   
-                    
-                     ""
-                     ""
-                     ""
-                     "",
-                     
-                     ""
-                     ""
-                     ""
-                     "",
-                     
-                     ""
-                     ""
-                     ""
-                     "",
-                     
-                     ""
-                     ""
-                     ""
-                     "",
-                     
-                     ""
-                     ""
-                     ""
-                     "",
-                     
-                     ""
-                     ""
-                     ""
-                     "",
-                     
-                     ""
-                     ""
-                     ""
-                     ""    ,  };
-  
-                                
-        
-                 
-                   
-                     
-                 
-                   
-                     
-                 
-                   
-                     
-                 
-                   
-                         
-                 
-                   
-                     
-                 
-                   
-                     
-                 
-                   
-                     
-                 
-                   
-                     ""  ""            
-      
-                
-                    
-                   ""
-                   ""
-                   "",
-                   """"""  
-                   ""
-                   ""
-                   "",
-                   
-                   ""
-                   ""
-                   "",
-                   
-                   ""
-                   ""
-                   "",
-                   
-                   ""
-                   ""
-                   "",
-                   
-                   ""
-                   ""
-                   "",
-                   
-                   ""
-                   ""
-                   "",
-                   
-                   ""
-                   ""
-                   "",
-                   
-                   ""
-                   ""
-                   "",
-                   
-                   ""
-                   ""
-                   "",
-                   
-                   ""
-                   ""
-                   "",
-                     
-                    ,
-                  
-                   
-                   
-                     
-                                   
-                       ()    
-                            ,
-                          
-                           
-                           
-                             
-                                     
-                           
-                                   
-                              (),    );
-                            
-                             
-                             
-                             ,
-                                   
-                             
-                             
-                             ,
-                                       
-                          """"        ""  ""    ""  ""                </div>
-       
-                {" "}
-               
-                    
-                   ""
-                   ""
-                   "",
-                   
-                   ""
-                   ""
-                   "",
-                   
-                   ""
-                   ""
-                   "",
-                   
-                   ""
-                   ""
-                   "",
-                   
-                   ""
-                   ""
-                   "",
-                   
-                   ""
-                   ""
-                   "",
-                   
-                   ""
-                   ""
-                   "",
-                   
-                   ""
-                   ""
-                   "",
-                   
-                   ""
-                   ""
-                   "",
-                   
-                   ""
-                   ""
-                   "",
-                   
-                   ""
-                   ""
-                   "",
-                     
-                    ,
-                  
-                   
-                   
-                     
-                                   
-                       ()    
-                            ,
-                          
-                           
-                           
-                             
-                                     
-                           
-                                   
-                              (),
-                                
-                             
-                             
-                             ,
-                                   
-                             
-                             
-                             ,
-                                       
-                          """"        ""  ""    ""  ""                  
-    
-                {" "}
-               
-                    
-                   ""
-                   ""
-                   "",
-                   
-                   ""
-                   ""
-                   "",
-                   
-                   ""
-                   ""
-                   "",
-                   
-                   ""
-                   ""
-                   "",
-                   
-                   ""
-                   ""
-                   "",
-                   
-                   ""
-                   ""
-                   "",
-                   
-                   ""
-                   ""
-                   "",
-                   
-                   ""
-                   ""
-                   "",
-                   
-                   ""
-                   ""
-                   "",
-                   
-                   ""
-                   ""
-                   "",
-                   
-                   ""
-                   ""
-                   "",
-                   
-                   ""
-                   ""
-                   "",
-                     
-                    ,
-                  
-                   
-                   
-                     
-                                   
-                       ()    
-                            ,
-                          
-                           
-                           
-                             
-                                     
-                           
-                                   
-                              (),
-                                
-                             
-                             
-                             ,
-                                   
-                             
-                             
-                             ,
-                                       
-                          """"        ""  ""    ""  ""                 </div>
-         
-                
-                    
-                   ""
-                   ""
-                   "",
-                   
-                   ""
-                   ""
-                   "",
-                   
-                   ""
-                   ""
-                   "",
-                   
-                   ""
-                   ""
-                   "",
-                   
-                   ""
-                   ""
-                   "",
-                   
-                   ""
-                   ""
-                   "",
-                   
-                   ""
-                   ""
-                   "",
-                   
-                   ""
-                   ""
-                   "",
-                   
-                   ""
-                   ""
-                   "",
-                   
-                   ""
-                   ""
-                   "",
-                   
-                   ""
-                   ""
-                   "",
-                   
-                   ""
-                   ""
-                   "",
-                     
-                    ,
-                  
-                   
-                   
-                     
-                                   
-                       ()    
-                            ,
-                          
-                           
-                           
-                             
-                                     
-                           
-                                   
-                              (),
-                                
-                             
-                             
-                             ,
-                                   
-                             
-                             
-                             ,
-                                       
-                          """"        ""  ""    ""  ""                  
-          
-                 ()
-                   
-                   ,
-                 
-                    """"      ""  ""                
-                  
-                      )}
-
-            ""
-          
-                  
-                
-                   ()
-                     ,
-                    
-                  ""
-                    ""
-                    ()
-                    ()()""""()
-                    
-                   ,
-                  ""
-                  ""
-                 
-                 
-                ()
-                
-                 ""
-                 ""
-              ""
-                  
-                 ()
-                   ,
-                  
-                ()
-               ()
-                 "",
-                """"""
-                
-               ()
-                 "",
-                
-              
-                
-                 ""
-                 ""
-              ""            
-                 
-                  
-             
-               
-               
-                   
-             
-             
-             
-      
-               
-               
-               
-                                
-                    ""  
-                     ""     :""
-                       ""
-      :""
-                         ""        : ""
-                ""            
-                      
-                                      
-     """"""""      
-                        
-                            
-                        
-                                              
-                                                                             
-                             
-                       
-            
-                              
-                       
-       :null;
-
-   
-      if (       
-                       
-                                                    
-                          
-                         
-                         
-                                    
-                          
-                         
-                         
-                                    }
-      
-
-            
-                        
-                       ,
-                                        
-                          ""
-                         ""
-                         ""
-                         ""
-                         ""
-                         ""    ""
-                         ""
-                         ""
-                         ""
-                         ""
-                         ""
-                              """"            
-                          ""
-                         ""
-                         ""
-                         ""    ""
-                         ""
-                         ""
-                         ""
-                              """"            
-                          ""
-                         ""
-                         ""
-                         ""
-                         ""    ""
-                         ""
-                         ""
-                         ""
-                         ""
-                              """"            
-                          ""
-                         ""
-                         ""
-                         ""    ""
-                         ""
-                         ""
-                         ""
-                              """"            
-                          ""
-                         ""
-                         ""
-                         ""    ""
-                         ""
-                         ""
-                         ""
-                              """"            
-                          ""
-                         ""
-                         ""    ""
-                         ""
-                         ""
-                         ""
-                              """"            
-                          ""
-                         ""
-                         ""    ""
-                         ""
-                         ""
-                         ""
-                              """"            
-                          ""
-                        "추가"    "더 나온") ||
-                          lower.includes(""
-                         ""
-                         ""
-                         ""
-                              """"            
-                          ""
-                         ""
-                         ""
-                         ""    ""
-                         ""
-                         ""
-                         ""
-                              """"            
-                          ""
-                         ""
-                         ""
-                         ""    ""
-                         ""
-                         ""
-                         ""
-                              """"            
-                          ""
-                         ""
-                         ""
-                         ""
-                         ""
-                         ""
-                         ""
-                         ""
-                         ""
-                         "",
-                              
-                          ""
-                         ""
-                         ""
-                         ""
-                         ""
-                         ""
-                         ""
-                         ""
-                         ""
-                         "",
-                              
-                         
-                         ,
-             };
-                                          
-                            ,
-                                                  
-                              
-                             
-                             
-                                                    
-                         
-                                         
-                                        
-                              
-                                        
-                                  
-                                 ,          );
-                                                                                                                                  
-                                        
-                                                                    
-                                          
-                                                            
-                                            
-                                                    
-                                            
-                                                                                                                                                            
-
-                                          ""                    ""        
-                      
-                     ,
-                                        
-                ""
-                 ""
-                 ""
-                          """"""    
-                
-               
-               
-               
-                                  ""            ""        
-                        ""
-                         
-                         ,
-                       ,
-                                          
-                          
-        
-              
-             
-             
-             
-             
-                      
-                       """"()
-                 
-                 ,
-               """"""""""""""""""""""()
-                 
-                 ,
-               """"""""""""""()
-                 
-                 ,
-               """"""""""""""
-                 ""
-                 
-                   ""
-                   
-                     ""
-                     """"""
-           
-           
-          
-             
-             
-                 
-                 ""
-                
-                 
-                 ""
-                
-                 
-                 ""
-                
-       
-       ""    {" "}
-           
-             ""    
-       
-       
-     
-             ""
-                 
-                           """"""""
-                  
-                 
-                 
-                 
-                (
-                  
-                )
-                
-              
-                
-               
-               
-                 p</section>
-
-                
-              
-                
-               
-               
-               
-               
-              
-                
-              
-                
-               
-               
-               
-               
-              
-                
-               
-               
-              
-                
-              
-                
-               
-               
-              
-                
-              
-                
-               
-               
-              
-                
-              
-       
-       
-      ""
-               ""
-               """"
-                     
-                     
-                        ""
-                       
-                       
-                       ,
-                      
-                    
-                      
-                    
-                     
-                     
-                        ""
-                       
-                       
-                       ,
-                      
-                    
-                      
-                    
-                     
-                     
-                        ""
-                       
-                       
-                       ,
-                      
-                    
-                      
-                    {" "}
-                 """"""
-                  
-                     
-                     
-                        ""
-                       
-                       
-                       ,
-                      
-                    
-                      
-                    
-                     
-                     
-                        ""
-                       
-                       
-                       ,
-                      
-                    
-                      
-                    
-                     
-                     
-                        ""
-                       
-                       
-                       ,
-                      
-                    
-                      
-                    
-       """"""
-            
-         """"""
-                ""                          
-                            ""
-                                  
-                       
-                       
-                            ""                  """"                            
-       
-                       
- ()
- 
-                          (),    );
-    
-                          
-                            ""
-     ""
-     "",
-                          
-                          ""      ""            import myDelu_transparent from "@assets/myDelu_transparent.png";
 
 // 🎭 V310.0: Character Trait Parsing - "이름(설정)" → displayName + characterTrait
 function parseCharacterDisplayName(input: string): string {
@@ -15147,23 +10754,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
         {hasEmptyFields ? (
           <button
             type="button"
-            onClick={() => {
-              // --- 🚀 보라색 버튼 GA4 추적 추가 ---
-              try {
-                if (window.gtag) {
-                  window.gtag('event', 'click_ai_autofill', {
-                    'event_category': 'engagement',
-                    'location': 'footer_sticky_bar',
-                    'selected_genre': selectedGenre || 'none'
-                  });
-                  console.log("✅ GA4: 하단 보라색 버튼 AI 채우기 클릭 전송!");
-                }
-              } catch (e) {
-                console.error("GA4 Error:", e);
-              }
-              // 기존 기능 실행
-              requestScenarioAutoRecommend();
-            }}
+            onClick={requestScenarioAutoRecommend}
             disabled={scenarioAutoRecommendCooldown > 0 || isScenarioFieldsLoading}
             className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-lg font-medium transition-all ${
               scenarioAutoRecommendCooldown > 0 || isScenarioFieldsLoading
@@ -15191,25 +10782,6 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
             type="button"
             disabled={!hasMinChars || !hasGenre}
             onClick={() => {
-              // --- 🚀 GA4 전환 추적 코드 최종본 ---
-              try {
-                if (window.gtag) {
-                  window.gtag('event', 'click_next_step', {
-                    'event_category': 'conversion',
-                    'step': 'complete_story_setup',
-                    'is_ai_used': !!fanficOptions.aiSuggested,
-                    'selected_genre': selectedGenre || 'none',
-                    'character_count': characterInputChips.length
-                  });
-                  // 개발자 도구(F12) 콘솔에서 확인용 (서비스 화면에는 안 보임)
-                  console.log("✅ GA4: click_next_step 이벤트 전송 성공!");
-                }
-              } catch (e) {
-                // 에러 발생 시 콘솔에 빨간색 엑스로 표시되어 찾기 쉬움
-                console.error("❌ GA4 전환 추적 오류:", e);
-              }
-              // --- 🚀 GA4 전환 추적 코드 끝 ---
-              
               // 🌍 V530.3: Multi-language genre labels based on selectedCountry
               const genreLabelsByLang: Record<string, Record<string, string>> = {
                 ko: { romance: '로맨스', possession: '빙의', regression: '회귀', office: '오피스', school: '학원물', fantasy: '판타지', comedy: '코미디', fanfic: '팬픽' },
@@ -16487,6 +12059,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
           </div>
         </DialogContent>
       </Dialog>
+      
       {/* 📜 V530: Disclaimer & Terms of Use Modal */}
       <Dialog open={showDisclaimerModal} onOpenChange={setShowDisclaimerModal}>
         <DialogContent className="bg-slate-900 border-slate-700 max-w-2xl max-h-[80vh] overflow-y-auto">
@@ -16533,6 +12106,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
           </div>
         </DialogContent>
       </Dialog>
+      
       {/* 🎬 V94.0: Director Mode - 캐스케이드 옵션 다이얼로그 */}
       <Dialog open={cascadeDialog !== null} onOpenChange={(open) => !open && setCascadeDialog(null)}>
         <DialogContent className="bg-slate-900 border-slate-700 max-w-md">
@@ -16689,4019 +12263,1679 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                   data-testid="logo-home-button"
                 >
                   <img 
-                    src={myDelu_transparent}
-                      alt="myDelu"
-                      className="h-[100px] md:h-[115px] object-contain mx-auto"
-                      data-testid="img-logo"
-                    />
-                  </div>
-                  {/* 오른쪽: 언어 선택 버튼 */}
-                  <div className="flex-1 flex justify-end">
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <button
-                          className="flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-slate-300 bg-slate-800 border border-slate-700 rounded-lg hover:bg-slate-700 hover:border-slate-600 transition-colors"
-                          data-testid="dropdown-country"
-                        >
-                          <Globe className="w-4 h-4" />
-                          <ChevronDown className="w-3 h-3 text-slate-400" />
-                        </button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent
-                        align="end"
-                        className="bg-slate-800 border-slate-700"
-                      >
-                        {Object.values(COUNTRY_CONFIGS).map((country) => (
-                          <DropdownMenuItem
-                            key={country.code}
-                            onClick={() => handleCountryChange(country.code)}
-                            className={`flex items-center gap-2 cursor-pointer ${
-                              selectedCountry === country.code
-                                ? "bg-cyan-900/30 text-cyan-400"
-                                : "text-slate-300 hover:bg-slate-700"
-                            }`}
-                            data-testid={`country-option-${country.code}`}
-                          >
-                            <span>{country.name}</span>
-                          </DropdownMenuItem>
-                        ))}
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </div>
+                    src="/mydelu-logo.png" 
+                    alt="myDelu" 
+                    className="h-[100px] md:h-[115px] object-contain mx-auto"
+                    data-testid="img-logo"
+                  />
                 </div>
-                {/* 🎬 V520.22: 검색창이 중앙 영역으로 이동됨 - 3프레임 레이아웃 */}
-              </>
-            ) : (
-              /* 채팅 화면: 홈 버튼 + 통합 고지 + 편집/공유 버튼 */
-              <div className="flex items-center gap-2">
-                {/* 🎬 V94.0: Director Mode - 취소/저장 버튼 (편집 모드일 때) */}
-                {isDirectorMode ? (
-                  <>
+                {/* 오른쪽: 언어 선택 버튼 */}
+                <div className="flex-1 flex justify-end">
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <button
+                        className="flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-slate-300 bg-slate-800 border border-slate-700 rounded-lg hover:bg-slate-700 hover:border-slate-600 transition-colors"
+                        data-testid="dropdown-country"
+                      >
+                        <Globe className="w-4 h-4" />
+                        <ChevronDown className="w-3 h-3 text-slate-400" />
+                      </button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="bg-slate-800 border-slate-700">
+                      {Object.values(COUNTRY_CONFIGS).map((country) => (
+                        <DropdownMenuItem
+                          key={country.code}
+                          onClick={() => handleCountryChange(country.code)}
+                          className={`flex items-center gap-2 cursor-pointer ${
+                            selectedCountry === country.code ? 'bg-cyan-900/30 text-cyan-400' : 'text-slate-300 hover:bg-slate-700'
+                          }`}
+                          data-testid={`country-option-${country.code}`}
+                        >
+                          <span>{country.name}</span>
+                        </DropdownMenuItem>
+                      ))}
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
+              </div>
+              {/* 🎬 V520.22: 검색창이 중앙 영역으로 이동됨 - 3프레임 레이아웃 */}
+            </>
+          ) : (
+            /* 채팅 화면: 홈 버튼 + 통합 고지 + 편집/공유 버튼 */
+            (<div className="flex items-center gap-2">
+              {/* 🎬 V94.0: Director Mode - 취소/저장 버튼 (편집 모드일 때) */}
+              {isDirectorMode ? (
+                <>
+                  <button
+                    onClick={cancelDirectorMode}
+                    className="flex-shrink-0 flex items-center gap-1.5 px-3 py-3 text-sm font-medium text-slate-300 bg-slate-800 border border-slate-700 rounded-lg hover:bg-slate-700 hover:border-slate-600 transition-colors"
+                    data-testid="button-director-cancel"
+                  >
+                    <X className="w-4 h-4" />
+                    <span className="hidden sm:inline">취소</span>
+                  </button>
+                  
+                  {/* 편집 모드 표시 */}
+                  <div className="flex-1 flex items-center justify-center">
+                    <span className="text-sm text-amber-400 font-medium">
+                      ✏️ 편집 모드 {Object.keys(directorEditedMessages).length > 0 && `(${Object.keys(directorEditedMessages).length}개 변경)`}
+                    </span>
+                  </div>
+                  
+                  <button
+                    onClick={saveDirectorEdits}
+                    disabled={Object.keys(directorEditedMessages).length === 0}
+                    className="flex-shrink-0 flex items-center gap-1.5 px-3 py-3 text-sm font-medium text-white bg-green-600 border border-green-500 rounded-lg hover:bg-green-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    data-testid="button-director-save"
+                  >
+                    <Save className="w-4 h-4" />
+                    <span className="hidden sm:inline">저장</span>
+                  </button>
+                  
+                  {/* 🎬 V160.0: 팬픽 저장 버튼 (팬픽/코미디 장르에서만) */}
+                  {selectedGenre && isCreativeGenreFE(selectedGenre) && (
                     <button
-                      onClick={cancelDirectorMode}
-                      className="flex-shrink-0 flex items-center gap-1.5 px-3 py-3 text-sm font-medium text-slate-300 bg-slate-800 border border-slate-700 rounded-lg hover:bg-slate-700 hover:border-slate-600 transition-colors"
-                      data-testid="button-director-cancel"
+                      onClick={handleSaveFanfic}
+                      className="flex-shrink-0 flex items-center gap-1.5 px-3 py-3 text-sm font-medium text-pink-400 bg-pink-900/30 border border-pink-700/50 rounded-lg hover:bg-pink-900/50 hover:border-pink-600 transition-colors"
+                      data-testid="button-fanfic-save"
                     >
-                      <X className="w-4 h-4" />
-                      <span className="hidden sm:inline">취소</span>
+                      <Heart className="w-4 h-4" />
+                      <span className="hidden sm:inline">보관</span>
                     </button>
-
-                    {/* 편집 모드 표시 */}
-                    <div className="flex-1 flex items-center justify-center">
-                      <span className="text-sm text-amber-400 font-medium">
-                        ✏️ 편집 모드{" "}
-                        {Object.keys(directorEditedMessages).length > 0 &&
-                          `(${Object.keys(directorEditedMessages).length}개 변경)`}
-                      </span>
-                    </div>
-
+                  )}
+                </>
+              ) : (
+                <>
+                  {/* 🎬 V531: 좌측 - myDelu 로고 (클릭 시 홈으로 이동) */}
+                  <button
+                    onClick={handleGoHomeWithCheck}
+                    disabled={resetChatMutation.isPending || isDirectorMode}
+                    className="flex-shrink-0 flex items-center transition-opacity hover:opacity-80 disabled:opacity-50 disabled:cursor-not-allowed"
+                    data-testid="button-logo-home"
+                  >
+                    {resetChatMutation.isPending ? (
+                      <RotateCcw className="w-6 h-6 animate-spin text-slate-400" />
+                    ) : (
+                      <img 
+                        src="/mydelu-logo.png" 
+                        alt="myDelu" 
+                        className="h-9 w-auto object-contain"
+                      />
+                    )}
+                  </button>
+                  
+                  {/* 🎬 V531: Disclaimer 아이콘 버튼 (법적 고지 접근용, 44x44 모바일 터치 타겟) */}
+                  <button
+                    onClick={() => setShowDisclaimerSheet(true)}
+                    className="flex-shrink-0 flex items-center justify-center w-11 h-11 -ml-1 text-slate-500 hover:text-slate-400 hover:bg-slate-800/50 rounded-lg transition-colors"
+                    data-testid="button-disclaimer-icon"
+                    title="AI Disclaimer & Terms"
+                    aria-label="View AI Disclaimer and Terms"
+                  >
+                    <Info className="w-5 h-5" />
+                  </button>
+                  
+                  {/* 🛡️ V537: Legal Shield 배지 (창작 장르 + 캐릭터 있을 때) */}
+                  {selectedGenre && isCreativeGenreFE(selectedGenre) && characterInputChips.length > 0 && (
+                    <LegalShieldBadge variant="header" isActive={true} className="-ml-1" />
+                  )}
+                  
+                  {/* 🎬 V531: 중앙 스페이서 - 버튼들을 우측으로 밀기 */}
+                  <div className="flex-1" />
+                  
+                  {/* 🎬 V531: 우측 버튼 그룹 - 좋아요 → 보관함 → 저장 → 편집 → 공유 순서 */}
+                  {/* ❤️ V534: 좋아요 버튼 (현재 편집 중인 공유된 팬픽) */}
+                  {selectedGenre && isCreativeGenreFE(selectedGenre) && currentEditingFanfic?.shareId && (
                     <button
-                      onClick={saveDirectorEdits}
-                      disabled={
-                        Object.keys(directorEditedMessages).length === 0
-                      }
-                      className="flex-shrink-0 flex items-center gap-1.5 px-3 py-3 text-sm font-medium text-white bg-green-600 border border-green-500 rounded-lg hover:bg-green-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                      data-testid="button-director-save"
+                      onClick={handleLikeFanfic}
+                      disabled={isLiking}
+                      className="flex-shrink-0 flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-pink-400 bg-pink-900/30 border border-pink-700/50 rounded-lg hover:bg-pink-900/50 hover:border-pink-600 transition-colors disabled:opacity-50"
+                      data-testid="button-like-fanfic"
+                    >
+                      <Heart className={`w-4 h-4 ${isLiking ? 'animate-pulse' : ''}`} />
+                      <span>{currentFanficLikeCount}</span>
+                    </button>
+                  )}
+                  
+                  {/* 🎬 V534: 보관함 버튼 (Folder 아이콘으로 변경) */}
+                  {selectedGenre && isCreativeGenreFE(selectedGenre) && savedFanficsList.length > 0 && (
+                    <button
+                      onClick={() => setShowFanficLibrary(true)}
+                      className="flex-shrink-0 flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-purple-400 bg-purple-900/30 border border-purple-700/50 rounded-lg hover:bg-purple-900/50 hover:border-purple-600 transition-colors"
+                      data-testid="button-fanfic-library"
+                    >
+                      <FolderOpen className="w-4 h-4" />
+                      <span className="hidden sm:inline">{t('callnask:actions.archive')}</span>
+                      <span className="sm:hidden">{savedFanficsList.length}</span>
+                    </button>
+                  )}
+                  
+                  {/* 🎬 V531: 저장 버튼 (팬픽/코미디 + 콘텐츠 있을 때) */}
+                  {selectedGenre && isCreativeGenreFE(selectedGenre) && (watchModeTurns.length >= 1 || displayedMessages.length >= 1) && (
+                    <button
+                      onClick={() => {
+                        const success = handleManualSave();
+                        if (success) {
+                          console.log('[🎬 V531] Save button clicked - saved successfully');
+                        }
+                      }}
+                      className={`flex-shrink-0 flex items-center gap-1.5 px-3 py-2 text-sm font-medium rounded-lg transition-colors ${
+                        hasUnsavedChanges 
+                          ? 'text-green-400 bg-green-900/30 border border-green-700/50 hover:bg-green-900/50 hover:border-green-600 animate-pulse' 
+                          : 'text-slate-400 bg-slate-800 border border-slate-700 hover:bg-slate-700'
+                      }`}
+                      data-testid="button-manual-save"
                     >
                       <Save className="w-4 h-4" />
-                      <span className="hidden sm:inline">저장</span>
+                      <span className="hidden sm:inline">{t('callnask:actions.save')}</span>
                     </button>
-
-                    {/* 🎬 V160.0: 팬픽 저장 버튼 (팬픽/코미디 장르에서만) */}
-                    {selectedGenre && isCreativeGenreFE(selectedGenre) && (
-                      <button
-                        onClick={handleSaveFanfic}
-                        className="flex-shrink-0 flex items-center gap-1.5 px-3 py-3 text-sm font-medium text-pink-400 bg-pink-900/30 border border-pink-700/50 rounded-lg hover:bg-pink-900/50 hover:border-pink-600 transition-colors"
-                        data-testid="button-fanfic-save"
-                      >
-                        <Heart className="w-4 h-4" />
-                        <span className="hidden sm:inline">보관</span>
-                      </button>
-                    )}
-                  </>
-                ) : (
-                  <>
-                    {/* 🎬 V531: 좌측 - myDelu 로고 (클릭 시 홈으로 이동) */}
-                    <button
-                      onClick={handleGoHomeWithCheck}
-                      disabled={resetChatMutation.isPending || isDirectorMode}
-                      className="flex-shrink-0 flex items-center transition-opacity hover:opacity-80 disabled:opacity-50 disabled:cursor-not-allowed"
-                      data-testid="button-logo-home"
-                    >
-                      {resetChatMutation.isPending ? (
-                        <RotateCcw className="w-6 h-6 animate-spin text-slate-400" />
-                      ) : (
-                        <img
-                          src="/mydelu-logo.png"
-                          alt="myDelu"
-                          className="h-9 w-auto object-contain"
-                        />
-                      )}
-                    </button>
-
-                    {/* 🎬 V531: Disclaimer 아이콘 버튼 (법적 고지 접근용, 44x44 모바일 터치 타겟) */}
-                    <button
-                      onClick={() => setShowDisclaimerSheet(true)}
-                      className="flex-shrink-0 flex items-center justify-center w-11 h-11 -ml-1 text-slate-500 hover:text-slate-400 hover:bg-slate-800/50 rounded-lg transition-colors"
-                      data-testid="button-disclaimer-icon"
-                      title="AI Disclaimer & Terms"
-                      aria-label="View AI Disclaimer and Terms"
-                    >
-                      <Info className="w-5 h-5" />
-                    </button>
-
-                    {/* 🛡️ V537: Legal Shield 배지 (창작 장르 + 캐릭터 있을 때) */}
-                    {selectedGenre &&
-                      isCreativeGenreFE(selectedGenre) &&
-                      characterInputChips.length > 0 && (
-                        <LegalShieldBadge
-                          variant="header"
-                          isActive={true}
-                          className="-ml-1"
-                        />
-                      )}
-
-                    {/* 🎬 V531: 중앙 스페이서 - 버튼들을 우측으로 밀기 */}
-                    <div className="flex-1" />
-
-                    {/* 🎬 V531: 우측 버튼 그룹 - 좋아요 → 보관함 → 저장 → 편집 → 공유 순서 */}
-                    {/* ❤️ V534: 좋아요 버튼 (현재 편집 중인 공유된 팬픽) */}
-                    {selectedGenre &&
-                      isCreativeGenreFE(selectedGenre) &&
-                      currentEditingFanfic?.shareId && (
-                        <button
-                          onClick={handleLikeFanfic}
-                          disabled={isLiking}
-                          className="flex-shrink-0 flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-pink-400 bg-pink-900/30 border border-pink-700/50 rounded-lg hover:bg-pink-900/50 hover:border-pink-600 transition-colors disabled:opacity-50"
-                          data-testid="button-like-fanfic"
-                        >
-                          <Heart
-                            className={`w-4 h-4 ${isLiking ? "animate-pulse" : ""}`}
-                          />
-                          <span>{currentFanficLikeCount}</span>
-                        </button>
-                      )}
-
-                    {/* 🎬 V534: 보관함 버튼 (Folder 아이콘으로 변경) */}
-                    {selectedGenre &&
-                      isCreativeGenreFE(selectedGenre) &&
-                      savedFanficsList.length > 0 && (
-                        <button
-                          onClick={() => setShowFanficLibrary(true)}
-                          className="flex-shrink-0 flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-purple-400 bg-purple-900/30 border border-purple-700/50 rounded-lg hover:bg-purple-900/50 hover:border-purple-600 transition-colors"
-                          data-testid="button-fanfic-library"
-                        >
-                          <FolderOpen className="w-4 h-4" />
-                          <span className="hidden sm:inline">
-                            {t("callnask:actions.archive")}
-                          </span>
-                          <span className="sm:hidden">
-                            {savedFanficsList.length}
-                          </span>
-                        </button>
-                      )}
-
-                    {/* 🎬 V531: 저장 버튼 (팬픽/코미디 + 콘텐츠 있을 때) */}
-                    {selectedGenre &&
-                      isCreativeGenreFE(selectedGenre) &&
-                      (watchModeTurns.length >= 1 ||
-                        displayedMessages.length >= 1) && (
-                        <button
-                          onClick={() => {
-                            const success = handleManualSave();
-                            if (success) {
-                              console.log(
-                                "[🎬 V531] Save button clicked - saved successfully",
-                              );
-                            }
-                          }}
-                          className={`flex-shrink-0 flex items-center gap-1.5 px-3 py-2 text-sm font-medium rounded-lg transition-colors ${
-                            hasUnsavedChanges
-                              ? "text-green-400 bg-green-900/30 border border-green-700/50 hover:bg-green-900/50 hover:border-green-600 animate-pulse"
-                              : "text-slate-400 bg-slate-800 border border-slate-700 hover:bg-slate-700"
-                          }`}
-                          data-testid="button-manual-save"
-                        >
-                          <Save className="w-4 h-4" />
-                          <span className="hidden sm:inline">
-                            {t("callnask:actions.save")}
-                          </span>
-                        </button>
-                      )}
-
-                    {/* 🎬 V531: 편집 버튼 */}
-                    <button
-                      onClick={enterDirectorMode}
-                      disabled={
-                        isWaitingForResponse ||
-                        (displayedMessages.length === 0 &&
-                          watchModeTurns.length === 0)
-                      }
-                      className="flex-shrink-0 flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-amber-400 bg-slate-800 border border-amber-700/50 rounded-lg hover:bg-amber-900/30 hover:border-amber-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                      data-testid="button-director-edit"
-                    >
-                      <Edit3 className="w-4 h-4" />
-                      <span className="hidden sm:inline">
-                        {t("callnask:actions.edit")}
-                      </span>
-                    </button>
-
-                    {/* 📢 V95.0 + V537 + V542: 공유 버튼 - 저장 안된 경우 자동 저장 후 익명화 애니메이션 후 공유 */}
-                    <button
-                      onClick={async () => {
-                        try {
-                          if (
-                            !displayedMessages ||
-                            displayedMessages.length === 0
-                          ) {
+                  )}
+                  
+                  {/* 🎬 V531: 편집 버튼 */}
+                  <button
+                    onClick={enterDirectorMode}
+                    disabled={isWaitingForResponse || (displayedMessages.length === 0 && watchModeTurns.length === 0)}
+                    className="flex-shrink-0 flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-amber-400 bg-slate-800 border border-amber-700/50 rounded-lg hover:bg-amber-900/30 hover:border-amber-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    data-testid="button-director-edit"
+                  >
+                    <Edit3 className="w-4 h-4" />
+                    <span className="hidden sm:inline">{t('callnask:actions.edit')}</span>
+                  </button>
+                  
+                  {/* 📢 V95.0 + V537 + V542: 공유 버튼 - 저장 안된 경우 자동 저장 후 익명화 애니메이션 후 공유 */}
+                  <button
+                    onClick={async () => {
+                      try {
+                        if (!displayedMessages || displayedMessages.length === 0) {
+                          toast({
+                            title: '공유할 수 없음',
+                            description: '공유할 메시지가 없습니다.',
+                            variant: 'destructive',
+                          });
+                          return;
+                        }
+                        
+                        // 🛡️ V537: 창작 장르 + 캐릭터 있으면 익명화 처리
+                        const isCreativeMode = selectedGenre && isCreativeGenreFE(selectedGenre);
+                        
+                        // 🎬 V542: fanficIdForShare - 자동 저장 시 새 ID, 기존 저장된 경우 editingFanficId
+                        let fanficIdForShare: string | null = editingFanficId;
+                        
+                        // 🎬 V542: 저장되지 않은 상태에서 공유 시 자동 저장
+                        if (isCreativeMode && !editingFanficId) {
+                          console.log('[📢 V542] Auto-saving before share...');
+                          const savedId = doSaveAndGetId(false); // 조용히 저장 (토스트 없이)
+                          if (!savedId) {
+                            // 저장 실패 시 공유 중단
                             toast({
-                              title: "공유할 수 없음",
-                              description: "공유할 메시지가 없습니다.",
-                              variant: "destructive",
+                              title: t('toast.saveFailed'),
+                              description: t('callnask:toast.autoSaveBeforeShareFailed'),
+                              variant: 'destructive',
                             });
                             return;
                           }
-
-                          // 🛡️ V537: 창작 장르 + 캐릭터 있으면 익명화 처리
-                          const isCreativeMode =
-                            selectedGenre && isCreativeGenreFE(selectedGenre);
-
-                          // 🎬 V542: fanficIdForShare - 자동 저장 시 새 ID, 기존 저장된 경우 editingFanficId
-                          let fanficIdForShare: string | null = editingFanficId;
-
-                          // 🎬 V542: 저장되지 않은 상태에서 공유 시 자동 저장
-                          if (isCreativeMode && !editingFanficId) {
-                            console.log(
-                              "[📢 V542] Auto-saving before share...",
-                            );
-                            const savedId = doSaveAndGetId(false); // 조용히 저장 (토스트 없이)
-                            if (!savedId) {
-                              // 저장 실패 시 공유 중단
-                              toast({
-                                title: t("toast.saveFailed"),
-                                description: t(
-                                  "callnask:toast.autoSaveBeforeShareFailed",
-                                ),
-                                variant: "destructive",
-                              });
-                              return;
-                            }
-                            // V542: 새로 저장된 ID를 공유에 사용
-                            fanficIdForShare = savedId;
-                            // 자동 저장 성공 안내
-                            toast({
-                              title: t("callnask:toast.autoSaved"),
-                              description: t(
-                                "callnask:toast.autoSavedBeforeShare",
-                              ),
-                              duration: 2000,
+                          // V542: 새로 저장된 ID를 공유에 사용
+                          fanficIdForShare = savedId;
+                          // 자동 저장 성공 안내
+                          toast({
+                            title: t('callnask:toast.autoSaved'),
+                            description: t('callnask:toast.autoSavedBeforeShare'),
+                            duration: 2000,
+                          });
+                        }
+                        const hasCharacters = characterInputChips.length > 0;
+                        
+                        if (isCreativeMode && hasCharacters) {
+                          // V539: Gemini API로 캐릭터 분석 + personaLabel 생성
+                          const rawMetadata = extractAllCharacterMetadata(characterInputChips);
+                          
+                          // V539: API 호출로 personaLabel 동적 생성
+                          let charMetadata = rawMetadata;
+                          try {
+                            const apiResponse = await fetch('/api/analyze-characters', {
+                              method: 'POST',
+                              headers: { 'Content-Type': 'application/json' },
+                              body: JSON.stringify({
+                                characters: rawMetadata.map(c => c.displayName),
+                                language: selectedCountry === 'KR' ? 'ko' : selectedCountry === 'JP' ? 'ja' : 'en'
+                              })
                             });
-                          }
-                          const hasCharacters = characterInputChips.length > 0;
-
-                          if (isCreativeMode && hasCharacters) {
-                            // V539: Gemini API로 캐릭터 분석 + personaLabel 생성
-                            const rawMetadata =
-                              extractAllCharacterMetadata(characterInputChips);
-
-                            // V539: API 호출로 personaLabel 동적 생성
-                            let charMetadata = rawMetadata;
-                            try {
-                              const apiResponse = await fetch(
-                                "/api/analyze-characters",
-                                {
-                                  method: "POST",
-                                  headers: {
-                                    "Content-Type": "application/json",
-                                  },
-                                  body: JSON.stringify({
-                                    characters: rawMetadata.map(
-                                      (c) => c.displayName,
-                                    ),
-                                    language:
-                                      selectedCountry === "KR"
-                                        ? "ko"
-                                        : selectedCountry === "JP"
-                                          ? "ja"
-                                          : "en",
-                                  }),
-                                },
-                              );
-
-                              if (apiResponse.ok) {
-                                const analyzed = await apiResponse.json();
-                                // V539.1: 분석 결과를 메타데이터에 병합 (성별, 연령대, 스토리역할 포함)
-                                // V541.11: translatedName을 displayName으로 사용, 원본 이름은 nameVariations에 추가
-                                charMetadata = rawMetadata.map((meta, idx) => {
-                                  const matchedAnalysis =
-                                    analyzed.characters?.find(
-                                      (a: {
-                                        name: string;
-                                        personaLabel: string;
-                                        occupation: string;
-                                        gender?: string;
-                                        ageGroup?: string;
-                                        storyRole?: string;
-                                        translatedName?: string;
-                                      }) => a.name === meta.displayName,
-                                    );
-                                  if (matchedAnalysis) {
-                                    // V541.11: translatedName이 있고 원본과 다르면 번역된 이름 사용
-                                    const translatedName =
-                                      matchedAnalysis.translatedName;
-                                    const shouldUseTranslated =
-                                      translatedName &&
-                                      translatedName !== meta.displayName;
-                                    const newNameVariations =
-                                      shouldUseTranslated
-                                        ? [
-                                            ...(meta.nameVariations || []),
-                                            meta.displayName,
-                                          ] // 원본 이름을 variations에 추가
-                                        : meta.nameVariations;
-
-                                    return {
-                                      ...meta,
-                                      displayName: shouldUseTranslated
-                                        ? translatedName
-                                        : meta.displayName,
-                                      nameVariations: newNameVariations,
-                                      personaLabel:
-                                        matchedAnalysis.personaLabel ||
-                                        meta.personaLabel,
-                                      occupation:
-                                        matchedAnalysis.occupation ||
-                                        meta.occupation,
-                                      // V539.1: 기존 값 유지하며 병합 (undefined 덮어쓰기 방지)
-                                      gender:
-                                        matchedAnalysis.gender &&
-                                        matchedAnalysis.gender !== "unknown"
-                                          ? matchedAnalysis.gender
-                                          : meta.gender,
-                                      ageGroup:
-                                        matchedAnalysis.ageGroup ||
-                                        meta.ageGroup,
-                                      storyRole:
-                                        matchedAnalysis.storyRole ||
-                                        (idx === 0
-                                          ? "protagonist"
-                                          : idx === 1
-                                            ? "love_interest"
-                                            : "supporting"),
-                                    };
-                                  }
-                                  // V539.1: 매칭 실패 시에도 순서 기반 storyRole 부여
+                            
+                            if (apiResponse.ok) {
+                              const analyzed = await apiResponse.json();
+                              // V539.1: 분석 결과를 메타데이터에 병합 (성별, 연령대, 스토리역할 포함)
+                              // V541.11: translatedName을 displayName으로 사용, 원본 이름은 nameVariations에 추가
+                              charMetadata = rawMetadata.map((meta, idx) => {
+                                const matchedAnalysis = analyzed.characters?.find(
+                                  (a: { name: string; personaLabel: string; occupation: string; gender?: string; ageGroup?: string; storyRole?: string; translatedName?: string }) => 
+                                    a.name === meta.displayName
+                                );
+                                if (matchedAnalysis) {
+                                  // V541.11: translatedName이 있고 원본과 다르면 번역된 이름 사용
+                                  const translatedName = matchedAnalysis.translatedName;
+                                  const shouldUseTranslated = translatedName && translatedName !== meta.displayName;
+                                  const newNameVariations = shouldUseTranslated 
+                                    ? [...(meta.nameVariations || []), meta.displayName] // 원본 이름을 variations에 추가
+                                    : meta.nameVariations;
+                                  
                                   return {
                                     ...meta,
-                                    storyRole:
-                                      idx === 0
-                                        ? "protagonist"
-                                        : idx === 1
-                                          ? "love_interest"
-                                          : "supporting",
+                                    displayName: shouldUseTranslated ? translatedName : meta.displayName,
+                                    nameVariations: newNameVariations,
+                                    personaLabel: matchedAnalysis.personaLabel || meta.personaLabel,
+                                    occupation: matchedAnalysis.occupation || meta.occupation,
+                                    // V539.1: 기존 값 유지하며 병합 (undefined 덮어쓰기 방지)
+                                    gender: matchedAnalysis.gender && matchedAnalysis.gender !== 'unknown' ? matchedAnalysis.gender : meta.gender,
+                                    ageGroup: matchedAnalysis.ageGroup || meta.ageGroup,
+                                    storyRole: matchedAnalysis.storyRole || (idx === 0 ? 'protagonist' : idx === 1 ? 'love_interest' : 'supporting'),
                                   };
-                                });
-                              }
-                            } catch (err) {
-                              console.warn(
-                                "[V539] Character analysis API failed, using fallback:",
-                                err,
-                              );
-                            }
-
-                            if (charMetadata.length > 0) {
-                              // 전체 스토리 텍스트 합치기
-                              const fullStoryText = displayedMessages
-                                .map((m) => m.content)
-                                .join("\n\n");
-                              const storyTemplate = anonymizeStoryText(
-                                fullStoryText,
-                                charMetadata,
-                              );
-
-                              // 익명화된 메시지 생성
-                              const anonymizedMessages = displayedMessages.map(
-                                (msg: Message) => ({
-                                  id: msg.id,
-                                  content: anonymizeStoryText(
-                                    msg.content,
-                                    charMetadata,
-                                  ),
-                                  agentName: msg.agentName,
-                                  senderName: msg.senderName,
-                                  sources: msg.sources,
-                                  isGrounded: msg.isGrounded,
-                                  metadata: msg.metadata,
-                                  position: msg.position,
-                                }),
-                              );
-
-                              // 애니메이션 데이터 설정 - V542: fanficIdForShare 포함
-                              setAnonymizationCharacters(charMetadata);
-                              setPendingShareData({
-                                anonymizedMessages,
-                                storyTemplate,
-                                characterMetadata: charMetadata,
-                                fanficIdForShare, // V542: 자동 저장된 ID 전달
+                                }
+                                // V539.1: 매칭 실패 시에도 순서 기반 storyRole 부여
+                                return {
+                                  ...meta,
+                                  storyRole: idx === 0 ? 'protagonist' : idx === 1 ? 'love_interest' : 'supporting',
+                                };
                               });
-                              setShowAnonymizationAnimation(true);
-                              return; // 애니메이션 완료 후 실제 공유 수행
                             }
+                          } catch (err) {
+                            console.warn('[V539] Character analysis API failed, using fallback:', err);
                           }
-
-                          // 익명화 없이 바로 공유 (비창작 장르) - V542: fanficIdForShare 전달
-                          await executeShare(
-                            displayedMessages.map((msg: Message) => ({
+                          
+                          if (charMetadata.length > 0) {
+                            // 전체 스토리 텍스트 합치기
+                            const fullStoryText = displayedMessages.map(m => m.content).join('\n\n');
+                            const storyTemplate = anonymizeStoryText(fullStoryText, charMetadata);
+                            
+                            // 익명화된 메시지 생성
+                            const anonymizedMessages = displayedMessages.map((msg: Message) => ({
                               id: msg.id,
-                              content: msg.content,
+                              content: anonymizeStoryText(msg.content, charMetadata),
                               agentName: msg.agentName,
                               senderName: msg.senderName,
                               sources: msg.sources,
                               isGrounded: msg.isGrounded,
                               metadata: msg.metadata,
                               position: msg.position,
-                            })),
-                            null,
-                            null,
-                            fanficIdForShare,
-                          );
-                        } catch (error: any) {
-                          console.error("[Share Error]", error);
-                          const shareLang =
-                            SHARE_LANG_MAP[selectedCountry] || "en";
-                          const shareT =
-                            SHARE_TOAST_TRANSLATIONS[shareLang] ||
-                            SHARE_TOAST_TRANSLATIONS["en"];
-                          toast({
-                            title: shareT.failTitle,
-                            description: error.message || shareT.failDesc,
-                            variant: "destructive",
-                          });
-                        }
-                      }}
-                      disabled={
-                        isWaitingForResponse || displayedMessages.length === 0
-                      }
-                      className="flex-shrink-0 flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-cyan-400 bg-slate-800 border border-cyan-700/50 rounded-lg hover:bg-cyan-900/30 hover:border-cyan-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                      data-testid="button-share"
-                    >
-                      <Share2 className="w-4 h-4" />
-                      <span className="hidden sm:inline">
-                        {t("actions.share")}
-                      </span>
-                    </button>
-                  </>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* 2. 중앙 영역 (Empty State / 대화 내용) - 이 영역만 스크롤 (세로만) */}
-        <div
-          className="overflow-y-auto overflow-x-hidden min-h-0"
-          style={{
-            overscrollBehaviorY: "contain",
-            touchAction: "pan-y pinch-zoom",
-          }}
-        >
-          {/* 🏠 Step 123: viewMode 기반 렌더링 */}
-          {viewMode === "HOME" ? (
-            /* 🎬 V520.22: 3-프레임 레이아웃 - 시나리오 폼이 중앙 스크롤 영역에 배치 */
-            <div className="flex flex-col flex-1 bg-slate-950">
-              <div className="flex-1 px-4 py-4 bg-slate-950">
-                <div className="max-w-2xl mx-auto">
-                  {/* 🎬 V520.22: 시나리오 설정 폼 (액션 바는 푸터로 분리) */}
-                  {renderSearchInputForm(false, true)}
-                </div>
-              </div>
-              {/* Legacy: 뉴스 그리드 영역 숨김 처리 */}
-              <div className="hidden flex-1 overflow-y-auto px-4 py-6 bg-slate-950">
-                <div className="max-w-6xl mx-auto">
-                  {/* 💸 MONEY TAB v3.5 - Stock Arena Layout */}
-                  {selectedNewsSection === "money" && (
-                    <div className="mb-6 space-y-6">
-                      {/* [Level 3: Anchor] Global Market Ticker Bar - 최상단 얇은 띠 */}
-                      <div className="-mx-4 -mt-6">
-                        <MarketTickerBar
-                          languageCode={countryConfig.languageCode}
-                        />
-                      </div>
-
-                      {/* [Level 1: Hero] Stock Arena - VS Cards Carousel */}
-                      <StockArenaCarousel
-                        cards={(() => {
-                          const arenaCards: ArenaCard[] = [
-                            ...currentSectionNews,
-                          ]
-                            .sort(
-                              (a, b) =>
-                                (b.heatScore ?? b.controversyScore ?? 0) -
-                                (a.heatScore ?? a.controversyScore ?? 0),
-                            )
-                            .slice(0, 4)
-                            .map((news) => ({
-                              id: news.id,
-                              // 🎯 Step 207 Fix: transformedTitle에도 cleanNewsTitle 적용
-                              title: cleanNewsTitle(
-                                news.transformedTitle || news.title,
-                              ),
-                              vsQuestion:
-                                news.verdictQuestion || "어떻게 생각하세요?",
-                              sideA: news.sideA || "긍정적",
-                              sideB: news.sideB || "부정적",
-                              heatScore:
-                                news.heatScore ?? news.controversyScore ?? 50,
-                              isVerified: news.isVerified !== false,
-                              originalUrl: news.sourceUrl || news.link,
                             }));
-                          return arenaCards;
+                            
+                            // 애니메이션 데이터 설정 - V542: fanficIdForShare 포함
+                            setAnonymizationCharacters(charMetadata);
+                            setPendingShareData({
+                              anonymizedMessages,
+                              storyTemplate,
+                              characterMetadata: charMetadata,
+                              fanficIdForShare, // V542: 자동 저장된 ID 전달
+                            });
+                            setShowAnonymizationAnimation(true);
+                            return; // 애니메이션 완료 후 실제 공유 수행
+                          }
+                        }
+                        
+                        // 익명화 없이 바로 공유 (비창작 장르) - V542: fanficIdForShare 전달
+                        await executeShare(displayedMessages.map((msg: Message) => ({
+                          id: msg.id,
+                          content: msg.content,
+                          agentName: msg.agentName,
+                          senderName: msg.senderName,
+                          sources: msg.sources,
+                          isGrounded: msg.isGrounded,
+                          metadata: msg.metadata,
+                          position: msg.position,
+                        })), null, null, fanficIdForShare);
+                        
+                      } catch (error: any) {
+                        console.error('[Share Error]', error);
+                        const shareLang = SHARE_LANG_MAP[selectedCountry] || 'en';
+                        const shareT = SHARE_TOAST_TRANSLATIONS[shareLang] || SHARE_TOAST_TRANSLATIONS['en'];
+                        toast({
+                          title: shareT.failTitle,
+                          description: error.message || shareT.failDesc,
+                          variant: 'destructive',
+                        });
+                      }
+                    }}
+                    disabled={isWaitingForResponse || displayedMessages.length === 0}
+                    className="flex-shrink-0 flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-cyan-400 bg-slate-800 border border-cyan-700/50 rounded-lg hover:bg-cyan-900/30 hover:border-cyan-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                    data-testid="button-share"
+                  >
+                    <Share2 className="w-4 h-4" />
+                    <span className="hidden sm:inline">{t('actions.share')}</span>
+                  </button>
+                </>
+              )}
+            </div>)
+          )}
+        </div>
+      </div>
+
+      {/* 2. 중앙 영역 (Empty State / 대화 내용) - 이 영역만 스크롤 (세로만) */}
+      <div className="overflow-y-auto overflow-x-hidden min-h-0" style={{ overscrollBehaviorY: 'contain', touchAction: 'pan-y pinch-zoom' }}>
+        {/* 🏠 Step 123: viewMode 기반 렌더링 */}
+        {viewMode === 'HOME' ? (
+          /* 🎬 V520.22: 3-프레임 레이아웃 - 시나리오 폼이 중앙 스크롤 영역에 배치 */
+          (<div className="flex flex-col flex-1 bg-slate-950">
+            <div className="flex-1 px-4 py-4 bg-slate-950">
+              <div className="max-w-2xl mx-auto">
+                {/* 🎬 V520.22: 시나리오 설정 폼 (액션 바는 푸터로 분리) */}
+                {renderSearchInputForm(false, true)}
+              </div>
+            </div>
+            {/* Legacy: 뉴스 그리드 영역 숨김 처리 */}
+            <div className="hidden flex-1 overflow-y-auto px-4 py-6 bg-slate-950">
+              <div className="max-w-6xl mx-auto">
+                
+                {/* 💸 MONEY TAB v3.5 - Stock Arena Layout */}
+                {selectedNewsSection === 'money' && (
+                  <div className="mb-6 space-y-6">
+                    {/* [Level 3: Anchor] Global Market Ticker Bar - 최상단 얇은 띠 */}
+                    <div className="-mx-4 -mt-6">
+                      <MarketTickerBar languageCode={countryConfig.languageCode} />
+                    </div>
+
+                    {/* [Level 1: Hero] Stock Arena - VS Cards Carousel */}
+                    <StockArenaCarousel
+                      cards={(() => {
+                        const arenaCards: ArenaCard[] = [...currentSectionNews]
+                          .sort((a, b) => (b.heatScore ?? b.controversyScore ?? 0) - (a.heatScore ?? a.controversyScore ?? 0))
+                          .slice(0, 4)
+                          .map((news) => ({
+                            id: news.id,
+                            // 🎯 Step 207 Fix: transformedTitle에도 cleanNewsTitle 적용
+                            title: cleanNewsTitle(news.transformedTitle || news.title),
+                            vsQuestion: news.verdictQuestion || '어떻게 생각하세요?',
+                            sideA: news.sideA || '긍정적',
+                            sideB: news.sideB || '부정적',
+                            heatScore: news.heatScore ?? news.controversyScore ?? 50,
+                            isVerified: news.isVerified !== false,
+                            originalUrl: news.sourceUrl || news.link,
+                          }));
+                        return arenaCards;
+                      })()}
+                      onCardClick={async (card) => {
+                        const news = currentSectionNews.find(n => n.id === card.id);
+                        if (!news) return;
+                        
+                        // 🔄 Step 205: 기존 대화가 있으면 세션 초기화 후 대기 (이전 대화와 분리)
+                        if (displayedMessages.length > 0) {
+                          console.log('[🔄 Step 205] StockArena card click with existing messages - resetting session');
+                          await resetSessionForNewQuestion();
+                        }
+                        
+                        trackAnalyticsEvent('card_click', {
+                          topic: card.title.slice(0, 100),
+                          country: countryConfig.name,
+                          countryCode: countryConfig.code,
+                        });
+                        setCurrentNewsForBetting(news);
+                        setStockQuoteData(null);
+                        // 🎯 Step 207: 입력창에 깔끔한 질문만 표시 (raw insightContext 제거)
+                        setMessageInput(news.verdictQuestion || card.title);
+                        // 🎯 계층형 질문: DB subQuestions가 있으면 sessionStorage에 저장 + 상태 설정
+                        if (news.subQuestions && news.subQuestions.length > 0) {
+                          sessionStorage.setItem(`summon_hierarchical_questions_${embedCode}`, JSON.stringify({
+                            parentQuestion: news.title,
+                            subQuestions: news.subQuestions,
+                            savedAt: Date.now()
+                          }));
+                          console.log('[🎯 Hierarchical] Saved DB subQuestions for news card:', news.title, news.subQuestions.length, 'items');
+                          setCurrentSuggestedQuestions(news.subQuestions);
+                          setHierarchicalQuestionsActive(true);
+                          hierarchicalQuestionsActiveRef.current = true;
+                        } else {
+                          sessionStorage.removeItem(`summon_hierarchical_questions_${embedCode}`);
+                          setCurrentSuggestedQuestions(news.suggestedQuestions || []);
+                          setHierarchicalQuestionsActive(false);
+                          hierarchicalQuestionsActiveRef.current = false;
+                        }
+                        const deepDive = news.deepDiveQuestions || null;
+                        console.log('[🔍 DEEP-DIVE DEBUG] StockArena click - news.deepDiveQuestions:', deepDive);
+                        setCurrentDeepDiveQuestions(deepDive);
+                        // 🔄 Step 205: 세션 초기화 후 항상 첫 질문으로 처리
+                        const isFirstQuestion = true;
+                        // 🎯 Step 150: 스냅샷에 deepDiveQuestions 포함 (대화방 컨텍스트 복원용)
+                        const snapshotWithQuestions: NewsItem | undefined = isFirstQuestion ? {
+                          ...news,
+                          deepDiveQuestions: deepDive || undefined
+                        } : undefined;
+                        // 🎯 Step 203: 뉴스 카드 클릭 시 미리 생성된 verdictQuestion 사용 (LLM 확장 없음)
+                        submitQuestion(
+                          news.verdictQuestion || card.title,  // 📰 DB에 저장된 질문 그대로 사용
+                          false,
+                          card.originalUrl,
+                          card.title,  // displayTopic은 viral hook 유지 (UI 표시용)
+                          news.title,  // searchQuery는 원본 제목 유지 (검색용)
+                          snapshotWithQuestions
+                        );
+                      }}
+                      isLoading={isInternalNewsLoading}
+                    />
+
+                    {/* [Level 2: Sub] Fear & Greed Gauge */}
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <FearGreedGauge
+                        value={(() => {
+                          if (currentSectionNews.length === 0) return 50;
+                          const avgHeat = currentSectionNews.reduce((sum, n) => sum + (n.heatScore ?? n.controversyScore ?? 50), 0) / currentSectionNews.length;
+                          return Math.round(avgHeat);
                         })()}
-                        onCardClick={async (card) => {
-                          const news = currentSectionNews.find(
-                            (n) => n.id === card.id,
-                          );
-                          if (!news) return;
-
-                          // 🔄 Step 205: 기존 대화가 있으면 세션 초기화 후 대기 (이전 대화와 분리)
-                          if (displayedMessages.length > 0) {
-                            console.log(
-                              "[🔄 Step 205] StockArena card click with existing messages - resetting session",
-                            );
-                            await resetSessionForNewQuestion();
-                          }
-
-                          trackAnalyticsEvent("card_click", {
-                            topic: card.title.slice(0, 100),
-                            country: countryConfig.name,
-                            countryCode: countryConfig.code,
-                          });
-                          setCurrentNewsForBetting(news);
-                          setStockQuoteData(null);
-                          // 🎯 Step 207: 입력창에 깔끔한 질문만 표시 (raw insightContext 제거)
-                          setMessageInput(news.verdictQuestion || card.title);
-                          // 🎯 계층형 질문: DB subQuestions가 있으면 sessionStorage에 저장 + 상태 설정
-                          if (
-                            news.subQuestions &&
-                            news.subQuestions.length > 0
-                          ) {
-                            sessionStorage.setItem(
-                              `summon_hierarchical_questions_${embedCode}`,
-                              JSON.stringify({
-                                parentQuestion: news.title,
-                                subQuestions: news.subQuestions,
-                                savedAt: Date.now(),
-                              }),
-                            );
-                            console.log(
-                              "[🎯 Hierarchical] Saved DB subQuestions for news card:",
-                              news.title,
-                              news.subQuestions.length,
-                              "items",
-                            );
-                            setCurrentSuggestedQuestions(news.subQuestions);
-                            setHierarchicalQuestionsActive(true);
-                            hierarchicalQuestionsActiveRef.current = true;
-                          } else {
-                            sessionStorage.removeItem(
-                              `summon_hierarchical_questions_${embedCode}`,
-                            );
-                            setCurrentSuggestedQuestions(
-                              news.suggestedQuestions || [],
-                            );
-                            setHierarchicalQuestionsActive(false);
-                            hierarchicalQuestionsActiveRef.current = false;
-                          }
-                          const deepDive = news.deepDiveQuestions || null;
-                          console.log(
-                            "[🔍 DEEP-DIVE DEBUG] StockArena click - news.deepDiveQuestions:",
-                            deepDive,
-                          );
-                          setCurrentDeepDiveQuestions(deepDive);
-                          // 🔄 Step 205: 세션 초기화 후 항상 첫 질문으로 처리
-                          const isFirstQuestion = true;
-                          // 🎯 Step 150: 스냅샷에 deepDiveQuestions 포함 (대화방 컨텍스트 복원용)
-                          const snapshotWithQuestions: NewsItem | undefined =
-                            isFirstQuestion
-                              ? {
-                                  ...news,
-                                  deepDiveQuestions: deepDive || undefined,
-                                }
-                              : undefined;
-                          // 🎯 Step 203: 뉴스 카드 클릭 시 미리 생성된 verdictQuestion 사용 (LLM 확장 없음)
-                          submitQuestion(
-                            news.verdictQuestion || card.title, // 📰 DB에 저장된 질문 그대로 사용
-                            false,
-                            card.originalUrl,
-                            card.title, // displayTopic은 viral hook 유지 (UI 표시용)
-                            news.title, // searchQuery는 원본 제목 유지 (검색용)
-                            snapshotWithQuestions,
-                          );
-                        }}
                         isLoading={isInternalNewsLoading}
                       />
 
-                      {/* [Level 2: Sub] Fear & Greed Gauge */}
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                        <FearGreedGauge
-                          value={(() => {
-                            if (currentSectionNews.length === 0) return 50;
-                            const avgHeat =
-                              currentSectionNews.reduce(
-                                (sum, n) =>
-                                  sum +
-                                  (n.heatScore ?? n.controversyScore ?? 50),
-                                0,
-                              ) / currentSectionNews.length;
-                            return Math.round(avgHeat);
-                          })()}
-                          isLoading={isInternalNewsLoading}
-                        />
-
-                        {/* 📈 종목 검색 (Stock Search) */}
-                        <div className="bg-slate-800/50 rounded-xl p-4 border border-slate-700/50">
-                          <h3 className="text-sm font-bold text-white mb-3 flex items-center gap-2">
-                            <Search className="w-4 h-4 text-cyan-400" />
-                            <span>종목 검색</span>
-                          </h3>
+                      {/* 📈 종목 검색 (Stock Search) */}
+                      <div className="bg-slate-800/50 rounded-xl p-4 border border-slate-700/50">
+                        <h3 className="text-sm font-bold text-white mb-3 flex items-center gap-2">
+                          <Search className="w-4 h-4 text-cyan-400" />
+                          <span>종목 검색</span>
+                        </h3>
+                        <div className="relative">
                           <div className="relative">
-                            <div className="relative">
-                              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 pointer-events-none z-10" />
-                              <Input
-                                value={stockSearchQuery}
-                                onChange={(e) =>
-                                  handleStockSearchInput(e.target.value)
-                                }
-                                onKeyDown={(e) => {
-                                  if (
-                                    e.key === "Enter" &&
-                                    stockSearchQuery.trim()
-                                  ) {
-                                    e.preventDefault();
-                                    const tickerMatch =
-                                      stockSearchQuery.match(/\$?([A-Z]{1,5})/);
-                                    if (tickerMatch) {
-                                      handleStockResultClick(
-                                        tickerMatch[1],
-                                        "",
-                                      );
-                                    } else {
-                                      setMessageInput(stockSearchQuery);
-                                      submitQuestion(stockSearchQuery, false);
-                                    }
+                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500 pointer-events-none z-10" />
+                            <Input
+                              value={stockSearchQuery}
+                              onChange={(e) => handleStockSearchInput(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === 'Enter' && stockSearchQuery.trim()) {
+                                  e.preventDefault();
+                                  const tickerMatch = stockSearchQuery.match(/\$?([A-Z]{1,5})/);
+                                  if (tickerMatch) {
+                                    handleStockResultClick(tickerMatch[1], '');
+                                  } else {
+                                    setMessageInput(stockSearchQuery);
+                                    submitQuestion(stockSearchQuery, false);
                                   }
-                                }}
-                                placeholder="종목명/티커 입력 (예: AAPL, 테슬라)"
-                                disabled={
-                                  sendMessageMutation.isPending ||
-                                  isWaitingForResponse
                                 }
-                                className="h-10 pl-10 pr-3 text-sm bg-slate-900/50 border-slate-600 text-white placeholder:text-slate-500 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500/20"
-                                data-testid="input-stock-search"
-                              />
-                              {isSearchingStock && (
-                                <div className="absolute right-3 top-1/2 -translate-y-1/2">
-                                  <Loader2 className="w-4 h-4 animate-spin text-slate-500" />
-                                </div>
-                              )}
-                            </div>
-                          </div>
-
-                          {/* 🔽 Search Results Dropdown */}
-                          {showStockDropdown &&
-                            stockSearchResults.length > 0 && (
-                              <div className="absolute z-50 w-full mt-1 bg-slate-800 border border-slate-700 rounded-lg shadow-xl overflow-hidden">
-                                {stockSearchResults.map((result, idx) => (
-                                  <button
-                                    key={`${result.symbol}-${idx}`}
-                                    onClick={() =>
-                                      handleStockResultClick(
-                                        result.symbol,
-                                        result.shortname,
-                                      )
-                                    }
-                                    className="w-full px-3 py-2.5 flex items-center justify-between hover:bg-slate-700 transition-colors text-left border-b border-slate-700/50 last:border-b-0"
-                                    data-testid={`stock-result-${result.symbol}`}
-                                  >
-                                    <div className="flex items-center gap-2">
-                                      <span className="font-bold text-cyan-400 text-sm">
-                                        {result.symbol}
-                                      </span>
-                                      <span className="text-slate-300 text-sm truncate max-w-[180px]">
-                                        {result.shortname}
-                                      </span>
-                                    </div>
-                                    <span className="text-xs text-slate-500">
-                                      {result.exchange}
-                                    </span>
-                                  </button>
-                                ))}
+                              }}
+                              placeholder="종목명/티커 입력 (예: AAPL, 테슬라)"
+                              disabled={sendMessageMutation.isPending || isWaitingForResponse}
+                              className="h-10 pl-10 pr-3 text-sm bg-slate-900/50 border-slate-600 text-white placeholder:text-slate-500 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500/20"
+                              data-testid="input-stock-search"
+                            />
+                            {isSearchingStock && (
+                              <div className="absolute right-3 top-1/2 -translate-y-1/2">
+                                <Loader2 className="w-4 h-4 animate-spin text-slate-500" />
                               </div>
                             )}
-
-                          {searchedTicker && (
-                            <div className="mt-2 flex items-center gap-2">
-                              <Badge
-                                variant="secondary"
-                                className="bg-cyan-500/20 text-cyan-400 border-cyan-500/30"
-                              >
-                                {searchedTicker}
-                              </Badge>
-                              <button
-                                onClick={() => setSearchedTicker(null)}
-                                className="text-xs text-slate-500 hover:text-slate-300"
-                                data-testid="clear-searched-ticker"
-                              >
-                                Clear
-                              </button>
-                            </div>
-                          )}
+                          </div>
                         </div>
+                        
+                        {/* 🔽 Search Results Dropdown */}
+                        {showStockDropdown && stockSearchResults.length > 0 && (
+                          <div className="absolute z-50 w-full mt-1 bg-slate-800 border border-slate-700 rounded-lg shadow-xl overflow-hidden">
+                            {stockSearchResults.map((result, idx) => (
+                              <button
+                                key={`${result.symbol}-${idx}`}
+                                onClick={() => handleStockResultClick(result.symbol, result.shortname)}
+                                className="w-full px-3 py-2.5 flex items-center justify-between hover:bg-slate-700 transition-colors text-left border-b border-slate-700/50 last:border-b-0"
+                                data-testid={`stock-result-${result.symbol}`}
+                              >
+                                <div className="flex items-center gap-2">
+                                  <span className="font-bold text-cyan-400 text-sm">{result.symbol}</span>
+                                  <span className="text-slate-300 text-sm truncate max-w-[180px]">{result.shortname}</span>
+                                </div>
+                                <span className="text-xs text-slate-500">{result.exchange}</span>
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                        
+                        {searchedTicker && (
+                          <div className="mt-2 flex items-center gap-2">
+                            <Badge variant="secondary" className="bg-cyan-500/20 text-cyan-400 border-cyan-500/30">
+                              {searchedTicker}
+                            </Badge>
+                            <button
+                              onClick={() => setSearchedTicker(null)}
+                              className="text-xs text-slate-500 hover:text-slate-300"
+                              data-testid="clear-searched-ticker"
+                            >
+                              Clear
+                            </button>
+                          </div>
+                        )}
                       </div>
                     </div>
-                  )}
+                  </div>
+                )}
 
-                  {/* 뉴스 그리드 */}
-                  {isInternalNewsLoading ? (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-                      {[1, 2, 3, 4, 5, 6].map((i) => (
-                        <div
-                          key={i}
-                          className="bg-slate-800/50 border border-slate-700/50 rounded-xl p-4 animate-pulse"
-                        >
-                          <div className="flex items-start gap-3 mb-3">
-                            <div className="w-8 h-8 bg-slate-700 rounded-full flex-shrink-0"></div>
-                            <div className="flex-1 space-y-2">
-                              <div className="h-4 bg-slate-700 rounded w-3/4"></div>
-                              <div className="h-3 bg-slate-700/60 rounded w-1/2"></div>
-                            </div>
-                          </div>
-                          <div className="space-y-2">
-                            <div className="h-3 bg-slate-700/50 rounded w-full"></div>
-                            <div className="h-3 bg-slate-700/50 rounded w-5/6"></div>
-                            <div className="h-3 bg-slate-700/50 rounded w-4/6"></div>
-                          </div>
-                          <div className="mt-4 flex gap-2">
-                            <div className="h-6 w-16 bg-slate-700/40 rounded"></div>
-                            <div className="h-6 w-16 bg-slate-700/40 rounded"></div>
+                {/* 뉴스 그리드 */}
+                {isInternalNewsLoading ? (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+                    {[1, 2, 3, 4, 5, 6].map((i) => (
+                      <div key={i} className="bg-slate-800/50 border border-slate-700/50 rounded-xl p-4 animate-pulse">
+                        <div className="flex items-start gap-3 mb-3">
+                          <div className="w-8 h-8 bg-slate-700 rounded-full flex-shrink-0"></div>
+                          <div className="flex-1 space-y-2">
+                            <div className="h-4 bg-slate-700 rounded w-3/4"></div>
+                            <div className="h-3 bg-slate-700/60 rounded w-1/2"></div>
                           </div>
                         </div>
-                      ))}
-                    </div>
-                  ) : hasLoadError ? (
-                    <div className="text-center py-16 text-slate-500">
-                      <AlertTriangle className="w-12 h-12 mx-auto mb-3 text-red-400 opacity-70" />
-                      <p className="text-sm font-mono text-red-400 mb-4">
-                        {errorMessage}
-                      </p>
-                      <button
-                        onClick={() => refetchInternalNews()}
-                        className="px-4 py-2 bg-cyan-600 hover:bg-cyan-500 text-white text-sm rounded-lg transition-colors"
-                        data-testid="retry-load-news"
-                      >
-                        다시 시도 (Retry)
-                      </button>
-                    </div>
-                  ) : isEmptyCategory || currentSectionNews.length === 0 ? (
-                    <div className="text-center py-16 text-slate-500">
-                      <Newspaper className="w-12 h-12 mx-auto mb-3 opacity-30" />
-                      <p className="text-sm font-mono">{emptyMessage}</p>
-                    </div>
-                  ) : currentSectionNews.length > 0 ? (
-                    <div className="animate-fade-in">
-                      {/* 💸 MONEY 탭: Arena 아래 나머지 뉴스 (접기/펼치기) - TOP 4 already shown in Arena */}
-                      {selectedNewsSection === "money" ? (
-                        <>
-                          {/* View All Toggle Button */}
-                          {currentSectionNews.length > 4 && (
-                            <button
-                              onClick={() => setShowAllNews(!showAllNews)}
-                              className="w-full mb-4 py-3 px-4 bg-slate-800/50 hover:bg-slate-800 border border-slate-700 rounded-lg transition-colors flex items-center justify-center gap-2 text-sm font-medium text-slate-300 hover:text-white"
-                              data-testid="toggle-all-news"
-                            >
-                              <ChevronDown
-                                className={`w-4 h-4 transition-transform ${showAllNews ? "rotate-180" : ""}`}
-                              />
-                              {showAllNews
-                                ? "접기"
-                                : `전체 뉴스 보기 (${currentSectionNews.length - 4}개 더)`}
-                            </button>
-                          )}
-
-                          {/* Remaining News (Compact List) - Skip first 4 already in Arena */}
-                          {showAllNews && currentSectionNews.length > 4 && (
-                            <div className="space-y-2">
-                              {[...currentSectionNews]
-                                .sort(
-                                  (a, b) =>
-                                    (b.controversyScore ?? 0) -
-                                    (a.controversyScore ?? 0),
-                                )
-                                .slice(4)
-                                .map((news) => {
-                                  const currentCategory = NEWS_CATEGORIES.find(
-                                    (c) => c.id === selectedNewsSection,
-                                  );
-                                  return (
-                                    <button
-                                      key={news.id}
-                                      onClick={() => {
-                                        trackAnalyticsEvent("card_click", {
-                                          topic: (
-                                            news.transformedTitle || news.title
-                                          ).slice(0, 100),
-                                          country: countryConfig.name,
-                                          countryCode: countryConfig.code,
-                                        });
-                                        setCurrentNewsForBetting(news);
-                                        setStockQuoteData(null);
-                                        // 🎯 Step 207 Fix: cleanNewsTitle을 transformedTitle에도 적용
-                                        const cleanTitle = cleanNewsTitle(
-                                          news.transformedTitle || news.title,
-                                        );
-                                        setMessageInput(
-                                          news.verdictQuestion || cleanTitle,
-                                        );
-                                        // 🎯 계층형 질문: DB subQuestions가 있으면 sessionStorage에 저장 + 상태 설정
-                                        if (
-                                          news.subQuestions &&
-                                          news.subQuestions.length > 0
-                                        ) {
-                                          sessionStorage.setItem(
-                                            `summon_hierarchical_questions_${embedCode}`,
-                                            JSON.stringify({
-                                              parentQuestion: news.title,
-                                              subQuestions: news.subQuestions,
-                                              savedAt: Date.now(),
-                                            }),
-                                          );
-                                          console.log(
-                                            "[🎯 Hierarchical] Saved DB subQuestions for compact list:",
-                                            news.title,
-                                            news.subQuestions.length,
-                                            "items",
-                                          );
-                                          setCurrentSuggestedQuestions(
-                                            news.subQuestions,
-                                          );
-                                          setHierarchicalQuestionsActive(true);
-                                          hierarchicalQuestionsActiveRef.current = true;
-                                        } else {
-                                          sessionStorage.removeItem(
-                                            `summon_hierarchical_questions_${embedCode}`,
-                                          );
-                                          setCurrentSuggestedQuestions(
-                                            news.suggestedQuestions || [],
-                                          );
-                                          setHierarchicalQuestionsActive(false);
-                                          hierarchicalQuestionsActiveRef.current = false;
-                                        }
-                                        console.log(
-                                          "[🔍 DEEP-DIVE DEBUG] Compact list click - news.deepDiveQuestions:",
-                                          (news as any).deepDiveQuestions,
-                                        );
-                                        setCurrentDeepDiveQuestions(
-                                          (news as any).deepDiveQuestions ||
-                                            null,
-                                        );
-                                        const isFirstQuestion =
-                                          displayedMessages.length === 0;
-                                        // 🎯 Step 203: 뉴스 카드 클릭 시 미리 생성된 verdictQuestion 사용
-                                        submitQuestion(
-                                          news.verdictQuestion || cleanTitle, // 📰 DB 질문 우선
-                                          false,
-                                          news.sourceUrl || news.link,
-                                          cleanTitle, // displayTopic
-                                          news.title, // searchQuery
-                                          isFirstQuestion ? news : undefined,
-                                        );
-                                      }}
-                                      className="group w-full text-left bg-slate-900/50 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 rounded-lg p-3 transition-all duration-200 flex items-center gap-3"
-                                      data-testid={`news-item-${news.id}`}
-                                      disabled={
-                                        sendMessageMutation.isPending ||
-                                        isWaitingForResponse
+                        <div className="space-y-2">
+                          <div className="h-3 bg-slate-700/50 rounded w-full"></div>
+                          <div className="h-3 bg-slate-700/50 rounded w-5/6"></div>
+                          <div className="h-3 bg-slate-700/50 rounded w-4/6"></div>
+                        </div>
+                        <div className="mt-4 flex gap-2">
+                          <div className="h-6 w-16 bg-slate-700/40 rounded"></div>
+                          <div className="h-6 w-16 bg-slate-700/40 rounded"></div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : hasLoadError ? (
+                  <div className="text-center py-16 text-slate-500">
+                    <AlertTriangle className="w-12 h-12 mx-auto mb-3 text-red-400 opacity-70" />
+                    <p className="text-sm font-mono text-red-400 mb-4">{errorMessage}</p>
+                    <button
+                      onClick={() => refetchInternalNews()}
+                      className="px-4 py-2 bg-cyan-600 hover:bg-cyan-500 text-white text-sm rounded-lg transition-colors"
+                      data-testid="retry-load-news"
+                    >
+                      다시 시도 (Retry)
+                    </button>
+                  </div>
+                ) : isEmptyCategory || currentSectionNews.length === 0 ? (
+                  <div className="text-center py-16 text-slate-500">
+                    <Newspaper className="w-12 h-12 mx-auto mb-3 opacity-30" />
+                    <p className="text-sm font-mono">{emptyMessage}</p>
+                  </div>
+                ) : currentSectionNews.length > 0 ? (
+                  <div className="animate-fade-in">
+                    {/* 💸 MONEY 탭: Arena 아래 나머지 뉴스 (접기/펼치기) - TOP 4 already shown in Arena */}
+                    {selectedNewsSection === 'money' ? (
+                      <>
+                        {/* View All Toggle Button */}
+                        {currentSectionNews.length > 4 && (
+                          <button
+                            onClick={() => setShowAllNews(!showAllNews)}
+                            className="w-full mb-4 py-3 px-4 bg-slate-800/50 hover:bg-slate-800 border border-slate-700 rounded-lg transition-colors flex items-center justify-center gap-2 text-sm font-medium text-slate-300 hover:text-white"
+                            data-testid="toggle-all-news"
+                          >
+                            <ChevronDown className={`w-4 h-4 transition-transform ${showAllNews ? 'rotate-180' : ''}`} />
+                            {showAllNews ? '접기' : `전체 뉴스 보기 (${currentSectionNews.length - 4}개 더)`}
+                          </button>
+                        )}
+                        
+                        {/* Remaining News (Compact List) - Skip first 4 already in Arena */}
+                        {showAllNews && currentSectionNews.length > 4 && (
+                          <div className="space-y-2">
+                            {[...currentSectionNews]
+                              .sort((a, b) => (b.controversyScore ?? 0) - (a.controversyScore ?? 0))
+                              .slice(4)
+                              .map((news) => {
+                                const currentCategory = NEWS_CATEGORIES.find(c => c.id === selectedNewsSection);
+                                return (
+                                  <button
+                                    key={news.id}
+                                    onClick={() => {
+                                      trackAnalyticsEvent('card_click', {
+                                        topic: (news.transformedTitle || news.title).slice(0, 100),
+                                        country: countryConfig.name,
+                                        countryCode: countryConfig.code,
+                                      });
+                                      setCurrentNewsForBetting(news);
+                                      setStockQuoteData(null);
+                                      // 🎯 Step 207 Fix: cleanNewsTitle을 transformedTitle에도 적용
+                                      const cleanTitle = cleanNewsTitle(news.transformedTitle || news.title);
+                                      setMessageInput(news.verdictQuestion || cleanTitle);
+                                      // 🎯 계층형 질문: DB subQuestions가 있으면 sessionStorage에 저장 + 상태 설정
+                                      if (news.subQuestions && news.subQuestions.length > 0) {
+                                        sessionStorage.setItem(`summon_hierarchical_questions_${embedCode}`, JSON.stringify({
+                                          parentQuestion: news.title,
+                                          subQuestions: news.subQuestions,
+                                          savedAt: Date.now()
+                                        }));
+                                        console.log('[🎯 Hierarchical] Saved DB subQuestions for compact list:', news.title, news.subQuestions.length, 'items');
+                                        setCurrentSuggestedQuestions(news.subQuestions);
+                                        setHierarchicalQuestionsActive(true);
+                                        hierarchicalQuestionsActiveRef.current = true;
+                                      } else {
+                                        sessionStorage.removeItem(`summon_hierarchical_questions_${embedCode}`);
+                                        setCurrentSuggestedQuestions(news.suggestedQuestions || []);
+                                        setHierarchicalQuestionsActive(false);
+                                        hierarchicalQuestionsActiveRef.current = false;
                                       }
-                                    >
-                                      <span className="text-lg flex-shrink-0">
-                                        {currentCategory?.emoji || "🔥"}
+                                      console.log('[🔍 DEEP-DIVE DEBUG] Compact list click - news.deepDiveQuestions:', (news as any).deepDiveQuestions);
+                                      setCurrentDeepDiveQuestions((news as any).deepDiveQuestions || null);
+                                      const isFirstQuestion = displayedMessages.length === 0;
+                                      // 🎯 Step 203: 뉴스 카드 클릭 시 미리 생성된 verdictQuestion 사용
+                                      submitQuestion(
+                                        news.verdictQuestion || cleanTitle,  // 📰 DB 질문 우선
+                                        false,
+                                        news.sourceUrl || news.link,
+                                        cleanTitle,  // displayTopic
+                                        news.title,  // searchQuery
+                                        isFirstQuestion ? news : undefined
+                                      );
+                                    }}
+                                    className="group w-full text-left bg-slate-900/50 hover:bg-slate-800 border border-slate-800 hover:border-slate-700 rounded-lg p-3 transition-all duration-200 flex items-center gap-3"
+                                    data-testid={`news-item-${news.id}`}
+                                    disabled={sendMessageMutation.isPending || isWaitingForResponse}
+                                  >
+                                    <span className="text-lg flex-shrink-0">{currentCategory?.emoji || '🔥'}</span>
+                                    <div className="flex-1 min-w-0">
+                                      <p className="text-sm font-medium text-slate-200 truncate">
+                                        {cleanNewsTitle(news.transformedTitle || news.title)}
+                                      </p>
+                                    </div>
+                                    {(news.controversyScore ?? 0) >= 6 && (
+                                      <span className="px-2 py-0.5 text-xs font-bold bg-red-500/20 text-red-400 rounded-full flex-shrink-0">
+                                        🎯
                                       </span>
-                                      <div className="flex-1 min-w-0">
-                                        <p className="text-sm font-medium text-slate-200 truncate">
-                                          {cleanNewsTitle(
-                                            news.transformedTitle || news.title,
-                                          )}
-                                        </p>
-                                      </div>
-                                      {(news.controversyScore ?? 0) >= 6 && (
-                                        <span className="px-2 py-0.5 text-xs font-bold bg-red-500/20 text-red-400 rounded-full flex-shrink-0">
-                                          🎯
-                                        </span>
-                                      )}
-                                      <ChevronRight className="w-4 h-4 text-slate-600 group-hover:text-slate-400 flex-shrink-0" />
-                                    </button>
-                                  );
-                                })}
-                            </div>
-                          )}
-                        </>
-                      ) : (
-                        /* 다른 카테고리: 추천 배팅 카드 + 기존 그리드 레이아웃 */
-                        <>
-                          {/* 🎯 Recommended Betting Card for this Category */}
-                          {(() => {
-                            const recommendedNews = [...currentSectionNews]
-                              .filter((n) => (n.controversyScore ?? 0) >= 6)
-                              .sort(
-                                (a, b) =>
-                                  (b.controversyScore ?? 0) -
-                                  (a.controversyScore ?? 0),
-                              )[0];
-                            const currentCategory = NEWS_CATEGORIES.find(
-                              (c) => c.id === selectedNewsSection,
-                            );
-                            const isCategoryCompleted =
-                              betCategoriesCompleted[selectedNewsSection];
-
-                            if (!recommendedNews) return null;
-
-                            return (
-                              <div className="mb-6">
-                                <div className="flex items-center gap-2 mb-3">
-                                  <Target className="w-4 h-4 text-yellow-400" />
-                                  <h3 className="text-sm font-bold text-white">
-                                    {getUITranslation(
-                                      "todaysRecommendedBetting",
                                     )}
-                                  </h3>
-                                  {isCategoryCompleted && (
-                                    <span className="px-2 py-0.5 text-xs font-bold bg-green-500/20 text-green-400 rounded-full border border-green-500/30 flex items-center gap-1">
-                                      <Check className="w-3 h-3" />{" "}
-                                      {getUITranslation("completed")}
-                                    </span>
-                                  )}
-                                </div>
-                                <button
-                                  onClick={() => {
-                                    // 🎯 Step 207 Fix: cleanNewsTitle을 transformedTitle에도 적용
-                                    const cleanTitle = cleanNewsTitle(
-                                      recommendedNews.transformedTitle ||
-                                        recommendedNews.title,
-                                    );
-                                    trackAnalyticsEvent("card_click", {
-                                      topic: cleanTitle.slice(0, 100),
-                                      country: countryConfig.name,
-                                      countryCode: countryConfig.code,
-                                    });
-                                    setCurrentNewsForBetting(recommendedNews);
-                                    setStockQuoteData(null);
-                                    setMessageInput(
-                                      recommendedNews.verdictQuestion ||
-                                        cleanTitle,
-                                    );
-                                    const isFirstQuestion =
-                                      displayedMessages.length === 0;
-                                    // 🎯 Step 203: 뉴스 카드 클릭 시 미리 생성된 verdictQuestion 사용
-                                    submitQuestion(
-                                      recommendedNews.verdictQuestion ||
-                                        cleanTitle, // 📰 DB 질문 우선
-                                      false,
-                                      recommendedNews.sourceUrl ||
-                                        recommendedNews.link,
-                                      cleanTitle, // displayTopic
-                                      recommendedNews.title, // searchQuery
-                                      isFirstQuestion
-                                        ? recommendedNews
-                                        : undefined,
-                                    );
-                                  }}
-                                  className={`w-full text-left rounded-xl overflow-hidden transition-all duration-200
-                                  ${
-                                    isCategoryCompleted
-                                      ? "bg-gradient-to-r from-green-900/30 via-slate-900 to-green-900/30 border-2 border-green-500/40"
-                                      : "bg-gradient-to-r from-yellow-900/30 via-slate-900 to-orange-900/30 border-2 border-yellow-500/40 hover:border-yellow-400"
+                                    <ChevronRight className="w-4 h-4 text-slate-600 group-hover:text-slate-400 flex-shrink-0" />
+                                  </button>
+                                );
+                              })}
+                          </div>
+                        )}
+                      </>
+                    ) : (
+                      /* 다른 카테고리: 추천 배팅 카드 + 기존 그리드 레이아웃 */
+                      (<>
+                        {/* 🎯 Recommended Betting Card for this Category */}
+                        {(() => {
+                          const recommendedNews = [...currentSectionNews]
+                            .filter(n => (n.controversyScore ?? 0) >= 6)
+                            .sort((a, b) => (b.controversyScore ?? 0) - (a.controversyScore ?? 0))
+                            [0];
+                          const currentCategory = NEWS_CATEGORIES.find(c => c.id === selectedNewsSection);
+                          const isCategoryCompleted = betCategoriesCompleted[selectedNewsSection];
+                          
+                          if (!recommendedNews) return null;
+                          
+                          return (
+                            <div className="mb-6">
+                              <div className="flex items-center gap-2 mb-3">
+                                <Target className="w-4 h-4 text-yellow-400" />
+                                <h3 className="text-sm font-bold text-white">{getUITranslation('todaysRecommendedBetting')}</h3>
+                                {isCategoryCompleted && (
+                                  <span className="px-2 py-0.5 text-xs font-bold bg-green-500/20 text-green-400 rounded-full border border-green-500/30 flex items-center gap-1">
+                                    <Check className="w-3 h-3" /> {getUITranslation('completed')}
+                                  </span>
+                                )}
+                              </div>
+                              <button
+                                onClick={() => {
+                                  // 🎯 Step 207 Fix: cleanNewsTitle을 transformedTitle에도 적용
+                                  const cleanTitle = cleanNewsTitle(recommendedNews.transformedTitle || recommendedNews.title);
+                                  trackAnalyticsEvent('card_click', {
+                                    topic: cleanTitle.slice(0, 100),
+                                    country: countryConfig.name,
+                                    countryCode: countryConfig.code,
+                                  });
+                                  setCurrentNewsForBetting(recommendedNews);
+                                  setStockQuoteData(null);
+                                  setMessageInput(recommendedNews.verdictQuestion || cleanTitle);
+                                  const isFirstQuestion = displayedMessages.length === 0;
+                                  // 🎯 Step 203: 뉴스 카드 클릭 시 미리 생성된 verdictQuestion 사용
+                                  submitQuestion(
+                                    recommendedNews.verdictQuestion || cleanTitle,  // 📰 DB 질문 우선
+                                    false,
+                                    recommendedNews.sourceUrl || recommendedNews.link,
+                                    cleanTitle,  // displayTopic
+                                    recommendedNews.title,  // searchQuery
+                                    isFirstQuestion ? recommendedNews : undefined
+                                  );
+                                }}
+                                className={`w-full text-left rounded-xl overflow-hidden transition-all duration-200
+                                  ${isCategoryCompleted 
+                                    ? 'bg-gradient-to-r from-green-900/30 via-slate-900 to-green-900/30 border-2 border-green-500/40' 
+                                    : 'bg-gradient-to-r from-yellow-900/30 via-slate-900 to-orange-900/30 border-2 border-yellow-500/40 hover:border-yellow-400'
                                   }
                                   hover:shadow-lg hover:shadow-yellow-500/10 hover:-translate-y-0.5
                                   active:scale-[0.99]
                                 `}
-                                  data-testid={`recommended-betting-${recommendedNews.id}`}
-                                  disabled={
-                                    sendMessageMutation.isPending ||
-                                    isWaitingForResponse
-                                  }
-                                >
-                                  <div className="px-4 py-2 flex items-center justify-between bg-slate-800/50">
-                                    <div className="flex items-center gap-2">
-                                      <span className="text-lg">
-                                        {currentCategory?.emoji || "🎯"}
-                                      </span>
-                                      <span
-                                        className={`px-2 py-0.5 text-xs font-bold rounded-full ${
-                                          isCategoryCompleted
-                                            ? "bg-green-500/20 text-green-400 border border-green-500/30"
-                                            : "bg-yellow-500/20 text-yellow-400 border border-yellow-500/30 animate-pulse"
-                                        }`}
-                                      >
-                                        {isCategoryCompleted
-                                          ? `✅ ${getUITranslation("bettingCompleted")}`
-                                          : `🎯 ${getUITranslation("recommendedBetting")}`}
-                                      </span>
-                                    </div>
-                                    <ChevronRight className="w-5 h-5 text-slate-400" />
+                                data-testid={`recommended-betting-${recommendedNews.id}`}
+                                disabled={sendMessageMutation.isPending || isWaitingForResponse}
+                              >
+                                <div className="px-4 py-2 flex items-center justify-between bg-slate-800/50">
+                                  <div className="flex items-center gap-2">
+                                    <span className="text-lg">{currentCategory?.emoji || '🎯'}</span>
+                                    <span className={`px-2 py-0.5 text-xs font-bold rounded-full ${
+                                      isCategoryCompleted 
+                                        ? 'bg-green-500/20 text-green-400 border border-green-500/30'
+                                        : 'bg-yellow-500/20 text-yellow-400 border border-yellow-500/30 animate-pulse'
+                                    }`}>
+                                      {isCategoryCompleted ? `✅ ${getUITranslation('bettingCompleted')}` : `🎯 ${getUITranslation('recommendedBetting')}`}
+                                    </span>
                                   </div>
-                                  <div className="px-4 py-4">
-                                    <p className="text-lg font-bold text-white mb-2 line-clamp-2">
-                                      {cleanNewsTitle(
-                                        recommendedNews.transformedTitle ||
-                                          recommendedNews.title,
-                                      )}
-                                    </p>
-                                    <p className="text-sm text-slate-400 line-clamp-3">
-                                      {recommendedNews.description ||
-                                        recommendedNews.verdictQuestion}
-                                    </p>
-                                  </div>
-                                </button>
-                              </div>
-                            );
-                          })()}
-                          {/* All News Grid */}
-                          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                            {currentSectionNews.map((news) => {
-                              const currentCategory = NEWS_CATEGORIES.find(
-                                (c) => c.id === selectedNewsSection,
-                              );
-                              return (
-                                <button
-                                  key={news.id}
-                                  onClick={() => {
-                                    trackAnalyticsEvent("card_click", {
-                                      topic: (
-                                        news.transformedTitle || news.title
-                                      ).slice(0, 100),
-                                      country: countryConfig.name,
-                                      countryCode: countryConfig.code,
-                                    });
-                                    setCurrentNewsForBetting(news);
-                                    setStockQuoteData(null);
-                                    // 🎯 Step 207 Fix: cleanNewsTitle을 transformedTitle에도 적용
-                                    const cleanTitle = cleanNewsTitle(
-                                      news.transformedTitle || news.title,
-                                    );
-                                    setMessageInput(
-                                      news.verdictQuestion || cleanTitle,
-                                    );
-                                    // 🎯 계층형 질문: DB subQuestions가 있으면 sessionStorage에 저장 + 상태 설정
-                                    if (
-                                      news.subQuestions &&
-                                      news.subQuestions.length > 0
-                                    ) {
-                                      sessionStorage.setItem(
-                                        `summon_hierarchical_questions_${embedCode}`,
-                                        JSON.stringify({
-                                          parentQuestion: news.title,
-                                          subQuestions: news.subQuestions,
-                                          savedAt: Date.now(),
-                                        }),
-                                      );
-                                      console.log(
-                                        "[🎯 Hierarchical] Saved DB subQuestions for grid:",
-                                        news.title,
-                                        news.subQuestions.length,
-                                        "items",
-                                      );
-                                      setCurrentSuggestedQuestions(
-                                        news.subQuestions,
-                                      );
-                                      setHierarchicalQuestionsActive(true);
-                                      hierarchicalQuestionsActiveRef.current = true;
-                                    } else {
-                                      sessionStorage.removeItem(
-                                        `summon_hierarchical_questions_${embedCode}`,
-                                      );
-                                      setCurrentSuggestedQuestions(
-                                        news.suggestedQuestions || [],
-                                      );
-                                      setHierarchicalQuestionsActive(false);
-                                      hierarchicalQuestionsActiveRef.current = false;
-                                    }
-                                    const deepDive =
-                                      news.deepDiveQuestions || null;
-                                    console.log(
-                                      "[🔍 DEEP-DIVE DEBUG] Grid click - news.deepDiveQuestions:",
-                                      deepDive,
-                                    );
-                                    setCurrentDeepDiveQuestions(deepDive);
-                                    const isFirstQuestion =
-                                      displayedMessages.length === 0;
-                                    // 🎯 Step 150: 스냅샷에 deepDiveQuestions 포함 (대화방 컨텍스트 복원용)
-                                    const snapshotWithQuestions:
-                                      | NewsItem
-                                      | undefined = isFirstQuestion
-                                      ? {
-                                          ...news,
-                                          deepDiveQuestions:
-                                            deepDive || undefined,
-                                        }
-                                      : undefined;
-                                    // 🎯 Step 203: 뉴스 카드 클릭 시 미리 생성된 verdictQuestion 사용
-                                    submitQuestion(
-                                      news.verdictQuestion || cleanTitle, // 📰 DB 질문 우선
-                                      false,
-                                      news.sourceUrl || news.link,
-                                      cleanTitle, // displayTopic
-                                      news.title, // searchQuery
-                                      snapshotWithQuestions,
-                                    );
-                                  }}
-                                  className={`group w-full text-left bg-slate-900 border border-slate-800 rounded-lg overflow-hidden transition-all duration-200 
+                                  <ChevronRight className="w-5 h-5 text-slate-400" />
+                                </div>
+                                <div className="px-4 py-4">
+                                  <p className="text-lg font-bold text-white mb-2 line-clamp-2">
+                                    {cleanNewsTitle(recommendedNews.transformedTitle || recommendedNews.title)}
+                                  </p>
+                                  <p className="text-sm text-slate-400 line-clamp-3">
+                                    {recommendedNews.description || recommendedNews.verdictQuestion}
+                                  </p>
+                                </div>
+                              </button>
+                            </div>
+                          );
+                        })()}
+                        {/* All News Grid */}
+                        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                          {currentSectionNews.map((news) => {
+                          const currentCategory = NEWS_CATEGORIES.find(c => c.id === selectedNewsSection);
+                          return (
+                            <button
+                              key={news.id}
+                              onClick={() => {
+                                trackAnalyticsEvent('card_click', {
+                                  topic: (news.transformedTitle || news.title).slice(0, 100),
+                                  country: countryConfig.name,
+                                  countryCode: countryConfig.code,
+                                });
+                                setCurrentNewsForBetting(news);
+                                setStockQuoteData(null);
+                                // 🎯 Step 207 Fix: cleanNewsTitle을 transformedTitle에도 적용
+                                const cleanTitle = cleanNewsTitle(news.transformedTitle || news.title);
+                                setMessageInput(news.verdictQuestion || cleanTitle);
+                                // 🎯 계층형 질문: DB subQuestions가 있으면 sessionStorage에 저장 + 상태 설정
+                                if (news.subQuestions && news.subQuestions.length > 0) {
+                                  sessionStorage.setItem(`summon_hierarchical_questions_${embedCode}`, JSON.stringify({
+                                    parentQuestion: news.title,
+                                    subQuestions: news.subQuestions,
+                                    savedAt: Date.now()
+                                  }));
+                                  console.log('[🎯 Hierarchical] Saved DB subQuestions for grid:', news.title, news.subQuestions.length, 'items');
+                                  setCurrentSuggestedQuestions(news.subQuestions);
+                                  setHierarchicalQuestionsActive(true);
+                                  hierarchicalQuestionsActiveRef.current = true;
+                                } else {
+                                  sessionStorage.removeItem(`summon_hierarchical_questions_${embedCode}`);
+                                  setCurrentSuggestedQuestions(news.suggestedQuestions || []);
+                                  setHierarchicalQuestionsActive(false);
+                                  hierarchicalQuestionsActiveRef.current = false;
+                                }
+                                const deepDive = news.deepDiveQuestions || null;
+                                console.log('[🔍 DEEP-DIVE DEBUG] Grid click - news.deepDiveQuestions:', deepDive);
+                                setCurrentDeepDiveQuestions(deepDive);
+                                const isFirstQuestion = displayedMessages.length === 0;
+                                // 🎯 Step 150: 스냅샷에 deepDiveQuestions 포함 (대화방 컨텍스트 복원용)
+                                const snapshotWithQuestions: NewsItem | undefined = isFirstQuestion ? {
+                                  ...news,
+                                  deepDiveQuestions: deepDive || undefined
+                                } : undefined;
+                                // 🎯 Step 203: 뉴스 카드 클릭 시 미리 생성된 verdictQuestion 사용
+                                submitQuestion(
+                                  news.verdictQuestion || cleanTitle,  // 📰 DB 질문 우선
+                                  false,
+                                  news.sourceUrl || news.link,
+                                  cleanTitle,  // displayTopic
+                                  news.title,  // searchQuery
+                                  snapshotWithQuestions
+                                );
+                              }}
+                              className={`group w-full text-left bg-slate-900 border border-slate-800 rounded-lg overflow-hidden transition-all duration-200 
                                 hover:border-slate-600 hover:bg-slate-800/70 hover:shadow-lg hover:shadow-slate-900/50 hover:-translate-y-0.5
                                 active:scale-[0.98] active:shadow-md active:translate-y-0 active:bg-slate-800
                                 focus:outline-none focus:ring-2 focus:ring-cyan-500/50
                                 disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:translate-y-0 disabled:hover:shadow-none
                                 border-l-2 border-l-cyan-500
                               `}
-                                  data-testid={`news-item-${news.id}`}
-                                  disabled={
-                                    sendMessageMutation.isPending ||
-                                    isWaitingForResponse
-                                  }
-                                >
-                                  <div className="px-4 py-2 border-b border-slate-800 flex items-center justify-between bg-slate-900">
-                                    <div className="flex items-center gap-2">
-                                      <span className="text-sm">
-                                        {currentCategory?.emoji || "🔥"}
-                                      </span>
-                                      <span className="text-xs font-bold uppercase tracking-wider text-cyan-400">
-                                        {currentCategory?.label || "NOW"}
-                                      </span>
-                                    </div>
-                                    <ChevronRight className="w-4 h-4 text-slate-600 group-hover:text-slate-400 transition-colors" />
-                                  </div>
-
-                                  <div className="px-4 py-3">
-                                    <p className="text-[16px] font-medium text-slate-100 mb-3 line-clamp-2 leading-[1.6]">
-                                      {cleanNewsTitle(
-                                        news.transformedTitle || news.title,
-                                      )}
-                                    </p>
-
-                                    <p className="text-[16px] text-slate-400 line-clamp-3 leading-[1.6]">
-                                      {news.description || news.verdictQuestion}
-                                    </p>
-                                  </div>
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </>
-                      )}
-                    </div>
-                  ) : null}
-                </div>
+                              data-testid={`news-item-${news.id}`}
+                              disabled={sendMessageMutation.isPending || isWaitingForResponse}
+                            >
+                              <div className="px-4 py-2 border-b border-slate-800 flex items-center justify-between bg-slate-900">
+                                <div className="flex items-center gap-2">
+                                  <span className="text-sm">{currentCategory?.emoji || '🔥'}</span>
+                                  <span className="text-xs font-bold uppercase tracking-wider text-cyan-400">
+                                    {currentCategory?.label || 'NOW'}
+                                  </span>
+                                </div>
+                                <ChevronRight className="w-4 h-4 text-slate-600 group-hover:text-slate-400 transition-colors" />
+                              </div>
+                              
+                              <div className="px-4 py-3">
+                                <p className="text-[16px] font-medium text-slate-100 mb-3 line-clamp-2 leading-[1.6]">
+                                  {cleanNewsTitle(news.transformedTitle || news.title)}
+                                </p>
+                                
+                                <p className="text-[16px] text-slate-400 line-clamp-3 leading-[1.6]">
+                                  {news.description || news.verdictQuestion}
+                                </p>
+                              </div>
+                            </button>
+                          );
+                          })}
+                        </div>
+                      </>)
+                    )}
+                  </div>
+                ) : null}
               </div>
             </div>
-          ) : (
-            /* 대화 기록 - 🎬 Step 44: displayedMessages 사용 (순차 표시) */
-            /* 🎯 Step 204: 스크롤 컨테이너 ref 추가 - 사용자 스크롤 감지용 */
-            /* 🎯 Step 205 v3: Grid 레이아웃에서 중앙 영역 스크롤 컨테이너 */
-            /* 📖 V133.0: 시나리오 모드 - 중앙 정렬 너비 조정 */
-            <div
-              ref={messagesContainerRef}
-              className="h-full px-2 sm:px-4 py-4"
-            >
-              <div
-                className={`space-y-3 sm:space-y-4 ${selectedGenre ? "max-w-3xl" : "max-w-4xl"} mx-auto`}
-              >
-                {/* 🎯 Step 213: Current NODE 박스 제거됨 - 데스크탑 상단 바에 법적 고지 통합 */}
-
-                {/* 🎯 V87.7: anchorTeaser 카드를 메시지 리스트 앞에 한 번만 렌더링 (사용자 질문 위치 보존) */}
-                {/* 🎬 V118.0: 시나리오 모드에서는 논쟁 배경 숨김 */}
-                {anchorTeaser &&
-                  displayedMessages.length > 0 &&
-                  !selectedGenre && (
-                    <div
-                      className="w-full my-4 p-5 bg-gradient-to-r from-slate-900/60 to-slate-800/40 border-l-4 border-emerald-500 rounded-r-lg"
-                      data-testid="anchor-teaser-card-top"
+          </div>)
+        ) : (
+          /* 대화 기록 - 🎬 Step 44: displayedMessages 사용 (순차 표시) */
+          /* 🎯 Step 204: 스크롤 컨테이너 ref 추가 - 사용자 스크롤 감지용 */
+          /* 🎯 Step 205 v3: Grid 레이아웃에서 중앙 영역 스크롤 컨테이너 */
+          /* 📖 V133.0: 시나리오 모드 - 중앙 정렬 너비 조정 */
+          (<div ref={messagesContainerRef} className="h-full px-2 sm:px-4 py-4">
+            <div className={`space-y-3 sm:space-y-4 ${selectedGenre ? 'max-w-3xl' : 'max-w-4xl'} mx-auto`}>
+              {/* 🎯 Step 213: Current NODE 박스 제거됨 - 데스크탑 상단 바에 법적 고지 통합 */}
+              
+              {/* 🎯 V87.7: anchorTeaser 카드를 메시지 리스트 앞에 한 번만 렌더링 (사용자 질문 위치 보존) */}
+              {/* 🎬 V118.0: 시나리오 모드에서는 논쟁 배경 숨김 */}
+              {anchorTeaser && displayedMessages.length > 0 && !selectedGenre && (
+                <div 
+                  className="w-full my-4 p-5 bg-gradient-to-r from-slate-900/60 to-slate-800/40 border-l-4 border-emerald-500 rounded-r-lg"
+                  data-testid="anchor-teaser-card-top"
+                >
+                  <div className="flex items-center gap-2 mb-3">
+                    <span className="text-sm font-medium text-emerald-400">
+                      {countryConfig.languageCode === 'ko' ? '📋 논쟁 배경' : '📋 Discussion Background'}
+                    </span>
+                    {isSimulation && (
+                      <span className="text-xs px-2 py-0.5 bg-amber-500/20 text-amber-400 rounded-full">
+                        {countryConfig.languageCode === 'ko' ? '🎭 AI 시뮬레이션' : '🎭 AI Simulation'}
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-[15px] leading-relaxed text-slate-200 whitespace-pre-line">
+                    {anchorTeaser}
+                  </div>
+                </div>
+              )}
+              
+              {/* 🎯 Step 225: Objective Summary 카드는 메시지 리스트 내에서 렌더링됨 (첫 번째 AI 응답 전에) */}
+              
+              {/* 🎯 Step 208-INLINE: 인라인 Reply 블록은 타겟 메시지 바로 다음에 렌더링됨 (아래 참조) */}
+              {/* 🎬 Step 44: displayedMessages 사용 (순차 표시, sources 보존) */}
+              {/* 🔧 대화 전체에서 모든 검색 소스 수집 (AI 추론 배지용) */}
+              {/* V160.8: watchModeTurns가 있으면 해당 렌더링 사용, displayedMessages 렌더링 건너뜀 */}
+              {watchModeTurns.length === 0 && (() => {
+                // 모든 메시지에서 sources를 추출하여 병합 (URL 기준 중복 제거)
+                const rawSources: SourceChunk[] = displayedMessages.flatMap((msg) => {
+                  const msgSources = msg.sources;
+                  if (!msgSources) return [];
+                  if (Array.isArray(msgSources)) return msgSources;
+                  if (msgSources.chunks && Array.isArray(msgSources.chunks)) return msgSources.chunks;
+                  return [];
+                });
+                
+                // 🎯 V57.0: fullCatalog를 SourceChunk 형식으로 변환 (단일 SourceOfTruth)
+                const fullCatalogAsChunks: SourceChunk[] = fullCatalog.map(c => ({
+                  id: c.id,
+                  title: c.title,
+                  url: c.url,
+                  snippet: c.snippet,
+                }));
+                
+                // 🔧 V32.5: sourcesCatalog를 SourceChunk 형식으로 변환 (레거시 fallback용)
+                const catalogAsChunks: SourceChunk[] = sourcesCatalog.map(c => ({
+                  id: c.id,
+                  title: c.title,
+                  url: c.url,
+                  snippet: c.snippet,
+                }));
+                
+                // 🎯 V57.0: fullCatalog > rawSources > sourcesCatalog 우선순위
+                const combinedSources = fullCatalogAsChunks.length > 0 
+                  ? fullCatalogAsChunks 
+                  : (rawSources.length > 0 ? rawSources : catalogAsChunks);
+                
+                // URL 기반 중복 제거
+                const seenUrls = new Set<string>();
+                const allConversationSources = combinedSources.filter((src) => {
+                  if (!src.url || seenUrls.has(src.url)) return false;
+                  seenUrls.add(src.url);
+                  return true;
+                });
+                
+                // 🎯 Step 225: 첫 번째 AI 메시지 index 찾기 (요약 카드 삽입 위치)
+                const firstAiMessageIndex = displayedMessages.findIndex((msg) => {
+                  const verdictName = !msg.senderName ? extractCharacterNameFromMessage(msg.content) : null;
+                  const isVerdict = !!verdictName;
+                  const hasAgent = !!msg.agentId || !!msg.agentName;
+                  return isVerdict || hasAgent;
+                });
+                
+                return displayedMessages.map((message, msgIndex) => {
+                // 🎯 Step 225 Revised: 시스템 태그 완전 필터링
+                const agentNameRaw = message.agentName || '';
+                const contentRaw = message.content || '';
+                
+                // 시스템 메시지 체크 (렌더링 스킵)
+                const isMetadataPersonasMessage = 
+                  agentNameRaw === 'METADATA_PERSONAS' ||
+                  agentNameRaw.includes('METADATA_PERSONAS') ||
+                  contentRaw.includes(SYSTEM_TAGS.METADATA_PERSONAS_START) ||
+                  contentRaw.includes(SYSTEM_TAGS.METADATA_PERSONAS_END);
+                
+                const isObjectiveSummaryMessage = 
+                  agentNameRaw === 'OBJECTIVE_SUMMARY' ||
+                  agentNameRaw.includes('OBJECTIVE_SUMMARY') ||
+                  contentRaw.includes(SYSTEM_TAGS.OBJECTIVE_SUMMARY_START) ||
+                  contentRaw.includes(SYSTEM_TAGS.OBJECTIVE_SUMMARY_END);
+                
+                const isSpeakerTagOnly = 
+                  agentNameRaw.startsWith('SPEAKER:') ||
+                  agentNameRaw.includes(SYSTEM_TAGS.SPEAKER_PREFIX) ||
+                  agentNameRaw.includes(SYSTEM_TAGS.END_SPEAKER);
+                
+                if (isMetadataPersonasMessage || isObjectiveSummaryMessage) {
+                  console.log('[🚫 Step 225] 시스템 태그 메시지 렌더링 스킵:', agentNameRaw || contentRaw.slice(0, 30));
+                  return null;
+                }
+                
+                // 🎬 V94.5: Director Mode - 삭제된 메시지 완전 숨김
+                // 1. 로컬 편집 상태에서 삭제된 경우
+                // 2. 서버에서 이미 삭제된 경우 (metadata.directorDeleted)
+                // Director Mode에서도 삭제된 메시지는 보이지 않음 (저장 후 영구 삭제)
+                const isLocallyDeleted = directorEditedMessages[message.id]?.deleted;
+                const isPersistedDeleted = (message as any).metadata?.directorDeleted === true;
+                if (isLocallyDeleted || isPersistedDeleted) {
+                  return null;
+                }
+                
+                // 🎯 Stage 4: streamParser 함수 사용으로 태그 처리 통합
+                const cleanedAgentName = cleanAgentName(agentNameRaw);
+                
+                // 정리 후 빈 이름이면 스킵
+                if (isSpeakerTagOnly && !cleanedAgentName) {
+                  console.log('[🚫 Step 225] 빈 SPEAKER 이름 메시지 스킵');
+                  return null;
+                }
+                
+                // 🎯 Stage 4: sanitizeMessageContent로 content 정리
+                const cleanContent = sanitizeMessageContent(contentRaw);
+                
+                // 메시지 객체에 정리된 이름과 content 적용 (렌더링 전용)
+                const getFinalAgentName = (): string => {
+                  if (cleanedAgentName && cleanedAgentName.length >= 2) {
+                    return cleanedAgentName;
+                  }
+                  // 폴백: streamParser 함수로 정리
+                  const fallbackName = cleanAgentName(message.agentName || '');
+                  if (fallbackName.startsWith('[') || fallbackName.includes('SPEAKER')) {
+                    return '';
+                  }
+                  return fallbackName;
+                };
+                
+                const cleanedMessage = { 
+                  ...message, 
+                  agentName: getFinalAgentName(),
+                  content: cleanContent || message.content
+                };
+                
+                // 🎯 Step 225: 첫 번째 AI 메시지 바로 앞에 요약 카드 삽입
+                const shouldShowSummaryHere = objectiveSummary && msgIndex === firstAiMessageIndex;
+                
+                // 🎯 Step 225 FIX: 이후 모든 로직에서 cleanedMessage 사용
+                // 🎯 Step 206: 배경 설명 메시지 먼저 감지 (다른 타입 체크 전에)
+                const isContextBriefing = cleanedMessage.isContextBriefing === true;
+                
+                // 🎯 Step 206 Fix: isContextBriefing이면 verdict 추출 스킵
+                // 📖 V136.11: 창작 장르에서는 senderName이 있어도 캐릭터 메시지로 처리
+                // 편집 후 senderName이 설정되어도 웹소설 포맷 렌더링이 유지되어야 함
+                // 📖 V510.2: 6개 창작 장르 전체 지원 (romance, regression, office, school, comedy, fanfic)
+                // 📖 V540.1: 서버 로드 메시지 지원 - message.metadata?.sceneGenre 폴백 추가
+                const messageSceneGenreForVerdict = (cleanedMessage.metadata as any)?.sceneGenre;
+                const effectiveGenreForVerdict = messageSceneGenreForVerdict || selectedGenre || activeScenarioGenreRef.current;
+                const isWebNovelGenre = effectiveGenreForVerdict && isCreativeGenreFE(effectiveGenreForVerdict.toLowerCase?.() || effectiveGenreForVerdict);
+                const hasWebNovelFormatFlag = (cleanedMessage.metadata as any)?.webNovelFormat === true;
+                // 📖 V540.1: 패턴 기반 감지 - [이름] "대사" 패턴이 있으면 무조건 V520 활성화
+                const hasVisualNarrativePatternForVerdict = /\[[^\]]+\]\s*[\u201C\u201D""''][^"'\u201C\u201D]*[\u201C\u201D""'']/.test(cleanContent);
+                const extractedCharName = !isContextBriefing ? extractCharacterNameFromMessage(cleanedMessage.content) : null;
+                // 웹소설 장르/플래그인 경우: senderName 또는 추출된 이름 사용
+                // 📖 V540.1: 패턴 기반 렌더링 추가 - [이름] "대사" 패턴이 있으면 senderName 또는 추출된 이름 사용
+                // 일반 모드: 기존 로직 유지 (senderName 없을 때만 추출)
+                const verdictCharacterName = isContextBriefing ? null 
+                  : (isWebNovelGenre || hasWebNovelFormatFlag || hasVisualNarrativePatternForVerdict) 
+                    ? (cleanedMessage.senderName || extractedCharName)
+                    : (!cleanedMessage.senderName ? extractedCharName : null);
+                const isVerdictMessage = !!verdictCharacterName;
+                
+                // 🎙️ Step 48: 앵커 티저 감지 - 하이브리드 방식
+                // 앵커는 agentName='🎙️ 진행자'로 식별 (새 메시지)
+                // 레거시 메시지는 content 휴리스틱으로 감지 (senderId/agentId 없음)
+                const hasAnchorMetadata = cleanedMessage.agentName === '🎙️ 진행자';
+                // 레거시: agentName 없고, 사용자 아님(senderId 없음), 에이전트 아님(agentId 없음)
+                const isLegacyAnchorPattern = !cleanedMessage.agentName && !cleanedMessage.senderId && !cleanedMessage.agentId &&
+                  cleanedMessage.content && (
+                    cleanedMessage.content.includes('시작합니다') ||
+                    cleanedMessage.content.includes('알아보겠습니다') ||
+                    cleanedMessage.content.includes('따져보겠습니다') ||
+                    cleanedMessage.content.includes('입장을 들어보겠습니다') ||
+                    cleanedMessage.content.includes('검증하겠습니다') ||
+                    cleanedMessage.content.includes('흥미로운 상황입니다') ||
+                    cleanedMessage.content.includes('답변을') ||
+                    cleanedMessage.content.includes('관계자들 입장')
+                  );
+                // 새 메시지: agentName 메타데이터로 확정 감지
+                // 레거시: content 패턴 + 메타데이터 부재로 감지
+                const isAnchorTeaser = !isVerdictMessage && 
+                  (hasAnchorMetadata || isLegacyAnchorPattern);
+                
+                // 🚫 Step 60: SUMMON_FAILED 시스템 메시지 감지
+                const isSystemMessage = cleanedMessage.agentName === 'System' || 
+                  (cleanedMessage.content && cleanedMessage.content.startsWith('🚫'));
+                
+                // 🎬 V118.0: Scene Break 메시지 감지
+                const isSceneBreak = (cleanedMessage as any).senderName === 'Scene Break' || 
+                  (cleanedMessage.content && cleanedMessage.content.match(/^---\s*Scene\s+\d+\s*---$/i));
+                
+                const isUser = !cleanedMessage.agentId && !isVerdictMessage && !isAnchorTeaser && !isSystemMessage && !isContextBriefing && !isSceneBreak;
+                
+                // 🎯 Step 16v2: 앵커 티저 감지 헬퍼 함수
+                const checkIsAnchorTeaser = (msg: typeof message) => {
+                  const verdictName = !msg.senderName ? extractCharacterNameFromMessage(msg.content) : null;
+                  const isVerdict = !!verdictName;
+                  const hasAnchorMeta = msg.agentName === '🎙️ 진행자';
+                  const isLegacyPattern = !msg.agentName && !msg.senderId && !msg.agentId &&
+                    msg.content && (
+                      msg.content.includes('시작합니다') ||
+                      msg.content.includes('알아보겠습니다') ||
+                      msg.content.includes('따져보겠습니다') ||
+                      msg.content.includes('입장을 들어보겠습니다') ||
+                      msg.content.includes('검증하겠습니다') ||
+                      msg.content.includes('흥미로운 상황입니다') ||
+                      msg.content.includes('답변을') ||
+                      msg.content.includes('관계자들 입장')
+                    );
+                  return !isVerdict && (hasAnchorMeta || isLegacyPattern);
+                };
+                
+                const checkIsUserMessage = (msg: typeof message) => {
+                  const verdictName = !msg.senderName ? extractCharacterNameFromMessage(msg.content) : null;
+                  const isVerdict = !!verdictName;
+                  const isTeaserMsg = checkIsAnchorTeaser(msg);
+                  const isSystemMsg = msg.agentName === 'System' || (msg.content && msg.content.startsWith('🚫'));
+                  return !msg.agentId && !isVerdict && !isTeaserMsg && !isSystemMsg;
+                };
+                
+                // 🎯 Step 16v2 Final: 사용자 질문 → 앵커 티저 교체 로직
+                // 다음 메시지가 앵커 티저라면 현재 사용자 질문은 숨김 (교체 효과)
+                const nextMessage = displayedMessages[msgIndex + 1];
+                const nextIsAnchorTeaser = nextMessage && checkIsAnchorTeaser(nextMessage);
+                // 🎬 V118.0: 시나리오 모드에서 첫 번째 사용자 질문 숨김
+                const isFirstUserMessage = isUser && msgIndex === 0;
+                const hideUserQuestion = isUser && (nextIsAnchorTeaser || (selectedGenre && isFirstUserMessage));
+                
+                const agent = cleanedMessage.agent;
+                const hasPerspectives = cleanedMessage.id && perspectivesByMessage[cleanedMessage.id]?.length > 0;
+                
+                // 🎯 V87.8: 사용자가 선택한 관점 또는 소환한 인물 감지
+                const isUserSelection = cleanedMessage.senderId === 'user-selection';
+                const isUserSummoned = !!(cleanedMessage as any).isSummonedByUser || 
+                  (cleanedMessage.analysisResult as any)?.isSummonedByUser === true;
+                
+                // 🎯 V87.8: 오른쪽 정렬 조건 확장
+                // 1. 사용자 질문 (isUser)
+                // 2. 사용자가 선택한 관점 (isUserSelection)
+                // 3. 사용자가 소환한 인물 (isUserSummoned)
+                // 4. 앵커 티저 (isAnchorTeaser)
+                // 단, 배경 설명 메시지(isContextBriefing)는 왼쪽 정렬 유지
+                // 🎬 V132.9: Director Mode - 위치 우선순위: 현재 편집 > 저장된 metadata > 기본 정렬
+                const directorPosition = directorEditedMessages[message.id]?.position;
+                const savedPosition = (message.metadata as any)?.speakerPosition;
+                const defaultAlignment = (isUser || isAnchorTeaser || isUserSelection || isUserSummoned) && !isContextBriefing;
+                const isRightAligned = directorPosition 
+                  ? directorPosition === 'right' 
+                  : savedPosition 
+                    ? savedPosition === 'right'
+                    : defaultAlignment;
+                
+                // 사용자 질문이 앵커 티저로 교체될 경우 렌더링 건너뛰기
+                if (hideUserQuestion) {
+                  return null;
+                }
+                
+                // 🎯 V87.7: anchorTeaser 카드는 메시지 리스트 앞에서 한 번만 렌더링됨 (7498-7518 라인)
+                
+                // 🎯 Step 225 Fix: 요약 카드 - 전체 폭 카드 디자인 (border-l-4)
+                const summaryCard = shouldShowSummaryHere ? (
+                  <div 
+                    key="objective-summary-inline"
+                    className="w-full my-4 p-5 bg-slate-900/40 border-l-4 border-blue-500 rounded-r-lg"
+                    data-testid="objective-summary-card-inline"
+                  >
+                    <div className="flex items-center gap-2 mb-2">
+                      <span className="text-sm font-medium text-blue-400">💡 Objective Summary</span>
+                    </div>
+                    <p className="text-[15px] leading-relaxed text-slate-200">{objectiveSummary}</p>
+                  </div>
+                ) : null;
+                
+                // 🎯 Step 208-INLINE: Reply 모드에서 다른 메시지 dimming (모바일만)
+                const shouldDimMessage = replyToMessage && cleanedMessage.id !== replyToMessage.id;
+                const isReplyTarget = replyToMessage && cleanedMessage.id === replyToMessage.id;
+                
+                // 🎯 Step 208-INLINE: 타겟 메시지 바로 다음에 인라인 reply 블록 렌더링
+                // "Tap to focus" 제거, 자동 포커스로 키보드 즉시 열림
+                const inlineReplyBlock = isReplyTarget ? (
+                  <div 
+                    key={`reply-block-${cleanedMessage.id}`}
+                    className="sm:hidden sticky top-0 z-20 my-3 bg-slate-950/98 backdrop-blur-sm rounded-xl border-2 border-cyan-500/60 shadow-xl shadow-cyan-900/30 p-3"
+                    data-testid="inline-reply-block"
+                  >
+                    {/* 헤더: 취소 버튼 */}
+                    <div className="flex items-center justify-between mb-2">
+                      <span className="text-xs text-cyan-400 font-medium">
+                        {countryConfig.languageCode === 'ko' ? '💬 답장 작성 중' : '💬 Replying'}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setReplyToMessage(null)}
+                        className="text-xs text-slate-400 hover:text-slate-200 px-2 py-1 rounded bg-slate-800/80"
+                        data-testid="button-cancel-inline-reply"
+                      >
+                        {countryConfig.languageCode === 'ko' ? '✕ 취소' : '✕ Cancel'}
+                      </button>
+                    </div>
+                    
+                    {/* 압축된 타겟 메시지 미리보기 */}
+                    <div 
+                      className="rounded-lg px-3 py-2 mb-3 border text-slate-300 text-sm max-h-[12vh] overflow-y-auto"
+                      style={{ 
+                        backgroundColor: `${replyToMessage.themeColor ?? '#06b6d4'}08`,
+                        borderColor: `${replyToMessage.themeColor ?? '#06b6d4'}30`
+                      }}
                     >
-                      <div className="flex items-center gap-2 mb-3">
-                        <span className="text-sm font-medium text-emerald-400">
-                          {countryConfig.languageCode === "ko"
-                            ? "📋 논쟁 배경"
-                            : "📋 Discussion Background"}
+                      <div className="flex items-center gap-1.5 mb-1">
+                        <span 
+                          className="font-bold text-xs"
+                          style={{ color: replyToMessage.themeColor ?? '#06b6d4' }}
+                        >
+                          {replyToMessage.agentName}
                         </span>
-                        {isSimulation && (
-                          <span className="text-xs px-2 py-0.5 bg-amber-500/20 text-amber-400 rounded-full">
-                            {countryConfig.languageCode === "ko"
-                              ? "🎭 AI 시뮬레이션"
-                              : "🎭 AI Simulation"}
-                          </span>
-                        )}
                       </div>
-                      <div className="text-[15px] leading-relaxed text-slate-200 whitespace-pre-line">
-                        {anchorTeaser}
+                      <div className="leading-relaxed line-clamp-2">
+                        {replyToMessage.fullContent}
                       </div>
                     </div>
-                  )}
-
-                {/* 🎯 Step 225: Objective Summary 카드는 메시지 리스트 내에서 렌더링됨 (첫 번째 AI 응답 전에) */}
-
-                {/* 🎯 Step 208-INLINE: 인라인 Reply 블록은 타겟 메시지 바로 다음에 렌더링됨 (아래 참조) */}
-                {/* 🎬 Step 44: displayedMessages 사용 (순차 표시, sources 보존) */}
-                {/* 🔧 대화 전체에서 모든 검색 소스 수집 (AI 추론 배지용) */}
-                {/* V160.8: watchModeTurns가 있으면 해당 렌더링 사용, displayedMessages 렌더링 건너뜀 */}
-                {watchModeTurns.length === 0 &&
-                  (() => {
-                    // 모든 메시지에서 sources를 추출하여 병합 (URL 기준 중복 제거)
-                    const rawSources: SourceChunk[] = displayedMessages.flatMap(
-                      (msg) => {
-                        const msgSources = msg.sources;
-                        if (!msgSources) return [];
-                        if (Array.isArray(msgSources)) return msgSources;
-                        if (
-                          msgSources.chunks &&
-                          Array.isArray(msgSources.chunks)
-                        )
-                          return msgSources.chunks;
-                        return [];
-                      },
-                    );
-
-                    // 🎯 V57.0: fullCatalog를 SourceChunk 형식으로 변환 (단일 SourceOfTruth)
-                    const fullCatalogAsChunks: SourceChunk[] = fullCatalog.map(
-                      (c) => ({
-                        id: c.id,
-                        title: c.title,
-                        url: c.url,
-                        snippet: c.snippet,
-                      }),
-                    );
-
-                    // 🔧 V32.5: sourcesCatalog를 SourceChunk 형식으로 변환 (레거시 fallback용)
-                    const catalogAsChunks: SourceChunk[] = sourcesCatalog.map(
-                      (c) => ({
-                        id: c.id,
-                        title: c.title,
-                        url: c.url,
-                        snippet: c.snippet,
-                      }),
-                    );
-
-                    // 🎯 V57.0: fullCatalog > rawSources > sourcesCatalog 우선순위
-                    const combinedSources =
-                      fullCatalogAsChunks.length > 0
-                        ? fullCatalogAsChunks
-                        : rawSources.length > 0
-                          ? rawSources
-                          : catalogAsChunks;
-
-                    // URL 기반 중복 제거
-                    const seenUrls = new Set<string>();
-                    const allConversationSources = combinedSources.filter(
-                      (src) => {
-                        if (!src.url || seenUrls.has(src.url)) return false;
-                        seenUrls.add(src.url);
-                        return true;
-                      },
-                    );
-
-                    // 🎯 Step 225: 첫 번째 AI 메시지 index 찾기 (요약 카드 삽입 위치)
-                    const firstAiMessageIndex = displayedMessages.findIndex(
-                      (msg) => {
-                        const verdictName = !msg.senderName
-                          ? extractCharacterNameFromMessage(msg.content)
-                          : null;
-                        const isVerdict = !!verdictName;
-                        const hasAgent = !!msg.agentId || !!msg.agentName;
-                        return isVerdict || hasAgent;
-                      },
-                    );
-
-                    return displayedMessages.map((message, msgIndex) => {
-                      // 🎯 Step 225 Revised: 시스템 태그 완전 필터링
-                      const agentNameRaw = message.agentName || "";
-                      const contentRaw = message.content || "";
-
-                      // 시스템 메시지 체크 (렌더링 스킵)
-                      const isMetadataPersonasMessage =
-                        agentNameRaw === "METADATA_PERSONAS" ||
-                        agentNameRaw.includes("METADATA_PERSONAS") ||
-                        contentRaw.includes(
-                          SYSTEM_TAGS.METADATA_PERSONAS_START,
-                        ) ||
-                        contentRaw.includes(SYSTEM_TAGS.METADATA_PERSONAS_END);
-
-                      const isObjectiveSummaryMessage =
-                        agentNameRaw === "OBJECTIVE_SUMMARY" ||
-                        agentNameRaw.includes("OBJECTIVE_SUMMARY") ||
-                        contentRaw.includes(
-                          SYSTEM_TAGS.OBJECTIVE_SUMMARY_START,
-                        ) ||
-                        contentRaw.includes(SYSTEM_TAGS.OBJECTIVE_SUMMARY_END);
-
-                      const isSpeakerTagOnly =
-                        agentNameRaw.startsWith("SPEAKER:") ||
-                        agentNameRaw.includes(SYSTEM_TAGS.SPEAKER_PREFIX) ||
-                        agentNameRaw.includes(SYSTEM_TAGS.END_SPEAKER);
-
-                      if (
-                        isMetadataPersonasMessage ||
-                        isObjectiveSummaryMessage
-                      ) {
-                        console.log(
-                          "[🚫 Step 225] 시스템 태그 메시지 렌더링 스킵:",
-                          agentNameRaw || contentRaw.slice(0, 30),
-                        );
-                        return null;
-                      }
-
-                      // 🎬 V94.5: Director Mode - 삭제된 메시지 완전 숨김
-                      // 1. 로컬 편집 상태에서 삭제된 경우
-                      // 2. 서버에서 이미 삭제된 경우 (metadata.directorDeleted)
-                      // Director Mode에서도 삭제된 메시지는 보이지 않음 (저장 후 영구 삭제)
-                      const isLocallyDeleted =
-                        directorEditedMessages[message.id]?.deleted;
-                      const isPersistedDeleted =
-                        (message as any).metadata?.directorDeleted === true;
-                      if (isLocallyDeleted || isPersistedDeleted) {
-                        return null;
-                      }
-
-                      // 🎯 Stage 4: streamParser 함수 사용으로 태그 처리 통합
-                      const cleanedAgentName = cleanAgentName(agentNameRaw);
-
-                      // 정리 후 빈 이름이면 스킵
-                      if (isSpeakerTagOnly && !cleanedAgentName) {
-                        console.log(
-                          "[🚫 Step 225] 빈 SPEAKER 이름 메시지 스킵",
-                        );
-                        return null;
-                      }
-
-                      // 🎯 Stage 4: sanitizeMessageContent로 content 정리
-                      const cleanContent = sanitizeMessageContent(contentRaw);
-
-                      // 메시지 객체에 정리된 이름과 content 적용 (렌더링 전용)
-                      const getFinalAgentName = (): string => {
-                        if (cleanedAgentName && cleanedAgentName.length >= 2) {
-                          return cleanedAgentName;
+                    
+                    {/* 전용 reply 입력 폼 - autoFocus로 키보드 자동 열림, 멀티라인 지원 */}
+                    <form 
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        if (messageInput.trim() && !sendMessageMutation.isPending && !isWaitingForResponse) {
+                          submitQuestion(messageInput.trim(), true);
+                          setReplyToMessage(null);
                         }
-                        // 폴백: streamParser 함수로 정리
-                        const fallbackName = cleanAgentName(
-                          message.agentName || "",
-                        );
-                        if (
-                          fallbackName.startsWith("[") ||
-                          fallbackName.includes("SPEAKER")
-                        ) {
-                          return "";
-                        }
-                        return fallbackName;
-                      };
-
-                      const cleanedMessage = {
-                        ...message,
-                        agentName: getFinalAgentName(),
-                        content: cleanContent || message.content,
-                      };
-
-                      // 🎯 Step 225: 첫 번째 AI 메시지 바로 앞에 요약 카드 삽입
-                      const shouldShowSummaryHere =
-                        objectiveSummary && msgIndex === firstAiMessageIndex;
-
-                      // 🎯 Step 225 FIX: 이후 모든 로직에서 cleanedMessage 사용
-                      // 🎯 Step 206: 배경 설명 메시지 먼저 감지 (다른 타입 체크 전에)
-                      const isContextBriefing =
-                        cleanedMessage.isContextBriefing === true;
-
-                      // 🎯 Step 206 Fix: isContextBriefing이면 verdict 추출 스킵
-                      // 📖 V136.11: 창작 장르에서는 senderName이 있어도 캐릭터 메시지로 처리
-                      // 편집 후 senderName이 설정되어도 웹소설 포맷 렌더링이 유지되어야 함
-                      // 📖 V510.2: 6개 창작 장르 전체 지원 (romance, regression, office, school, comedy, fanfic)
-                      // 📖 V540.1: 서버 로드 메시지 지원 - message.metadata?.sceneGenre 폴백 추가
-                      const messageSceneGenreForVerdict = (
-                        cleanedMessage.metadata as any
-                      )?.sceneGenre;
-                      const effectiveGenreForVerdict =
-                        messageSceneGenreForVerdict ||
-                        selectedGenre ||
-                        activeScenarioGenreRef.current;
-                      const isWebNovelGenre =
-                        effectiveGenreForVerdict &&
-                        isCreativeGenreFE(
-                          effectiveGenreForVerdict.toLowerCase?.() ||
-                            effectiveGenreForVerdict,
-                        );
-                      const hasWebNovelFormatFlag =
-                        (cleanedMessage.metadata as any)?.webNovelFormat ===
-                        true;
-                      // 📖 V540.1: 패턴 기반 감지 - [이름] "대사" 패턴이 있으면 무조건 V520 활성화
-                      const hasVisualNarrativePatternForVerdict =
-                        /\[[^\]]+\]\s*[\u201C\u201D""''][^"'\u201C\u201D]*[\u201C\u201D""'']/.test(
-                          cleanContent,
-                        );
-                      const extractedCharName = !isContextBriefing
-                        ? extractCharacterNameFromMessage(
-                            cleanedMessage.content,
-                          )
-                        : null;
-                      // 웹소설 장르/플래그인 경우: senderName 또는 추출된 이름 사용
-                      // 📖 V540.1: 패턴 기반 렌더링 추가 - [이름] "대사" 패턴이 있으면 senderName 또는 추출된 이름 사용
-                      // 일반 모드: 기존 로직 유지 (senderName 없을 때만 추출)
-                      const verdictCharacterName = isContextBriefing
-                        ? null
-                        : isWebNovelGenre ||
-                            hasWebNovelFormatFlag ||
-                            hasVisualNarrativePatternForVerdict
-                          ? cleanedMessage.senderName || extractedCharName
-                          : !cleanedMessage.senderName
-                            ? extractedCharName
-                            : null;
-                      const isVerdictMessage = !!verdictCharacterName;
-
-                      // 🎙️ Step 48: 앵커 티저 감지 - 하이브리드 방식
-                      // 앵커는 agentName='🎙️ 진행자'로 식별 (새 메시지)
-                      // 레거시 메시지는 content 휴리스틱으로 감지 (senderId/agentId 없음)
-                      const hasAnchorMetadata =
-                        cleanedMessage.agentName === "🎙️ 진행자";
-                      // 레거시: agentName 없고, 사용자 아님(senderId 없음), 에이전트 아님(agentId 없음)
-                      const isLegacyAnchorPattern =
-                        !cleanedMessage.agentName &&
-                        !cleanedMessage.senderId &&
-                        !cleanedMessage.agentId &&
-                        cleanedMessage.content &&
-                        (cleanedMessage.content.includes("시작합니다") ||
-                          cleanedMessage.content.includes("알아보겠습니다") ||
-                          cleanedMessage.content.includes("따져보겠습니다") ||
-                          cleanedMessage.content.includes(
-                            "입장을 들어보겠습니다",
-                          ) ||
-                          cleanedMessage.content.includes("검증하겠습니다") ||
-                          cleanedMessage.content.includes(
-                            "흥미로운 상황입니다",
-                          ) ||
-                          cleanedMessage.content.includes("답변을") ||
-                          cleanedMessage.content.includes("관계자들 입장"));
-                      // 새 메시지: agentName 메타데이터로 확정 감지
-                      // 레거시: content 패턴 + 메타데이터 부재로 감지
-                      const isAnchorTeaser =
-                        !isVerdictMessage &&
-                        (hasAnchorMetadata || isLegacyAnchorPattern);
-
-                      // 🚫 Step 60: SUMMON_FAILED 시스템 메시지 감지
-                      const isSystemMessage =
-                        cleanedMessage.agentName === "System" ||
-                        (cleanedMessage.content &&
-                          cleanedMessage.content.startsWith("🚫"));
-
-                      // 🎬 V118.0: Scene Break 메시지 감지
-                      const isSceneBreak =
-                        (cleanedMessage as any).senderName === "Scene Break" ||
-                        (cleanedMessage.content &&
-                          cleanedMessage.content.match(
-                            /^---\s*Scene\s+\d+\s*---$/i,
-                          ));
-
-                      const isUser =
-                        !cleanedMessage.agentId &&
-                        !isVerdictMessage &&
-                        !isAnchorTeaser &&
-                        !isSystemMessage &&
-                        !isContextBriefing &&
-                        !isSceneBreak;
-
-                      // 🎯 Step 16v2: 앵커 티저 감지 헬퍼 함수
-                      const checkIsAnchorTeaser = (msg: typeof message) => {
-                        const verdictName = !msg.senderName
-                          ? extractCharacterNameFromMessage(msg.content)
-                          : null;
-                        const isVerdict = !!verdictName;
-                        const hasAnchorMeta = msg.agentName === "🎙️ 진행자";
-                        const isLegacyPattern =
-                          !msg.agentName &&
-                          !msg.senderId &&
-                          !msg.agentId &&
-                          msg.content &&
-                          (msg.content.includes("시작합니다") ||
-                            msg.content.includes("알아보겠습니다") ||
-                            msg.content.includes("따져보겠습니다") ||
-                            msg.content.includes("입장을 들어보겠습니다") ||
-                            msg.content.includes("검증하겠습니다") ||
-                            msg.content.includes("흥미로운 상황입니다") ||
-                            msg.content.includes("답변을") ||
-                            msg.content.includes("관계자들 입장"));
-                        return !isVerdict && (hasAnchorMeta || isLegacyPattern);
-                      };
-
-                      const checkIsUserMessage = (msg: typeof message) => {
-                        const verdictName = !msg.senderName
-                          ? extractCharacterNameFromMessage(msg.content)
-                          : null;
-                        const isVerdict = !!verdictName;
-                        const isTeaserMsg = checkIsAnchorTeaser(msg);
-                        const isSystemMsg =
-                          msg.agentName === "System" ||
-                          (msg.content && msg.content.startsWith("🚫"));
-                        return (
-                          !msg.agentId &&
-                          !isVerdict &&
-                          !isTeaserMsg &&
-                          !isSystemMsg
-                        );
-                      };
-
-                      // 🎯 Step 16v2 Final: 사용자 질문 → 앵커 티저 교체 로직
-                      // 다음 메시지가 앵커 티저라면 현재 사용자 질문은 숨김 (교체 효과)
-                      const nextMessage = displayedMessages[msgIndex + 1];
-                      const nextIsAnchorTeaser =
-                        nextMessage && checkIsAnchorTeaser(nextMessage);
-                      // 🎬 V118.0: 시나리오 모드에서 첫 번째 사용자 질문 숨김
-                      const isFirstUserMessage = isUser && msgIndex === 0;
-                      const hideUserQuestion =
-                        isUser &&
-                        (nextIsAnchorTeaser ||
-                          (selectedGenre && isFirstUserMessage));
-
-                      const agent = cleanedMessage.agent;
-                      const hasPerspectives =
-                        cleanedMessage.id &&
-                        perspectivesByMessage[cleanedMessage.id]?.length > 0;
-
-                      // 🎯 V87.8: 사용자가 선택한 관점 또는 소환한 인물 감지
-                      const isUserSelection =
-                        cleanedMessage.senderId === "user-selection";
-                      const isUserSummoned =
-                        !!(cleanedMessage as any).isSummonedByUser ||
-                        (cleanedMessage.analysisResult as any)
-                          ?.isSummonedByUser === true;
-
-                      // 🎯 V87.8: 오른쪽 정렬 조건 확장
-                      // 1. 사용자 질문 (isUser)
-                      // 2. 사용자가 선택한 관점 (isUserSelection)
-                      // 3. 사용자가 소환한 인물 (isUserSummoned)
-                      // 4. 앵커 티저 (isAnchorTeaser)
-                      // 단, 배경 설명 메시지(isContextBriefing)는 왼쪽 정렬 유지
-                      // 🎬 V132.9: Director Mode - 위치 우선순위: 현재 편집 > 저장된 metadata > 기본 정렬
-                      const directorPosition =
-                        directorEditedMessages[message.id]?.position;
-                      const savedPosition = (message.metadata as any)
-                        ?.speakerPosition;
-                      const defaultAlignment =
-                        (isUser ||
-                          isAnchorTeaser ||
-                          isUserSelection ||
-                          isUserSummoned) &&
-                        !isContextBriefing;
-                      const isRightAligned = directorPosition
-                        ? directorPosition === "right"
-                        : savedPosition
-                          ? savedPosition === "right"
-                          : defaultAlignment;
-
-                      // 사용자 질문이 앵커 티저로 교체될 경우 렌더링 건너뛰기
-                      if (hideUserQuestion) {
-                        return null;
-                      }
-
-                      // 🎯 V87.7: anchorTeaser 카드는 메시지 리스트 앞에서 한 번만 렌더링됨 (7498-7518 라인)
-
-                      // 🎯 Step 225 Fix: 요약 카드 - 전체 폭 카드 디자인 (border-l-4)
-                      const summaryCard = shouldShowSummaryHere ? (
-                        <div
-                          key="objective-summary-inline"
-                          className="w-full my-4 p-5 bg-slate-900/40 border-l-4 border-blue-500 rounded-r-lg"
-                          data-testid="objective-summary-card-inline"
-                        >
-                          <div className="flex items-center gap-2 mb-2">
-                            <span className="text-sm font-medium text-blue-400">
-                              💡 Objective Summary
-                            </span>
-                          </div>
-                          <p className="text-[15px] leading-relaxed text-slate-200">
-                            {objectiveSummary}
-                          </p>
-                        </div>
-                      ) : null;
-
-                      // 🎯 Step 208-INLINE: Reply 모드에서 다른 메시지 dimming (모바일만)
-                      const shouldDimMessage =
-                        replyToMessage &&
-                        cleanedMessage.id !== replyToMessage.id;
-                      const isReplyTarget =
-                        replyToMessage &&
-                        cleanedMessage.id === replyToMessage.id;
-
-                      // 🎯 Step 208-INLINE: 타겟 메시지 바로 다음에 인라인 reply 블록 렌더링
-                      // "Tap to focus" 제거, 자동 포커스로 키보드 즉시 열림
-                      const inlineReplyBlock = isReplyTarget ? (
-                        <div
-                          key={`reply-block-${cleanedMessage.id}`}
-                          className="sm:hidden sticky top-0 z-20 my-3 bg-slate-950/98 backdrop-blur-sm rounded-xl border-2 border-cyan-500/60 shadow-xl shadow-cyan-900/30 p-3"
-                          data-testid="inline-reply-block"
-                        >
-                          {/* 헤더: 취소 버튼 */}
-                          <div className="flex items-center justify-between mb-2">
-                            <span className="text-xs text-cyan-400 font-medium">
-                              {countryConfig.languageCode === "ko"
-                                ? "💬 답장 작성 중"
-                                : "💬 Replying"}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => setReplyToMessage(null)}
-                              className="text-xs text-slate-400 hover:text-slate-200 px-2 py-1 rounded bg-slate-800/80"
-                              data-testid="button-cancel-inline-reply"
-                            >
-                              {countryConfig.languageCode === "ko"
-                                ? "✕ 취소"
-                                : "✕ Cancel"}
-                            </button>
-                          </div>
-
-                          {/* 압축된 타겟 메시지 미리보기 */}
-                          <div
-                            className="rounded-lg px-3 py-2 mb-3 border text-slate-300 text-sm max-h-[12vh] overflow-y-auto"
-                            style={{
-                              backgroundColor: `${replyToMessage.themeColor ?? "#06b6d4"}08`,
-                              borderColor: `${replyToMessage.themeColor ?? "#06b6d4"}30`,
-                            }}
-                          >
-                            <div className="flex items-center gap-1.5 mb-1">
-                              <span
-                                className="font-bold text-xs"
-                                style={{
-                                  color: replyToMessage.themeColor ?? "#06b6d4",
-                                }}
-                              >
-                                {replyToMessage.agentName}
-                              </span>
-                            </div>
-                            <div className="leading-relaxed line-clamp-2">
-                              {replyToMessage.fullContent}
-                            </div>
-                          </div>
-
-                          {/* 전용 reply 입력 폼 - autoFocus로 키보드 자동 열림, 멀티라인 지원 */}
-                          <form
-                            onSubmit={(e) => {
+                      }}
+                      className="flex gap-2 items-end"
+                    >
+                      <div className="flex-1 min-w-0">
+                        <textarea
+                          key={`reply-input-${replyActivationCounter}`}
+                          ref={replyInputRef}
+                          autoFocus
+                          value={messageInput}
+                          onChange={(e) => {
+                            setMessageInput(e.target.value);
+                            // 🎯 Step 208-MULTI: 동적 높이 조절 (최대 5행)
+                            const textarea = e.target;
+                            textarea.style.height = 'auto';
+                            const lineHeight = 20;
+                            const maxRows = 5;
+                            const maxHeight = lineHeight * maxRows;
+                            textarea.style.height = `${Math.min(textarea.scrollHeight, maxHeight)}px`;
+                          }}
+                          onKeyDown={(e) => {
+                            // Enter로 제출, Shift+Enter로 줄바꿈
+                            if (e.key === 'Enter' && !e.shiftKey) {
                               e.preventDefault();
-                              if (
-                                messageInput.trim() &&
-                                !sendMessageMutation.isPending &&
-                                !isWaitingForResponse
-                              ) {
+                              if (messageInput.trim() && !sendMessageMutation.isPending && !isWaitingForResponse) {
                                 submitQuestion(messageInput.trim(), true);
                                 setReplyToMessage(null);
                               }
-                            }}
-                            className="flex gap-2 items-end"
-                          >
-                            <div className="flex-1 min-w-0">
-                              <textarea
-                                key={`reply-input-${replyActivationCounter}`}
-                                ref={replyInputRef}
-                                autoFocus
-                                value={messageInput}
-                                onChange={(e) => {
-                                  setMessageInput(e.target.value);
-                                  // 🎯 Step 208-MULTI: 동적 높이 조절 (최대 5행)
-                                  const textarea = e.target;
-                                  textarea.style.height = "auto";
-                                  const lineHeight = 20;
-                                  const maxRows = 5;
-                                  const maxHeight = lineHeight * maxRows;
-                                  textarea.style.height = `${Math.min(textarea.scrollHeight, maxHeight)}px`;
-                                }}
-                                onKeyDown={(e) => {
-                                  // Enter로 제출, Shift+Enter로 줄바꿈
-                                  if (e.key === "Enter" && !e.shiftKey) {
-                                    e.preventDefault();
-                                    if (
-                                      messageInput.trim() &&
-                                      !sendMessageMutation.isPending &&
-                                      !isWaitingForResponse
-                                    ) {
-                                      submitQuestion(messageInput.trim(), true);
-                                      setReplyToMessage(null);
-                                    }
-                                  }
-                                }}
-                                placeholder={
-                                  countryConfig.languageCode === "ko"
-                                    ? "질문을 입력하세요..."
-                                    : "Type your question..."
-                                }
-                                disabled={
-                                  sendMessageMutation.isPending ||
-                                  isWaitingForResponse
-                                }
-                                rows={1}
-                                className="w-full min-h-[40px] max-h-[100px] py-2.5 px-3 text-sm bg-slate-800/80 border border-slate-600 rounded-md text-white placeholder:text-slate-500 resize-none focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-transparent"
-                                style={{
-                                  lineHeight: "20px",
-                                  whiteSpace: "pre-wrap",
-                                  wordWrap: "break-word",
-                                  overflowWrap: "break-word",
-                                  wordBreak: "break-word",
-                                  overflowY: "auto",
-                                }}
-                                data-testid="input-inline-reply"
-                              />
+                            }
+                          }}
+                          placeholder={countryConfig.languageCode === 'ko' ? '질문을 입력하세요...' : 'Type your question...'}
+                          disabled={sendMessageMutation.isPending || isWaitingForResponse}
+                          rows={1}
+                          className="w-full min-h-[40px] max-h-[100px] py-2.5 px-3 text-sm bg-slate-800/80 border border-slate-600 rounded-md text-white placeholder:text-slate-500 resize-none focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-transparent"
+                          style={{ 
+                            lineHeight: '20px',
+                            whiteSpace: 'pre-wrap',
+                            wordWrap: 'break-word',
+                            overflowWrap: 'break-word',
+                            wordBreak: 'break-word',
+                            overflowY: 'auto'
+                          }}
+                          data-testid="input-inline-reply"
+                        />
+                      </div>
+                      <Button
+                        type="submit"
+                        disabled={!messageInput.trim() || sendMessageMutation.isPending || isWaitingForResponse}
+                        size="sm"
+                        className="h-10 px-4 bg-cyan-600 hover:bg-cyan-500 flex-shrink-0"
+                        data-testid="button-submit-inline-reply"
+                      >
+                        {sendMessageMutation.isPending || isWaitingForResponse ? (
+                          <Loader2 className="w-4 h-4 animate-spin" />
+                        ) : (
+                          <Send className="w-4 h-4" />
+                        )}
+                      </Button>
+                    </form>
+                  </div>
+                ) : null;
+                
+                return (
+                  <Fragment key={`${message.id}-${hasPerspectives ? 'with-perspectives' : 'no-perspectives'}`}>
+                    {/* 🎯 V87.7: anchorTeaser 카드는 메시지 리스트 앞에서 한 번만 렌더링됨 */}
+                    {/* 🎯 Step 225: 첫 번째 AI 메시지 앞에 요약 카드 인라인 렌더링 */}
+                    {summaryCard}
+                    {/* 📖 V131.0: 시나리오 모드 - 중앙 정렬 단일 컬럼 / 일반 모드 - 좌우 정렬 */}
+                    <div
+                      className={`flex ${selectedGenre ? 'justify-center' : (isRightAligned ? 'justify-end' : 'justify-start')} transition-opacity ${shouldDimMessage ? 'opacity-30 sm:opacity-100' : ''}`}
+                      data-testid={`message-${message.id}`}
+                    >
+                      <div className={`${selectedGenre ? 'w-full' : (isRightAligned ? 'max-w-[85%]' : 'max-w-[95%] sm:max-w-[85%]')} ${isRightAligned && !selectedGenre ? '' : 'order-1'}`}>
+                        {/* 🎯 Step 206: 배경 설명 메시지 - 질문 맥락을 AI 응답 전에 표시 */}
+                        {isContextBriefing && (
+                          <div className="flex items-start gap-2 sm:gap-3">
+                            {/* 아이콘 영역 */}
+                            <div className="flex-shrink-0 w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-gradient-to-br from-slate-700 to-slate-800 flex items-center justify-center border border-slate-600">
+                              <span className="text-sm sm:text-base">📰</span>
                             </div>
-                            <Button
-                              type="submit"
-                              disabled={
-                                !messageInput.trim() ||
-                                sendMessageMutation.isPending ||
-                                isWaitingForResponse
-                              }
-                              size="sm"
-                              className="h-10 px-4 bg-cyan-600 hover:bg-cyan-500 flex-shrink-0"
-                              data-testid="button-submit-inline-reply"
-                            >
-                              {sendMessageMutation.isPending ||
-                              isWaitingForResponse ? (
-                                <Loader2 className="w-4 h-4 animate-spin" />
-                              ) : (
-                                <Send className="w-4 h-4" />
-                              )}
-                            </Button>
-                          </form>
-                        </div>
-                      ) : null;
-
-                      return (
-                        <Fragment
-                          key={`${message.id}-${hasPerspectives ? "with-perspectives" : "no-perspectives"}`}
-                        >
-                          {/* 🎯 V87.7: anchorTeaser 카드는 메시지 리스트 앞에서 한 번만 렌더링됨 */}
-                          {/* 🎯 Step 225: 첫 번째 AI 메시지 앞에 요약 카드 인라인 렌더링 */}
-                          {summaryCard}
-                          {/* 📖 V131.0: 시나리오 모드 - 중앙 정렬 단일 컬럼 / 일반 모드 - 좌우 정렬 */}
-                          <div
-                            className={`flex ${selectedGenre ? "justify-center" : isRightAligned ? "justify-end" : "justify-start"} transition-opacity ${shouldDimMessage ? "opacity-30 sm:opacity-100" : ""}`}
-                            data-testid={`message-${message.id}`}
-                          >
-                            <div
-                              className={`${selectedGenre ? "w-full" : isRightAligned ? "max-w-[85%]" : "max-w-[95%] sm:max-w-[85%]"} ${isRightAligned && !selectedGenre ? "" : "order-1"}`}
-                            >
-                              {/* 🎯 Step 206: 배경 설명 메시지 - 질문 맥락을 AI 응답 전에 표시 */}
-                              {isContextBriefing && (
-                                <div className="flex items-start gap-2 sm:gap-3">
-                                  {/* 아이콘 영역 */}
-                                  <div className="flex-shrink-0 w-8 h-8 sm:w-10 sm:h-10 rounded-full bg-gradient-to-br from-slate-700 to-slate-800 flex items-center justify-center border border-slate-600">
-                                    <span className="text-sm sm:text-base">
-                                      📰
-                                    </span>
-                                  </div>
-
-                                  {/* 말풍선 영역 */}
-                                  <div className="flex-1">
-                                    <div
-                                      className="relative px-3 sm:px-4 py-2 sm:py-3 rounded-xl sm:rounded-2xl border"
-                                      style={{
-                                        background:
-                                          "linear-gradient(135deg, rgba(51, 65, 85, 0.9) 0%, rgba(30, 41, 59, 0.95) 100%)",
-                                        borderColor: "rgba(100, 116, 139, 0.4)",
-                                        boxShadow:
-                                          "0 2px 8px rgba(0, 0, 0, 0.15)",
-                                      }}
-                                    >
-                                      {/* 헤더: Context 라벨 */}
-                                      <div className="flex items-center gap-1.5 mb-1.5">
-                                        <span className="text-[10px] sm:text-xs font-medium text-slate-400 uppercase tracking-wider">
-                                          {countryConfig?.languageCode === "ko"
-                                            ? "배경"
-                                            : "Context"}
-                                        </span>
-                                      </div>
-                                      {/* 내용 */}
-                                      <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                                        {message.content}
-                                      </p>
-                                    </div>
-                                  </div>
+                            
+                            {/* 말풍선 영역 */}
+                            <div className="flex-1">
+                              <div 
+                                className="relative px-3 sm:px-4 py-2 sm:py-3 rounded-xl sm:rounded-2xl border"
+                                style={{
+                                  background: 'linear-gradient(135deg, rgba(51, 65, 85, 0.9) 0%, rgba(30, 41, 59, 0.95) 100%)',
+                                  borderColor: 'rgba(100, 116, 139, 0.4)',
+                                  boxShadow: '0 2px 8px rgba(0, 0, 0, 0.15)',
+                                }}
+                              >
+                                {/* 헤더: Context 라벨 */}
+                                <div className="flex items-center gap-1.5 mb-1.5">
+                                  <span className="text-[10px] sm:text-xs font-medium text-slate-400 uppercase tracking-wider">
+                                    {countryConfig?.languageCode === 'ko' ? '배경' : 'Context'}
+                                  </span>
                                 </div>
-                              )}
-
-                              {/* VERDICT 캐릭터 메시지 - Step 45: 통일된 포맷 + 캐릭터별 색상 */}
-                              {/* 🎯 Step 16v2: 긴 메시지는 의미 기반으로 2-3개 말풍선으로 분할 */}
-                              {isVerdictMessage &&
-                                verdictCharacterName &&
-                                (() => {
-                                  const charColor =
-                                    getCharacterColor(verdictCharacterName);
-                                  const { displayName: parsedName, role } =
-                                    parseCharacterForAvatar(
-                                      verdictCharacterName,
-                                    );
-                                  // 🎬 V94.0: Director Mode - 편집된 이름 우선 사용
-                                  let displayName =
-                                    directorEditedMessages[message.id]
-                                      ?.senderName ?? parsedName;
-
-                                  // 🎬 V118.0: Persona Identity Lockdown - 시나리오 모드에서 Casting 이름으로 100% 강제 치환
-                                  if (
-                                    selectedGenre &&
-                                    characterInputChips.length > 0
-                                  ) {
-                                    // Casting 이름과 가장 유사한 이름 찾기 (부분 매칭)
-                                    const matchedCastName =
-                                      characterInputChips.find((castName) => {
-                                        const castNameNormalized = castName
-                                          .toLowerCase()
-                                          .trim();
-                                        const displayNameNormalized =
-                                          displayName.toLowerCase().trim();
-                                        // 정확 매칭 또는 포함 관계
-                                        return (
-                                          castNameNormalized ===
-                                            displayNameNormalized ||
-                                          castNameNormalized.includes(
-                                            displayNameNormalized,
-                                          ) ||
-                                          displayNameNormalized.includes(
-                                            castNameNormalized,
-                                          )
-                                        );
-                                      });
-                                    if (matchedCastName) {
-                                      displayName = matchedCastName; // Casting 이름으로 치환
-                                    } else {
-                                      // 🎬 V118.0 Fix: 시스템 페르소나 명칭이면 role에서 힌트 찾기, 없으면 원본 유지
-                                      const systemLabels = [
-                                        "교수",
-                                        "박사",
-                                        "전문가",
-                                        "professor",
-                                        "expert",
-                                        "doctor",
-                                        "연구원",
-                                        "분석가",
-                                        "학자",
-                                      ];
-                                      const isSystemLabel = systemLabels.some(
-                                        (label) =>
-                                          displayName
-                                            .toLowerCase()
-                                            .includes(label.toLowerCase()),
-                                      );
-                                      if (isSystemLabel && role) {
-                                        // role에서 캐스팅 매칭 시도
-                                        const roleMatchedCast =
-                                          characterInputChips.find(
-                                            (castName) =>
-                                              role
-                                                .toLowerCase()
-                                                .includes(
-                                                  castName.toLowerCase(),
-                                                ) ||
-                                              castName
-                                                .toLowerCase()
-                                                .includes(role.toLowerCase()),
-                                          );
-                                        if (roleMatchedCast) {
-                                          displayName = roleMatchedCast;
-                                        }
-                                        // 매칭 안 되면 원본 displayName 유지 (misattribution 방지)
-                                      }
-                                    }
-                                  }
-
-                                  // 메시지 내용 정리
-                                  // 🎬 V132.5: Director 편집 내용이 있으면 우선 적용 (편집 후에도 입력 유지)
-                                  let cleanContent =
-                                    directorEditedMessages[message.id]
-                                      ?.content ?? message.content;
-                                  // 🎯 Step 225 Fix: 시스템 태그 완전 제거 (Director 편집이 없을 때만 정제)
-                                  if (
-                                    !directorEditedMessages[message.id]?.content
-                                  ) {
-                                    cleanContent = cleanContent
-                                      .replace(
-                                        new RegExp(
-                                          `${SYSTEM_TAGS.OBJECTIVE_SUMMARY_START.replace(/[[\]]/g, "\\$&")}[\\s\\S]*?${SYSTEM_TAGS.OBJECTIVE_SUMMARY_END.replace(/[[\]]/g, "\\$&")}`,
-                                          "g",
-                                        ),
-                                        "",
-                                      )
-                                      .replace(
-                                        new RegExp(
-                                          SYSTEM_TAGS.OBJECTIVE_SUMMARY_END.replace(
-                                            /[[\]]/g,
-                                            "\\$&",
-                                          ),
-                                          "g",
-                                        ),
-                                        "",
-                                      )
-                                      .replace(
-                                        new RegExp(
-                                          SYSTEM_TAGS.OBJECTIVE_SUMMARY_START.replace(
-                                            /[[\]]/g,
-                                            "\\$&",
-                                          ),
-                                          "g",
-                                        ),
-                                        "",
-                                      )
-                                      .replace(
-                                        /\[[^\]]+::[^\]]+::[^\]]+::[^\]]+\]/g,
-                                        "",
-                                      ) // [Name::Title::Icon::Role] 패턴 제거
-                                      .replace(
-                                        /\[[^\]]+::[^\]]+::[^\]]+\]/g,
-                                        "",
-                                      ) // [Name::Title::Role] 패턴 제거
-                                      .replace(/\[[^\]]+::[^\]]+\]/g, ""); // [Name::Role] 패턴 제거
-                                    cleanContent = cleanContent.replace(
-                                      /^\*\*[^\s\*]+\s*[^\*]+\*\*\s*\n*/m,
-                                      "",
-                                    );
-
-                                    // 🎬 V118.0: 시나리오 모드에서 뉴스 주석([1], [2] 등) 완벽 필터링
-                                    if (selectedGenre) {
-                                      cleanContent = cleanContent.replace(
-                                        /\[\d+\]/g,
-                                        "",
-                                      ); // [1], [2], [3] 등 제거
-                                      cleanContent = cleanContent.replace(
-                                        /\s+/g,
-                                        " ",
-                                      ); // 연속 공백 정리
-                                    }
-                                    cleanContent = cleanContent.trim();
-                                  }
-
-                                  // 🎯 의미 기반 분할 로직
-                                  const computeSemanticChunks = (
-                                    text: string,
-                                  ): string[] => {
-                                    // 최소 분할 길이: 200자 이상일 때만 분할 시도
-                                    if (text.length < 200) return [text];
-
-                                    // 한국어 전환어/구조 마커 (우선순위별)
-                                    const transitionMarkers = [
-                                      // 결론/요약 (최고 우선순위)
-                                      {
-                                        pattern:
-                                          /\.\s*(결국|요약하면|정리하면|결론적으로|내 생각엔|내 생각에)/g,
-                                        score: 5,
-                                      },
-                                      // 대조/전환 (높은 우선순위)
-                                      {
-                                        pattern:
-                                          /\.\s*(하지만|그런데|그러나|반면|반대로|한편|솔직히)/g,
-                                        score: 4,
-                                      },
-                                      // 추가/발전 (중간 우선순위)
-                                      {
-                                        pattern:
-                                          /\.\s*(게다가|더욱이|또한|그리고|심지어|뿐만 아니라)/g,
-                                        score: 3,
-                                      },
-                                      // 예시/설명 (낮은 우선순위)
-                                      {
-                                        pattern:
-                                          /\.\s*(예를 들어|예컨대|즉|다시 말해)/g,
-                                        score: 2,
-                                      },
-                                      // 시간 전환
-                                      {
-                                        pattern:
-                                          /\.\s*(지금|현재|요즘|과거에는?|예전에는?|그때)/g,
-                                        score: 3,
-                                      },
-                                    ];
-
-                                    // 문장 단위로 분할 (마침표, 물음표, 느낌표 기준)
-                                    const sentences = text
-                                      .split(/(?<=[.?!])\s+/)
-                                      .filter((s) => s.trim());
-                                    if (sentences.length < 2) return [text];
-
-                                    // 각 문장 시작점에 점수 매기기
-                                    const candidates: {
-                                      index: number;
-                                      score: number;
-                                      pos: number;
-                                    }[] = [];
-                                    let charPos = 0;
-
-                                    for (let i = 1; i < sentences.length; i++) {
-                                      charPos += sentences[i - 1].length + 1;
-                                      let score = 0;
-
-                                      // 전환어 점수 계산
-                                      for (const marker of transitionMarkers) {
-                                        if (
-                                          marker.pattern.test(
-                                            "." + sentences[i],
-                                          )
-                                        ) {
-                                          score = Math.max(score, marker.score);
-                                        }
-                                        marker.pattern.lastIndex = 0; // 정규식 리셋
-                                      }
-
-                                      // 빈 줄(단락 구분)이 있으면 추가 점수
-                                      if (
-                                        text
-                                          .substring(charPos - 5, charPos + 5)
-                                          .includes("\n\n")
-                                      ) {
-                                        score += 2;
-                                      }
-
-                                      // 길이 균형 점수 (중간 지점에 가까울수록 높음)
-                                      const ratio = charPos / text.length;
-                                      if (ratio > 0.3 && ratio < 0.7)
-                                        score += 1;
-
-                                      if (score > 0) {
-                                        candidates.push({
-                                          index: i,
-                                          score,
-                                          pos: charPos,
-                                        });
-                                      }
-                                    }
-
-                                    // 점수 높은 순 정렬
-                                    candidates.sort(
-                                      (a, b) => b.score - a.score,
-                                    );
-
-                                    // 분할점 선택 (최대 2개 = 3청크)
-                                    const MIN_CHUNK_LENGTH = 120;
-                                    const splitIndices: number[] = [];
-
-                                    for (const cand of candidates) {
-                                      if (splitIndices.length >= 2) break;
-
-                                      // 이미 선택된 분할점과 너무 가까우면 스킵
-                                      const tooClose = splitIndices.some(
-                                        (idx) => {
-                                          const existingPos = sentences
-                                            .slice(0, idx)
-                                            .join(" ").length;
-                                          return (
-                                            Math.abs(cand.pos - existingPos) <
-                                            MIN_CHUNK_LENGTH
-                                          );
-                                        },
-                                      );
-
-                                      if (!tooClose) {
-                                        splitIndices.push(cand.index);
-                                      }
-                                    }
-
-                                    // 분할점이 없으면 원본 반환
-                                    if (splitIndices.length === 0)
-                                      return [text];
-
-                                    // 청크 생성
-                                    splitIndices.sort((a, b) => a - b);
-                                    const chunks: string[] = [];
-                                    let start = 0;
-
-                                    for (const idx of splitIndices) {
-                                      const chunk = sentences
-                                        .slice(start, idx)
-                                        .join(" ")
-                                        .trim();
-                                      if (chunk.length >= MIN_CHUNK_LENGTH) {
-                                        chunks.push(chunk);
-                                        start = idx;
-                                      }
-                                    }
-
-                                    // 마지막 청크
-                                    const lastChunk = sentences
-                                      .slice(start)
-                                      .join(" ")
-                                      .trim();
-                                    if (lastChunk.length > 0) {
-                                      // 마지막 청크가 너무 짧으면 이전 청크에 병합
-                                      if (
-                                        lastChunk.length < MIN_CHUNK_LENGTH &&
-                                        chunks.length > 0
-                                      ) {
-                                        chunks[chunks.length - 1] +=
-                                          " " + lastChunk;
-                                      } else {
-                                        chunks.push(lastChunk);
-                                      }
-                                    }
-
-                                    return chunks.length > 0 ? chunks : [text];
-                                  };
-
-                                  // 🎬 V132.4: Director Mode일 때 chunk 분할 건너뛰기 - 전체 내용을 단일 블록으로 편집
-                                  const chunks = isDirectorMode
-                                    ? [cleanContent]
-                                    : computeSemanticChunks(cleanContent);
-
-                                  // 🎯 Step 207: 디버그 로그 - VERDICT 메시지 렌더링 확인 (세션당 1회)
-                                  if (
-                                    typeof window !== "undefined" &&
-                                    !(window as any).__step207LogShown
-                                  ) {
-                                    console.log(
-                                      "[📱 Step 207] VERDICT 메시지 렌더링: CallNAskUnified.tsx - 모바일 헤더 적용됨",
-                                    );
-                                    (window as any).__step207LogShown = true;
-                                  }
-
-                                  // 🎯 Step 217v3: 아바타에 표시할 첫 글자 추출
-                                  const avatarInitial =
-                                    verdictCharacterName
-                                      ?.charAt(0)
-                                      ?.toUpperCase() || "?";
-
-                                  // 📖 V131.0: 시나리오 모드 - 웹소설 스타일 렌더링
-                                  // 말풍선, 아바타, 하트 아이콘 제거, 대사 형식으로 변환
-                                  // 🎬 V160.16: isWebNovelFormat일 때는 모든 콘텐츠를 WebNovelContent로 통일 (스타일 일관성)
-                                  // 📖 V540.1: effectiveGenre 계산 - message.metadata?.sceneGenre 폴백 추가 (서버 로드 팬픽 지원)
-                                  // 우선순위: message.metadata?.sceneGenre > selectedGenre > activeScenarioGenreRef
-                                  const messageSceneGenre = (
-                                    message.metadata as any
-                                  )?.sceneGenre;
-                                  const effectiveGenreForDisplay =
-                                    messageSceneGenre ||
-                                    selectedGenre ||
-                                    activeScenarioGenreRef.current;
-                                  // 📖 V520.18: 패턴 기반 렌더링 - [이름] "대사" 패턴이 있으면 장르와 관계없이 V520 적용
-                                  // 📖 V540.1: 정규식 확장 - 일반 따옴표("") 및 작은따옴표('') 지원 추가
-                                  const hasVisualNarrativePattern =
-                                    /\[[^\]]+\]\s*[\u201C\u201D""''][^"'\u201C\u201D]*[\u201C\u201D""'']/.test(
-                                      cleanContent,
-                                    );
-
-                                  if (
-                                    effectiveGenreForDisplay ||
-                                    hasVisualNarrativePattern
-                                  ) {
-                                    // 📖 V136.0: 창작 장르는 웹소설 포맷 (화자 라벨 숨김 + 지문/대사 분리)
-                                    // 📖 V136.10: metadata.webNovelFormat 플래그로 편집 후에도 웹소설 렌더링 유지
-                                    // 📖 V520.18: 7개 창작 장르 전체 지원 + 패턴 우선 렌더링
-                                    const isWebNovelFormat =
-                                      hasVisualNarrativePattern ||
-                                      (effectiveGenreForDisplay &&
-                                        isCreativeGenreFE(
-                                          effectiveGenreForDisplay.toLowerCase?.() ||
-                                            effectiveGenreForDisplay,
-                                        )) ||
-                                      (message.metadata as any)
-                                        ?.webNovelFormat === true;
-
-                                    // 📖 V131.1: 확장된 지문/내레이션 감지 패턴
-                                    // 🎬 V160.16: isWebNovelFormat이 아닌 시나리오 모드에서만 사용 (debate/documentary)
-                                    const narrationPatterns = [
-                                      /^\(/, // (지문)
-                                      /^\*/, // *액션*
-                                      /^\[장면/,
-                                      /^\[지문/,
-                                      /^\[시간\]/,
-                                      /^\[장소\]/,
-                                      /^\[배경\]/,
-                                      /^\[분위기\]/,
-                                      /^\[상황\]/,
-                                      /^\[time\]/i,
-                                      /^\[location\]/i,
-                                      /^\[setting\]/i,
-                                      /^\[scene\]/i,
-                                      /^\[mood\]/i,
-                                      /^\[place\]/i,
-                                      /^\[늦은/,
-                                      /^\[어느/,
-                                      /^\[오후/,
-                                      /^\[오전/,
-                                      /^\[아침/,
-                                      /^\[저녁/,
-                                      /^\[밤/,
-                                      /^\[새벽/,
-                                      /^\[(late|early|morning|evening|night|afternoon|dawn|dusk)/i,
-                                    ];
-                                    const trimmedContent = cleanContent.trim();
-                                    const isNarration = narrationPatterns.some(
-                                      (pattern) => pattern.test(trimmedContent),
-                                    );
-
-                                    return (
-                                      <div
-                                        className={NOVEL_STYLE.container}
-                                        data-testid={`novel-message-${message.id}`}
-                                      >
-                                        {/* 🎬 V160.16: isWebNovelFormat(fanfic/comedy)일 때는 모든 콘텐츠를 WebNovelContent로 렌더링 */}
-                                        {isNarration && !isWebNovelFormat ? (
-                                          // 지문/내레이션 스타일 (debate/documentary 등 비-웹소설 시나리오용)
-                                          <div
-                                            className={NOVEL_STYLE.narration}
-                                          >
-                                            {isDirectorMode ? (
-                                              <div
-                                                contentEditable
-                                                suppressContentEditableWarning
-                                                onBlur={(e) => {
-                                                  const newContent =
-                                                    getTextFromContentEditable(
-                                                      e.currentTarget,
-                                                    );
-                                                  updateDirectorEdit(
-                                                    message.id,
-                                                    { content: newContent },
-                                                  );
-                                                }}
-                                                onKeyDown={(e) => {
-                                                  if (
-                                                    e.key === "Enter" &&
-                                                    !e.shiftKey
-                                                  ) {
-                                                    e.preventDefault();
-                                                    e.currentTarget.blur();
-                                                  }
-                                                }}
-                                                className={NOVEL_STYLE.editable}
-                                                data-testid={`editable-narration-${message.id}`}
-                                                dangerouslySetInnerHTML={{
-                                                  __html: textToSafeHtml(
-                                                    directorEditedMessages[
-                                                      message.id
-                                                    ]?.content ?? cleanContent,
-                                                  ),
-                                                }}
-                                              />
-                                            ) : (
-                                              <span>{cleanContent}</span>
-                                            )}
-                                          </div>
-                                        ) : isWebNovelFormat ? (
-                                          // 📖 V136.0: 웹소설 포맷 - 화자 라벨 숨김 + 지문/대사 분리 행갈이
-                                          // 📖 V136.7: Director Mode WYSIWYG - 일반 모드 레이아웃 유지하면서 인라인 편집
-                                          <div
-                                            className={
-                                              NOVEL_STYLE.webNovelBlock
-                                            }
-                                          >
-                                            <WebNovelContent
-                                              content={
-                                                directorEditedMessages[
-                                                  message.id
-                                                ]?.content ?? cleanContent
-                                              }
-                                              speakerColor={
-                                                directorEditedMessages[
-                                                  message.id
-                                                ]?.textColor ??
-                                                (message.metadata as any)
-                                                  ?.textColor
-                                              }
-                                              narrationColor={
-                                                directorEditedMessages[
-                                                  message.id
-                                                ]?.narrationColor ??
-                                                (message.metadata as any)
-                                                  ?.narrationColor
-                                              }
-                                              isEditable={isDirectorMode}
-                                              messageId={message.id}
-                                              onContentChange={(newContent) =>
-                                                updateDirectorEdit(message.id, {
-                                                  content: newContent,
-                                                })
-                                              }
-                                              onDialogueColorChange={(color) =>
-                                                updateDirectorEdit(message.id, {
-                                                  textColor: color,
-                                                })
-                                              }
-                                              onNarrationColorChange={(color) =>
-                                                updateDirectorEdit(message.id, {
-                                                  narrationColor: color,
-                                                })
-                                              }
-                                            />
-                                          </div>
-                                        ) : (
-                                          // 대사 스타일: [화자 이름]: "대사"
-                                          <div className={NOVEL_STYLE.dialogue}>
-                                            <span
-                                              className={NOVEL_STYLE.speaker}
-                                              style={{
-                                                color: charColor.primary,
-                                              }}
-                                            >
-                                              {isDirectorMode ? (
-                                                <input
-                                                  type="text"
-                                                  key={`novel-name-${message.id}-${displayName}`}
-                                                  defaultValue={
-                                                    directorEditedMessages[
-                                                      message.id
-                                                    ]?.senderName ?? displayName
-                                                  }
-                                                  onBlur={(e) => {
-                                                    const newName =
-                                                      e.target.value.trim();
-                                                    const originalValue =
-                                                      directorEditedMessages[
-                                                        message.id
-                                                      ]?.senderName ??
-                                                      displayName;
-                                                    if (
-                                                      newName &&
-                                                      newName !== originalValue
-                                                    ) {
-                                                      setCascadeDialog({
-                                                        type: "name",
-                                                        messageId: message.id,
-                                                        originalName:
-                                                          displayName,
-                                                        newName: newName,
-                                                      });
-                                                    }
-                                                  }}
-                                                  onKeyDown={(e) =>
-                                                    e.key === "Enter" &&
-                                                    e.currentTarget.blur()
-                                                  }
-                                                  className="bg-transparent border-b border-amber-500/50 focus:border-amber-500 focus:outline-none font-semibold"
-                                                  style={{
-                                                    color: charColor.primary,
-                                                  }}
-                                                  data-testid={`novel-edit-name-${message.id}`}
-                                                />
-                                              ) : (
-                                                displayName
-                                              )}
-                                              :
-                                            </span>
-                                            {/* 📖 V131.2: 따옴표는 contentEditable 외부에 배치하여 중복 방지 */}
-                                            <span className={NOVEL_STYLE.quote}>
-                                              <span className="select-none pointer-events-none">
-                                                "
-                                              </span>
-                                              {isDirectorMode ? (
-                                                <span
-                                                  contentEditable
-                                                  suppressContentEditableWarning
-                                                  onBlur={(e) => {
-                                                    const newContent =
-                                                      getTextFromContentEditable(
-                                                        e.currentTarget,
-                                                      );
-                                                    updateDirectorEdit(
-                                                      message.id,
-                                                      { content: newContent },
-                                                    );
-                                                  }}
-                                                  onKeyDown={(e) => {
-                                                    if (
-                                                      e.key === "Enter" &&
-                                                      !e.shiftKey
-                                                    ) {
-                                                      e.preventDefault();
-                                                      e.currentTarget.blur();
-                                                    }
-                                                  }}
-                                                  className={
-                                                    NOVEL_STYLE.editable
-                                                  }
-                                                  data-testid={`editable-dialogue-${message.id}`}
-                                                  dangerouslySetInnerHTML={{
-                                                    __html: textToSafeHtml(
-                                                      directorEditedMessages[
-                                                        message.id
-                                                      ]?.content ??
-                                                        cleanContent,
-                                                    ),
-                                                  }}
-                                                />
-                                              ) : (
-                                                cleanContent
-                                              )}
-                                              <span className="select-none pointer-events-none">
-                                                "
-                                              </span>
-                                            </span>
-                                          </div>
-                                        )}
-                                      </div>
-                                    );
-                                  }
-
-                                  // 일반 모드 - 기존 말풍선 스타일 유지
-                                  return (
-                                    <div className="flex flex-col gap-3">
-                                      {chunks.map((chunk, chunkIndex) => (
-                                        <div
-                                          key={chunkIndex}
-                                          className="relative"
-                                        >
-                                          {/* 🎯 Step 217v3: 아바타 - absolute로 왼쪽 바깥에 배치 */}
-                                          {chunkIndex === 0 && (
-                                            <div
-                                              className="absolute -left-1 top-0 w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-white font-bold text-lg shadow-md"
-                                              style={{
-                                                backgroundColor:
-                                                  charColor.primary,
-                                              }}
-                                            >
-                                              {avatarInitial}
-                                            </div>
-                                          )}
-
-                                          {/* 이름+역할 헤더와 말풍선 - 동일한 들여쓰기 (ml-12) */}
-                                          <div className="ml-12 sm:ml-14">
-                                            {/* 🎯 Step 217v3: 이름+역할 헤더 - 말풍선과 동일한 왼쪽 가이드 */}
-                                            {chunkIndex === 0 && (
-                                              <div className="flex items-baseline gap-2 mb-1 min-w-0">
-                                                {/* 🎬 V94.0: Director Mode - 이름 편집 가능 */}
-                                                {isDirectorMode ? (
-                                                  <input
-                                                    type="text"
-                                                    // 🎬 V94.6: key를 추가하여 cascade 변경 시 input 재렌더링
-                                                    key={`name-input-${message.id}-${directorEditedMessages[message.id]?.senderName || displayName}`}
-                                                    defaultValue={
-                                                      directorEditedMessages[
-                                                        message.id
-                                                      ]?.senderName ??
-                                                      displayName
-                                                    }
-                                                    onBlur={(e) => {
-                                                      const newName =
-                                                        e.target.value.trim();
-                                                      const originalValue =
-                                                        directorEditedMessages[
-                                                          message.id
-                                                        ]?.senderName ??
-                                                        displayName;
-                                                      if (
-                                                        newName &&
-                                                        newName !==
-                                                          originalValue
-                                                      ) {
-                                                        setCascadeDialog({
-                                                          type: "name",
-                                                          messageId: message.id,
-                                                          originalName:
-                                                            displayName,
-                                                          newName: newName,
-                                                        });
-                                                      }
-                                                    }}
-                                                    onKeyDown={(e) => {
-                                                      if (e.key === "Enter") {
-                                                        e.currentTarget.blur();
-                                                      }
-                                                    }}
-                                                    className="font-semibold text-sm sm:text-base bg-transparent border-b border-amber-500/50 focus:border-amber-500 focus:outline-none px-1"
-                                                    style={{
-                                                      color: charColor.primary,
-                                                      maxWidth: "180px",
-                                                    }}
-                                                    data-testid={`input-edit-name-${message.id}`}
-                                                  />
-                                                ) : (
-                                                  <span
-                                                    className="font-semibold text-sm sm:text-base truncate"
-                                                    style={{
-                                                      color: charColor.primary,
-                                                    }}
-                                                  >
-                                                    {displayName}
-                                                  </span>
-                                                )}
-                                                {role && (
-                                                  <span className="text-xs sm:text-sm text-slate-400 truncate">
-                                                    {role}
-                                                  </span>
-                                                )}
-
-                                                {/* 🎬 V94.0: Director Mode - 편집 툴바 */}
-                                                {isDirectorMode &&
-                                                  chunkIndex === 0 && (
-                                                    <div className="flex items-center gap-1 ml-auto">
-                                                      {/* 위치 변경 토글 */}
-                                                      <button
-                                                        onClick={() => {
-                                                          const currentPosition =
-                                                            directorEditedMessages[
-                                                              message.id
-                                                            ]?.position;
-                                                          const isCurrentlyLeft =
-                                                            currentPosition
-                                                              ? currentPosition ===
-                                                                "left"
-                                                              : true;
-                                                          setCascadeDialog({
-                                                            type: "position",
-                                                            messageId:
-                                                              message.id,
-                                                            originalName:
-                                                              displayName,
-                                                            newPosition:
-                                                              isCurrentlyLeft
-                                                                ? "right"
-                                                                : "left",
-                                                          });
-                                                        }}
-                                                        className="p-1 rounded hover:bg-amber-500/20 text-amber-400 transition-colors"
-                                                        title="위치 변경"
-                                                        data-testid={`button-swap-position-${message.id}`}
-                                                      >
-                                                        <ArrowLeftRight className="w-4 h-4" />
-                                                      </button>
-                                                      {/* 삭제 버튼 */}
-                                                      <button
-                                                        onClick={() =>
-                                                          updateDirectorEdit(
-                                                            message.id,
-                                                            { deleted: true },
-                                                          )
-                                                        }
-                                                        className="p-1 rounded hover:bg-red-500/20 text-red-400 transition-colors"
-                                                        title="삭제"
-                                                        data-testid={`button-delete-message-${message.id}`}
-                                                      >
-                                                        <Trash2 className="w-4 h-4" />
-                                                      </button>
-                                                    </div>
-                                                  )}
-                                              </div>
-                                            )}
-
-                                            {/* 말풍선 영역 */}
-                                            <div className="flex-1 relative group">
-                                              <div
-                                                data-bubble-id={message.id}
-                                                className={`${BUBBLE_STYLE.container} ${BUBBLE_STYLE.rounded} ${BUBBLE_STYLE.text} ${
-                                                  directorEditedMessages[
-                                                    message.id
-                                                  ]?.deleted ||
-                                                  (message as any).metadata
-                                                    ?.directorDeleted
-                                                    ? "opacity-30 line-through"
-                                                    : ""
-                                                }`}
-                                                style={{
-                                                  backgroundColor:
-                                                    charColor.light,
-                                                  borderColor:
-                                                    directorEditedMessages[
-                                                      message.id
-                                                    ]?.deleted ||
-                                                    (message as any).metadata
-                                                      ?.directorDeleted
-                                                      ? "rgba(239, 68, 68, 0.5)"
-                                                      : charColor.border,
-                                                }}
-                                              >
-                                                {/* 🎬 V134.0: Director Mode - contentEditable div로 변경 (prose와 동일한 렌더링) */}
-                                                {isDirectorMode ? (
-                                                  <div
-                                                    contentEditable
-                                                    suppressContentEditableWarning
-                                                    onBlur={(e) => {
-                                                      // 🎬 V134.8: innerHTML에서 브라우저 삽입 태그 무시, Shift+Enter만 줄바꿈으로 처리
-                                                      const newContent =
-                                                        getTextFromContentEditable(
-                                                          e.currentTarget,
-                                                        );
-                                                      updateDirectorEdit(
-                                                        message.id,
-                                                        { content: newContent },
-                                                      );
-                                                    }}
-                                                    onKeyDown={(e) => {
-                                                      // 🎬 V134.2: Shift+Enter만 줄바꿈, Enter는 blur 처리
-                                                      if (e.key === "Enter") {
-                                                        if (e.shiftKey) {
-                                                          e.preventDefault();
-                                                          document.execCommand(
-                                                            "insertLineBreak",
-                                                          );
-                                                        } else {
-                                                          e.preventDefault();
-                                                          e.currentTarget.blur();
-                                                        }
-                                                      }
-                                                    }}
-                                                    className={`${BUBBLE_STYLE.text} ${BUBBLE_STYLE.editable}`}
-                                                    data-testid={`editable-message-content-${message.id}`}
-                                                    dangerouslySetInnerHTML={{
-                                                      __html: textToSafeHtml(
-                                                        directorEditedMessages[
-                                                          message.id
-                                                        ]?.content ??
-                                                          cleanContent,
-                                                      ),
-                                                    }}
-                                                  />
-                                                ) : (
-                                                  <div
-                                                    className={`${BUBBLE_STYLE.text} [&_p]:text-slate-100 [&_li]:text-slate-100 [&_span]:text-slate-100`}
-                                                  >
-                                                    <CitationContent
-                                                      content={chunk}
-                                                      languageCode={
-                                                        countryConfig.languageCode
-                                                      }
-                                                      sources={message.sources}
-                                                      metadata={
-                                                        message.metadata
-                                                      }
-                                                      conversationSources={
-                                                        allConversationSources
-                                                      }
-                                                      isLastChunk={
-                                                        chunkIndex ===
-                                                        chunks.length - 1
-                                                      }
-                                                      likeButton={
-                                                        chunkIndex ===
-                                                        chunks.length - 1 ? (
-                                                          <button
-                                                            type="button"
-                                                            onClick={() =>
-                                                              toggleMessageLike(
-                                                                message.id,
-                                                                verdictCharacterName,
-                                                              )
-                                                            }
-                                                            className="flex-shrink-0 flex items-center gap-1 px-1.5 py-0.5 rounded transition-all hover:scale-105 active:scale-95 relative touch-manipulation cursor-pointer"
-                                                            data-testid={`button-like-${message.id}`}
-                                                            aria-label="좋아요"
-                                                          >
-                                                            {/* +1 애니메이션 */}
-                                                            {messageLikesState[
-                                                              message.id
-                                                            ]?.showPlusOne && (
-                                                              <span className="absolute -top-3 left-1/2 -translate-x-1/2 text-xs font-bold text-red-400 animate-float-up pointer-events-none">
-                                                                +1
-                                                              </span>
-                                                            )}
-                                                            {/* 숫자 먼저 표시 */}
-                                                            <span
-                                                              className={`text-sm font-medium ${
-                                                                messageLikesState[
-                                                                  message.id
-                                                                ]?.isLiked
-                                                                  ? "text-red-400"
-                                                                  : "text-slate-400"
-                                                              }`}
-                                                            >
-                                                              {(messageLikesState[
-                                                                message.id
-                                                              ]?.count ||
-                                                                message.likeCount ||
-                                                                0) > 0
-                                                                ? messageLikesState[
-                                                                    message.id
-                                                                  ]?.count ||
-                                                                  message.likeCount ||
-                                                                  0
-                                                                : ""}
-                                                            </span>
-                                                            {/* 하트 아이콘 */}
-                                                            {messageLikesState[
-                                                              message.id
-                                                            ]?.isLiked ? (
-                                                              <span className="text-red-500 text-base">
-                                                                ❤️
-                                                              </span>
-                                                            ) : (
-                                                              <span className="text-slate-400 text-base">
-                                                                ♡
-                                                              </span>
-                                                            )}
-                                                          </button>
-                                                        ) : undefined
-                                                      }
-                                                    />
-                                                  </div>
-                                                )}
-
-                                                {/* Smart Chip - 마지막 말풍선에만 표시 */}
-                                                {chunkIndex ===
-                                                  chunks.length - 1 &&
-                                                  message.smartChip &&
-                                                  message.smartChip
-                                                    .targetNodeId &&
-                                                  message.smartChip.label && (
-                                                    <SmartChip
-                                                      chip={message.smartChip}
-                                                      mode={nodeMode}
-                                                      onClick={(chip) => {
-                                                        console.log(
-                                                          `[🎯 SMART CHIP CLICK] ${chip.targetNodeId} from ${verdictCharacterName}`,
-                                                        );
-                                                        setActiveDeepDive({
-                                                          nodeId:
-                                                            chip.targetNodeId,
-                                                          archetype: {
-                                                            nodeId:
-                                                              chip.targetNodeId,
-                                                            name: chip.label,
-                                                            role: chip.targetNodeId,
-                                                            desc:
-                                                              chip.contextForNode?.slice(
-                                                                0,
-                                                                50,
-                                                              ) || "",
-                                                            icon:
-                                                              chip.targetNodeId ===
-                                                              "time"
-                                                                ? "🕰️"
-                                                                : chip.targetNodeId ===
-                                                                    "compare"
-                                                                  ? "📊"
-                                                                  : chip.targetNodeId ===
-                                                                      "fact"
-                                                                    ? "🕵️"
-                                                                    : "⚖️",
-                                                            color:
-                                                              chip.targetNodeId ===
-                                                              "time"
-                                                                ? "#3B82F6"
-                                                                : chip.targetNodeId ===
-                                                                    "compare"
-                                                                  ? "#10B981"
-                                                                  : chip.targetNodeId ===
-                                                                      "fact"
-                                                                    ? "#F59E0B"
-                                                                    : "#8B5CF6",
-                                                            sampleDialogue:
-                                                              chip.contextForNode ||
-                                                              "",
-                                                          },
-                                                        });
-                                                      }}
-                                                    />
-                                                  )}
-                                              </div>
-                                            </div>
-                                          </div>
-                                        </div>
-                                      ))}
-                                    </div>
-                                  );
-                                })()}
-
-                              {/* 🎙️ 앵커 티저 메시지 - 사용자 질문과 같은 오른쪽 정렬 스타일 */}
-                              {isAnchorTeaser && (
-                                <div
-                                  className="user-question"
-                                  style={{ marginBottom: "8px" }}
-                                >
-                                  <div className="[&_p]:text-white [&_*]:text-white leading-[1.6] text-[16px]">
-                                    {/* 앵커 티저 내용에서 불필요한 패턴 제거 + V520.18: 중앙 정수기 적용 */}
-                                    <ReactMarkdown remarkPlugins={[remarkGfm]}>
-                                      {stripRoleLabelAndMetadata(
-                                        message.content
-                                          .replace(
-                                            /[^\n]*너는 어디 쪽\??[^\n]*/g,
-                                            "",
-                                          )
-                                          .replace(
-                                            /[^\n]*너는 어느\s*쪽\??[^\n]*/g,
-                                            "",
-                                          )
-                                          .replace(/\n{2,}/g, "\n")
-                                          .trim(),
-                                      )}
-                                    </ReactMarkdown>
-                                  </div>
-                                </div>
-                              )}
-
-                              {/* 🚫 Step 60: SUMMON_FAILED 시스템 메시지 - 회색/빨간 스타일 */}
-                              {isSystemMessage && (
-                                <div
-                                  className="rounded-xl px-4 py-3 shadow-sm border bg-slate-700/50 border-red-800/50 text-slate-400"
-                                  style={{ marginBottom: "8px" }}
-                                  data-testid="system-message-summon-failed"
-                                >
-                                  <div className="flex items-center gap-2">
-                                    <span className="text-sm text-slate-400 italic">
-                                      {message.content}
-                                    </span>
-                                  </div>
-                                </div>
-                              )}
-
-                              {/* 📖 V520.19: Scene Break block removed - no SCENE N headers displayed */}
-
-                              {/* 일반 에이전트 메시지 헤더 */}
-                              {!isUser &&
-                                !isVerdictMessage &&
-                                !isAnchorTeaser &&
-                                !isSystemMessage &&
-                                agent && (
-                                  <div className="flex items-center gap-2 mb-2">
-                                    <div
-                                      className="w-8 h-8 rounded-full flex items-center justify-center text-sm"
-                                      style={{
-                                        backgroundColor: agent.backgroundColor,
-                                      }}
-                                    >
-                                      <span>{agent.icon || "🤖"}</span>
-                                    </div>
-                                    <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                                      {agent.name}
-                                    </span>
-                                    <span className="text-xs text-gray-500">
-                                      {formatMessageTime(message.createdAt)}
-                                    </span>
-                                  </div>
-                                )}
-
-                              {/* 일반 메시지 (VERDICT이 아닌 경우, 앵커 티저도 아닌 경우, 시스템 메시지도 아닌 경우, Scene Break도 아닌 경우) */}
-                              {!isVerdictMessage &&
-                                !isAnchorTeaser &&
-                                !isSystemMessage &&
-                                !isSceneBreak && (
-                                  <div
-                                    className={
-                                      isUser
-                                        ? "user-question"
-                                        : "minimal-message assistant"
-                                    }
-                                    style={{ marginBottom: "8px" }}
-                                  >
-                                    <div
-                                      className={`${isUser ? "[&_p]:text-white [&_*]:text-white" : "prose prose-sm max-w-none dark:prose-invert"} leading-[1.6] text-[16px]`}
-                                    >
-                                      {/* 📚 사용자 메시지가 아닌 경우 Perplexity 스타일 인용 지원 */}
-                                      {isUser ? (
-                                        <>
-                                          {/* 🎯 Step 16v2 Fix: 사용자 질문 - 줄바꿈 없이 자연스럽게 표시 */}
-                                          <span className="text-white whitespace-normal">
-                                            {message.content}
-                                          </span>
-                                        </>
-                                      ) : (
-                                        <CitationContent
-                                          content={message.content}
-                                          sources={message.sources}
-                                          metadata={message.metadata}
-                                          languageCode={
-                                            countryConfig.languageCode
-                                          }
-                                          conversationSources={
-                                            allConversationSources
-                                          }
-                                        />
-                                      )}
-                                    </div>
-                                  </div>
-                                )}
-
-                              {!isUser &&
-                                message.references &&
-                                message.references.length > 0 && (
-                                  <div className="mt-2 space-y-1">
-                                    {message.references.map((ref, idx) => (
-                                      <a
-                                        key={ref.id}
-                                        href={ref.url || "#"}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="flex items-center gap-2 text-xs text-blue-600 dark:text-blue-400 hover:underline"
-                                        data-testid={`reference-${ref.id}`}
-                                      >
-                                        <ExternalLink className="h-3 w-3" />
-                                        <span>
-                                          {idx + 1}. {ref.title}
-                                        </span>
-                                      </a>
-                                    ))}
-                                  </div>
-                                )}
-
-                              {!isUser &&
-                                message.followUpQuestions &&
-                                message.followUpQuestions.length > 0 && (
-                                  <div className="mt-3 space-y-2">
-                                    <p className="text-xs font-medium text-gray-600 dark:text-gray-400">
-                                      {countryConfig.languageCode === "ko"
-                                        ? "이 관점에서 더 알아보기:"
-                                        : countryConfig.languageCode === "ja"
-                                          ? "この視点でもっと詳しく:"
-                                          : "Explore more from this perspective:"}
-                                    </p>
-                                    <div className="flex flex-wrap gap-2">
-                                      {message.followUpQuestions.map(
-                                        (followUp) => (
-                                          <Button
-                                            key={followUp.id}
-                                            variant="outline"
-                                            size="sm"
-                                            onClick={() =>
-                                              handleFollowUpClick(
-                                                followUp.question,
-                                              )
-                                            }
-                                            className="text-xs h-auto py-2 px-3 min-h-[44px]"
-                                            data-testid={`followup-${followUp.id}`}
-                                          >
-                                            {followUp.question}
-                                          </Button>
-                                        ),
-                                      )}
-                                    </div>
-                                  </div>
-                                )}
-
-                              {/* 🎬 V113.0: 시나리오 모드에서는 "다른 관점" 섹션 숨김 (Character Lockdown) */}
-                              {!isUser &&
-                                message.id &&
-                                perspectivesByMessage[message.id] &&
-                                perspectivesByMessage[message.id].length > 0 &&
-                                !selectedGenre && (
-                                  <div className="mt-3 space-y-2">
-                                    <p className="text-xs font-medium text-gray-600 dark:text-gray-400">
-                                      {countryConfig.languageCode === "ko"
-                                        ? "다른 관점에서 보기:"
-                                        : countryConfig.languageCode === "ja"
-                                          ? "他の視点から見る:"
-                                          : "See other perspectives:"}
-                                    </p>
-                                    <div className="flex flex-wrap gap-2">
-                                      <TooltipProvider>
-                                        {perspectivesByMessage[message.id]
-                                          .filter((persona) => persona.dialogue) // 🎬 시나리오 작가 모드: dialogue 없는 persona 제외
-                                          .map((persona) => {
-                                            console.log(
-                                              `[🎨 RENDER] Rendering perspective button: ${persona.name} for message ${message.id}`,
-                                            );
-
-                                            // Check if already replied
-                                            const hasReplied =
-                                              perspectiveReplies[
-                                                message.id
-                                              ]?.some(
-                                                (r) =>
-                                                  r.persona === persona.name,
-                                              );
-
-                                            // 📊 카테고리별 데이터 가용성 확인 (이름에서 키워드 추출 → 카테고리 매핑)
-                                            // persona.role은 시스템 역할(jester, protagonist 등)이므로 persona.name에서 직업/분야 키워드를 찾음
-                                            const availability =
-                                              perspectiveAvailabilityByMessage[
-                                                message.id!
-                                              ];
-                                            const category =
-                                              getRoleCategoryByKeyword(
-                                                persona.name,
-                                              );
-                                            const hasData =
-                                              !availability ||
-                                              !category ||
-                                              availability[category] !== false;
-                                            console.log(
-                                              `[📊 AVAILABILITY CHECK] ${persona.name}: role=${persona.role}, category=${category}, hasData=${hasData}, availability=`,
-                                              availability,
-                                            );
-
-                                            // 🎯 V10.7: 실제 발언자(isActive=true) vs 대기자(isActive=false) 스타일 분기
-                                            const isActiveSpeaker =
-                                              persona.isActive !== false; // 기본값 true (하위 호환)
-
-                                            const buttonContent = (
-                                              <Button
-                                                key={persona.name}
-                                                variant={
-                                                  hasReplied
-                                                    ? "default"
-                                                    : "outline"
-                                                }
-                                                size="sm"
-                                                onClick={() => {
-                                                  // Always update current perspective for visual feedback
-                                                  setCurrentPerspective(
-                                                    (prev) => ({
-                                                      ...prev,
-                                                      [message.id!]: persona,
-                                                    }),
-                                                  );
-
-                                                  // 🎬 시나리오 작가 모드: dialogue 즉시 표시 (API 재호출 없음)
-                                                  if (
-                                                    !hasReplied &&
-                                                    persona.dialogue
-                                                  ) {
-                                                    console.log(
-                                                      `[💬 INSTANT REPLY] Showing pre-generated dialogue for ${persona.name}`,
-                                                    );
-
-                                                    setPerspectiveReplies(
-                                                      (prev) => ({
-                                                        ...prev,
-                                                        [message.id!]: [
-                                                          ...(prev[
-                                                            message.id!
-                                                          ] || []),
-                                                          {
-                                                            persona:
-                                                              persona.name,
-                                                            role: persona.role,
-                                                            reply:
-                                                              persona.dialogue ||
-                                                              "",
-                                                            color:
-                                                              persona.color,
-                                                          },
-                                                        ],
-                                                      }),
-                                                    );
-                                                  }
-                                                }}
-                                                disabled={hasReplied}
-                                                className={`text-xs h-auto py-2 px-3 min-h-[44px] transition-all duration-150
-                                    ${!hasReplied ? "hover:scale-[1.02] hover:shadow-md hover:-translate-y-0.5 active:scale-[0.98] active:translate-y-0 active:shadow-sm" : ""}
-                                    ${!hasData ? "opacity-50 grayscale" : ""}
-                                    ${!isActiveSpeaker ? "opacity-60 border-dashed" : ""}
-                                  `}
-                                                style={{
-                                                  borderColor: hasReplied
-                                                    ? persona.color
-                                                    : !isActiveSpeaker
-                                                      ? "#9CA3AF"
-                                                      : undefined,
-                                                  backgroundColor: hasReplied
-                                                    ? `${persona.color}20`
-                                                    : undefined,
-                                                }}
-                                                data-testid={`perspective-${message.id}-${persona.name}`}
-                                              >
-                                                {/* 🎯 V10.7: 실제 발언자는 체크마크, 대기자는 점선 원 */}
-                                                {isActiveSpeaker ? (
-                                                  <span
-                                                    className="inline-block w-2 h-2 rounded-full mr-2"
-                                                    style={{
-                                                      backgroundColor: hasData
-                                                        ? persona.color
-                                                        : "#9CA3AF",
-                                                    }}
-                                                  />
-                                                ) : (
-                                                  <span
-                                                    className="inline-block w-2 h-2 rounded-full mr-2 border border-dashed"
-                                                    style={{
-                                                      borderColor: "#9CA3AF",
-                                                    }}
-                                                  />
-                                                )}
-                                                {persona.name} ({persona.role})
-                                                {isActiveSpeaker && (
-                                                  <span className="ml-1 text-green-500">
-                                                    ✓
-                                                  </span>
-                                                )}
-                                              </Button>
-                                            );
-
-                                            // 📊 데이터 없는 경우 툴팁 래핑
-                                            if (!hasData) {
-                                              return (
-                                                <Tooltip key={persona.name}>
-                                                  <TooltipTrigger asChild>
-                                                    {buttonContent}
-                                                  </TooltipTrigger>
-                                                  <TooltipContent>
-                                                    <p>추가 정보 없음</p>
-                                                  </TooltipContent>
-                                                </Tooltip>
-                                              );
-                                            }
-
-                                            return buttonContent;
-                                          })}
-                                      </TooltipProvider>
-                                    </div>
-                                  </div>
-                                )}
-
-                              {!isUser &&
-                                message.id &&
-                                perspectiveReplies[message.id] &&
-                                perspectiveReplies[message.id].length > 0 && (
-                                  <div className="mt-4 space-y-3 w-full">
-                                    {perspectiveReplies[message.id].map(
-                                      (reply, idx) => (
-                                        <div
-                                          key={`${reply.persona}-${idx}`}
-                                          className="flex items-start gap-3 w-full"
-                                        >
-                                          <div className="flex-shrink-0 text-2xl mt-1">
-                                            ↳
-                                          </div>
-                                          <div
-                                            className="flex-1 min-w-0 p-4 rounded-xl shadow-sm border"
-                                            style={{
-                                              backgroundColor:
-                                                getColorWithOpacity(
-                                                  reply.color,
-                                                  0.03,
-                                                ),
-                                              borderColor: getColorWithOpacity(
-                                                reply.color,
-                                                0.3,
-                                              ),
-                                            }}
-                                          >
-                                            <div className="flex items-center gap-2 mb-2">
-                                              <span
-                                                className="inline-block w-2.5 h-2.5 rounded-full"
-                                                style={{
-                                                  backgroundColor: reply.color,
-                                                }}
-                                              />
-                                              <span className="font-bold text-sm text-gray-700 dark:text-gray-300">
-                                                {reply.persona}의 반박
-                                              </span>
-                                              <span className="text-xs text-gray-500 dark:text-gray-400">
-                                                ({reply.role})
-                                              </span>
-                                            </div>
-                                            <p className="text-gray-800 dark:text-gray-200 leading-relaxed whitespace-pre-wrap break-words">
-                                              {reply.reply}
-                                            </p>
-                                          </div>
-                                        </div>
-                                      ),
-                                    )}
-                                  </div>
-                                )}
-
-                              {isUser && (
-                                <div className="text-xs text-gray-400 dark:text-gray-500 mt-1 text-center">
-                                  {formatMessageTime(message.createdAt)}
-                                </div>
-                              )}
+                                {/* 내용 */}
+                                <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
+                                  {message.content}
+                                </p>
+                              </div>
                             </div>
                           </div>
-                          {/* 🎯 Step 208-INLINE: 타겟 메시지 바로 다음에 인라인 reply 블록 */}
-                          {inlineReplyBlock}
-                        </Fragment>
-                      );
-                    });
-                  })()}
-
-                {/* 🎯 V87.6: 표준 챗봇 타이핑 인디케이터 - 왼쪽 배치 (AI 응답이 올 자리) */}
-                {/* generationProgress가 없을 때만 작은 인디케이터 표시 (전체화면 오버레이가 대신 표시됨) */}
-                {(isWaitingForResponse || expandingSpeaker) &&
-                  !generationProgress && (
-                    <div className="flex justify-start">
-                      <div className="bg-slate-700/60 rounded-2xl px-4 py-3">
-                        <div className="flex gap-1">
-                          <div
-                            className="w-2 h-2 bg-slate-300 rounded-full animate-bounce"
-                            style={{
-                              animationDuration: "0.6s",
-                              animationDelay: "0ms",
-                            }}
-                          ></div>
-                          <div
-                            className="w-2 h-2 bg-slate-300 rounded-full animate-bounce"
-                            style={{
-                              animationDuration: "0.6s",
-                              animationDelay: "150ms",
-                            }}
-                          ></div>
-                          <div
-                            className="w-2 h-2 bg-slate-300 rounded-full animate-bounce"
-                            style={{
-                              animationDuration: "0.6s",
-                              animationDelay: "300ms",
-                            }}
-                          ></div>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                {/* 🎯 V81.8: 4번째 AI 메시지 후 12초 지연 로딩 인디케이터 - 왼쪽 배치 (AI가 곧 응답할 예정) */}
-                {showDelayedLoading &&
-                  !isWaitingForResponse &&
-                  !expandingSpeaker && (
-                    <div className="flex justify-start">
-                      <div className="bg-slate-700/60 rounded-2xl px-4 py-3">
-                        <div className="flex gap-1">
-                          <div
-                            className="w-2 h-2 bg-slate-300 rounded-full animate-bounce"
-                            style={{
-                              animationDuration: "0.6s",
-                              animationDelay: "0ms",
-                            }}
-                          ></div>
-                          <div
-                            className="w-2 h-2 bg-slate-300 rounded-full animate-bounce"
-                            style={{
-                              animationDuration: "0.6s",
-                              animationDelay: "150ms",
-                            }}
-                          ></div>
-                          <div
-                            className="w-2 h-2 bg-slate-300 rounded-full animate-bounce"
-                            style={{
-                              animationDuration: "0.6s",
-                              animationDelay: "300ms",
-                            }}
-                          ></div>
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
-                {/* 🎯 Step 16v2: TeaserCarousel 제거됨 - 노드 질문은 손 아이콘 팝업에 통합 */}
-
-                {/* 🎯 Step 13: DeepDivePanel - 노드 클릭 시 심화 브리핑 */}
-                <DeepDivePanel
-                  isOpen={!!activeDeepDive}
-                  onClose={() => setActiveDeepDive(null)}
-                  node={activeDeepDive?.archetype || null}
-                  topic={displayedMessages[0]?.content?.slice(0, 100) || ""}
-                  context={displayedMessages
-                    .slice(-3)
-                    .map((m) => m.content)
-                    .join("\n")}
-                  mode={nodeMode}
-                  onRequestBriefing={async (nodeId: string, ctx: string) => {
-                    const response = await fetch("/api/node-briefing", {
-                      method: "POST",
-                      headers: { "Content-Type": "application/json" },
-                      body: JSON.stringify({
-                        nodeId,
-                        topic:
-                          displayedMessages[0]?.content?.slice(0, 200) || "",
-                        context: ctx,
-                        mode: nodeMode,
-                      }),
-                    });
-                    const data = await response.json();
-                    if (data.success) {
-                      return data.briefing;
-                    }
-                    throw new Error(data.error || "Failed to get briefing");
-                  }}
-                />
-
-                {/* 🎯 Step 215: Legal disclaimer removed from chat area - now only in top bar + modal */}
-
-                {/* 🎬 V59.0: Watch Mode 턴 렌더링 - VERDICT 메시지와 완전히 동일한 CSS/컴포넌트 공유 */}
-                {/* 🎬 V128.0: 시나리오 모드에서 메신저 스타일 간격 조정 */}
-                {/* 🎬 V129.0: 첫 번째 발화자를 주인공으로 판별 */}
-                {/* 🎬 V130.0: 다인원 시나리오를 위한 지능형 단체 채팅 레이아웃 */}
-                {watchModeTurns.length > 0 &&
-                  (() => {
-                    // 🎬 V129.0: 첫 번째 발화자(주인공) 판별 - 시나리오 모드에서만
-                    const firstSpeakerId =
-                      watchModeTurns.find((t) => t.speakerId)?.speakerId || "";
-
-                    // 🎬 V130.0: 참여자 수 파악 (3인 이상 대화 감지)
-                    const uniqueSpeakerIds = new Set(
-                      watchModeTurns.map((t) => t.speakerId).filter(Boolean),
-                    );
-                    const isMultilateralConversation =
-                      uniqueSpeakerIds.size >= 3;
-
-                    // 📖 V520.16: Scene 타이틀 중복 필터링을 위한 추적 Set
-                    const renderedSceneTitles = new Set<string>();
-
-                    return (
-                      <div
-                        className={selectedGenre ? "space-y-4" : "space-y-3"}
-                        data-testid="watch-mode-turns"
-                      >
-                        {watchModeTurns.map((turn, idx) => {
-                          // 🎬 V130.0: 이전 발화자 확인 (연속 발화 감지)
-                          const prevTurn =
-                            idx > 0 ? watchModeTurns[idx - 1] : null;
-                          const isConsecutiveSameSpeaker =
-                            prevTurn && prevTurn.speakerId === turn.speakerId;
-                          // 🎬 V94.8: Watch Mode 임시 메시지 ID (음수 + idx 기반으로 각 메시지 고유 ID)
-                          const watchMessageId = -(idx + 1000);
-
-                          // 🎬 V94.7: Director Mode - 삭제된 Watch Mode 메시지 숨김
-                          const isLocallyDeleted =
-                            directorEditedMessages[watchMessageId]?.deleted;
-                          if (isLocallyDeleted) {
-                            return null;
+                        )}
+                        
+                        {/* VERDICT 캐릭터 메시지 - Step 45: 통일된 포맷 + 캐릭터별 색상 */}
+                        {/* 🎯 Step 16v2: 긴 메시지는 의미 기반으로 2-3개 말풍선으로 분할 */}
+                        {isVerdictMessage && verdictCharacterName && (() => {
+                          const charColor = getCharacterColor(verdictCharacterName);
+                          const { displayName: parsedName, role } = parseCharacterForAvatar(verdictCharacterName);
+                          // 🎬 V94.0: Director Mode - 편집된 이름 우선 사용
+                          let displayName = directorEditedMessages[message.id]?.senderName ?? parsedName;
+                          
+                          // 🎬 V118.0: Persona Identity Lockdown - 시나리오 모드에서 Casting 이름으로 100% 강제 치환
+                          if (selectedGenre && characterInputChips.length > 0) {
+                            // Casting 이름과 가장 유사한 이름 찾기 (부분 매칭)
+                            const matchedCastName = characterInputChips.find(castName => {
+                              const castNameNormalized = castName.toLowerCase().trim();
+                              const displayNameNormalized = displayName.toLowerCase().trim();
+                              // 정확 매칭 또는 포함 관계
+                              return castNameNormalized === displayNameNormalized ||
+                                     castNameNormalized.includes(displayNameNormalized) ||
+                                     displayNameNormalized.includes(castNameNormalized);
+                            });
+                            if (matchedCastName) {
+                              displayName = matchedCastName; // Casting 이름으로 치환
+                            } else {
+                              // 🎬 V118.0 Fix: 시스템 페르소나 명칭이면 role에서 힌트 찾기, 없으면 원본 유지
+                              const systemLabels = ['교수', '박사', '전문가', 'professor', 'expert', 'doctor', '연구원', '분석가', '학자'];
+                              const isSystemLabel = systemLabels.some(label => displayName.toLowerCase().includes(label.toLowerCase()));
+                              if (isSystemLabel && role) {
+                                // role에서 캐스팅 매칭 시도
+                                const roleMatchedCast = characterInputChips.find(castName => 
+                                  role.toLowerCase().includes(castName.toLowerCase()) ||
+                                  castName.toLowerCase().includes(role.toLowerCase())
+                                );
+                                if (roleMatchedCast) {
+                                  displayName = roleMatchedCast;
+                                }
+                                // 매칭 안 되면 원본 displayName 유지 (misattribution 방지)
+                              }
+                            }
                           }
-
-                          // 🎬 V94.8: Director Mode - 위치 변경 적용
-                          const editedPosition =
-                            directorEditedMessages[watchMessageId]?.position;
-
-                          // 🎯 V68.5: speakerId는 내부용 - UI에는 speakerLabel만 표시 (축약 ID 노출 방지)
-                          const effectiveLabel = turn.speakerLabel || "참여자";
-
-                          // 📖 V540.0: effectiveGenre 계산을 isScenarioMode 전에 배치 (순서 변경)
-                          // turn.sceneGenre > ref > selectedGenre 3단계 폴백
-                          const effectiveGenre =
-                            turn.sceneGenre ||
-                            activeScenarioGenreRef.current ||
-                            selectedGenre;
-
-                          // 🎬 V128.0+V540.0: 시나리오 모드 판별 - effectiveGenre 기반으로 확장
-                          // 보관함에서 불러온 경우 selectedGenre가 아직 업데이트되지 않아도 effectiveGenre로 판별
-                          const isScenarioMode = !!(
-                            selectedGenre || effectiveGenre
-                          );
-
-                          // 📖 V136.0: 웹소설 포맷 엔진 - 창작 장르에서 화자 라벨 숨기고 서술+대사 분리 표시
-                          // V136.4: 웹소설 포맷 감지 개선 - 대괄호 유무와 관계없이 감지
-                          // 웹소설 포맷 특징: 서술문(주어가 화자) + 따옴표 대사 (분리 레이아웃)
-                          // 토론 포맷 특징: 메타데이터 + 대사가 한 줄에 붙어있음
-                          // 📖 V510.2: 6개 창작 장르 전체 지원
-                          const hasQuotedDialogue =
-                            /"[^"]+"|"[^"]+"|「[^」]+」/.test(turn.text);
-                          const lines = turn.text
-                            .split("\n")
-                            .filter((l) => l.trim());
-                          // 메타데이터 패턴: [name::icon::role] 또는 name::icon::role (대괄호 없음)
-                          // 이모지 포함 지원: (?:[^\[\]]+) 대신 더 넓은 패턴 사용
-                          const metadataOnlyPattern =
-                            /^(?:\[)?([^:\[\]\n]+)::[^:\[\]\n]+::[^:\[\]\n]*(?:\])?\s*$/;
-                          const firstLineIsMetadataOnly =
-                            lines.length > 0 &&
-                            metadataOnlyPattern.test(lines[0]);
-                          // 서술문 패턴: 한글/영어 주어로 시작하는 문장 (화자 이름 포함)
-                          const hasNarrationStyle =
-                            lines.length >= 2 &&
-                            !lines[0].startsWith('"') &&
-                            !lines[0].startsWith('"') &&
-                            (firstLineIsMetadataOnly ||
-                              /^[가-힣A-Za-z]/.test(lines[0]));
-                          // 📖 V520.18 (effectiveGenre는 V540.0에서 상단으로 이동됨)
+                          
+                          // 메시지 내용 정리
+                          // 🎬 V132.5: Director 편집 내용이 있으면 우선 적용 (편집 후에도 입력 유지)
+                          let cleanContent = directorEditedMessages[message.id]?.content ?? message.content;
+                          // 🎯 Step 225 Fix: 시스템 태그 완전 제거 (Director 편집이 없을 때만 정제)
+                          if (!directorEditedMessages[message.id]?.content) {
+                            cleanContent = cleanContent
+                              .replace(new RegExp(`${SYSTEM_TAGS.OBJECTIVE_SUMMARY_START.replace(/[[\]]/g, '\\$&')}[\\s\\S]*?${SYSTEM_TAGS.OBJECTIVE_SUMMARY_END.replace(/[[\]]/g, '\\$&')}`, 'g'), '')
+                              .replace(new RegExp(SYSTEM_TAGS.OBJECTIVE_SUMMARY_END.replace(/[[\]]/g, '\\$&'), 'g'), '')
+                              .replace(new RegExp(SYSTEM_TAGS.OBJECTIVE_SUMMARY_START.replace(/[[\]]/g, '\\$&'), 'g'), '')
+                              .replace(/\[[^\]]+::[^\]]+::[^\]]+::[^\]]+\]/g, '') // [Name::Title::Icon::Role] 패턴 제거
+                              .replace(/\[[^\]]+::[^\]]+::[^\]]+\]/g, '') // [Name::Title::Role] 패턴 제거
+                              .replace(/\[[^\]]+::[^\]]+\]/g, ''); // [Name::Role] 패턴 제거
+                            cleanContent = cleanContent.replace(/^\*\*[^\s\*]+\s*[^\*]+\*\*\s*\n*/m, '');
+                            
+                            // 🎬 V118.0: 시나리오 모드에서 뉴스 주석([1], [2] 등) 완벽 필터링
+                            if (selectedGenre) {
+                              cleanContent = cleanContent.replace(/\[\d+\]/g, ''); // [1], [2], [3] 등 제거
+                              cleanContent = cleanContent.replace(/\s+/g, ' '); // 연속 공백 정리
+                            }
+                            cleanContent = cleanContent.trim();
+                          }
+                          
+                          // 🎯 의미 기반 분할 로직
+                          const computeSemanticChunks = (text: string): string[] => {
+                            // 최소 분할 길이: 200자 이상일 때만 분할 시도
+                            if (text.length < 200) return [text];
+                            
+                            // 한국어 전환어/구조 마커 (우선순위별)
+                            const transitionMarkers = [
+                              // 결론/요약 (최고 우선순위)
+                              { pattern: /\.\s*(결국|요약하면|정리하면|결론적으로|내 생각엔|내 생각에)/g, score: 5 },
+                              // 대조/전환 (높은 우선순위)
+                              { pattern: /\.\s*(하지만|그런데|그러나|반면|반대로|한편|솔직히)/g, score: 4 },
+                              // 추가/발전 (중간 우선순위)
+                              { pattern: /\.\s*(게다가|더욱이|또한|그리고|심지어|뿐만 아니라)/g, score: 3 },
+                              // 예시/설명 (낮은 우선순위)
+                              { pattern: /\.\s*(예를 들어|예컨대|즉|다시 말해)/g, score: 2 },
+                              // 시간 전환
+                              { pattern: /\.\s*(지금|현재|요즘|과거에는?|예전에는?|그때)/g, score: 3 },
+                            ];
+                            
+                            // 문장 단위로 분할 (마침표, 물음표, 느낌표 기준)
+                            const sentences = text.split(/(?<=[.?!])\s+/).filter(s => s.trim());
+                            if (sentences.length < 2) return [text];
+                            
+                            // 각 문장 시작점에 점수 매기기
+                            const candidates: { index: number; score: number; pos: number }[] = [];
+                            let charPos = 0;
+                            
+                            for (let i = 1; i < sentences.length; i++) {
+                              charPos += sentences[i - 1].length + 1;
+                              let score = 0;
+                              
+                              // 전환어 점수 계산
+                              for (const marker of transitionMarkers) {
+                                if (marker.pattern.test('.' + sentences[i])) {
+                                  score = Math.max(score, marker.score);
+                                }
+                                marker.pattern.lastIndex = 0; // 정규식 리셋
+                              }
+                              
+                              // 빈 줄(단락 구분)이 있으면 추가 점수
+                              if (text.substring(charPos - 5, charPos + 5).includes('\n\n')) {
+                                score += 2;
+                              }
+                              
+                              // 길이 균형 점수 (중간 지점에 가까울수록 높음)
+                              const ratio = charPos / text.length;
+                              if (ratio > 0.3 && ratio < 0.7) score += 1;
+                              
+                              if (score > 0) {
+                                candidates.push({ index: i, score, pos: charPos });
+                              }
+                            }
+                            
+                            // 점수 높은 순 정렬
+                            candidates.sort((a, b) => b.score - a.score);
+                            
+                            // 분할점 선택 (최대 2개 = 3청크)
+                            const MIN_CHUNK_LENGTH = 120;
+                            const splitIndices: number[] = [];
+                            
+                            for (const cand of candidates) {
+                              if (splitIndices.length >= 2) break;
+                              
+                              // 이미 선택된 분할점과 너무 가까우면 스킵
+                              const tooClose = splitIndices.some(idx => {
+                                const existingPos = sentences.slice(0, idx).join(' ').length;
+                                return Math.abs(cand.pos - existingPos) < MIN_CHUNK_LENGTH;
+                              });
+                              
+                              if (!tooClose) {
+                                splitIndices.push(cand.index);
+                              }
+                            }
+                            
+                            // 분할점이 없으면 원본 반환
+                            if (splitIndices.length === 0) return [text];
+                            
+                            // 청크 생성
+                            splitIndices.sort((a, b) => a - b);
+                            const chunks: string[] = [];
+                            let start = 0;
+                            
+                            for (const idx of splitIndices) {
+                              const chunk = sentences.slice(start, idx).join(' ').trim();
+                              if (chunk.length >= MIN_CHUNK_LENGTH) {
+                                chunks.push(chunk);
+                                start = idx;
+                              }
+                            }
+                            
+                            // 마지막 청크
+                            const lastChunk = sentences.slice(start).join(' ').trim();
+                            if (lastChunk.length > 0) {
+                              // 마지막 청크가 너무 짧으면 이전 청크에 병합
+                              if (lastChunk.length < MIN_CHUNK_LENGTH && chunks.length > 0) {
+                                chunks[chunks.length - 1] += ' ' + lastChunk;
+                              } else {
+                                chunks.push(lastChunk);
+                              }
+                            }
+                            
+                            return chunks.length > 0 ? chunks : [text];
+                          };
+                          
+                          // 🎬 V132.4: Director Mode일 때 chunk 분할 건너뛰기 - 전체 내용을 단일 블록으로 편집
+                          const chunks = isDirectorMode ? [cleanContent] : computeSemanticChunks(cleanContent);
+                          
+                          // 🎯 Step 207: 디버그 로그 - VERDICT 메시지 렌더링 확인 (세션당 1회)
+                          if (typeof window !== 'undefined' && !(window as any).__step207LogShown) {
+                            console.log('[📱 Step 207] VERDICT 메시지 렌더링: CallNAskUnified.tsx - 모바일 헤더 적용됨');
+                            (window as any).__step207LogShown = true;
+                          }
+                          
+                          // 🎯 Step 217v3: 아바타에 표시할 첫 글자 추출
+                          const avatarInitial = verdictCharacterName?.charAt(0)?.toUpperCase() || '?';
+                          
+                          // 📖 V131.0: 시나리오 모드 - 웹소설 스타일 렌더링
+                          // 말풍선, 아바타, 하트 아이콘 제거, 대사 형식으로 변환
+                          // 🎬 V160.16: isWebNovelFormat일 때는 모든 콘텐츠를 WebNovelContent로 통일 (스타일 일관성)
+                          // 📖 V540.1: effectiveGenre 계산 - message.metadata?.sceneGenre 폴백 추가 (서버 로드 팬픽 지원)
+                          // 우선순위: message.metadata?.sceneGenre > selectedGenre > activeScenarioGenreRef
+                          const messageSceneGenre = (message.metadata as any)?.sceneGenre;
+                          const effectiveGenreForDisplay = messageSceneGenre || selectedGenre || activeScenarioGenreRef.current;
                           // 📖 V520.18: 패턴 기반 렌더링 - [이름] "대사" 패턴이 있으면 장르와 관계없이 V520 적용
                           // 📖 V540.1: 정규식 확장 - 일반 따옴표("") 및 작은따옴표('') 지원 추가
-                          const hasVisualNarrativePatternWT =
-                            /\[[^\]]+\]\s*[\u201C\u201D""''][^"'\u201C\u201D]*[\u201C\u201D""'']/.test(
-                              turn.text,
-                            );
-                          const isWebNovelFormat =
-                            hasVisualNarrativePatternWT ||
-                            (effectiveGenre &&
-                              isCreativeGenreFE(
-                                effectiveGenre.toLowerCase?.() ||
-                                  effectiveGenre,
-                              )) ||
-                            (hasNarrationStyle && hasQuotedDialogue);
-
-                          // 🎬 V129.0: 첫 번째 발화자(주인공)는 오른쪽, 나머지는 왼쪽
-                          const isProtagonist =
-                            isScenarioMode && turn.speakerId === firstSpeakerId;
-                          // 🎬 V132.9: Director Mode 위치 우선순위: 현재 편집 > 저장된 위치 > 자동 배치
-                          const savedPosition = turn.speakerPosition;
-                          const isRightAligned = editedPosition
-                            ? editedPosition === "right"
-                            : savedPosition
-                              ? savedPosition === "right"
-                              : isProtagonist;
-
-                          const charColor = isScenarioMode
-                            ? getScenarioPastelColor(effectiveLabel)
-                            : getCharacterColor(effectiveLabel);
-                          const avatarInitial =
-                            effectiveLabel.charAt(0)?.toUpperCase() || "?";
-                          let { displayName, role } =
-                            parseCharacterForAvatar(effectiveLabel);
-
-                          // 🎯 V80.6: speakerId 기반으로 speakerChips에서 정확한 정보 조회
-                          // speakerLabel에 역할이 없거나, 관점 목록과 일치시키기 위해 speakerChips 참조
-                          const matchingSpeaker = speakerChips.find(
-                            (s) => s.speakerId === turn.speakerId,
-                          );
-                          if (matchingSpeaker) {
-                            displayName = matchingSpeaker.name; // 관점 목록과 동일한 이름 사용
-                            // 🎬 V128.0: 시나리오 모드에서는 자동 직함 숨김
-                            role = isScenarioMode
-                              ? ""
-                              : matchingSpeaker.title || role;
-                          } else if (!role) {
-                            // speakerId 매칭 실패 시 이름 기반 fallback
-                            const fallbackSpeaker = speakerChips.find(
-                              (s) =>
-                                displayName.includes(s.name) ||
-                                s.name.includes(displayName),
-                            );
-                            if (fallbackSpeaker?.title && !isScenarioMode) {
-                              role = fallbackSpeaker.title;
-                              displayName = fallbackSpeaker.name;
-                            } else if (fallbackSpeaker) {
-                              displayName = fallbackSpeaker.name;
-                              role = ""; // 🎬 V128.0: 시나리오 모드 직함 숨김
-                            }
-                          }
-
-                          // 🎬 V128.0: 시나리오 모드에서 자동 생성 직함 제거
-                          if (isScenarioMode) {
-                            role = "";
-                          }
-
-                          // 🎬 V129.0: Scene 타이틀 중앙 배치 검사 (--- Scene N --- 패턴)
-                          // 📖 V520.16: "Scene N 시작" 패턴도 Scene 타이틀로 감지하여 중복 렌더링 방지
-                          const isSceneTitle =
-                            /^---\s*Scene\s*\d+/i.test(turn.text.trim()) ||
-                            /^【.*】$/.test(turn.text.trim()) ||
-                            (turn.text.trim().startsWith("---") &&
-                              turn.text.trim().endsWith("---")) ||
-                            /^Scene\s*\d+\s*시작/i.test(turn.text.trim());
-
-                          // 📖 V520.16: Scene 타이틀 중복 필터링 - 이미 렌더링된 Scene 타이틀은 스킵
-                          if (isSceneTitle) {
-                            const sceneTitleKey = turn.text
-                              .trim()
-                              .toLowerCase();
-                            if (renderedSceneTitles.has(sceneTitleKey)) {
-                              return null; // 중복 Scene 타이틀 스킵
-                            }
-                            renderedSceneTitles.add(sceneTitleKey);
-                          }
-
-                          // 🎬 V130.0: 지문(Stage Direction) 감지 - 3인 이상 대화에서만 특별 처리
-                          // 지문 패턴: (지문 텍스트), *액션*, [배경 설명]
-                          const isStageDirection =
-                            isScenarioMode &&
-                            isMultilateralConversation && // *액션*
-                            (/^\(.*\)$/.test(turn.text.trim()) || // (지문)
-                              /^\*.*\*$/.test(turn.text.trim()) ||
-                              /^\[.*\]$/.test(turn.text.trim())); // [배경 설명]
-
-                          // 🎬 V131.0: Scene 소개/내레이션 감지 (개선된 패턴 매칭)
-                          // Scene 소개는 말풍선 없이 중앙 정렬로 표시
-                          // 감지 기준: 텍스트 내용에 Scene 설정 태그 포함 또는 speakerId가 narrator
-
-                          // 확장된 Scene 소개 패턴 (대소문자 무관)
-                          const sceneIntroPatterns = [
-                            // 영어 태그
-                            /\[time\]/i,
-                            /\[location\]/i,
-                            /\[setting\]/i,
-                            /\[scene\]/i,
-                            /\[mood\]/i,
-                            /\[place\]/i,
-                            // 한국어 태그
-                            /\[시간\]/,
-                            /\[장소\]/,
-                            /\[배경\]/,
-                            /\[분위기\]/,
-                            /\[상황\]/,
-                            // 한국어 시간/장소 표현 (대괄호 포함)
-                            /\[늦은\s*(밤|오후|아침|저녁|새벽)/i,
-                            /\[어느\s*(날|늦은|이른|화창한)/i,
-                            /\[오후|오전|아침|저녁|밤|새벽]/,
-                            // 영어 시간 표현
-                            /\[(late|early|morning|evening|night|afternoon|dawn|dusk)/i,
-                            // 장소 시작 패턴
-                            /\[(서울|부산|대전|인천|카페|학교|공원|거리|집|사무실|연습실)/,
-                            /\[(seoul|tokyo|new york|café|school|park|street|home|office)/i,
-                          ];
-
-                          const hasSceneIntroTag = sceneIntroPatterns.some(
-                            (pattern) => pattern.test(turn.text),
-                          );
-
-                          // 내레이터/시스템 감지 (대소문자 무관)
-                          const speakerIdLower = (
-                            turn.speakerId || ""
-                          ).toLowerCase();
-                          const speakerLabelLower = (
-                            turn.speakerLabel || ""
-                          ).toLowerCase();
-                          const isNarratorSpeaker =
-                            !turn.speakerId ||
-                            speakerIdLower === "narrator" ||
-                            speakerIdLower === "system" ||
-                            speakerIdLower.includes("narrator") ||
-                            !turn.speakerLabel ||
-                            speakerLabelLower.includes("narrator") ||
-                            speakerLabelLower.includes("내레이터") ||
-                            speakerLabelLower === "진행자" ||
-                            speakerLabelLower === "해설" ||
-                            speakerLabelLower === "나레이션";
-
-                          const isSceneIntro =
-                            isScenarioMode &&
-                            (hasSceneIntroTag || isNarratorSpeaker);
-
-                          // 🎬 V129.0 + V130.0 + V131.0 + V132.0: Scene 타이틀, 지문, Scene 소개는 중앙 배치
-                          // V132.0: Scene 박스도 편집/삭제 가능
-                          if (
-                            isScenarioMode &&
-                            (isSceneTitle || isStageDirection || isSceneIntro)
-                          ) {
-                            const isSceneBoxDeleted =
-                              directorEditedMessages[watchMessageId]?.deleted;
-                            // 🎬 V134.0: contentEditable 사용으로 normalizeSoftBreaks 불필요
-                            const sceneBoxContent = stripRoleLabelAndMetadata(
-                              directorEditedMessages[watchMessageId]?.content ??
-                                turn.text,
-                            );
-
-                            // 삭제된 Scene 박스는 표시하지 않음
-                            if (isSceneBoxDeleted && !isDirectorMode) {
-                              return null;
-                            }
-
-                            return (
-                              <div
-                                key={`watch-${idx}-${watchMessageId}`}
-                                className={`flex justify-center animate-fadeIn relative group ${isSceneBoxDeleted ? "opacity-30" : ""}`}
-                                data-testid={`watch-turn-${idx}`}
-                              >
-                                <div
-                                  data-bubble-id={watchMessageId}
-                                  className={`text-center max-w-[95%] relative ${
-                                    isSceneTitle
-                                      ? "px-4 py-2 text-sm text-slate-400 italic border-t border-b border-slate-700/50"
-                                      : isSceneIntro
-                                        ? "px-6 py-4 text-sm text-slate-300 bg-slate-800/60 border border-slate-700 rounded-lg"
-                                        : "px-6 py-3 text-sm text-slate-400 italic opacity-70 w-full"
-                                  } ${isSceneBoxDeleted ? "line-through border-red-500/50" : ""}`}
-                                >
-                                  {/* 🎬 V134.0: Director Mode - Scene 박스도 contentEditable div로 변경 */}
-                                  {isDirectorMode ? (
-                                    <div className="relative">
-                                      <div
-                                        contentEditable
-                                        suppressContentEditableWarning
-                                        onBlur={(e) => {
-                                          // 🎬 V134.2: innerHTML에서 명시적 <br>만 줄바꿈으로 추출 (레이아웃 줄바꿈 무시)
-                                          const newContent =
-                                            getTextFromContentEditable(
-                                              e.currentTarget,
-                                            );
-                                          if (newContent !== turn.text) {
-                                            updateDirectorEdit(watchMessageId, {
-                                              content: newContent,
-                                            });
-                                          }
-                                        }}
-                                        className="w-full bg-slate-900/50 border border-slate-600 rounded text-sm text-slate-300 focus:outline-none focus:border-blue-500 min-h-[1.6em] whitespace-pre-wrap"
-                                        data-testid={`editable-scene-box-${idx}`}
-                                        dangerouslySetInnerHTML={{
-                                          __html:
-                                            textToSafeHtml(sceneBoxContent),
-                                        }}
-                                      />
-                                      {/* 삭제/복원 버튼 */}
-                                      <div className="absolute -top-2 -right-2 flex gap-1">
-                                        {isSceneBoxDeleted ? (
-                                          <button
-                                            onClick={() =>
-                                              updateDirectorEdit(
-                                                watchMessageId,
-                                                { deleted: false },
-                                              )
-                                            }
-                                            className="p-1.5 rounded-full bg-green-500/20 hover:bg-green-500/40 text-green-400 transition-colors"
-                                            title="복원"
-                                            data-testid={`button-restore-scene-${idx}`}
-                                          >
-                                            <RotateCcw className="w-3.5 h-3.5" />
-                                          </button>
-                                        ) : (
-                                          <button
-                                            onClick={() =>
-                                              updateDirectorEdit(
-                                                watchMessageId,
-                                                { deleted: true },
-                                              )
-                                            }
-                                            className="p-1.5 rounded-full bg-red-500/20 hover:bg-red-500/40 text-red-400 transition-colors"
-                                            title="삭제"
-                                            data-testid={`button-delete-scene-${idx}`}
-                                          >
-                                            <Trash2 className="w-3.5 h-3.5" />
-                                          </button>
-                                        )}
-                                      </div>
-                                    </div>
-                                  ) : (
-                                    sceneBoxContent
-                                  )}
-                                </div>
-                              </div>
-                            );
-                          }
-                          // 🎯 V59.1: linkedReceiptIds를 fullCatalog에서 매칭하여 sources로 변환
-                          const turnSources: SourceChunk[] = (
-                            turn.linkedReceiptIds || []
-                          )
-                            .map((id) => fullCatalog.find((c) => c.id === id))
-                            .filter(
-                              (c): c is (typeof fullCatalog)[number] => !!c,
-                            )
-                            .map((c) => ({
-                              title: c.title,
-                              url: c.url || "",
-                              text: c.snippet || "",
-                              id: c.id,
-                            }));
-                          const turnConversationSources: SourceChunk[] =
-                            fullCatalog.map((c) => ({
-                              title: c.title,
-                              url: c.url || "",
-                              text: c.snippet || "",
-                              id: c.id,
-                            }));
-
-                          // 📖 V131.0: Watch Mode + 시나리오 모드 - 웹소설 스타일 렌더링
-                          // 📖 V136.1: isWebNovelFormat (fanfic/comedy)도 웹소설 스타일 렌더링 활성화
-                          // 🎬 V160.16: isWebNovelFormat일 때는 모든 콘텐츠를 WebNovelContent로 통일 (스타일 일관성)
-                          // 📖 V520.18: 입구 개방 - selectedGenre 없어도 effectiveGenre, 패턴, 또는 시나리오 모드로 진입
-                          if (
-                            isScenarioMode ||
-                            isWebNovelFormat ||
-                            hasVisualNarrativePatternWT ||
-                            effectiveGenre
-                          ) {
-                            // 📖 V131.1: 확장된 지문/내레이션 감지 패턴 (메인 렌더링과 동일)
+                          const hasVisualNarrativePattern = /\[[^\]]+\]\s*[\u201C\u201D""''][^"'\u201C\u201D]*[\u201C\u201D""'']/.test(cleanContent);
+                          
+                          if (effectiveGenreForDisplay || hasVisualNarrativePattern) {
+                            // 📖 V136.0: 창작 장르는 웹소설 포맷 (화자 라벨 숨김 + 지문/대사 분리)
+                            // 📖 V136.10: metadata.webNovelFormat 플래그로 편집 후에도 웹소설 렌더링 유지
+                            // 📖 V520.18: 7개 창작 장르 전체 지원 + 패턴 우선 렌더링
+                            const isWebNovelFormat = hasVisualNarrativePattern 
+                              || (effectiveGenreForDisplay && isCreativeGenreFE(effectiveGenreForDisplay.toLowerCase?.() || effectiveGenreForDisplay))
+                              || (message.metadata as any)?.webNovelFormat === true;
+                            
+                            // 📖 V131.1: 확장된 지문/내레이션 감지 패턴
                             // 🎬 V160.16: isWebNovelFormat이 아닌 시나리오 모드에서만 사용 (debate/documentary)
                             const narrationPatterns = [
-                              /^\(/,
-                              /^\*/,
-                              /^\[장면/,
-                              /^\[지문/,
-                              /^\[시간\]/,
-                              /^\[장소\]/,
-                              /^\[배경\]/,
-                              /^\[분위기\]/,
-                              /^\[상황\]/,
-                              /^\[time\]/i,
-                              /^\[location\]/i,
-                              /^\[setting\]/i,
-                              /^\[scene\]/i,
-                              /^\[mood\]/i,
-                              /^\[place\]/i,
-                              /^\[늦은/,
-                              /^\[어느/,
-                              /^\[오후/,
-                              /^\[오전/,
-                              /^\[아침/,
-                              /^\[저녁/,
-                              /^\[밤/,
-                              /^\[새벽/,
+                              /^\(/, // (지문)
+                              /^\*/, // *액션*
+                              /^\[장면/, /^\[지문/, /^\[시간\]/, /^\[장소\]/, /^\[배경\]/, /^\[분위기\]/, /^\[상황\]/,
+                              /^\[time\]/i, /^\[location\]/i, /^\[setting\]/i, /^\[scene\]/i, /^\[mood\]/i, /^\[place\]/i,
+                              /^\[늦은/, /^\[어느/, /^\[오후/, /^\[오전/, /^\[아침/, /^\[저녁/, /^\[밤/, /^\[새벽/,
                               /^\[(late|early|morning|evening|night|afternoon|dawn|dusk)/i,
                             ];
-                            const trimmedText = turn.text.trim();
-                            const isNarrationContent = narrationPatterns.some(
-                              (pattern) => pattern.test(trimmedText),
-                            );
-
-                            // 🎬 V160.12: 역할 라벨 및 메타데이터 제거 적용 (일반 bold/italic 유지)
-                            const rawWatchContent =
-                              directorEditedMessages[watchMessageId]?.content ??
-                              turn.text;
-                            let watchContent =
-                              stripRoleLabelAndMetadata(rawWatchContent);
-
-                            // 📖 V520.11: 첫 번째 턴에서 제목 줄 제거 (헤더에 이미 표시되므로 중복 방지)
-                            // 안전한 방식: 정확히 일치하는 줄만 제거 (구두점/공백 차이 허용)
-                            if (idx === 0 && scenarioFields.title) {
-                              // 제목에서 알파벳/한글/숫자만 추출하여 정규화
-                              const normalizeTitle = (s: string) =>
-                                s
-                                  .toLowerCase()
-                                  .replace(/[^a-z0-9가-힣ㄱ-ㅎㅏ-ㅣ]/g, "");
-                              const titleNorm = normalizeTitle(
-                                scenarioFields.title,
-                              );
-                              const lines = watchContent.split("\n");
-                              let removed = false;
-                              // 첫 3줄 내에서 제목과 정확히 일치하는 줄만 제거
-                              for (
-                                let i = 0;
-                                i < Math.min(3, lines.length);
-                                i++
-                              ) {
-                                const lineNorm = normalizeTitle(lines[i]);
-                                // 정규화된 문자열이 정확히 일치하면 제거 (단독 제목 줄만)
-                                if (
-                                  lineNorm.length > 0 &&
-                                  lineNorm === titleNorm
-                                ) {
-                                  lines.splice(i, 1);
-                                  removed = true;
-                                  break;
-                                }
-                              }
-                              if (removed) {
-                                // 앞부분 빈 줄 제거
-                                while (
-                                  lines.length > 0 &&
-                                  lines[0].trim() === ""
-                                ) {
-                                  lines.shift();
-                                }
-                                watchContent = lines.join("\n");
-                              }
-                            }
-
+                            const trimmedContent = cleanContent.trim();
+                            const isNarration = narrationPatterns.some(pattern => pattern.test(trimmedContent));
+                            
                             return (
-                              <div
-                                key={`watch-${idx}-${watchMessageId}`}
+                              <div 
                                 className={NOVEL_STYLE.container}
-                                data-testid={`watch-novel-${idx}`}
+                                data-testid={`novel-message-${message.id}`}
                               >
                                 {/* 🎬 V160.16: isWebNovelFormat(fanfic/comedy)일 때는 모든 콘텐츠를 WebNovelContent로 렌더링 */}
-                                {/* WebNovelContent가 내부적으로 지문/대사를 분리하므로 외부 분기 불필요 */}
-                                {isNarrationContent && !isWebNovelFormat ? (
+                                {isNarration && !isWebNovelFormat ? (
                                   // 지문/내레이션 스타일 (debate/documentary 등 비-웹소설 시나리오용)
-                                  <div className={NOVEL_STYLE.narration}>
+                                  (<div className={NOVEL_STYLE.narration}>
                                     {isDirectorMode ? (
                                       <div
                                         contentEditable
                                         suppressContentEditableWarning
                                         onBlur={(e) => {
-                                          const newContent =
-                                            getTextFromContentEditable(
-                                              e.currentTarget,
-                                            );
-                                          updateDirectorEdit(watchMessageId, {
-                                            content: newContent,
-                                          });
+                                          const newContent = getTextFromContentEditable(e.currentTarget);
+                                          updateDirectorEdit(message.id, { content: newContent });
                                         }}
                                         onKeyDown={(e) => {
-                                          if (
-                                            e.key === "Enter" &&
-                                            !e.shiftKey
-                                          ) {
+                                          if (e.key === 'Enter' && !e.shiftKey) {
                                             e.preventDefault();
                                             e.currentTarget.blur();
                                           }
                                         }}
                                         className={NOVEL_STYLE.editable}
-                                        data-testid={`editable-watch-narration-${idx}`}
-                                        dangerouslySetInnerHTML={{
-                                          __html: textToSafeHtml(watchContent),
+                                        data-testid={`editable-narration-${message.id}`}
+                                        dangerouslySetInnerHTML={{ 
+                                          __html: textToSafeHtml(directorEditedMessages[message.id]?.content ?? cleanContent)
                                         }}
                                       />
                                     ) : (
-                                      <span>{watchContent}</span>
+                                      <span>{cleanContent}</span>
                                     )}
-                                  </div>
+                                  </div>)
+                                ) : isWebNovelFormat ? (
+                                  // 📖 V136.0: 웹소설 포맷 - 화자 라벨 숨김 + 지문/대사 분리 행갈이
+                                  // 📖 V136.7: Director Mode WYSIWYG - 일반 모드 레이아웃 유지하면서 인라인 편집
+                                  (<div className={NOVEL_STYLE.webNovelBlock}>
+                                    <WebNovelContent 
+                                      content={directorEditedMessages[message.id]?.content ?? cleanContent} 
+                                      speakerColor={directorEditedMessages[message.id]?.textColor ?? (message.metadata as any)?.textColor}
+                                      narrationColor={directorEditedMessages[message.id]?.narrationColor ?? (message.metadata as any)?.narrationColor}
+                                      isEditable={isDirectorMode}
+                                      messageId={message.id}
+                                      onContentChange={(newContent) => updateDirectorEdit(message.id, { content: newContent })}
+                                      onDialogueColorChange={(color) => updateDirectorEdit(message.id, { textColor: color })}
+                                      onNarrationColorChange={(color) => updateDirectorEdit(message.id, { narrationColor: color })}
+                                    />
+                                  </div>)
                                 ) : (
-                                  // 📖 V136.0: 웹소설 포맷 - fanfic/comedy에서는 서술문에 화자가 포함되어 있으므로 이름 라벨 숨김
-                                  // 대사 스타일: 기존 "[화자 이름]: 대사" vs V136.0 "서술문 + 대사" (이름 라벨 없음)
-                                  <div
-                                    className={
-                                      isWebNovelFormat
-                                        ? NOVEL_STYLE.webNovelBlock
-                                        : NOVEL_STYLE.dialogue
-                                    }
-                                  >
-                                    {/* 📖 V136.0: 웹소설 포맷에서는 displayName: 라벨 숨김 (서술문이 화자 식별) */}
-                                    {!isWebNovelFormat && (
-                                      <span
-                                        className={NOVEL_STYLE.speaker}
-                                        style={{ color: charColor.primary }}
-                                      >
-                                        {isDirectorMode ? (
-                                          <input
-                                            type="text"
-                                            key={`watch-novel-name-${watchMessageId}-${displayName}`}
-                                            defaultValue={
-                                              directorEditedMessages[
-                                                watchMessageId
-                                              ]?.senderName ?? displayName
+                                  // 대사 스타일: [화자 이름]: "대사"
+                                  (<div className={NOVEL_STYLE.dialogue}>
+                                    <span 
+                                      className={NOVEL_STYLE.speaker}
+                                      style={{ color: charColor.primary }}
+                                    >
+                                      {isDirectorMode ? (
+                                        <input
+                                          type="text"
+                                          key={`novel-name-${message.id}-${displayName}`}
+                                          defaultValue={directorEditedMessages[message.id]?.senderName ?? displayName}
+                                          onBlur={(e) => {
+                                            const newName = e.target.value.trim();
+                                            const originalValue = directorEditedMessages[message.id]?.senderName ?? displayName;
+                                            if (newName && newName !== originalValue) {
+                                              setCascadeDialog({
+                                                type: 'name',
+                                                messageId: message.id,
+                                                originalName: displayName,
+                                                newName: newName,
+                                              });
                                             }
-                                            onBlur={(e) => {
-                                              const newName =
-                                                e.target.value.trim();
-                                              const originalValue =
-                                                directorEditedMessages[
-                                                  watchMessageId
-                                                ]?.senderName ?? displayName;
-                                              if (
-                                                newName &&
-                                                newName !== originalValue
-                                              ) {
-                                                setCascadeDialog({
-                                                  type: "name",
-                                                  messageId: watchMessageId,
-                                                  originalName: displayName,
-                                                  newName: newName,
-                                                });
-                                              }
-                                            }}
-                                            onKeyDown={(e) =>
-                                              e.key === "Enter" &&
-                                              e.currentTarget.blur()
+                                          }}
+                                          onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+                                          className="bg-transparent border-b border-amber-500/50 focus:border-amber-500 focus:outline-none font-semibold"
+                                          style={{ color: charColor.primary }}
+                                          data-testid={`novel-edit-name-${message.id}`}
+                                        />
+                                      ) : (
+                                        displayName
+                                      )}
+                                      :
+                                    </span>
+                                    {/* 📖 V131.2: 따옴표는 contentEditable 외부에 배치하여 중복 방지 */}
+                                    <span className={NOVEL_STYLE.quote}>
+                                      <span className="select-none pointer-events-none">"</span>
+                                      {isDirectorMode ? (
+                                        <span
+                                          contentEditable
+                                          suppressContentEditableWarning
+                                          onBlur={(e) => {
+                                            const newContent = getTextFromContentEditable(e.currentTarget);
+                                            updateDirectorEdit(message.id, { content: newContent });
+                                          }}
+                                          onKeyDown={(e) => {
+                                            if (e.key === 'Enter' && !e.shiftKey) {
+                                              e.preventDefault();
+                                              e.currentTarget.blur();
                                             }
-                                            className="bg-transparent border-b border-amber-500/50 focus:border-amber-500 focus:outline-none font-semibold"
-                                            style={{ color: charColor.primary }}
-                                            data-testid={`watch-novel-edit-name-${idx}`}
-                                          />
-                                        ) : (
-                                          displayName
-                                        )}
-                                        :
-                                      </span>
-                                    )}
-                                    {/* 📖 V136.0: 웹소설 포맷은 서술문+대사 전체를 그대로 렌더링 (따옴표 감싸기 생략) */}
-                                    {isWebNovelFormat ? (
-                                      <div
-                                        className={NOVEL_STYLE.webNovelContent}
-                                      >
-                                        {isDirectorMode ? (
-                                          <div
-                                            contentEditable
-                                            suppressContentEditableWarning
-                                            onBlur={(e) => {
-                                              const newContent =
-                                                getTextFromContentEditable(
-                                                  e.currentTarget,
-                                                );
-                                              updateDirectorEdit(
-                                                watchMessageId,
-                                                { content: newContent },
-                                              );
-                                            }}
-                                            onKeyDown={(e) => {
-                                              if (
-                                                e.key === "Enter" &&
-                                                !e.shiftKey
-                                              ) {
-                                                e.preventDefault();
-                                                e.currentTarget.blur();
-                                              }
-                                            }}
-                                            className={NOVEL_STYLE.editable}
-                                            data-testid={`editable-watch-webnovel-${idx}`}
-                                            dangerouslySetInnerHTML={{
-                                              __html:
-                                                textToSafeHtml(watchContent),
-                                            }}
-                                          />
-                                        ) : (
-                                          <WebNovelContent
-                                            content={watchContent}
-                                            speakerColor={
-                                              directorEditedMessages[
-                                                watchMessageId
-                                              ]?.textColor
-                                            }
-                                            narrationColor={
-                                              directorEditedMessages[
-                                                watchMessageId
-                                              ]?.narrationColor
-                                            }
-                                          />
-                                        )}
-                                      </div>
-                                    ) : (
-                                      <>
-                                        {/* 📖 V131.2: 따옴표는 contentEditable 외부에 배치하여 중복 방지 */}
-                                        <span className={NOVEL_STYLE.quote}>
-                                          <span className="select-none pointer-events-none">
-                                            "
-                                          </span>
-                                          {isDirectorMode ? (
-                                            <span
-                                              contentEditable
-                                              suppressContentEditableWarning
-                                              onBlur={(e) => {
-                                                const newContent =
-                                                  getTextFromContentEditable(
-                                                    e.currentTarget,
-                                                  );
-                                                updateDirectorEdit(
-                                                  watchMessageId,
-                                                  { content: newContent },
-                                                );
-                                              }}
-                                              onKeyDown={(e) => {
-                                                if (
-                                                  e.key === "Enter" &&
-                                                  !e.shiftKey
-                                                ) {
-                                                  e.preventDefault();
-                                                  e.currentTarget.blur();
-                                                }
-                                              }}
-                                              className={NOVEL_STYLE.editable}
-                                              data-testid={`editable-watch-dialogue-${idx}`}
-                                              dangerouslySetInnerHTML={{
-                                                __html:
-                                                  textToSafeHtml(watchContent),
-                                              }}
-                                            />
-                                          ) : (
-                                            watchContent
-                                          )}
-                                          <span className="select-none pointer-events-none">
-                                            "
-                                          </span>
-                                        </span>
-                                      </>
-                                    )}
-                                  </div>
-                                )}
+                                          }}
+                                          className={NOVEL_STYLE.editable}
+                                          data-testid={`editable-dialogue-${message.id}`}
+                                          dangerouslySetInnerHTML={{ 
+                                            __html: textToSafeHtml(directorEditedMessages[message.id]?.content ?? cleanContent)
+                                          }}
+                                        />
+                                      ) : (
+                                        cleanContent
+                                      )}
+                                      <span className="select-none pointer-events-none">"</span>
+                                    </span>
+                                  </div>)
+                              )}
                               </div>
                             );
-                          }
-
-                          // 일반 Watch Mode - 기존 말풍선 스타일
+                        }
+                          
+                          // 일반 모드 - 기존 말풍선 스타일 유지
                           return (
-                            <div
-                              key={`watch-${idx}-${watchMessageId}`}
-                              className={`flex ${isScenarioMode && isRightAligned ? "justify-end" : editedPosition === "right" ? "justify-end" : "justify-start"} animate-fadeIn`}
-                              data-testid={`watch-turn-${idx}`}
-                            >
-                              {/* 🎬 V129.0: 모바일 최적화 - 80% 너비 제한 */}
-                              <div
-                                className={
-                                  isScenarioMode
-                                    ? "max-w-[80%] sm:max-w-[75%]"
-                                    : "max-w-[95%] sm:max-w-[85%]"
-                                }
-                              >
-                                {/* 🎯 V129.0: 좌우 정렬에 따른 레이아웃 변경 */}
-                                {/* 🎬 V130.0: 연속 발화 시 세로 길이 최적화 */}
-                                <div
-                                  className={`relative ${isScenarioMode && isRightAligned ? "flex flex-col items-end" : ""}`}
-                                >
-                                  {/* 🎯 아바타 - 오른쪽 정렬 시 숨김, 연속 발화 시에도 숨김 */}
-                                  {!(isScenarioMode && isRightAligned) &&
-                                    !(
-                                      isScenarioMode && isConsecutiveSameSpeaker
-                                    ) && (
-                                      <div
-                                        className="absolute -left-1 top-0 w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-white font-bold text-lg shadow-md"
-                                        style={{
-                                          backgroundColor: charColor.primary,
-                                        }}
-                                      >
-                                        {avatarInitial}
-                                      </div>
-                                    )}
-
-                                  {/* 이름+역할 헤더와 말풍선 */}
-                                  {/* 🎬 V130.0: 연속 발화 시 ml-12 유지하되 왼쪽 정렬 시에만 (아바타 공간 확보) */}
-                                  <div
-                                    className={
-                                      isScenarioMode && isRightAligned
-                                        ? ""
-                                        : "ml-12 sm:ml-14"
-                                    }
-                                  >
-                                    {/* 🎯 V129.0 + V130.0: 이름+역할 헤더 - 오른쪽 정렬 또는 연속 발화 시 생략 */}
-                                    {!(
-                                      isScenarioMode && isConsecutiveSameSpeaker
-                                    ) ? (
-                                      <div
-                                        className={`flex items-baseline gap-2 mb-1 min-w-0 ${isScenarioMode && isRightAligned ? "justify-end" : ""}`}
-                                      >
-                                        {/* 🎬 V94.7: Director Mode - Watch Mode 메시지도 이름 편집 가능 */}
+                            <div className="flex flex-col gap-3">
+                              {chunks.map((chunk, chunkIndex) => (
+                                <div key={chunkIndex} className="relative">
+                                  {/* 🎯 Step 217v3: 아바타 - absolute로 왼쪽 바깥에 배치 */}
+                                  {chunkIndex === 0 && (
+                                    <div 
+                                      className="absolute -left-1 top-0 w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-white font-bold text-lg shadow-md"
+                                      style={{ backgroundColor: charColor.primary }}
+                                    >
+                                      {avatarInitial}
+                                    </div>
+                                  )}
+                                  
+                                  {/* 이름+역할 헤더와 말풍선 - 동일한 들여쓰기 (ml-12) */}
+                                  <div className="ml-12 sm:ml-14">
+                                    {/* 🎯 Step 217v3: 이름+역할 헤더 - 말풍선과 동일한 왼쪽 가이드 */}
+                                    {chunkIndex === 0 && (
+                                      <div className="flex items-baseline gap-2 mb-1 min-w-0">
+                                        {/* 🎬 V94.0: Director Mode - 이름 편집 가능 */}
                                         {isDirectorMode ? (
                                           <input
                                             type="text"
-                                            key={`watch-name-input-${watchMessageId}-${directorEditedMessages[watchMessageId]?.senderName || displayName}`}
-                                            defaultValue={
-                                              directorEditedMessages[
-                                                watchMessageId
-                                              ]?.senderName ?? displayName
-                                            }
+                                            // 🎬 V94.6: key를 추가하여 cascade 변경 시 input 재렌더링
+                                            key={`name-input-${message.id}-${directorEditedMessages[message.id]?.senderName || displayName}`}
+                                            defaultValue={directorEditedMessages[message.id]?.senderName ?? displayName}
                                             onBlur={(e) => {
-                                              const newName =
-                                                e.target.value.trim();
-                                              const originalValue =
-                                                directorEditedMessages[
-                                                  watchMessageId
-                                                ]?.senderName ?? displayName;
-                                              if (
-                                                newName &&
-                                                newName !== originalValue
-                                              ) {
+                                              const newName = e.target.value.trim();
+                                              const originalValue = directorEditedMessages[message.id]?.senderName ?? displayName;
+                                              if (newName && newName !== originalValue) {
                                                 setCascadeDialog({
-                                                  type: "name",
-                                                  messageId: watchMessageId,
+                                                  type: 'name',
+                                                  messageId: message.id,
                                                   originalName: displayName,
                                                   newName: newName,
                                                 });
                                               }
                                             }}
                                             onKeyDown={(e) => {
-                                              if (e.key === "Enter") {
+                                              if (e.key === 'Enter') {
                                                 e.currentTarget.blur();
                                               }
                                             }}
                                             className="font-semibold text-sm sm:text-base bg-transparent border-b border-amber-500/50 focus:border-amber-500 focus:outline-none px-1"
-                                            style={{
-                                              color: charColor.primary,
-                                              maxWidth: "180px",
-                                            }}
-                                            data-testid={`input-edit-watch-name-${idx}`}
+                                            style={{ color: charColor.primary, maxWidth: '180px' }}
+                                            data-testid={`input-edit-name-${message.id}`}
                                           />
                                         ) : (
-                                          <span
+                                          <span 
                                             className="font-semibold text-sm sm:text-base truncate"
                                             style={{ color: charColor.primary }}
                                           >
@@ -20713,2841 +13947,3035 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                                             {role}
                                           </span>
                                         )}
-
-                                        {/* 🎬 V94.8: Director Mode - Watch Mode 편집 툴바 */}
-                                        {isDirectorMode && (
+                                        
+                                        {/* 🎬 V94.0: Director Mode - 편집 툴바 */}
+                                        {isDirectorMode && chunkIndex === 0 && (
                                           <div className="flex items-center gap-1 ml-auto">
                                             {/* 위치 변경 토글 */}
                                             <button
                                               onClick={() => {
-                                                const isCurrentlyLeft =
-                                                  editedPosition
-                                                    ? editedPosition === "left"
-                                                    : true;
+                                                const currentPosition = directorEditedMessages[message.id]?.position;
+                                                const isCurrentlyLeft = currentPosition ? currentPosition === 'left' : true;
                                                 setCascadeDialog({
-                                                  type: "position",
-                                                  messageId: watchMessageId,
+                                                  type: 'position',
+                                                  messageId: message.id,
                                                   originalName: displayName,
-                                                  newPosition: isCurrentlyLeft
-                                                    ? "right"
-                                                    : "left",
+                                                  newPosition: isCurrentlyLeft ? 'right' : 'left',
                                                 });
                                               }}
                                               className="p-1 rounded hover:bg-amber-500/20 text-amber-400 transition-colors"
                                               title="위치 변경"
-                                              data-testid={`button-swap-watch-position-${idx}`}
+                                              data-testid={`button-swap-position-${message.id}`}
                                             >
                                               <ArrowLeftRight className="w-4 h-4" />
                                             </button>
                                             {/* 삭제 버튼 */}
                                             <button
-                                              onClick={() =>
-                                                updateDirectorEdit(
-                                                  watchMessageId,
-                                                  { deleted: true },
-                                                )
-                                              }
+                                              onClick={() => updateDirectorEdit(message.id, { deleted: true })}
                                               className="p-1 rounded hover:bg-red-500/20 text-red-400 transition-colors"
                                               title="삭제"
-                                              data-testid={`button-delete-watch-message-${idx}`}
+                                              data-testid={`button-delete-message-${message.id}`}
                                             >
                                               <Trash2 className="w-4 h-4" />
                                             </button>
                                           </div>
                                         )}
                                       </div>
-                                    ) : null}
-
-                                    {/* 🎬 V128.0 + V129.0 + V130.0 + V132.0: 말풍선 - 좌우 정렬에 따른 꼬리 포함 메신저 스타일 */}
-                                    {/* 🎬 V130.0: 연속 발화 시 간격 축소 */}
-                                    {/* 🎬 V132.0: Director Mode에서 말풍선 내용 편집 가능 */}
+                                    )}
+                                    
+                                    {/* 말풍선 영역 */}
+                                    <div className="flex-1 relative group">
                                     <div
-                                      className={`flex-1 relative group ${isScenarioMode && isConsecutiveSameSpeaker ? "mt-1" : ""}`}
-                                    >
-                                      <div
-                                        data-bubble-id={watchMessageId}
-                                        className={`${BUBBLE_STYLE.container} ${BUBBLE_STYLE.text} relative ${
-                                          isScenarioMode
-                                            ? isRightAligned
-                                              ? BUBBLE_STYLE.roundedRight
-                                              : BUBBLE_STYLE.roundedLeft
-                                            : BUBBLE_STYLE.rounded
-                                        }`}
-                                        style={{
-                                          backgroundColor: charColor.light,
-                                          borderColor: charColor.border,
-                                        }}
-                                      >
-                                        {/* 🎬 V134.0: Director Mode - contentEditable div로 변경 (prose와 동일한 렌더링) */}
-                                        {isDirectorMode ? (
-                                          <div
-                                            contentEditable
-                                            suppressContentEditableWarning
-                                            onBlur={(e) => {
-                                              // 🎬 V134.2: innerHTML에서 명시적 <br>만 줄바꿈으로 추출 (레이아웃 줄바꿈 무시)
-                                              const newContent =
-                                                getTextFromContentEditable(
-                                                  e.currentTarget,
-                                                );
-                                              updateDirectorEdit(
-                                                watchMessageId,
-                                                { content: newContent },
-                                              );
-                                            }}
-                                            onKeyDown={(e) => {
-                                              // 🎬 V134.2: Shift+Enter만 줄바꿈, Enter는 blur 처리
-                                              if (e.key === "Enter") {
-                                                if (e.shiftKey) {
-                                                  e.preventDefault();
-                                                  document.execCommand(
-                                                    "insertLineBreak",
-                                                  );
-                                                } else {
-                                                  e.preventDefault();
-                                                  e.currentTarget.blur();
-                                                }
-                                              }
-                                            }}
-                                            className={`${BUBBLE_STYLE.text} ${BUBBLE_STYLE.editable}`}
-                                            data-testid={`editable-bubble-content-${idx}`}
-                                            dangerouslySetInnerHTML={{
-                                              __html: textToSafeHtml(
-                                                directorEditedMessages[
-                                                  watchMessageId
-                                                ]?.content ?? turn.text,
-                                              ),
-                                            }}
-                                          />
-                                        ) : (
-                                          /* 🎬 V128.0: 시나리오 모드에서 citation/heart 숨김 */
-                                          <div
-                                            className={`${BUBBLE_STYLE.text} [&_p]:text-slate-100 [&_li]:text-slate-100 [&_span]:text-slate-100`}
-                                          >
-                                            <CitationContent
-                                              content={
-                                                directorEditedMessages[
-                                                  watchMessageId
-                                                ]?.content ?? turn.text
-                                              }
-                                              languageCode={
-                                                countryConfig.languageCode
-                                              }
-                                              sources={undefined}
-                                              metadata={{
-                                                type: "inferred",
-                                                referenceSources:
-                                                  turn.linkedReceiptIds || [],
-                                              }}
-                                              conversationSources={turnSources}
-                                              isLastChunk={true}
-                                              references={turn.references || []}
-                                              hideReactionsAndCitations={
-                                                isScenarioMode
-                                              }
-                                              likeButton={
-                                                isScenarioMode ? undefined : (
-                                                  <button
-                                                    type="button"
-                                                    onClick={() =>
-                                                      toggleMessageLike(
-                                                        watchMessageId,
-                                                        turn.speakerLabel,
-                                                      )
-                                                    }
-                                                    className="flex-shrink-0 flex items-center gap-1 px-1.5 py-0.5 rounded transition-all hover:scale-105 active:scale-95 relative touch-manipulation cursor-pointer"
-                                                    data-testid={`button-like-watch-${idx}`}
-                                                    aria-label="좋아요"
-                                                  >
-                                                    {messageLikesState[
-                                                      watchMessageId
-                                                    ]?.showPlusOne && (
-                                                      <span className="absolute -top-3 left-1/2 -translate-x-1/2 text-xs font-bold text-red-400 animate-float-up pointer-events-none">
-                                                        +1
-                                                      </span>
-                                                    )}
-                                                    <span
-                                                      className={`text-sm font-medium ${
-                                                        messageLikesState[
-                                                          watchMessageId
-                                                        ]?.isLiked
-                                                          ? "text-red-400"
-                                                          : "text-slate-400"
-                                                      }`}
-                                                    >
-                                                      {(messageLikesState[
-                                                        watchMessageId
-                                                      ]?.count || 0) > 0
-                                                        ? messageLikesState[
-                                                            watchMessageId
-                                                          ]?.count
-                                                        : ""}
-                                                    </span>
-                                                    {messageLikesState[
-                                                      watchMessageId
-                                                    ]?.isLiked ? (
-                                                      <span className="text-red-500 text-base">
-                                                        ❤️
-                                                      </span>
-                                                    ) : (
-                                                      <span className="text-slate-400 text-base">
-                                                        ♡
-                                                      </span>
-                                                    )}
-                                                  </button>
-                                                )
-                                              }
-                                              fullCatalog={fullCatalog}
-                                            />
-                                          </div>
-                                        )}
-                                      </div>
-                                    </div>
-                                  </div>
-                                </div>
-                              </div>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    );
-                  })()}
-
-                {/* 🎬 V59.1: Watch Mode 타이핑 인디케이터 - 펄스 효과 + 동시 타이핑 지원 */}
-                {watchState === "running" &&
-                  typingState.visible &&
-                  typingState.speakerLabels.length > 0 &&
-                  (() => {
-                    const isDualTyping = typingState.speakerLabels.length >= 2;
-
-                    return (
-                      <div
-                        className="space-y-2 animate-fadeIn"
-                        data-testid="watch-mode-typing"
-                      >
-                        {typingState.speakerLabels
-                          .slice(0, 2)
-                          .map((speakerName, speakerIdx) => {
-                            const speakerId =
-                              typingState.speakerIds?.[speakerIdx];
-                            const charColor = getCharacterColor(speakerName);
-                            const avatarInitial =
-                              speakerName?.charAt(0)?.toUpperCase() || "?";
-                            let { displayName, role } =
-                              parseCharacterForAvatar(speakerName);
-
-                            // 🎯 V80.6: speakerId 기반으로 speakerChips에서 정확한 정보 조회
-                            const matchingSpeaker = speakerId
-                              ? speakerChips.find(
-                                  (s) => s.speakerId === speakerId,
-                                )
-                              : null;
-                            if (matchingSpeaker) {
-                              displayName = matchingSpeaker.name;
-                              role = matchingSpeaker.title || role;
-                            } else if (!role) {
-                              // speakerId 매칭 실패 시 이름 기반 fallback
-                              const fallbackSpeaker = speakerChips.find(
-                                (s) =>
-                                  displayName.includes(s.name) ||
-                                  s.name.includes(displayName),
-                              );
-                              if (fallbackSpeaker?.title) {
-                                role = fallbackSpeaker.title;
-                                displayName = fallbackSpeaker.name;
-                              }
-                            }
-
-                            return (
-                              <div
-                                key={speakerIdx}
-                                className="flex justify-start"
-                              >
-                                <div className="max-w-[95%] sm:max-w-[85%]">
-                                  <div className="relative">
-                                    {/* 아바타 */}
-                                    <div
-                                      className="absolute -left-1 top-0 w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-white font-bold text-lg shadow-md"
-                                      style={{
-                                        backgroundColor: charColor.primary,
+                                      data-bubble-id={message.id}
+                                      className={`${BUBBLE_STYLE.container} ${BUBBLE_STYLE.rounded} ${BUBBLE_STYLE.text} ${
+                                        (directorEditedMessages[message.id]?.deleted || (message as any).metadata?.directorDeleted) ? 'opacity-30 line-through' : ''
+                                      }`}
+                                      style={{ 
+                                        backgroundColor: charColor.light,
+                                        borderColor: (directorEditedMessages[message.id]?.deleted || (message as any).metadata?.directorDeleted) ? 'rgba(239, 68, 68, 0.5)' : charColor.border
                                       }}
                                     >
-                                      {avatarInitial}
-                                    </div>
-
-                                    {/* 이름 헤더와 타이핑 버블 */}
-                                    <div className="ml-12 sm:ml-14">
-                                      {/* 이름 헤더 */}
-                                      <div className="flex items-baseline gap-2 mb-1 min-w-0">
-                                        <span
-                                          className="font-semibold text-sm sm:text-base truncate"
-                                          style={{ color: charColor.primary }}
-                                        >
-                                          {displayName}
-                                        </span>
-                                        {role && (
-                                          <span className="text-xs sm:text-sm text-slate-400 truncate">
-                                            {role}
-                                          </span>
-                                        )}
-                                      </div>
-
-                                      {/* 타이핑 버블 - 펄스 효과 */}
-                                      <div
-                                        className={`inline-flex rounded-2xl px-4 py-3 shadow-sm border transition-opacity ${
-                                          typingState.isPulsing
-                                            ? "opacity-100"
-                                            : "opacity-60"
-                                        }`}
-                                        style={{
-                                          backgroundColor: charColor.light,
-                                          borderColor: charColor.border,
-                                        }}
-                                      >
-                                        <div className="flex items-center gap-1.5">
-                                          <div
-                                            className="w-2.5 h-2.5 rounded-full animate-bounce"
-                                            style={{
-                                              backgroundColor:
-                                                charColor.primary,
-                                              animationDelay: "0ms",
-                                              animationDuration: "0.6s",
-                                            }}
+                                      {/* 🎬 V134.0: Director Mode - contentEditable div로 변경 (prose와 동일한 렌더링) */}
+                                      {isDirectorMode ? (
+                                        <div
+                                          contentEditable
+                                          suppressContentEditableWarning
+                                          onBlur={(e) => {
+                                            // 🎬 V134.8: innerHTML에서 브라우저 삽입 태그 무시, Shift+Enter만 줄바꿈으로 처리
+                                            const newContent = getTextFromContentEditable(e.currentTarget);
+                                            updateDirectorEdit(message.id, { content: newContent });
+                                          }}
+                                          onKeyDown={(e) => {
+                                            // 🎬 V134.2: Shift+Enter만 줄바꿈, Enter는 blur 처리
+                                            if (e.key === 'Enter') {
+                                              if (e.shiftKey) {
+                                                e.preventDefault();
+                                                document.execCommand('insertLineBreak');
+                                              } else {
+                                                e.preventDefault();
+                                                e.currentTarget.blur();
+                                              }
+                                            }
+                                          }}
+                                          className={`${BUBBLE_STYLE.text} ${BUBBLE_STYLE.editable}`}
+                                          data-testid={`editable-message-content-${message.id}`}
+                                          dangerouslySetInnerHTML={{ 
+                                            __html: textToSafeHtml(directorEditedMessages[message.id]?.content ?? cleanContent)
+                                          }}
+                                        />
+                                      ) : (
+                                        <div className={`${BUBBLE_STYLE.text} [&_p]:text-slate-100 [&_li]:text-slate-100 [&_span]:text-slate-100`}>
+                                          <CitationContent
+                                            content={chunk}
+                                            languageCode={countryConfig.languageCode}
+                                            sources={message.sources}
+                                            metadata={message.metadata}
+                                            conversationSources={allConversationSources}
+                                            isLastChunk={chunkIndex === chunks.length - 1}
+                                            likeButton={chunkIndex === chunks.length - 1 ? (
+                                              <button
+                                                type="button"
+                                                onClick={() => toggleMessageLike(message.id, verdictCharacterName)}
+                                                className="flex-shrink-0 flex items-center gap-1 px-1.5 py-0.5 rounded transition-all hover:scale-105 active:scale-95 relative touch-manipulation cursor-pointer"
+                                                data-testid={`button-like-${message.id}`}
+                                                aria-label="좋아요"
+                                              >
+                                                {/* +1 애니메이션 */}
+                                                {messageLikesState[message.id]?.showPlusOne && (
+                                                  <span 
+                                                    className="absolute -top-3 left-1/2 -translate-x-1/2 text-xs font-bold text-red-400 animate-float-up pointer-events-none"
+                                                  >
+                                                    +1
+                                                  </span>
+                                                )}
+                                                {/* 숫자 먼저 표시 */}
+                                                <span className={`text-sm font-medium ${
+                                                  messageLikesState[message.id]?.isLiked 
+                                                    ? 'text-red-400' 
+                                                    : 'text-slate-400'
+                                                }`}>
+                                                  {(messageLikesState[message.id]?.count || message.likeCount || 0) > 0 
+                                                    ? (messageLikesState[message.id]?.count || message.likeCount || 0)
+                                                    : ''}
+                                                </span>
+                                                {/* 하트 아이콘 */}
+                                                {messageLikesState[message.id]?.isLiked ? (
+                                                  <span className="text-red-500 text-base">❤️</span>
+                                                ) : (
+                                                  <span className="text-slate-400 text-base">♡</span>
+                                                )}
+                                              </button>
+                                            ) : undefined}
                                           />
-                                          <div
-                                            className="w-2.5 h-2.5 rounded-full animate-bounce"
-                                            style={{
-                                              backgroundColor:
-                                                charColor.primary,
-                                              animationDelay: "150ms",
-                                              animationDuration: "0.6s",
-                                            }}
-                                          />
-                                          <div
-                                            className="w-2.5 h-2.5 rounded-full animate-bounce"
-                                            style={{
-                                              backgroundColor:
-                                                charColor.primary,
-                                              animationDelay: "300ms",
-                                              animationDuration: "0.6s",
-                                            }}
-                                          />
-                                        </div>
-                                      </div>
-
-                                      {/* 동시 타이핑일 때 힌트 */}
-                                      {isDualTyping && speakerIdx === 0 && (
-                                        <div className="text-xs text-slate-500 mt-1">
-                                          +1{" "}
-                                          {countryConfig?.languageCode === "ko"
-                                            ? "입력 중"
-                                            : "typing"}
-                                          ...
                                         </div>
                                       )}
+                                      
+                                      {/* Smart Chip - 마지막 말풍선에만 표시 */}
+                                      {chunkIndex === chunks.length - 1 && message.smartChip && message.smartChip.targetNodeId && message.smartChip.label && (
+                                        <SmartChip
+                                          chip={message.smartChip}
+                                          mode={nodeMode}
+                                          onClick={(chip) => {
+                                            console.log(`[🎯 SMART CHIP CLICK] ${chip.targetNodeId} from ${verdictCharacterName}`);
+                                            setActiveDeepDive({
+                                              nodeId: chip.targetNodeId,
+                                              archetype: {
+                                                nodeId: chip.targetNodeId,
+                                                name: chip.label,
+                                                role: chip.targetNodeId,
+                                                desc: chip.contextForNode?.slice(0, 50) || '',
+                                                icon: chip.targetNodeId === 'time' ? '🕰️' : 
+                                                      chip.targetNodeId === 'compare' ? '📊' :
+                                                      chip.targetNodeId === 'fact' ? '🕵️' : '⚖️',
+                                                color: chip.targetNodeId === 'time' ? '#3B82F6' : 
+                                                       chip.targetNodeId === 'compare' ? '#10B981' :
+                                                       chip.targetNodeId === 'fact' ? '#F59E0B' : '#8B5CF6',
+                                                sampleDialogue: chip.contextForNode || ''
+                                              }
+                                            });
+                                          }}
+                                        />
+                                      )}
                                     </div>
+                                    
+                                  </div>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          );
+                        })()}
+                        
+                        {/* 🎙️ 앵커 티저 메시지 - 사용자 질문과 같은 오른쪽 정렬 스타일 */}
+                        {isAnchorTeaser && (
+                          <div
+                            className="user-question"
+                            style={{ marginBottom: '8px' }}
+                          >
+                            <div className="[&_p]:text-white [&_*]:text-white leading-[1.6] text-[16px]">
+                              {/* 앵커 티저 내용에서 불필요한 패턴 제거 + V520.18: 중앙 정수기 적용 */}
+                              <ReactMarkdown remarkPlugins={[remarkGfm]}>
+                                {stripRoleLabelAndMetadata(message.content
+                                  .replace(/[^\n]*너는 어디 쪽\??[^\n]*/g, '')
+                                  .replace(/[^\n]*너는 어느\s*쪽\??[^\n]*/g, '')
+                                  .replace(/\n{2,}/g, '\n')
+                                  .trim())}
+                              </ReactMarkdown>
+                            </div>
+                          </div>
+                        )}
+                        
+                        {/* 🚫 Step 60: SUMMON_FAILED 시스템 메시지 - 회색/빨간 스타일 */}
+                        {isSystemMessage && (
+                          <div
+                            className="rounded-xl px-4 py-3 shadow-sm border bg-slate-700/50 border-red-800/50 text-slate-400"
+                            style={{ marginBottom: '8px' }}
+                            data-testid="system-message-summon-failed"
+                          >
+                            <div className="flex items-center gap-2">
+                              <span className="text-sm text-slate-400 italic">
+                                {message.content}
+                              </span>
+                            </div>
+                          </div>
+                        )}
+                        
+                        {/* 📖 V520.19: Scene Break block removed - no SCENE N headers displayed */}
+                        
+                        {/* 일반 에이전트 메시지 헤더 */}
+                        {!isUser && !isVerdictMessage && !isAnchorTeaser && !isSystemMessage && agent && (
+                          <div className="flex items-center gap-2 mb-2">
+                            <div
+                              className="w-8 h-8 rounded-full flex items-center justify-center text-sm"
+                              style={{ backgroundColor: agent.backgroundColor }}
+                            >
+                              <span>{agent.icon || '🤖'}</span>
+                            </div>
+                            <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                              {agent.name}
+                            </span>
+                            <span className="text-xs text-gray-500">
+                              {formatMessageTime(message.createdAt)}
+                            </span>
+                          </div>
+                        )}
+                        
+                        {/* 일반 메시지 (VERDICT이 아닌 경우, 앵커 티저도 아닌 경우, 시스템 메시지도 아닌 경우, Scene Break도 아닌 경우) */}
+                        {!isVerdictMessage && !isAnchorTeaser && !isSystemMessage && !isSceneBreak && (
+                          <div
+                            className={isUser ? 'user-question' : 'minimal-message assistant'}
+                            style={{ marginBottom: '8px' }}
+                          >
+                            <div className={`${isUser ? '[&_p]:text-white [&_*]:text-white' : 'prose prose-sm max-w-none dark:prose-invert'} leading-[1.6] text-[16px]`}>
+                              {/* 📚 사용자 메시지가 아닌 경우 Perplexity 스타일 인용 지원 */}
+                              {isUser ? (
+                                <>
+                                  {/* 🎯 Step 16v2 Fix: 사용자 질문 - 줄바꿈 없이 자연스럽게 표시 */}
+                                  <span className="text-white whitespace-normal">
+                                    {message.content}
+                                  </span>
+                                </>
+                              ) : (
+                                <CitationContent
+                                  content={message.content}
+                                  sources={message.sources}
+                                  metadata={message.metadata}
+                                  languageCode={countryConfig.languageCode}
+                                  conversationSources={allConversationSources}
+                                />
+                              )}
+                            </div>
+                          </div>
+                        )}
+
+                        {!isUser && message.references && message.references.length > 0 && (
+                          <div className="mt-2 space-y-1">
+                            {message.references.map((ref, idx) => (
+                              <a
+                                key={ref.id}
+                                href={ref.url || '#'}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="flex items-center gap-2 text-xs text-blue-600 dark:text-blue-400 hover:underline"
+                                data-testid={`reference-${ref.id}`}
+                              >
+                                <ExternalLink className="h-3 w-3" />
+                                <span>{idx + 1}. {ref.title}</span>
+                              </a>
+                            ))}
+                          </div>
+                        )}
+
+                        {!isUser && message.followUpQuestions && message.followUpQuestions.length > 0 && (
+                          <div className="mt-3 space-y-2">
+                            <p className="text-xs font-medium text-gray-600 dark:text-gray-400">
+                              {countryConfig.languageCode === 'ko' ? '이 관점에서 더 알아보기:' : countryConfig.languageCode === 'ja' ? 'この視点でもっと詳しく:' : 'Explore more from this perspective:'}
+                            </p>
+                            <div className="flex flex-wrap gap-2">
+                              {message.followUpQuestions.map((followUp) => (
+                                <Button
+                                  key={followUp.id}
+                                  variant="outline"
+                                  size="sm"
+                                  onClick={() => handleFollowUpClick(followUp.question)}
+                                  className="text-xs h-auto py-2 px-3 min-h-[44px]"
+                                  data-testid={`followup-${followUp.id}`}
+                                >
+                                  {followUp.question}
+                                </Button>
+                              ))}
+                            </div>
+                          </div>
+                        )}
+
+                        {/* 🎬 V113.0: 시나리오 모드에서는 "다른 관점" 섹션 숨김 (Character Lockdown) */}
+                        {!isUser && message.id && perspectivesByMessage[message.id] && perspectivesByMessage[message.id].length > 0 && !selectedGenre && (
+                          <div className="mt-3 space-y-2">
+                            <p className="text-xs font-medium text-gray-600 dark:text-gray-400">
+                              {countryConfig.languageCode === 'ko' ? '다른 관점에서 보기:' : countryConfig.languageCode === 'ja' ? '他の視点から見る:' : 'See other perspectives:'}
+                            </p>
+                            <div className="flex flex-wrap gap-2">
+                              <TooltipProvider>
+                              {perspectivesByMessage[message.id]
+                                .filter(persona => persona.dialogue) // 🎬 시나리오 작가 모드: dialogue 없는 persona 제외
+                                .map((persona) => {
+                                console.log(`[🎨 RENDER] Rendering perspective button: ${persona.name} for message ${message.id}`);
+                                
+                                // Check if already replied
+                                const hasReplied = perspectiveReplies[message.id]?.some(r => r.persona === persona.name);
+                                
+                                // 📊 카테고리별 데이터 가용성 확인 (이름에서 키워드 추출 → 카테고리 매핑)
+                                // persona.role은 시스템 역할(jester, protagonist 등)이므로 persona.name에서 직업/분야 키워드를 찾음
+                                const availability = perspectiveAvailabilityByMessage[message.id!];
+                                const category = getRoleCategoryByKeyword(persona.name);
+                                const hasData = !availability || !category || availability[category] !== false;
+                                console.log(`[📊 AVAILABILITY CHECK] ${persona.name}: role=${persona.role}, category=${category}, hasData=${hasData}, availability=`, availability);
+                                
+                                // 🎯 V10.7: 실제 발언자(isActive=true) vs 대기자(isActive=false) 스타일 분기
+                                const isActiveSpeaker = persona.isActive !== false; // 기본값 true (하위 호환)
+                                
+                                const buttonContent = (
+                                <Button
+                                  key={persona.name}
+                                  variant={hasReplied ? "default" : "outline"}
+                                  size="sm"
+                                  onClick={() => {
+                                    // Always update current perspective for visual feedback
+                                    setCurrentPerspective(prev => ({
+                                      ...prev,
+                                      [message.id!]: persona
+                                    }));
+                                    
+                                    // 🎬 시나리오 작가 모드: dialogue 즉시 표시 (API 재호출 없음)
+                                    if (!hasReplied && persona.dialogue) {
+                                      console.log(`[💬 INSTANT REPLY] Showing pre-generated dialogue for ${persona.name}`);
+                                      
+                                      setPerspectiveReplies(prev => ({
+                                        ...prev,
+                                        [message.id!]: [
+                                          ...(prev[message.id!] || []),
+                                          {
+                                            persona: persona.name,
+                                            role: persona.role,
+                                            reply: persona.dialogue || '',
+                                            color: persona.color
+                                          }
+                                        ]
+                                      }));
+                                    }
+                                  }}
+                                  disabled={hasReplied}
+                                  className={`text-xs h-auto py-2 px-3 min-h-[44px] transition-all duration-150
+                                    ${!hasReplied ? 'hover:scale-[1.02] hover:shadow-md hover:-translate-y-0.5 active:scale-[0.98] active:translate-y-0 active:shadow-sm' : ''}
+                                    ${!hasData ? 'opacity-50 grayscale' : ''}
+                                    ${!isActiveSpeaker ? 'opacity-60 border-dashed' : ''}
+                                  `}
+                                  style={{
+                                    borderColor: hasReplied ? persona.color : (!isActiveSpeaker ? '#9CA3AF' : undefined),
+                                    backgroundColor: hasReplied ? `${persona.color}20` : undefined,
+                                  }}
+                                  data-testid={`perspective-${message.id}-${persona.name}`}
+                                >
+                                  {/* 🎯 V10.7: 실제 발언자는 체크마크, 대기자는 점선 원 */}
+                                  {isActiveSpeaker ? (
+                                    <span 
+                                      className="inline-block w-2 h-2 rounded-full mr-2"
+                                      style={{ backgroundColor: hasData ? persona.color : '#9CA3AF' }}
+                                    />
+                                  ) : (
+                                    <span 
+                                      className="inline-block w-2 h-2 rounded-full mr-2 border border-dashed"
+                                      style={{ borderColor: '#9CA3AF' }}
+                                    />
+                                  )}
+                                  {persona.name} ({persona.role})
+                                  {isActiveSpeaker && <span className="ml-1 text-green-500">✓</span>}
+                                </Button>
+                                );
+                                
+                                // 📊 데이터 없는 경우 툴팁 래핑
+                                if (!hasData) {
+                                  return (
+                                    <Tooltip key={persona.name}>
+                                      <TooltipTrigger asChild>
+                                        {buttonContent}
+                                      </TooltipTrigger>
+                                      <TooltipContent>
+                                        <p>추가 정보 없음</p>
+                                      </TooltipContent>
+                                    </Tooltip>
+                                  );
+                                }
+                                
+                                return buttonContent;
+                              })}
+                              </TooltipProvider>
+                            </div>
+                          </div>
+                        )}
+
+                        {!isUser && message.id && perspectiveReplies[message.id] && perspectiveReplies[message.id].length > 0 && (
+                          <div className="mt-4 space-y-3 w-full">
+                            {perspectiveReplies[message.id].map((reply, idx) => (
+                              <div 
+                                key={`${reply.persona}-${idx}`} 
+                                className="flex items-start gap-3 w-full"
+                              >
+                                <div className="flex-shrink-0 text-2xl mt-1">↳</div>
+                                <div 
+                                  className="flex-1 min-w-0 p-4 rounded-xl shadow-sm border"
+                                  style={{ 
+                                    backgroundColor: getColorWithOpacity(reply.color, 0.03),
+                                    borderColor: getColorWithOpacity(reply.color, 0.3)
+                                  }}
+                                >
+                                  <div className="flex items-center gap-2 mb-2">
+                                    <span 
+                                      className="inline-block w-2.5 h-2.5 rounded-full"
+                                      style={{ backgroundColor: reply.color }}
+                                    />
+                                    <span className="font-bold text-sm text-gray-700 dark:text-gray-300">
+                                      {reply.persona}의 반박
+                                    </span>
+                                    <span className="text-xs text-gray-500 dark:text-gray-400">
+                                      ({reply.role})
+                                    </span>
+                                  </div>
+                                  <p className="text-gray-800 dark:text-gray-200 leading-relaxed whitespace-pre-wrap break-words">
+                                    {reply.reply}
+                                  </p>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+
+                        {isUser && (
+                          <div className="text-xs text-gray-400 dark:text-gray-500 mt-1 text-center">
+                            {formatMessageTime(message.createdAt)}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                    {/* 🎯 Step 208-INLINE: 타겟 메시지 바로 다음에 인라인 reply 블록 */}
+                    {inlineReplyBlock}
+                  </Fragment>
+                );
+              });
+              })()}
+
+              {/* 🎯 V87.6: 표준 챗봇 타이핑 인디케이터 - 왼쪽 배치 (AI 응답이 올 자리) */}
+              {/* generationProgress가 없을 때만 작은 인디케이터 표시 (전체화면 오버레이가 대신 표시됨) */}
+              {(isWaitingForResponse || expandingSpeaker) && !generationProgress && (
+                <div className="flex justify-start">
+                  <div className="bg-slate-700/60 rounded-2xl px-4 py-3">
+                    <div className="flex gap-1">
+                      <div className="w-2 h-2 bg-slate-300 rounded-full animate-bounce" style={{ animationDuration: '0.6s', animationDelay: '0ms' }}></div>
+                      <div className="w-2 h-2 bg-slate-300 rounded-full animate-bounce" style={{ animationDuration: '0.6s', animationDelay: '150ms' }}></div>
+                      <div className="w-2 h-2 bg-slate-300 rounded-full animate-bounce" style={{ animationDuration: '0.6s', animationDelay: '300ms' }}></div>
+                    </div>
+                  </div>
+                </div>
+              )}
+              
+              {/* 🎯 V81.8: 4번째 AI 메시지 후 12초 지연 로딩 인디케이터 - 왼쪽 배치 (AI가 곧 응답할 예정) */}
+              {showDelayedLoading && !isWaitingForResponse && !expandingSpeaker && (
+                <div className="flex justify-start">
+                  <div className="bg-slate-700/60 rounded-2xl px-4 py-3">
+                    <div className="flex gap-1">
+                      <div className="w-2 h-2 bg-slate-300 rounded-full animate-bounce" style={{ animationDuration: '0.6s', animationDelay: '0ms' }}></div>
+                      <div className="w-2 h-2 bg-slate-300 rounded-full animate-bounce" style={{ animationDuration: '0.6s', animationDelay: '150ms' }}></div>
+                      <div className="w-2 h-2 bg-slate-300 rounded-full animate-bounce" style={{ animationDuration: '0.6s', animationDelay: '300ms' }}></div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* 🎯 Step 16v2: TeaserCarousel 제거됨 - 노드 질문은 손 아이콘 팝업에 통합 */}
+
+              {/* 🎯 Step 13: DeepDivePanel - 노드 클릭 시 심화 브리핑 */}
+              <DeepDivePanel
+                isOpen={!!activeDeepDive}
+                onClose={() => setActiveDeepDive(null)}
+                node={activeDeepDive?.archetype || null}
+                topic={displayedMessages[0]?.content?.slice(0, 100) || ''}
+                context={displayedMessages.slice(-3).map(m => m.content).join('\n')}
+                mode={nodeMode}
+                onRequestBriefing={async (nodeId: string, ctx: string) => {
+                  const response = await fetch('/api/node-briefing', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                      nodeId,
+                      topic: displayedMessages[0]?.content?.slice(0, 200) || '',
+                      context: ctx,
+                      mode: nodeMode
+                    })
+                  });
+                  const data = await response.json();
+                  if (data.success) {
+                    return data.briefing;
+                  }
+                  throw new Error(data.error || 'Failed to get briefing');
+                }}
+              />
+
+              {/* 🎯 Step 215: Legal disclaimer removed from chat area - now only in top bar + modal */}
+              
+              {/* 🎬 V59.0: Watch Mode 턴 렌더링 - VERDICT 메시지와 완전히 동일한 CSS/컴포넌트 공유 */}
+              {/* 🎬 V128.0: 시나리오 모드에서 메신저 스타일 간격 조정 */}
+              {/* 🎬 V129.0: 첫 번째 발화자를 주인공으로 판별 */}
+              {/* 🎬 V130.0: 다인원 시나리오를 위한 지능형 단체 채팅 레이아웃 */}
+              {watchModeTurns.length > 0 && (() => {
+                // 🎬 V129.0: 첫 번째 발화자(주인공) 판별 - 시나리오 모드에서만
+                const firstSpeakerId = watchModeTurns.find(t => t.speakerId)?.speakerId || '';
+                
+                // 🎬 V130.0: 참여자 수 파악 (3인 이상 대화 감지)
+                const uniqueSpeakerIds = new Set(watchModeTurns.map(t => t.speakerId).filter(Boolean));
+                const isMultilateralConversation = uniqueSpeakerIds.size >= 3;
+                
+                // 📖 V520.16: Scene 타이틀 중복 필터링을 위한 추적 Set
+                const renderedSceneTitles = new Set<string>();
+                
+                return (
+                  <div className={selectedGenre ? "space-y-4" : "space-y-3"} data-testid="watch-mode-turns">
+                    {watchModeTurns.map((turn, idx) => {
+                      // 🎬 V130.0: 이전 발화자 확인 (연속 발화 감지)
+                      const prevTurn = idx > 0 ? watchModeTurns[idx - 1] : null;
+                      const isConsecutiveSameSpeaker = prevTurn && prevTurn.speakerId === turn.speakerId;
+                      // 🎬 V94.8: Watch Mode 임시 메시지 ID (음수 + idx 기반으로 각 메시지 고유 ID)
+                      const watchMessageId = -(idx + 1000);
+                      
+                      // 🎬 V94.7: Director Mode - 삭제된 Watch Mode 메시지 숨김
+                      const isLocallyDeleted = directorEditedMessages[watchMessageId]?.deleted;
+                      if (isLocallyDeleted) {
+                        return null;
+                      }
+                      
+                      // 🎬 V94.8: Director Mode - 위치 변경 적용
+                      const editedPosition = directorEditedMessages[watchMessageId]?.position;
+                      
+                      // 🎯 V68.5: speakerId는 내부용 - UI에는 speakerLabel만 표시 (축약 ID 노출 방지)
+                      const effectiveLabel = turn.speakerLabel || '참여자';
+                      
+                      // 📖 V540.0: effectiveGenre 계산을 isScenarioMode 전에 배치 (순서 변경)
+                      // turn.sceneGenre > ref > selectedGenre 3단계 폴백
+                      const effectiveGenre = turn.sceneGenre || activeScenarioGenreRef.current || selectedGenre;
+                      
+                      // 🎬 V128.0+V540.0: 시나리오 모드 판별 - effectiveGenre 기반으로 확장
+                      // 보관함에서 불러온 경우 selectedGenre가 아직 업데이트되지 않아도 effectiveGenre로 판별
+                      const isScenarioMode = !!(selectedGenre || effectiveGenre);
+                      
+                      // 📖 V136.0: 웹소설 포맷 엔진 - 창작 장르에서 화자 라벨 숨기고 서술+대사 분리 표시
+                      // V136.4: 웹소설 포맷 감지 개선 - 대괄호 유무와 관계없이 감지
+                      // 웹소설 포맷 특징: 서술문(주어가 화자) + 따옴표 대사 (분리 레이아웃)
+                      // 토론 포맷 특징: 메타데이터 + 대사가 한 줄에 붙어있음
+                      // 📖 V510.2: 6개 창작 장르 전체 지원
+                      const hasQuotedDialogue = /"[^"]+"|"[^"]+"|「[^」]+」/.test(turn.text);
+                      const lines = turn.text.split('\n').filter(l => l.trim());
+                      // 메타데이터 패턴: [name::icon::role] 또는 name::icon::role (대괄호 없음)
+                      // 이모지 포함 지원: (?:[^\[\]]+) 대신 더 넓은 패턴 사용
+                      const metadataOnlyPattern = /^(?:\[)?([^:\[\]\n]+)::[^:\[\]\n]+::[^:\[\]\n]*(?:\])?\s*$/;
+                      const firstLineIsMetadataOnly = lines.length > 0 && metadataOnlyPattern.test(lines[0]);
+                      // 서술문 패턴: 한글/영어 주어로 시작하는 문장 (화자 이름 포함)
+                      const hasNarrationStyle = lines.length >= 2 && 
+                        !lines[0].startsWith('"') && 
+                        !lines[0].startsWith('"') &&
+                        (firstLineIsMetadataOnly || /^[가-힣A-Za-z]/.test(lines[0]));
+                      // 📖 V520.18 (effectiveGenre는 V540.0에서 상단으로 이동됨)
+                      // 📖 V520.18: 패턴 기반 렌더링 - [이름] "대사" 패턴이 있으면 장르와 관계없이 V520 적용
+                      // 📖 V540.1: 정규식 확장 - 일반 따옴표("") 및 작은따옴표('') 지원 추가
+                      const hasVisualNarrativePatternWT = /\[[^\]]+\]\s*[\u201C\u201D""''][^"'\u201C\u201D]*[\u201C\u201D""'']/.test(turn.text);
+                      const isWebNovelFormat = hasVisualNarrativePatternWT
+                        || (effectiveGenre && isCreativeGenreFE(effectiveGenre.toLowerCase?.() || effectiveGenre))
+                        || (hasNarrationStyle && hasQuotedDialogue);
+                      
+                      // 🎬 V129.0: 첫 번째 발화자(주인공)는 오른쪽, 나머지는 왼쪽
+                      const isProtagonist = isScenarioMode && turn.speakerId === firstSpeakerId;
+                      // 🎬 V132.9: Director Mode 위치 우선순위: 현재 편집 > 저장된 위치 > 자동 배치
+                      const savedPosition = turn.speakerPosition;
+                      const isRightAligned = editedPosition 
+                        ? editedPosition === 'right' 
+                        : savedPosition 
+                          ? savedPosition === 'right'
+                          : isProtagonist;
+                      
+                      const charColor = isScenarioMode 
+                        ? getScenarioPastelColor(effectiveLabel) 
+                        : getCharacterColor(effectiveLabel);
+                      const avatarInitial = effectiveLabel.charAt(0)?.toUpperCase() || '?';
+                      let { displayName, role } = parseCharacterForAvatar(effectiveLabel);
+                      
+                      // 🎯 V80.6: speakerId 기반으로 speakerChips에서 정확한 정보 조회
+                      // speakerLabel에 역할이 없거나, 관점 목록과 일치시키기 위해 speakerChips 참조
+                      const matchingSpeaker = speakerChips.find(s => s.speakerId === turn.speakerId);
+                      if (matchingSpeaker) {
+                        displayName = matchingSpeaker.name; // 관점 목록과 동일한 이름 사용
+                        // 🎬 V128.0: 시나리오 모드에서는 자동 직함 숨김
+                        role = isScenarioMode ? '' : (matchingSpeaker.title || role);
+                      } else if (!role) {
+                        // speakerId 매칭 실패 시 이름 기반 fallback
+                        const fallbackSpeaker = speakerChips.find(s => 
+                          displayName.includes(s.name) || s.name.includes(displayName)
+                        );
+                        if (fallbackSpeaker?.title && !isScenarioMode) {
+                          role = fallbackSpeaker.title;
+                          displayName = fallbackSpeaker.name;
+                        } else if (fallbackSpeaker) {
+                          displayName = fallbackSpeaker.name;
+                          role = ''; // 🎬 V128.0: 시나리오 모드 직함 숨김
+                        }
+                      }
+                      
+                      // 🎬 V128.0: 시나리오 모드에서 자동 생성 직함 제거
+                      if (isScenarioMode) {
+                        role = '';
+                      }
+                      
+                      // 🎬 V129.0: Scene 타이틀 중앙 배치 검사 (--- Scene N --- 패턴)
+                      // 📖 V520.16: "Scene N 시작" 패턴도 Scene 타이틀로 감지하여 중복 렌더링 방지
+                      const isSceneTitle = /^---\s*Scene\s*\d+/i.test(turn.text.trim()) || 
+                                           /^【.*】$/.test(turn.text.trim()) ||
+                                           turn.text.trim().startsWith('---') && turn.text.trim().endsWith('---') ||
+                                           /^Scene\s*\d+\s*시작/i.test(turn.text.trim());
+                      
+                      // 📖 V520.16: Scene 타이틀 중복 필터링 - 이미 렌더링된 Scene 타이틀은 스킵
+                      if (isSceneTitle) {
+                        const sceneTitleKey = turn.text.trim().toLowerCase();
+                        if (renderedSceneTitles.has(sceneTitleKey)) {
+                          return null; // 중복 Scene 타이틀 스킵
+                        }
+                        renderedSceneTitles.add(sceneTitleKey);
+                      }
+                      
+                      // 🎬 V130.0: 지문(Stage Direction) 감지 - 3인 이상 대화에서만 특별 처리
+                      // 지문 패턴: (지문 텍스트), *액션*, [배경 설명]
+                      const isStageDirection = isScenarioMode && isMultilateralConversation && (
+                        (// *액션*
+                        (/^\(.*\)$/.test(turn.text.trim()) || // (지문)
+                        /^\*.*\*$/.test(turn.text.trim()) || /^\[.*\]$/.test(turn.text.trim())))    // [배경 설명]
+                      );
+                      
+                      // 🎬 V131.0: Scene 소개/내레이션 감지 (개선된 패턴 매칭)
+                      // Scene 소개는 말풍선 없이 중앙 정렬로 표시
+                      // 감지 기준: 텍스트 내용에 Scene 설정 태그 포함 또는 speakerId가 narrator
+                      
+                      // 확장된 Scene 소개 패턴 (대소문자 무관)
+                      const sceneIntroPatterns = [
+                        // 영어 태그
+                        /\[time\]/i, /\[location\]/i, /\[setting\]/i, /\[scene\]/i, /\[mood\]/i, /\[place\]/i,
+                        // 한국어 태그
+                        /\[시간\]/, /\[장소\]/, /\[배경\]/, /\[분위기\]/, /\[상황\]/,
+                        // 한국어 시간/장소 표현 (대괄호 포함)
+                        /\[늦은\s*(밤|오후|아침|저녁|새벽)/i,
+                        /\[어느\s*(날|늦은|이른|화창한)/i,
+                        /\[오후|오전|아침|저녁|밤|새벽]/,
+                        // 영어 시간 표현
+                        /\[(late|early|morning|evening|night|afternoon|dawn|dusk)/i,
+                        // 장소 시작 패턴
+                        /\[(서울|부산|대전|인천|카페|학교|공원|거리|집|사무실|연습실)/,
+                        /\[(seoul|tokyo|new york|café|school|park|street|home|office)/i
+                      ];
+                      
+                      const hasSceneIntroTag = sceneIntroPatterns.some(pattern => pattern.test(turn.text));
+                      
+                      // 내레이터/시스템 감지 (대소문자 무관)
+                      const speakerIdLower = (turn.speakerId || '').toLowerCase();
+                      const speakerLabelLower = (turn.speakerLabel || '').toLowerCase();
+                      const isNarratorSpeaker = 
+                        !turn.speakerId || 
+                        speakerIdLower === 'narrator' || 
+                        speakerIdLower === 'system' ||
+                        speakerIdLower.includes('narrator') ||
+                        !turn.speakerLabel ||
+                        speakerLabelLower.includes('narrator') ||
+                        speakerLabelLower.includes('내레이터') ||
+                        speakerLabelLower === '진행자' ||
+                        speakerLabelLower === '해설' ||
+                        speakerLabelLower === '나레이션';
+                      
+                      // 📖 V520.22: Visual Narrative 패턴이 있으면 isSceneIntro를 false로 → WebNovelContent로 렌더링
+                      // Scene 2+ continuation에서 __NARRATOR__로 저장되어도 [Name] "dialogue" 패턴이 있으면 V520 적용
+                      const isSceneIntro = isScenarioMode && (hasSceneIntroTag || isNarratorSpeaker) && !hasVisualNarrativePatternWT;
+                      
+                      // 🎬 V129.0 + V130.0 + V131.0 + V132.0: Scene 타이틀, 지문, Scene 소개는 중앙 배치
+                      // V132.0: Scene 박스도 편집/삭제 가능
+                      if (isScenarioMode && (isSceneTitle || isStageDirection || isSceneIntro)) {
+                        const isSceneBoxDeleted = directorEditedMessages[watchMessageId]?.deleted;
+                        // 🎬 V134.0: contentEditable 사용으로 normalizeSoftBreaks 불필요
+                        const sceneBoxContent = stripRoleLabelAndMetadata(directorEditedMessages[watchMessageId]?.content ?? turn.text);
+                        
+                        // 삭제된 Scene 박스는 표시하지 않음
+                        if (isSceneBoxDeleted && !isDirectorMode) {
+                          return null;
+                        }
+                        
+                        return (
+                          <div 
+                            key={`watch-${idx}-${watchMessageId}`} 
+                            className={`flex justify-center animate-fadeIn relative group ${isSceneBoxDeleted ? 'opacity-30' : ''}`} 
+                            data-testid={`watch-turn-${idx}`}
+                          >
+                            <div 
+                              data-bubble-id={watchMessageId}
+                              className={`text-center max-w-[95%] relative ${
+                              isSceneTitle 
+                                ? 'px-4 py-2 text-sm text-slate-400 italic border-t border-b border-slate-700/50' 
+                                : isSceneIntro
+                                ? 'px-6 py-4 text-sm text-slate-300 bg-slate-800/60 border border-slate-700 rounded-lg'
+                                : 'px-6 py-3 text-sm text-slate-400 italic opacity-70 w-full'
+                            } ${isSceneBoxDeleted ? 'line-through border-red-500/50' : ''}`}>
+                              {/* 🎬 V134.0: Director Mode - Scene 박스도 contentEditable div로 변경 */}
+                              {isDirectorMode ? (
+                                <div className="relative">
+                                  <div
+                                    contentEditable
+                                    suppressContentEditableWarning
+                                    onBlur={(e) => {
+                                      // 🎬 V134.2: innerHTML에서 명시적 <br>만 줄바꿈으로 추출 (레이아웃 줄바꿈 무시)
+                                      const newContent = getTextFromContentEditable(e.currentTarget);
+                                      if (newContent !== turn.text) {
+                                        updateDirectorEdit(watchMessageId, { content: newContent });
+                                      }
+                                    }}
+                                    className="w-full bg-slate-900/50 border border-slate-600 rounded text-sm text-slate-300 focus:outline-none focus:border-blue-500 min-h-[1.6em] whitespace-pre-wrap"
+                                    data-testid={`editable-scene-box-${idx}`}
+                                    dangerouslySetInnerHTML={{ 
+                                      __html: textToSafeHtml(sceneBoxContent)
+                                    }}
+                                  />
+                                  {/* 삭제/복원 버튼 */}
+                                  <div className="absolute -top-2 -right-2 flex gap-1">
+                                    {isSceneBoxDeleted ? (
+                                      <button
+                                        onClick={() => updateDirectorEdit(watchMessageId, { deleted: false })}
+                                        className="p-1.5 rounded-full bg-green-500/20 hover:bg-green-500/40 text-green-400 transition-colors"
+                                        title="복원"
+                                        data-testid={`button-restore-scene-${idx}`}
+                                      >
+                                        <RotateCcw className="w-3.5 h-3.5" />
+                                      </button>
+                                    ) : (
+                                      <button
+                                        onClick={() => updateDirectorEdit(watchMessageId, { deleted: true })}
+                                        className="p-1.5 rounded-full bg-red-500/20 hover:bg-red-500/40 text-red-400 transition-colors"
+                                        title="삭제"
+                                        data-testid={`button-delete-scene-${idx}`}
+                                      >
+                                        <Trash2 className="w-3.5 h-3.5" />
+                                      </button>
+                                    )}
+                                  </div>
+                                </div>
+                              ) : (
+                                sceneBoxContent
+                              )}
+                            </div>
+                          </div>
+                        );
+                      }
+                      // 🎯 V59.1: linkedReceiptIds를 fullCatalog에서 매칭하여 sources로 변환
+                      const turnSources: SourceChunk[] = (turn.linkedReceiptIds || [])
+                        .map(id => fullCatalog.find(c => c.id === id))
+                        .filter((c): c is typeof fullCatalog[number] => !!c)
+                        .map(c => ({
+                          title: c.title,
+                          url: c.url || '',
+                          text: c.snippet || '',
+                          id: c.id
+                        }));
+                      const turnConversationSources: SourceChunk[] = fullCatalog.map(c => ({ 
+                        title: c.title, 
+                        url: c.url || '', 
+                        text: c.snippet || '', 
+                        id: c.id 
+                      }));
+                      
+                      // 📖 V131.0: Watch Mode + 시나리오 모드 - 웹소설 스타일 렌더링
+                      // 📖 V136.1: isWebNovelFormat (fanfic/comedy)도 웹소설 스타일 렌더링 활성화
+                      // 🎬 V160.16: isWebNovelFormat일 때는 모든 콘텐츠를 WebNovelContent로 통일 (스타일 일관성)
+                      // 📖 V520.18: 입구 개방 - selectedGenre 없어도 effectiveGenre, 패턴, 또는 시나리오 모드로 진입
+                      if (isScenarioMode || isWebNovelFormat || hasVisualNarrativePatternWT || effectiveGenre) {
+                        // 📖 V131.1: 확장된 지문/내레이션 감지 패턴 (메인 렌더링과 동일)
+                        // 🎬 V160.16: isWebNovelFormat이 아닌 시나리오 모드에서만 사용 (debate/documentary)
+                        const narrationPatterns = [
+                          /^\(/, /^\*/,
+                          /^\[장면/, /^\[지문/, /^\[시간\]/, /^\[장소\]/, /^\[배경\]/, /^\[분위기\]/, /^\[상황\]/,
+                          /^\[time\]/i, /^\[location\]/i, /^\[setting\]/i, /^\[scene\]/i, /^\[mood\]/i, /^\[place\]/i,
+                          /^\[늦은/, /^\[어느/, /^\[오후/, /^\[오전/, /^\[아침/, /^\[저녁/, /^\[밤/, /^\[새벽/,
+                          /^\[(late|early|morning|evening|night|afternoon|dawn|dusk)/i,
+                        ];
+                        const trimmedText = turn.text.trim();
+                        const isNarrationContent = narrationPatterns.some(pattern => pattern.test(trimmedText));
+                        
+                        // 🎬 V160.12: 역할 라벨 및 메타데이터 제거 적용 (일반 bold/italic 유지)
+                        const rawWatchContent = directorEditedMessages[watchMessageId]?.content ?? turn.text;
+                        let watchContent = stripRoleLabelAndMetadata(rawWatchContent);
+                        
+                        // 📖 V520.11: 첫 번째 턴에서 제목 줄 제거 (헤더에 이미 표시되므로 중복 방지)
+                        // 안전한 방식: 정확히 일치하는 줄만 제거 (구두점/공백 차이 허용)
+                        if (idx === 0 && scenarioFields.title) {
+                          // 제목에서 알파벳/한글/숫자만 추출하여 정규화
+                          const normalizeTitle = (s: string) => 
+                            s.toLowerCase().replace(/[^a-z0-9가-힣ㄱ-ㅎㅏ-ㅣ]/g, '');
+                          const titleNorm = normalizeTitle(scenarioFields.title);
+                          const lines = watchContent.split('\n');
+                          let removed = false;
+                          // 첫 3줄 내에서 제목과 정확히 일치하는 줄만 제거
+                          for (let i = 0; i < Math.min(3, lines.length); i++) {
+                            const lineNorm = normalizeTitle(lines[i]);
+                            // 정규화된 문자열이 정확히 일치하면 제거 (단독 제목 줄만)
+                            if (lineNorm.length > 0 && lineNorm === titleNorm) {
+                              lines.splice(i, 1);
+                              removed = true;
+                              break;
+                            }
+                          }
+                          if (removed) {
+                            // 앞부분 빈 줄 제거
+                            while (lines.length > 0 && lines[0].trim() === '') {
+                              lines.shift();
+                            }
+                            watchContent = lines.join('\n');
+                          }
+                        }
+                        
+                        return (
+                          <div 
+                            key={`watch-${idx}-${watchMessageId}`} 
+                            className={NOVEL_STYLE.container}
+                            data-testid={`watch-novel-${idx}`}
+                          >
+                            {/* 🎬 V160.16: isWebNovelFormat(fanfic/comedy)일 때는 모든 콘텐츠를 WebNovelContent로 렌더링 */}
+                            {/* WebNovelContent가 내부적으로 지문/대사를 분리하므로 외부 분기 불필요 */}
+                            {isNarrationContent && !isWebNovelFormat ? (
+                              // 지문/내레이션 스타일 (debate/documentary 등 비-웹소설 시나리오용)
+                              (<div className={NOVEL_STYLE.narration}>
+                                {isDirectorMode ? (
+                                  <div
+                                    contentEditable
+                                    suppressContentEditableWarning
+                                    onBlur={(e) => {
+                                      const newContent = getTextFromContentEditable(e.currentTarget);
+                                      updateDirectorEdit(watchMessageId, { content: newContent });
+                                    }}
+                                    onKeyDown={(e) => {
+                                      if (e.key === 'Enter' && !e.shiftKey) {
+                                        e.preventDefault();
+                                        e.currentTarget.blur();
+                                      }
+                                    }}
+                                    className={NOVEL_STYLE.editable}
+                                    data-testid={`editable-watch-narration-${idx}`}
+                                    dangerouslySetInnerHTML={{ 
+                                      __html: textToSafeHtml(watchContent)
+                                    }}
+                                  />
+                                ) : (
+                                  <span>{watchContent}</span>
+                                )}
+                              </div>)
+                            ) : (
+                              // 📖 V136.0: 웹소설 포맷 - fanfic/comedy에서는 서술문에 화자가 포함되어 있으므로 이름 라벨 숨김
+                              // 대사 스타일: 기존 "[화자 이름]: 대사" vs V136.0 "서술문 + 대사" (이름 라벨 없음)
+                              (<div className={isWebNovelFormat ? NOVEL_STYLE.webNovelBlock : NOVEL_STYLE.dialogue}>
+                                {/* 📖 V136.0: 웹소설 포맷에서는 displayName: 라벨 숨김 (서술문이 화자 식별) */}
+                                {!isWebNovelFormat && (
+                                  <span 
+                                    className={NOVEL_STYLE.speaker}
+                                    style={{ color: charColor.primary }}
+                                  >
+                                    {isDirectorMode ? (
+                                      <input
+                                        type="text"
+                                        key={`watch-novel-name-${watchMessageId}-${displayName}`}
+                                        defaultValue={directorEditedMessages[watchMessageId]?.senderName ?? displayName}
+                                        onBlur={(e) => {
+                                          const newName = e.target.value.trim();
+                                          const originalValue = directorEditedMessages[watchMessageId]?.senderName ?? displayName;
+                                          if (newName && newName !== originalValue) {
+                                            setCascadeDialog({
+                                              type: 'name',
+                                              messageId: watchMessageId,
+                                              originalName: displayName,
+                                              newName: newName,
+                                            });
+                                          }
+                                        }}
+                                        onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+                                        className="bg-transparent border-b border-amber-500/50 focus:border-amber-500 focus:outline-none font-semibold"
+                                        style={{ color: charColor.primary }}
+                                        data-testid={`watch-novel-edit-name-${idx}`}
+                                      />
+                                    ) : (
+                                      displayName
+                                    )}
+                                    :
+                                  </span>
+                                )}
+                                {/* 📖 V136.0: 웹소설 포맷은 서술문+대사 전체를 그대로 렌더링 (따옴표 감싸기 생략) */}
+                                {isWebNovelFormat ? (
+                                  <div className={NOVEL_STYLE.webNovelContent}>
+                                    {isDirectorMode ? (
+                                      <div
+                                        contentEditable
+                                        suppressContentEditableWarning
+                                        onBlur={(e) => {
+                                          const newContent = getTextFromContentEditable(e.currentTarget);
+                                          updateDirectorEdit(watchMessageId, { content: newContent });
+                                        }}
+                                        onKeyDown={(e) => {
+                                          if (e.key === 'Enter' && !e.shiftKey) {
+                                            e.preventDefault();
+                                            e.currentTarget.blur();
+                                          }
+                                        }}
+                                        className={NOVEL_STYLE.editable}
+                                        data-testid={`editable-watch-webnovel-${idx}`}
+                                        dangerouslySetInnerHTML={{ 
+                                          __html: textToSafeHtml(watchContent)
+                                        }}
+                                      />
+                                    ) : (
+                                      <WebNovelContent 
+                                        content={watchContent} 
+                                        speakerColor={directorEditedMessages[watchMessageId]?.textColor}
+                                        narrationColor={directorEditedMessages[watchMessageId]?.narrationColor}
+                                      />
+                                    )}
+                                  </div>
+                                ) : (
+                                  <>
+                                    {/* 📖 V131.2: 따옴표는 contentEditable 외부에 배치하여 중복 방지 */}
+                                    <span className={NOVEL_STYLE.quote}>
+                                      <span className="select-none pointer-events-none">"</span>
+                                      {isDirectorMode ? (
+                                        <span
+                                          contentEditable
+                                          suppressContentEditableWarning
+                                          onBlur={(e) => {
+                                            const newContent = getTextFromContentEditable(e.currentTarget);
+                                            updateDirectorEdit(watchMessageId, { content: newContent });
+                                          }}
+                                          onKeyDown={(e) => {
+                                            if (e.key === 'Enter' && !e.shiftKey) {
+                                              e.preventDefault();
+                                              e.currentTarget.blur();
+                                            }
+                                          }}
+                                          className={NOVEL_STYLE.editable}
+                                          data-testid={`editable-watch-dialogue-${idx}`}
+                                          dangerouslySetInnerHTML={{ 
+                                            __html: textToSafeHtml(watchContent)
+                                          }}
+                                        />
+                                      ) : (
+                                        watchContent
+                                      )}
+                                      <span className="select-none pointer-events-none">"</span>
+                                    </span>
+                                  </>
+                                )}
+                              </div>)
+                            )}
+                          </div>
+                        );
+                      }
+                      
+                      // 일반 Watch Mode - 기존 말풍선 스타일
+                      return (
+                        <div key={`watch-${idx}-${watchMessageId}`} className={`flex ${isScenarioMode && isRightAligned ? 'justify-end' : (editedPosition === 'right' ? 'justify-end' : 'justify-start')} animate-fadeIn`} data-testid={`watch-turn-${idx}`}>
+                          {/* 🎬 V129.0: 모바일 최적화 - 80% 너비 제한 */}
+                          <div className={isScenarioMode ? "max-w-[80%] sm:max-w-[75%]" : "max-w-[95%] sm:max-w-[85%]"}>
+                            {/* 🎯 V129.0: 좌우 정렬에 따른 레이아웃 변경 */}
+                            {/* 🎬 V130.0: 연속 발화 시 세로 길이 최적화 */}
+                            <div className={`relative ${isScenarioMode && isRightAligned ? 'flex flex-col items-end' : ''}`}>
+                              {/* 🎯 아바타 - 오른쪽 정렬 시 숨김, 연속 발화 시에도 숨김 */}
+                              {!(isScenarioMode && isRightAligned) && !(isScenarioMode && isConsecutiveSameSpeaker) && (
+                                <div 
+                                  className="absolute -left-1 top-0 w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-white font-bold text-lg shadow-md"
+                                  style={{ backgroundColor: charColor.primary }}
+                                >
+                                  {avatarInitial}
+                                </div>
+                              )}
+                              
+                              {/* 이름+역할 헤더와 말풍선 */}
+                              {/* 🎬 V130.0: 연속 발화 시 ml-12 유지하되 왼쪽 정렬 시에만 (아바타 공간 확보) */}
+                              <div className={isScenarioMode && isRightAligned ? '' : 'ml-12 sm:ml-14'}>
+                                {/* 🎯 V129.0 + V130.0: 이름+역할 헤더 - 오른쪽 정렬 또는 연속 발화 시 생략 */}
+                                {!(isScenarioMode && isConsecutiveSameSpeaker) ? (
+                                <div className={`flex items-baseline gap-2 mb-1 min-w-0 ${isScenarioMode && isRightAligned ? 'justify-end' : ''}`}>
+                                  {/* 🎬 V94.7: Director Mode - Watch Mode 메시지도 이름 편집 가능 */}
+                                  {isDirectorMode ? (
+                                    <input
+                                      type="text"
+                                      key={`watch-name-input-${watchMessageId}-${directorEditedMessages[watchMessageId]?.senderName || displayName}`}
+                                      defaultValue={directorEditedMessages[watchMessageId]?.senderName ?? displayName}
+                                      onBlur={(e) => {
+                                        const newName = e.target.value.trim();
+                                        const originalValue = directorEditedMessages[watchMessageId]?.senderName ?? displayName;
+                                        if (newName && newName !== originalValue) {
+                                          setCascadeDialog({
+                                            type: 'name',
+                                            messageId: watchMessageId,
+                                            originalName: displayName,
+                                            newName: newName,
+                                          });
+                                        }
+                                      }}
+                                      onKeyDown={(e) => {
+                                        if (e.key === 'Enter') {
+                                          e.currentTarget.blur();
+                                        }
+                                      }}
+                                      className="font-semibold text-sm sm:text-base bg-transparent border-b border-amber-500/50 focus:border-amber-500 focus:outline-none px-1"
+                                      style={{ color: charColor.primary, maxWidth: '180px' }}
+                                      data-testid={`input-edit-watch-name-${idx}`}
+                                    />
+                                  ) : (
+                                    <span 
+                                      className="font-semibold text-sm sm:text-base truncate"
+                                      style={{ color: charColor.primary }}
+                                    >
+                                      {displayName}
+                                    </span>
+                                  )}
+                                  {role && (
+                                    <span className="text-xs sm:text-sm text-slate-400 truncate">
+                                      {role}
+                                    </span>
+                                  )}
+                                  
+                                  {/* 🎬 V94.8: Director Mode - Watch Mode 편집 툴바 */}
+                                  {isDirectorMode && (
+                                    <div className="flex items-center gap-1 ml-auto">
+                                      {/* 위치 변경 토글 */}
+                                      <button
+                                        onClick={() => {
+                                          const isCurrentlyLeft = editedPosition ? editedPosition === 'left' : true;
+                                          setCascadeDialog({
+                                            type: 'position',
+                                            messageId: watchMessageId,
+                                            originalName: displayName,
+                                            newPosition: isCurrentlyLeft ? 'right' : 'left',
+                                          });
+                                        }}
+                                        className="p-1 rounded hover:bg-amber-500/20 text-amber-400 transition-colors"
+                                        title="위치 변경"
+                                        data-testid={`button-swap-watch-position-${idx}`}
+                                      >
+                                        <ArrowLeftRight className="w-4 h-4" />
+                                      </button>
+                                      {/* 삭제 버튼 */}
+                                      <button
+                                        onClick={() => updateDirectorEdit(watchMessageId, { deleted: true })}
+                                        className="p-1 rounded hover:bg-red-500/20 text-red-400 transition-colors"
+                                        title="삭제"
+                                        data-testid={`button-delete-watch-message-${idx}`}
+                                      >
+                                        <Trash2 className="w-4 h-4" />
+                                      </button>
+                                    </div>
+                                  )}
+                                </div>
+                                ) : null}
+                                
+                                {/* 🎬 V128.0 + V129.0 + V130.0 + V132.0: 말풍선 - 좌우 정렬에 따른 꼬리 포함 메신저 스타일 */}
+                                {/* 🎬 V130.0: 연속 발화 시 간격 축소 */}
+                                {/* 🎬 V132.0: Director Mode에서 말풍선 내용 편집 가능 */}
+                                <div className={`flex-1 relative group ${isScenarioMode && isConsecutiveSameSpeaker ? 'mt-1' : ''}`}>
+                                  <div
+                                    data-bubble-id={watchMessageId}
+                                    className={`${BUBBLE_STYLE.container} ${BUBBLE_STYLE.text} relative ${
+                                      isScenarioMode 
+                                        ? isRightAligned 
+                                          ? BUBBLE_STYLE.roundedRight
+                                          : BUBBLE_STYLE.roundedLeft
+                                        : BUBBLE_STYLE.rounded
+                                    }`}
+                                    style={{ 
+                                      backgroundColor: charColor.light,
+                                      borderColor: charColor.border
+                                    }}
+                                  >
+                                    {/* 🎬 V134.0: Director Mode - contentEditable div로 변경 (prose와 동일한 렌더링) */}
+                                    {isDirectorMode ? (
+                                      <div
+                                        contentEditable
+                                        suppressContentEditableWarning
+                                        onBlur={(e) => {
+                                          // 🎬 V134.2: innerHTML에서 명시적 <br>만 줄바꿈으로 추출 (레이아웃 줄바꿈 무시)
+                                          const newContent = getTextFromContentEditable(e.currentTarget);
+                                          updateDirectorEdit(watchMessageId, { content: newContent });
+                                        }}
+                                        onKeyDown={(e) => {
+                                          // 🎬 V134.2: Shift+Enter만 줄바꿈, Enter는 blur 처리
+                                          if (e.key === 'Enter') {
+                                            if (e.shiftKey) {
+                                              e.preventDefault();
+                                              document.execCommand('insertLineBreak');
+                                            } else {
+                                              e.preventDefault();
+                                              e.currentTarget.blur();
+                                            }
+                                          }
+                                        }}
+                                        className={`${BUBBLE_STYLE.text} ${BUBBLE_STYLE.editable}`}
+                                        data-testid={`editable-bubble-content-${idx}`}
+                                        dangerouslySetInnerHTML={{ 
+                                          __html: textToSafeHtml(directorEditedMessages[watchMessageId]?.content ?? turn.text)
+                                        }}
+                                      />
+                                    ) : (
+                                      /* 🎬 V128.0: 시나리오 모드에서 citation/heart 숨김 */
+                                      (<div className={`${BUBBLE_STYLE.text} [&_p]:text-slate-100 [&_li]:text-slate-100 [&_span]:text-slate-100`}>
+                                        <CitationContent
+                                          content={directorEditedMessages[watchMessageId]?.content ?? turn.text}
+                                          languageCode={countryConfig.languageCode}
+                                          sources={undefined}
+                                          metadata={{ type: 'inferred', referenceSources: turn.linkedReceiptIds || [] }}
+                                          conversationSources={turnSources}
+                                          isLastChunk={true}
+                                          references={turn.references || []}
+                                          hideReactionsAndCitations={isScenarioMode}
+                                          likeButton={isScenarioMode ? undefined : (
+                                            <button
+                                              type="button"
+                                              onClick={() => toggleMessageLike(watchMessageId, turn.speakerLabel)}
+                                              className="flex-shrink-0 flex items-center gap-1 px-1.5 py-0.5 rounded transition-all hover:scale-105 active:scale-95 relative touch-manipulation cursor-pointer"
+                                              data-testid={`button-like-watch-${idx}`}
+                                              aria-label="좋아요"
+                                            >
+                                              {messageLikesState[watchMessageId]?.showPlusOne && (
+                                                <span 
+                                                  className="absolute -top-3 left-1/2 -translate-x-1/2 text-xs font-bold text-red-400 animate-float-up pointer-events-none"
+                                                >
+                                                  +1
+                                                </span>
+                                              )}
+                                              <span className={`text-sm font-medium ${
+                                                messageLikesState[watchMessageId]?.isLiked 
+                                                  ? 'text-red-400' 
+                                                  : 'text-slate-400'
+                                              }`}>
+                                                {(messageLikesState[watchMessageId]?.count || 0) > 0 
+                                                  ? messageLikesState[watchMessageId]?.count
+                                                  : ''}
+                                              </span>
+                                              {messageLikesState[watchMessageId]?.isLiked ? (
+                                                <span className="text-red-500 text-base">❤️</span>
+                                              ) : (
+                                                <span className="text-slate-400 text-base">♡</span>
+                                              )}
+                                            </button>
+                                          )}
+                                          fullCatalog={fullCatalog}
+                                        />
+                                      </div>)
+                                    )}
                                   </div>
                                 </div>
                               </div>
-                            );
-                          })}
-                      </div>
-                    );
-                  })()}
-
-                {/* 🎬 V59.0: Watch Mode 비활성 경고 메시지 (방장으로부터) */}
-                {watchInactivityWarning && (
-                  <div
-                    className="animate-fadeIn"
-                    data-testid="watch-inactivity-warning"
-                  >
-                    <div className="flex justify-start">
-                      <div className="max-w-[95%] sm:max-w-[85%]">
-                        <div className="relative">
-                          {/* 방장 아바타 */}
-                          <div className="absolute -left-1 top-0 w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-white font-bold text-lg shadow-md bg-gradient-to-br from-red-500 to-orange-500">
-                            🚨
+                            </div>
                           </div>
-
-                          <div className="ml-12 sm:ml-14">
-                            {/* 방장 헤더 */}
-                            <div className="flex items-baseline gap-2 mb-1 min-w-0">
-                              <span className="font-semibold text-sm sm:text-base text-red-400">
-                                방장
-                              </span>
-                              <span className="text-xs sm:text-sm text-slate-400">
-                                시스템
-                              </span>
-                            </div>
-
-                            {/* 경고 메시지 버블 */}
-                            <div className="rounded-2xl px-4 py-3 shadow-sm border border-red-500/50 bg-red-500/10">
-                              <p className="text-red-300 text-[16px] leading-[1.6]">
-                                ⚠️ 오랫동안 반응이 없네요! 30초 내에 질문하거나
-                                반응하지 않으면 대화방에서 나가게 됩니다.
-                              </p>
-                              <button
-                                onClick={() => {
-                                  watchUserRespondedRef.current = true;
-                                  setWatchInactivityWarning(false);
-                                  if (watchKickTimerRef.current) {
-                                    clearTimeout(watchKickTimerRef.current);
-                                    watchKickTimerRef.current = null;
-                                  }
-                                  console.log(
-                                    "[WATCH] User dismissed warning, staying in room",
-                                  );
-                                }}
-                                className="mt-2 px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-lg font-medium transition-colors"
-                                data-testid="button-stay-in-room"
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
+              
+              {/* 🎬 V59.1: Watch Mode 타이핑 인디케이터 - 펄스 효과 + 동시 타이핑 지원 */}
+              {watchState === 'running' && typingState.visible && typingState.speakerLabels.length > 0 && (() => {
+                const isDualTyping = typingState.speakerLabels.length >= 2;
+                
+                return (
+                  <div className="space-y-2 animate-fadeIn" data-testid="watch-mode-typing">
+                    {typingState.speakerLabels.slice(0, 2).map((speakerName, speakerIdx) => {
+                      const speakerId = typingState.speakerIds?.[speakerIdx];
+                      const charColor = getCharacterColor(speakerName);
+                      const avatarInitial = speakerName?.charAt(0)?.toUpperCase() || '?';
+                      let { displayName, role } = parseCharacterForAvatar(speakerName);
+                      
+                      // 🎯 V80.6: speakerId 기반으로 speakerChips에서 정확한 정보 조회
+                      const matchingSpeaker = speakerId 
+                        ? speakerChips.find(s => s.speakerId === speakerId)
+                        : null;
+                      if (matchingSpeaker) {
+                        displayName = matchingSpeaker.name;
+                        role = matchingSpeaker.title || role;
+                      } else if (!role) {
+                        // speakerId 매칭 실패 시 이름 기반 fallback
+                        const fallbackSpeaker = speakerChips.find(s => 
+                          displayName.includes(s.name) || s.name.includes(displayName)
+                        );
+                        if (fallbackSpeaker?.title) {
+                          role = fallbackSpeaker.title;
+                          displayName = fallbackSpeaker.name;
+                        }
+                      }
+                      
+                      return (
+                        <div key={speakerIdx} className="flex justify-start">
+                          <div className="max-w-[95%] sm:max-w-[85%]">
+                            <div className="relative">
+                              {/* 아바타 */}
+                              <div 
+                                className="absolute -left-1 top-0 w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-white font-bold text-lg shadow-md"
+                                style={{ backgroundColor: charColor.primary }}
                               >
-                                계속 있을게요
-                              </button>
+                                {avatarInitial}
+                              </div>
+                              
+                              {/* 이름 헤더와 타이핑 버블 */}
+                              <div className="ml-12 sm:ml-14">
+                                {/* 이름 헤더 */}
+                                <div className="flex items-baseline gap-2 mb-1 min-w-0">
+                                  <span 
+                                    className="font-semibold text-sm sm:text-base truncate"
+                                    style={{ color: charColor.primary }}
+                                  >
+                                    {displayName}
+                                  </span>
+                                  {role && (
+                                    <span className="text-xs sm:text-sm text-slate-400 truncate">
+                                      {role}
+                                    </span>
+                                  )}
+                                </div>
+                                
+                                {/* 타이핑 버블 - 펄스 효과 */}
+                                <div
+                                  className={`inline-flex rounded-2xl px-4 py-3 shadow-sm border transition-opacity ${
+                                    typingState.isPulsing ? 'opacity-100' : 'opacity-60'
+                                  }`}
+                                  style={{ 
+                                    backgroundColor: charColor.light,
+                                    borderColor: charColor.border
+                                  }}
+                                >
+                                  <div className="flex items-center gap-1.5">
+                                    <div 
+                                      className="w-2.5 h-2.5 rounded-full animate-bounce"
+                                      style={{ backgroundColor: charColor.primary, animationDelay: '0ms', animationDuration: '0.6s' }} 
+                                    />
+                                    <div 
+                                      className="w-2.5 h-2.5 rounded-full animate-bounce"
+                                      style={{ backgroundColor: charColor.primary, animationDelay: '150ms', animationDuration: '0.6s' }} 
+                                    />
+                                    <div 
+                                      className="w-2.5 h-2.5 rounded-full animate-bounce"
+                                      style={{ backgroundColor: charColor.primary, animationDelay: '300ms', animationDuration: '0.6s' }} 
+                                    />
+                                  </div>
+                                </div>
+                                
+                                {/* 동시 타이핑일 때 힌트 */}
+                                {isDualTyping && speakerIdx === 0 && (
+                                  <div className="text-xs text-slate-500 mt-1">
+                                    +1 {countryConfig?.languageCode === 'ko' ? '입력 중' : 'typing'}...
+                                  </div>
+                                )}
+                              </div>
                             </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
+              
+              {/* 🎬 V59.0: Watch Mode 비활성 경고 메시지 (방장으로부터) */}
+              {watchInactivityWarning && (
+                <div className="animate-fadeIn" data-testid="watch-inactivity-warning">
+                  <div className="flex justify-start">
+                    <div className="max-w-[95%] sm:max-w-[85%]">
+                      <div className="relative">
+                        {/* 방장 아바타 */}
+                        <div 
+                          className="absolute -left-1 top-0 w-10 h-10 sm:w-11 sm:h-11 rounded-full flex items-center justify-center text-white font-bold text-lg shadow-md bg-gradient-to-br from-red-500 to-orange-500"
+                        >
+                          🚨
+                        </div>
+                        
+                        <div className="ml-12 sm:ml-14">
+                          {/* 방장 헤더 */}
+                          <div className="flex items-baseline gap-2 mb-1 min-w-0">
+                            <span className="font-semibold text-sm sm:text-base text-red-400">
+                              방장
+                            </span>
+                            <span className="text-xs sm:text-sm text-slate-400">
+                              시스템
+                            </span>
+                          </div>
+                          
+                          {/* 경고 메시지 버블 */}
+                          <div
+                            className="rounded-2xl px-4 py-3 shadow-sm border border-red-500/50 bg-red-500/10"
+                          >
+                            <p className="text-red-300 text-[16px] leading-[1.6]">
+                              ⚠️ 오랫동안 반응이 없네요! 30초 내에 질문하거나 반응하지 않으면 대화방에서 나가게 됩니다.
+                            </p>
+                            <button
+                              onClick={() => {
+                                watchUserRespondedRef.current = true;
+                                setWatchInactivityWarning(false);
+                                if (watchKickTimerRef.current) {
+                                  clearTimeout(watchKickTimerRef.current);
+                                  watchKickTimerRef.current = null;
+                                }
+                                console.log('[WATCH] User dismissed warning, staying in room');
+                              }}
+                              className="mt-2 px-4 py-2 bg-blue-500 hover:bg-blue-600 text-white rounded-lg font-medium transition-colors"
+                              data-testid="button-stay-in-room"
+                            >
+                              계속 있을게요
+                            </button>
                           </div>
                         </div>
                       </div>
                     </div>
                   </div>
-                )}
+                </div>
+              )}
+              
+              <div ref={messagesEndRef} />
+            </div>
+          </div>)
+        )}
+      </div>
+      
+      {/* 3. 하단 영역 (질문 입력 및 흥미 유발) - 고정: 스크롤 영향 없음 */}
+      {/* 📖 V133.0: 시나리오 모드 푸터 - 다크 페이퍼 테마 적용 */}
+      <div className={`sticky bottom-0 z-50 border-t overflow-x-hidden ${selectedGenre && viewMode !== 'HOME' ? 'border-slate-700/50 bg-[#0a1929]/95 backdrop-blur-sm' : 'border-slate-800 bg-slate-900'}`}>
+        <div className="max-w-6xl mx-auto space-y-3 p-4">
+          {/* 🎬 V520.22: HOME 뷰 - 고정 액션 바 (보관함 + AI 채우기/Next) */}
+          {viewMode === 'HOME' && (
+            <div className="max-w-2xl mx-auto">
+              {renderScenarioActionBar()}
+            </div>
+          )}
+          
+          {/* 🔮 Palantir Prediction Button - PLTR 토론방에서만 표시 (stockQuoteData.ticker로 판별) */}
+          {palantirRoundData && stockQuoteData?.ticker === 'PLTR' && displayedMessages.length > 0 && !isWaitingForResponse && (
+            <div className="flex justify-center mb-2">
+              <button
+                onClick={() => setIsPalantirPredictionModalOpen(true)}
+                className="flex items-center gap-2 px-4 py-3 bg-gradient-to-r from-amber-500 to-orange-500 text-white font-bold rounded-full shadow-lg hover:shadow-xl transition-all hover:scale-105"
+                data-testid="palantir-predict-button"
+              >
+                <TrendingUp className="w-5 h-5" />
+                {getUITranslation('predictStockPrice')}
+              </button>
+            </div>
+          )}
+          
+          {/* 📈 Stock Prediction Button - PLTR 외 다른 주식 대화방에서 표시 (뉴스 대화방 제외) */}
+          {stockQuoteData && stockQuoteData.ticker !== 'PLTR' && !currentNewsForBetting && displayedMessages.length > 0 && !isWaitingForResponse && (
+            <div className="flex justify-center mb-2">
+              <button
+                onClick={() => setIsStockPredictionModalOpen(true)}
+                className="flex items-center gap-2 px-4 py-3 bg-gradient-to-r from-amber-500 to-orange-500 text-white font-bold rounded-full shadow-lg hover:shadow-xl transition-all hover:scale-105"
+                data-testid="stock-predict-button"
+              >
+                <TrendingUp className="w-5 h-5" />
+                <Target className="w-4 h-4" />
+                주가 예측하기
+              </button>
+            </div>
+          )}
+          
+          {/* 🎰 News Betting Button - 뉴스 대화방에서 배팅 버튼 표시 (controversyScore >= 6) */}
+          {currentNewsForBetting && (currentNewsForBetting.controversyScore ?? 0) >= 6 && displayedMessages.length > 0 && !isWaitingForResponse && (
+            <div className="flex justify-center mb-2">
+              <button
+                onClick={() => {
+                  if (currentNewsForBetting) {
+                    setBettingNews({
+                      newsId: currentNewsForBetting.id,
+                      newsTitle: currentNewsForBetting.transformedTitle || currentNewsForBetting.title,
+                      cleanTitle: cleanNewsTitle(currentNewsForBetting.title),
+                      sideA: currentNewsForBetting.sideA || '찬성',
+                      sideB: currentNewsForBetting.sideB || '반대',
+                      briefingA: currentNewsForBetting.briefingA,
+                      briefingB: currentNewsForBetting.briefingB,
+                      initialChoice: 'A',
+                    });
+                  }
+                }}
+                className="flex items-center gap-2 px-4 py-3 bg-gradient-to-r from-purple-500 to-pink-500 text-white font-bold rounded-full shadow-lg hover:shadow-xl transition-all hover:scale-105"
+                data-testid="news-betting-button"
+              >
+                <Target className="w-5 h-5" />
+                🎰 배팅하기
+              </button>
+            </div>
+          )}
+          
+          {/* 🎯 V55.2: 스피커 칩 가로 스크롤 리스트 완전 제거됨 - 하단 관점목록 버튼으로 대체 */}
 
-                <div ref={messagesEndRef} />
+          {/* 🎬 V161.9: Scene 전환 팝업 완전 삭제됨 - 사용자 요청에 의해 기능 제거 */}
+          
+          {/* 🎬 V108.0: Scene 진행 표시 (상단 인디케이터) - 간소화 */}
+          {viewMode === 'CHAT' && currentSceneNumber > 0 && displayedMessages.length > 0 && selectedGenre && (
+            <div className="flex justify-center mb-2">
+              <div className="flex items-center gap-2 px-3 py-1 bg-slate-800/60 border border-slate-700 rounded-full text-xs">
+                <span className="text-purple-400 font-medium">{t('callnask:director.scene')} {currentSceneNumber}</span>
+                <div className="w-px h-3 bg-slate-600" />
+                <span className="text-slate-400">{turnsInCurrentScene} {t('callnask:director.turns')}</span>
               </div>
             </div>
           )}
-        </div>
 
-        {/* 3. 하단 영역 (질문 입력 및 흥미 유발) - 고정: 스크롤 영향 없음 */}
-        {/* 📖 V133.0: 시나리오 모드 푸터 - 다크 페이퍼 테마 적용 */}
-        <div
-          className={`sticky bottom-0 z-50 border-t overflow-x-hidden ${selectedGenre && viewMode !== "HOME" ? "border-slate-700/50 bg-[#0a1929]/95 backdrop-blur-sm" : "border-slate-800 bg-slate-900"}`}
-        >
-          <div className="max-w-6xl mx-auto space-y-3 p-4">
-            {/* 🎬 V520.22: HOME 뷰 - 고정 액션 바 (보관함 + AI 채우기/Next) */}
-            {viewMode === "HOME" && (
-              <div className="max-w-2xl mx-auto">
-                {renderScenarioActionBar()}
-              </div>
-            )}
-
-            {/* 🔮 Palantir Prediction Button - PLTR 토론방에서만 표시 (stockQuoteData.ticker로 판별) */}
-            {palantirRoundData &&
-              stockQuoteData?.ticker === "PLTR" &&
-              displayedMessages.length > 0 &&
-              !isWaitingForResponse && (
-                <div className="flex justify-center mb-2">
-                  <button
-                    onClick={() => setIsPalantirPredictionModalOpen(true)}
-                    className="flex items-center gap-2 px-4 py-3 bg-gradient-to-r from-amber-500 to-orange-500 text-white font-bold rounded-full shadow-lg hover:shadow-xl transition-all hover:scale-105"
-                    data-testid="palantir-predict-button"
-                  >
-                    <TrendingUp className="w-5 h-5" />
-                    {getUITranslation("predictStockPrice")}
-                  </button>
+          {/* 🎯 V59.0: 하단 액션 바 - Director's Note / Ask (편집 모드에서는 숨김) */}
+          {viewMode === 'CHAT' && lastMessage && !isDirectorMode && (
+            <div className="pt-2 px-3 pb-3">
+              {/* 🎬 V59.0: Watch Mode 팁 말풍선 - 진행률 표시 제거 */}
+              {watchState === 'running' && currentTurnIndex <= 3 && (
+                <div 
+                  className={`text-center mb-2 transition-opacity duration-700 ${currentTurnIndex === 3 ? 'opacity-0' : 'opacity-100'}`}
+                >
+                  <span className="inline-flex items-center gap-1 px-3 py-1.5 bg-cyan-500/20 border border-cyan-500/40 rounded-full text-xs text-cyan-400 animate-pulse">
+                    💡 참견하거나 다른 질문자를 소환할 수 있습니다
+                  </span>
                 </div>
               )}
-
-            {/* 📈 Stock Prediction Button - PLTR 외 다른 주식 대화방에서 표시 (뉴스 대화방 제외) */}
-            {stockQuoteData &&
-              stockQuoteData.ticker !== "PLTR" &&
-              !currentNewsForBetting &&
-              displayedMessages.length > 0 &&
-              !isWaitingForResponse && (
-                <div className="flex justify-center mb-2">
+              
+              <div className="flex gap-2">
+                {/* 🎬 V115.2: Director's Note 버튼 - 연출 전용 팝업 */}
+                {selectedGenre ? (
                   <button
-                    onClick={() => setIsStockPredictionModalOpen(true)}
-                    className="flex items-center gap-2 px-4 py-3 bg-gradient-to-r from-amber-500 to-orange-500 text-white font-bold rounded-full shadow-lg hover:shadow-xl transition-all hover:scale-105"
-                    data-testid="stock-predict-button"
+                    onClick={handleOpenDirectorsNote}
+                    disabled={sendMessageMutation.isPending || isWaitingForResponse}
+                    className="flex-1 py-3 bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 rounded-xl text-white font-medium disabled:opacity-50 disabled:cursor-not-allowed transition-all text-sm flex items-center justify-center gap-2"
+                    data-testid="button-directors-note"
                   >
-                    <TrendingUp className="w-5 h-5" />
-                    <Target className="w-4 h-4" />
-                    주가 예측하기
+                    <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                      <path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>
+                    </svg>
+                    {t('callnask:director.directorsNote')}
                   </button>
-                </div>
-              )}
-
-            {/* 🎰 News Betting Button - 뉴스 대화방에서 배팅 버튼 표시 (controversyScore >= 6) */}
-            {currentNewsForBetting &&
-              (currentNewsForBetting.controversyScore ?? 0) >= 6 &&
-              displayedMessages.length > 0 &&
-              !isWaitingForResponse && (
-                <div className="flex justify-center mb-2">
+                ) : (
                   <button
                     onClick={() => {
-                      if (currentNewsForBetting) {
-                        setBettingNews({
-                          newsId: currentNewsForBetting.id,
-                          newsTitle:
-                            currentNewsForBetting.transformedTitle ||
-                            currentNewsForBetting.title,
-                          cleanTitle: cleanNewsTitle(
-                            currentNewsForBetting.title,
-                          ),
-                          sideA: currentNewsForBetting.sideA || "찬성",
-                          sideB: currentNewsForBetting.sideB || "반대",
-                          briefingA: currentNewsForBetting.briefingA,
-                          briefingB: currentNewsForBetting.briefingB,
-                          initialChoice: "A",
-                        });
-                      }
+                      setShowSuggestedQuestionsSheet(true);
+                      setIsCustomInputMode(true);
+                      setCustomQuestionInput('');
                     }}
-                    className="flex items-center gap-2 px-4 py-3 bg-gradient-to-r from-purple-500 to-pink-500 text-white font-bold rounded-full shadow-lg hover:shadow-xl transition-all hover:scale-105"
-                    data-testid="news-betting-button"
+                    disabled={sendMessageMutation.isPending || isWaitingForResponse}
+                    className="flex-1 py-3 bg-teal-600 hover:bg-teal-500 rounded-xl text-white font-medium disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-sm"
+                    data-testid="button-ask"
                   >
-                    <Target className="w-5 h-5" />
-                    🎰 배팅하기
+                    Ask
                   </button>
-                </div>
-              )}
-
-            {/* 🎯 V55.2: 스피커 칩 가로 스크롤 리스트 완전 제거됨 - 하단 관점목록 버튼으로 대체 */}
-
-            {/* 🎬 V161.9: Scene 전환 팝업 완전 삭제됨 - 사용자 요청에 의해 기능 제거 */}
-
-            {/* 🎬 V108.0: Scene 진행 표시 (상단 인디케이터) - 간소화 */}
-            {viewMode === "CHAT" &&
-              currentSceneNumber > 0 &&
-              displayedMessages.length > 0 &&
-              selectedGenre && (
-                <div className="flex justify-center mb-2">
-                  <div className="flex items-center gap-2 px-3 py-1 bg-slate-800/60 border border-slate-700 rounded-full text-xs">
-                    <span className="text-purple-400 font-medium">
-                      {t("callnask:director.scene")} {currentSceneNumber}
-                    </span>
-                    <div className="w-px h-3 bg-slate-600" />
-                    <span className="text-slate-400">
-                      {turnsInCurrentScene} {t("callnask:director.turns")}
-                    </span>
-                  </div>
-                </div>
-              )}
-
-            {/* 🎯 V59.0: 하단 액션 바 - Director's Note / Ask (편집 모드에서는 숨김) */}
-            {viewMode === "CHAT" && lastMessage && !isDirectorMode && (
-              <div className="pt-2 px-3 pb-3">
-                {/* 🎬 V59.0: Watch Mode 팁 말풍선 - 진행률 표시 제거 */}
-                {watchState === "running" && currentTurnIndex <= 3 && (
-                  <div
-                    className={`text-center mb-2 transition-opacity duration-700 ${currentTurnIndex === 3 ? "opacity-0" : "opacity-100"}`}
-                  >
-                    <span className="inline-flex items-center gap-1 px-3 py-1.5 bg-cyan-500/20 border border-cyan-500/40 rounded-full text-xs text-cyan-400 animate-pulse">
-                      💡 참견하거나 다른 질문자를 소환할 수 있습니다
-                    </span>
-                  </div>
                 )}
-
-                <div className="flex gap-2">
-                  {/* 🎬 V115.2: Director's Note 버튼 - 연출 전용 팝업 */}
-                  {selectedGenre ? (
-                    <button
-                      onClick={handleOpenDirectorsNote}
-                      disabled={
-                        sendMessageMutation.isPending || isWaitingForResponse
-                      }
-                      className="flex-1 py-3 bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 rounded-xl text-white font-medium disabled:opacity-50 disabled:cursor-not-allowed transition-all text-sm flex items-center justify-center gap-2"
-                      data-testid="button-directors-note"
-                    >
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        className="w-4 h-4"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      >
-                        <path d="M12 20h9" />
-                        <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
-                      </svg>
-                      {t("callnask:director.directorsNote")}
-                    </button>
-                  ) : (
-                    <button
-                      onClick={() => {
-                        setShowSuggestedQuestionsSheet(true);
-                        setIsCustomInputMode(true);
-                        setCustomQuestionInput("");
-                      }}
-                      disabled={
-                        sendMessageMutation.isPending || isWaitingForResponse
-                      }
-                      className="flex-1 py-3 bg-teal-600 hover:bg-teal-500 rounded-xl text-white font-medium disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-sm"
-                      data-testid="button-ask"
-                    >
-                      Ask
-                    </button>
-                  )}
-                </div>
+                
               </div>
-            )}
-
-            {/* 🎯 Step 224: Suggested Questions 바텀 시트 - Drawer 사용 (스크롤 점프 방지) */}
-            <Drawer
-              open={showSuggestedQuestionsSheet}
-              onOpenChange={(open) => {
-                setShowSuggestedQuestionsSheet(open);
-                if (!open) {
-                  setIsCustomInputMode(false);
-                }
-              }}
-            >
-              <DrawerContent className="bg-slate-900 border-slate-700 pb-safe max-h-[70vh]">
-                <DrawerHeader className="text-center pb-2 border-b border-slate-700">
-                  <DrawerTitle className="text-lg font-semibold text-white">
-                    {isCustomInputMode
-                      ? countryConfig.languageCode === "ko"
-                        ? "질문 입력"
-                        : "Type your question"
-                      : countryConfig.languageCode === "ko"
-                        ? "추천 질문"
-                        : "Suggested Questions"}
-                  </DrawerTitle>
-                </DrawerHeader>
-
-                {/* 컨텐츠 영역 */}
-                <div className="flex-1 overflow-y-auto p-4">
-                  {isCustomInputMode ? (
-                    /* 직접 입력 모드 */
-                    <div className="space-y-4">
-                      <textarea
-                        value={customQuestionInput}
-                        onChange={(e) => setCustomQuestionInput(e.target.value)}
-                        placeholder={
-                          countryConfig.languageCode === "ko"
-                            ? "질문을 입력하세요..."
-                            : "Enter your question..."
-                        }
-                        className="w-full p-4 bg-slate-800 border border-slate-600 rounded-xl text-white placeholder:text-slate-400 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500/20 focus:outline-none resize-none"
-                        rows={4}
-                        autoFocus
-                        disabled={
-                          sendMessageMutation.isPending || isWaitingForResponse
-                        }
-                      />
-                      <div className="flex gap-3">
-                        <button
-                          onClick={() => {
-                            setIsCustomInputMode(false);
-                            setCustomQuestionInput("");
-                            setShowSuggestedQuestionsSheet(false);
-                          }}
-                          className="flex-1 py-3 bg-slate-700 hover:bg-slate-600 text-white rounded-xl transition-colors"
-                        >
-                          {countryConfig.languageCode === "ko"
-                            ? "취소"
-                            : "Cancel"}
-                        </button>
-                        <button
-                          onClick={() => {
-                            if (
-                              customQuestionInput.trim() &&
-                              !sendMessageMutation.isPending &&
-                              !isWaitingForResponse
-                            ) {
-                              submitQuestion(customQuestionInput.trim(), false);
-                              setShowSuggestedQuestionsSheet(false);
+            </div>
+          )}
+          
+          {/* 🎯 Step 224: Suggested Questions 바텀 시트 - Drawer 사용 (스크롤 점프 방지) */}
+          <Drawer 
+            open={showSuggestedQuestionsSheet} 
+            onOpenChange={(open) => {
+              setShowSuggestedQuestionsSheet(open);
+              if (!open) {
+                setIsCustomInputMode(false);
+              }
+            }}
+          >
+            <DrawerContent className="bg-slate-900 border-slate-700 pb-safe max-h-[70vh]">
+              <DrawerHeader className="text-center pb-2 border-b border-slate-700">
+                <DrawerTitle className="text-lg font-semibold text-white">
+                  {isCustomInputMode 
+                    ? (countryConfig.languageCode === 'ko' ? '질문 입력' : 'Type your question')
+                    : (countryConfig.languageCode === 'ko' ? '추천 질문' : 'Suggested Questions')}
+                </DrawerTitle>
+              </DrawerHeader>
+              
+              {/* 컨텐츠 영역 */}
+              <div className="flex-1 overflow-y-auto p-4">
+                    {isCustomInputMode ? (
+                      /* 직접 입력 모드 */
+                      (<div className="space-y-4">
+                        <textarea
+                          value={customQuestionInput}
+                          onChange={(e) => setCustomQuestionInput(e.target.value)}
+                          placeholder={countryConfig.languageCode === 'ko' ? '질문을 입력하세요...' : 'Enter your question...'}
+                          className="w-full p-4 bg-slate-800 border border-slate-600 rounded-xl text-white placeholder:text-slate-400 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500/20 focus:outline-none resize-none"
+                          rows={4}
+                          autoFocus
+                          disabled={sendMessageMutation.isPending || isWaitingForResponse}
+                        />
+                        <div className="flex gap-3">
+                          <button
+                            onClick={() => {
                               setIsCustomInputMode(false);
-                              setCustomQuestionInput("");
-                            }
-                          }}
-                          disabled={
-                            !customQuestionInput.trim() ||
-                            sendMessageMutation.isPending ||
-                            isWaitingForResponse
+                              setCustomQuestionInput('');
+                              setShowSuggestedQuestionsSheet(false);
+                            }}
+                            className="flex-1 py-3 bg-slate-700 hover:bg-slate-600 text-white rounded-xl transition-colors"
+                          >
+                            {countryConfig.languageCode === 'ko' ? '취소' : 'Cancel'}
+                          </button>
+                          <button
+                            onClick={() => {
+                              if (customQuestionInput.trim() && !sendMessageMutation.isPending && !isWaitingForResponse) {
+                                submitQuestion(customQuestionInput.trim(), false);
+                                setShowSuggestedQuestionsSheet(false);
+                                setIsCustomInputMode(false);
+                                setCustomQuestionInput('');
+                              }
+                            }}
+                            disabled={!customQuestionInput.trim() || sendMessageMutation.isPending || isWaitingForResponse}
+                            className="flex-1 py-3 bg-teal-600 hover:bg-teal-500 disabled:bg-slate-700 disabled:text-slate-500 text-white rounded-xl transition-colors font-medium"
+                          >
+                            {countryConfig.languageCode === 'ko' ? '전송' : 'Send'}
+                          </button>
+                        </div>
+                      </div>)
+                    ) : (
+                      /* 추천 질문 리스트 */
+                      (<div className="space-y-2">
+                        {(() => {
+                          const newsSuggested = (currentNewsForBetting as any)?.suggestedQuestions;
+                          let effectiveSuggested: string[] = [];
+                          
+                          if (currentSuggestedQuestions && currentSuggestedQuestions.length > 0) {
+                            effectiveSuggested = currentSuggestedQuestions;
+                          } else if (newsSuggested && Array.isArray(newsSuggested) && newsSuggested.length > 0) {
+                            effectiveSuggested = newsSuggested;
                           }
-                          className="flex-1 py-3 bg-teal-600 hover:bg-teal-500 disabled:bg-slate-700 disabled:text-slate-500 text-white rounded-xl transition-colors font-medium"
-                        >
-                          {countryConfig.languageCode === "ko"
-                            ? "전송"
-                            : "Send"}
-                        </button>
-                      </div>
-                    </div>
-                  ) : (
-                    /* 추천 질문 리스트 */
-                    <div className="space-y-2">
-                      {(() => {
-                        const newsSuggested = (currentNewsForBetting as any)
-                          ?.suggestedQuestions;
-                        let effectiveSuggested: string[] = [];
-
-                        if (
-                          currentSuggestedQuestions &&
-                          currentSuggestedQuestions.length > 0
-                        ) {
-                          effectiveSuggested = currentSuggestedQuestions;
-                        } else if (
-                          newsSuggested &&
-                          Array.isArray(newsSuggested) &&
-                          newsSuggested.length > 0
-                        ) {
-                          effectiveSuggested = newsSuggested;
-                        }
-
-                        if (effectiveSuggested.length === 0) {
-                          return (
-                            <div className="text-center py-8 text-slate-400">
-                              {countryConfig.languageCode === "ko"
-                                ? "추천 질문이 없습니다"
-                                : "No suggested questions available"}
-                            </div>
-                          );
-                        }
-
-                        return effectiveSuggested
-                          .slice(0, 10)
-                          .map((question: string, idx: number) => (
+                          
+                          if (effectiveSuggested.length === 0) {
+                            return (
+                              <div className="text-center py-8 text-slate-400">
+                                {countryConfig.languageCode === 'ko' ? '추천 질문이 없습니다' : 'No suggested questions available'}
+                              </div>
+                            );
+                          }
+                          
+                          return effectiveSuggested.slice(0, 10).map((question: string, idx: number) => (
                             <button
                               key={`sheet-question-${idx}`}
                               onClick={() => {
-                                console.log(
-                                  `[🎯 Step 229 Debug] Suggested question clicked: "${question.slice(0, 30)}..." isPending=${sendMessageMutation.isPending} isWaiting=${isWaitingForResponse}`,
-                                );
-                                if (
-                                  !sendMessageMutation.isPending &&
-                                  !isWaitingForResponse
-                                ) {
+                                console.log(`[🎯 Step 229 Debug] Suggested question clicked: "${question.slice(0, 30)}..." isPending=${sendMessageMutation.isPending} isWaiting=${isWaitingForResponse}`);
+                                if (!sendMessageMutation.isPending && !isWaitingForResponse) {
                                   // 🎯 Step 229 Fix: 질문 선택 시 바로 전송 (handleSelectQuestion 대신 submitQuestion 사용)
-                                  console.log(
-                                    `[🎯 Step 229] Calling submitQuestion...`,
-                                  );
+                                  console.log(`[🎯 Step 229] Calling submitQuestion...`);
                                   submitQuestion(question, false);
                                   setShowSuggestedQuestionsSheet(false);
                                 } else {
-                                  console.log(
-                                    `[🎯 Step 229] Blocked by guard condition`,
-                                  );
+                                  console.log(`[🎯 Step 229] Blocked by guard condition`);
                                 }
                               }}
-                              disabled={
-                                sendMessageMutation.isPending ||
-                                isWaitingForResponse
-                              }
+                              disabled={sendMessageMutation.isPending || isWaitingForResponse}
                               className="w-full text-left p-4 bg-slate-800/50 hover:bg-slate-700 disabled:opacity-50 disabled:cursor-not-allowed border border-slate-700 rounded-xl transition-colors"
                               data-testid={`sheet-question-${idx}`}
                             >
-                              <p className="text-sm text-slate-200 leading-relaxed">
-                                {question}
-                              </p>
+                              <p className="text-sm text-slate-200 leading-relaxed">{question}</p>
                             </button>
                           ));
-                      })()}
-                      {/* 직접 입력 버튼 */}
-                      <button
-                        onClick={() => setIsCustomInputMode(true)}
-                        className="w-full p-4 mt-4 bg-slate-800 hover:bg-slate-700 border-2 border-dashed border-slate-600 rounded-xl transition-colors"
-                        data-testid="button-type-own-question"
-                      >
-                        <span className="text-slate-300 font-medium">
-                          ✍️ Type your own question
-                        </span>
-                      </button>
-                    </div>
-                  )}
-                </div>
-              </DrawerContent>
-            </Drawer>
-
-            {/* 🎬 V115.2: Director's Note Drawer */}
-            {/* 🎬 V161.0: 높이 80vh로 조정 + 내부 스크롤 최적화 */}
-            <Drawer
-              open={showDirectorsNote}
-              onOpenChange={(open) => setShowDirectorsNote(open)}
-            >
-              <DrawerContent className="bg-slate-900 border-slate-700 pb-safe max-h-[80vh]">
-                <DrawerHeader className="text-center pb-3 border-b border-slate-700">
-                  <DrawerTitle className="text-lg font-bold text-white flex items-center justify-center gap-2">
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      className="w-5 h-5 text-amber-400"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                    >
-                      <path d="M12 20h9" />
-                      <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z" />
-                    </svg>
-                    {t("callnask:director.directorsNote")}
-                  </DrawerTitle>
-                  <p className="text-xs text-slate-400 mt-1">
-                    {t("callnask:director.directorsNoteDesc")}
-                  </p>
-
-                  {/* 🎬 V117.0: Mode Toggle */}
-                  {/* 🎬 V161.0: 새 Scene 버튼 클릭 시 가장 최근 Scene 설정 상속 (genre, fanficOptions 포함) */}
-                  <div className="flex justify-center gap-2 mt-3">
-                    <button
-                      onClick={() => {
-                        setDirectorsNoteMode("new");
-                        setFocusedSceneIndex(null);
-                        // 🎬 V161.0: 가장 최근 Scene의 설정을 상속 (없으면 scenarioFields 사용)
-                        // 🎬 V520.9: coreSituation과 plot은 항상 비워두고 새로 작성
-                        const lastScene =
-                          sceneHistory.length > 0
-                            ? sceneHistory[sceneHistory.length - 1]
-                            : null;
-
-                        // 🧪 V523: 테스트 로그 - 씬 전환 시 옵션값 상속 확인
-                        console.log(
-                          "[🧪 SCENE_INHERIT] New Scene button clicked:",
-                          {
-                            previousSceneNumber: lastScene?.sceneNumber || 0,
-                            inheritedSettings: {
-                              time:
-                                lastScene?.settings.time || scenarioFields.time,
-                              location:
-                                lastScene?.settings.location ||
-                                scenarioFields.location,
-                              worldview:
-                                lastScene?.settings.worldview ||
-                                scenarioFields.worldview,
-                            },
-                            inheritedGenre: lastScene?.genre,
-                            inheritedFanficOptions: lastScene?.fanficOptions,
-                            currentScenarioOptionsV2: scenarioOptionsV2,
-                          },
-                        );
-
-                        setDirectorsNoteFields({
-                          coreSituation: "", // 항상 새로 입력
-                          time: lastScene?.settings.time || scenarioFields.time,
-                          location:
-                            lastScene?.settings.location ||
-                            scenarioFields.location,
-                          plot: "", // 🎬 V520.9: 항상 새로 입력
-                          worldview:
-                            lastScene?.settings.worldview ||
-                            scenarioFields.worldview,
-                        });
-                        // 🎬 V161.0: 가장 최근 Scene의 genre와 fanficOptions 상속
-                        if (lastScene?.genre) {
-                          setSelectedGenre(lastScene.genre);
-                        }
-                        if (lastScene?.fanficOptions) {
-                          setFanficOptions(lastScene.fanficOptions);
-                        }
-                      }}
-                      className={`px-3 py-1.5 text-xs rounded-full transition-all ${
-                        directorsNoteMode === "new"
-                          ? "bg-green-600 text-white"
-                          : "bg-slate-700 text-slate-400 hover:bg-slate-600"
-                      }`}
-                      data-testid="button-mode-new-scene"
-                    >
-                      {t("callnask:director.newScene")}
-                    </button>
-                    <button
-                      onClick={() => {
-                        if (sceneHistory.length > 0) {
-                          handleFocusScene(sceneHistory.length - 1);
-                        }
-                      }}
-                      disabled={sceneHistory.length === 0}
-                      className={`px-3 py-1.5 text-xs rounded-full transition-all ${
-                        directorsNoteMode === "edit"
-                          ? "bg-amber-600 text-white"
-                          : "bg-slate-700 text-slate-400 hover:bg-slate-600 disabled:opacity-50 disabled:cursor-not-allowed"
-                      }`}
-                      data-testid="button-mode-edit-scene"
-                    >
-                      {focusedSceneIndex !== null &&
-                      sceneHistory[focusedSceneIndex]
-                        ? `${t("callnask:director.scene")} ${sceneHistory[focusedSceneIndex].sceneNumber}`
-                        : t("callnask:director.editScene")}
-                    </button>
-                  </div>
-
-                  {/* 🎬 V117.0: Scene Selector (Edit 모드에서만 표시) */}
-                  {directorsNoteMode === "edit" && sceneHistory.length > 0 && (
-                    <div className="flex gap-1 mt-2 justify-center flex-wrap">
-                      {sceneHistory.map((scene, idx) => (
+                        })()}
+                        {/* 직접 입력 버튼 */}
                         <button
-                          key={scene.id}
-                          onClick={() => handleFocusScene(idx)}
-                          className={`w-8 h-8 rounded-full text-xs font-bold transition-all ${
-                            focusedSceneIndex === idx
-                              ? "bg-amber-500 text-white scale-110"
-                              : "bg-slate-700 text-slate-300 hover:bg-slate-600"
-                          }`}
-                          data-testid={`button-select-scene-${scene.sceneNumber}`}
+                          onClick={() => setIsCustomInputMode(true)}
+                          className="w-full p-4 mt-4 bg-slate-800 hover:bg-slate-700 border-2 border-dashed border-slate-600 rounded-xl transition-colors"
+                          data-testid="button-type-own-question"
                         >
-                          {scene.sceneNumber}
+                          <span className="text-slate-300 font-medium">✍️ Type your own question</span>
                         </button>
-                      ))}
-                    </div>
-                  )}
-                </DrawerHeader>
-
-                <div className="flex-1 overflow-y-auto p-4 space-y-5">
-                  {/* 🎬 V524: 1. CASTING (인물 관리) - 순서 변경: 최상단 */}
-                  <div className="space-y-3">
-                    <div className="flex items-center gap-2">
-                      <span className="text-amber-400 font-semibold text-sm">
-                        {t("callnask:director.characters")}
-                      </span>
-                      <div className="flex-1 h-px bg-slate-700" />
-                    </div>
-
-                    {/* 현재 참여 인물 리스트 */}
-                    <div className="flex flex-wrap gap-2">
-                      {characterInputChips.length === 0 ? (
-                        <span className="text-xs text-slate-500 italic">
-                          {t("callnask:characters.noParticipants")}
-                        </span>
-                      ) : (
-                        characterInputChips.map((char, idx) => (
-                          <div
-                            key={idx}
-                            className="flex items-center gap-1 px-2 py-1 bg-purple-600/30 border border-purple-500/50 rounded-full text-xs text-purple-300"
-                            title={
-                              char !== parseCharacterDisplayName(char)
-                                ? char
-                                : undefined
-                            }
-                          >
-                            <span>{parseCharacterDisplayName(char)}</span>
-                            <button
-                              onClick={() =>
-                                handleDirectorsNoteRemoveCharacter(char)
-                              }
-                              className="w-4 h-4 flex items-center justify-center hover:bg-purple-500/50 rounded-full transition-colors"
-                              data-testid={`button-remove-character-${idx}`}
-                            >
-                              ×
-                            </button>
-                          </div>
-                        ))
-                      )}
-                    </div>
-
-                    {/* 새 인물 추가 */}
-                    <div className="flex gap-2">
-                      <input
-                        type="text"
-                        value={directorsNoteNewCharacter}
-                        onChange={(e) =>
-                          setDirectorsNoteNewCharacter(e.target.value)
-                        }
-                        onKeyDown={(e) =>
-                          e.key === "Enter" && handleDirectorsNoteAddCharacter()
-                        }
-                        placeholder={t("callnask:characters.placeholder")}
-                        className="flex-1 px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-sm text-white placeholder:text-slate-500 focus:border-purple-500 focus:outline-none"
-                        data-testid="input-new-character"
-                      />
-                      <button
-                        onClick={handleDirectorsNoteAddCharacter}
-                        disabled={!directorsNoteNewCharacter.trim()}
-                        className="px-3 py-2 bg-purple-600 hover:bg-purple-500 disabled:bg-slate-700 disabled:text-slate-500 text-white text-sm rounded-lg transition-colors"
-                        data-testid="button-add-character"
-                      >
-                        {t("callnask:director.newCharacter")}
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* 🎬 V524: 2. CONTENT LENGTH (분량 조절) */}
-                  <div className="space-y-3">
-                    <div className="flex items-center gap-2">
-                      <span className="text-amber-400 font-semibold text-sm">
-                        {t("callnask:director.contentLengthLabel")}
-                      </span>
-                      <div className="flex-1 h-px bg-slate-700" />
-                    </div>
-
-                    <div className="space-y-2">
-                      <div className="flex justify-between items-center">
-                        <label className="text-xs text-slate-400">
-                          {t("callnask:length.thisScene")}
-                        </label>
-                        <span className="text-sm font-bold text-cyan-400">
-                          {scenarioTargetTokens <= 2000
-                            ? t("callnask:length.short")
-                            : scenarioTargetTokens <= 4000
-                              ? t("callnask:length.normal")
-                              : scenarioTargetTokens <= 6000
-                                ? t("callnask:length.normal")
-                                : t("callnask:length.max")}
-                        </span>
-                      </div>
-                      <input
-                        type="range"
-                        min="1000"
-                        max="8000"
-                        step="500"
-                        value={scenarioTargetTokens}
-                        onChange={(e) =>
-                          setScenarioTargetTokens(Number(e.target.value))
-                        }
-                        className="w-full h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-cyan-500"
-                        data-testid="slider-directors-note-tokens"
-                      />
-                      <div className="flex justify-between text-xs text-slate-500">
-                        <span>{t("callnask:length.short")}</span>
-                        <span>{t("callnask:length.max")}</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* 🎬 V544: SCENE DIRECTION 섹션 제거 - AI 추천 드롭다운이 하단 버튼으로 이동 */}
-
-                  {/* 🎬 V536.5: 3. 핵심 상황 입력 (재배치) */}
-                  <div className="space-y-3">
-                    <div className="flex items-center gap-2">
-                      <span className="text-amber-400 font-semibold text-sm">
-                        {t("callnask:scenario.keySituation").toUpperCase()}
-                      </span>
-                      <div className="flex-1 h-px bg-slate-700" />
-                    </div>
-                    <textarea
-                      value={directorsNoteFields.coreSituation}
-                      onChange={(e) =>
-                        setDirectorsNoteFields((prev) => ({
-                          ...prev,
-                          coreSituation: e.target.value,
-                        }))
-                      }
-                      onInput={(e) => {
-                        const target = e.target as HTMLTextAreaElement;
-                        target.style.height = "auto";
-                        target.style.height = target.scrollHeight + "px";
-                      }}
-                      placeholder={
-                        previousSceneSettings.coreSituation ||
-                        t("callnask:scenario.keySituationPlaceholder")
-                      }
-                      className="w-full px-3 py-2 bg-slate-800 border border-amber-500/50 rounded-lg text-sm text-white placeholder:text-slate-500 focus:border-amber-400 focus:outline-none resize-none overflow-hidden"
-                      style={{ minHeight: "4rem" }}
-                      data-testid="input-core-situation"
-                    />
-                  </div>
-
-                  {/* 🎬 V536.5: 4. 세계관 입력 (재배치) */}
-                  <div className="space-y-3">
-                    <div className="flex items-center gap-2">
-                      <span className="text-amber-400 font-semibold text-sm">
-                        {t("callnask:scenario.worldview").toUpperCase()}
-                      </span>
-                      <div className="flex-1 h-px bg-slate-700" />
-                    </div>
-                    <textarea
-                      value={directorsNoteFields.worldview}
-                      onChange={(e) =>
-                        setDirectorsNoteFields((prev) => ({
-                          ...prev,
-                          worldview: e.target.value,
-                        }))
-                      }
-                      onInput={(e) => {
-                        const target = e.target as HTMLTextAreaElement;
-                        target.style.height = "auto";
-                        target.style.height = target.scrollHeight + "px";
-                      }}
-                      placeholder={
-                        previousSceneSettings.worldview ||
-                        t("callnask:scenario.worldviewPlaceholder")
-                      }
-                      className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-sm text-white placeholder:text-slate-500 focus:border-slate-500 focus:outline-none resize-none overflow-hidden"
-                      style={{ minHeight: "3rem" }}
-                      data-testid="input-directors-worldview"
-                    />
-                  </div>
-
-                  {/* 🎬 V536.5: 5. 플롯 입력 (재배치) */}
-                  <div className="space-y-3">
-                    <div className="flex items-center gap-2">
-                      <span className="text-amber-400 font-semibold text-sm">
-                        {t("callnask:scenario.plot").toUpperCase()}
-                      </span>
-                      <div className="flex-1 h-px bg-slate-700" />
-                    </div>
-                    <textarea
-                      value={directorsNoteFields.plot}
-                      onChange={(e) =>
-                        setDirectorsNoteFields((prev) => ({
-                          ...prev,
-                          plot: e.target.value,
-                        }))
-                      }
-                      onInput={(e) => {
-                        const target = e.target as HTMLTextAreaElement;
-                        target.style.height = "auto";
-                        target.style.height = target.scrollHeight + "px";
-                      }}
-                      placeholder={
-                        previousSceneSettings.plot ||
-                        t("callnask:scenario.plotPlaceholder")
-                      }
-                      className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-sm text-white placeholder:text-slate-500 focus:border-slate-500 focus:outline-none resize-none overflow-hidden"
-                      style={{ minHeight: "3rem" }}
-                      data-testid="input-directors-plot"
-                    />
-                  </div>
-
-                  {/* 🎬 V536.5: 6. GENRE (장르 선택) */}
-                  <div className="space-y-3">
-                    <div className="flex items-center gap-2">
-                      <span className="text-amber-400 font-semibold text-sm">
-                        {t("callnask:director.genre")}
-                      </span>
-                      <div className="flex-1 h-px bg-slate-700" />
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      {[
-                        {
-                          id: "romance" as ScenarioGenre,
-                          labelKey: "genres.romance",
-                          icon: "💕",
-                          color:
-                            "from-pink-600/30 to-rose-600/30 border-pink-500/50",
-                        },
-                        {
-                          id: "regression" as ScenarioGenre,
-                          labelKey: "genres.regression",
-                          icon: "🔄",
-                          color:
-                            "from-purple-600/30 to-violet-600/30 border-purple-500/50",
-                        },
-                        {
-                          id: "office" as ScenarioGenre,
-                          labelKey: "genres.office",
-                          icon: "🏢",
-                          color:
-                            "from-slate-600/30 to-gray-600/30 border-slate-500/50",
-                        },
-                        {
-                          id: "school" as ScenarioGenre,
-                          labelKey: "genres.school",
-                          icon: "🏫",
-                          color:
-                            "from-blue-600/30 to-cyan-600/30 border-blue-500/50",
-                        },
-                        {
-                          id: "comedy" as ScenarioGenre,
-                          labelKey: "genres.comedy",
-                          icon: "😂",
-                          color:
-                            "from-yellow-600/30 to-amber-600/30 border-yellow-500/50",
-                        },
-                        {
-                          id: "fanfic" as ScenarioGenre,
-                          labelKey: "genres.other",
-                          icon: "📝",
-                          color:
-                            "from-emerald-600/30 to-teal-600/30 border-emerald-500/50",
-                        },
-                      ].map((genre) => (
-                        <button
-                          key={genre.id}
-                          type="button"
-                          onClick={() =>
-                            setSelectedGenre((prev) =>
-                              prev === genre.id ? null : genre.id,
-                            )
-                          }
-                          className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium transition-all ${
-                            selectedGenre === genre.id
-                              ? `bg-gradient-to-r ${genre.color} text-white ring-2 ring-white/30`
-                              : "bg-slate-800 border border-slate-600 text-slate-300 hover:bg-slate-700"
-                          }`}
-                          data-testid={`directors-note-genre-${genre.id}`}
-                        >
-                          <span>{genre.icon}</span>
-                          <span>{t(`callnask:${genre.labelKey}`)}</span>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* 🎬 V524: 5. 옵션 드롭다운 그리드 (HOME V2 스타일) - fanficOptions 상태 유지 */}
-                  <div className="space-y-3">
-                    <div className="flex items-center gap-2">
-                      <span className="text-amber-400 font-semibold text-sm">
-                        {t("callnask:director.options")}
-                      </span>
-                      <div className="flex-1 h-px bg-slate-700" />
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2">
-                      {/* 관계설정 드롭다운 */}
-                      <div className="relative">
-                        <select
-                          value={fanficOptions.relationship || ""}
-                          onChange={(e) =>
-                            setFanficOptions((prev) => ({
-                              ...prev,
-                              relationship: e.target.value || undefined,
-                            }))
-                          }
-                          className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-xs text-white appearance-none cursor-pointer hover:border-slate-500 focus:border-purple-500 focus:outline-none"
-                          data-testid="dropdown-directors-relationship"
-                        >
-                          <option value="">
-                            💕 {t("callnask:dropdown.selectRelationship")}
-                          </option>
-                          <option value="first_love">
-                            {t("callnask:relationshipOptions.first_love")}
-                          </option>
-                          <option value="ex_lovers">
-                            {t("callnask:relationshipOptions.ex_lovers")}
-                          </option>
-                          <option value="enemies">
-                            {t("callnask:relationshipOptions.enemies")}
-                          </option>
-                          <option value="boss_employee">
-                            {t("callnask:relationshipOptions.boss_employee")}
-                          </option>
-                          <option value="strangers">
-                            {t("callnask:relationshipOptions.strangers")}
-                          </option>
-                          <option value="friends">
-                            {t("callnask:relationshipOptions.friends")}
-                          </option>
-                          <option value="siblings">
-                            {t("callnask:relationshipOptions.siblings")}
-                          </option>
-                          <option value="mentor_student">
-                            {t("callnask:relationshipOptions.mentor_student")}
-                          </option>
-                        </select>
-                        <div className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
-                          ▼
-                        </div>
-                      </div>
-
-                      {/* Location 드롭다운 */}
-                      <div className="relative">
-                        <select
-                          value={fanficOptions.location || ""}
-                          onChange={(e) =>
-                            setFanficOptions((prev) => ({
-                              ...prev,
-                              location: e.target.value || undefined,
-                            }))
-                          }
-                          className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-xs text-white appearance-none cursor-pointer hover:border-slate-500 focus:border-purple-500 focus:outline-none"
-                          data-testid="dropdown-directors-location"
-                        >
-                          <option value="">
-                            📍 {t("callnask:dropdown.selectLocation")}
-                          </option>
-                          <option value="office">
-                            {t("callnask:locationOptions.office")}
-                          </option>
-                          <option value="school">
-                            {t("callnask:locationOptions.school")}
-                          </option>
-                          <option value="cafe">
-                            {t("callnask:locationOptions.cafe")}
-                          </option>
-                          <option value="home">
-                            {t("callnask:locationOptions.home")}
-                          </option>
-                          <option value="outdoor">
-                            {t("callnask:locationOptions.outdoor")}
-                          </option>
-                          <option value="restaurant">
-                            {t("callnask:locationOptions.restaurant")}
-                          </option>
-                          <option value="hospital">
-                            {t("callnask:locationOptions.hospital")}
-                          </option>
-                          <option value="fantasy">
-                            {t("callnask:locationOptions.fantasy")}
-                          </option>
-                        </select>
-                        <div className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
-                          ▼
-                        </div>
-                      </div>
-
-                      {/* Time 드롭다운 */}
-                      <div className="relative">
-                        <select
-                          value={fanficOptions.time || ""}
-                          onChange={(e) =>
-                            setFanficOptions((prev) => ({
-                              ...prev,
-                              time: e.target.value || undefined,
-                            }))
-                          }
-                          className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-xs text-white appearance-none cursor-pointer hover:border-slate-500 focus:border-purple-500 focus:outline-none"
-                          data-testid="dropdown-directors-time"
-                        >
-                          <option value="">
-                            ⏰ {t("callnask:dropdown.selectTime")}
-                          </option>
-                          <option value="modern">
-                            {t("callnask:timeOptions.modern")}
-                          </option>
-                          <option value="historical">
-                            {t("callnask:timeOptions.historical")}
-                          </option>
-                          <option value="future">
-                            {t("callnask:timeOptions.future")}
-                          </option>
-                          <option value="morning">
-                            {t("callnask:timeOptions.morning")}
-                          </option>
-                          <option value="afternoon">
-                            {t("callnask:timeOptions.afternoon")}
-                          </option>
-                          <option value="evening">
-                            {t("callnask:timeOptions.evening")}
-                          </option>
-                          <option value="night">
-                            {t("callnask:timeOptions.night")}
-                          </option>
-                          <option value="dawn">
-                            {t("callnask:timeOptions.dawn")}
-                          </option>
-                        </select>
-                        <div className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
-                          ▼
-                        </div>
-                      </div>
-
-                      {/* Hook 드롭다운 */}
-                      <div className="relative">
-                        <select
-                          value={fanficOptions.hook || ""}
-                          onChange={(e) =>
-                            setFanficOptions((prev) => ({
-                              ...prev,
-                              hook: e.target.value || undefined,
-                            }))
-                          }
-                          className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-xs text-white appearance-none cursor-pointer hover:border-slate-500 focus:border-purple-500 focus:outline-none"
-                          data-testid="dropdown-directors-hook"
-                        >
-                          <option value="">
-                            🪝 {t("callnask:dropdown.selectHook")}
-                          </option>
-                          <option value="amnesia">
-                            {t("callnask:hookOptions.amnesia")}
-                          </option>
-                          <option value="time_loop">
-                            {t("callnask:hookOptions.time_loop")}
-                          </option>
-                          <option value="bodyswap">
-                            {t("callnask:hookOptions.bodyswap")}
-                          </option>
-                          <option value="secret_identity">
-                            {t("callnask:hookOptions.secret_identity")}
-                          </option>
-                          <option value="forbidden">
-                            {t("callnask:hookOptions.forbidden")}
-                          </option>
-                          <option value="contract">
-                            {t("callnask:hookOptions.contract")}
-                          </option>
-                          <option value="revenge">
-                            {t("callnask:hookOptions.revenge")}
-                          </option>
-                          <option value="redemption">
-                            {t("callnask:hookOptions.redemption")}
-                          </option>
-                        </select>
-                        <div className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
-                          ▼
-                        </div>
-                      </div>
-
-                      {/* Trope 드롭다운 */}
-                      <div className="relative">
-                        <select
-                          value={
-                            Array.isArray(fanficOptions.trope)
-                              ? fanficOptions.trope[0] || ""
-                              : fanficOptions.trope || ""
-                          }
-                          onChange={(e) =>
-                            setFanficOptions((prev) => ({
-                              ...prev,
-                              trope: e.target.value
-                                ? [e.target.value as FanficTropeValue]
-                                : undefined,
-                            }))
-                          }
-                          className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-xs text-white appearance-none cursor-pointer hover:border-slate-500 focus:border-purple-500 focus:outline-none"
-                          data-testid="dropdown-directors-trope"
-                        >
-                          <option value="">
-                            🎭 {t("callnask:dropdown.selectTrope")}
-                          </option>
-                          <option value="hurt_comfort">
-                            {t("callnask:tropeOptions.hurt_comfort")}
-                          </option>
-                          <option value="fake_dating">
-                            {t("callnask:tropeOptions.fake_dating")}
-                          </option>
-                          <option value="jealousy">
-                            {t("callnask:tropeOptions.jealousy")}
-                          </option>
-                          <option value="childhood_friends">
-                            {t("callnask:tropeOptions.childhood_friends")}
-                          </option>
-                          <option value="love_triangle">
-                            {t("callnask:tropeOptions.love_triangle")}
-                          </option>
-                        </select>
-                        <div className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
-                          ▼
-                        </div>
-                      </div>
-
-                      {/* Tone 드롭다운 */}
-                      <div className="relative">
-                        <select
-                          value={
-                            Array.isArray(fanficOptions.tone)
-                              ? fanficOptions.tone[0] || ""
-                              : fanficOptions.tone || ""
-                          }
-                          onChange={(e) =>
-                            setFanficOptions((prev) => ({
-                              ...prev,
-                              tone: e.target.value
-                                ? [e.target.value as FanficToneValue]
-                                : undefined,
-                            }))
-                          }
-                          className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-xs text-white appearance-none cursor-pointer hover:border-slate-500 focus:border-purple-500 focus:outline-none"
-                          data-testid="dropdown-directors-tone"
-                        >
-                          <option value="">
-                            🎨 {t("callnask:dropdown.selectTone")}
-                          </option>
-                          <option value="fluff">
-                            {t("callnask:toneOptions.fluff")}
-                          </option>
-                          <option value="angst">
-                            {t("callnask:toneOptions.angst")}
-                          </option>
-                          <option value="crack">
-                            {t("callnask:toneOptions.crack")}
-                          </option>
-                          <option value="romantic">
-                            {t("callnask:toneOptions.romantic")}
-                          </option>
-                          <option value="dramatic">
-                            {t("callnask:toneOptions.dramatic")}
-                          </option>
-                          <option value="sensual">
-                            {t("callnask:toneOptions.sensual")}
-                          </option>
-                        </select>
-                        <div className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
-                          ▼
-                        </div>
-                      </div>
-
-                      {/* Style 드롭다운 */}
-                      <div className="relative">
-                        <select
-                          value={
-                            Array.isArray(fanficOptions.style)
-                              ? fanficOptions.style[0] || ""
-                              : fanficOptions.style || ""
-                          }
-                          onChange={(e) =>
-                            setFanficOptions((prev) => ({
-                              ...prev,
-                              style: e.target.value
-                                ? [e.target.value as FanficStyleValue]
-                                : undefined,
-                            }))
-                          }
-                          className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-xs text-white appearance-none cursor-pointer hover:border-slate-500 focus:border-purple-500 focus:outline-none"
-                          data-testid="dropdown-directors-style"
-                        >
-                          <option value="">
-                            ✍️ {t("callnask:dropdown.selectStyle")}
-                          </option>
-                          <option value="descriptive">
-                            {t("callnask:styleOptions.descriptive")}
-                          </option>
-                          <option value="dialogue">
-                            {t("callnask:styleOptions.dialogue")}
-                          </option>
-                          <option value="internal">
-                            {t("callnask:styleOptions.internal")}
-                          </option>
-                          <option value="cinematic">
-                            {t("callnask:styleOptions.cinematic")}
-                          </option>
-                          <option value="poetic">
-                            {t("callnask:styleOptions.poetic")}
-                          </option>
-                        </select>
-                        <div className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">
-                          ▼
-                        </div>
-                      </div>
-
-                      {/* +19 ON/OFF 버튼 */}
-                      <button
-                        type="button"
-                        onClick={() =>
-                          setFanficOptions((prev) => ({
-                            ...prev,
-                            adultContent: !prev.adultContent,
-                          }))
-                        }
-                        className={`w-full px-3 py-2 rounded-lg text-xs font-medium transition-all border ${
-                          fanficOptions.adultContent
-                            ? "bg-red-600/30 border-red-500 text-red-300"
-                            : "bg-slate-800 border-slate-600 text-slate-400 hover:border-slate-500"
-                        }`}
-                        data-testid="button-directors-adult"
-                      >
-                        🔞 +19{" "}
-                        {fanficOptions.adultContent
-                          ? t("callnask:adult.on")
-                          : t("callnask:adult.off")}
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-                {/* 🎬 V544: 하단 액션 버튼 - 3개 버튼 구조 [취소] [장면 전환] [씬 생성] */}
-                <div className="flex-shrink-0 border-t border-slate-700 p-4 flex gap-2 relative">
-                  {/* 1. 취소 버튼 */}
-                  <button
-                    onClick={() => setShowDirectorsNote(false)}
-                    className="flex-1 py-3 bg-slate-700 hover:bg-slate-600 text-white rounded-xl transition-colors text-sm font-medium"
-                    data-testid="button-directors-cancel"
-                  >
-                    {t("callnask:director.cancel")}
-                  </button>
-
-                  {/* 2. 장면 전환 버튼 (AI 추천 드롭다운) */}
-                  <div className="flex-1 relative">
-                    <button
-                      onClick={() =>
-                        setShowAIRecommendOptions(!showAIRecommendOptions)
-                      }
-                      disabled={isDirectorsNoteAILoading}
-                      className={`w-full py-3 bg-purple-600 hover:bg-purple-500 disabled:bg-slate-700 text-white font-medium rounded-xl transition-all flex items-center justify-center gap-2 text-sm ${showAIRecommendOptions ? "ring-2 ring-purple-400" : ""}`}
-                      data-testid="button-scene-transition"
-                    >
-                      {isDirectorsNoteAILoading ? (
-                        <>
-                          <svg
-                            className="w-4 h-4 animate-spin"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                          >
-                            <circle
-                              className="opacity-25"
-                              cx="12"
-                              cy="12"
-                              r="10"
-                              stroke="currentColor"
-                              strokeWidth="4"
-                            />
-                            <path
-                              className="opacity-75"
-                              fill="currentColor"
-                              d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"
-                            />
-                          </svg>
-                          AI...
-                        </>
-                      ) : (
-                        <>
-                          <svg
-                            xmlns="http://www.w3.org/2000/svg"
-                            className="w-4 h-4"
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                          >
-                            <path d="M5 12h14M12 5l7 7-7 7" />
-                          </svg>
-                          {t("callnask:director.sceneTransitionBtn")}
-                          <svg
-                            xmlns="http://www.w3.org/2000/svg"
-                            className={`w-3 h-3 transition-transform ${showAIRecommendOptions ? "rotate-180" : ""}`}
-                            viewBox="0 0 24 24"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="2"
-                          >
-                            <path d="M6 9l6 6 6-6" />
-                          </svg>
-                        </>
-                      )}
-                    </button>
-
-                    {/* AI 추천 옵션 드롭다운 (위로 펼쳐짐) */}
-                    {showAIRecommendOptions && !isDirectorsNoteAILoading && (
-                      <>
-                        {/* Outside Click 핸들러 */}
-                        <div
-                          className="fixed inset-0 z-40"
-                          onClick={() => setShowAIRecommendOptions(false)}
-                        />
-                        <div className="absolute left-0 right-0 bottom-full mb-2 bg-gradient-to-b from-slate-800 to-slate-900 border border-purple-500/50 rounded-lg shadow-xl shadow-purple-500/10 z-50 overflow-hidden">
-                          <div className="px-3 py-2 bg-gradient-to-r from-purple-600/20 to-blue-600/20 border-b border-purple-500/30">
-                            <span className="text-xs font-medium text-purple-300">
-                              {t("callnask:director.selectDevelopment")}
-                            </span>
-                          </div>
-                          <div className="p-2 space-y-1">
-                            <button
-                              onClick={() => {
-                                setSelectedDevelopmentMode("extend");
-                                handleDirectorsNoteAIRecommend("extend");
-                                setShowAIRecommendOptions(false);
-                              }}
-                              className={`w-full px-3 py-2.5 rounded-lg text-left transition-all ${
-                                selectedDevelopmentMode === "extend"
-                                  ? "bg-cyan-600/30 border border-cyan-500 text-cyan-300"
-                                  : "bg-slate-800/50 border border-transparent text-slate-300 hover:bg-slate-700/50 hover:border-slate-600"
-                              }`}
-                              data-testid="button-mode-extend"
-                            >
-                              <div className="flex items-center gap-2">
-                                <div
-                                  className={`w-6 h-6 rounded-full flex items-center justify-center ${selectedDevelopmentMode === "extend" ? "bg-cyan-500" : "bg-slate-700"}`}
-                                >
-                                  <svg
-                                    xmlns="http://www.w3.org/2000/svg"
-                                    className="w-3.5 h-3.5 text-white"
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    strokeWidth="2"
-                                  >
-                                    <path d="M12 5v14M5 12h14" />
-                                  </svg>
-                                </div>
-                                <div>
-                                  <span className="text-sm font-medium">
-                                    장면 연장
-                                  </span>
-                                  <p className="text-[10px] text-slate-500">
-                                    현재 장소/시간 유지, 감정 심화
-                                  </p>
-                                </div>
-                              </div>
-                            </button>
-                            <button
-                              onClick={() => {
-                                setSelectedDevelopmentMode("transition");
-                                handleDirectorsNoteAIRecommend("transition");
-                                setShowAIRecommendOptions(false);
-                              }}
-                              className={`w-full px-3 py-2.5 rounded-lg text-left transition-all ${
-                                selectedDevelopmentMode === "transition"
-                                  ? "bg-purple-600/30 border border-purple-500 text-purple-300"
-                                  : "bg-slate-800/50 border border-transparent text-slate-300 hover:bg-slate-700/50 hover:border-slate-600"
-                              }`}
-                              data-testid="button-mode-transition"
-                            >
-                              <div className="flex items-center gap-2">
-                                <div
-                                  className={`w-6 h-6 rounded-full flex items-center justify-center ${selectedDevelopmentMode === "transition" ? "bg-purple-500" : "bg-slate-700"}`}
-                                >
-                                  <svg
-                                    xmlns="http://www.w3.org/2000/svg"
-                                    className="w-3.5 h-3.5 text-white"
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    strokeWidth="2"
-                                  >
-                                    <path d="M5 12h14M12 5l7 7-7 7" />
-                                  </svg>
-                                </div>
-                                <div>
-                                  <span className="text-sm font-medium">
-                                    장면 전환
-                                  </span>
-                                  <p className="text-[10px] text-slate-500">
-                                    시간 흐름/장소 이동 반영
-                                  </p>
-                                </div>
-                              </div>
-                            </button>
-                            <button
-                              onClick={() => {
-                                setSelectedDevelopmentMode("event");
-                                handleDirectorsNoteAIRecommend("event");
-                                setShowAIRecommendOptions(false);
-                              }}
-                              className={`w-full px-3 py-2.5 rounded-lg text-left transition-all ${
-                                selectedDevelopmentMode === "event"
-                                  ? "bg-red-600/30 border border-red-500 text-red-300"
-                                  : "bg-slate-800/50 border border-transparent text-slate-300 hover:bg-slate-700/50 hover:border-slate-600"
-                              }`}
-                              data-testid="button-mode-event"
-                            >
-                              <div className="flex items-center gap-2">
-                                <div
-                                  className={`w-6 h-6 rounded-full flex items-center justify-center ${selectedDevelopmentMode === "event" ? "bg-red-500" : "bg-slate-700"}`}
-                                >
-                                  <svg
-                                    xmlns="http://www.w3.org/2000/svg"
-                                    className="w-3.5 h-3.5 text-white"
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    strokeWidth="2"
-                                  >
-                                    <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" />
-                                  </svg>
-                                </div>
-                                <div>
-                                  <span className="text-sm font-medium">
-                                    사건 발생
-                                  </span>
-                                  <p className="text-[10px] text-slate-500">
-                                    새로운 갈등/인물 등장
-                                  </p>
-                                </div>
-                              </div>
-                            </button>
-                            <button
-                              onClick={() => {
-                                setSelectedDevelopmentMode("perspective");
-                                handleDirectorsNoteAIRecommend("perspective");
-                                setShowAIRecommendOptions(false);
-                              }}
-                              className={`w-full px-3 py-2.5 rounded-lg text-left transition-all ${
-                                selectedDevelopmentMode === "perspective"
-                                  ? "bg-amber-600/30 border border-amber-500 text-amber-300"
-                                  : "bg-slate-800/50 border border-transparent text-slate-300 hover:bg-slate-700/50 hover:border-slate-600"
-                              }`}
-                              data-testid="button-mode-perspective"
-                            >
-                              <div className="flex items-center gap-2">
-                                <div
-                                  className={`w-6 h-6 rounded-full flex items-center justify-center ${selectedDevelopmentMode === "perspective" ? "bg-amber-500" : "bg-slate-700"}`}
-                                >
-                                  <svg
-                                    xmlns="http://www.w3.org/2000/svg"
-                                    className="w-3.5 h-3.5 text-white"
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    strokeWidth="2"
-                                  >
-                                    <circle cx="12" cy="12" r="3" />
-                                    <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7z" />
-                                  </svg>
-                                </div>
-                                <div>
-                                  <span className="text-sm font-medium">
-                                    시점 변경
-                                  </span>
-                                  <p className="text-[10px] text-slate-500">
-                                    다른 캐릭터 시선으로 재해석
-                                  </p>
-                                </div>
-                              </div>
-                            </button>
-                          </div>
-                        </div>
-                      </>
+                      </div>)
                     )}
-                  </div>
-
-                  {/* 3. 씬 생성 버튼 - 핵심상황+세계관+플롯 모두 입력 시에만 활성화 */}
-                  <button
-                    onClick={handleDirectorsNoteSubmit}
-                    disabled={
-                      sendMessageMutation.isPending ||
-                      isWaitingForResponse ||
-                      !directorsNoteFields.coreSituation.trim() ||
-                      !directorsNoteFields.worldview.trim() ||
-                      !directorsNoteFields.plot.trim()
-                    }
-                    className={`flex-1 py-3 ${
-                      directorsNoteFields.coreSituation.trim() &&
-                      directorsNoteFields.worldview.trim() &&
-                      directorsNoteFields.plot.trim()
-                        ? "bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500"
-                        : "bg-slate-700"
-                    } disabled:from-slate-700 disabled:to-slate-700 disabled:opacity-60 text-white font-bold rounded-xl transition-all flex items-center justify-center gap-2 text-sm`}
-                    data-testid="button-directors-submit"
-                  >
-                    <svg
-                      xmlns="http://www.w3.org/2000/svg"
-                      className="w-4 h-4"
-                      viewBox="0 0 24 24"
-                      fill="none"
-                      stroke="currentColor"
-                      strokeWidth="2"
-                    >
-                      <polygon points="5 3 19 12 5 21 5 3" />
-                    </svg>
-                    {directorsNoteMode === "edit"
-                      ? t("callnask:directorNote.transition")
-                      : t("callnask:director.sceneGenerate")}
-                  </button>
-                </div>
-              </DrawerContent>
-            </Drawer>
-          </div>
-        </div>
-
-        {/* 🎯 Step 208-DRAWER: Reply 모드 - 데스크톱 전용 Drawer (모바일은 인라인 사용) */}
-        {/* 데스크톱에서는 Drawer가 키보드 문제 없이 잘 작동함 */}
-        <div className="hidden sm:block">
-          <Drawer
-            open={!!replyToMessage}
-            onOpenChange={(open) => !open && setReplyToMessage(null)}
-          >
-            <DrawerContent className="bg-slate-900 border-slate-700 max-h-[85vh]">
-              {replyToMessage && (
-                <div className="flex flex-col h-full">
-                  {/* 대상 메시지 버블 */}
-                  <div className="px-4 py-3 overflow-y-auto flex-1">
-                    <div
-                      className="rounded-2xl px-4 py-3 border-2 text-slate-100"
-                      style={{
-                        backgroundColor: `${replyToMessage.themeColor ?? "#06b6d4"}15`,
-                        borderColor: replyToMessage.themeColor ?? "#06b6d4",
-                      }}
-                    >
-                      <div
-                        className="flex items-center gap-2 mb-2 pb-2 border-b"
-                        style={{
-                          borderColor: `${replyToMessage.themeColor ?? "#06b6d4"}30`,
-                        }}
-                      >
-                        <span
-                          className="font-bold text-sm"
-                          style={{
-                            color: replyToMessage.themeColor ?? "#06b6d4",
-                          }}
-                        >
-                          {replyToMessage.agentName}
-                        </span>
-                        <span className="text-xs text-slate-500">
-                          {countryConfig.languageCode === "ko"
-                            ? "에게 질문하기"
-                            : "Ask a question"}
-                        </span>
-                      </div>
-                      <div className="text-sm leading-relaxed text-slate-200 whitespace-pre-wrap max-h-[25vh] overflow-y-auto">
-                        {replyToMessage.fullContent}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* 입력 영역 - 데스크톱 Drawer용 textarea */}
-                  <div
-                    className="flex-shrink-0 border-t border-slate-700 p-3 bg-slate-900"
-                    style={{
-                      paddingBottom:
-                        "calc(0.75rem + env(safe-area-inset-bottom, 0px))",
-                    }}
-                  >
-                    <form
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        if (
-                          messageInput.trim() &&
-                          !sendMessageMutation.isPending &&
-                          !isWaitingForResponse
-                        ) {
-                          const replyToData = {
-                            messageId: replyToMessage.id,
-                            agentName: replyToMessage.agentName,
-                            agentId: replyToMessage.agentId,
-                            content: replyToMessage.content,
-                          };
-                          submitQuestion(
-                            messageInput.trim(),
-                            false,
-                            undefined,
-                            undefined,
-                            undefined,
-                            undefined,
-                            replyToData,
-                          );
-                          setReplyToMessage(null);
-                        }
-                      }}
-                      className="flex gap-2 items-end"
-                    >
-                      <div className="flex-1 min-w-0">
-                        <textarea
-                          ref={
-                            mainInputRef as unknown as React.RefObject<HTMLTextAreaElement>
-                          }
-                          value={messageInput}
-                          onChange={(e) => {
-                            setMessageInput(e.target.value);
-                            // 동적 높이 조절 (최대 5행)
-                            const textarea = e.target;
-                            textarea.style.height = "auto";
-                            const lineHeight = 20;
-                            const maxRows = 5;
-                            const maxHeight = lineHeight * maxRows;
-                            textarea.style.height = `${Math.min(textarea.scrollHeight, maxHeight)}px`;
-                          }}
-                          onKeyDown={(e) => {
-                            if (e.key === "Enter" && !e.shiftKey) {
-                              e.preventDefault();
-                              if (
-                                messageInput.trim() &&
-                                !sendMessageMutation.isPending &&
-                                !isWaitingForResponse
-                              ) {
-                                const replyToData = {
-                                  messageId: replyToMessage.id,
-                                  agentName: replyToMessage.agentName,
-                                  agentId: replyToMessage.agentId,
-                                  content: replyToMessage.content,
-                                };
-                                submitQuestion(
-                                  messageInput.trim(),
-                                  false,
-                                  undefined,
-                                  undefined,
-                                  undefined,
-                                  undefined,
-                                  replyToData,
-                                );
-                                setReplyToMessage(null);
-                              }
-                            }
-                          }}
-                          placeholder={
-                            countryConfig.languageCode === "ko"
-                              ? "질문을 입력하세요..."
-                              : "Type your question..."
-                          }
-                          disabled={
-                            sendMessageMutation.isPending ||
-                            isWaitingForResponse
-                          }
-                          rows={1}
-                          className="w-full min-h-[44px] max-h-[100px] py-2.5 px-3 text-base bg-slate-800 border border-slate-700 rounded-md text-white placeholder:text-slate-500 resize-none focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-transparent"
-                          style={{
-                            lineHeight: "20px",
-                            whiteSpace: "pre-wrap",
-                            wordWrap: "break-word",
-                            overflowWrap: "break-word",
-                            wordBreak: "break-word",
-                            overflowY: "auto",
-                          }}
-                          data-testid="input-drawer-reply"
-                        />
-                      </div>
-                      <Button
-                        type="submit"
-                        disabled={
-                          !messageInput.trim() ||
-                          sendMessageMutation.isPending ||
-                          isWaitingForResponse
-                        }
-                        className="h-11 px-6 bg-cyan-600 hover:bg-cyan-500 flex-shrink-0"
-                        data-testid="button-submit-drawer-reply"
-                      >
-                        {sendMessageMutation.isPending ||
-                        isWaitingForResponse ? (
-                          <Loader2 className="w-5 h-5 animate-spin" />
-                        ) : (
-                          <Send className="w-5 h-5" />
-                        )}
-                      </Button>
-                    </form>
-                  </div>
-                </div>
-              )}
+              </div>
             </DrawerContent>
           </Drawer>
-        </div>
-
-        {/* 관점 관리 모달 */}
-        <Dialog open={showManageModal} onOpenChange={setShowManageModal}>
-          <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
-            <DialogHeader>
-              <DialogTitle>관점 관리</DialogTitle>
-            </DialogHeader>
-
-            <Tabs
-              value={activeTab}
-              onValueChange={(v) =>
-                setActiveTab(v as "your-views" | "create-view")
-              }
-            >
-              <TabsList className="grid w-full grid-cols-2">
-                <TabsTrigger value="your-views" data-testid="tab-your-views">
-                  Your Views
-                </TabsTrigger>
-                <TabsTrigger value="create-view" data-testid="tab-create-view">
-                  Create View
-                </TabsTrigger>
-              </TabsList>
-
-              <TabsContent value="your-views" className="space-y-4 mt-4">
-                {agents.length === 0 ? (
-                  <div className="text-center py-8 text-gray-500 dark:text-gray-400">
-                    <p>아직 생성된 관점이 없습니다.</p>
-                    <p className="text-sm mt-2">
-                      Create View 탭에서 새로운 관점을 만들어보세요.
-                    </p>
-                  </div>
-                ) : (
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                    {agents.map((agent) => (
+          
+          {/* 🎬 V115.2: Director's Note Drawer */}
+          {/* 🎬 V161.0: 높이 80vh로 조정 + 내부 스크롤 최적화 */}
+          <Drawer 
+            open={showDirectorsNote} 
+            onOpenChange={(open) => setShowDirectorsNote(open)}
+          >
+            <DrawerContent className="bg-slate-900 border-slate-700 pb-safe max-h-[80vh]">
+              <DrawerHeader className="text-center pb-3 border-b border-slate-700">
+                <DrawerTitle className="text-lg font-bold text-white flex items-center justify-center gap-2">
+                  <svg xmlns="http://www.w3.org/2000/svg" className="w-5 h-5 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                    <path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/>
+                  </svg>
+                  {t('callnask:director.directorsNote')}
+                </DrawerTitle>
+                <p className="text-xs text-slate-400 mt-1">{t('callnask:director.directorsNoteDesc')}</p>
+                
+                {/* 🎬 V117.0: Mode Toggle */}
+                {/* 🎬 V161.0: 새 Scene 버튼 클릭 시 가장 최근 Scene 설정 상속 (genre, fanficOptions 포함) */}
+                <div className="flex justify-center gap-2 mt-3">
+                  <button
+                    onClick={() => {
+                      setDirectorsNoteMode('new');
+                      setFocusedSceneIndex(null);
+                      // 🎬 V161.0: 가장 최근 Scene의 설정을 상속 (없으면 scenarioFields 사용)
+                      // 🎬 V520.9: coreSituation과 plot은 항상 비워두고 새로 작성
+                      const lastScene = sceneHistory.length > 0 ? sceneHistory[sceneHistory.length - 1] : null;
+                      
+                      // 🧪 V523: 테스트 로그 - 씬 전환 시 옵션값 상속 확인
+                      console.log('[🧪 SCENE_INHERIT] New Scene button clicked:', {
+                        previousSceneNumber: lastScene?.sceneNumber || 0,
+                        inheritedSettings: {
+                          time: lastScene?.settings.time || scenarioFields.time,
+                          location: lastScene?.settings.location || scenarioFields.location,
+                          worldview: lastScene?.settings.worldview || scenarioFields.worldview,
+                        },
+                        inheritedGenre: lastScene?.genre,
+                        inheritedFanficOptions: lastScene?.fanficOptions,
+                        currentScenarioOptionsV2: scenarioOptionsV2,
+                      });
+                      
+                      setDirectorsNoteFields({
+                        coreSituation: '', // 항상 새로 입력
+                        time: lastScene?.settings.time || scenarioFields.time,
+                        location: lastScene?.settings.location || scenarioFields.location,
+                        plot: '', // 🎬 V520.9: 항상 새로 입력
+                        worldview: lastScene?.settings.worldview || scenarioFields.worldview
+                      });
+                      // 🎬 V161.0: 가장 최근 Scene의 genre와 fanficOptions 상속
+                      if (lastScene?.genre) {
+                        setSelectedGenre(lastScene.genre);
+                      }
+                      if (lastScene?.fanficOptions) {
+                        setFanficOptions(lastScene.fanficOptions);
+                      }
+                    }}
+                    className={`px-3 py-1.5 text-xs rounded-full transition-all ${
+                      directorsNoteMode === 'new' 
+                        ? 'bg-green-600 text-white' 
+                        : 'bg-slate-700 text-slate-400 hover:bg-slate-600'
+                    }`}
+                    data-testid="button-mode-new-scene"
+                  >
+                    {t('callnask:director.newScene')}
+                  </button>
+                  <button
+                    onClick={() => {
+                      if (sceneHistory.length > 0) {
+                        handleFocusScene(sceneHistory.length - 1);
+                      }
+                    }}
+                    disabled={sceneHistory.length === 0}
+                    className={`px-3 py-1.5 text-xs rounded-full transition-all ${
+                      directorsNoteMode === 'edit' 
+                        ? 'bg-amber-600 text-white' 
+                        : 'bg-slate-700 text-slate-400 hover:bg-slate-600 disabled:opacity-50 disabled:cursor-not-allowed'
+                    }`}
+                    data-testid="button-mode-edit-scene"
+                  >
+                    {focusedSceneIndex !== null && sceneHistory[focusedSceneIndex] 
+                      ? `${t('callnask:director.scene')} ${sceneHistory[focusedSceneIndex].sceneNumber}` 
+                      : t('callnask:director.editScene')}
+                  </button>
+                </div>
+                
+                {/* 🎬 V117.0: Scene Selector (Edit 모드에서만 표시) */}
+                {directorsNoteMode === 'edit' && sceneHistory.length > 0 && (
+                  <div className="flex gap-1 mt-2 justify-center flex-wrap">
+                    {sceneHistory.map((scene, idx) => (
                       <button
-                        key={agent.id}
-                        onClick={() => handleSelectAgent(agent.id)}
-                        className={`p-4 rounded-lg border transition-all ${
-                          selectedAgentId === agent.id
-                            ? "border-blue-500 bg-blue-50 dark:bg-blue-950"
-                            : "border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-600"
+                        key={scene.id}
+                        onClick={() => handleFocusScene(idx)}
+                        className={`w-8 h-8 rounded-full text-xs font-bold transition-all ${
+                          focusedSceneIndex === idx
+                            ? 'bg-amber-500 text-white scale-110'
+                            : 'bg-slate-700 text-slate-300 hover:bg-slate-600'
                         }`}
-                        data-testid={`agent-card-${agent.id}`}
+                        data-testid={`button-select-scene-${scene.sceneNumber}`}
                       >
-                        <div className="flex items-start gap-3">
-                          <div
-                            className="w-12 h-12 rounded-full flex items-center justify-center text-2xl flex-shrink-0"
-                            style={{ backgroundColor: agent.backgroundColor }}
-                          >
-                            <span>{agent.icon || "🤖"}</span>
-                          </div>
-                          <div className="flex-1 text-left min-w-0">
-                            <div className="flex items-center gap-2">
-                              <h3 className="font-medium text-gray-900 dark:text-white truncate">
-                                {agent.name}
-                              </h3>
-                              {selectedAgentId === agent.id && (
-                                <Check className="h-4 w-4 text-blue-600 dark:text-blue-400 flex-shrink-0" />
-                              )}
-                            </div>
-                            {agent.description && (
-                              <p className="text-sm text-gray-600 dark:text-gray-400 mt-1 line-clamp-2">
-                                {agent.description}
-                              </p>
-                            )}
-                          </div>
-                        </div>
+                        {scene.sceneNumber}
                       </button>
                     ))}
                   </div>
                 )}
-              </TabsContent>
-
-              <TabsContent value="create-view" className="space-y-4 mt-4">
-                <div className="space-y-4">
-                  <div>
-                    <label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 block">
-                      NODE 이름 입력
-                    </label>
-                    <Input
-                      value={createViewInput}
-                      onChange={(e) => setCreateViewInput(e.target.value)}
-                      placeholder="어떤 NODE를 소환할까요? (예: 이재명, 트럼프, 애플, 양자역학)"
-                      data-testid="input-create-view"
-                      onKeyDown={(e) => {
-                        if (e.key === "Enter") {
-                          e.preventDefault();
-                          handleCreateView();
-                        }
-                      }}
-                    />
-                    <p className="text-xs text-gray-500 dark:text-gray-400 mt-2">
-                      역사적 인물, 정치인, 과학자, 기업, 개념 등 다양한 NODE를
-                      소환할 수 있습니다.
-                    </p>
+              </DrawerHeader>
+              
+              <div className="flex-1 overflow-y-auto p-4 space-y-5">
+                {/* 🎬 V524: 1. CASTING (인물 관리) - 순서 변경: 최상단 */}
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    <span className="text-amber-400 font-semibold text-sm">{t('callnask:director.characters')}</span>
+                    <div className="flex-1 h-px bg-slate-700" />
                   </div>
-
-                  <Button
-                    onClick={handleCreateView}
-                    disabled={
-                      !createViewInput.trim() ||
-                      disambiguateMutation.isPending ||
-                      confirmCharacterMutation.isPending
-                    }
-                    className="w-full"
-                    data-testid="button-create-view"
+                  
+                  {/* 현재 참여 인물 리스트 */}
+                  <div className="flex flex-wrap gap-2">
+                    {characterInputChips.length === 0 ? (
+                      <span className="text-xs text-slate-500 italic">{t('callnask:characters.noParticipants')}</span>
+                    ) : (
+                      characterInputChips.map((char, idx) => (
+                        <div 
+                          key={idx}
+                          className="flex items-center gap-1 px-2 py-1 bg-purple-600/30 border border-purple-500/50 rounded-full text-xs text-purple-300"
+                          title={char !== parseCharacterDisplayName(char) ? char : undefined}
+                        >
+                          <span>{parseCharacterDisplayName(char)}</span>
+                          <button
+                            onClick={() => handleDirectorsNoteRemoveCharacter(char)}
+                            className="w-4 h-4 flex items-center justify-center hover:bg-purple-500/50 rounded-full transition-colors"
+                            data-testid={`button-remove-character-${idx}`}
+                          >
+                            ×
+                          </button>
+                        </div>
+                      ))
+                    )}
+                  </div>
+                  
+                  {/* 새 인물 추가 */}
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={directorsNoteNewCharacter}
+                      onChange={(e) => setDirectorsNoteNewCharacter(e.target.value)}
+                      onKeyDown={(e) => e.key === 'Enter' && handleDirectorsNoteAddCharacter()}
+                      placeholder={t('callnask:characters.placeholder')}
+                      className="flex-1 px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-sm text-white placeholder:text-slate-500 focus:border-purple-500 focus:outline-none"
+                      data-testid="input-new-character"
+                    />
+                    <button
+                      onClick={handleDirectorsNoteAddCharacter}
+                      disabled={!directorsNoteNewCharacter.trim()}
+                      className="px-3 py-2 bg-purple-600 hover:bg-purple-500 disabled:bg-slate-700 disabled:text-slate-500 text-white text-sm rounded-lg transition-colors"
+                      data-testid="button-add-character"
+                    >
+                      {t('callnask:director.newCharacter')}
+                    </button>
+                  </div>
+                </div>
+                
+                {/* 🎬 V524: 2. CONTENT LENGTH (분량 조절) */}
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    <span className="text-amber-400 font-semibold text-sm">{t('callnask:director.contentLengthLabel')}</span>
+                    <div className="flex-1 h-px bg-slate-700" />
+                  </div>
+                  
+                  <div className="space-y-2">
+                    <div className="flex justify-between items-center">
+                      <label className="text-xs text-slate-400">{t('callnask:length.thisScene')}</label>
+                      <span className="text-sm font-bold text-cyan-400">
+                        {scenarioTargetTokens <= 2000 ? t('callnask:length.short') : scenarioTargetTokens <= 4000 ? t('callnask:length.normal') : scenarioTargetTokens <= 6000 ? t('callnask:length.normal') : t('callnask:length.max')}
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min="1000"
+                      max="8000"
+                      step="500"
+                      value={scenarioTargetTokens}
+                      onChange={(e) => setScenarioTargetTokens(Number(e.target.value))}
+                      className="w-full h-2 bg-slate-700 rounded-lg appearance-none cursor-pointer accent-cyan-500"
+                      data-testid="slider-directors-note-tokens"
+                    />
+                    <div className="flex justify-between text-xs text-slate-500">
+                      <span>{t('callnask:length.short')}</span>
+                      <span>{t('callnask:length.max')}</span>
+                    </div>
+                  </div>
+                </div>
+                
+                {/* 🎬 V544: SCENE DIRECTION 섹션 제거 - AI 추천 드롭다운이 하단 버튼으로 이동 */}
+                
+                {/* 🎬 V536.5: 3. 핵심 상황 입력 (재배치) */}
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    <span className="text-amber-400 font-semibold text-sm">{t('callnask:scenario.keySituation').toUpperCase()}</span>
+                    <div className="flex-1 h-px bg-slate-700" />
+                  </div>
+                  <textarea
+                    value={directorsNoteFields.coreSituation}
+                    onChange={(e) => setDirectorsNoteFields(prev => ({ ...prev, coreSituation: e.target.value }))}
+                    onInput={(e) => {
+                      const target = e.target as HTMLTextAreaElement;
+                      target.style.height = 'auto';
+                      target.style.height = target.scrollHeight + 'px';
+                    }}
+                    placeholder={previousSceneSettings.coreSituation || t('callnask:scenario.keySituationPlaceholder')}
+                    className="w-full px-3 py-2 bg-slate-800 border border-amber-500/50 rounded-lg text-sm text-white placeholder:text-slate-500 focus:border-amber-400 focus:outline-none resize-none overflow-hidden"
+                    style={{ minHeight: '4rem' }}
+                    data-testid="input-core-situation"
+                  />
+                </div>
+                
+                {/* 🎬 V536.5: 4. 세계관 입력 (재배치) */}
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    <span className="text-amber-400 font-semibold text-sm">{t('callnask:scenario.worldview').toUpperCase()}</span>
+                    <div className="flex-1 h-px bg-slate-700" />
+                  </div>
+                  <textarea
+                    value={directorsNoteFields.worldview}
+                    onChange={(e) => setDirectorsNoteFields(prev => ({ ...prev, worldview: e.target.value }))}
+                    onInput={(e) => {
+                      const target = e.target as HTMLTextAreaElement;
+                      target.style.height = 'auto';
+                      target.style.height = target.scrollHeight + 'px';
+                    }}
+                    placeholder={previousSceneSettings.worldview || t('callnask:scenario.worldviewPlaceholder')}
+                    className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-sm text-white placeholder:text-slate-500 focus:border-slate-500 focus:outline-none resize-none overflow-hidden"
+                    style={{ minHeight: '3rem' }}
+                    data-testid="input-directors-worldview"
+                  />
+                </div>
+                
+                {/* 🎬 V536.5: 5. 플롯 입력 (재배치) */}
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    <span className="text-amber-400 font-semibold text-sm">{t('callnask:scenario.plot').toUpperCase()}</span>
+                    <div className="flex-1 h-px bg-slate-700" />
+                  </div>
+                  <textarea
+                    value={directorsNoteFields.plot}
+                    onChange={(e) => setDirectorsNoteFields(prev => ({ ...prev, plot: e.target.value }))}
+                    onInput={(e) => {
+                      const target = e.target as HTMLTextAreaElement;
+                      target.style.height = 'auto';
+                      target.style.height = target.scrollHeight + 'px';
+                    }}
+                    placeholder={previousSceneSettings.plot || t('callnask:scenario.plotPlaceholder')}
+                    className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-sm text-white placeholder:text-slate-500 focus:border-slate-500 focus:outline-none resize-none overflow-hidden"
+                    style={{ minHeight: '3rem' }}
+                    data-testid="input-directors-plot"
+                  />
+                </div>
+                
+                {/* 🎬 V536.5: 6. GENRE (장르 선택) */}
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    <span className="text-amber-400 font-semibold text-sm">{t('callnask:director.genre')}</span>
+                    <div className="flex-1 h-px bg-slate-700" />
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {[
+                      { id: 'romance' as ScenarioGenre, labelKey: 'genres.romance', icon: '💕', color: 'from-pink-600/30 to-rose-600/30 border-pink-500/50' },
+                      { id: 'regression' as ScenarioGenre, labelKey: 'genres.regression', icon: '🔄', color: 'from-purple-600/30 to-violet-600/30 border-purple-500/50' },
+                      { id: 'office' as ScenarioGenre, labelKey: 'genres.office', icon: '🏢', color: 'from-slate-600/30 to-gray-600/30 border-slate-500/50' },
+                      { id: 'school' as ScenarioGenre, labelKey: 'genres.school', icon: '🏫', color: 'from-blue-600/30 to-cyan-600/30 border-blue-500/50' },
+                      { id: 'comedy' as ScenarioGenre, labelKey: 'genres.comedy', icon: '😂', color: 'from-yellow-600/30 to-amber-600/30 border-yellow-500/50' },
+                      { id: 'fanfic' as ScenarioGenre, labelKey: 'genres.other', icon: '📝', color: 'from-emerald-600/30 to-teal-600/30 border-emerald-500/50' },
+                    ].map((genre) => (
+                      <button
+                        key={genre.id}
+                        type="button"
+                        onClick={() => setSelectedGenre(prev => prev === genre.id ? null : genre.id)}
+                        className={`flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm font-medium transition-all ${
+                          selectedGenre === genre.id
+                            ? `bg-gradient-to-r ${genre.color} text-white ring-2 ring-white/30`
+                            : 'bg-slate-800 border border-slate-600 text-slate-300 hover:bg-slate-700'
+                        }`}
+                        data-testid={`directors-note-genre-${genre.id}`}
+                      >
+                        <span>{genre.icon}</span>
+                        <span>{t(`callnask:${genre.labelKey}`)}</span>
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                
+                {/* 🎬 V524: 5. 옵션 드롭다운 그리드 (HOME V2 스타일) - fanficOptions 상태 유지 */}
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2">
+                    <span className="text-amber-400 font-semibold text-sm">{t('callnask:director.options')}</span>
+                    <div className="flex-1 h-px bg-slate-700" />
+                  </div>
+                  
+                  <div className="grid grid-cols-2 gap-2">
+                    {/* 관계설정 드롭다운 */}
+                    <div className="relative">
+                      <select
+                        value={fanficOptions.relationship || ''}
+                        onChange={(e) => setFanficOptions(prev => ({ ...prev, relationship: e.target.value || undefined }))}
+                        className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-xs text-white appearance-none cursor-pointer hover:border-slate-500 focus:border-purple-500 focus:outline-none"
+                        data-testid="dropdown-directors-relationship"
+                      >
+                        <option value="">💕 {t('callnask:dropdown.selectRelationship')}</option>
+                        <option value="first_love">{t('callnask:relationshipOptions.first_love')}</option>
+                        <option value="ex_lovers">{t('callnask:relationshipOptions.ex_lovers')}</option>
+                        <option value="enemies">{t('callnask:relationshipOptions.enemies')}</option>
+                        <option value="boss_employee">{t('callnask:relationshipOptions.boss_employee')}</option>
+                        <option value="strangers">{t('callnask:relationshipOptions.strangers')}</option>
+                        <option value="friends">{t('callnask:relationshipOptions.friends')}</option>
+                        <option value="siblings">{t('callnask:relationshipOptions.siblings')}</option>
+                        <option value="mentor_student">{t('callnask:relationshipOptions.mentor_student')}</option>
+                      </select>
+                      <div className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">▼</div>
+                    </div>
+                    
+                    {/* Location 드롭다운 */}
+                    <div className="relative">
+                      <select
+                        value={fanficOptions.location || ''}
+                        onChange={(e) => setFanficOptions(prev => ({ ...prev, location: e.target.value || undefined }))}
+                        className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-xs text-white appearance-none cursor-pointer hover:border-slate-500 focus:border-purple-500 focus:outline-none"
+                        data-testid="dropdown-directors-location"
+                      >
+                        <option value="">📍 {t('callnask:dropdown.selectLocation')}</option>
+                        <option value="office">{t('callnask:locationOptions.office')}</option>
+                        <option value="school">{t('callnask:locationOptions.school')}</option>
+                        <option value="cafe">{t('callnask:locationOptions.cafe')}</option>
+                        <option value="home">{t('callnask:locationOptions.home')}</option>
+                        <option value="outdoor">{t('callnask:locationOptions.outdoor')}</option>
+                        <option value="restaurant">{t('callnask:locationOptions.restaurant')}</option>
+                        <option value="hospital">{t('callnask:locationOptions.hospital')}</option>
+                        <option value="fantasy">{t('callnask:locationOptions.fantasy')}</option>
+                      </select>
+                      <div className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">▼</div>
+                    </div>
+                    
+                    {/* Time 드롭다운 */}
+                    <div className="relative">
+                      <select
+                        value={fanficOptions.time || ''}
+                        onChange={(e) => setFanficOptions(prev => ({ ...prev, time: e.target.value || undefined }))}
+                        className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-xs text-white appearance-none cursor-pointer hover:border-slate-500 focus:border-purple-500 focus:outline-none"
+                        data-testid="dropdown-directors-time"
+                      >
+                        <option value="">⏰ {t('callnask:dropdown.selectTime')}</option>
+                        <option value="modern">{t('callnask:timeOptions.modern')}</option>
+                        <option value="historical">{t('callnask:timeOptions.historical')}</option>
+                        <option value="future">{t('callnask:timeOptions.future')}</option>
+                        <option value="morning">{t('callnask:timeOptions.morning')}</option>
+                        <option value="afternoon">{t('callnask:timeOptions.afternoon')}</option>
+                        <option value="evening">{t('callnask:timeOptions.evening')}</option>
+                        <option value="night">{t('callnask:timeOptions.night')}</option>
+                        <option value="dawn">{t('callnask:timeOptions.dawn')}</option>
+                      </select>
+                      <div className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">▼</div>
+                    </div>
+                    
+                    {/* Hook 드롭다운 */}
+                    <div className="relative">
+                      <select
+                        value={fanficOptions.hook || ''}
+                        onChange={(e) => setFanficOptions(prev => ({ ...prev, hook: e.target.value || undefined }))}
+                        className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-xs text-white appearance-none cursor-pointer hover:border-slate-500 focus:border-purple-500 focus:outline-none"
+                        data-testid="dropdown-directors-hook"
+                      >
+                        <option value="">🪝 {t('callnask:dropdown.selectHook')}</option>
+                        <option value="amnesia">{t('callnask:hookOptions.amnesia')}</option>
+                        <option value="time_loop">{t('callnask:hookOptions.time_loop')}</option>
+                        <option value="bodyswap">{t('callnask:hookOptions.bodyswap')}</option>
+                        <option value="secret_identity">{t('callnask:hookOptions.secret_identity')}</option>
+                        <option value="forbidden">{t('callnask:hookOptions.forbidden')}</option>
+                        <option value="contract">{t('callnask:hookOptions.contract')}</option>
+                        <option value="revenge">{t('callnask:hookOptions.revenge')}</option>
+                        <option value="redemption">{t('callnask:hookOptions.redemption')}</option>
+                      </select>
+                      <div className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">▼</div>
+                    </div>
+                    
+                    {/* Trope 드롭다운 */}
+                    <div className="relative">
+                      <select
+                        value={Array.isArray(fanficOptions.trope) ? fanficOptions.trope[0] || '' : fanficOptions.trope || ''}
+                        onChange={(e) => setFanficOptions(prev => ({ ...prev, trope: e.target.value ? [e.target.value as FanficTropeValue] : undefined }))}
+                        className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-xs text-white appearance-none cursor-pointer hover:border-slate-500 focus:border-purple-500 focus:outline-none"
+                        data-testid="dropdown-directors-trope"
+                      >
+                        <option value="">🎭 {t('callnask:dropdown.selectTrope')}</option>
+                        <option value="hurt_comfort">{t('callnask:tropeOptions.hurt_comfort')}</option>
+                        <option value="fake_dating">{t('callnask:tropeOptions.fake_dating')}</option>
+                        <option value="jealousy">{t('callnask:tropeOptions.jealousy')}</option>
+                        <option value="childhood_friends">{t('callnask:tropeOptions.childhood_friends')}</option>
+                        <option value="love_triangle">{t('callnask:tropeOptions.love_triangle')}</option>
+                      </select>
+                      <div className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">▼</div>
+                    </div>
+                    
+                    {/* Tone 드롭다운 */}
+                    <div className="relative">
+                      <select
+                        value={Array.isArray(fanficOptions.tone) ? fanficOptions.tone[0] || '' : fanficOptions.tone || ''}
+                        onChange={(e) => setFanficOptions(prev => ({ ...prev, tone: e.target.value ? [e.target.value as FanficToneValue] : undefined }))}
+                        className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-xs text-white appearance-none cursor-pointer hover:border-slate-500 focus:border-purple-500 focus:outline-none"
+                        data-testid="dropdown-directors-tone"
+                      >
+                        <option value="">🎨 {t('callnask:dropdown.selectTone')}</option>
+                        <option value="fluff">{t('callnask:toneOptions.fluff')}</option>
+                        <option value="angst">{t('callnask:toneOptions.angst')}</option>
+                        <option value="crack">{t('callnask:toneOptions.crack')}</option>
+                        <option value="romantic">{t('callnask:toneOptions.romantic')}</option>
+                        <option value="dramatic">{t('callnask:toneOptions.dramatic')}</option>
+                        <option value="sensual">{t('callnask:toneOptions.sensual')}</option>
+                      </select>
+                      <div className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">▼</div>
+                    </div>
+                    
+                    {/* Style 드롭다운 */}
+                    <div className="relative">
+                      <select
+                        value={Array.isArray(fanficOptions.style) ? fanficOptions.style[0] || '' : fanficOptions.style || ''}
+                        onChange={(e) => setFanficOptions(prev => ({ ...prev, style: e.target.value ? [e.target.value as FanficStyleValue] : undefined }))}
+                        className="w-full px-3 py-2 bg-slate-800 border border-slate-600 rounded-lg text-xs text-white appearance-none cursor-pointer hover:border-slate-500 focus:border-purple-500 focus:outline-none"
+                        data-testid="dropdown-directors-style"
+                      >
+                        <option value="">✍️ {t('callnask:dropdown.selectStyle')}</option>
+                        <option value="descriptive">{t('callnask:styleOptions.descriptive')}</option>
+                        <option value="dialogue">{t('callnask:styleOptions.dialogue')}</option>
+                        <option value="internal">{t('callnask:styleOptions.internal')}</option>
+                        <option value="cinematic">{t('callnask:styleOptions.cinematic')}</option>
+                        <option value="poetic">{t('callnask:styleOptions.poetic')}</option>
+                      </select>
+                      <div className="absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none text-slate-400">▼</div>
+                    </div>
+                    
+                    {/* +19 ON/OFF 버튼 */}
+                    <button
+                      type="button"
+                      onClick={() => setFanficOptions(prev => ({ ...prev, adultContent: !prev.adultContent }))}
+                      className={`w-full px-3 py-2 rounded-lg text-xs font-medium transition-all border ${
+                        fanficOptions.adultContent
+                          ? 'bg-red-600/30 border-red-500 text-red-300'
+                          : 'bg-slate-800 border-slate-600 text-slate-400 hover:border-slate-500'
+                      }`}
+                      data-testid="button-directors-adult"
+                    >
+                      🔞 +19 {fanficOptions.adultContent ? t('callnask:adult.on') : t('callnask:adult.off')}
+                    </button>
+                  </div>
+                </div>
+                
+              </div>
+              
+              {/* 🎬 V544: 하단 액션 버튼 - 3개 버튼 구조 [취소] [장면 전환] [씬 생성] */}
+              <div className="flex-shrink-0 border-t border-slate-700 p-4 flex gap-2 relative">
+                {/* 1. 취소 버튼 */}
+                <button
+                  onClick={() => setShowDirectorsNote(false)}
+                  className="flex-1 py-3 bg-slate-700 hover:bg-slate-600 text-white rounded-xl transition-colors text-sm font-medium"
+                  data-testid="button-directors-cancel"
+                >
+                  {t('callnask:director.cancel')}
+                </button>
+                
+                {/* 2. 장면 전환 버튼 (AI 추천 드롭다운) */}
+                <div className="flex-1 relative">
+                  <button
+                    onClick={() => setShowAIRecommendOptions(!showAIRecommendOptions)}
+                    disabled={isDirectorsNoteAILoading}
+                    className={`w-full py-3 bg-purple-600 hover:bg-purple-500 disabled:bg-slate-700 text-white font-medium rounded-xl transition-all flex items-center justify-center gap-2 text-sm ${showAIRecommendOptions ? 'ring-2 ring-purple-400' : ''}`}
+                    data-testid="button-scene-transition"
                   >
-                    {disambiguateMutation.isPending ||
-                    confirmCharacterMutation.isPending ? (
+                    {isDirectorsNoteAILoading ? (
                       <>
-                        <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-                        생성 중...
+                        <svg className="w-4 h-4 animate-spin" viewBox="0 0 24 24" fill="none">
+                          <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"/>
+                          <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"/>
+                        </svg>
+                        AI...
                       </>
                     ) : (
                       <>
-                        <Plus className="h-4 w-4 mr-2" />
-                        NODE 소환
+                        <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                          <path d="M5 12h14M12 5l7 7-7 7"/>
+                        </svg>
+                        {t('callnask:director.sceneTransitionBtn')}
+                        <svg xmlns="http://www.w3.org/2000/svg" className={`w-3 h-3 transition-transform ${showAIRecommendOptions ? 'rotate-180' : ''}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                          <path d="M6 9l6 6 6-6"/>
+                        </svg>
                       </>
                     )}
-                  </Button>
-                </div>
-              </TabsContent>
-            </Tabs>
-          </DialogContent>
-        </Dialog>
-
-        {/* 🆕 후보 선택 다이얼로그 */}
-        <Dialog
-          open={showCandidatesDialog}
-          onOpenChange={setShowCandidatesDialog}
-        >
-          <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
-            <DialogHeader>
-              <DialogTitle>NODE 선택</DialogTitle>
-            </DialogHeader>
-            <div className="space-y-3 mt-4">
-              <p className="text-sm text-gray-600 dark:text-gray-400">
-                {candidatesList.length}개의 NODE를 찾았습니다. 소환할 NODE를
-                선택하세요:
-              </p>
-              {candidatesList.map((candidate, idx) => (
-                <Card
-                  key={idx}
-                  className="cursor-pointer hover:border-blue-500 transition-all"
-                  onClick={() => {
-                    setShowCandidatesDialog(false);
-                    confirmCharacterMutation.mutate(candidate);
-                  }}
-                  data-testid={`card-candidate-${idx}`}
-                >
-                  <CardContent className="p-4">
-                    <div className="flex items-start justify-between">
-                      <div className="flex-1">
-                        <h3 className="font-semibold text-lg text-gray-900 dark:text-white">
-                          {candidate.fullName}
-                        </h3>
-                        <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
-                          {candidate.primaryDescriptor}
-                        </p>
-                      </div>
-                      <Badge variant="secondary" className="ml-2">
-                        인지도 {candidate.notability}/10
-                      </Badge>
-                    </div>
-                  </CardContent>
-                </Card>
-              ))}
-            </div>
-            <div className="mt-4 space-y-3">
-              {/* 안내 메시지 */}
-              <div className="p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-800">
-                <p className="text-sm text-blue-900 dark:text-blue-100">
-                  💡{" "}
-                  <span className="font-semibold">
-                    다른 동명이인을 찾으시나요?
-                  </span>
-                </p>
-                <p className="text-xs text-blue-700 dark:text-blue-300 mt-1">
-                  직업, 소속, 활동 시기 등 추가 정보를 입력하면 더 정확한 결과를
-                  얻을 수 있습니다.
-                </p>
-              </div>
-
-              {/* 버튼 */}
-              <div className="flex gap-2 justify-end">
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    setShowCandidatesDialog(false);
-                    pendingQuestionRef.current = null;
-                  }}
-                  data-testid="button-cancel-selection"
-                >
-                  취소
-                </Button>
-                <Button
-                  variant="default"
-                  onClick={() => {
-                    setShowCandidatesDialog(false);
-                    setShowManageModal(true);
-                    setActiveTab("create-view");
-                    setShowDetailedSearch(true);
-
-                    // 캐릭터 이름 자동 입력: pendingQuestion 또는 candidatesList에서 가져오기
-                    const characterName =
-                      pendingQuestionRef.current?.characterName ||
-                      candidatesList[0]?.fullName ||
-                      "";
-                    setCreateViewInput(characterName);
-                  }}
-                  data-testid="button-detailed-search"
-                >
-                  🔍 다른 동명이인 검색
-                </Button>
-              </div>
-            </div>
-          </DialogContent>
-        </Dialog>
-
-        {/* 🚫 DISABLED: Prediction Modal (배팅 기능 제외) */}
-        {/* 🚫 DISABLED: Prediction History Modal (배팅 기능 제외) */}
-
-        {/* 🔮 Unified Stock Prediction Modal - Palantir and other stocks */}
-        {palantirRoundData && (
-          <UnifiedStockPredictionModal
-            isOpen={isPalantirPredictionModalOpen}
-            onClose={() => setIsPalantirPredictionModalOpen(false)}
-            ticker="PLTR"
-            companyName="Palantir"
-            roundId={palantirRoundData.id}
-            currentPrice={palantirRoundData.currentPrice}
-            priceChangePercent={palantirRoundData.priceChangePercent}
-            targetDate={palantirRoundData.targetDate}
-            targetPriceCondition={palantirRoundData.targetPriceCondition}
-            ghostUserId={ghostWallet.userId || undefined}
-          />
-        )}
-
-        {/* 📈 Unified Stock Prediction Modal - General stocks */}
-        {stockQuoteData && (
-          <UnifiedStockPredictionModal
-            isOpen={isStockPredictionModalOpen}
-            onClose={() => setIsStockPredictionModalOpen(false)}
-            ticker={stockQuoteData.ticker}
-            companyName={stockQuoteData.companyName}
-            currentPrice={stockQuoteData.currentPrice}
-            priceChangePercent={stockQuoteData.changePercent}
-            ghostUserId={ghostWallet.userId || undefined}
-          />
-        )}
-
-        {/* 🎬 V160.4 + V520.21: 저장 확인 다이얼로그 - UI 개선 */}
-        <AlertDialog
-          open={showSaveConfirmDialog}
-          onOpenChange={setShowSaveConfirmDialog}
-        >
-          <AlertDialogContent
-            className="border-slate-700 max-w-sm rounded-xl"
-            style={{ backgroundColor: "#121826" }}
-          >
-            <AlertDialogHeader>
-              <AlertDialogTitle className="text-white flex items-center gap-2">
-                <Save className="w-5 h-5 text-amber-400" />
-                {t("callnask:dialog.saveChanges")}
-              </AlertDialogTitle>
-              <AlertDialogDescription className="text-slate-400">
-                {t("callnask:dialog.unsavedChangesDesc")}
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter className="flex flex-row justify-end gap-2">
-              <AlertDialogCancel
-                className="bg-transparent border-slate-700 text-slate-500 hover:bg-slate-800/50 hover:text-slate-400"
-                onClick={() => setShowSaveConfirmDialog(false)}
-              >
-                {t("callnask:dialog.cancel")}
-              </AlertDialogCancel>
-              <Button
-                variant="outline"
-                className="border-red-500/50 bg-transparent hover:bg-red-500/10"
-                style={{ color: "#EF4444" }}
-                onClick={() => {
-                  setShowSaveConfirmDialog(false);
-                  setHasUnsavedChanges(false);
-                  lastSavedContentCountRef.current = 0;
-                  handleGoHome({ preserveGenre: true });
-                }}
-              >
-                {t("callnask:dialog.discardChanges")}
-              </Button>
-              <Button
-                className="text-white hover:opacity-90"
-                style={{ backgroundColor: "#22C55E" }}
-                onClick={() => {
-                  handleManualSave();
-                  setShowSaveConfirmDialog(false);
-                  handleGoHome({ preserveGenre: true });
-                }}
-              >
-                <Save className="w-4 h-4 mr-2" />
-                {t("callnask:dialog.saveAndMove")}
-              </Button>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
-
-        {/* 🛡️ V537: 익명화 애니메이션 모달 */}
-        <AnonymizationAnimation
-          isOpen={showAnonymizationAnimation}
-          onComplete={() => setShowAnonymizationAnimation(false)}
-          characters={anonymizationCharacters}
-          onAnimationComplete={handleAnonymizationComplete}
-        />
-
-        {/* 🎬 V160.3: 팬픽 보관함 Bottom Sheet - max-height 66vh, slide-up 애니메이션 */}
-        <Drawer open={showFanficLibrary} onOpenChange={setShowFanficLibrary}>
-          <DrawerContent
-            className="bg-slate-900 border-slate-700 pb-safe flex flex-col animate-in slide-in-from-bottom duration-300"
-            style={{ maxHeight: "66vh" }}
-          >
-            <DrawerHeader className="text-left pb-2 flex-shrink-0 border-b border-slate-800 relative">
-              <DrawerClose asChild>
-                <button
-                  className="absolute right-4 top-3 p-1 text-slate-400 hover:text-white transition-colors rounded-lg hover:bg-slate-700/50"
-                  data-testid="button-close-archive-header"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </DrawerClose>
-              <DrawerTitle className="text-lg font-bold text-white flex items-center gap-2">
-                <Heart className="w-5 h-5 text-pink-400" />
-                {t("callnask:dialog.myArchive")}
-                {savedFanficsList.length > 0 && (
-                  <span className="text-sm font-normal text-slate-400">
-                    ({savedFanficsList.length}
-                    {t("callnask:dialog.items")})
-                  </span>
-                )}
-              </DrawerTitle>
-              <p className="text-xs text-slate-500 mt-1">
-                {t("callnask:archiveModal.tapToLoad")}
-              </p>
-            </DrawerHeader>
-
-            <div className="flex-1 px-4 overflow-y-auto min-h-0 space-y-3">
-              {savedFanficsList.length === 0 ? (
-                <div className="flex flex-col items-center justify-center py-12 text-slate-500">
-                  <Heart className="w-12 h-12 mb-4 opacity-50" />
-                  <p className="font-medium">
-                    {t("callnask:archiveModal.emptyTitle")}
-                  </p>
-                  <p className="text-xs mt-2 text-center">
-                    {t("callnask:archiveModal.emptyDesc")}
-                  </p>
-                </div>
-              ) : (
-                savedFanficsList.map((fanfic) => {
-                  const isCurrentlyEditing = editingFanficId === fanfic.id;
-                  const isPublic = fanfic.shareId && fanfic.isPublic !== false;
-
-                  // V536: 동적 장르 조합 로직 - 선택된 트로프들을 합쳐서 표시
-                  const TROPE_KEYS = [
-                    "regression",
-                    "possession",
-                    "reincarnation",
-                    "time_slip",
-                    "isekai",
-                    "superpower",
-                    "overpowered",
-                    "disguise",
-                    "terminal",
-                    "amnesia",
-                    "prophecy",
-                    "alpha_omega",
-                    "guideverse",
-                    "nameverse",
-                    "love_triangle",
-                    "fake_dating",
-                    "contract",
-                    "office",
-                    "school",
-                    "fantasy",
-                    "entertainment",
-                  ] as const;
-                  const selectedTropes: string[] = [];
-
-                  // V536.1: fanficOptions 안전 파싱 (문자열인 경우 JSON.parse)
-                  let opts: Record<string, any> | undefined;
-                  try {
-                    if (typeof fanfic.fanficOptions === "string") {
-                      opts = JSON.parse(fanfic.fanficOptions);
-                    } else {
-                      opts = fanfic.fanficOptions as
-                        | Record<string, any>
-                        | undefined;
-                    }
-                  } catch {
-                    opts = undefined;
-                  }
-
-                  if (opts) {
-                    // V536.2: 모든 소스에서 트로프 추출 후 중복 제거
-                    const hooks = Array.isArray(opts.hook)
-                      ? opts.hook
-                      : opts.hook
-                        ? [opts.hook]
-                        : [];
-                    const tropes = Array.isArray(opts.trope)
-                      ? opts.trope
-                      : opts.trope
-                        ? [opts.trope]
-                        : [];
-                    const plots = Array.isArray(opts.plot)
-                      ? opts.plot
-                      : opts.plot
-                        ? [opts.plot]
-                        : [];
-
-                    // 모든 소스에서 유효한 트로프만 수집
-                    [...hooks, ...tropes, ...plots].forEach((item: string) => {
-                      if (
-                        TROPE_KEYS.includes(item as any) &&
-                        !selectedTropes.includes(item)
-                      ) {
-                        selectedTropes.push(item);
-                      }
-                    });
-                  }
-
-                  // 트로프를 번역된 이름으로 변환하여 조합
-                  const combinedGenre =
-                    selectedTropes.length > 0
-                      ? selectedTropes
-                          .map((tr) => t(`callnask:trope.${tr}`, tr))
-                          .join(" · ")
-                      : t("callnask:archive.other");
-
-                  // V536: 파일 크기 계산 (JSON 문자열 기준 추정)
-                  const estimatedSize = JSON.stringify(fanfic).length;
-                  const fileSizeStr =
-                    estimatedSize < 1024
-                      ? `${estimatedSize} B`
-                      : estimatedSize < 1024 * 1024
-                        ? `${(estimatedSize / 1024).toFixed(1)} KB`
-                        : `${(estimatedSize / (1024 * 1024)).toFixed(1)} MB`;
-
-                  // V536: 최종 수정일 (updatedAt 또는 createdAt)
-                  const lastModified = fanfic.updatedAt || fanfic.createdAt;
-                  const lastModifiedStr = lastModified
-                    ? new Date(lastModified).toLocaleDateString(undefined, {
-                        month: "short",
-                        day: "numeric",
-                      })
-                    : "";
-
-                  return (
-                    <div
-                      key={fanfic.id}
-                      className={`relative border-2 rounded-xl p-4 transition-all cursor-pointer group ${
-                        isCurrentlyEditing
-                          ? "bg-emerald-900/40 border-emerald-500 ring-2 ring-emerald-400/50 shadow-lg shadow-emerald-500/20 hover:bg-emerald-900/50"
-                          : "bg-slate-800/60 border-slate-700 hover:bg-slate-800 hover:border-pink-700/50"
-                      }`}
-                      onClick={() => {
-                        if (fanfic.isBlocked) {
-                          setBlockedFanficModal({ open: true, fanfic });
-                          setAppealText("");
-                        } else {
-                          handleLoadFanfic(fanfic);
-                        }
-                      }}
-                      data-testid={`fanfic-card-${fanfic.id}`}
-                    >
-                      {/* V536: 수직 레이아웃 리뉴얼 */}
-                      <div className="flex flex-col gap-2">
-                        {/* 1. 제목 + 차단/편집중 뱃지 */}
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <h4 className="font-medium text-white text-base leading-tight">
-                            {fanfic.title}
-                          </h4>
-                          {fanfic.isBlocked && (
-                            <Badge className="bg-red-600 text-white text-[10px] px-1.5 py-0.5 flex-shrink-0">
-                              {t("callnask:archive.blocked")}
-                            </Badge>
-                          )}
-                          {isCurrentlyEditing && (
-                            <Badge className="bg-emerald-600 text-white text-[10px] px-1.5 py-0.5 flex-shrink-0">
-                              {t("callnask:archive.editing")}
-                            </Badge>
-                          )}
-                          {fanfic.scenarioFields?.isAdult && (
-                            <Badge className="bg-red-600/80 text-white text-[10px] px-1.5 py-0.5 font-bold flex-shrink-0">
-                              🔞 19+
-                            </Badge>
-                          )}
-                          {/* 🛡️ V537: Legal Shield 배지 (캐릭터 있을 때) */}
-                          {fanfic.characters.length > 0 && (
-                            <LegalShieldBadge variant="card" isActive={true} />
-                          )}
+                  </button>
+                  
+                  {/* AI 추천 옵션 드롭다운 (위로 펼쳐짐) */}
+                  {showAIRecommendOptions && !isDirectorsNoteAILoading && (
+                    <>
+                      {/* Outside Click 핸들러 */}
+                      <div 
+                        className="fixed inset-0 z-40" 
+                        onClick={() => setShowAIRecommendOptions(false)}
+                      />
+                      <div className="absolute left-0 right-0 bottom-full mb-2 bg-gradient-to-b from-slate-800 to-slate-900 border border-purple-500/50 rounded-lg shadow-xl shadow-purple-500/10 z-50 overflow-hidden">
+                        <div className="px-3 py-2 bg-gradient-to-r from-purple-600/20 to-blue-600/20 border-b border-purple-500/30">
+                          <span className="text-xs font-medium text-purple-300">{t('callnask:director.selectDevelopment')}</span>
                         </div>
-
-                        {/* 2. 등장인물 태그 (캡슐형) */}
-                        <div className="flex items-center gap-1.5 flex-wrap">
-                          {fanfic.characters.map((char, i) => (
-                            <Badge
-                              key={i}
-                              variant="outline"
-                              className="text-xs border-cyan-700/50 text-cyan-400 px-2 py-0.5"
-                            >
-                              {char}
-                            </Badge>
-                          ))}
-                        </div>
-
-                        {/* 3. 조합형 장르 라인 */}
-                        <p className="text-xs text-pink-400">
-                          📚 {combinedGenre}
-                        </p>
-
-                        {/* 4. 파일 크기 + 수정일 (i18n 라벨) */}
-                        <div className="flex items-center gap-3 text-[11px] text-slate-500">
-                          <span>
-                            💾 {t("callnask:archive.fileSize")}: {fileSizeStr}
-                          </span>
-                          {lastModifiedStr && (
-                            <span>
-                              📅 {t("callnask:archive.lastModified")}:{" "}
-                              {lastModifiedStr}
-                            </span>
-                          )}
-                        </div>
-
-                        {/* 5. 하단 액션 바 (공개토글 | URL복사 | 삭제) */}
-                        <div
-                          className="flex items-center gap-3 pt-3 mt-1 border-t border-slate-700/50"
-                          onClick={(e) => e.stopPropagation()}
-                        >
-                          {/* 공개/비공개 토글 (V536.1: 모바일 터치 영역 36px 보장) */}
-                          <div className="flex items-center gap-2 px-2 py-1.5 min-h-[36px] rounded-lg hover:bg-slate-700/30 transition-colors">
-                            <span
-                              className={`text-xs ${isPublic ? "text-cyan-400" : "text-slate-500"}`}
-                            >
-                              {isPublic
-                                ? t("callnask:archive.public")
-                                : t("callnask:archive.private")}
-                            </span>
-                            <Switch
-                              checked={!!isPublic}
-                              onCheckedChange={async (checked) => {
-                                if (fanfic.shareId) {
-                                  handleTogglePublic(
-                                    fanfic.id,
-                                    fanfic.shareId,
-                                    checked,
-                                  );
-                                } else {
-                                  await handleCreateShare(fanfic);
-                                }
-                              }}
-                              className={`h-5 w-9 ${isPublic ? "data-[state=checked]:bg-cyan-500" : "bg-slate-600"}`}
-                              data-testid={`switch-public-${fanfic.id}`}
-                            />
-                          </div>
-
-                          {/* URL 복사 버튼 - 공개 상태일 때만 표시 */}
-                          {isPublic && fanfic.shareId && (
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                handleCopyShareUrl(fanfic.shareId!);
-                              }}
-                              className="flex items-center gap-1.5 px-3 py-2 text-xs text-cyan-400 hover:text-cyan-300 hover:bg-cyan-900/30 rounded-lg transition-all min-h-[36px]"
-                              data-testid={`button-copy-url-${fanfic.id}`}
-                            >
-                              <Copy className="w-4 h-4" />
-                              <span>{t("callnask:archive.copyUrl")}</span>
-                            </button>
-                          )}
-
-                          {/* 삭제 버튼 */}
+                        <div className="p-2 space-y-1">
                           <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleDeleteFanfic(fanfic.id, fanfic.title);
+                            onClick={() => {
+                              setSelectedDevelopmentMode('extend');
+                              handleDirectorsNoteAIRecommend('extend');
+                              setShowAIRecommendOptions(false);
                             }}
-                            className="flex items-center gap-1.5 px-3 py-2 text-xs text-slate-500 hover:text-red-400 hover:bg-red-900/30 rounded-lg transition-all ml-auto min-h-[36px]"
-                            data-testid={`button-delete-fanfic-${fanfic.id}`}
+                            className={`w-full px-3 py-2.5 rounded-lg text-left transition-all ${
+                              selectedDevelopmentMode === 'extend'
+                                ? 'bg-cyan-600/30 border border-cyan-500 text-cyan-300'
+                                : 'bg-slate-800/50 border border-transparent text-slate-300 hover:bg-slate-700/50 hover:border-slate-600'
+                            }`}
+                            data-testid="button-mode-extend"
                           >
-                            <Trash2 className="w-4 h-4" />
-                            <span>{t("callnask:archive.delete")}</span>
+                            <div className="flex items-center gap-2">
+                              <div className={`w-6 h-6 rounded-full flex items-center justify-center ${selectedDevelopmentMode === 'extend' ? 'bg-cyan-500' : 'bg-slate-700'}`}>
+                                <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                  <path d="M12 5v14M5 12h14"/>
+                                </svg>
+                              </div>
+                              <div>
+                                <span className="text-sm font-medium">장면 연장</span>
+                                <p className="text-[10px] text-slate-500">현재 장소/시간 유지, 감정 심화</p>
+                              </div>
+                            </div>
+                          </button>
+                          <button
+                            onClick={() => {
+                              setSelectedDevelopmentMode('transition');
+                              handleDirectorsNoteAIRecommend('transition');
+                              setShowAIRecommendOptions(false);
+                            }}
+                            className={`w-full px-3 py-2.5 rounded-lg text-left transition-all ${
+                              selectedDevelopmentMode === 'transition'
+                                ? 'bg-purple-600/30 border border-purple-500 text-purple-300'
+                                : 'bg-slate-800/50 border border-transparent text-slate-300 hover:bg-slate-700/50 hover:border-slate-600'
+                            }`}
+                            data-testid="button-mode-transition"
+                          >
+                            <div className="flex items-center gap-2">
+                              <div className={`w-6 h-6 rounded-full flex items-center justify-center ${selectedDevelopmentMode === 'transition' ? 'bg-purple-500' : 'bg-slate-700'}`}>
+                                <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                  <path d="M5 12h14M12 5l7 7-7 7"/>
+                                </svg>
+                              </div>
+                              <div>
+                                <span className="text-sm font-medium">장면 전환</span>
+                                <p className="text-[10px] text-slate-500">시간 흐름/장소 이동 반영</p>
+                              </div>
+                            </div>
+                          </button>
+                          <button
+                            onClick={() => {
+                              setSelectedDevelopmentMode('event');
+                              handleDirectorsNoteAIRecommend('event');
+                              setShowAIRecommendOptions(false);
+                            }}
+                            className={`w-full px-3 py-2.5 rounded-lg text-left transition-all ${
+                              selectedDevelopmentMode === 'event'
+                                ? 'bg-red-600/30 border border-red-500 text-red-300'
+                                : 'bg-slate-800/50 border border-transparent text-slate-300 hover:bg-slate-700/50 hover:border-slate-600'
+                            }`}
+                            data-testid="button-mode-event"
+                          >
+                            <div className="flex items-center gap-2">
+                              <div className={`w-6 h-6 rounded-full flex items-center justify-center ${selectedDevelopmentMode === 'event' ? 'bg-red-500' : 'bg-slate-700'}`}>
+                                <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                  <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z"/>
+                                </svg>
+                              </div>
+                              <div>
+                                <span className="text-sm font-medium">사건 발생</span>
+                                <p className="text-[10px] text-slate-500">새로운 갈등/인물 등장</p>
+                              </div>
+                            </div>
+                          </button>
+                          <button
+                            onClick={() => {
+                              setSelectedDevelopmentMode('perspective');
+                              handleDirectorsNoteAIRecommend('perspective');
+                              setShowAIRecommendOptions(false);
+                            }}
+                            className={`w-full px-3 py-2.5 rounded-lg text-left transition-all ${
+                              selectedDevelopmentMode === 'perspective'
+                                ? 'bg-amber-600/30 border border-amber-500 text-amber-300'
+                                : 'bg-slate-800/50 border border-transparent text-slate-300 hover:bg-slate-700/50 hover:border-slate-600'
+                            }`}
+                            data-testid="button-mode-perspective"
+                          >
+                            <div className="flex items-center gap-2">
+                              <div className={`w-6 h-6 rounded-full flex items-center justify-center ${selectedDevelopmentMode === 'perspective' ? 'bg-amber-500' : 'bg-slate-700'}`}>
+                                <svg xmlns="http://www.w3.org/2000/svg" className="w-3.5 h-3.5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                  <circle cx="12" cy="12" r="3"/>
+                                  <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7z"/>
+                                </svg>
+                              </div>
+                              <div>
+                                <span className="text-sm font-medium">시점 변경</span>
+                                <p className="text-[10px] text-slate-500">다른 캐릭터 시선으로 재해석</p>
+                              </div>
+                            </div>
                           </button>
                         </div>
                       </div>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-          </DrawerContent>
-        </Drawer>
-
-        {/* 🚨 V533: 차단 안내 및 소명 모달 */}
-        <Dialog
-          open={blockedFanficModal.open}
-          onOpenChange={(open) =>
-            !open && setBlockedFanficModal({ open: false, fanfic: null })
-          }
-        >
-          <DialogContent className="bg-slate-900 border-slate-700 max-w-md">
-            <DialogHeader>
-              <DialogTitle className="text-red-400 flex items-center gap-2">
-                <AlertTriangle className="w-5 h-5" />
-                {t("callnask:archive.blockedTitle")}
-              </DialogTitle>
-            </DialogHeader>
-            <div className="space-y-4">
-              <p className="text-slate-300 text-sm">
-                {t("callnask:archive.blockedDescription")}
-              </p>
-
-              {blockedFanficModal.fanfic?.hasAppeal ? (
-                <div className="bg-blue-900/30 border border-blue-700/50 rounded-lg p-3">
-                  <p className="text-blue-300 text-sm">
-                    {t("callnask:archive.appealSubmitted")}
-                  </p>
+                    </>
+                  )}
                 </div>
-              ) : (
-                <div className="space-y-3">
-                  <p className="text-slate-400 text-xs">
-                    {t("callnask:archive.appealGuide")}
-                  </p>
-                  <Textarea
-                    value={appealText}
-                    onChange={(e) => setAppealText(e.target.value)}
-                    placeholder={t("callnask:archive.appealPlaceholder")}
-                    className="bg-slate-800 border-slate-700 text-white min-h-[100px]"
-                    data-testid="appeal-textarea"
-                  />
-                  <Button
-                    onClick={async () => {
-                      if (
-                        !blockedFanficModal.fanfic?.reportId ||
-                        appealText.trim().length < 10
-                      )
-                        return;
-                      setIsSubmittingAppeal(true);
-                      try {
-                        const res = await fetch(
-                          `/api/reports/${blockedFanficModal.fanfic.reportId}/appeal`,
-                          {
-                            method: "POST",
-                            headers: { "Content-Type": "application/json" },
-                            body: JSON.stringify({ appeal: appealText.trim() }),
-                          },
-                        );
-                        if (res.ok) {
-                          toast({ title: t("callnask:archive.appealSuccess") });
-                          // 로컬 상태 업데이트
-                          const updatedFanfics = savedFanficsList.map((f) =>
-                            f.id === blockedFanficModal.fanfic?.id
-                              ? { ...f, hasAppeal: true }
-                              : f,
-                          );
-                          localStorage.setItem(
-                            FANFIC_STORAGE_KEY,
-                            JSON.stringify(updatedFanfics),
-                          );
-                          setSavedFanficsList(updatedFanfics);
-                          setBlockedFanficModal({ open: false, fanfic: null });
-                        } else {
-                          const data = await res.json();
-                          toast({
-                            title: t("callnask:archive.appealError"),
-                            description: data.error,
-                            variant: "destructive",
-                          });
-                        }
-                      } catch (e) {
-                        toast({
-                          title: t("callnask:archive.appealError"),
-                          variant: "destructive",
-                        });
-                      } finally {
-                        setIsSubmittingAppeal(false);
+                
+                {/* 3. 씬 생성 버튼 - 핵심상황+세계관+플롯 모두 입력 시에만 활성화 */}
+                <button
+                  onClick={handleDirectorsNoteSubmit}
+                  disabled={
+                    sendMessageMutation.isPending || 
+                    isWaitingForResponse || 
+                    !directorsNoteFields.coreSituation.trim() || 
+                    !directorsNoteFields.worldview.trim() || 
+                    !directorsNoteFields.plot.trim()
+                  }
+                  className={`flex-1 py-3 ${
+                    directorsNoteFields.coreSituation.trim() && directorsNoteFields.worldview.trim() && directorsNoteFields.plot.trim()
+                      ? 'bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500'
+                      : 'bg-slate-700'
+                  } disabled:from-slate-700 disabled:to-slate-700 disabled:opacity-60 text-white font-bold rounded-xl transition-all flex items-center justify-center gap-2 text-sm`}
+                  data-testid="button-directors-submit"
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" className="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                    <polygon points="5 3 19 12 5 21 5 3"/>
+                  </svg>
+                  {directorsNoteMode === 'edit' ? t('callnask:directorNote.transition') : t('callnask:director.sceneGenerate')}
+                </button>
+              </div>
+            </DrawerContent>
+          </Drawer>
+
+        </div>
+      </div>
+
+      {/* 🎯 Step 208-DRAWER: Reply 모드 - 데스크톱 전용 Drawer (모바일은 인라인 사용) */}
+      {/* 데스크톱에서는 Drawer가 키보드 문제 없이 잘 작동함 */}
+      <div className="hidden sm:block">
+        <Drawer 
+          open={!!replyToMessage} 
+          onOpenChange={(open) => !open && setReplyToMessage(null)}
+        >
+          <DrawerContent className="bg-slate-900 border-slate-700 max-h-[85vh]">
+            {replyToMessage && (
+              <div className="flex flex-col h-full">
+                {/* 대상 메시지 버블 */}
+                <div className="px-4 py-3 overflow-y-auto flex-1">
+                  <div 
+                    className="rounded-2xl px-4 py-3 border-2 text-slate-100"
+                    style={{ 
+                      backgroundColor: `${replyToMessage.themeColor ?? '#06b6d4'}15`,
+                      borderColor: replyToMessage.themeColor ?? '#06b6d4'
+                    }}
+                  >
+                    <div 
+                      className="flex items-center gap-2 mb-2 pb-2 border-b" 
+                      style={{ borderColor: `${replyToMessage.themeColor ?? '#06b6d4'}30` }}
+                    >
+                      <span 
+                        className="font-bold text-sm"
+                        style={{ color: replyToMessage.themeColor ?? '#06b6d4' }}
+                      >
+                        {replyToMessage.agentName}
+                      </span>
+                      <span className="text-xs text-slate-500">
+                        {countryConfig.languageCode === 'ko' ? '에게 질문하기' : 'Ask a question'}
+                      </span>
+                    </div>
+                    <div className="text-sm leading-relaxed text-slate-200 whitespace-pre-wrap max-h-[25vh] overflow-y-auto">
+                      {replyToMessage.fullContent}
+                    </div>
+                  </div>
+                </div>
+                
+                {/* 입력 영역 - 데스크톱 Drawer용 textarea */}
+                <div 
+                  className="flex-shrink-0 border-t border-slate-700 p-3 bg-slate-900"
+                  style={{ paddingBottom: 'calc(0.75rem + env(safe-area-inset-bottom, 0px))' }}
+                >
+                  <form 
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      if (messageInput.trim() && !sendMessageMutation.isPending && !isWaitingForResponse) {
+                        const replyToData = {
+                          messageId: replyToMessage.id,
+                          agentName: replyToMessage.agentName,
+                          agentId: replyToMessage.agentId,
+                          content: replyToMessage.content
+                        };
+                        submitQuestion(messageInput.trim(), false, undefined, undefined, undefined, undefined, replyToData);
+                        setReplyToMessage(null);
                       }
                     }}
-                    disabled={
-                      isSubmittingAppeal || appealText.trim().length < 10
-                    }
-                    className="w-full bg-blue-600 hover:bg-blue-700"
-                    data-testid="submit-appeal-button"
+                    className="flex gap-2 items-end"
                   >
-                    {isSubmittingAppeal
-                      ? t("callnask:archive.submitting")
-                      : t("callnask:archive.submitAppeal")}
-                  </Button>
+                    <div className="flex-1 min-w-0">
+                      <textarea
+                        ref={mainInputRef as unknown as React.RefObject<HTMLTextAreaElement>}
+                        value={messageInput}
+                        onChange={(e) => {
+                          setMessageInput(e.target.value);
+                          // 동적 높이 조절 (최대 5행)
+                          const textarea = e.target;
+                          textarea.style.height = 'auto';
+                          const lineHeight = 20;
+                          const maxRows = 5;
+                          const maxHeight = lineHeight * maxRows;
+                          textarea.style.height = `${Math.min(textarea.scrollHeight, maxHeight)}px`;
+                        }}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' && !e.shiftKey) {
+                            e.preventDefault();
+                            if (messageInput.trim() && !sendMessageMutation.isPending && !isWaitingForResponse) {
+                              const replyToData = {
+                                messageId: replyToMessage.id,
+                                agentName: replyToMessage.agentName,
+                                agentId: replyToMessage.agentId,
+                                content: replyToMessage.content
+                              };
+                              submitQuestion(messageInput.trim(), false, undefined, undefined, undefined, undefined, replyToData);
+                              setReplyToMessage(null);
+                            }
+                          }
+                        }}
+                        placeholder={countryConfig.languageCode === 'ko' ? '질문을 입력하세요...' : 'Type your question...'}
+                        disabled={sendMessageMutation.isPending || isWaitingForResponse}
+                        rows={1}
+                        className="w-full min-h-[44px] max-h-[100px] py-2.5 px-3 text-base bg-slate-800 border border-slate-700 rounded-md text-white placeholder:text-slate-500 resize-none focus:outline-none focus:ring-2 focus:ring-cyan-500 focus:border-transparent"
+                        style={{ 
+                          lineHeight: '20px',
+                          whiteSpace: 'pre-wrap',
+                          wordWrap: 'break-word',
+                          overflowWrap: 'break-word',
+                          wordBreak: 'break-word',
+                          overflowY: 'auto'
+                        }}
+                        data-testid="input-drawer-reply"
+                      />
+                    </div>
+                    <Button
+                      type="submit"
+                      disabled={!messageInput.trim() || sendMessageMutation.isPending || isWaitingForResponse}
+                      className="h-11 px-6 bg-cyan-600 hover:bg-cyan-500 flex-shrink-0"
+                      data-testid="button-submit-drawer-reply"
+                    >
+                      {sendMessageMutation.isPending || isWaitingForResponse ? (
+                        <Loader2 className="w-5 h-5 animate-spin" />
+                      ) : (
+                        <Send className="w-5 h-5" />
+                      )}
+                    </Button>
+                  </form>
                 </div>
-              )}
-
-              <Button
-                variant="outline"
-                onClick={() =>
-                  setBlockedFanficModal({ open: false, fanfic: null })
-                }
-                className="w-full border-slate-600 text-slate-300"
-                data-testid="close-blocked-modal"
-              >
-                {t("callnask:actions.close")}
-              </Button>
-            </div>
-          </DialogContent>
-        </Dialog>
-
-        {/* 🎯 Step 206: 통합 고지 Bottom Sheet (모바일) */}
-        <Drawer
-          open={showDisclaimerSheet}
-          onOpenChange={setShowDisclaimerSheet}
-        >
-          <DrawerContent className="bg-slate-900 border-slate-700 pb-safe">
-            <DrawerHeader className="text-left">
-              <DrawerTitle className="text-lg font-bold text-white flex items-center gap-2">
-                <Info className="w-5 h-5 text-cyan-400" />
-                {countryConfig.languageCode === "ko"
-                  ? "중요 안내"
-                  : "Important Notice"}
-              </DrawerTitle>
-            </DrawerHeader>
-            <div className="px-4 pb-6 space-y-4">
-              <div className="space-y-3 text-sm text-slate-300 leading-relaxed">
-                {countryConfig.languageCode === "ko" ? (
-                  <>
-                    <p className="flex gap-2">
-                      <span className="text-cyan-400 font-bold">1.</span>이
-                      대화는 AI가 생성하며, 일부 내용은 요약·추론·가정이 포함될
-                      수 있습니다.
-                    </p>
-                    <p className="flex gap-2">
-                      <span className="text-cyan-400 font-bold">2.</span>
-                      제공되는 링크/출처가 있는 경우에도, 최종 판단 전 원문
-                      확인을 권장합니다.
-                    </p>
-                    <p className="flex gap-2">
-                      <span className="text-cyan-400 font-bold">3.</span>
-                      루머(UNVERIFIED) 표시는 확인되지 않은 커뮤니티 반응을
-                      다루며, 사실로 단정하지 않습니다.
-                    </p>
-                    <p className="flex gap-2">
-                      <span className="text-cyan-400 font-bold">4.</span>
-                      의료/법률/투자 등 고위험 의사결정은 전문가 상담이
-                      필요합니다.
-                    </p>
-                  </>
-                ) : (
-                  <>
-                    <p className="flex gap-2">
-                      <span className="text-cyan-400 font-bold">1.</span>
-                      <span>
-                        This chat is a{" "}
-                        <strong className="text-white">
-                          synthetic simulation
-                        </strong>{" "}
-                        of public perspectives. Responses are AI-generated and
-                        do not represent factual quotes or the actual opinions
-                        of any individual.
-                      </span>
-                    </p>
-                    <p className="flex gap-2">
-                      <span className="text-cyan-400 font-bold">2.</span>
-                      <span>
-                        Information is synthesized from{" "}
-                        <strong className="text-white">public records</strong>.
-                        Always independently verify original references before
-                        making decisions.
-                      </span>
-                    </p>
-                    <p className="flex gap-2">
-                      <span className="text-cyan-400 font-bold">3.</span>
-                      <span>
-                        This is a '
-                        <strong className="text-white">
-                          Perspective Search Engine
-                        </strong>
-                        ' for analytical purposes. AI-generated inferences are
-                        probabilistic and are not confirmed facts.
-                      </span>
-                    </p>
-                    <p className="flex gap-2">
-                      <span className="text-cyan-400 font-bold">4.</span>
-                      <span>
-                        This service is{" "}
-                        <strong className="text-white">not a substitute</strong>{" "}
-                        for professional medical, legal, or financial advice.
-                        Consult qualified professionals for such matters.
-                      </span>
-                    </p>
-                  </>
-                )}
               </div>
-              <DrawerClose asChild>
-                <Button
-                  variant="outline"
-                  className="w-full border-slate-600 text-slate-300 hover:bg-slate-800"
-                  data-testid="button-close-disclaimer"
-                >
-                  {countryConfig.languageCode === "ko" ? "닫기" : "Close"}
-                </Button>
-              </DrawerClose>
-            </div>
+            )}
           </DrawerContent>
         </Drawer>
+      </div>
 
-        {/* 🎬 V528: 씬 생성 전체화면 로딩 오버레이 */}
-        {generationProgress && (
-          <div
-            className="fixed inset-0 z-[100] flex items-center justify-center transition-opacity duration-500"
-            style={{
-              backgroundColor: "rgba(0, 0, 0, 0.5)",
-            }}
-            data-testid="scene-generation-overlay"
-          >
-            <div className="flex flex-col items-center gap-6">
-              {/* 펜 쓰는 애니메이션 아이콘 */}
-              <div className="relative">
-                <div className="w-20 h-20 rounded-full bg-gradient-to-br from-purple-500/20 to-cyan-500/20 flex items-center justify-center">
-                  <Edit3 className="w-10 h-10 text-purple-400 animate-pulse" />
+      {/* 관점 관리 모달 */}
+      <Dialog open={showManageModal} onOpenChange={setShowManageModal}>
+        <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>관점 관리</DialogTitle>
+          </DialogHeader>
+          
+          <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as "your-views" | "create-view")}>
+            <TabsList className="grid w-full grid-cols-2">
+              <TabsTrigger value="your-views" data-testid="tab-your-views">Your Views</TabsTrigger>
+              <TabsTrigger value="create-view" data-testid="tab-create-view">Create View</TabsTrigger>
+            </TabsList>
+            
+            <TabsContent value="your-views" className="space-y-4 mt-4">
+              {agents.length === 0 ? (
+                <div className="text-center py-8 text-gray-500 dark:text-gray-400">
+                  <p>아직 생성된 관점이 없습니다.</p>
+                  <p className="text-sm mt-2">Create View 탭에서 새로운 관점을 만들어보세요.</p>
                 </div>
-                {/* 펜 주변 반짝이 효과 */}
-                <div className="absolute -top-1 -right-1 w-3 h-3 bg-cyan-400 rounded-full animate-ping" />
-                <div
-                  className="absolute -bottom-1 -left-1 w-2 h-2 bg-purple-400 rounded-full animate-ping"
-                  style={{ animationDelay: "0.5s" }}
-                />
-              </div>
-
-              {/* 메시지 */}
-              <div className="text-center space-y-3">
-                <p className="text-xl font-medium text-white">
-                  {t("callnask:director.authorWriting", {
-                    scene: currentSceneNumber,
-                  })}
-                </p>
-
-                {/* 진행률 표시 */}
-                <div className="flex flex-col items-center gap-2">
-                  <div className="flex items-center gap-2 text-sm text-slate-400">
-                    <span className="text-purple-400 font-medium">
-                      {generationProgress.current}
-                    </span>
-                    <span>/</span>
-                    <span>{generationProgress.total}</span>
-                    <span>{t("callnask:director.turns")}</span>
-                  </div>
-                  <div className="w-48 h-2 bg-slate-700 rounded-full overflow-hidden">
-                    <div
-                      className="h-full bg-gradient-to-r from-purple-500 to-cyan-500 rounded-full transition-all duration-300 ease-out"
-                      style={{
-                        width: `${(generationProgress.current / generationProgress.total) * 100}%`,
-                      }}
-                    />
-                  </div>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {agents.map((agent) => (
+                    <button
+                      key={agent.id}
+                      onClick={() => handleSelectAgent(agent.id)}
+                      className={`p-4 rounded-lg border transition-all ${
+                        selectedAgentId === agent.id
+                          ? 'border-blue-500 bg-blue-50 dark:bg-blue-950'
+                          : 'border-gray-200 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-600'
+                      }`}
+                      data-testid={`agent-card-${agent.id}`}
+                    >
+                      <div className="flex items-start gap-3">
+                        <div
+                          className="w-12 h-12 rounded-full flex items-center justify-center text-2xl flex-shrink-0"
+                          style={{ backgroundColor: agent.backgroundColor }}
+                        >
+                          <span>{agent.icon || '🤖'}</span>
+                        </div>
+                        <div className="flex-1 text-left min-w-0">
+                          <div className="flex items-center gap-2">
+                            <h3 className="font-medium text-gray-900 dark:text-white truncate">
+                              {agent.name}
+                            </h3>
+                            {selectedAgentId === agent.id && (
+                              <Check className="h-4 w-4 text-blue-600 dark:text-blue-400 flex-shrink-0" />
+                            )}
+                          </div>
+                          {agent.description && (
+                            <p className="text-sm text-gray-600 dark:text-gray-400 mt-1 line-clamp-2">
+                              {agent.description}
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    </button>
+                  ))}
                 </div>
+              )}
+            </TabsContent>
+            
+            <TabsContent value="create-view" className="space-y-4 mt-4">
+              <div className="space-y-4">
+                <div>
+                  <label className="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2 block">
+                    NODE 이름 입력
+                  </label>
+                  <Input
+                    value={createViewInput}
+                    onChange={(e) => setCreateViewInput(e.target.value)}
+                    placeholder="어떤 NODE를 소환할까요? (예: 이재명, 트럼프, 애플, 양자역학)"
+                    data-testid="input-create-view"
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        e.preventDefault();
+                        handleCreateView();
+                      }
+                    }}
+                  />
+                  <p className="text-xs text-gray-500 dark:text-gray-400 mt-2">
+                    역사적 인물, 정치인, 과학자, 기업, 개념 등 다양한 NODE를 소환할 수 있습니다.
+                  </p>
+                </div>
+                
+                <Button
+                  onClick={handleCreateView}
+                  disabled={!createViewInput.trim() || disambiguateMutation.isPending || confirmCharacterMutation.isPending}
+                  className="w-full"
+                  data-testid="button-create-view"
+                >
+                  {(disambiguateMutation.isPending || confirmCharacterMutation.isPending) ? (
+                    <>
+                      <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                      생성 중...
+                    </>
+                  ) : (
+                    <>
+                      <Plus className="h-4 w-4 mr-2" />
+                      NODE 소환
+                    </>
+                  )}
+                </Button>
               </div>
+            </TabsContent>
+          </Tabs>
+        </DialogContent>
+      </Dialog>
 
-              {/* 타이핑 도트 */}
-              <div className="flex gap-1.5">
-                <div
-                  className="w-2 h-2 bg-purple-400 rounded-full animate-bounce"
-                  style={{ animationDelay: "0ms" }}
-                />
-                <div
-                  className="w-2 h-2 bg-purple-400 rounded-full animate-bounce"
-                  style={{ animationDelay: "150ms" }}
-                />
-                <div
-                  className="w-2 h-2 bg-purple-400 rounded-full animate-bounce"
-                  style={{ animationDelay: "300ms" }}
-                />
-              </div>
+      {/* 🆕 후보 선택 다이얼로그 */}
+      <Dialog open={showCandidatesDialog} onOpenChange={setShowCandidatesDialog}>
+        <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>NODE 선택</DialogTitle>
+          </DialogHeader>
+          <div className="space-y-3 mt-4">
+            <p className="text-sm text-gray-600 dark:text-gray-400">
+              {candidatesList.length}개의 NODE를 찾았습니다. 소환할 NODE를 선택하세요:
+            </p>
+            {candidatesList.map((candidate, idx) => (
+              <Card
+                key={idx}
+                className="cursor-pointer hover:border-blue-500 transition-all"
+                onClick={() => {
+                  setShowCandidatesDialog(false);
+                  confirmCharacterMutation.mutate(candidate);
+                }}
+                data-testid={`card-candidate-${idx}`}
+              >
+                <CardContent className="p-4">
+                  <div className="flex items-start justify-between">
+                    <div className="flex-1">
+                      <h3 className="font-semibold text-lg text-gray-900 dark:text-white">
+                        {candidate.fullName}
+                      </h3>
+                      <p className="text-sm text-gray-600 dark:text-gray-400 mt-1">
+                        {candidate.primaryDescriptor}
+                      </p>
+                    </div>
+                    <Badge variant="secondary" className="ml-2">
+                      인지도 {candidate.notability}/10
+                    </Badge>
+                  </div>
+                </CardContent>
+              </Card>
+            ))}
+          </div>
+          <div className="mt-4 space-y-3">
+            {/* 안내 메시지 */}
+            <div className="p-3 bg-blue-50 dark:bg-blue-900/20 rounded-lg border border-blue-200 dark:border-blue-800">
+              <p className="text-sm text-blue-900 dark:text-blue-100">
+                💡 <span className="font-semibold">다른 동명이인을 찾으시나요?</span>
+              </p>
+              <p className="text-xs text-blue-700 dark:text-blue-300 mt-1">
+                직업, 소속, 활동 시기 등 추가 정보를 입력하면 더 정확한 결과를 얻을 수 있습니다.
+              </p>
+            </div>
+            
+            {/* 버튼 */}
+            <div className="flex gap-2 justify-end">
+              <Button
+                variant="outline"
+                onClick={() => {
+                  setShowCandidatesDialog(false);
+                  pendingQuestionRef.current = null;
+                }}
+                data-testid="button-cancel-selection"
+              >
+                취소
+              </Button>
+              <Button
+                variant="default"
+                onClick={() => {
+                  setShowCandidatesDialog(false);
+                  setShowManageModal(true);
+                  setActiveTab("create-view");
+                  setShowDetailedSearch(true);
+                  
+                  // 캐릭터 이름 자동 입력: pendingQuestion 또는 candidatesList에서 가져오기
+                  const characterName = pendingQuestionRef.current?.characterName 
+                    || candidatesList[0]?.fullName 
+                    || '';
+                  setCreateViewInput(characterName);
+                }}
+                data-testid="button-detailed-search"
+              >
+                🔍 다른 동명이인 검색
+              </Button>
             </div>
           </div>
-        )}
-      </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* 🚫 DISABLED: Prediction Modal (배팅 기능 제외) */}
+      {/* 🚫 DISABLED: Prediction History Modal (배팅 기능 제외) */}
+
+      {/* 🔮 Unified Stock Prediction Modal - Palantir and other stocks */}
+      {palantirRoundData && (
+        <UnifiedStockPredictionModal
+          isOpen={isPalantirPredictionModalOpen}
+          onClose={() => setIsPalantirPredictionModalOpen(false)}
+          ticker="PLTR"
+          companyName="Palantir"
+          roundId={palantirRoundData.id}
+          currentPrice={palantirRoundData.currentPrice}
+          priceChangePercent={palantirRoundData.priceChangePercent}
+          targetDate={palantirRoundData.targetDate}
+          targetPriceCondition={palantirRoundData.targetPriceCondition}
+          ghostUserId={ghostWallet.userId || undefined}
+        />
+      )}
+
+      {/* 📈 Unified Stock Prediction Modal - General stocks */}
+      {stockQuoteData && (
+        <UnifiedStockPredictionModal
+          isOpen={isStockPredictionModalOpen}
+          onClose={() => setIsStockPredictionModalOpen(false)}
+          ticker={stockQuoteData.ticker}
+          companyName={stockQuoteData.companyName}
+          currentPrice={stockQuoteData.currentPrice}
+          priceChangePercent={stockQuoteData.changePercent}
+          ghostUserId={ghostWallet.userId || undefined}
+        />
+      )}
+
+      {/* 🎬 V160.4 + V520.21: 저장 확인 다이얼로그 - UI 개선 */}
+      <AlertDialog open={showSaveConfirmDialog} onOpenChange={setShowSaveConfirmDialog}>
+        <AlertDialogContent 
+          className="border-slate-700 max-w-sm rounded-xl"
+          style={{ backgroundColor: '#121826' }}
+        >
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-white flex items-center gap-2">
+              <Save className="w-5 h-5 text-amber-400" />
+              {t('callnask:dialog.saveChanges')}
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-slate-400">
+              {t('callnask:dialog.unsavedChangesDesc')}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="flex flex-row justify-end gap-2">
+            <AlertDialogCancel 
+              className="bg-transparent border-slate-700 text-slate-500 hover:bg-slate-800/50 hover:text-slate-400"
+              onClick={() => setShowSaveConfirmDialog(false)}
+            >
+              {t('callnask:dialog.cancel')}
+            </AlertDialogCancel>
+            <Button
+              variant="outline"
+              className="border-red-500/50 bg-transparent hover:bg-red-500/10"
+              style={{ color: '#EF4444' }}
+              onClick={() => {
+                setShowSaveConfirmDialog(false);
+                setHasUnsavedChanges(false);
+                lastSavedContentCountRef.current = 0;
+                handleGoHome({ preserveGenre: true });
+              }}
+            >
+              {t('callnask:dialog.discardChanges')}
+            </Button>
+            <Button
+              className="text-white hover:opacity-90"
+              style={{ backgroundColor: '#22C55E' }}
+              onClick={() => {
+                handleManualSave();
+                setShowSaveConfirmDialog(false);
+                handleGoHome({ preserveGenre: true });
+              }}
+            >
+              <Save className="w-4 h-4 mr-2" />
+              {t('callnask:dialog.saveAndMove')}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* 🛡️ V537: 익명화 애니메이션 모달 */}
+      <AnonymizationAnimation
+        isOpen={showAnonymizationAnimation}
+        onComplete={() => setShowAnonymizationAnimation(false)}
+        characters={anonymizationCharacters}
+        onAnimationComplete={handleAnonymizationComplete}
+      />
+
+      {/* 🎬 V160.3: 팬픽 보관함 Bottom Sheet - max-height 66vh, slide-up 애니메이션 */}
+      <Drawer open={showFanficLibrary} onOpenChange={setShowFanficLibrary}>
+        <DrawerContent 
+          className="bg-slate-900 border-slate-700 pb-safe flex flex-col animate-in slide-in-from-bottom duration-300"
+          style={{ maxHeight: '66vh' }}
+        >
+          <DrawerHeader className="text-left pb-2 flex-shrink-0 border-b border-slate-800 relative">
+            <DrawerClose asChild>
+              <button 
+                className="absolute right-4 top-3 p-1 text-slate-400 hover:text-white transition-colors rounded-lg hover:bg-slate-700/50"
+                data-testid="button-close-archive-header"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </DrawerClose>
+            <DrawerTitle className="text-lg font-bold text-white flex items-center gap-2">
+              <Heart className="w-5 h-5 text-pink-400" />
+              {t('callnask:dialog.myArchive')}
+              {savedFanficsList.length > 0 && (
+                <span className="text-sm font-normal text-slate-400">({savedFanficsList.length}{t('callnask:dialog.items')})</span>
+              )}
+            </DrawerTitle>
+            <p className="text-xs text-slate-500 mt-1">
+              {t('callnask:archiveModal.tapToLoad')}
+            </p>
+          </DrawerHeader>
+          
+          <div className="flex-1 px-4 overflow-y-auto min-h-0 space-y-3">
+            {savedFanficsList.length === 0 ? (
+              <div className="flex flex-col items-center justify-center py-12 text-slate-500">
+                <Heart className="w-12 h-12 mb-4 opacity-50" />
+                <p className="font-medium">{t('callnask:archiveModal.emptyTitle')}</p>
+                <p className="text-xs mt-2 text-center">{t('callnask:archiveModal.emptyDesc')}</p>
+              </div>
+            ) : (
+              savedFanficsList.map((fanfic) => {
+                const isCurrentlyEditing = editingFanficId === fanfic.id;
+                const isPublic = fanfic.shareId && fanfic.isPublic !== false;
+                
+                // V536: 동적 장르 조합 로직 - 선택된 트로프들을 합쳐서 표시
+                const TROPE_KEYS = ['regression', 'possession', 'reincarnation', 'time_slip', 'isekai', 'superpower', 'overpowered', 'disguise', 'terminal', 'amnesia', 'prophecy', 'alpha_omega', 'guideverse', 'nameverse', 'love_triangle', 'fake_dating', 'contract', 'office', 'school', 'fantasy', 'entertainment'] as const;
+                const selectedTropes: string[] = [];
+                
+                // V536.1: fanficOptions 안전 파싱 (문자열인 경우 JSON.parse)
+                let opts: Record<string, any> | undefined;
+                try {
+                  if (typeof fanfic.fanficOptions === 'string') {
+                    opts = JSON.parse(fanfic.fanficOptions);
+                  } else {
+                    opts = fanfic.fanficOptions as Record<string, any> | undefined;
+                  }
+                } catch { opts = undefined; }
+                
+                if (opts) {
+                  // V536.2: 모든 소스에서 트로프 추출 후 중복 제거
+                  const hooks = Array.isArray(opts.hook) ? opts.hook : (opts.hook ? [opts.hook] : []);
+                  const tropes = Array.isArray(opts.trope) ? opts.trope : (opts.trope ? [opts.trope] : []);
+                  const plots = Array.isArray(opts.plot) ? opts.plot : (opts.plot ? [opts.plot] : []);
+                  
+                  // 모든 소스에서 유효한 트로프만 수집
+                  [...hooks, ...tropes, ...plots].forEach((item: string) => {
+                    if (TROPE_KEYS.includes(item as any) && !selectedTropes.includes(item)) {
+                      selectedTropes.push(item);
+                    }
+                  });
+                }
+                
+                // 트로프를 번역된 이름으로 변환하여 조합
+                const combinedGenre = selectedTropes.length > 0 
+                  ? selectedTropes.map(tr => t(`callnask:trope.${tr}`, tr)).join(' · ')
+                  : t('callnask:archive.other');
+                
+                // V536: 파일 크기 계산 (JSON 문자열 기준 추정)
+                const estimatedSize = JSON.stringify(fanfic).length;
+                const fileSizeStr = estimatedSize < 1024 
+                  ? `${estimatedSize} B` 
+                  : estimatedSize < 1024 * 1024 
+                    ? `${(estimatedSize / 1024).toFixed(1)} KB` 
+                    : `${(estimatedSize / (1024 * 1024)).toFixed(1)} MB`;
+                
+                // V536: 최종 수정일 (updatedAt 또는 createdAt)
+                const lastModified = fanfic.updatedAt || fanfic.createdAt;
+                const lastModifiedStr = lastModified 
+                  ? new Date(lastModified).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+                  : '';
+                
+                return (
+                <div
+                  key={fanfic.id}
+                  className={`relative border-2 rounded-xl p-4 transition-all cursor-pointer group ${
+                    isCurrentlyEditing 
+                      ? 'bg-emerald-900/40 border-emerald-500 ring-2 ring-emerald-400/50 shadow-lg shadow-emerald-500/20 hover:bg-emerald-900/50' 
+                      : 'bg-slate-800/60 border-slate-700 hover:bg-slate-800 hover:border-pink-700/50'
+                  }`}
+                  onClick={() => {
+                    if (fanfic.isBlocked) {
+                      setBlockedFanficModal({ open: true, fanfic });
+                      setAppealText('');
+                    } else {
+                      handleLoadFanfic(fanfic);
+                    }
+                  }}
+                  data-testid={`fanfic-card-${fanfic.id}`}
+                >
+                  {/* V536: 수직 레이아웃 리뉴얼 */}
+                  <div className="flex flex-col gap-2">
+                    
+                    {/* 1. 제목 + 차단/편집중 뱃지 */}
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <h4 className="font-medium text-white text-base leading-tight">
+                        {fanfic.title}
+                      </h4>
+                      {fanfic.isBlocked && (
+                        <Badge className="bg-red-600 text-white text-[10px] px-1.5 py-0.5 flex-shrink-0">
+                          {t('callnask:archive.blocked')}
+                        </Badge>
+                      )}
+                      {isCurrentlyEditing && (
+                        <Badge className="bg-emerald-600 text-white text-[10px] px-1.5 py-0.5 flex-shrink-0">
+                          {t('callnask:archive.editing')}
+                        </Badge>
+                      )}
+                      {fanfic.scenarioFields?.isAdult && (
+                        <Badge className="bg-red-600/80 text-white text-[10px] px-1.5 py-0.5 font-bold flex-shrink-0">
+                          🔞 19+
+                        </Badge>
+                      )}
+                      {/* 🛡️ V537: Legal Shield 배지 (캐릭터 있을 때) */}
+                      {fanfic.characters.length > 0 && (
+                        <LegalShieldBadge variant="card" isActive={true} />
+                      )}
+                    </div>
+                    
+                    {/* 2. 등장인물 태그 (캡슐형) */}
+                    <div className="flex items-center gap-1.5 flex-wrap">
+                      {fanfic.characters.map((char, i) => (
+                        <Badge key={i} variant="outline" className="text-xs border-cyan-700/50 text-cyan-400 px-2 py-0.5">
+                          {char}
+                        </Badge>
+                      ))}
+                    </div>
+                    
+                    {/* 3. 조합형 장르 라인 */}
+                    <p className="text-xs text-pink-400">
+                      📚 {combinedGenre}
+                    </p>
+                    
+                    {/* 4. 파일 크기 + 수정일 (i18n 라벨) */}
+                    <div className="flex items-center gap-3 text-[11px] text-slate-500">
+                      <span>💾 {t('callnask:archive.fileSize')}: {fileSizeStr}</span>
+                      {lastModifiedStr && <span>📅 {t('callnask:archive.lastModified')}: {lastModifiedStr}</span>}
+                    </div>
+                    
+                    {/* 5. 하단 액션 바 (공개토글 | URL복사 | 삭제) */}
+                    <div 
+                      className="flex items-center gap-3 pt-3 mt-1 border-t border-slate-700/50"
+                      onClick={(e) => e.stopPropagation()}
+                    >
+                      {/* 공개/비공개 토글 (V536.1: 모바일 터치 영역 36px 보장) */}
+                      <div className="flex items-center gap-2 px-2 py-1.5 min-h-[36px] rounded-lg hover:bg-slate-700/30 transition-colors">
+                        <span className={`text-xs ${isPublic ? 'text-cyan-400' : 'text-slate-500'}`}>
+                          {isPublic ? t('callnask:archive.public') : t('callnask:archive.private')}
+                        </span>
+                        <Switch
+                          checked={!!isPublic}
+                          onCheckedChange={async (checked) => {
+                            if (fanfic.shareId) {
+                              handleTogglePublic(fanfic.id, fanfic.shareId, checked);
+                            } else {
+                              await handleCreateShare(fanfic);
+                            }
+                          }}
+                          className={`h-5 w-9 ${isPublic ? 'data-[state=checked]:bg-cyan-500' : 'bg-slate-600'}`}
+                          data-testid={`switch-public-${fanfic.id}`}
+                        />
+                      </div>
+                      
+                      {/* URL 복사 버튼 - 공개 상태일 때만 표시 */}
+                      {isPublic && fanfic.shareId && (
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleCopyShareUrl(fanfic.shareId!);
+                          }}
+                          className="flex items-center gap-1.5 px-3 py-2 text-xs text-cyan-400 hover:text-cyan-300 hover:bg-cyan-900/30 rounded-lg transition-all min-h-[36px]"
+                          data-testid={`button-copy-url-${fanfic.id}`}
+                        >
+                          <Copy className="w-4 h-4" />
+                          <span>{t('callnask:archive.copyUrl')}</span>
+                        </button>
+                      )}
+                      
+                      {/* 삭제 버튼 */}
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleDeleteFanfic(fanfic.id, fanfic.title);
+                        }}
+                        className="flex items-center gap-1.5 px-3 py-2 text-xs text-slate-500 hover:text-red-400 hover:bg-red-900/30 rounded-lg transition-all ml-auto min-h-[36px]"
+                        data-testid={`button-delete-fanfic-${fanfic.id}`}
+                      >
+                        <Trash2 className="w-4 h-4" />
+                        <span>{t('callnask:archive.delete')}</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              );
+              })
+            )}
+          </div>
+        </DrawerContent>
+      </Drawer>
+
+      {/* 🚨 V533: 차단 안내 및 소명 모달 */}
+      <Dialog open={blockedFanficModal.open} onOpenChange={(open) => !open && setBlockedFanficModal({ open: false, fanfic: null })}>
+        <DialogContent className="bg-slate-900 border-slate-700 max-w-md">
+          <DialogHeader>
+            <DialogTitle className="text-red-400 flex items-center gap-2">
+              <AlertTriangle className="w-5 h-5" />
+              {t('callnask:archive.blockedTitle')}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4">
+            <p className="text-slate-300 text-sm">
+              {t('callnask:archive.blockedDescription')}
+            </p>
+            
+            {blockedFanficModal.fanfic?.hasAppeal ? (
+              <div className="bg-blue-900/30 border border-blue-700/50 rounded-lg p-3">
+                <p className="text-blue-300 text-sm">
+                  {t('callnask:archive.appealSubmitted')}
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <p className="text-slate-400 text-xs">
+                  {t('callnask:archive.appealGuide')}
+                </p>
+                <Textarea
+                  value={appealText}
+                  onChange={(e) => setAppealText(e.target.value)}
+                  placeholder={t('callnask:archive.appealPlaceholder')}
+                  className="bg-slate-800 border-slate-700 text-white min-h-[100px]"
+                  data-testid="appeal-textarea"
+                />
+                <Button
+                  onClick={async () => {
+                    if (!blockedFanficModal.fanfic?.reportId || appealText.trim().length < 10) return;
+                    setIsSubmittingAppeal(true);
+                    try {
+                      const res = await fetch(`/api/reports/${blockedFanficModal.fanfic.reportId}/appeal`, {
+                        method: 'POST',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ appeal: appealText.trim() }),
+                      });
+                      if (res.ok) {
+                        toast({ title: t('callnask:archive.appealSuccess') });
+                        // 로컬 상태 업데이트
+                        const updatedFanfics = savedFanficsList.map(f => 
+                          f.id === blockedFanficModal.fanfic?.id ? { ...f, hasAppeal: true } : f
+                        );
+                        localStorage.setItem(FANFIC_STORAGE_KEY, JSON.stringify(updatedFanfics));
+                        setSavedFanficsList(updatedFanfics);
+                        setBlockedFanficModal({ open: false, fanfic: null });
+                      } else {
+                        const data = await res.json();
+                        toast({ title: t('callnask:archive.appealError'), description: data.error, variant: 'destructive' });
+                      }
+                    } catch (e) {
+                      toast({ title: t('callnask:archive.appealError'), variant: 'destructive' });
+                    } finally {
+                      setIsSubmittingAppeal(false);
+                    }
+                  }}
+                  disabled={isSubmittingAppeal || appealText.trim().length < 10}
+                  className="w-full bg-blue-600 hover:bg-blue-700"
+                  data-testid="submit-appeal-button"
+                >
+                  {isSubmittingAppeal ? t('callnask:archive.submitting') : t('callnask:archive.submitAppeal')}
+                </Button>
+              </div>
+            )}
+            
+            <Button
+              variant="outline"
+              onClick={() => setBlockedFanficModal({ open: false, fanfic: null })}
+              className="w-full border-slate-600 text-slate-300"
+              data-testid="close-blocked-modal"
+            >
+              {t('callnask:actions.close')}
+            </Button>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      {/* 🎯 Step 206: 통합 고지 Bottom Sheet (모바일) */}
+      <Drawer open={showDisclaimerSheet} onOpenChange={setShowDisclaimerSheet}>
+        <DrawerContent className="bg-slate-900 border-slate-700 pb-safe">
+          <DrawerHeader className="text-left">
+            <DrawerTitle className="text-lg font-bold text-white flex items-center gap-2">
+              <Info className="w-5 h-5 text-cyan-400" />
+              {countryConfig.languageCode === 'ko' ? '중요 안내' : 'Important Notice'}
+            </DrawerTitle>
+          </DrawerHeader>
+          <div className="px-4 pb-6 space-y-4">
+            <div className="space-y-3 text-sm text-slate-300 leading-relaxed">
+              {countryConfig.languageCode === 'ko' ? (
+                <>
+                  <p className="flex gap-2">
+                    <span className="text-cyan-400 font-bold">1.</span>
+                    이 대화는 AI가 생성하며, 일부 내용은 요약·추론·가정이 포함될 수 있습니다.
+                  </p>
+                  <p className="flex gap-2">
+                    <span className="text-cyan-400 font-bold">2.</span>
+                    제공되는 링크/출처가 있는 경우에도, 최종 판단 전 원문 확인을 권장합니다.
+                  </p>
+                  <p className="flex gap-2">
+                    <span className="text-cyan-400 font-bold">3.</span>
+                    루머(UNVERIFIED) 표시는 확인되지 않은 커뮤니티 반응을 다루며, 사실로 단정하지 않습니다.
+                  </p>
+                  <p className="flex gap-2">
+                    <span className="text-cyan-400 font-bold">4.</span>
+                    의료/법률/투자 등 고위험 의사결정은 전문가 상담이 필요합니다.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <p className="flex gap-2">
+                    <span className="text-cyan-400 font-bold">1.</span>
+                    <span>This chat is a <strong className="text-white">synthetic simulation</strong> of public perspectives. Responses are AI-generated and do not represent factual quotes or the actual opinions of any individual.</span>
+                  </p>
+                  <p className="flex gap-2">
+                    <span className="text-cyan-400 font-bold">2.</span>
+                    <span>Information is synthesized from <strong className="text-white">public records</strong>. Always independently verify original references before making decisions.</span>
+                  </p>
+                  <p className="flex gap-2">
+                    <span className="text-cyan-400 font-bold">3.</span>
+                    <span>This is a '<strong className="text-white">Perspective Search Engine</strong>' for analytical purposes. AI-generated inferences are probabilistic and are not confirmed facts.</span>
+                  </p>
+                  <p className="flex gap-2">
+                    <span className="text-cyan-400 font-bold">4.</span>
+                    <span>This service is <strong className="text-white">not a substitute</strong> for professional medical, legal, or financial advice. Consult qualified professionals for such matters.</span>
+                  </p>
+                </>
+              )}
+            </div>
+            <DrawerClose asChild>
+              <Button 
+                variant="outline" 
+                className="w-full border-slate-600 text-slate-300 hover:bg-slate-800"
+                data-testid="button-close-disclaimer"
+              >
+                {countryConfig.languageCode === 'ko' ? '닫기' : 'Close'}
+              </Button>
+            </DrawerClose>
+          </div>
+        </DrawerContent>
+      </Drawer>
+
+      {/* 🎬 V528: 씬 생성 전체화면 로딩 오버레이 */}
+      {generationProgress && (
+        <div 
+          className="fixed inset-0 z-[100] flex items-center justify-center transition-opacity duration-500"
+          style={{ 
+            backgroundColor: 'rgba(0, 0, 0, 0.5)'
+          }}
+          data-testid="scene-generation-overlay"
+        >
+          <div className="flex flex-col items-center gap-6">
+            {/* 펜 쓰는 애니메이션 아이콘 */}
+            <div className="relative">
+              <div className="w-20 h-20 rounded-full bg-gradient-to-br from-purple-500/20 to-cyan-500/20 flex items-center justify-center">
+                <Edit3 className="w-10 h-10 text-purple-400 animate-pulse" />
+              </div>
+              {/* 펜 주변 반짝이 효과 */}
+              <div className="absolute -top-1 -right-1 w-3 h-3 bg-cyan-400 rounded-full animate-ping" />
+              <div className="absolute -bottom-1 -left-1 w-2 h-2 bg-purple-400 rounded-full animate-ping" style={{ animationDelay: '0.5s' }} />
+            </div>
+            
+            {/* 메시지 */}
+            <div className="text-center space-y-3">
+              <p className="text-xl font-medium text-white">
+                {t('callnask:director.authorWriting', { scene: currentSceneNumber })}
+              </p>
+              
+              {/* 진행률 표시 */}
+              <div className="flex flex-col items-center gap-2">
+                <div className="flex items-center gap-2 text-sm text-slate-400">
+                  <span className="text-purple-400 font-medium">{generationProgress.current}</span>
+                  <span>/</span>
+                  <span>{generationProgress.total}</span>
+                  <span>{t('callnask:director.turns')}</span>
+                </div>
+                <div className="w-48 h-2 bg-slate-700 rounded-full overflow-hidden">
+                  <div 
+                    className="h-full bg-gradient-to-r from-purple-500 to-cyan-500 rounded-full transition-all duration-300 ease-out"
+                    style={{ width: `${(generationProgress.current / generationProgress.total) * 100}%` }}
+                  />
+                </div>
+              </div>
+            </div>
+            
+            {/* 타이핑 도트 */}
+            <div className="flex gap-1.5">
+              <div className="w-2 h-2 bg-purple-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }} />
+              <div className="w-2 h-2 bg-purple-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }} />
+              <div className="w-2 h-2 bg-purple-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }} />
+            </div>
+          </div>
+        </div>
+      )}
+
+    </div>
     </>
   );
 }
