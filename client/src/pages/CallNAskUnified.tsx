@@ -10566,11 +10566,20 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
   // 🎬 V520.22: HOME 뷰 3-프레임 레이아웃용 액션 바 (하단 고정)
   // 🎬 V521.3: 드롭다운 'custom' 상태 + 빈 텍스트도 빈 필드로 간주
   const renderScenarioActionBar = () => {
+    // 🛡️ V520.21.3: V2 모드에서는 scenarioOptionsV2의 드롭다운 값도 고려
+    // time/location이 V2 드롭다운에서 선택되었으면 빈 필드가 아님
+    const hasTimeValue = isHomeV2Enabled() 
+      ? (scenarioOptionsV2.time && scenarioOptionsV2.time !== 'custom') || scenarioOptionsV2.timeCustom?.trim()
+      : scenarioFields.time.trim();
+    const hasLocationValue = isHomeV2Enabled()
+      ? (scenarioOptionsV2.location && scenarioOptionsV2.location !== 'custom') || scenarioOptionsV2.locationCustom?.trim()
+      : scenarioFields.location.trim();
+    
     // 하단 5곳 빈 필드 체크 (coreSituation, time, location, worldview, plot)
     const hasEmptyBottomFields = 
       !scenarioFields.coreSituation?.trim() ||
-      !scenarioFields.time.trim() ||
-      !scenarioFields.location.trim() ||
+      !hasTimeValue ||
+      !hasLocationValue ||
       !scenarioFields.worldview.trim() ||
       !scenarioFields.plot.trim();
     
