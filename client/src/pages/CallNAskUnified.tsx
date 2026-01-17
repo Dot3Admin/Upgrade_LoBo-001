@@ -4974,8 +4974,9 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
     console.log('[🎬 V161.7] Director\'s Note generation started - library protection cleared');
     
     if (hasNewCoreSituation) {
-      // coreSituation이 있으면 해당 내용으로 생성
-      console.log('[🎬 V161.2] Director\'s Note: Using coreSituation as prompt');
+      // 🎬 V546.1: coreSituation을 question으로 전달 (언어 감지용)
+      // 중복 출력 방지는 서버 측 V545.3/V545.4 프롬프트로 처리
+      console.log('[🎬 V546.1] Director\'s Note: Using coreSituation as prompt (echo prevention via V545.3)');
       submitQuestion(directorsNoteFields.coreSituation.trim(), displayedMessages.length > 0);
     } else if (directorsNoteFields.plot.trim()) {
       // coreSituation 없고 plot만 있으면 plot으로 생성

@@ -9927,6 +9927,57 @@ ${lastScene.cliffhanger}
           }
           
           // 🏓 V49.0 + V54.0: 모든 경로에 연속 발언 방지 적용 (단, 4턴 미만으로 줄어들면 건너뜀!)
+          
+
+          // 🎬 V546.2: coreSituation 에코 필터링 - 첫 문단만 대상, 정확 일치시만 제거
+          const coreSituationToFilter = scenarioContext?.coreSituation?.trim();
+          
+          // 유사도 계산 헬퍼 (Jaccard similarity)
+          const getSimilarity = (a: string, b: string): number => {
+            if (!a || !b) return 0;
+            const setA = new Set(a.toLowerCase().split(/\s+/));
+            const setB = new Set(b.toLowerCase().split(/\s+/));
+            const intersection = new Set([...setA].filter(x => setB.has(x)));
+            const union = new Set([...setA, ...setB]);
+            return intersection.size / union.size;
+          };
+          
+          if (coreSituationToFilter && coreSituationToFilter.length > 15 && debateScenario.turns?.length) {
+            // 첫 번째 AI 턴에서만 에코 체크 (보통 에코는 첫 턴에 발생)
+            const firstTurn = debateScenario.turns[0];
+            if (firstTurn?.message) {
+              const firstParagraph = firstTurn.message.split('\n\n')[0]?.trim() || '';
+              // 첫 문단이 coreSituation과 80% 이상 유사하면 해당 문단만 제거
+              const similarity = getSimilarity(firstParagraph, coreSituationToFilter);
+              if (similarity > 0.8) {
+                const restOfMessage = firstTurn.message.split('\n\n').slice(1).join('\n\n').trim();
+                debateScenario.turns[0] = { ...firstTurn, message: restOfMessage };  // V546.2b: 에코만 있으면 빈 문자열
+                console.log(`[🎬 V546.2] 첫 턴 에코 제거 (유사도 ${(similarity * 100).toFixed(0)}%): "${firstTurn.name}"`);
+              }
+            }
+            
+            // 모든 턴에서 정확히 일치하는 coreSituation만 제거 (단독 문단인 경우)
+            debateScenario.turns = debateScenario.turns.map((turn: any) => {
+              if (!turn.message) return turn;
+              // coreSituation이 단독 문단으로 존재하는 경우만 제거
+              const paragraphs = turn.message.split('\n\n');
+              const filteredParagraphs = paragraphs.filter((p: string) => {
+                const trimmed = p.trim();
+                // 정확히 일치하거나 95% 이상 유사한 경우만 제거
+                return getSimilarity(trimmed, coreSituationToFilter) < 0.95;
+              });
+              if (filteredParagraphs.length < paragraphs.length) {
+                console.log(`[🎬 V546.2] 에코 문단 제거: "${turn.name}"`);
+                return { ...turn, message: filteredParagraphs.join('\n\n').trim() };
+              }
+              return turn;
+            });
+          }
+          
+          // 🎬 V546.2b: 빈 메시지 턴 필터링
+          if (debateScenario.turns?.length) {
+            debateScenario.turns = debateScenario.turns.filter((t: any) => t.message && t.message.trim().length > 0);
+          }
           if (debateScenario.turns?.length) {
             const beforeGuard = debateScenario.turns.length;
             const MIN_TURNS_AFTER_GUARD = 4;
@@ -9944,6 +9995,8 @@ ${lastScene.cliffhanger}
           
           // 🎯 V89.2: 가드레일 태그 제거 - (출처 불분명), (추정), (확인 필요) 등 내부 표시 정리
           // 🎯 V89.5: AI 면피성 발언 제거 + 슬랭 필터링
+          
+
           if (debateScenario.turns?.length) {
             debateScenario.turns = debateScenario.turns.map((turn: any) => {
               if (!turn.message) return turn;
