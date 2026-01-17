@@ -9097,6 +9097,20 @@ ${displayNames.map((name: string, i: number) => `  ${i + 1}. ${name}`).join('\n'
 ═══════════════════════════════════════════════════════════════════════════════`)
       : '';
       
+      // 🌐 V545: Language Enforcement - 창작 장르에서 명시적 언어 강제
+      // storyLanguage 또는 userLanguage 기반으로 해당 언어로만 출력하도록 강제
+      const languageEnforcementMap: Record<string, { name: string; instruction: string }> = {
+        ko: { name: '한국어', instruction: '🌐 **[V545 LANGUAGE ENFORCEMENT - 언어 강제]**\n⚠️ 모든 대사, 지문, 나레이션은 **반드시 한국어**로만 작성하세요!\n❌ 영어 문장 금지! ❌ 일본어 금지! ✅ 한국어만!' },
+        en: { name: 'English', instruction: '🌐 **[V545 LANGUAGE ENFORCEMENT]**\n⚠️ ALL dialogue, narration, and stage directions MUST be written in **English ONLY**!\n❌ No Korean! ❌ No Japanese! ✅ English only!' },
+        ja: { name: '日本語', instruction: '🌐 **[V545 LANGUAGE ENFORCEMENT - 言語強制]**\n⚠️ すべての台詞、ト書き、ナレーションは**必ず日本語**で書いてください！\n❌ 英語禁止！❌ 韓国語禁止！✅ 日本語のみ！' },
+        zh: { name: '中文', instruction: '🌐 **[V545 LANGUAGE ENFORCEMENT - 语言强制]**\n⚠️ 所有对话、旁白、舞台指示**必须用中文**书写！\n❌ 禁止英语！❌ 禁止韩语！✅ 仅限中文！' },
+      };
+      const langEnforcement = languageEnforcementMap[userLanguage] || languageEnforcementMap['en'];
+      const languageEnforcementRule = isCreativeGenre ? `\n${langEnforcement.instruction}` : '';
+      if (isCreativeGenre) {
+        console.log(`[🌐 V545] Language enforcement applied: ${userLanguage} (${langEnforcement.name})`);
+      }
+      
       // 🎬 V116.0: Director's Situation Priority - 핵심 상황이 PLOT보다 우선
       const situationPriorityRule = coreSituation ? (isKoreanLangFallback
         ? `\n🎯 **[V116.0 DIRECTOR'S SITUATION PRIORITY - 핵심 상황 우선]**
@@ -9494,6 +9508,7 @@ ${characterTraitInjection}
 ${userPersonaInjection}
 ${dossierFilterRule}
 ${labelSyncRule}
+${languageEnforcementRule}
 ${situationPriorityRule}
 ${separationGuardRule}
 ${honorificsFreeze}
@@ -9520,6 +9535,7 @@ ${characterTraitInjection}
 ${userPersonaInjection}
 ${dossierFilterRule}
 ${labelSyncRule}
+${languageEnforcementRule}
 ${situationPriorityRule}
 ${separationGuardRule}
 ${honorificsFreeze}
