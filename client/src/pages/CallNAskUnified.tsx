@@ -10038,8 +10038,9 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
       let recentContext: string | undefined;
       
       // 🎬 V550.1 DEBUG: 전체 상태 로깅 (displayedMessages 포함)
-      const assistantMsgs = displayedMessages.filter(m => m.role === 'assistant');
-      console.log(`[🎬 V550.1 DEBUG] sceneHistory=${sceneHistory.length}, watchModeTurns=${watchModeTurns.length}, displayedMessages=${displayedMessages.length}, assistantMsgs=${assistantMsgs.length}, currentScene=${currentSceneNumber}`);
+      // Scenario 모드에서는 role이 '__NARRATOR__', 캐릭터명 등이므로 role !== 'user'로 필터링
+      const aiMsgs = displayedMessages.filter(m => m.role !== 'user');
+      console.log(`[🎬 V550.1 DEBUG] sceneHistory=${sceneHistory.length}, watchModeTurns=${watchModeTurns.length}, displayedMessages=${displayedMessages.length}, aiMsgs=${aiMsgs.length}, currentScene=${currentSceneNumber}`);
       if (sceneHistory.length > 0) {
         console.log(`[🎬 V550.1 DEBUG] sceneHistory summaries:`, sceneHistory.map(s => ({ sceneNumber: s.sceneNumber, hasSummary: !!s.summary, summaryPreview: s.summary?.slice(0, 50) })));
       }
@@ -10063,9 +10064,9 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
       }
       
       // 직전 씬의 마지막 15문장 추출 (원본 그대로)
-      // 🎬 V550.1: watchModeTurns 우선, 없으면 displayedMessages fallback
-      const turnsSource = watchModeTurns.length > 0 ? watchModeTurns : assistantMsgs;
-      console.log(`[🎬 V550.1 DEBUG] turnsSource: using ${watchModeTurns.length > 0 ? 'watchModeTurns' : 'assistantMsgs'}, count=${turnsSource.length}`);
+      // 🎬 V550.1: watchModeTurns 우선, 없으면 displayedMessages fallback (role !== 'user')
+      const turnsSource = watchModeTurns.length > 0 ? watchModeTurns : aiMsgs;
+      console.log(`[🎬 V550.1 DEBUG] turnsSource: using ${watchModeTurns.length > 0 ? 'watchModeTurns' : 'aiMsgs'}, count=${turnsSource.length}`);
       
       if (turnsSource.length > 0) {
         const recentTurns = turnsSource.slice(-10); // 최근 10턴
