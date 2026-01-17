@@ -3672,6 +3672,8 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
 };
 
   const [selectedGenre, setSelectedGenre] = useState<ScenarioGenre | null>(null);
+  // 🌐 V545: 스토리 언어 상태 - 팬픽이 생성된 언어를 추적 (씬 추가 시 동일 언어로 생성)
+  const [storyLanguage, setStoryLanguage] = useState<string | null>(null);
   // 📖 V520.17: 시나리오 장르 ref - Scene 전환 시에도 유지되는 안정적인 장르 소스
   // selectedGenre는 UI 상태로 Scene 2 시작 시 null이 되지만, 이 ref는 시나리오 전체에서 유지됨
   const activeScenarioGenreRef = useRef<string | null>(null);
@@ -3798,6 +3800,8 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
     isBlocked?: boolean;
     reportId?: string;
     hasAppeal?: boolean;
+    // 🌐 V545: 스토리 언어 저장 - 씬 추가 시 원본 언어 유지
+    storyLanguage?: string;
     createdAt: number;
     updatedAt: number;
   }
@@ -4087,6 +4091,8 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
       sceneHistory: savedSceneHistory, // V160.6: 전체 씬 히스토리 저장
       sceneBreakMarkers: [...sceneBreakMarkers], // 🎬 V162.12: scene break 위치 저장
       speakerColors: speakerColorsToSave, // 🎬 V160.10: 화자별 색상 매핑 저장
+      // 🌐 V545: 스토리 언어 저장 - 기존 저장된 언어 유지, 없으면 현재 언어 사용
+      storyLanguage: storyLanguage || countryConfig.languageCode || i18n.language || 'ko',
       createdAt: editingFanficId ? getSavedFanfics().find(f => f.id === editingFanficId)?.createdAt || now : now,
       updatedAt: now,
     };
@@ -5731,6 +5737,8 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
       sceneCount: sceneHistory.length || 1, // V160.2: 씬 수
       sceneHistory: savedSceneHistory, // V160.6: 전체 씬 히스토리 저장
       speakerColors: speakerColorsToSave, // 🎬 V160.10: 화자별 색상 매핑 저장
+      // 🌐 V545: 스토리 언어 저장 - 기존 저장된 언어 유지, 없으면 현재 언어 사용
+      storyLanguage: storyLanguage || countryConfig.languageCode || i18n.language || 'ko',
       createdAt: editingFanficId ? getSavedFanfics().find(f => f.id === editingFanficId)?.createdAt || now : now,
       updatedAt: now,
     };
@@ -5780,6 +5788,12 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
     // 레거시 팬픽(turn.sceneGenre 없음)에서 V520 스타일링이 적용되도록 ref 업데이트
     activeScenarioGenreRef.current = normalizedGenre;
     console.log('[📖 V535.2] activeScenarioGenreRef synced for archive load:', normalizedGenre, '(original:', fanfic.genre, ')');
+    
+    // 🌐 V545: 스토리 언어 복원 - 씬 추가 시 원본 언어로 생성되도록
+    if (fanfic.storyLanguage) {
+      setStoryLanguage(fanfic.storyLanguage);
+      console.log('[🌐 V545] storyLanguage restored from archive:', fanfic.storyLanguage);
+    }
     
     setCharacterInputChips(fanfic.characters);
     setFanficOptions(fanfic.fanficOptions);
@@ -6980,7 +6994,8 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
           topic: currentTopic,
           genre: selectedGenre,
           embedCode,
-          languageCode: countryConfig.languageCode || i18n.language || 'ko', // V530: countryConfig 우선 사용
+          // 🌐 V545: 스토리 언어 우선 사용 - 보관함에서 로드한 팬픽의 원본 언어 유지
+          languageCode: storyLanguage || countryConfig.languageCode || i18n.language || 'ko',
           // V128.0: 사용자가 이미 입력한 필드 전달 (덮어쓰기 방지)
           existingFields: {
             coreSituation: scenarioFields.coreSituation?.trim() || null,
@@ -9913,7 +9928,8 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
         worldview: scenarioFields.worldview || undefined,
         plot: scenarioFields.plot || undefined,
         characters: inheritedCharacters, // 🎬 V520.10: 이전 Scene에서 상속
-        genre: selectedGenre || undefined, // 🎬 V113.0
+        // 🌐 V545: activeScenarioGenreRef 우선 사용 - 보관함에서 로드한 팬픽의 장르 유지
+        genre: activeScenarioGenreRef.current || selectedGenre || undefined,
         coreSituation: activeSituation, // 🎬 V116.0: Director's Situation Priority
         targetTokens: adjustedTokens, // 🎬 V535.1: 캐릭터 수 기반 동적 토큰 (1000-8000)
         // 🎬 V521 Phase 3: fanficOptions에 HOME V2 옵션들 포함하여 전송
@@ -9928,6 +9944,13 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
         userPersonaInfo,
       };
       
+      // 🌐 V545: 첫 씬 생성 시 스토리 언어 고정 - 이후 씬은 동일 언어로 생성됨
+      const effectiveLanguage = storyLanguage || countryConfig.languageCode || i18n.language || 'ko';
+      if (!storyLanguage && isCreativeGenre) {
+        setStoryLanguage(effectiveLanguage);
+        console.log('[🌐 V545] storyLanguage initialized on first scene:', effectiveLanguage);
+      }
+      
       scenarioMutation.mutate({ 
         question: input,
         mainCharacter: extractedMainCharacter,
@@ -9935,7 +9958,8 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
         isFollowUp: isFollowUpQuestion,
         isFromSpeakerChip: isFromSpeakerChip,
         sourceUrl: sourceUrl,
-        languageCode: countryConfig.languageCode || i18n.language || 'ko',
+        // 🌐 V545: 스토리 언어 우선 사용 - 보관함에서 로드한 팬픽의 원본 언어 유지
+        languageCode: effectiveLanguage,
         selectedCountry: selectedCountry, // 🌍 V530.1: Server-side language derivation
         displayTopic: displayTopic,
         searchQuery: searchQuery,
@@ -10070,7 +10094,8 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
     
     // 시나리오 생성 API 호출
     // 🎯 Step 59: Hot Topic은 시스템 생성 질문이므로 Deep Search 리셋 안함
-    scenarioMutation.mutate({ question: fullQuestion, mainCharacter: characterName, isFromSpeakerChip: true, languageCode: countryConfig.languageCode || i18n.language || 'ko', selectedCountry: selectedCountry, clientRequestId: hotTopicRequestId });
+    // 🌐 V545: 스토리 언어 우선 사용
+    scenarioMutation.mutate({ question: fullQuestion, mainCharacter: characterName, isFromSpeakerChip: true, languageCode: storyLanguage || countryConfig.languageCode || i18n.language || 'ko', selectedCountry: selectedCountry, clientRequestId: hotTopicRequestId });
   };
 
   const handleSelectAgent = async (agentId: number) => {
