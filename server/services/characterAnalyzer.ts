@@ -22,6 +22,8 @@ export interface CharacterAnalysisResult {
   gender?: 'male' | 'female' | 'unknown';
   ageGroup?: string; // 10대, 20대, 30대, 40대, 50대+
   storyRole?: 'protagonist' | 'love_interest' | 'rival' | 'supporting' | 'unknown';
+  // V541.11: 스토리 언어로 번역된 이름 (원본 언어와 다른 경우)
+  translatedName?: string;
 }
 
 // 금지 수식어 (드라이한 아키타입 규칙 위반)
@@ -170,10 +172,21 @@ ${languageInstructions[language]}
    - 두 번째 인물: "love_interest" (로맨스) 또는 "rival" (경쟁)
    - 나머지: "supporting" (조연)
 
+═══════════════════════════════════════════════════════════════
+[V541.11 이름 번역 - 스토리 언어 통일]
+═══════════════════════════════════════════════════════════════
+8. **번역된 이름(translatedName)**: 입력 이름이 스토리 언어(${language})와 다른 언어인 경우, 스토리 언어로 자연스럽게 번역/음역하세요.
+   - 한국어 → 영어: "윤아" → "Yoona", "김태희" → "Kim Tae-hee" 또는 "Taehee Kim"
+   - 영어 → 한국어: "Trump" → "트럼프", "Taylor" → "테일러"
+   - 일본어 → 영어: "田中" → "Tanaka", "さくら" → "Sakura"
+   - 입력 이름이 이미 스토리 언어인 경우: translatedName은 원본 이름과 동일하게 설정
+   - 가상의 인물이라면 스토리 언어에 맞는 자연스러운 이름으로 번역
+
 JSON 배열로 응답하세요:
 [
   {
     "name": "원본 이름",
+    "translatedName": "스토리 언어로 번역된 이름",
     "personaLabel": "드라이한 아키타입 라벨 (실명/조직명 없이)",
     "occupation": "직업 카테고리 (ceo|athlete|artist|politician|actor|employee|student|professor|doctor|lawyer|military|royal|noble|other|unknown)",
     "occupationDetail": "상세 직업 설명",
@@ -228,6 +241,7 @@ function createFallbackResult(input: string, language: SupportedLanguage, index:
   
   return {
     name,
+    translatedName: name, // V541.11: 폴백 시 원본 이름 유지
     personaLabel: traits || fallbackLabels[language],
     occupation: 'unknown',
     isPublicFigure: false,

@@ -12336,14 +12336,24 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                             if (apiResponse.ok) {
                               const analyzed = await apiResponse.json();
                               // V539.1: 분석 결과를 메타데이터에 병합 (성별, 연령대, 스토리역할 포함)
+                              // V541.11: translatedName을 displayName으로 사용, 원본 이름은 nameVariations에 추가
                               charMetadata = rawMetadata.map((meta, idx) => {
                                 const matchedAnalysis = analyzed.characters?.find(
-                                  (a: { name: string; personaLabel: string; occupation: string; gender?: string; ageGroup?: string; storyRole?: string }) => 
+                                  (a: { name: string; personaLabel: string; occupation: string; gender?: string; ageGroup?: string; storyRole?: string; translatedName?: string }) => 
                                     a.name === meta.displayName
                                 );
                                 if (matchedAnalysis) {
+                                  // V541.11: translatedName이 있고 원본과 다르면 번역된 이름 사용
+                                  const translatedName = matchedAnalysis.translatedName;
+                                  const shouldUseTranslated = translatedName && translatedName !== meta.displayName;
+                                  const newNameVariations = shouldUseTranslated 
+                                    ? [...(meta.nameVariations || []), meta.displayName] // 원본 이름을 variations에 추가
+                                    : meta.nameVariations;
+                                  
                                   return {
                                     ...meta,
+                                    displayName: shouldUseTranslated ? translatedName : meta.displayName,
+                                    nameVariations: newNameVariations,
                                     personaLabel: matchedAnalysis.personaLabel || meta.personaLabel,
                                     occupation: matchedAnalysis.occupation || meta.occupation,
                                     // V539.1: 기존 값 유지하며 병합 (undefined 덮어쓰기 방지)
