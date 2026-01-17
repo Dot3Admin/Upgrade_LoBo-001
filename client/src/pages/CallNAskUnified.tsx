@@ -811,6 +811,7 @@ const WebNovelContent = ({
   // 대사에는 색상 피커 표시, 지문에는 표시하지 않음
   if (isEditable) {
     // V520.1: Visual Narrative speaker 우선, 없으면 지문에서 추출
+    // 🛡️ V541.7: 화자 감지는 바로 다음 대사에만 적용, 그 후 인덱스 기반 색상 사용
     let editCurrentSpeaker: string | null = null;
     let editDialogueIndex = 0;
     const editSegmentsWithSpeaker = segments.map((segment) => {
@@ -825,6 +826,8 @@ const WebNovelContent = ({
         editDialogueIndex++;
         // V520.1: Visual Narrative에서 파싱된 speaker를 우선 사용
         const resolvedSpeaker = segment.speaker || editCurrentSpeaker;
+        // 🛡️ V541.7: 대사 처리 후 화자 초기화 - 다음 대사는 새로 감지하거나 인덱스 기반 색상 사용
+        editCurrentSpeaker = null;
         return { ...segment, speaker: resolvedSpeaker, dialogueIdx: thisDialogueIdx };
       }
     });
@@ -945,6 +948,7 @@ const WebNovelContent = ({
   const currentNarrationColor = narrationColor || '#cbd5e1'; // 기본값: slate-300
   
   // V520.1: Visual Narrative speaker 우선, 없으면 서술문에서 감지
+  // 🛡️ V541.7: 화자 감지는 바로 다음 대사에만 적용, 그 후 인덱스 기반 색상 사용
   let currentSpeaker: string | null = null;
   let dialogueIndex = 0;
   const segmentsWithSpeaker = segments.map((segment) => {
@@ -960,6 +964,8 @@ const WebNovelContent = ({
       const thisDialogueIdx = dialogueIndex;
       dialogueIndex++;
       const resolvedSpeaker = segment.speaker || currentSpeaker;
+      // 🛡️ V541.7: 대사 처리 후 화자 초기화 - 다음 대사는 새로 감지하거나 인덱스 기반 색상 사용
+      currentSpeaker = null;
       return { ...segment, speaker: resolvedSpeaker, dialogueIdx: thisDialogueIdx };
     }
   });

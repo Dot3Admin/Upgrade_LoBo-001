@@ -389,6 +389,7 @@ const WebNovelContent = ({
   }
   
   // 🔥 V520.7: 화자별 색상 적용 - Visual Narrative speaker 우선
+  // 🛡️ V541.7: 화자 감지는 바로 다음 대사에만 적용, 그 후 인덱스 기반 색상 사용
   let currentSpeaker: string | null = null;
   let dialogueIndex = 0;
   const segmentsWithSpeaker = segments.map((segment) => {
@@ -402,6 +403,8 @@ const WebNovelContent = ({
       const thisDialogueIdx = dialogueIndex;
       dialogueIndex++;
       const resolvedSpeaker = segment.speaker || currentSpeaker;
+      // 🛡️ V541.7: 대사 처리 후 화자 초기화 - 다음 대사는 새로 감지하거나 인덱스 기반 색상 사용
+      currentSpeaker = null;
       return { ...segment, speaker: resolvedSpeaker, dialogueIdx: thisDialogueIdx };
     }
   });
