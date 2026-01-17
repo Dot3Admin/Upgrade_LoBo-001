@@ -9264,10 +9264,56 @@ ${displayNames.map((name: string, i: number) => `  ${i + 1}. ${name}`).join('\n'
 ═══════════════════════════════════════════════════════════════════════════════`)
       : '';
       
-      // 🎬 V550.0: 컨텍스트 재구성 - storySoFar (요약) + recentContext (직전 15문장)
-      const storySoFar = options?.scenarioContext?.storySoFar;
-      const recentContext = options?.scenarioContext?.recentContext;
-      const hasContextReconstruction = !!(storySoFar || recentContext);
+      
+      // 🎬 V550.1: 고정 크기 컨텍스트 관리 - 토큰 안전장치
+      // Token Hard Cap: 3000 토큰 ≈ 4500자 (한글 기준 약 1.5자/토큰)
+      const STORY_SO_FAR_MAX_CHARS = 1000; // 약 666 토큰
+      const RECENT_CONTEXT_MAX_CHARS = 2000; // 약 1333 토큰
+      const CONTEXT_BLOCK_MAX_CHARS = 4500; // 전체 컨텍스트 블록 최대 (약 3000 토큰)
+      
+      let storySoFar = options?.scenarioContext?.storySoFar || '';
+      let recentContext = options?.scenarioContext?.recentContext || '';
+      
+      // 🎬 V550.1 Step 1: storySoFar 하드캡 (1000자) - 초과시 앞부분 자르기
+      if (storySoFar.length > STORY_SO_FAR_MAX_CHARS) {
+        // 오래된 씬부터 삭제하며 1000자 이내로 유지
+        const scenes = storySoFar.split(/\[Scene \d+\]/);
+        let trimmed = '';
+        for (let i = scenes.length - 1; i >= 0; i--) {
+          const sceneText = scenes[i].trim();
+          if (!sceneText) continue;
+          const potential = sceneText + (trimmed ? '\n' + trimmed : '');
+          if (potential.length <= STORY_SO_FAR_MAX_CHARS) {
+            trimmed = potential;
+          } else {
+            break;
+          }
+        }
+        storySoFar = trimmed || storySoFar.slice(-STORY_SO_FAR_MAX_CHARS);
+        console.log(`[🎬 V550.1] storySoFar TRIMMED to ${storySoFar.length}chars (max ${STORY_SO_FAR_MAX_CHARS})`);
+      }
+      
+      // 🎬 V550.1 Step 2: recentContext 하드캡 (2000자)
+      if (recentContext.length > RECENT_CONTEXT_MAX_CHARS) {
+        recentContext = recentContext.slice(-RECENT_CONTEXT_MAX_CHARS);
+        console.log(`[🎬 V550.1] recentContext TRIMMED to ${recentContext.length}chars (max ${RECENT_CONTEXT_MAX_CHARS})`);
+      }
+      
+      // 🎬 V550.1 Step 3: 전체 컨텍스트 블록 4500자 하드캡 강제 적용
+      let totalContextChars = (storySoFar?.length || 0) + (recentContext?.length || 0);
+      
+      // 전체 한계치 초과 시 storySoFar부터 추가 트리밍
+      if (totalContextChars > CONTEXT_BLOCK_MAX_CHARS) {
+        const excess = totalContextChars - CONTEXT_BLOCK_MAX_CHARS;
+        const newStorySoFarMax = Math.max(500, (storySoFar?.length || 0) - excess);
+        if (storySoFar) {
+          storySoFar = storySoFar.slice(-newStorySoFarMax);
+          console.log(`[🎬 V550.1] HARD CAP ENFORCED: storySoFar further trimmed to ${storySoFar.length}chars (total exceeded ${CONTEXT_BLOCK_MAX_CHARS})`);
+        }
+        totalContextChars = (storySoFar?.length || 0) + (recentContext?.length || 0);
+      }
+      
+      const estimatedTokens = Math.ceil(totalContextChars / 1.5);
       
       const contextReconstructionBlock = hasContextReconstruction ? (isKoreanLangFallback
         ? `\n📚 **[STORY CONTEXT - 이야기 맥락]**\n═══════════════════════════════════════════════════════════════════════════════\n${storySoFar ? `📖 **지금까지의 줄거리:**\n${storySoFar}\n\n` : ''}${recentContext ? `📍 **직전 문맥 (최근 15문장):**\n"${recentContext}"\n\n` : ''}⚠️ **필수 지시사항:**\n1. 위 맥락을 바탕으로 이야기를 자연스럽게 이어가라!\n2. 이전 씬에서 설정된 인물 관계, 감정 상태, 갈등을 유지하라!\n3. 갑작스러운 성격 변화나 설정 충돌을 피하라!\n═══════════════════════════════════════════════════════════════════════════════`
@@ -9275,10 +9321,8 @@ ${displayNames.map((name: string, i: number) => `  ${i + 1}. ${name}`).join('\n'
       : '';
       
       if (hasContextReconstruction) {
-        console.log(`[🎬 V550.0] Context Reconstruction applied: storySoFar=${storySoFar?.length || 0}chars, recentContext=${recentContext?.length || 0}chars`);
+        console.log(`[🎬 V550.1] Context Reconstruction: storySoFar=${storySoFar?.length || 0}chars, recentContext=${recentContext?.length || 0}chars, total=${totalContextChars}chars (~${estimatedTokens} tokens)`);
       }
-      
-      // 🔄 Step 1: Scene Continuation Guard - 장면 확장 시 반복 방지
       const previousSceneLastContent = options?.scenarioContext?.previousSceneLastContent;
       const currentSceneLabel = options?.scenarioContext?.currentSceneLabel;
       const isSceneExtension = !!(previousSceneLastContent && currentSceneLabel);

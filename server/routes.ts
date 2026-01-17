@@ -8495,7 +8495,60 @@ Write the following items in JSON format:
       });
     }
   });
-  
+
+  // 🎬 V550.1: storySoFar Recursive Compression API
+  // storySoFar가 1000자 초과시 AI가 핵심 사건 위주로 재요약
+  app.post('/api/scene/compress-summary', async (req: any, res) => {
+    try {
+      const { storySoFar, genre, maxLength = 800 } = req.body;
+      
+      console.log(`[🎬 V550.1] Compress summary request: ${storySoFar?.length || 0}chars → max ${maxLength}chars`);
+      
+      if (!storySoFar || storySoFar.length <= maxLength) {
+        return res.json({ compressedSummary: storySoFar || '' });
+      }
+      
+      const prompt = `당신은 숙련된 시나리오 작가입니다.
+
+다음 이야기 요약본을 ${maxLength}자 이내로 압축해주세요.
+
+[요약본 압축 규칙]
+1. 핵심 사건과 인물 관계 변화만 유지
+2. 배경 묘사, 반복 내용 제거
+3. 현재 진행 중인 갈등의 핵심만 언급
+4. 캐릭터 이름과 관계는 반드시 유지
+5. 시간순서 유지 (Scene 순서대로)
+
+[압축할 요약본]
+${storySoFar}
+
+${maxLength}자 이내의 압축된 요약본만 출력하세요 (설명 없이):`;
+
+      try {
+        const { GoogleGenerativeAI } = await import('@google/generative-ai');
+        const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
+        const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash-lite' });
+        const result = await model.generateContent(prompt);
+        const response = await result.response;
+        let compressed = response.text()?.trim() || storySoFar.slice(0, maxLength);
+        // 🎬 V550.1: 압축 결과가 여전히 maxLength 초과시 강제 자르기
+        if (compressed.length > maxLength) {
+          console.log(`[🎬 V550.1] AI result still too long (${compressed.length}chars), truncating to ${maxLength}`);
+          compressed = compressed.slice(0, maxLength) + '...';
+        }
+        
+        console.log(`[🎬 V550.1] Compressed: ${storySoFar.length}chars → ${compressed.length}chars`);
+        
+        return res.json({ compressedSummary: compressed });
+      } catch (aiError) {
+        console.error('[🎬 V550.1] AI compression failed, using truncation:', aiError);
+        return res.json({ compressedSummary: storySoFar.slice(0, maxLength) + '...' });
+      }
+    } catch (error: any) {
+      console.error('[🎬 V550.1] Compress summary error:', error.message);
+      res.status(500).json({ message: error.message });
+    }
+  });
   // 🎬 V131.0 + Step 2: Director's Note - AI 추천 API (이전 Scene 정보, 캐스팅, 턴 수, 전개 방식 기반)
   app.post('/api/scenario/ai-recommend', async (req: any, res) => {
     try {
