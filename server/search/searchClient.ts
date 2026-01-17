@@ -9124,6 +9124,10 @@ ${displayNames.map((name: string, i: number) => `  ${i + 1}. ${name}`).join('\n'
 3. 첫 대사는 반드시 이 핵심 상황을 반영하여 시작!
 4. 인물들의 감정과 반응도 이 상황에 맞게 조절!
 
+🚫 **V545.3 핵심 상황 에코 금지:**
+- 응답에 위 핵심 상황 텍스트를 그대로 반복하지 마라!
+- 핵심 상황은 참고 지침일 뿐, 출력에 포함하지 마라!
+
 ⚠️ **핵심 상황 무시 = 시나리오 방향 이탈로 처리됨!**
 ═══════════════════════════════════════════════════════════════════════════════`
         : `\n🎯 **[V116.0 DIRECTOR'S SITUATION PRIORITY]**
@@ -9136,6 +9140,10 @@ ${displayNames.map((name: string, i: number) => `  ${i + 1}. ${name}`).join('\n'
 2. PLOT is for overall flow reference, Core Situation determines immediate tone & content!
 3. First dialogue MUST reflect this Core Situation!
 4. Character emotions and reactions must align with this situation!
+
+🚫 **V545.3 No Core Situation Echo:**
+- Do NOT repeat the Core Situation text verbatim in your response!
+- Core Situation is a guidance reference only, NOT to be included in output!
 
 ⚠️ **Ignoring Core Situation = Scenario direction failure!**
 ═══════════════════════════════════════════════════════════════════════════════`)
