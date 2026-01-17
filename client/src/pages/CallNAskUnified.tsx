@@ -11797,7 +11797,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                 📏 {t('callnask:length.title')}
               </label>
               <span className="text-sm text-cyan-400 font-medium">
-                {scenarioTargetTokens <= 2000 ? t('callnask:length.short') : scenarioTargetTokens <= 4000 ? t('callnask:length.normal') : scenarioTargetTokens <= 6000 ? t('callnask:length.normal') : t('callnask:length.max')} ({(scenarioTargetTokens / 1000).toFixed(1)}k)
+                {scenarioTargetTokens <= 2000 ? t('callnask:length.short') : scenarioTargetTokens <= 4000 ? t('callnask:length.normal') : scenarioTargetTokens <= 6000 ? t('callnask:length.normal') : t('callnask:length.max')}
               </span>
             </div>
             <input
@@ -15585,7 +15585,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                     <div className="flex justify-between items-center">
                       <label className="text-xs text-slate-400">{t('callnask:length.thisScene')}</label>
                       <span className="text-sm font-bold text-cyan-400">
-                        {scenarioTargetTokens <= 2000 ? t('callnask:length.short') : scenarioTargetTokens <= 4000 ? t('callnask:length.normal') : scenarioTargetTokens <= 6000 ? t('callnask:length.normal') : t('callnask:length.max')} ({(scenarioTargetTokens / 1000).toFixed(1)}k)
+                        {scenarioTargetTokens <= 2000 ? t('callnask:length.short') : scenarioTargetTokens <= 4000 ? t('callnask:length.normal') : scenarioTargetTokens <= 6000 ? t('callnask:length.normal') : t('callnask:length.max')}
                       </span>
                     </div>
                     <input
