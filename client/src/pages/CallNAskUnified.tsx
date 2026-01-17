@@ -10037,6 +10037,12 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
       let storySoFar: string | undefined;
       let recentContext: string | undefined;
       
+      // 🎬 V550.1 DEBUG: sceneHistory와 watchModeTurns 상태 로깅
+      console.log(`[🎬 V550.1 DEBUG] sceneHistory.length=${sceneHistory.length}, watchModeTurns.length=${watchModeTurns.length}, currentSceneNumber=${currentSceneNumber}`);
+      if (sceneHistory.length > 0) {
+        console.log(`[🎬 V550.1 DEBUG] sceneHistory summaries:`, sceneHistory.map(s => ({ sceneNumber: s.sceneNumber, hasSummary: !!s.summary, summaryPreview: s.summary?.slice(0, 50) })));
+      }
+      
       if (sceneHistory.length > 1) {
         // 오래된 씬들의 요약만 합침 (마지막 씬 제외)
         const olderScenes = sceneHistory.slice(0, -1);
