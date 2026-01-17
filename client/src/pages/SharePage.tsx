@@ -998,9 +998,12 @@ export default function SharePage() {
           
           const speakerName = message.agentName || message.senderName || '발언자';
           const speakerColor = getSpeakerColor(speakerName);
+          // 🛡️ V520.22: V520 패턴 [이름] "대사" 체크 - narration으로 잘못 인식 방지
+          const hasV520Pattern = /^\[[^\]]{1,30}\]\s*["\u201C\u201D]/.test(content);
           const isNarration = message.metadata?.type === 'narration' || 
                              message.metadata?.type === 'stage_direction' ||
-                             message.content?.startsWith('[') ||
+                             // 🛡️ V520.22: V520 패턴은 narration이 아님 - WebNovelContent로 렌더링
+                             (message.content?.startsWith('[') && !hasV520Pattern) ||
                              speakerName.includes('나레이터') ||
                              speakerName.includes('지문');
           
