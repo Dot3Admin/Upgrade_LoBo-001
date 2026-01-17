@@ -10051,19 +10051,27 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
           .map(s => `[Scene ${s.sceneNumber}] ${s.summary}`);
         if (summaries.length > 0) {
           storySoFar = summaries.join('\n');
-          console.log(`[🎬 V550.0] storySoFar: ${olderScenes.length} scenes summarized`);
+          console.log(`[🎬 V550.1] storySoFar: ${olderScenes.length} scenes summarized`);
         }
       }
       
+      // 🎬 V550.1: storySoFar가 비어있고 objectiveSummary가 있으면 fallback으로 사용
+      if (!storySoFar && objectiveSummary) {
+        storySoFar = `[Previous] ${objectiveSummary}`;
+        console.log(`[🎬 V550.1] storySoFar fallback from objectiveSummary: ${objectiveSummary.slice(0, 50)}...`);
+      }
+      
       // 직전 씬의 마지막 15문장 추출 (원본 그대로)
-      if (watchModeTurns.length > 0) {
-        const recentTurns = watchModeTurns.slice(-10); // 최근 10턴
+      // 🎬 V550.1: watchModeTurns 우선, 없으면 displayedMessages fallback
+      const turnsSource = watchModeTurns.length > 0 ? watchModeTurns : displayedMessages.filter(m => m.role === 'assistant');
+      if (turnsSource.length > 0) {
+        const recentTurns = turnsSource.slice(-10); // 최근 10턴
         const allContent = recentTurns.map(t => t.content).join('\n');
         // 문장 분리 후 마지막 15문장
         const sentences = allContent.split(/(?<=[.!?。！？])\s+/).filter(s => s.trim().length > 5);
         recentContext = sentences.slice(-15).join(' ');
         if (recentContext) {
-          console.log(`[🎬 V550.0] recentContext: ${sentences.length} sentences → last 15`);
+          console.log(`[🎬 V550.1] recentContext from ${watchModeTurns.length > 0 ? 'watchModeTurns' : 'displayedMessages'}: ${sentences.length} sentences → last 15`);
         }
       }
       

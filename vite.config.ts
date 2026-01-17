@@ -66,14 +66,8 @@ export default defineConfig({
       interval: 100,
     },
     fs: {
-      strict: true,
+      strict: false,
       deny: ["**/.*"],
-      allow: [
-        path.resolve(import.meta.dirname, "client"),
-        path.resolve(import.meta.dirname, "locales"),
-        path.resolve(import.meta.dirname, "attached_assets"),
-        path.resolve(import.meta.dirname, "node_modules"),
-      ],
     },
   },
 });
