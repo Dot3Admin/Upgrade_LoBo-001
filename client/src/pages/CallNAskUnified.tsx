@@ -4527,13 +4527,18 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
   
   // 🎬 V108.0: 다음 Scene 시작 (Infinite Append) + Context Carry-over
   const handleStartNextScene = useCallback(async () => {
-    // pendingSceneSummary에서 구조화된 데이터 직접 추출 (state 의존 없이)
+    // 🎬 V550.1: objectiveSummary 우선 사용 - 서버에서 받은 씬 요약을 storySoFar에 활용
+    // pendingSceneSummary가 없으면 objectiveSummary를 summary로 사용
     const summaryData = pendingSceneSummary || {
-      summary: '',
+      summary: objectiveSummary || '',
       keyConflict: '',
       characterRelations: '',
       cliffhanger: ''
     };
+    
+    if (objectiveSummary && !pendingSceneSummary?.summary) {
+      console.log(`[🎬 V550.1] Using objectiveSummary for scene history: ${objectiveSummary.slice(0, 50)}...`);
+    }
     
     // 현재 Scene을 히스토리에 저장
     const startIdx = sceneHistory.length > 0 
@@ -4582,7 +4587,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
     // 🎬 V161.9: Scene 전환 팝업 관련 코드 삭제됨
     
     console.log(`[🎬 V108.0] Starting Scene ${currentSceneNumber + 1}`);
-  }, [currentSceneNumber, sceneHistory, scenarioFields, displayedMessages.length, pendingSceneSummary, guestToken]);
+  }, [currentSceneNumber, sceneHistory, scenarioFields, displayedMessages.length, pendingSceneSummary, guestToken, objectiveSummary]);
   
   // 🎬 V115.2: Director's Note - 설정 해시 생성 (변경 감지용)
   const getSettingsHash = useCallback((characters: string[], plot: string, coreSituation: string, time: string, location: string) => {
