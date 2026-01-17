@@ -536,10 +536,17 @@ export default function SharePage() {
     if (isWebNovelFlag === true || isWebNovelFlag === 'true') return true;
     
     // 2. genre 값 확인 (한글/영문 모두 지원, optional chaining으로 안전하게)
+    // 🛡️ V520.22: 모든 크리에이티브 장르를 웹소설 포맷으로 인식 (CallNAskUnified와 동기화)
     const genreRaw = activeMetadata?.genre;
     const genre = genreRaw ? String(genreRaw).toLowerCase() : '';
-    if (genre === 'fanfic' || genre === 'comedy' || 
-        genre === '팬픽' || genre === '코미디') {
+    const CREATIVE_GENRES = [
+      'romance', 'possession', 'regression', 'office', 'fantasy', 
+      'comedy', 'fanfic', 'school', 'other',
+      // 한글 장르명
+      '로맨스', '빙의', '회귀', '오피스', '판타지', 
+      '코미디', '팬픽', '학원', '기타'
+    ];
+    if (CREATIVE_GENRES.includes(genre)) {
       return true;
     }
     
