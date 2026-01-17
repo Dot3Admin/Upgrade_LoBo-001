@@ -274,17 +274,41 @@ const extractSpeakerFromNarration = (narration: string): string | null => {
   return null;
 };
 
+// 🛡️ V541.8: 메시지 콘텐츠 내 대사 개수 계산 (색상 인덱스 연속성용)
+const countDialoguesInContent = (content: string): number => {
+  if (!content) return 0;
+  
+  let cleanedContent = stripRoleLabelAndMetadata(content);
+  cleanedContent = cleanedContent.replace(/""/g, '"');
+  
+  // V520 패턴 [이름] "대사" 체크
+  const visualNarrativePattern = /\[[^\]]{1,30}\]\s*["\u201C\u201D]([^"\u201C\u201D\n]+)["\u201C\u201D]/g;
+  const hasVisualNarrative = /\[[^\]]{1,30}\]\s*["\u201C\u201D]/.test(cleanedContent);
+  
+  if (hasVisualNarrative) {
+    const matches = cleanedContent.match(visualNarrativePattern);
+    return matches ? matches.length : 0;
+  } else {
+    // 일반 대사 패턴 (따옴표, 「」)
+    const dialoguePattern = /([""][^""]+[""]|「[^」]+」)/g;
+    const matches = cleanedContent.match(dialoguePattern);
+    return matches ? matches.length : 0;
+  }
+};
+
 // 🔥 V520.7: 웹소설 포맷 콘텐츠 렌더러 (CallNAskUnified와 완전 동기화)
 interface WebNovelContentProps {
   content: string;
   speakerColor: string;
   narrationColor?: string;
+  startingDialogueIndex?: number; // 🛡️ V541.8: 메시지 간 대사 인덱스 연속성 보장
 }
 
 const WebNovelContent = ({ 
   content, 
   speakerColor,
-  narrationColor = '#cbd5e1'
+  narrationColor = '#cbd5e1',
+  startingDialogueIndex = 0 // 🛡️ V541.8: 이전 메시지들의 대사 개수 누적값
 }: WebNovelContentProps) => {
   if (!content) return null;
   
@@ -390,8 +414,9 @@ const WebNovelContent = ({
   
   // 🔥 V520.7: 화자별 색상 적용 - Visual Narrative speaker 우선
   // 🛡️ V541.7: 화자 감지는 바로 다음 대사에만 적용, 그 후 인덱스 기반 색상 사용
+  // 🛡️ V541.8: startingDialogueIndex로 메시지 간 색상 연속성 보장
   let currentSpeaker: string | null = null;
-  let dialogueIndex = 0;
+  let dialogueIndex = startingDialogueIndex;
   const segmentsWithSpeaker = segments.map((segment) => {
     if (segment.type === 'narration') {
       const detectedSpeaker = segment.speaker || extractSpeakerFromNarration(segment.text);
@@ -999,7 +1024,18 @@ export default function SharePage() {
         )}
 
         {/* 📖 V165.6: 전체 메시지 즉시 렌더링 (헤더/시스템 메시지 필터링) */}
-        {messages.map((message, idx) => {
+        {/* 🛡️ V541.8: 메시지별 누적 대사 인덱스 계산 (색상 연속성 보장) */}
+        {(() => {
+          // 각 메시지의 시작 대사 인덱스를 미리 계산
+          const cumulativeIndices: number[] = [];
+          let runningTotal = 0;
+          messages.forEach((msg) => {
+            cumulativeIndices.push(runningTotal);
+            runningTotal += countDialoguesInContent(msg.content || '');
+          });
+          
+          return messages.map((message, idx) => {
+            const startingDialogueIndex = cumulativeIndices[idx] || 0;
           const content = message.content?.trim() || '';
           
           // V165.6 + V526: 헤더/시스템 메시지 건너뛰기 (제목, "대화" 라벨 등)
@@ -1048,6 +1084,7 @@ export default function SharePage() {
                   content={message.content}
                   speakerColor={speakerColor}
                   narrationColor="#94a3b8"
+                  startingDialogueIndex={startingDialogueIndex}
                 />
               </div>
             );
@@ -1132,7 +1169,8 @@ export default function SharePage() {
               </div>
             </div>
           );
-        })}
+          });
+        })()}
         
         {/* 📜 V536.4: Legal Disclaimer - 접근성 개선: 폰트 크기 12px, 터치 영역 확대, 신고 버튼 강조 */}
         <div className="mt-8 pt-6 border-t border-slate-700/50 text-center" data-testid="legal-disclaimer-share">
