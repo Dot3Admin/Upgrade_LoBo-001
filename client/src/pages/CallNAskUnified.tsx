@@ -10737,6 +10737,18 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
             type="button"
             disabled={!hasMinChars || !hasGenre}
             onClick={() => {
+              // 🚀 여기에 삽입: GA4 전환 추적 코드
+              try {
+                window.gtag('event', 'click_next_step', {
+                  'event_category': 'conversion',
+                  'step': 'complete_story_setup',
+                  'is_ai_used': !!fanficOptions.aiSuggested, // AI 채우기 버튼을 한 번이라도 썼는지 여부
+                  'selected_genre': selectedGenre            // 어떤 장르를 선택했는지
+                });
+              } catch (e) {
+                console.error("GA4 Error:", e);
+              }
+              // --- 🚀 GA4 전환 추적 코드 끝 ---
               // 🌍 V530.3: Multi-language genre labels based on selectedCountry
               const genreLabelsByLang: Record<string, Record<string, string>> = {
                 ko: { romance: '로맨스', possession: '빙의', regression: '회귀', office: '오피스', school: '학원물', fantasy: '판타지', comedy: '코미디', fanfic: '팬픽' },
