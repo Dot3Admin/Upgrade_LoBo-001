@@ -231,6 +231,7 @@ ${context || '(검색 결과 없음)'}
 [필수 출력 구조]
 **🎬 [Stage Direction으로 시작!]**
 (장소, 분위기, 인물 배치를 연극 지문처럼 묘사)
+🚫 V545.4: Stage Direction 후, Director's Note의 "핵심 상황" 텍스트를 복사하지 마라! 바로 대화로 진입!
 
 턴1 (${conflictA}): "발언..." |||
 턴2 (${conflictB}): "반박..." |||
@@ -302,6 +303,7 @@ ${context || '(No search results)'}
 [MANDATORY OUTPUT STRUCTURE]
 **🎬 [START WITH Stage Direction!]**
 (Describe setting, atmosphere, character placement like a theater script)
+🚫 V545.4: After Stage Direction, do NOT copy Director's Note "Core Situation" text! Jump straight into dialogue!
 
 Turn1 (${conflictA}): "statement..." |||
 Turn2 (${conflictB}): "response..." |||
@@ -373,6 +375,7 @@ ${context || '(検索結果なし)'}
 [必須出力構造]
 **🎬 [Stage Directionから開始！]**
 (場所、雰囲気、人物配置を演劇のト書きのように描写)
+🚫 V545.4: Stage Direction後、Director's Noteの「核心状況」テキストをコピーするな！すぐにセリフへ進め！
 
 ターン1 (${conflictA}): 「発言...」 |||
 ターン2 (${conflictB}): 「反論...」 |||
@@ -9365,7 +9368,10 @@ ${displayNames.map((name: string, i: number) => `  ${i + 1}. ${name}`).join('\n'
 🔴 **줄거리 요약/스포일러 문단 절대 금지!**
 ❌ "A는 B를 만나... 갈등은 봉합된다" 같은 플롯 설명문
 ❌ 씬 시작 시 전체 이야기를 미리 설명하는 개요/요약
-✅ 바로 장면 속으로 들어가라! 설명 없이 보여줘라!
+🔴 **V545.4 핵심 상황 에코 절대 금지!**
+❌ Director's Note의 "핵심 상황" 텍스트를 응답에 그대로 복사하지 마라!
+❌ Stage Direction 뒤에 상황 요약 문단을 추가하지 마라!
+✅ Stage Direction 후 바로 대화/행동으로 진입! 핵심 상황은 대사와 행동으로만 표현!
 
 💡 **핵심: 독자가 "단순한 대화가 아닌 진짜 소설을 읽고 있다"고 느끼게 하라!**
 
@@ -9449,7 +9455,10 @@ ${displayNames.map((name: string, i: number) => `  ${i + 1}. ${name}`).join('\n'
 🔴 **NO PLOT SYNOPSIS/SPOILER PARAGRAPHS!**
 ❌ "A meets B and... the conflict is resolved" style plot summaries
 ❌ Overview/summary paragraphs at scene start explaining the whole story
-✅ Jump straight into the scene! Show, don't explain!
+🔴 **V545.4 NO CORE SITUATION ECHO!**
+❌ Do NOT copy Director's Note "Core Situation" text verbatim into your response!
+❌ Do NOT add situation summary paragraphs after Stage Direction!
+✅ After Stage Direction, jump straight into dialogue/action! Show core situation through dialogue and behavior only!
 
 💡 **Core: Make readers feel they're reading a real NOVEL, not just dialogue!**
 
