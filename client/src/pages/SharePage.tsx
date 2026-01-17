@@ -649,6 +649,21 @@ export default function SharePage() {
     })) as CharacterMetadata[];
   }, [sharedData?.messages]);
   
+  // 🛡️ V537.1: 실제 사용할 characterMetadata 결정 (서버 우선, 없으면 자동 감지)
+  const effectiveCharacterMetadata = useMemo(() => {
+    return (sharedData?.characterMetadata as CharacterMetadata[] | null) || detectedCharacterMetadata;
+  }, [sharedData?.characterMetadata, detectedCharacterMetadata]);
+
+  // 🛡️ V520.21.2: useMemo를 사용하여 렌더링 전에 정규화 레지스트리 시드
+  // useMemo는 렌더링 전에 동기적으로 실행되므로 첫 렌더링에서도 올바른 색상 보장
+  const speakerNormalizationSeeded = useMemo(() => {
+    if (effectiveCharacterMetadata && effectiveCharacterMetadata.length > 0) {
+      seedSpeakerNormalizationFromMetadata(effectiveCharacterMetadata);
+      return true;
+    }
+    return false;
+  }, [effectiveCharacterMetadata]);
+  
   // 🛡️ V537: 익명화된 콘텐츠면 소환 브릿지 표시
   useEffect(() => {
     if (!sharedData) return;
@@ -840,19 +855,6 @@ export default function SharePage() {
   // V541.1: 리캐스팅 시 hydratedTitle 사용, 없으면 원본 title
   const effectiveMetadata = hydratedMetadata || sharedData.metadata;
   const title = effectiveMetadata?.hydratedTitle || sharedData.title || '';
-  
-  // 🛡️ V537.1: 실제 사용할 characterMetadata 결정 (서버 우선, 없으면 자동 감지)
-  const effectiveCharacterMetadata = (sharedData.characterMetadata as CharacterMetadata[] | null) || detectedCharacterMetadata;
-
-  // 🛡️ V520.21.2: useMemo를 사용하여 렌더링 전에 정규화 레지스트리 시드
-  // useMemo는 렌더링 전에 동기적으로 실행되므로 첫 렌더링에서도 올바른 색상 보장
-  const speakerNormalizationSeeded = useMemo(() => {
-    if (effectiveCharacterMetadata && effectiveCharacterMetadata.length > 0) {
-      seedSpeakerNormalizationFromMetadata(effectiveCharacterMetadata);
-      return true;
-    }
-    return false;
-  }, [effectiveCharacterMetadata]);
 
   // 🛡️ V537.2: 소환 브릿지 표시 (캐스팅 보드 컨셉)
   if (showSummonBridge && effectiveCharacterMetadata && effectiveCharacterMetadata.length > 0) {
