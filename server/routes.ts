@@ -9929,6 +9929,7 @@ ${lastScene.cliffhanger}
           // 🏓 V49.0 + V54.0: 모든 경로에 연속 발언 방지 적용 (단, 4턴 미만으로 줄어들면 건너뜀!)
           
 
+          console.log(`[🎬 V546.2 DEBUG] coreSituation: "${scenarioContext?.coreSituation?.substring(0, 50) || 'N/A'}", turns: ${debateScenario?.turns?.length || 0}`);
           // 🎬 V546.2: coreSituation 에코 필터링 - 첫 문단만 대상, 정확 일치시만 제거
           const coreSituationToFilter = scenarioContext?.coreSituation?.trim();
           
