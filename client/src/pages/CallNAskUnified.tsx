@@ -10964,6 +10964,33 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
             <button
               type="button"
               onClick={() => {
+                // --- 🚀 GA4 상세 추적 코드 시작 ---
+                try {
+                  const autoFilledList = [];
+                  if (!(fanficOptions.tone && (Array.isArray(fanficOptions.tone) ? fanficOptions.tone.length > 0 : true))) autoFilledList.push('tone');
+                  if (!(fanficOptions.style && (Array.isArray(fanficOptions.style) ? fanficOptions.style.length > 0 : true))) autoFilledList.push('style');
+                  if (!(fanficOptions.plot && (Array.isArray(fanficOptions.plot) ? fanficOptions.plot.length > 0 : true))) autoFilledList.push('plot');
+                  if (!(fanficOptions.trope && (Array.isArray(fanficOptions.trope) ? fanficOptions.trope.length > 0 : true))) autoFilledList.push('trope');
+
+                  window.gtag('event', 'click_ai_autofill', {
+                    'event_category': 'engagement',
+                    'selected_genre': selectedGenre,           // 장르 (로맨스, 판타지 등)
+
+                    'filled_fields_list': autoFilledList.join(','), // 채워진 필드 목록 (예: "tone,plot")
+
+                    'filled_count': autoFilledList.length,     // 몇 개나 채웠는지
+
+                    'is_fully_automated': autoFilledList.length === 4 // 4개 다 비어있었는지 여부
+
+                  });
+
+                } catch (e) {
+
+                  console.error("GA4 Error:", e);
+
+                }
+
+                // --- 🚀 GA4 상세 추적 코드 끝 ---
                 // 빈 필드가 있는지 확인
                 const hasTone = fanficOptions.tone && (Array.isArray(fanficOptions.tone) ? fanficOptions.tone.length > 0 : true);
                 const hasStyle = fanficOptions.style && (Array.isArray(fanficOptions.style) ? fanficOptions.style.length > 0 : true);
