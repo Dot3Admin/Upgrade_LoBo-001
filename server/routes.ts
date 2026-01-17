@@ -751,54 +751,7 @@ export async function resolveUserLanguage(
         if (detected.confidence > confidenceThreshold) {
           resolvedLanguage = normalizeLanguageCode(detected.language);
           detectionMethod = `language_level_${languageLevel}_detected_${detected.language}`;
-        } else {
-              // V521.6: Ultra-aggressive fallback with guaranteed token cap
-              const MAX_MSG_CHARS = 2500; // ~625 tokens per message
-              const MAX_TOTAL_CHARS = 8000; // ~2000 tokens total (leaving room for question)
-              
-              let tempHistory = filteredMessages.slice(-3).map(m => {
-                const senderType = (m as any).senderType;
-                const isLongContent = m.content.length > 150;
-                const isUser = senderType === 'user' && !isLongContent && !!m.senderName && !m.agentName;
-                
-                // 즉시 트렁케이션: 모든 긴 메시지
-                let truncatedContent = m.content;
-                if (m.content.length > MAX_MSG_CHARS) {
-                  truncatedContent = extractLastSentences(m.content, 12);
-                  console.log(`[🗜️ V521.6] 개별 트렁케이션: ${m.content.length} → ${truncatedContent.length} chars`);
-                }
-                return { role: isUser ? 'user' as const : 'assistant' as const, content: truncatedContent, speaker: m.agentName || m.senderName || 'AI' };
-              });
-              
-              // V521.6: 반복 트렁케이션 루프 - 예산 내로 강제
-              let iterations = 0;
-              const maxIterations = 5;
-              let totalChars = tempHistory.reduce((sum, m) => sum + m.content.length, 0) + question.length;
-              
-              while (totalChars > MAX_TOTAL_CHARS && iterations < maxIterations) {
-                // 가장 긴 assistant 메시지 찾아서 추가 트렁케이션
-                const assistantMsgs = tempHistory.filter(m => m.role === 'assistant');
-                if (assistantMsgs.length === 0) break;
-                
-                const longest = assistantMsgs.reduce((a, b) => a.content.length > b.content.length ? a : b);
-                const prevLen = longest.content.length;
-                longest.content = extractLastSentences(longest.content, 8);
-                
-                totalChars = tempHistory.reduce((sum, m) => sum + m.content.length, 0) + question.length;
-                console.log(`[🗜️ V521.6] 반복 트렁케이션 #${iterations + 1}: ${prevLen} → ${longest.content.length} chars (total: ${totalChars})`);
-                iterations++;
-              }
-              
-              conversationHistory = tempHistory;
-              conversationHistory.push({ role: 'user' as const, content: question, speaker: '사용자' });
-            }
-            
-            if (conversationHistory.length > 0) {
-              console.log(`[🗜️ V521.0] 최종 컨텍스트: ${conversationHistory.length}개 항목`);
-            }
-          } catch (historyError) {
-            console.warn(`[🗜️ V521.0] 문맥 압축 실패, fallback:`, historyError);
-          }
+        }
           
           // 🎭 새 관점을 Knowledge Context에 주입 (토론에서 새 캐릭터로 등장)
           if (discoveredPerspectives.length > 0) {
