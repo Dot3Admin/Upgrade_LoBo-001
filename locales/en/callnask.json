@@ -354,6 +354,13 @@
     "perspective": "Change POV",
     "perspectiveDesc": "Reinterpret from another character's viewpoint"
   },
+  "editMode": {
+    "title": "Edit Mode",
+    "cancel": "Cancel",
+    "save": "Save",
+    "archive": "Archive",
+    "changesCount": "({{count}} changes)"
+  },
   "sharePage": {
     "question": "Question",
     "aiInference": "AI Inference",

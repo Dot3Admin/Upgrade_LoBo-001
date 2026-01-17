@@ -342,5 +342,12 @@
     "eventDesc": "新たな葛藤/人物の登場",
     "perspective": "視点変更",
     "perspectiveDesc": "別のキャラクターの視点で再解釈"
+  },
+  "editMode": {
+    "title": "編集モード",
+    "cancel": "キャンセル",
+    "save": "保存",
+    "archive": "保管",
+    "changesCount": "({{count}}件変更)"
   }
 }

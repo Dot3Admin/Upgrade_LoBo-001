@@ -332,5 +332,22 @@
     "saveAndMove": "Guardar y Continuar",
     "myArchive": "Mi Archivo",
     "items": "elementos"
+  },
+  "developmentModes": {
+    "extend": "Extender Escena",
+    "extendDesc": "Mantener ubicación/tiempo actual, profundizar emociones",
+    "transition": "Transición de Escena",
+    "transitionDesc": "Reflejar paso del tiempo/cambio de lugar",
+    "event": "Evento Ocurre",
+    "eventDesc": "Nuevo conflicto/personaje aparece",
+    "perspective": "Cambiar POV",
+    "perspectiveDesc": "Reinterpretar desde la perspectiva de otro personaje"
+  },
+  "editMode": {
+    "title": "Modo Edición",
+    "cancel": "Cancelar",
+    "save": "Guardar",
+    "archive": "Archivar",
+    "changesCount": "({{count}} cambios)"
   }
 }

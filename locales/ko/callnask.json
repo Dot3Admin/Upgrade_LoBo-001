@@ -354,6 +354,13 @@
     "perspective": "시점 변경",
     "perspectiveDesc": "다른 캐릭터 시선으로 재해석"
   },
+  "editMode": {
+    "title": "편집 모드",
+    "cancel": "취소",
+    "save": "저장",
+    "archive": "보관",
+    "changesCount": "({{count}}개 변경)"
+  },
   "sharePage": {
     "question": "질문",
     "aiInference": "AI 추론",

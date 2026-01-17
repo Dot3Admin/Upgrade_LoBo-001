@@ -332,5 +332,22 @@
     "saveAndMove": "I-save at Magpatuloy",
     "myArchive": "Aking Archive",
     "items": "mga item"
+  },
+  "developmentModes": {
+    "extend": "Palawigin ang Scene",
+    "extendDesc": "Panatilihin ang kasalukuyang lugar/oras, palalimin ang emosyon",
+    "transition": "Scene Transition",
+    "transitionDesc": "Ipakita ang pagdaan ng oras/pagbabago ng lugar",
+    "event": "May Nangyari",
+    "eventDesc": "Bagong konflikt/karakter lumitaw",
+    "perspective": "Palitan ang POV",
+    "perspectiveDesc": "Muling bigyang-kahulugan mula sa pananaw ng ibang karakter"
+  },
+  "editMode": {
+    "title": "Edit Mode",
+    "cancel": "Kanselahin",
+    "save": "I-save",
+    "archive": "Archive",
+    "changesCount": "({{count}} pagbabago)"
   }
 }

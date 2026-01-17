@@ -332,5 +332,22 @@
     "saveAndMove": "सहेजें और जारी रखें",
     "myArchive": "मेरा संग्रह",
     "items": "आइटम"
+  },
+  "developmentModes": {
+    "extend": "दृश्य विस्तार",
+    "extendDesc": "वर्तमान स्थान/समय बनाए रखें, भावनाओं को गहरा करें",
+    "transition": "दृश्य परिवर्तन",
+    "transitionDesc": "समय प्रवाह/स्थान परिवर्तन दर्शाएं",
+    "event": "घटना घटित",
+    "eventDesc": "नया संघर्ष/पात्र प्रकट",
+    "perspective": "दृष्टिकोण बदलें",
+    "perspectiveDesc": "दूसरे पात्र के दृष्टिकोण से पुनर्व्याख्या"
+  },
+  "editMode": {
+    "title": "संपादन मोड",
+    "cancel": "रद्द करें",
+    "save": "सहेजें",
+    "archive": "संग्रह",
+    "changesCount": "({{count}} परिवर्तन)"
   }
 }

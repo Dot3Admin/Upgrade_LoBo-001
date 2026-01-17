@@ -16640,15 +16640,15 @@ export default function CallNAskUnified({
                       data-testid="button-director-cancel"
                     >
                       <X className="w-4 h-4" />
-                      <span className="hidden sm:inline">취소</span>
+                      <span className="hidden sm:inline">{t('callnask:editMode.cancel')}</span>
                     </button>
 
                     {/* 편집 모드 표시 */}
                     <div className="flex-1 flex items-center justify-center">
                       <span className="text-sm text-amber-400 font-medium">
-                        ✏️ 편집 모드{" "}
+                        ✏️ {t('callnask:editMode.title')}{" "}
                         {Object.keys(directorEditedMessages).length > 0 &&
-                          `(${Object.keys(directorEditedMessages).length}개 변경)`}
+                          t('callnask:editMode.changesCount', { count: Object.keys(directorEditedMessages).length })}
                       </span>
                     </div>
 
@@ -16661,7 +16661,7 @@ export default function CallNAskUnified({
                       data-testid="button-director-save"
                     >
                       <Save className="w-4 h-4" />
-                      <span className="hidden sm:inline">저장</span>
+                      <span className="hidden sm:inline">{t('callnask:editMode.save')}</span>
                     </button>
 
                     {/* 🎬 V160.0: 팬픽 저장 버튼 (팬픽/코미디 장르에서만) */}
@@ -16672,7 +16672,7 @@ export default function CallNAskUnified({
                         data-testid="button-fanfic-save"
                       >
                         <Heart className="w-4 h-4" />
-                        <span className="hidden sm:inline">보관</span>
+                        <span className="hidden sm:inline">{t('callnask:editMode.archive')}</span>
                       </button>
                     )}
                   </>
@@ -22242,10 +22242,10 @@ export default function CallNAskUnified({
                                 </div>
                                 <div>
                                   <span className="text-sm font-medium">
-                                    장면 연장
+                                    {t('callnask:developmentModes.extend')}
                                   </span>
                                   <p className="text-[10px] text-slate-500">
-                                    현재 장소/시간 유지, 감정 심화
+                                    {t('callnask:developmentModes.extendDesc')}
                                   </p>
                                 </div>
                               </div>
@@ -22280,10 +22280,10 @@ export default function CallNAskUnified({
                                 </div>
                                 <div>
                                   <span className="text-sm font-medium">
-                                    장면 전환
+                                    {t('callnask:developmentModes.transition')}
                                   </span>
                                   <p className="text-[10px] text-slate-500">
-                                    시간 흐름/장소 이동 반영
+                                    {t('callnask:developmentModes.transitionDesc')}
                                   </p>
                                 </div>
                               </div>
@@ -22318,10 +22318,10 @@ export default function CallNAskUnified({
                                 </div>
                                 <div>
                                   <span className="text-sm font-medium">
-                                    사건 발생
+                                    {t('callnask:developmentModes.event')}
                                   </span>
                                   <p className="text-[10px] text-slate-500">
-                                    새로운 갈등/인물 등장
+                                    {t('callnask:developmentModes.eventDesc')}
                                   </p>
                                 </div>
                               </div>
@@ -22357,10 +22357,10 @@ export default function CallNAskUnified({
                                 </div>
                                 <div>
                                   <span className="text-sm font-medium">
-                                    시점 변경
+                                    {t('callnask:developmentModes.perspective')}
                                   </span>
                                   <p className="text-[10px] text-slate-500">
-                                    다른 캐릭터 시선으로 재해석
+                                    {t('callnask:developmentModes.perspectiveDesc')}
                                   </p>
                                 </div>
                               </div>

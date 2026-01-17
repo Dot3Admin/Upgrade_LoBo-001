@@ -342,5 +342,12 @@
     "eventDesc": "新冲突/人物登场",
     "perspective": "视角变换",
     "perspectiveDesc": "从另一个角色的视角重新诠释"
+  },
+  "editMode": {
+    "title": "编辑模式",
+    "cancel": "取消",
+    "save": "保存",
+    "archive": "收藏",
+    "changesCount": "({{count}}项更改)"
   }
 }
