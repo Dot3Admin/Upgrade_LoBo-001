@@ -12099,12 +12099,12 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
           <DialogHeader>
             <DialogTitle className="text-white flex items-center gap-2">
               <User className="w-5 h-5 text-cyan-400" />
-              필명 설정
+              {t('callnask:authorNickname.title')}
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-4 pt-2">
             <p className="text-sm text-slate-400">
-              공유한 작품에 표시될 필명을 설정하세요. 나중에 언제든 변경할 수 있습니다.
+              {t('callnask:authorNickname.description')}
             </p>
             <div className="space-y-2">
               <input
@@ -12346,7 +12346,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                         data-testid="btn-nickname"
                       >
                         <User className="w-4 h-4" />
-                        <span className="hidden sm:inline">{hasNickname ? `${nickname}님` : '필명 설정'}</span>
+                        <span className="hidden sm:inline">{hasNickname ? t('callnask:authorNickname.displayWithSuffix', { name: nickname }) : t('callnask:authorNickname.title')}</span>
                         <ChevronDown className="w-3 h-3 text-slate-400" />
                       </button>
                     </DropdownMenuTrigger>
@@ -12362,7 +12362,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                         data-testid="menu-edit-nickname"
                       >
                         <User className="w-4 h-4" />
-                        <span>{hasNickname ? '필명 변경' : '필명 설정'}</span>
+                        <span>{hasNickname ? t('callnask:authorNickname.change') : t('callnask:authorNickname.title')}</span>
                       </DropdownMenuItem>
                       <DropdownMenuItem
                         onClick={() => setShowDisclaimerModal(true)}

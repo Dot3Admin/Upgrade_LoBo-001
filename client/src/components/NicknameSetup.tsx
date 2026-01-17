@@ -4,6 +4,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Loader2, Check, X, User } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
 
 interface NicknameSetupProps {
   open?: boolean;
@@ -18,6 +19,7 @@ export function NicknameSetup({
   onSuccess,
   trigger = 'manual'
 }: NicknameSetupProps) {
+  const { t } = useTranslation('callnask');
   const { 
     author, 
     hasNickname, 
@@ -56,7 +58,7 @@ export function NicknameSetup({
         const available = await checkNicknameAvailable(inputValue);
         setIsAvailable(available);
         if (!available) {
-          setError('이미 사용 중인 필명입니다.');
+          setError(t('authorNickname.alreadyUsed'));
         } else {
           setError(null);
         }
@@ -65,7 +67,7 @@ export function NicknameSetup({
     } else {
       setIsAvailable(null);
       if (inputValue.length > 0 && inputValue.length < 2) {
-        setError('필명은 최소 2자 이상이어야 합니다.');
+        setError(t('authorNickname.minLength'));
       } else {
         setError(null);
       }
@@ -86,7 +88,7 @@ export function NicknameSetup({
       onSuccess?.(inputValue);
       handleClose();
     } else {
-      setError(result.error || '닉네임 설정에 실패했습니다.');
+      setError(result.error || t('authorNickname.setError'));
     }
   };
 
@@ -113,10 +115,10 @@ export function NicknameSetup({
         <DialogHeader>
           <DialogTitle className="text-white flex items-center gap-2">
             <User className="w-5 h-5 text-cyan-400" />
-            필명 설정
+            {t('authorNickname.title')}
           </DialogTitle>
           <DialogDescription className="text-slate-400">
-            창작물에 표시될 필명을 설정하세요. 다른 사용자들이 당신의 작품을 찾을 때 이 이름으로 검색할 수 있습니다.
+            {t('authorNickname.descriptionDetailed')}
           </DialogDescription>
         </DialogHeader>
 
@@ -124,7 +126,7 @@ export function NicknameSetup({
           <div className="relative">
             <Input
               data-testid="nickname-input"
-              placeholder="필명을 입력하세요 (2-20자)"
+              placeholder={t('authorNickname.placeholderWithLimit')}
               value={inputValue}
               onChange={(e) => setInputValue(e.target.value)}
               onKeyDown={handleKeyDown}
@@ -150,7 +152,7 @@ export function NicknameSetup({
           )}
 
           {isAvailable && !error && (
-            <p className="text-sm text-green-400" data-testid="nickname-available">사용 가능한 필명입니다!</p>
+            <p className="text-sm text-green-400" data-testid="nickname-available">{t('authorNickname.available')}</p>
           )}
 
           <div className="flex justify-end gap-2">
@@ -161,7 +163,7 @@ export function NicknameSetup({
                 className="text-slate-400 hover:text-white"
                 data-testid="nickname-cancel-button"
               >
-                취소
+                {t('authorNickname.cancel')}
               </Button>
             )}
             <Button
@@ -173,10 +175,10 @@ export function NicknameSetup({
               {isSettingNickname ? (
                 <>
                   <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                  설정 중...
+                  {t('authorNickname.settingUp')}
                 </>
               ) : (
-                '필명 설정'
+                t('authorNickname.title')
               )}
             </Button>
           </div>
@@ -187,6 +189,7 @@ export function NicknameSetup({
 }
 
 export function NicknameDisplay() {
+  const { t } = useTranslation('callnask');
   const { nickname, hasNickname, isLoading } = useSummonAuthor();
   const [showSetup, setShowSetup] = useState(false);
 
@@ -194,7 +197,7 @@ export function NicknameDisplay() {
     return (
       <div className="flex items-center gap-2 text-slate-400">
         <Loader2 className="w-4 h-4 animate-spin" />
-        <span className="text-sm">로딩 중...</span>
+        <span className="text-sm">{t('authorNickname.loading')}</span>
       </div>
     );
   }
@@ -208,7 +211,7 @@ export function NicknameDisplay() {
       >
         <User className="w-4 h-4 text-cyan-400" />
         <span className="text-sm text-white">
-          {hasNickname ? nickname : '필명 설정'}
+          {hasNickname ? nickname : t('authorNickname.title')}
         </span>
       </button>
       <NicknameSetup 

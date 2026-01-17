@@ -242,9 +242,20 @@
   },
   "authorNickname": {
     "title": "Configurar Seudónimo",
+    "change": "Cambiar Seudónimo",
     "description": "Configura un seudónimo para mostrar en obras compartidas. Puedes cambiarlo en cualquier momento.",
+    "descriptionDetailed": "Configura un seudónimo para mostrar en tus obras. Otros usuarios pueden buscar tus obras usando este nombre.",
     "placeholder": "Ingresa seudónimo",
-    "save": "Guardar"
+    "placeholderWithLimit": "Ingresa seudónimo (2-20 caracteres)",
+    "save": "Guardar",
+    "cancel": "Cancelar",
+    "settingUp": "Configurando...",
+    "loading": "Cargando...",
+    "alreadyUsed": "Este seudónimo ya está en uso.",
+    "minLength": "El seudónimo debe tener al menos 2 caracteres.",
+    "available": "¡Seudónimo disponible!",
+    "setError": "Error al configurar el seudónimo.",
+    "displayWithSuffix": "{{name}}"
   },
   "archiveModal": {
     "title": "Archivo",

@@ -251,9 +251,20 @@
   },
   "authorNickname": {
     "title": "Set Pen Name",
+    "change": "Change Pen Name",
     "description": "Set a pen name to display on shared works. You can change it anytime.",
+    "descriptionDetailed": "Set a pen name to display on your works. Other users can search for your works using this name.",
     "placeholder": "Enter pen name",
-    "save": "Save"
+    "placeholderWithLimit": "Enter pen name (2-20 chars)",
+    "save": "Save",
+    "cancel": "Cancel",
+    "settingUp": "Setting up...",
+    "loading": "Loading...",
+    "alreadyUsed": "This pen name is already taken.",
+    "minLength": "Pen name must be at least 2 characters.",
+    "available": "Pen name available!",
+    "setError": "Failed to set pen name.",
+    "displayWithSuffix": "{{name}}"
   },
   "archiveModal": {
     "title": "Archive",

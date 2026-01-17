@@ -242,9 +242,20 @@
   },
   "authorNickname": {
     "title": "设置笔名",
+    "change": "更改笔名",
     "description": "设置显示在共享作品上的笔名。您可以随时更改。",
+    "descriptionDetailed": "设置显示在您作品上的笔名。其他用户可以使用此名称搜索您的作品。",
     "placeholder": "输入笔名",
-    "save": "保存"
+    "placeholderWithLimit": "输入笔名 (2-20字)",
+    "save": "保存",
+    "cancel": "取消",
+    "settingUp": "设置中...",
+    "loading": "加载中...",
+    "alreadyUsed": "此笔名已被使用。",
+    "minLength": "笔名至少需要2个字符。",
+    "available": "笔名可用！",
+    "setError": "设置笔名失败。",
+    "displayWithSuffix": "{{name}}"
   },
   "archiveModal": {
     "title": "存档",

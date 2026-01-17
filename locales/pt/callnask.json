@@ -242,9 +242,20 @@
   },
   "authorNickname": {
     "title": "Definir Pseudônimo",
+    "change": "Alterar Pseudônimo",
     "description": "Defina um pseudônimo para exibir em obras compartilhadas. Você pode alterá-lo a qualquer momento.",
+    "descriptionDetailed": "Defina um pseudônimo para exibir em suas obras. Outros usuários podem pesquisar suas obras usando este nome.",
     "placeholder": "Digite o pseudônimo",
-    "save": "Salvar"
+    "placeholderWithLimit": "Digite o pseudônimo (2-20 caracteres)",
+    "save": "Salvar",
+    "cancel": "Cancelar",
+    "settingUp": "Configurando...",
+    "loading": "Carregando...",
+    "alreadyUsed": "Este pseudônimo já está em uso.",
+    "minLength": "O pseudônimo deve ter pelo menos 2 caracteres.",
+    "available": "Pseudônimo disponível!",
+    "setError": "Falha ao definir o pseudônimo.",
+    "displayWithSuffix": "{{name}}"
   },
   "archiveModal": {
     "title": "Arquivo",

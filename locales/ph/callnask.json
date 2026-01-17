@@ -242,9 +242,20 @@
   },
   "authorNickname": {
     "title": "Itakda ang Pen Name",
+    "change": "Palitan ang Pen Name",
     "description": "Magtakda ng pen name na ipapakita sa mga ibinahaging akda. Maaari mo itong palitan anumang oras.",
+    "descriptionDetailed": "Magtakda ng pen name na ipapakita sa iyong mga akda. Maaaring hanapin ng ibang user ang iyong mga akda gamit ang pangalang ito.",
     "placeholder": "Ilagay ang pen name",
-    "save": "I-save"
+    "placeholderWithLimit": "Ilagay ang pen name (2-20 characters)",
+    "save": "I-save",
+    "cancel": "Kanselahin",
+    "settingUp": "Ini-set up...",
+    "loading": "Naglo-load...",
+    "alreadyUsed": "Ang pen name na ito ay ginagamit na.",
+    "minLength": "Ang pen name ay dapat may hindi bababa sa 2 character.",
+    "available": "Available ang pen name!",
+    "setError": "Nabigong i-set ang pen name.",
+    "displayWithSuffix": "{{name}}"
   },
   "archiveModal": {
     "title": "Archive",

@@ -242,9 +242,20 @@
   },
   "authorNickname": {
     "title": "ペンネーム設定",
+    "change": "ペンネーム変更",
     "description": "共有作品に表示されるペンネームを設定してください。いつでも変更できます。",
+    "descriptionDetailed": "作品に表示されるペンネームを設定してください。他のユーザーがこの名前であなたの作品を検索できます。",
     "placeholder": "ペンネームを入力",
-    "save": "保存"
+    "placeholderWithLimit": "ペンネームを入力 (2-20文字)",
+    "save": "保存",
+    "cancel": "キャンセル",
+    "settingUp": "設定中...",
+    "loading": "読み込み中...",
+    "alreadyUsed": "このペンネームは既に使用されています。",
+    "minLength": "ペンネームは2文字以上である必要があります。",
+    "available": "使用可能なペンネームです！",
+    "setError": "ペンネームの設定に失敗しました。",
+    "displayWithSuffix": "{{name}}さん"
   },
   "archiveModal": {
     "title": "アーカイブ",

@@ -251,9 +251,20 @@
   },
   "authorNickname": {
     "title": "필명 설정",
+    "change": "필명 변경",
     "description": "공유한 작품에 표시될 필명을 설정하세요. 나중에 언제든 변경할 수 있습니다.",
+    "descriptionDetailed": "창작물에 표시될 필명을 설정하세요. 다른 사용자들이 당신의 작품을 찾을 때 이 이름으로 검색할 수 있습니다.",
     "placeholder": "필명을 입력하세요",
-    "save": "저장"
+    "placeholderWithLimit": "필명을 입력하세요 (2-20자)",
+    "save": "저장",
+    "cancel": "취소",
+    "settingUp": "설정 중...",
+    "loading": "로딩 중...",
+    "alreadyUsed": "이미 사용 중인 필명입니다.",
+    "minLength": "필명은 최소 2자 이상이어야 합니다.",
+    "available": "사용 가능한 필명입니다!",
+    "setError": "닉네임 설정에 실패했습니다.",
+    "displayWithSuffix": "{{name}}님"
   },
   "archiveModal": {
     "title": "보관함",
