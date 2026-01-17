@@ -231,7 +231,10 @@
     "characterInsufficient": "Not enough characters",
     "characterInsufficientDesc": "Please select at least 1 character.",
     "genreRequired": "Please select a genre",
-    "genreRequiredDesc": "AI will recommend a scenario suited to the genre."
+    "genreRequiredDesc": "AI will recommend a scenario suited to the genre.",
+    "autoSaved": "Auto-saved",
+    "autoSavedBeforeShare": "Automatically saved to archive before sharing.",
+    "autoSaveBeforeShareFailed": "Auto-save before share failed."
   },
   "share": {
     "title": "Share",

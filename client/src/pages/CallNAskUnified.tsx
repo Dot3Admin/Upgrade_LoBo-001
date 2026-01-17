@@ -3853,6 +3853,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
     anonymizedMessages: any[];
     storyTemplate: string;
     characterMetadata: CharacterMetadata[];
+    fanficIdForShare?: string | null; // V542: 자동 저장 시 새 ID 전달용
   } | null>(null);
   
   // 초기 로드
@@ -5573,15 +5574,18 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
     console.log('[🎬 V132.1] Director Mode: Cancelled (restored watchModeTurns=%d)', originalWatchTurnsSnapshot.length);
   }, [originalWatchTurnsSnapshot]);
   
-  // 🎬 V160.0: 팬픽 저장 핸들러
-  const handleSaveFanfic = useCallback(() => {
+  // 🎬 V542: 저장 로직 헬퍼 함수 - 저장 성공 시 fanficId 반환, 실패 시 null
+  // showToast 옵션: true면 저장 완료 토스트 표시, false면 조용히 저장 (공유 시 자동 저장용)
+  const doSaveAndGetId = useCallback((showToast: boolean = true): string | null => {
     if (!selectedGenre || !isCreativeGenreFE(selectedGenre)) {
-      toast({
-        title: t('toast.creativeGenreOnly'),
-        description: t('toast.creativeGenreOnlyDesc'),
-        variant: "destructive",
-      });
-      return;
+      if (showToast) {
+        toast({
+          title: t('toast.creativeGenreOnly'),
+          description: t('toast.creativeGenreOnlyDesc'),
+          variant: "destructive",
+        });
+      }
+      return null;
     }
     
     // 🎬 V160.14: 저장 시 렌더링 색상 항상 보존 (원본 화자 이름으로 캐시 조회 → 이름 변경 시에도 색상 유지)
@@ -5625,12 +5629,14 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
         });
     
     if (turnsToSave.length === 0) {
-      toast({
-        title: t('toast.noContentToSave'),
-        description: t('toast.noContentToSaveDesc'),
-        variant: "destructive",
-      });
-      return;
+      if (showToast) {
+        toast({
+          title: t('toast.noContentToSave'),
+          description: t('toast.noContentToSaveDesc'),
+          variant: "destructive",
+        });
+      }
+      return null;
     }
     
     // 미리보기 텍스트 생성
@@ -5718,18 +5724,29 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
     if (success) {
       setEditingFanficId(newFanfic.id);
       setSavedFanficsList(getSavedFanfics()); // V160.4: 목록 즉시 갱신
-      toast({
-        title: t('toast.saveSuccess'),
-        description: t('toast.saveSuccessDesc', { title: autoTitle }),
-      });
+      if (showToast) {
+        toast({
+          title: t('toast.saveSuccess'),
+          description: t('toast.saveSuccessDesc', { title: autoTitle }),
+        });
+      }
+      return newFanfic.id;
     } else {
-      toast({
-        title: t('toast.saveFailed'),
-        description: t('toast.saveFailedDesc'),
-        variant: "destructive",
-      });
+      if (showToast) {
+        toast({
+          title: t('toast.saveFailed'),
+          description: t('toast.saveFailedDesc'),
+          variant: "destructive",
+        });
+      }
+      return null;
     }
-  }, [selectedGenre, watchModeTurns, displayedMessages, scenarioFields, characterInputChips, fanficOptions, scenarioTargetTokens, editingFanficId, saveFanfic, getSavedFanfics, toast]);
+  }, [selectedGenre, watchModeTurns, displayedMessages, scenarioFields, characterInputChips, fanficOptions, scenarioTargetTokens, editingFanficId, saveFanfic, getSavedFanfics, toast, t, sceneHistory, directorEditedMessages, scenarioPastelColorCache]);
+  
+  // 🎬 V160.0: 팬픽 저장 핸들러 (doSaveAndGetId 래퍼)
+  const handleSaveFanfic = useCallback(() => {
+    doSaveAndGetId(true); // 토스트 표시 포함
+  }, [doSaveAndGetId]);
   
   // 🎬 V160.0: 팬픽 불러오기 핸들러
   const handleLoadFanfic = useCallback((fanfic: SavedFanfic) => {
@@ -6087,11 +6104,13 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
     }
   }, [getSavedFanfics, toast, t]);
   
-  // 🛡️ V537: 공유 실행 함수 (익명화 포함)
+  // 🛡️ V537 + V542: 공유 실행 함수 (익명화 포함)
+  // V542: overrideFanficId 매개변수 추가 - 자동 저장 후 바로 공유할 때 사용 (상태 업데이트 전 새 ID 전달)
   const executeShare = useCallback(async (
     messages: any[],
     storyTemplate: string | null,
-    characterMetadata: CharacterMetadata[] | null
+    characterMetadata: CharacterMetadata[] | null,
+    overrideFanficId?: string | null
   ) => {
     try {
       const isAnonymized = storyTemplate !== null && characterMetadata !== null;
@@ -6157,9 +6176,11 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
       if (data.success && data.shareUrl) {
         const fullShareUrl = `${window.location.origin}${data.shareUrl}`;
         
-        if (editingFanficId && data.shareId) {
+        // V542: overrideFanficId가 있으면 우선 사용 (자동 저장 직후 공유 시)
+        const fanficIdToUpdate = overrideFanficId || editingFanficId;
+        if (fanficIdToUpdate && data.shareId) {
           const existing = getSavedFanfics();
-          const fanficIndex = existing.findIndex(f => f.id === editingFanficId);
+          const fanficIndex = existing.findIndex(f => f.id === fanficIdToUpdate);
           if (fanficIndex >= 0) {
             existing[fanficIndex] = { 
               ...existing[fanficIndex], 
@@ -6230,13 +6251,14 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
     }
   }, [embedCode, groupChatId, messageInput, speakerChips, isDirectorMode, watchModeScript, selectedGenre, scenarioFields, characterInputChips, fanficOptions, guestToken, editingFanficId, getSavedFanfics, selectedCountry, toast, i18n.language]);
   
-  // 🛡️ V537: 익명화 애니메이션 완료 핸들러
+  // 🛡️ V537 + V542: 익명화 애니메이션 완료 핸들러
   const handleAnonymizationComplete = useCallback(async () => {
     if (pendingShareData) {
       await executeShare(
         pendingShareData.anonymizedMessages,
         pendingShareData.storyTemplate,
-        pendingShareData.characterMetadata
+        pendingShareData.characterMetadata,
+        pendingShareData.fanficIdForShare // V542: 자동 저장된 ID 전달
       );
       setPendingShareData(null);
     }
@@ -12300,7 +12322,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                     <span className="hidden sm:inline">{t('callnask:actions.edit')}</span>
                   </button>
                   
-                  {/* 📢 V95.0 + V537: 공유 버튼 - 익명화 애니메이션 후 공유 */}
+                  {/* 📢 V95.0 + V537 + V542: 공유 버튼 - 저장 안된 경우 자동 저장 후 익명화 애니메이션 후 공유 */}
                   <button
                     onClick={async () => {
                       try {
@@ -12315,6 +12337,32 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                         
                         // 🛡️ V537: 창작 장르 + 캐릭터 있으면 익명화 처리
                         const isCreativeMode = selectedGenre && isCreativeGenreFE(selectedGenre);
+                        
+                        // 🎬 V542: fanficIdForShare - 자동 저장 시 새 ID, 기존 저장된 경우 editingFanficId
+                        let fanficIdForShare: string | null = editingFanficId;
+                        
+                        // 🎬 V542: 저장되지 않은 상태에서 공유 시 자동 저장
+                        if (isCreativeMode && !editingFanficId) {
+                          console.log('[📢 V542] Auto-saving before share...');
+                          const savedId = doSaveAndGetId(false); // 조용히 저장 (토스트 없이)
+                          if (!savedId) {
+                            // 저장 실패 시 공유 중단
+                            toast({
+                              title: t('toast.saveFailed'),
+                              description: t('callnask:toast.autoSaveBeforeShareFailed'),
+                              variant: 'destructive',
+                            });
+                            return;
+                          }
+                          // V542: 새로 저장된 ID를 공유에 사용
+                          fanficIdForShare = savedId;
+                          // 자동 저장 성공 안내
+                          toast({
+                            title: t('callnask:toast.autoSaved'),
+                            description: t('callnask:toast.autoSavedBeforeShare'),
+                            duration: 2000,
+                          });
+                        }
                         const hasCharacters = characterInputChips.length > 0;
                         
                         if (isCreativeMode && hasCharacters) {
@@ -12390,19 +12438,20 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                               position: msg.position,
                             }));
                             
-                            // 애니메이션 데이터 설정
+                            // 애니메이션 데이터 설정 - V542: fanficIdForShare 포함
                             setAnonymizationCharacters(charMetadata);
                             setPendingShareData({
                               anonymizedMessages,
                               storyTemplate,
                               characterMetadata: charMetadata,
+                              fanficIdForShare, // V542: 자동 저장된 ID 전달
                             });
                             setShowAnonymizationAnimation(true);
                             return; // 애니메이션 완료 후 실제 공유 수행
                           }
                         }
                         
-                        // 익명화 없이 바로 공유 (비창작 장르)
+                        // 익명화 없이 바로 공유 (비창작 장르) - V542: fanficIdForShare 전달
                         await executeShare(displayedMessages.map((msg: Message) => ({
                           id: msg.id,
                           content: msg.content,
@@ -12412,7 +12461,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                           isGrounded: msg.isGrounded,
                           metadata: msg.metadata,
                           position: msg.position,
-                        })), null, null);
+                        })), null, null, fanficIdForShare);
                         
                       } catch (error: any) {
                         console.error('[Share Error]', error);
