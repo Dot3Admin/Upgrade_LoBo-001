@@ -14614,16 +14614,24 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                         speakerLabelLower === '해설' ||
                         speakerLabelLower === '나레이션';
                       
-                      // 📖 V520.22: Visual Narrative 패턴이 있으면 isSceneIntro를 false로 → WebNovelContent로 렌더링
-                      // Scene 2+ continuation에서 __NARRATOR__로 저장되어도 [Name] "dialogue" 패턴이 있으면 V520 적용
-                      const isSceneIntro = isScenarioMode && (hasSceneIntroTag || isNarratorSpeaker) && !hasVisualNarrativePatternWT;
+                      // 📖 V520.23: sceneBoxContent를 먼저 계산하고 sanitized 텍스트에서 Visual Narrative 패턴 재확인
+                      // Scene 3+에서 raw turn.text에 메타데이터가 포함되어 있어도 sanitized 텍스트에서 패턴 검사
+                      const sceneBoxContentPreCheck = stripRoleLabelAndMetadata(directorEditedMessages[watchMessageId]?.content ?? turn.text);
+                      // 📖 V520.24: Scene intro 태그([시간], [장소], [location], [time] 등)를 제외하고 캐릭터 대화만 매칭
+                      // [Name] + 따옴표가 있는 패턴만 Visual Narrative로 인식
+                      const hasVisualNarrativeInSanitized = /\[[A-Za-z가-힣\s]{1,20}\]\s*[\u201C\u201D""'']/m.test(sceneBoxContentPreCheck);
+                      
+                      // 📖 V520.22 + V520.23: Visual Narrative 패턴이 있으면 isSceneIntro를 false로 → WebNovelContent로 렌더링
+                      // raw turn.text 또는 sanitized sceneBoxContent 중 하나에서라도 패턴이 있으면 WebNovelContent 적용
+                      const isSceneIntro = isScenarioMode && (hasSceneIntroTag || isNarratorSpeaker) && !hasVisualNarrativePatternWT && !hasVisualNarrativeInSanitized;
                       
                       // 🎬 V129.0 + V130.0 + V131.0 + V132.0: Scene 타이틀, 지문, Scene 소개는 중앙 배치
                       // V132.0: Scene 박스도 편집/삭제 가능
                       if (isScenarioMode && (isSceneTitle || isStageDirection || isSceneIntro)) {
                         const isSceneBoxDeleted = directorEditedMessages[watchMessageId]?.deleted;
                         // 🎬 V134.0: contentEditable 사용으로 normalizeSoftBreaks 불필요
-                        const sceneBoxContent = stripRoleLabelAndMetadata(directorEditedMessages[watchMessageId]?.content ?? turn.text);
+                        // V520.23: 이미 계산된 sceneBoxContentPreCheck 재사용
+                        const sceneBoxContent = sceneBoxContentPreCheck;
                         
                         // 삭제된 Scene 박스는 표시하지 않음
                         if (isSceneBoxDeleted && !isDirectorMode) {
