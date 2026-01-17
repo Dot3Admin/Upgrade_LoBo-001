@@ -70,6 +70,8 @@ import { AnonymizationAnimation } from "@/components/AnonymizationAnimation";
 import { extractAllCharacterMetadata, anonymizeStoryText } from "@shared/characterAnonymizer";
 import type { CharacterMetadata } from "@shared/schema";
 
+import myDelu_transparent from "@assets/myDelu_transparent.png";
+
 // 🎭 V310.0: Character Trait Parsing - "이름(설정)" → displayName + characterTrait
 function parseCharacterDisplayName(input: string): string {
   const trimmed = input.trim();
@@ -10754,7 +10756,23 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
         {hasEmptyFields ? (
           <button
             type="button"
-            onClick={requestScenarioAutoRecommend}
+            onClick={() => {
+              // --- 🚀 보라색 버튼 GA4 추적 추가 ---
+              try {
+                if (window.gtag) {
+                  window.gtag('event', 'click_ai_autofill', {
+                    'event_category': 'engagement',
+                    'location': 'footer_sticky_bar',
+                    'selected_genre': selectedGenre || 'none'
+                  });
+                  console.log("✅ GA4: 하단 보라색 버튼 AI 채우기 클릭 전송!");
+                }
+              } catch (e) {
+                console.error("GA4 Error:", e);
+              }
+              // 기존 기능 실행
+              requestScenarioAutoRecommend();
+            }}
             disabled={scenarioAutoRecommendCooldown > 0 || isScenarioFieldsLoading}
             className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-lg font-medium transition-all ${
               scenarioAutoRecommendCooldown > 0 || isScenarioFieldsLoading
@@ -10782,6 +10800,25 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
             type="button"
             disabled={!hasMinChars || !hasGenre}
             onClick={() => {
+              // --- 🚀 GA4 전환 추적 코드 최종본 ---
+              try {
+                if (window.gtag) {
+                  window.gtag('event', 'click_next_step', {
+                    'event_category': 'conversion',
+                    'step': 'complete_story_setup',
+                    'is_ai_used': !!fanficOptions.aiSuggested,
+                    'selected_genre': selectedGenre || 'none',
+                    'character_count': characterInputChips.length
+                  });
+                  // 개발자 도구(F12) 콘솔에서 확인용 (서비스 화면에는 안 보임)
+                  console.log("✅ GA4: click_next_step 이벤트 전송 성공!");
+                }
+              } catch (e) {
+                // 에러 발생 시 콘솔에 빨간색 엑스로 표시되어 찾기 쉬움
+                console.error("❌ GA4 전환 추적 오류:", e);
+              }
+              // --- 🚀 GA4 전환 추적 코드 끝 ---
+              
               // 🌍 V530.3: Multi-language genre labels based on selectedCountry
               const genreLabelsByLang: Record<string, Record<string, string>> = {
                 ko: { romance: '로맨스', possession: '빙의', regression: '회귀', office: '오피스', school: '학원물', fantasy: '판타지', comedy: '코미디', fanfic: '팬픽' },
@@ -12059,7 +12096,6 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
           </div>
         </DialogContent>
       </Dialog>
-      
       {/* 📜 V530: Disclaimer & Terms of Use Modal */}
       <Dialog open={showDisclaimerModal} onOpenChange={setShowDisclaimerModal}>
         <DialogContent className="bg-slate-900 border-slate-700 max-w-2xl max-h-[80vh] overflow-y-auto">
@@ -12106,7 +12142,6 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
           </div>
         </DialogContent>
       </Dialog>
-      
       {/* 🎬 V94.0: Director Mode - 캐스케이드 옵션 다이얼로그 */}
       <Dialog open={cascadeDialog !== null} onOpenChange={(open) => !open && setCascadeDialog(null)}>
         <DialogContent className="bg-slate-900 border-slate-700 max-w-md">
@@ -12263,7 +12298,7 @@ const isCreativeGenreFE = (genre: string | null | undefined): boolean => {
                   data-testid="logo-home-button"
                 >
                   <img 
-                    src="/mydelu-logo.png" 
+                    src={myDelu_transparent} 
                     alt="myDelu" 
                     className="h-[100px] md:h-[115px] object-contain mx-auto"
                     data-testid="img-logo"
