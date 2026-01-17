@@ -9299,6 +9299,8 @@ ${displayNames.map((name: string, i: number) => `  ${i + 1}. ${name}`).join('\n'
         console.log(`[🎬 V550.1] recentContext TRIMMED to ${recentContext.length}chars (max ${RECENT_CONTEXT_MAX_CHARS})`);
       }
       
+      const hasContextReconstruction = !!(storySoFar || recentContext);
+      
       // 🎬 V550.1 Step 3: 전체 컨텍스트 블록 4500자 하드캡 강제 적용
       let totalContextChars = (storySoFar?.length || 0) + (recentContext?.length || 0);
       
