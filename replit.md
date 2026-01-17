@@ -34,7 +34,7 @@ The backend is developed with Node.js, Express.js (TypeScript), and Replit Auth.
 -   **Citation System**: Provides Perplexity-style inline `[n]` citations with non-streaming JSON responses and a link quality gate.
 -   **Intervention Engine**: A real-time correction system for inserting FactChecker or Host intervention turns based on validation failures.
 -   **Speaker Label Validation**: Prevents generic speaker labels from LLM hallucination.
--   **User Experience Enhancements**: Includes smart auto-scroll, session isolation for card clicks, hierarchical question system, duplicate message consolidation, progressive speaker chip activation, and consecutive speaker prevention.
+-   **User Experience Enhancements**: Includes smart auto-scroll, session isolation for card clicks, hierarchical question system, duplicate message consolidation, progressive speaker chip activation, and consecutive speaker prevention. V543: Fixed UserPersona state sync across components by adding CustomEvent-based synchronization in `useUserPersona` hook. When `setPersona()` or `clearPersona()` is called, a `mydelu_persona_change` event is dispatched, and all hook instances listen for this event to update their local state. This ensures "내 프로필 설정" button immediately updates to "나 추가" after saving profile in modal.
 -   **Persona Orchestration**: Features dynamic mentioned persona extraction, inline objective summary for new conversations, and "Persona Rampage Direct Injection" for LLM-generated titles and casual speech patterns.
 -   **Multi-Language Prompt Template System**: Supports ko/en/ja across all debate prompts with language-neutral output.
 -   **Turn Guarantee System**: Implements smart retry logic with forced alert messages to ensure minimum turn counts.

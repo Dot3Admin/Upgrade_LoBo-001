@@ -7,6 +7,7 @@ export interface UserPersona {
 }
 
 const STORAGE_KEY = 'mydelu_user_persona';
+const PERSONA_CHANGE_EVENT = 'mydelu_persona_change';
 
 const DEFAULT_PERSONA: UserPersona = {
   alias: '',
@@ -18,7 +19,9 @@ export function useUserPersona() {
   const [persona, setPersonaState] = useState<UserPersona>(DEFAULT_PERSONA);
   const [isLoaded, setIsLoaded] = useState(false);
 
+  // 초기 로드 + 커스텀 이벤트 리스닝 (다른 컴포넌트에서 저장 시 동기화)
   useEffect(() => {
+    // 초기 로드
     try {
       const stored = localStorage.getItem(STORAGE_KEY);
       if (stored) {
@@ -29,6 +32,17 @@ export function useUserPersona() {
       console.error('[UserPersona] Failed to load from localStorage:', error);
     }
     setIsLoaded(true);
+
+    // 커스텀 이벤트 리스너 - 다른 컴포넌트에서 저장 시 동기화
+    const handlePersonaChange = (event: CustomEvent<UserPersona>) => {
+      setPersonaState(event.detail);
+    };
+
+    window.addEventListener(PERSONA_CHANGE_EVENT, handlePersonaChange as EventListener);
+    
+    return () => {
+      window.removeEventListener(PERSONA_CHANGE_EVENT, handlePersonaChange as EventListener);
+    };
   }, []);
 
   const setPersona = useCallback((updates: Partial<UserPersona>) => {
@@ -40,6 +54,8 @@ export function useUserPersona() {
       };
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
+        // 커스텀 이벤트 발생 - 다른 컴포넌트에서 상태 동기화
+        window.dispatchEvent(new CustomEvent(PERSONA_CHANGE_EVENT, { detail: updated }));
       } catch (error) {
         console.error('[UserPersona] Failed to save to localStorage:', error);
       }
@@ -51,6 +67,8 @@ export function useUserPersona() {
     try {
       localStorage.removeItem(STORAGE_KEY);
       setPersonaState(DEFAULT_PERSONA);
+      // 커스텀 이벤트 발생 - 다른 컴포넌트에서 상태 동기화
+      window.dispatchEvent(new CustomEvent(PERSONA_CHANGE_EVENT, { detail: DEFAULT_PERSONA }));
     } catch (error) {
       console.error('[UserPersona] Failed to clear localStorage:', error);
     }
