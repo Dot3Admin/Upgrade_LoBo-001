@@ -729,9 +729,14 @@ export default function SharePage() {
             };
           }
         }
-        // 파싱 실패 시 원본 유지 (hybrid 방지)
-        console.warn(`[V541.2] 메시지 ${idx} 파싱 실패 - 원본 유지`);
-        return msg;
+        // 🛡️ V541.5: 파싱 실패 시 simple hydration fallback 적용
+        // storyTemplate 포맷이 [MSG_IDX]:::가 아닌 경우에도 {{CHAR_N}} 치환
+        console.log(`[V541.5] 메시지 ${idx} 구조화 파싱 실패 - simple hydration fallback 적용`);
+        return {
+          ...msg,
+          content: hydrateStoryTemplate(msg.content, nameMap),
+          senderName: msg.senderName ? hydrateStoryTemplate(msg.senderName, nameMap) : msg.senderName,
+        };
       });
     } else {
       // 레거시: 익명화 안 된 스냅샷 - 원본 그대로 사용 (hydration 시도 안 함)
