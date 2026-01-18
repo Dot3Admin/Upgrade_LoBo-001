@@ -16501,13 +16501,13 @@ export default function CallNAskUnified({
         <div
           className={`sticky top-0 z-50 border-b ${selectedGenre && viewMode !== "HOME" ? "border-slate-700/50 bg-[#0a1929]/95 backdrop-blur-sm" : "border-slate-800 bg-slate-900"}`}
         >
-          <div className="px-4 py-4 space-y-4 max-w-6xl mx-auto">
+          <div className="px-4 py-4 space-y-4 max-w-6xl mx-auto bg-[#D8D0F0]">
             {/* 랜딩 페이지: 로고 + 검색창 */}
             {/* 🏠 Step 123: viewMode 기반 렌더링 (데이터 유무가 아닌 명시적 상태로 분기) */}
             {viewMode === "HOME" ? (
               <>
                 {/* 로고 영역 + 국가 선택 - V527: 양 끝 배치 레이아웃 */}
-                <div className="flex items-center justify-between px-5 h-[48px] md:h-[56px] overflow-visible">
+                <div className="flex items-center justify-between px-5 h-[48px] md:h-[56px] overflow-visible bg-[#D8D0F0]">
                   {/* 왼쪽: 닉네임 드롭다운 메뉴 */}
                   <div className="flex-1 flex justify-start mt-4">
                     <DropdownMenu>
