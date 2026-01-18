@@ -160,8 +160,11 @@ function Router() {
     return <LoadingFallback />;
   }
 
+  // 공개 페이지는 로딩 스플래시 건너뛰기
+  const suspenseFallback = isPublicCallNAskPage ? null : <LoadingFallback />;
+
   return (
-    <Suspense fallback={<LoadingFallback />}>
+    <Suspense fallback={suspenseFallback}>
       {isAuthenticated && isAdmin && <TokenGaugeBar limit={1000000} period={24} />}
       <Switch>
         <Route path="/verdict">{() => <VerdictConflicts />}</Route>
