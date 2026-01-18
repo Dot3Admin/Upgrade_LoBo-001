@@ -16513,7 +16513,7 @@ export default function CallNAskUnified({
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <button
-                          className="flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-slate-300 bg-slate-800 border border-slate-700 rounded-lg hover:bg-slate-700 hover:border-slate-600 transition-colors"
+                          className="flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-purple-700 bg-white/80 border border-purple-300 rounded-lg hover:bg-white hover:border-purple-400 transition-colors"
                           data-testid="btn-nickname"
                         >
                           <User className="w-4 h-4" />
@@ -16618,7 +16618,7 @@ export default function CallNAskUnified({
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <button
-                          className="flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-slate-300 bg-slate-800 border border-slate-700 rounded-lg hover:bg-slate-700 hover:border-slate-600 transition-colors"
+                          className="flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-purple-700 bg-white/80 border border-purple-300 rounded-lg hover:bg-white hover:border-purple-400 transition-colors"
                           data-testid="dropdown-country"
                         >
                           <Globe className="w-4 h-4" />
