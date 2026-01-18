@@ -20519,8 +20519,13 @@ export default function CallNAskUnified({
                                 while (lines.length > 0 && lines[0].trim() === "") {
                                   lines.shift();
                                 }
+                                // V557: 새 제목을 첫 줄에 삽입
+                                const newTitle = scenarioFields.title || currentEditingFanfic?.title;
+                                if (newTitle && !/^.+ vs .+/.test(newTitle)) {
+                                  lines.unshift(newTitle + "\n");
+                                }
                                 watchContent = lines.join("\n");
-                                console.log('[V557] Removed X vs Y pattern first line:', firstLine);
+                                console.log('[V557] Replaced X vs Y with new title:', newTitle);
                               }
                             }
                             // 📖 V520.11: scenarioFields.title과 일치하는 줄도 제거
