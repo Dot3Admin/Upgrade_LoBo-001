@@ -21183,7 +21183,7 @@ export default function CallNAskUnified({
                       disabled={
                         sendMessageMutation.isPending || isWaitingForResponse
                       }
-                      className="flex-1 py-3 bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500 rounded-xl text-white font-medium disabled:opacity-50 disabled:cursor-not-allowed transition-all text-sm flex items-center justify-center gap-2"
+                      className="flex-1 py-3 bg-gradient-to-r from-purple-600 to-fuchsia-500 hover:from-purple-500 hover:to-fuchsia-400 rounded-xl text-white font-medium disabled:opacity-50 disabled:cursor-not-allowed transition-all text-sm flex items-center justify-center gap-2"
                       data-testid="button-directors-note"
                     >
                       <svg
@@ -22412,7 +22412,7 @@ export default function CallNAskUnified({
                       directorsNoteFields.coreSituation.trim() &&
                       directorsNoteFields.worldview.trim() &&
                       directorsNoteFields.plot.trim()
-                        ? "bg-gradient-to-r from-amber-600 to-orange-600 hover:from-amber-500 hover:to-orange-500"
+                        ? "bg-gradient-to-r from-purple-600 to-fuchsia-500 hover:from-purple-500 hover:to-fuchsia-400"
                         : "bg-slate-700"
                     } disabled:from-slate-700 disabled:to-slate-700 disabled:opacity-60 text-white font-bold rounded-xl transition-all flex items-center justify-center gap-2 text-sm`}
                     data-testid="button-directors-submit"
