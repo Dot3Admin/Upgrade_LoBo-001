@@ -16499,7 +16499,7 @@ export default function CallNAskUnified({
         {/* 1. 상단 Hero 영역 - Terminal Style (고정: 스크롤 영향 없음) */}
         {/* 📖 V133.0: 시나리오 모드 헤더 - 다크 페이퍼 테마 적용 */}
         <div
-          className={`sticky top-0 z-50 border-b ${selectedGenre && viewMode !== "HOME" ? "border-slate-700/50 bg-[#0a1929]/95 backdrop-blur-sm" : "border-slate-800 bg-slate-900"}`}
+          className={`sticky top-0 z-50 border-b ${selectedGenre && viewMode !== "HOME" ? "border-purple-300 bg-[#D8D0F0]/95 backdrop-blur-sm" : "border-purple-200 bg-[#D8D0F0]"}`}
         >
           <div className="px-4 py-4 space-y-4 max-w-6xl mx-auto bg-[#D8D0F0]">
             {/* 랜딩 페이지: 로고 + 검색창 */}
@@ -16796,7 +16796,7 @@ export default function CallNAskUnified({
                           className={`flex-shrink-0 flex items-center gap-1.5 px-3 py-2 text-sm font-medium rounded-lg transition-colors ${
                             hasUnsavedChanges
                               ? "text-green-400 bg-green-900/30 border border-green-700/50 hover:bg-green-900/50 hover:border-green-600 animate-pulse"
-                              : "text-slate-400 bg-slate-800 border border-slate-700 hover:bg-slate-700"
+                              : "text-purple-600 bg-white border border-purple-300 hover:bg-purple-100"
                           }`}
                           data-testid="button-manual-save"
                         >
@@ -16815,7 +16815,7 @@ export default function CallNAskUnified({
                         (displayedMessages.length === 0 &&
                           watchModeTurns.length === 0)
                       }
-                      className="flex-shrink-0 flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-amber-400 bg-slate-800 border border-amber-700/50 rounded-lg hover:bg-amber-900/30 hover:border-amber-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="flex-shrink-0 flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-purple-700 bg-white border border-purple-300 rounded-lg hover:bg-purple-100 hover:border-purple-400 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                       data-testid="button-director-edit"
                     >
                       <Edit3 className="w-4 h-4" />
@@ -17060,7 +17060,7 @@ export default function CallNAskUnified({
                       disabled={
                         isWaitingForResponse || displayedMessages.length === 0
                       }
-                      className="flex-shrink-0 flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-cyan-400 bg-slate-800 border border-cyan-700/50 rounded-lg hover:bg-cyan-900/30 hover:border-cyan-600 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="flex-shrink-0 flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-fuchsia-600 bg-white border border-fuchsia-300 rounded-lg hover:bg-fuchsia-100 hover:border-fuchsia-400 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                       data-testid="button-share"
                     >
                       <Share2 className="w-4 h-4" />
