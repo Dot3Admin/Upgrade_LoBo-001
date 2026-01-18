@@ -811,9 +811,12 @@ export default function SharePage() {
     if (sharedData.metadata) {
       newMetadata = { ...sharedData.metadata };
       
-      // anonymizedTitle이 있으면 hydrate
+      // V555: 제목 hydrate - anonymizedTitle 우선, 없으면 sharedData.title 직접 hydrate
       if (newMetadata.anonymizedTitle) {
         newMetadata.hydratedTitle = hydrateStoryTemplate(newMetadata.anonymizedTitle, nameMap);
+      } else if (sharedData.title) {
+        // 원본 제목에도 캐스팅 적용 (캐릭터 이름이 포함된 경우)
+        newMetadata.hydratedTitle = hydrateStoryTemplate(sharedData.title, nameMap);
       }
       
       // scenarioContext.characters hydrate (캐릭터 표시용)
@@ -931,11 +934,14 @@ export default function SharePage() {
     );
   }
 
-  // V541.1: 리캐스팅 시 hydratedTitle 사용, 없으면 원본 title
+  // V555: 리캐스팅 시 hydratedTitle 사용, 없으면 원본 title을 직접 hydrate
   const effectiveMetadata = hydratedMetadata || sharedData.metadata;
-  const title = effectiveMetadata?.hydratedTitle || sharedData.title || '';
   // 📖 V520.28: 원래 제목 (작가 작성) - 메시지 콘텐츠에서 필터링용
   const originalTitle = sharedData.title || '';
+  // V555: 캐스팅된 제목 계산 - hydratedTitle > 원본 title hydrate > 원본 title
+  const title = effectiveMetadata?.hydratedTitle 
+    || (hydratedNameMap && originalTitle ? hydrateStoryTemplate(originalTitle, hydratedNameMap) : '')
+    || originalTitle;
 
   // 🛡️ V537.2: 소환 브릿지 표시 (캐스팅 보드 컨셉)
   if (showSummonBridge && effectiveCharacterMetadata && effectiveCharacterMetadata.length > 0) {
@@ -1079,15 +1085,15 @@ export default function SharePage() {
           // 📖 V520.28: 원래 제목도 필터링 (캐스팅 전 제목)
           if (originalTitle && content === originalTitle.trim()) return null;
           
-          // 📖 V520.28: 첫 메시지 첫 줄에서 원래 제목 제거 (콘텐츠에 포함된 경우)
-          if (idx === 0 && originalTitle) {
+          // 📖 V555: 첫 메시지 첫 줄에서 제목 제거 (원본 및 캐스팅된 제목 모두)
+          if (idx === 0) {
             const normalizeTitle = (s: string) =>
               s.toLowerCase().replace(/[^a-z0-9가-힣ㄱ-ㅎㅏ-ㅣ]/g, '');
-            const titleNorm = normalizeTitle(originalTitle);
+            const titlesToRemove = [originalTitle, title].filter(Boolean).map(t => normalizeTitle(t!));
             const lines = content.split('\n');
             for (let i = 0; i < Math.min(3, lines.length); i++) {
               const lineNorm = normalizeTitle(lines[i]);
-              if (lineNorm.length > 0 && lineNorm === titleNorm) {
+              if (lineNorm.length > 0 && titlesToRemove.includes(lineNorm)) {
                 lines.splice(i, 1);
                 while (lines.length > 0 && lines[0].trim() === '') {
                   lines.shift();
