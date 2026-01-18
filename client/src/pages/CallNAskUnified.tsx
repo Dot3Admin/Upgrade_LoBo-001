@@ -16509,7 +16509,7 @@ export default function CallNAskUnified({
                 {/* 로고 영역 + 국가 선택 - V527: 양 끝 배치 레이아웃 */}
                 <div className="flex items-center justify-between px-5 h-[48px] md:h-[56px] overflow-visible">
                   {/* 왼쪽: 닉네임 드롭다운 메뉴 */}
-                  <div className="flex-1 flex justify-start">
+                  <div className="flex-1 flex justify-start mt-4">
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <button
@@ -16614,7 +16614,7 @@ export default function CallNAskUnified({
                     </div>
                   </div>
                   {/* 오른쪽: 언어 선택 버튼 */}
-                  <div className="flex-1 flex justify-end">
+                  <div className="flex-1 flex justify-end mt-4">
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <button
