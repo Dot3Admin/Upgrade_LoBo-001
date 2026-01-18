@@ -931,20 +931,6 @@ const stripRoleLabelAndMetadata = (text: string): string => {
 
   let result = text;
   
-  // V557: "X vs Y" 패턴 첫 줄 완전 제거 (캐릭터+장르 레거시 형식)
-  const lines = result.split("\n");
-  if (lines.length > 0) {
-    const firstLine = lines[0].trim();
-    // "순이 vs 철수 로맨스", "철수 vs 민희 빙의" 등 패턴 감지
-    if (/^.+ vs .+/.test(firstLine)) {
-      lines.shift(); // 첫 줄 제거
-      // 앞부분 빈 줄 제거
-      while (lines.length > 0 && lines[0].trim() === "") {
-        lines.shift();
-      }
-      result = lines.join("\n");
-    }
-  }
 
   // 🛡️ V520.21: V520 화자 태그 보존 - sanitization 전에 플레이스홀더로 대체
   // [이름] "대사" 패턴을 임시 플레이스홀더로 보호
@@ -20511,13 +20497,18 @@ export default function CallNAskUnified({
                             // 📖 V520.11 + V557: 첫 번째 턴에서 제목 줄 제거 (헤더에 이미 표시되므로 중복 방지)
                             // V557: "X vs Y" 패턴 첫 줄도 제거 (캐릭터+장르 형식)
                             if (idx === 0) {
-                              const firstLine = watchContent.split("\n")[0]?.trim() || "";
-                              const isVsPatternFirstLine = /^.+ vs .+/.test(firstLine);
+                              // V557: rawWatchContent에서 "X vs Y" 패턴 확인 (stripRoleLabelAndMetadata 적용 전)
+                              const rawFirstLine = rawWatchContent.split("\n")[0]?.trim() || "";
+                              const isVsPatternFirstLine = /^.+ vs .+/.test(rawFirstLine);
                               if (isVsPatternFirstLine) {
+                                // watchContent에서도 첫 줄이 "X vs Y" 패턴이면 제거
                                 const lines = watchContent.split("\n");
-                                lines.shift(); // 첫 줄 제거
-                                while (lines.length > 0 && lines[0].trim() === "") {
+                                const firstLineAfterStrip = lines[0]?.trim() || "";
+                                if (/^.+ vs .+/.test(firstLineAfterStrip)) {
                                   lines.shift();
+                                  while (lines.length > 0 && lines[0].trim() === "") {
+                                    lines.shift();
+                                  }
                                 }
                                 // V557: 새 제목을 첫 줄에 삽입
                                 const newTitle = scenarioFields.title || currentEditingFanfic?.title;
