@@ -5386,7 +5386,9 @@ export default function CallNAskUnified({
     const now = Date.now();
     // V557: 제목 자동 생성
     const existingTitles = getSavedFanfics().map(f => f.title);
-    const autoTitle = scenarioFields.title || generateAutoTitle(existingTitles);
+    // V557: 캐릭터+장르 패턴 감지 - "X vs Y 장르" 형태면 자동 제목 생성
+      const isCharGenrePattern = scenarioFields.title && /^.+ vs .+/.test(scenarioFields.title);
+      const autoTitle = (!scenarioFields.title || isCharGenrePattern) ? generateAutoTitle(existingTitles) : scenarioFields.title;
 
     const previewText = turnsToSave
       .slice(0, 2)
@@ -5455,7 +5457,7 @@ export default function CallNAskUnified({
       genre: selectedGenre,
       fanficOptions: { ...fanficOptions },
       scenarioFields: {
-        title: scenarioFields.title || "",
+        title: autoTitle, // V557: autoTitle과 동기화
         time: scenarioFields.time || "",
         location: scenarioFields.location || "",
         worldview: scenarioFields.worldview || "",
@@ -7553,7 +7555,9 @@ export default function CallNAskUnified({
 
       // V557: 제목 자동 생성 - scenarioFields.title 우선, 없으면 generateAutoTitle 사용
       const existingTitles = getSavedFanfics().map(f => f.title);
-      const autoTitle = scenarioFields.title || generateAutoTitle(existingTitles);
+      // V557: 캐릭터+장르 패턴 감지 - "X vs Y 장르" 형태면 자동 제목 생성
+      const isCharGenrePattern = scenarioFields.title && /^.+ vs .+/.test(scenarioFields.title);
+      const autoTitle = (!scenarioFields.title || isCharGenrePattern) ? generateAutoTitle(existingTitles) : scenarioFields.title;
 
       const now = Date.now();
 
@@ -7618,7 +7622,7 @@ export default function CallNAskUnified({
         genre: selectedGenre,
         fanficOptions: { ...fanficOptions },
         scenarioFields: {
-          title: scenarioFields.title || "",
+          title: autoTitle, // V557: autoTitle과 동기화
           time: scenarioFields.time || "",
           location: scenarioFields.location || "",
           worldview: scenarioFields.worldview || "",
@@ -7642,6 +7646,8 @@ export default function CallNAskUnified({
 
       const success = saveFanfic(newFanfic);
       if (success) {
+        // V557: React 상태 동기화 - 저장된 제목과 일치
+        setScenarioFields(prev => ({ ...prev, title: autoTitle }));
         setEditingFanficId(newFanfic.id);
         setSavedFanficsList(getSavedFanfics()); // V160.4: 목록 즉시 갱신
         if (showToast) {
@@ -7795,14 +7801,29 @@ export default function CallNAskUnified({
         fanfic.targetTokens ||
           (fanfic.targetTurns ? fanfic.targetTurns * 300 : 4000),
       );
-      // V557: fanfic.title이 권위 있는 값 - scenarioFields.title에 동기화
+      // V557: fanfic.title이 권위 있는 값 - 캐릭터+장르 패턴이면 autoTitle 재생성
+      const loadedTitle = fanfic.title || fanfic.scenarioFields.title || "";
+      const isLoadedCharGenrePattern = /^.+ vs .+/.test(loadedTitle);
+      const existingTitlesForLoad = getSavedFanfics().map(f => f.title);
+      const correctedTitle = isLoadedCharGenrePattern ? generateAutoTitle(existingTitlesForLoad) : loadedTitle;
+      
+      // 캐릭터+장르 패턴이면 localStorage도 업데이트
+      if (isLoadedCharGenrePattern) {
+        const updatedFanfics = getSavedFanfics().map(f => 
+          f.id === fanfic.id ? { ...f, title: correctedTitle, scenarioFields: { ...f.scenarioFields, title: correctedTitle } } : f
+        );
+        localStorage.setItem(FANFIC_STORAGE_KEY, JSON.stringify(updatedFanfics));
+        setSavedFanficsList(updatedFanfics);
+        console.log('[V557] Auto-corrected character+genre title on load:', loadedTitle, '->', correctedTitle);
+      }
+      
       setScenarioFields({
         time: fanfic.scenarioFields.time,
         location: fanfic.scenarioFields.location,
         worldview: fanfic.scenarioFields.worldview,
         plot: fanfic.scenarioFields.plot,
         coreSituation: fanfic.scenarioFields.coreSituation,
-        title: fanfic.title || fanfic.scenarioFields.title || "",
+        title: correctedTitle,
       });
 
       // 🎬 V160.10: 색상 캐시 클리어 후 저장된 색상 복원
@@ -14323,7 +14344,7 @@ export default function CallNAskUnified({
                   topic,
                 },
               );
-              setScenarioFields((prev) => ({ ...prev, title: topic }));
+              // V557: title은 저장 시 자동 생성 - NEXT 클릭 시 설정하지 않음
               submitQuestion(topic, false, characterInputChips[0]);
             }}
             className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-lg font-medium transition-all ${
@@ -20045,10 +20066,11 @@ export default function CallNAskUnified({
                         data-testid="watch-mode-turns"
                       >
                         {/* 📖 V520.28: 시나리오 제목 표시 - 제작 페이지 상단 */}
-                        {scenarioFields.title && (
+                        {/* V557: currentEditingFanfic.title 우선, scenarioFields.title 폴백 */}
+                        {(currentEditingFanfic?.title || scenarioFields.title) && (
                           <div className={NOVEL_STYLE.sceneHeader}>
                             <div className="text-base sm:text-lg font-medium text-slate-300 mb-3" data-testid="scenario-title-creator">
-                              {scenarioFields.title}
+                              {currentEditingFanfic?.title || scenarioFields.title}
                             </div>
                             <div className={NOVEL_STYLE.divider}>
                               <div className={NOVEL_STYLE.dividerLine} />
@@ -23075,7 +23097,8 @@ export default function CallNAskUnified({
                     const newTitle = pendingTitleSave.newTitle;
                     const targetFanficId = pendingTitleSave.fanficId;
                     
-                    if (!targetFanficId || targetFanficId === '' || targetFanficId === editingFanficId) {
+                    // V557: 현재 편집 중인 팬픽이면 React 상태도 업데이트
+                    if (targetFanficId === editingFanficId) {
                       setScenarioFields(prev => ({ ...prev, title: newTitle }));
                     }
                     
