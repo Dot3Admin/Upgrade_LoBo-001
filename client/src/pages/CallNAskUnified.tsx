@@ -4879,9 +4879,11 @@ export default function CallNAskUnified({
   // 🔖 V552: 스크롤 위치에 따라 현재 Scene/Turn 계산 (화면에 보이는 메시지 기반)
   useEffect(() => {
     const container = messagesContainerRef.current;
+    console.log("[🔖 V552] useEffect check:", { container: !!container, selectedGenre, sceneHistoryLength: sceneHistory.length });
     if (!container || !selectedGenre || sceneHistory.length === 0) return;
 
     const handleScroll = () => {
+      console.log("[🔖 V552] scroll handler called, messageElements:", container.querySelectorAll("[data-message-index]").length);
       const containerRect = container.getBoundingClientRect();
       const viewportTop = containerRect.top;
       
@@ -4930,6 +4932,7 @@ export default function CallNAskUnified({
         }
       }
       
+      console.log("[🔖 V552] Setting visibleSceneInfo:", { sceneNumber: currentScene?.sceneNumber || 1, turnNumber: Math.max(1, turnWithinScene), visibleMessageIndex });
       setVisibleSceneInfo({
         sceneNumber: currentScene?.sceneNumber || 1,
         turnNumber: Math.max(1, turnWithinScene)
@@ -20314,6 +20317,7 @@ export default function CallNAskUnified({
                                 key={`watch-${idx}-${watchMessageId}`}
                                 className={`flex justify-center animate-fadeIn relative group ${isSceneBoxDeleted ? "opacity-30" : ""}`}
                                 data-testid={`watch-turn-${idx}`}
+                                data-message-index={idx}
                               >
                                 <div
                                   data-bubble-id={watchMessageId}
@@ -20509,6 +20513,7 @@ export default function CallNAskUnified({
                                 key={`watch-${idx}-${watchMessageId}`}
                                 className={NOVEL_STYLE.container}
                                 data-testid={`watch-novel-${idx}`}
+                                data-message-index={idx}
                               >
                                 {/* 🎬 V160.16: isWebNovelFormat(fanfic/comedy)일 때는 모든 콘텐츠를 WebNovelContent로 렌더링 */}
                                 {/* WebNovelContent가 내부적으로 지문/대사를 분리하므로 외부 분기 불필요 */}
@@ -20704,6 +20709,7 @@ export default function CallNAskUnified({
                               key={`watch-${idx}-${watchMessageId}`}
                               className={`flex ${isScenarioMode && isRightAligned ? "justify-end" : editedPosition === "right" ? "justify-end" : "justify-start"} animate-fadeIn`}
                               data-testid={`watch-turn-${idx}`}
+                              data-message-index={idx}
                             >
                               {/* 🎬 V129.0: 모바일 최적화 - 80% 너비 제한 */}
                               <div
