@@ -2785,12 +2785,6 @@ export default function CallNAskUnified({
     }>
   >([]);
   // 🎬 V132.6: watchModeTurns ref - Director Mode 저장/취소 시 사용
-  // 🔖 V552: 현재 화면에 보이는 Scene/Turn 정보 (드래그 가능한 책갈피용)
-  const [visibleSceneInfo, setVisibleSceneInfo] = useState<{ sceneNumber: number; turnNumber: number }>({ sceneNumber: 1, turnNumber: 1 });
-  const [isDraggingBookmark, setIsDraggingBookmark] = useState(false);
-  const [dragStartY, setDragStartY] = useState(0);
-  const [bookmarkOffsetY, setBookmarkOffsetY] = useState(0); // 🔖 V553: 책갈피 실제 Y 위치
-  const [dragStartScrollTop, setDragStartScrollTop] = useState(0);
 
   // 🎬 V160.9: 팬픽 불러오기 시 로드된 메시지 수 - 이 수를 초과해야 scene 전환 트리거
   const loadedDisplayedMessagesLengthRef = useRef<number>(0);
@@ -4529,10 +4523,6 @@ export default function CallNAskUnified({
       fanficOptions?: FanficOptions; // 🎬 V161.0: Scene별 창작 옵션 저장
     }>
   >([]); // Scene 히스토리
-  const sceneHistoryRef = useRef<typeof sceneHistory>([]); // 🔖 V554: 스크롤 핸들러에서 최신 sceneHistory 참조용
-
-  // 🔖 V554: sceneHistory 변경 시 ref 동기화
-  useEffect(() => { sceneHistoryRef.current = sceneHistory; }, [sceneHistory]);
 
   // 🎬 V162.8: Scene Break 마커 (watchModeTurns 인덱스 기준)
   // 각 값은 해당 Scene이 끝나는 watchModeTurns 인덱스 (exclusive end)
@@ -4882,115 +4872,6 @@ export default function CallNAskUnified({
       );
     }
   }, [selectedGenre]);
-  // 🔖 V552: 스크롤 위치에 따라 현재 Scene/Turn 계산 (화면에 보이는 메시지 기반)
-  useEffect(() => {
-    const container = messagesContainerRef.current;
-    console.log("[🔖 V552] useEffect check:", { container: !!container, selectedGenre, sceneHistoryLength: sceneHistory.length });
-    if (!container || !selectedGenre || sceneHistory.length === 0) return;
-
-    const handleScroll = () => {
-      const messageElements = container.querySelectorAll('[data-message-index]');
-      console.log("[🔖 V554] scroll handler called, messageElements:", messageElements.length, "scrollTop:", container.scrollTop);
-      
-      // 🔖 V554: 스크롤 위치 기반으로 현재 보이는 메시지 찾기
-      const containerRect = container.getBoundingClientRect();
-      const viewportMiddle = containerRect.top + 100; // 🔖 V554: 화면 상단 100px 기준 (더 민감하게 반응)
-      
-      let visibleMessageIndex = 0;
-      
-      if (messageElements.length > 0) {
-        for (let i = messageElements.length - 1; i >= 0; i--) {
-          const rect = messageElements[i].getBoundingClientRect();
-          // 메시지 상단이 화면 상단 1/3 지점 위에 있으면 해당 메시지가 현재 보이는 메시지
-          if (rect.top <= viewportMiddle) {
-            visibleMessageIndex = parseInt(messageElements[i].getAttribute('data-message-index') || '0', 10);
-            break;
-          }
-        }
-      } else {
-        // Fallback: watch-mode-turn 요소 사용
-        const turnElements = container.querySelectorAll('[data-testid*="watch-mode-turn-"]');
-        for (let i = turnElements.length - 1; i >= 0; i--) {
-          const rect = turnElements[i].getBoundingClientRect();
-          if (rect.top <= viewportMiddle) {
-            visibleMessageIndex = i;
-            break;
-          }
-        }
-      }
-      
-      // 현재 메시지가 속한 Scene 찾기 (🔖 V554: ref 사용으로 최신 값 참조)
-      const currentSceneHistory = sceneHistoryRef.current;
-      let currentScene = currentSceneHistory[0];
-      let turnWithinScene = visibleMessageIndex + 1;
-      for (let i = currentSceneHistory.length - 1; i >= 0; i--) {
-        if (visibleMessageIndex >= (currentSceneHistory[i].messageStartIndex || 0)) {
-          currentScene = currentSceneHistory[i];
-          turnWithinScene = visibleMessageIndex - (currentSceneHistory[i].messageStartIndex || 0) + 1;
-          break;
-        }
-      }
-      
-      console.log("[🔖 V554 DEBUG] sceneHistory:", currentSceneHistory.map(s => ({ scene: s.sceneNumber, start: s.messageStartIndex, end: s.messageEndIndex })));
-      const newSceneNumber = currentScene?.sceneNumber || 1;
-      const newTurnNumber = Math.max(1, turnWithinScene);
-      console.log("[🔖 V552] Setting visibleSceneInfo:", { sceneNumber: newSceneNumber, turnNumber: newTurnNumber, visibleMessageIndex });
-      setVisibleSceneInfo({
-        sceneNumber: currentScene?.sceneNumber || 1,
-        turnNumber: Math.max(1, turnWithinScene)
-      });
-    };
-
-    container.addEventListener('scroll', handleScroll);
-    handleScroll(); // 초기 상태 설정
-    return () => container.removeEventListener('scroll', handleScroll);
-  }, [selectedGenre, sceneHistory, watchModeTurns.length, displayedMessages.length]);
-
-  // 🔖 V552: 드래그 해제 시 스크롤 이동
-  useEffect(() => {
-    if (!isDraggingBookmark) return;
-
-    const handleMouseMove = (e: MouseEvent) => {
-      const container = messagesContainerRef.current;
-      if (!container) return;
-      const deltaY = e.clientY - dragStartY;
-      // 🔖 V553: 책갈피 자체를 위아래로 이동 (최대 ±150px 제한)
-      const maxOffset = 150;
-      const newOffset = Math.max(-maxOffset, Math.min(maxOffset, deltaY));
-      setBookmarkOffsetY(newOffset);
-      // 스크롤도 함께 이동
-      const scrollHeight = container.scrollHeight - container.clientHeight;
-      const scrollDelta = (deltaY / container.clientHeight) * scrollHeight;
-      container.scrollTop = Math.max(0, Math.min(scrollHeight, dragStartScrollTop + scrollDelta));
-    };
-
-    const handleTouchMove = (e: TouchEvent) => {
-      const container = messagesContainerRef.current;
-      if (!container) return;
-      const deltaY = e.touches[0].clientY - dragStartY;
-      // 🔖 V553: 책갈피 자체를 위아래로 이동 (최대 ±150px 제한)
-      const maxOffset = 150;
-      const newOffset = Math.max(-maxOffset, Math.min(maxOffset, deltaY));
-      setBookmarkOffsetY(newOffset);
-      // 스크롤도 함께 이동
-      const scrollHeight = container.scrollHeight - container.clientHeight;
-      const scrollDelta = (deltaY / container.clientHeight) * scrollHeight;
-      container.scrollTop = Math.max(0, Math.min(scrollHeight, dragStartScrollTop + scrollDelta));
-    };
-
-    const handleEnd = () => { setIsDraggingBookmark(false); setBookmarkOffsetY(0); }; // 🔖 V553: 드래그 종료 시 원래 위치로
-
-    window.addEventListener('mousemove', handleMouseMove);
-    window.addEventListener('mouseup', handleEnd);
-    window.addEventListener('touchmove', handleTouchMove);
-    window.addEventListener('touchend', handleEnd);
-    return () => {
-      window.removeEventListener('mousemove', handleMouseMove);
-      window.removeEventListener('mouseup', handleEnd);
-      window.removeEventListener('touchmove', handleTouchMove);
-      window.removeEventListener('touchend', handleEnd);
-    };
-  }, [isDraggingBookmark, dragStartY, dragStartScrollTop]);
 
   const [characterInputChips, setCharacterInputChips] = useState<string[]>([]); // 캐릭터 칩 목록
   const [characterInputValue, setCharacterInputValue] = useState(""); // 현재 입력 중인 캐릭터
@@ -18018,50 +17899,7 @@ export default function CallNAskUnified({
             /* 🎯 Step 204: 스크롤 컨테이너 ref 추가 - 사용자 스크롤 감지용 */
             /* 🎯 Step 205 v3: Grid 레이아웃에서 중앙 영역 스크롤 컨테이너 */
             /* 📖 V133.0: 시나리오 모드 - 중앙 정렬 너비 조정 */
-            /* 🔖 V551: 책갈피 + 메시지 영역 flex 레이아웃 */
             <div className="relative h-full flex">
-              {/* 🔖 V552: 왼쪽 책갈피 영역 - 현재 보이는 Scene/Turn만 표시, 드래그로 스크롤 */}
-              {selectedGenre && viewMode === "CHAT" && sceneHistory.length > 0 && (
-                <div 
-                  className="absolute left-0 top-1/2 -translate-y-1/2 z-20 flex flex-col items-start"
-                  data-testid="bookmark-container"
-                >
-                  {/* 드래그 가능한 책갈피 */}
-                  <div
-                    className={`cursor-grab active:cursor-grabbing select-none touch-none ${isDraggingBookmark ? 'opacity-80' : ''}`}
-                    style={{ transform: `translateY(${bookmarkOffsetY}px)`, transition: isDraggingBookmark ? 'none' : 'transform 0.3s ease-out' }}
-                    data-testid="bookmark-draggable"
-                    onMouseDown={(e) => {
-                      setIsDraggingBookmark(true);
-                      setDragStartY(e.clientY);
-                      setDragStartScrollTop(messagesContainerRef.current?.scrollTop || 0);
-                      e.preventDefault();
-                    }}
-                    onTouchStart={(e) => {
-                      setIsDraggingBookmark(true);
-                      setDragStartY(e.touches[0].clientY);
-                      setDragStartScrollTop(messagesContainerRef.current?.scrollTop || 0);
-                    }}
-                  >
-                    {/* Scene 북마크 */}
-                    <div
-                      className="w-8 py-1.5 mb-0.5 bg-gradient-to-r from-purple-600 to-fuchsia-500 rounded-r-md text-[9px] font-bold text-white text-center shadow-md"
-                      data-testid={`bookmark-scene-${visibleSceneInfo.sceneNumber}`}
-                      title={`${t("callnask:director.scene")} ${visibleSceneInfo.sceneNumber}`}
-                    >
-                      S{visibleSceneInfo.sceneNumber}
-                    </div>
-                    {/* Turn 북마크 */}
-                    <div
-                      className="w-6 py-0.5 ml-1 bg-slate-700/80 rounded-r-sm text-[7px] text-slate-300 text-center"
-                      data-testid={`bookmark-turn-${visibleSceneInfo.sceneNumber}-${visibleSceneInfo.turnNumber}`}
-                      title={`${t("callnask:director.scene")} ${visibleSceneInfo.sceneNumber} - ${t("callnask:director.turns")} ${visibleSceneInfo.turnNumber}`}
-                    >
-                      {visibleSceneInfo.turnNumber}
-                    </div>
-                  </div>
-                </div>
-              )}
               {/* 메시지 컨테이너 */}
               <div
                 ref={messagesContainerRef}
