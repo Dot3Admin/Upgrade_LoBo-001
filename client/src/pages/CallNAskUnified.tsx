@@ -16635,7 +16635,7 @@ export default function CallNAskUnified({
                             onClick={() => handleCountryChange(country.code)}
                             className={`flex items-center gap-2 cursor-pointer ${
                               selectedCountry === country.code
-                                ? "bg-purple-100 text-purple-700 font-medium"
+                                ? "bg-purple-300 text-purple-900 font-medium"
                                 : "text-purple-700 hover:bg-purple-200 hover:text-purple-900"
                             }`}
                             data-testid={`country-option-${country.code}`}
