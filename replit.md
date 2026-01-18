@@ -39,6 +39,7 @@ The backend uses Node.js, Express.js (TypeScript), and Replit Auth.
 -   **Multi-Language Prompt Template System**: Supports ko/en/ja across all debate prompts with language-neutral output.
 -   **Turn Guarantee System**: Implements smart retry logic with forced alert messages to ensure minimum turn counts.
 -   **Scene Description Echo Prevention**: Prevents AI from copying Director's Note "coreSituation" text verbatim into responses.
+-   **V557 Title System**: Automatic title generation in "무제_YYYYMMDD_N" format with collision detection, copyright/portrait rights warning dialogs, bidirectional title editing (vault list + inline creator page), and real-time synchronization between fanfic.title and scenarioFields.title. i18n support for 10 languages.
 
 ### System Design Choices
 The project uses PostgreSQL (Neon serverless) with Drizzle ORM. The database schema supports users, agents, conversations, messages, documents, card folders, card layouts, guest sessions, and guest analytics, including document embeddings and structured timeline data.

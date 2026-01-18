@@ -31,6 +31,7 @@ import {
   AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogCancel,
+  AlertDialogAction,
 } from "@/components/ui/alert-dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -5158,11 +5159,16 @@ export default function CallNAskUnified({
 
   // V557: 자동 제목 생성 함수 - "무제_날짜_번호" 형식
   const generateAutoTitle = useCallback((existingTitles: string[] = []) => {
+    // V557: 무제_YYYYMMDD_N 형식 (하이픈 없음, 제로 패딩 없음)
     const untitledWord = t('callnask:title.untitled') || '무제';
     const today = new Date();
-    const dateStr = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
+    const year = today.getFullYear();
+    const month = String(today.getMonth() + 1).padStart(2, '0');
+    const day = String(today.getDate()).padStart(2, '0');
+    const dateStr = year + month + day; // YYYYMMDD (no hyphens)
     
     // 오늘 날짜로 시작하는 무제 제목들 중 가장 큰 번호 찾기
+    // 로케일 독립적: 무제/Untitled/無題 등 어떤 접두사든 동일 날짜 패턴 매칭
     const todayPattern = new RegExp('^' + untitledWord + '_' + dateStr + '_(\\d+)$');
     let maxNum = 0;
     
@@ -5174,7 +5180,8 @@ export default function CallNAskUnified({
       }
     });
     
-    return untitledWord + '_' + dateStr + '_' + String(maxNum + 1).padStart(3, '0');
+    // 제로 패딩 없이 숫자만 반환
+    return untitledWord + '_' + dateStr + '_' + (maxNum + 1);
   }, [t]);
 
   // V557: 저작권 경고 상태
@@ -5377,10 +5384,9 @@ export default function CallNAskUnified({
     if (turnsToSave.length < 1) return false;
 
     const now = Date.now();
-    const autoTitle =
-      scenarioFields.title ||
-      turnsToSave[0]?.content?.slice(0, 50) ||
-      "저장된 스토리";
+    // V557: 제목 자동 생성
+    const existingTitles = getSavedFanfics().map(f => f.title);
+    const autoTitle = scenarioFields.title || generateAutoTitle(existingTitles);
 
     const previewText = turnsToSave
       .slice(0, 2)
@@ -7545,11 +7551,9 @@ export default function CallNAskUnified({
         .join(" ")
         .slice(0, 100);
 
-      // 제목 자동 생성: scenarioFields.title 또는 첫 번째 턴 내용
-      const autoTitle =
-        scenarioFields.title ||
-        turnsToSave[0]?.content.slice(0, 50) ||
-        "제목 없음";
+      // V557: 제목 자동 생성 - scenarioFields.title 우선, 없으면 generateAutoTitle 사용
+      const existingTitles = getSavedFanfics().map(f => f.title);
+      const autoTitle = scenarioFields.title || generateAutoTitle(existingTitles);
 
       const now = Date.now();
 
@@ -7791,13 +7795,14 @@ export default function CallNAskUnified({
         fanfic.targetTokens ||
           (fanfic.targetTurns ? fanfic.targetTurns * 300 : 4000),
       );
+      // V557: fanfic.title이 권위 있는 값 - scenarioFields.title에 동기화
       setScenarioFields({
         time: fanfic.scenarioFields.time,
         location: fanfic.scenarioFields.location,
         worldview: fanfic.scenarioFields.worldview,
         plot: fanfic.scenarioFields.plot,
         coreSituation: fanfic.scenarioFields.coreSituation,
-        title: fanfic.scenarioFields.title,
+        title: fanfic.title || fanfic.scenarioFields.title || "",
       });
 
       // 🎬 V160.10: 색상 캐시 클리어 후 저장된 색상 복원
@@ -23043,6 +23048,64 @@ export default function CallNAskUnified({
           </AlertDialogContent>
         </AlertDialog>
 
+        {/* V557: 저작권/초상권 경고 다이얼로그 */}
+        <AlertDialog open={showCopyrightWarning} onOpenChange={setShowCopyrightWarning}>
+          <AlertDialogContent className="bg-slate-800 border-slate-700 max-w-md">
+            <AlertDialogHeader>
+              <AlertDialogTitle className="text-amber-400 flex items-center gap-2">
+                <AlertTriangle className="w-5 h-5" />
+                {t('callnask:title.copyrightWarningTitle')}
+              </AlertDialogTitle>
+              <AlertDialogDescription className="text-slate-300 text-sm leading-relaxed">
+                {t('callnask:title.copyrightWarningMessage')}
+              </AlertDialogDescription>
+            </AlertDialogHeader>
+            <AlertDialogFooter className="flex flex-row justify-end gap-3 mt-4">
+              <AlertDialogCancel
+                onClick={() => {
+                  setPendingTitleSave(null);
+                }}
+                className="flex-1 bg-slate-700 text-slate-300 hover:bg-slate-600 border-0"
+              >
+                {t('callnask:title.copyrightCancel')}
+              </AlertDialogCancel>
+              <AlertDialogAction
+                onClick={() => {
+                  if (pendingTitleSave) {
+                    const newTitle = pendingTitleSave.newTitle;
+                    const targetFanficId = pendingTitleSave.fanficId;
+                    
+                    if (!targetFanficId || targetFanficId === '' || targetFanficId === editingFanficId) {
+                      setScenarioFields(prev => ({ ...prev, title: newTitle }));
+                    }
+                    
+                    if (targetFanficId && targetFanficId !== '') {
+                      const updated = savedFanficsList.map((f) =>
+                        f.id === targetFanficId ? {
+                          ...f,
+                          title: newTitle,
+                          scenarioFields: { ...f.scenarioFields, title: newTitle }
+                        } : f
+                      );
+                      setSavedFanficsList(updated);
+                      localStorage.setItem(FANFIC_STORAGE_KEY, JSON.stringify(updated));
+                    }
+                    
+                    toast({
+                      title: t('callnask:title.titleSaved'),
+                      duration: 2000,
+                    });
+                  }
+                  setPendingTitleSave(null);
+                }}
+                className="flex-1 bg-amber-600 text-white hover:bg-amber-500"
+              >
+                {t('callnask:title.copyrightConfirm')}
+              </AlertDialogAction>
+            </AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
+
         {/* 🛡️ V537: 익명화 애니메이션 모달 */}
         <AnonymizationAnimation
           isOpen={showAnonymizationAnimation}
@@ -23220,19 +23283,19 @@ export default function CallNAskUnified({
                               onClick={(e) => {
                                 e.stopPropagation();
                                 const newTitle = prompt(
-                                  t("callnask:archive.editTitlePrompt") || "새 제목을 입력하세요:",
+                                  t("callnask:title.editTitlePrompt") || "새 제목을 입력하세요:",
                                   fanfic.title
                                 );
                                 if (newTitle && newTitle.trim() && newTitle !== fanfic.title) {
-                                  const updated = savedFanficsList.map((f) =>
-                                    f.id === fanfic.id ? { ...f, title: newTitle.trim() } : f
-                                  );
-                                  setSavedFanficsList(updated);
-                                  localStorage.setItem(FANFIC_STORAGE_KEY, JSON.stringify(updated));
+                                  setPendingTitleSave({
+                                    fanficId: fanfic.id,
+                                    newTitle: newTitle.trim()
+                                  });
+                                  setShowCopyrightWarning(true);
                                 }
                               }}
                               className="p-1 text-slate-400 hover:text-cyan-400 transition-colors"
-                              title={t("callnask:archive.editTitle") || "제목 편집"}
+                              title={t("callnask:title.editTitle") || "제목 편집"}
                               data-testid={`edit-title-${fanfic.id}`}
                             >
                               <Edit3 className="w-3.5 h-3.5" />
