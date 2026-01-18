@@ -2790,107 +2790,6 @@ export default function CallNAskUnified({
   const [dragStartY, setDragStartY] = useState(0);
   const [dragStartScrollTop, setDragStartScrollTop] = useState(0);
 
-  // 🔖 V552: 스크롤 위치에 따라 현재 Scene/Turn 계산 (화면에 보이는 메시지 기반)
-  useEffect(() => {
-    const container = messagesContainerRef.current;
-    if (!container || !selectedGenre || sceneHistory.length === 0) return;
-
-    const handleScroll = () => {
-      const containerRect = container.getBoundingClientRect();
-      const viewportTop = containerRect.top;
-      
-      // 화면에 실제로 보이는 메시지 요소 찾기 (메시지 상단 <= 뷰포트 상단 < 메시지 하단)
-      const messageElements = container.querySelectorAll('[data-message-index]');
-      let visibleMessageIndex = 0;
-      
-      if (messageElements.length > 0) {
-        for (let i = 0; i < messageElements.length; i++) {
-          const rect = messageElements[i].getBoundingClientRect();
-          // 요소의 상단이 뷰포트 상단 위에 있고, 하단이 뷰포트 상단 아래에 있으면 현재 보이는 요소
-          if (rect.top <= viewportTop && rect.bottom > viewportTop) {
-            visibleMessageIndex = parseInt(messageElements[i].getAttribute('data-message-index') || '0', 10);
-            break;
-          }
-          // 요소가 뷰포트 상단 바로 아래에 있으면 그것이 첫 번째 보이는 요소
-          if (rect.top > viewportTop && rect.top < containerRect.bottom) {
-            visibleMessageIndex = parseInt(messageElements[i].getAttribute('data-message-index') || '0', 10);
-            break;
-          }
-        }
-      } else {
-        // Fallback: watch-mode-turn 요소 사용
-        const turnElements = container.querySelectorAll('[data-testid*="watch-mode-turn-"]');
-        for (let i = 0; i < turnElements.length; i++) {
-          const rect = turnElements[i].getBoundingClientRect();
-          if (rect.top <= viewportTop && rect.bottom > viewportTop) {
-            visibleMessageIndex = i;
-            break;
-          }
-          if (rect.top > viewportTop && rect.top < containerRect.bottom) {
-            visibleMessageIndex = i;
-            break;
-          }
-        }
-      }
-      
-      // 현재 메시지가 속한 Scene 찾기
-      let currentScene = sceneHistory[0];
-      let turnWithinScene = visibleMessageIndex + 1;
-      for (let i = sceneHistory.length - 1; i >= 0; i--) {
-        if (visibleMessageIndex >= (sceneHistory[i].messageStartIndex || 0)) {
-          currentScene = sceneHistory[i];
-          turnWithinScene = visibleMessageIndex - (sceneHistory[i].messageStartIndex || 0) + 1;
-          break;
-        }
-      }
-      
-      setVisibleSceneInfo({
-        sceneNumber: currentScene?.sceneNumber || 1,
-        turnNumber: Math.max(1, turnWithinScene)
-      });
-    };
-
-    container.addEventListener('scroll', handleScroll);
-    handleScroll(); // 초기 상태 설정
-    return () => container.removeEventListener('scroll', handleScroll);
-  }, [selectedGenre, sceneHistory, watchModeTurns.length, displayedMessages.length]);
-
-  // 🔖 V552: 드래그 해제 시 스크롤 이동
-  useEffect(() => {
-    if (!isDraggingBookmark) return;
-
-    const handleMouseMove = (e: MouseEvent) => {
-      const container = messagesContainerRef.current;
-      if (!container) return;
-      const deltaY = e.clientY - dragStartY;
-      const scrollHeight = container.scrollHeight - container.clientHeight;
-      const scrollDelta = (deltaY / container.clientHeight) * scrollHeight;
-      container.scrollTop = Math.max(0, Math.min(scrollHeight, dragStartScrollTop + scrollDelta));
-    };
-
-    const handleTouchMove = (e: TouchEvent) => {
-      const container = messagesContainerRef.current;
-      if (!container) return;
-      const deltaY = e.touches[0].clientY - dragStartY;
-      const scrollHeight = container.scrollHeight - container.clientHeight;
-      const scrollDelta = (deltaY / container.clientHeight) * scrollHeight;
-      container.scrollTop = Math.max(0, Math.min(scrollHeight, dragStartScrollTop + scrollDelta));
-    };
-
-    const handleEnd = () => setIsDraggingBookmark(false);
-
-    window.addEventListener('mousemove', handleMouseMove);
-    window.addEventListener('mouseup', handleEnd);
-    window.addEventListener('touchmove', handleTouchMove);
-    window.addEventListener('touchend', handleEnd);
-    return () => {
-      window.removeEventListener('mousemove', handleMouseMove);
-      window.removeEventListener('mouseup', handleEnd);
-      window.removeEventListener('touchmove', handleTouchMove);
-      window.removeEventListener('touchend', handleEnd);
-    };
-  }, [isDraggingBookmark, dragStartY, dragStartScrollTop]);
-  const watchTurnsRef = useRef<typeof watchModeTurns>([]);
   // 🎬 V160.9: 팬픽 불러오기 시 로드된 메시지 수 - 이 수를 초과해야 scene 전환 트리거
   const loadedDisplayedMessagesLengthRef = useRef<number>(0);
   // 🎬 V132.6: watchTurnsRef와 watchModeTurns 동기화
@@ -4975,6 +4874,106 @@ export default function CallNAskUnified({
       );
     }
   }, [selectedGenre]);
+  // 🔖 V552: 스크롤 위치에 따라 현재 Scene/Turn 계산 (화면에 보이는 메시지 기반)
+  useEffect(() => {
+    const container = messagesContainerRef.current;
+    if (!container || !selectedGenre || sceneHistory.length === 0) return;
+
+    const handleScroll = () => {
+      const containerRect = container.getBoundingClientRect();
+      const viewportTop = containerRect.top;
+      
+      // 화면에 실제로 보이는 메시지 요소 찾기 (메시지 상단 <= 뷰포트 상단 < 메시지 하단)
+      const messageElements = container.querySelectorAll('[data-message-index]');
+      let visibleMessageIndex = 0;
+      
+      if (messageElements.length > 0) {
+        for (let i = 0; i < messageElements.length; i++) {
+          const rect = messageElements[i].getBoundingClientRect();
+          // 요소의 상단이 뷰포트 상단 위에 있고, 하단이 뷰포트 상단 아래에 있으면 현재 보이는 요소
+          if (rect.top <= viewportTop && rect.bottom > viewportTop) {
+            visibleMessageIndex = parseInt(messageElements[i].getAttribute('data-message-index') || '0', 10);
+            break;
+          }
+          // 요소가 뷰포트 상단 바로 아래에 있으면 그것이 첫 번째 보이는 요소
+          if (rect.top > viewportTop && rect.top < containerRect.bottom) {
+            visibleMessageIndex = parseInt(messageElements[i].getAttribute('data-message-index') || '0', 10);
+            break;
+          }
+        }
+      } else {
+        // Fallback: watch-mode-turn 요소 사용
+        const turnElements = container.querySelectorAll('[data-testid*="watch-mode-turn-"]');
+        for (let i = 0; i < turnElements.length; i++) {
+          const rect = turnElements[i].getBoundingClientRect();
+          if (rect.top <= viewportTop && rect.bottom > viewportTop) {
+            visibleMessageIndex = i;
+            break;
+          }
+          if (rect.top > viewportTop && rect.top < containerRect.bottom) {
+            visibleMessageIndex = i;
+            break;
+          }
+        }
+      }
+      
+      // 현재 메시지가 속한 Scene 찾기
+      let currentScene = sceneHistory[0];
+      let turnWithinScene = visibleMessageIndex + 1;
+      for (let i = sceneHistory.length - 1; i >= 0; i--) {
+        if (visibleMessageIndex >= (sceneHistory[i].messageStartIndex || 0)) {
+          currentScene = sceneHistory[i];
+          turnWithinScene = visibleMessageIndex - (sceneHistory[i].messageStartIndex || 0) + 1;
+          break;
+        }
+      }
+      
+      setVisibleSceneInfo({
+        sceneNumber: currentScene?.sceneNumber || 1,
+        turnNumber: Math.max(1, turnWithinScene)
+      });
+    };
+
+    container.addEventListener('scroll', handleScroll);
+    handleScroll(); // 초기 상태 설정
+    return () => container.removeEventListener('scroll', handleScroll);
+  }, [selectedGenre, sceneHistory, watchModeTurns.length, displayedMessages.length]);
+
+  // 🔖 V552: 드래그 해제 시 스크롤 이동
+  useEffect(() => {
+    if (!isDraggingBookmark) return;
+
+    const handleMouseMove = (e: MouseEvent) => {
+      const container = messagesContainerRef.current;
+      if (!container) return;
+      const deltaY = e.clientY - dragStartY;
+      const scrollHeight = container.scrollHeight - container.clientHeight;
+      const scrollDelta = (deltaY / container.clientHeight) * scrollHeight;
+      container.scrollTop = Math.max(0, Math.min(scrollHeight, dragStartScrollTop + scrollDelta));
+    };
+
+    const handleTouchMove = (e: TouchEvent) => {
+      const container = messagesContainerRef.current;
+      if (!container) return;
+      const deltaY = e.touches[0].clientY - dragStartY;
+      const scrollHeight = container.scrollHeight - container.clientHeight;
+      const scrollDelta = (deltaY / container.clientHeight) * scrollHeight;
+      container.scrollTop = Math.max(0, Math.min(scrollHeight, dragStartScrollTop + scrollDelta));
+    };
+
+    const handleEnd = () => setIsDraggingBookmark(false);
+
+    window.addEventListener('mousemove', handleMouseMove);
+    window.addEventListener('mouseup', handleEnd);
+    window.addEventListener('touchmove', handleTouchMove);
+    window.addEventListener('touchend', handleEnd);
+    return () => {
+      window.removeEventListener('mousemove', handleMouseMove);
+      window.removeEventListener('mouseup', handleEnd);
+      window.removeEventListener('touchmove', handleTouchMove);
+      window.removeEventListener('touchend', handleEnd);
+    };
+  }, [isDraggingBookmark, dragStartY, dragStartScrollTop]);
 
   const [characterInputChips, setCharacterInputChips] = useState<string[]>([]); // 캐릭터 칩 목록
   const [characterInputValue, setCharacterInputValue] = useState(""); // 현재 입력 중인 캐릭터
