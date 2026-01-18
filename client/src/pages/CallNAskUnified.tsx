@@ -16585,38 +16585,30 @@ export default function CallNAskUnified({
                     }}
                     data-testid="logo-home-button"
                   >
-                    {/* 🎨 V521: myDelu 로고 + 회전하는 별 애니메이션 */}
+                    {/* 🎨 V522: myDelu 로고 (텍스트 고정 + 별 회전) */}
                     <div className="relative h-[100px] md:h-[115px] flex items-center justify-center">
+                      {/* 텍스트 이미지 (고정) */}
                       <img
-                        src="/mydelu-logo.png"
+                        src="/mydelu-text.png"
                         alt="myDelu"
-                        className="h-full object-contain"
+                        className="h-full object-contain relative z-10"
                         data-testid="img-logo"
                       />
-                      {/* 회전하는 4각 별 오버레이 */}
-                      <motion.svg
+                      {/* 별 이미지 (8초 회전) */}
+                      <motion.img
+                        src="/mydelu-stars.png"
+                        alt=""
                         animate={{ rotate: [0, 360] }}
                         transition={{ duration: 8, repeat: Infinity, ease: 'linear' }}
-                        className="absolute"
-                        style={{ right: '8%', top: '8%' }}
-                        width="40"
-                        height="40"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                      >
-                        <path
-                          d="M12 2L13.5 9L20 10.5L13.5 12L12 19L10.5 12L4 10.5L10.5 9L12 2Z"
-                          fill="url(#starGradient)"
-                          stroke="rgba(168, 85, 247, 0.6)"
-                          strokeWidth="0.5"
-                        />
-                        <defs>
-                          <linearGradient id="starGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-                            <stop offset="0%" stopColor="#c084fc" />
-                            <stop offset="100%" stopColor="#a855f7" />
-                          </linearGradient>
-                        </defs>
-                      </motion.svg>
+                        className="absolute z-20"
+                        style={{ 
+                          right: '-5%', 
+                          top: '-10%',
+                          width: '55%',
+                          height: 'auto',
+                          transformOrigin: 'center center'
+                        }}
+                      />
                     </div>
                   </div>
                   {/* 오른쪽: 언어 선택 버튼 */}
