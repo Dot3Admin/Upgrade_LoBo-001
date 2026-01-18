@@ -23336,8 +23336,29 @@ export default function CallNAskUnified({
                       <div className="flex flex-col gap-2">
                         {/* 1. 제목 + 차단/편집중 뱃지 */}
                         <div className="flex items-center gap-2 flex-wrap">
-                          <h4 className="font-medium text-white text-base leading-tight">
-                            {fanfic.title}
+                          <h4 className="font-medium text-white text-base leading-tight flex items-center gap-1.5">
+                            <span>{fanfic.title}</span>
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                const newTitle = prompt(
+                                  t("callnask:archive.editTitlePrompt") || "새 제목을 입력하세요:",
+                                  fanfic.title
+                                );
+                                if (newTitle && newTitle.trim() && newTitle !== fanfic.title) {
+                                  const updated = savedFanficsList.map((f) =>
+                                    f.id === fanfic.id ? { ...f, title: newTitle.trim() } : f
+                                  );
+                                  setSavedFanficsList(updated);
+                                  localStorage.setItem(FANFIC_STORAGE_KEY, JSON.stringify(updated));
+                                }
+                              }}
+                              className="p-1 text-slate-400 hover:text-cyan-400 transition-colors"
+                              title={t("callnask:archive.editTitle") || "제목 편집"}
+                              data-testid={`edit-title-${fanfic.id}`}
+                            >
+                              <Edit3 className="w-3.5 h-3.5" />
+                            </button>
                           </h4>
                           {fanfic.isBlocked && (
                             <Badge className="bg-red-600 text-white text-[10px] px-1.5 py-0.5 flex-shrink-0">
@@ -23353,10 +23374,6 @@ export default function CallNAskUnified({
                             <Badge className="bg-red-600/80 text-white text-[10px] px-1.5 py-0.5 font-bold flex-shrink-0">
                               🔞 19+
                             </Badge>
-                          )}
-                          {/* 🛡️ V537: Legal Shield 배지 (캐릭터 있을 때) */}
-                          {fanfic.characters.length > 0 && (
-                            <LegalShieldBadge variant="card" isActive={true} />
                           )}
                         </div>
 
