@@ -7804,11 +7804,13 @@ export default function CallNAskUnified({
       // V557: fanfic.title이 권위 있는 값 - 캐릭터+장르 패턴이면 autoTitle 재생성
       const loadedTitle = fanfic.title || fanfic.scenarioFields.title || "";
       const isLoadedCharGenrePattern = /^.+ vs .+/.test(loadedTitle);
-      const existingTitlesForLoad = getSavedFanfics().map(f => f.title);
+      // V557 Fix: savedFanficsList 상태 직접 사용하여 stale 데이터 방지
+      const currentFanfics = savedFanficsList.length > 0 ? savedFanficsList : getSavedFanfics();
+      const existingTitlesForLoad = currentFanfics.map(f => f.title);
       const correctedTitle = isLoadedCharGenrePattern ? generateAutoTitle(existingTitlesForLoad) : loadedTitle;
       
       // V557 Complete Fix: 항상 savedFanficsList 업데이트하여 currentEditingFanfic 동기화 보장
-      const updatedFanficsForLoad = getSavedFanfics().map(f => 
+      const updatedFanficsForLoad = currentFanfics.map(f => 
         f.id === fanfic.id ? { ...f, title: correctedTitle, scenarioFields: { ...f.scenarioFields, title: correctedTitle } } : f
       );
       // 캐릭터+장르 패턴이면 localStorage도 업데이트
