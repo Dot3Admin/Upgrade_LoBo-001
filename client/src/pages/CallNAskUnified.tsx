@@ -7807,15 +7807,17 @@ export default function CallNAskUnified({
       const existingTitlesForLoad = getSavedFanfics().map(f => f.title);
       const correctedTitle = isLoadedCharGenrePattern ? generateAutoTitle(existingTitlesForLoad) : loadedTitle;
       
+      // V557 Complete Fix: 항상 savedFanficsList 업데이트하여 currentEditingFanfic 동기화 보장
+      const updatedFanficsForLoad = getSavedFanfics().map(f => 
+        f.id === fanfic.id ? { ...f, title: correctedTitle, scenarioFields: { ...f.scenarioFields, title: correctedTitle } } : f
+      );
       // 캐릭터+장르 패턴이면 localStorage도 업데이트
       if (isLoadedCharGenrePattern) {
-        const updatedFanfics = getSavedFanfics().map(f => 
-          f.id === fanfic.id ? { ...f, title: correctedTitle, scenarioFields: { ...f.scenarioFields, title: correctedTitle } } : f
-        );
-        localStorage.setItem(FANFIC_STORAGE_KEY, JSON.stringify(updatedFanfics));
-        setSavedFanficsList(updatedFanfics);
+        localStorage.setItem(FANFIC_STORAGE_KEY, JSON.stringify(updatedFanficsForLoad));
         console.log('[V557] Auto-corrected character+genre title on load:', loadedTitle, '->', correctedTitle);
       }
+      // 항상 React 상태 업데이트 - currentEditingFanfic useMemo가 최신 title을 볼 수 있도록
+      setSavedFanficsList(updatedFanficsForLoad);
       
       setScenarioFields({
         time: fanfic.scenarioFields.time,
@@ -8044,7 +8046,7 @@ export default function CallNAskUnified({
 
       toast({
         title: t("toast.loadSuccess"),
-        description: t("toast.loadSuccessDesc", { title: fanfic.title }),
+        description: t("toast.loadSuccessDesc", { title: correctedTitle }),
       });
       console.log(
         "[🎬 V160.9] Loaded fanfic:",
@@ -8161,7 +8163,8 @@ export default function CallNAskUnified({
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            title: fanfic.title,
+            // V557: scenarioFields.title 우선 사용 (캐릭터+장르 패턴 수정된 값)
+            title: fanfic.scenarioFields?.title || fanfic.title,
             messages,
             speakerChips: fanfic.characters,
             metadata: {
