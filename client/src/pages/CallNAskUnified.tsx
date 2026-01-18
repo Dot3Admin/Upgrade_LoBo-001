@@ -16604,7 +16604,7 @@ export default function CallNAskUnified({
                         transition={{ duration: 80, repeat: Infinity, ease: 'linear' }}
                         className="absolute z-0 pointer-events-none"
                         style={{ 
-                          left: '70%',
+                          left: '73%',
                           top: '-5%',
                           transform: 'translateX(0%)',
                           width: '30%',
