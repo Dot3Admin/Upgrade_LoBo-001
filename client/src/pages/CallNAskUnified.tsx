@@ -7871,7 +7871,7 @@ export default function CallNAskUnified({
                 turnIndex: idx,
                 speakerId: t.speaker,
                 speakerLabel: t.speaker,
-                text: t.content,
+                text: t.rawContent || t.content, // 🛡️ V520.22: rawContent 우선 사용 (Visual Narrative 패턴 보존)
                 rawContent: t.rawContent || t.content, // 🛡️ V520.22: 원본 V520 패턴 복원
                 // 🎬 V160.10: speakerPosition도 복원
                 speakerPosition: t.position,
