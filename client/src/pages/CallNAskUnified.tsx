@@ -17800,10 +17800,47 @@ export default function CallNAskUnified({
             /* 🎯 Step 204: 스크롤 컨테이너 ref 추가 - 사용자 스크롤 감지용 */
             /* 🎯 Step 205 v3: Grid 레이아웃에서 중앙 영역 스크롤 컨테이너 */
             /* 📖 V133.0: 시나리오 모드 - 중앙 정렬 너비 조정 */
-            <div
-              ref={messagesContainerRef}
-              className="h-full px-2 sm:px-4 py-4"
-            >
+            /* 🔖 V551: 책갈피 + 메시지 영역 flex 레이아웃 */
+            <div className="relative h-full flex">
+              {/* 🔖 V551: 왼쪽 책갈피 영역 - 고정 위치, 자체 스크롤 */}
+              {selectedGenre && viewMode === "CHAT" && sceneHistory.length > 0 && (
+                <div className="sticky top-0 h-full w-10 flex-shrink-0 z-10 pointer-events-none" data-testid="bookmark-container">
+                  <div className="h-full overflow-y-auto overflow-x-hidden pointer-events-auto scrollbar-hide">
+                    {sceneHistory.map((scene, sceneIdx) => {
+                      const turnsInScene = sceneIdx < sceneHistory.length - 1
+                        ? (sceneHistory[sceneIdx + 1].messageStartIndex || 0) - (scene.messageStartIndex || 0)
+                        : (watchModeTurns.length > 0 ? watchModeTurns.length : displayedMessages.length) - (scene.messageStartIndex || 0);
+                      return (
+                        <div key={scene.id} className="relative">
+                          {/* Scene 북마크 탭 */}
+                          <div
+                            className="w-8 py-1.5 mb-0.5 bg-gradient-to-r from-purple-600 to-fuchsia-500 rounded-r-md text-[9px] font-bold text-white text-center shadow-md cursor-pointer hover:w-9 transition-all"
+                            data-testid={`bookmark-scene-${scene.sceneNumber}`}
+                            title={`${t("callnask:director.scene")} ${scene.sceneNumber}`}
+                          >
+                            S{scene.sceneNumber}
+                          </div>
+                          {/* Turn 북마크들 */}
+                          {Array.from({ length: Math.max(0, turnsInScene) }, (_, turnIdx) => (
+                            <div
+                              key={`turn-${sceneIdx}-${turnIdx}`}
+                              className="w-6 py-0.5 mb-px ml-1 bg-slate-700/80 rounded-r-sm text-[7px] text-slate-300 text-center hover:bg-slate-600 hover:w-7 transition-all cursor-pointer"
+                              data-testid={`bookmark-turn-${scene.sceneNumber}-${turnIdx + 1}`}
+                              title={`${t("callnask:director.scene")} ${scene.sceneNumber} - ${t("callnask:director.turns")} ${turnIdx + 1}`}
+                            >
+                              {turnIdx + 1}
+                            </div>
+                          ))}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+              {/* 메시지 컨테이너 */}
+              <div
+                ref={messagesContainerRef}
+                className="h-full flex-1 px-2 sm:px-4 py-4 overflow-y-auto">
               <div
                 className={`space-y-3 sm:space-y-4 ${selectedGenre ? "max-w-3xl" : "max-w-4xl"} mx-auto`}
               >
@@ -21053,6 +21090,7 @@ export default function CallNAskUnified({
                 <div ref={messagesEndRef} />
               </div>
             </div>
+            </div>
           )}
         </div>
 
@@ -21143,23 +21181,7 @@ export default function CallNAskUnified({
 
             {/* 🎬 V161.9: Scene 전환 팝업 완전 삭제됨 - 사용자 요청에 의해 기능 제거 */}
 
-            {/* 🎬 V108.0: Scene 진행 표시 (상단 인디케이터) - 간소화 */}
-            {viewMode === "CHAT" &&
-              currentSceneNumber > 0 &&
-              displayedMessages.length > 0 &&
-              selectedGenre && (
-                <div className="flex justify-center mb-2">
-                  <div className="flex items-center gap-2 px-3 py-1 bg-slate-800/60 border border-slate-700 rounded-full text-xs">
-                    <span className="text-purple-400 font-medium">
-                      {t("callnask:director.scene")} {currentSceneNumber}
-                    </span>
-                    <div className="w-px h-3 bg-slate-600" />
-                    <span className="text-slate-400">
-                      {turnsInCurrentScene} {t("callnask:director.turns")}
-                    </span>
-                  </div>
-                </div>
-              )}
+            {/* 🎬 V551: Scene/Turn 상단 인디케이터 삭제 - 왼쪽 책갈피로 이동 */}
 
             {/* 🎯 V59.0: 하단 액션 바 - Director's Note / Ask (편집 모드에서는 숨김) */}
             {viewMode === "CHAT" && lastMessage && !isDirectorMode && (
