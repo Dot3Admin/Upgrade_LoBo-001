@@ -18053,7 +18053,7 @@ export default function CallNAskUnified({
               {/* 메시지 컨테이너 */}
               <div
                 ref={messagesContainerRef}
-                className="h-full flex-1 px-2 sm:px-4 py-4 overflow-y-auto">
+                className="h-full flex-1 py-4 overflow-y-auto">
               <div
                 className={`space-y-3 sm:space-y-4 ${selectedGenre ? "max-w-3xl" : "max-w-4xl"} mx-auto`}
               >
