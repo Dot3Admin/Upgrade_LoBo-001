@@ -13984,7 +13984,7 @@ export default function CallNAskUnified({
         <button
           type="button"
           onClick={() => setShowFanficLibrary(true)}
-          className="flex items-center justify-center gap-2 px-4 py-3 rounded-lg font-medium transition-all bg-slate-800 border border-pink-700/50 text-pink-400 hover:bg-pink-900/30 hover:border-pink-600 flex-shrink-0"
+          className="flex items-center justify-center gap-2 px-4 py-3 rounded-lg font-medium transition-all bg-white/80 border border-pink-400 text-pink-600 hover:bg-white hover:border-pink-500 flex-shrink-0"
           data-testid="button-fanfic-library-footer"
         >
           <Heart className="w-4 h-4" />
@@ -21043,7 +21043,7 @@ export default function CallNAskUnified({
         {/* 3. 하단 영역 (질문 입력 및 흥미 유발) - 고정: 스크롤 영향 없음 */}
         {/* 📖 V133.0: 시나리오 모드 푸터 - 다크 페이퍼 테마 적용 */}
         <div
-          className={`sticky bottom-0 z-50 border-t overflow-x-hidden ${selectedGenre && viewMode !== "HOME" ? "border-slate-700/50 bg-[#0a1929]/95 backdrop-blur-sm" : "border-slate-800 bg-slate-900"}`}
+          className={`sticky bottom-0 z-50 border-t overflow-x-hidden ${selectedGenre && viewMode !== "HOME" ? "border-purple-200 bg-[#D8D0F0]/95 backdrop-blur-sm" : "border-purple-200 bg-[#D8D0F0]"}`}
         >
           <div className="max-w-6xl mx-auto space-y-3 p-4">
             {/* 🎬 V520.22: HOME 뷰 - 고정 액션 바 (보관함 + AI 채우기/Next) */}
