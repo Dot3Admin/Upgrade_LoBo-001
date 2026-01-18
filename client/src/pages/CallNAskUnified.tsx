@@ -743,7 +743,7 @@ const NOVEL_STYLE = {
   // 전체 배경: 다크 페이퍼 테마
   wrapper: "bg-[#0a1929] min-h-screen",
   // 컨테이너: 중앙 정렬, 최대 너비 제한, 충분한 패딩
-  container: "max-w-3xl mx-auto px-1.5 sm:px-10 py-5",
+  container: "max-w-3xl mx-auto px-4 sm:px-10 py-5",
   // === 씬 헤더 영역 ===
   // 씬 타이틀: SCENE N (볼드 중앙)
   sceneHeader: "text-center mb-6",
