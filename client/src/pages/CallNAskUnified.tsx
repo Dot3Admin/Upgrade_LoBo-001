@@ -5155,6 +5155,34 @@ export default function CallNAskUnified({
     [getSavedFanfics],
   );
   const [savedFanficsList, setSavedFanficsList] = useState<SavedFanfic[]>([]);
+
+  // V557: 자동 제목 생성 함수 - "무제_날짜_번호" 형식
+  const generateAutoTitle = useCallback((existingTitles: string[] = []) => {
+    const untitledWord = t('callnask:title.untitled') || '무제';
+    const today = new Date();
+    const dateStr = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0') + '-' + String(today.getDate()).padStart(2, '0');
+    
+    // 오늘 날짜로 시작하는 무제 제목들 중 가장 큰 번호 찾기
+    const todayPattern = new RegExp('^' + untitledWord + '_' + dateStr + '_(\\d+)$');
+    let maxNum = 0;
+    
+    existingTitles.forEach(title => {
+      const match = title.match(todayPattern);
+      if (match) {
+        const num = parseInt(match[1], 10);
+        if (num > maxNum) maxNum = num;
+      }
+    });
+    
+    return untitledWord + '_' + dateStr + '_' + String(maxNum + 1).padStart(3, '0');
+  }, [t]);
+
+  // V557: 저작권 경고 상태
+  const [showCopyrightWarning, setShowCopyrightWarning] = useState(false);
+  const [pendingTitleSave, setPendingTitleSave] = useState<{
+    fanficId: string;
+    newTitle: string;
+  } | null>(null);
   const [showFanficLibrary, setShowFanficLibrary] = useState(false);
   const [editingFanficId, setEditingFanficId] = useState<string | null>(null); // 현재 편집 중인 팬픽 ID
 
