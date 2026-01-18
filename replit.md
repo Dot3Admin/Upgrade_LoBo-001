@@ -61,3 +61,12 @@ The project uses PostgreSQL (Neon serverless) with Drizzle ORM. The database sch
 -   **Google News RSS Feeds**: For real-time news integration.
 -   **Google Custom Search API**: For search functionalities.
 -   **yahoo-finance2**: For real-time market data.
+### myDelu Logo Configuration (V522)
+- **Text Image**: `client/src/assets/mydelu-text.png` (static, z-index: 10)
+- **Stars Image**: `client/src/assets/mydelu-stars.png` (rotating behind text, z-index: 0)
+- **Star Settings**:
+  - Position: left: 73%, top: -8%
+  - Size: width: 32%
+  - Rotation: 80 seconds per revolution (very slow)
+  - Transform: translateX(0%)
+- **Container**: h-[110px] md:h-[130px], overflow-visible
