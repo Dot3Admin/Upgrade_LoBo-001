@@ -16699,7 +16699,7 @@ export default function CallNAskUnified({
                   </>
                 ) : (
                   <>
-                    {/* 🎬 V531: 좌측 - myDelu 로고 (클릭 시 홈으로 이동) */}
+                    {/* 🎬 V531: 좌측 - myDelu 로고 (클릭 시 홈으로 이동) - V551: 돌아가는 별 애니메이션 */}
                     <button
                       onClick={handleGoHomeWithCheck}
                       disabled={resetChatMutation.isPending || isDirectorMode}
@@ -16709,11 +16709,27 @@ export default function CallNAskUnified({
                       {resetChatMutation.isPending ? (
                         <RotateCcw className="w-6 h-6 animate-spin text-slate-400" />
                       ) : (
-                        <img
-                          src="/mydelu-logo.png"
-                          alt="myDelu"
-                          className="h-9 w-auto object-contain"
-                        />
+                        <div className="relative h-[36px] flex items-center justify-center overflow-visible">
+                          <img
+                            src={myDeluTextLogo}
+                            alt="myDelu"
+                            className="h-full object-contain relative z-10"
+                          />
+                          <motion.img
+                            src={myDeluStarsLogo}
+                            alt=""
+                            animate={{ rotate: [0, 360] }}
+                            transition={{ duration: 80, repeat: Infinity, ease: 'linear' }}
+                            className="absolute z-0 pointer-events-none"
+                            style={{ 
+                              left: '73%',
+                              top: '-15%',
+                              transform: 'translateX(0%)',
+                              width: '35%',
+                              height: 'auto',
+                            }}
+                          />
+                        </div>
                       )}
                     </button>
 
