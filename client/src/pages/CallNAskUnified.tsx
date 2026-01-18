@@ -16607,7 +16607,7 @@ export default function CallNAskUnified({
                           left: '70%',
                           top: '-15%',
                           transform: 'translateX(0%)',
-                          width: '25%',
+                          width: '30%',
                           height: 'auto',
                         }}
                       />
