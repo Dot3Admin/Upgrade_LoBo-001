@@ -19298,7 +19298,7 @@ export default function CallNAskUnified({
                                           )}
 
                                           {/* 이름+역할 헤더와 말풍선 - 동일한 들여쓰기 (ml-12) */}
-                                          <div className="ml-12 sm:ml-14">
+                                          <div className="">
                                             {/* 🎯 Step 217v3: 이름+역할 헤더 - 말풍선과 동일한 왼쪽 가이드 */}
                                             {chunkIndex === 0 && (
                                               <div className="flex items-baseline gap-2 mb-1 min-w-0">
@@ -20857,7 +20857,7 @@ export default function CallNAskUnified({
                                     className={
                                       isScenarioMode && isRightAligned
                                         ? ""
-                                        : "ml-12 sm:ml-14"
+                                        : ""
                                     }
                                   >
                                     {/* 🎯 V129.0 + V130.0: 이름+역할 헤더 - 오른쪽 정렬 또는 연속 발화 시 생략 */}
@@ -21183,7 +21183,7 @@ export default function CallNAskUnified({
                                     </div>
 
                                     {/* 이름 헤더와 타이핑 버블 */}
-                                    <div className="ml-12 sm:ml-14">
+                                    <div className="">
                                       {/* 이름 헤더 */}
                                       <div className="flex items-baseline gap-2 mb-1 min-w-0">
                                         <span
@@ -21276,7 +21276,7 @@ export default function CallNAskUnified({
                             🚨
                           </div>
 
-                          <div className="ml-12 sm:ml-14">
+                          <div className="">
                             {/* 방장 헤더 */}
                             <div className="flex items-baseline gap-2 mb-1 min-w-0">
                               <span className="font-semibold text-sm sm:text-base text-red-400">
