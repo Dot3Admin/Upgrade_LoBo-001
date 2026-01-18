@@ -14197,7 +14197,7 @@ export default function CallNAskUnified({
             className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-lg font-medium transition-all ${
               !hasMinChars || !hasGenre
                 ? "bg-slate-700 text-slate-500 cursor-not-allowed"
-                : "bg-gradient-to-r from-teal-400 to-cyan-400 hover:from-teal-300 hover:to-cyan-300 text-black shadow-lg ring-2 ring-cyan-400/30"
+                : "bg-gradient-to-r from-purple-500 to-purple-400 hover:from-purple-400 hover:to-purple-300 text-white shadow-lg ring-2 ring-purple-400/30"
             }`}
             data-testid="button-next-to-chat-footer"
           >
@@ -14385,7 +14385,7 @@ export default function CallNAskUnified({
                 disabled={isWaitingForResponse}
                 className={`px-3 py-1.5 rounded-full text-sm transition-all ${
                   scenarioOptionsV2.genre === option.value
-                    ? "bg-gradient-to-r from-teal-400 to-cyan-400 text-black font-medium ring-2 ring-cyan-400/50"
+                    ? "bg-gradient-to-r from-purple-500 to-purple-400 text-white font-medium ring-2 ring-purple-400/50"
                     : "bg-[#1a1f2e] text-gray-300 hover:bg-gray-700"
                 }`}
                 data-testid={`genre-v2-${option.value}`}
