@@ -16505,7 +16505,7 @@ export default function CallNAskUnified({
             {viewMode === "HOME" ? (
               <>
                 {/* 로고 영역 + 국가 선택 - V527: 양 끝 배치 레이아웃 */}
-                <div className="flex items-center justify-between px-5 h-14 overflow-hidden">
+                <div className="flex items-center justify-between px-5 h-[110px] md:h-[130px] overflow-visible">
                   {/* 왼쪽: 닉네임 드롭다운 메뉴 */}
                   <div className="flex-1 flex justify-start">
                     <DropdownMenu>
@@ -16586,7 +16586,7 @@ export default function CallNAskUnified({
                     data-testid="logo-home-button"
                   >
                     {/* 🎨 V522: myDelu 로고 (텍스트 고정 + 별 회전) */}
-                    <div className="relative h-[100px] md:h-[115px] flex items-center justify-center">
+                    <div className="relative h-[100px] md:h-[115px] flex items-center justify-center overflow-visible">
                       {/* 텍스트 이미지 (고정) */}
                       <img
                         src="/mydelu-text.png"
@@ -16594,19 +16594,19 @@ export default function CallNAskUnified({
                         className="h-full object-contain relative z-10"
                         data-testid="img-logo"
                       />
-                      {/* 별 이미지 (8초 회전) */}
+                      {/* 별 이미지 (8초 회전) - 중앙 상단 배치 */}
                       <motion.img
                         src="/mydelu-stars.png"
                         alt=""
                         animate={{ rotate: [0, 360] }}
                         transition={{ duration: 8, repeat: Infinity, ease: 'linear' }}
-                        className="absolute z-20"
+                        className="absolute z-20 pointer-events-none"
                         style={{ 
-                          right: '-5%', 
-                          top: '-10%',
-                          width: '55%',
+                          left: '50%',
+                          top: '-15%',
+                          transform: 'translateX(-50%)',
+                          width: '60%',
                           height: 'auto',
-                          transformOrigin: 'center center'
                         }}
                       />
                     </div>
