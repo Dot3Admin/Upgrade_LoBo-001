@@ -5208,16 +5208,22 @@ export default function CallNAskUnified({
   const getSavedFanfics = useCallback((): SavedFanfic[] => {
     try {
       const stored = localStorage.getItem(FANFIC_STORAGE_KEY);
-      return stored ? JSON.parse(stored) : [];
+      const parsed: SavedFanfic[] = stored ? JSON.parse(stored) : [];
+      // 🛡️ V520.27: 삭제된 ID 필터링 - 모든 로드 경로에서 부활 방지
+      return parsed.filter((f) => !deletedFanficIdsRef.current.has(f.id));
     } catch (e) {
       console.error("[V160.0] Failed to load saved fanfics:", e);
       return [];
     }
   }, []);
-
   const saveFanfic = useCallback(
     (fanfic: SavedFanfic) => {
       try {
+        // 🛡️ V520.27: 삭제된 ID로 저장 시도 차단
+        if (deletedFanficIdsRef.current.has(fanfic.id)) {
+          console.log(`[🛡️ V520.27] Blocked save for deleted fanfic: ${fanfic.id}`);
+          return false;
+        }
         const existing = getSavedFanfics();
         const existingIndex = existing.findIndex((f) => f.id === fanfic.id);
         if (existingIndex >= 0) {
@@ -5236,24 +5242,7 @@ export default function CallNAskUnified({
         return false;
       }
     },
-    [getSavedFanfics],
-  );
 
-  const deleteFanfic = useCallback(
-    (id: string) => {
-      try {
-        // 🛡️ V520.27: 삭제된 ID 추적 - restore 경로에서 부활 방지
-        deletedFanficIdsRef.current.add(id);
-        console.log(`[🛡️ V520.27] Marked fanfic as deleted: ${id}`);
-        const existing = getSavedFanfics().filter((f) => f.id !== id);
-        localStorage.setItem(FANFIC_STORAGE_KEY, JSON.stringify(existing));
-        setSavedFanficsList(existing);
-        return true;
-      } catch (e) {
-        console.error("[V160.0] Failed to delete fanfic:", e);
-        return false;
-      }
-    },
     [getSavedFanfics],
   );
   const deleteFanfic = useCallback(
@@ -5273,195 +5262,6 @@ export default function CallNAskUnified({
     },
     [getSavedFanfics],
   );
-  const deleteFanfic = useCallback(
-    (id: string) => {
-      try {
-        // 🛡️ V520.27: 삭제된 ID 추적 - restore 경로에서 부활 방지
-        deletedFanficIdsRef.current.add(id);
-        console.log(`[🛡️ V520.27] Marked fanfic as deleted: ${id}`);
-        const existing = getSavedFanfics().filter((f) => f.id !== id);
-        localStorage.setItem(FANFIC_STORAGE_KEY, JSON.stringify(existing));
-        setSavedFanficsList(existing);
-        return true;
-      } catch (e) {
-        console.error("[V160.0] Failed to delete fanfic:", e);
-        return false;
-      }
-    },
-    [getSavedFanfics],
-  );
-  const deleteFanfic = useCallback(
-    (id: string) => {
-      try {
-        // 🛡️ V520.27: 삭제된 ID 추적 - restore 경로에서 부활 방지
-        deletedFanficIdsRef.current.add(id);
-        console.log(`[🛡️ V520.27] Marked fanfic as deleted: ${id}`);
-        const existing = getSavedFanfics().filter((f) => f.id !== id);
-        localStorage.setItem(FANFIC_STORAGE_KEY, JSON.stringify(existing));
-        setSavedFanficsList(existing);
-        return true;
-      } catch (e) {
-        console.error("[V160.0] Failed to delete fanfic:", e);
-        return false;
-      }
-    },
-    [getSavedFanfics],
-  );
-  const deleteFanfic = useCallback(
-    (id: string) => {
-      try {
-        // 🛡️ V520.27: 삭제된 ID 추적 - restore 경로에서 부활 방지
-        deletedFanficIdsRef.current.add(id);
-        console.log(`[🛡️ V520.27] Marked fanfic as deleted: ${id}`);
-        const existing = getSavedFanfics().filter((f) => f.id !== id);
-        localStorage.setItem(FANFIC_STORAGE_KEY, JSON.stringify(existing));
-        setSavedFanficsList(existing);
-        return true;
-      } catch (e) {
-        console.error("[V160.0] Failed to delete fanfic:", e);
-        return false;
-      }
-    },
-    [getSavedFanfics],
-  );
-  const deleteFanfic = useCallback(
-    (id: string) => {
-      try {
-        // 🛡️ V520.27: 삭제된 ID 추적 - restore 경로에서 부활 방지
-        deletedFanficIdsRef.current.add(id);
-        console.log(`[🛡️ V520.27] Marked fanfic as deleted: ${id}`);
-        const existing = getSavedFanfics().filter((f) => f.id !== id);
-        localStorage.setItem(FANFIC_STORAGE_KEY, JSON.stringify(existing));
-        setSavedFanficsList(existing);
-        return true;
-      } catch (e) {
-        console.error("[V160.0] Failed to delete fanfic:", e);
-        return false;
-      }
-    },
-    [getSavedFanfics],
-  );
-  const deleteFanfic = useCallback(
-    (id: string) => {
-      try {
-        // 🛡️ V520.27: 삭제된 ID 추적 - restore 경로에서 부활 방지
-        deletedFanficIdsRef.current.add(id);
-        console.log(`[🛡️ V520.27] Marked fanfic as deleted: ${id}`);
-        const existing = getSavedFanfics().filter((f) => f.id !== id);
-        localStorage.setItem(FANFIC_STORAGE_KEY, JSON.stringify(existing));
-        setSavedFanficsList(existing);
-        return true;
-      } catch (e) {
-        console.error("[V160.0] Failed to delete fanfic:", e);
-        return false;
-      }
-    },
-    [getSavedFanfics],
-  );
-  const deleteFanfic = useCallback(
-    (id: string) => {
-      try {
-        // 🛡️ V520.27: 삭제된 ID 추적 - restore 경로에서 부활 방지
-        deletedFanficIdsRef.current.add(id);
-        console.log(`[🛡️ V520.27] Marked fanfic as deleted: ${id}`);
-        const existing = getSavedFanfics().filter((f) => f.id !== id);
-        localStorage.setItem(FANFIC_STORAGE_KEY, JSON.stringify(existing));
-        setSavedFanficsList(existing);
-        return true;
-      } catch (e) {
-        console.error("[V160.0] Failed to delete fanfic:", e);
-        return false;
-      }
-    },
-    [getSavedFanfics],
-  );
-  const deleteFanfic = useCallback(
-    (id: string) => {
-      try {
-        // 🛡️ V520.27: 삭제된 ID 추적 - restore 경로에서 부활 방지
-        deletedFanficIdsRef.current.add(id);
-        console.log(`[🛡️ V520.27] Marked fanfic as deleted: ${id}`);
-        const existing = getSavedFanfics().filter((f) => f.id !== id);
-        localStorage.setItem(FANFIC_STORAGE_KEY, JSON.stringify(existing));
-        setSavedFanficsList(existing);
-        return true;
-      } catch (e) {
-        console.error("[V160.0] Failed to delete fanfic:", e);
-        return false;
-      }
-    },
-    [getSavedFanfics],
-  );
-  const deleteFanfic = useCallback(
-    (id: string) => {
-      try {
-        // 🛡️ V520.27: 삭제된 ID 추적 - restore 경로에서 부활 방지
-        deletedFanficIdsRef.current.add(id);
-        console.log(`[🛡️ V520.27] Marked fanfic as deleted: ${id}`);
-        const existing = getSavedFanfics().filter((f) => f.id !== id);
-        localStorage.setItem(FANFIC_STORAGE_KEY, JSON.stringify(existing));
-        setSavedFanficsList(existing);
-        return true;
-      } catch (e) {
-        console.error("[V160.0] Failed to delete fanfic:", e);
-        return false;
-      }
-    },
-    [getSavedFanfics],
-  );
-  const deleteFanfic = useCallback(
-    (id: string) => {
-      try {
-        // 🛡️ V520.27: 삭제된 ID 추적 - restore 경로에서 부활 방지
-        deletedFanficIdsRef.current.add(id);
-        console.log(`[🛡️ V520.27] Marked fanfic as deleted: ${id}`);
-        const existing = getSavedFanfics().filter((f) => f.id !== id);
-        localStorage.setItem(FANFIC_STORAGE_KEY, JSON.stringify(existing));
-        setSavedFanficsList(existing);
-        return true;
-      } catch (e) {
-        console.error("[V160.0] Failed to delete fanfic:", e);
-        return false;
-      }
-    },
-    [getSavedFanfics],
-  );
-  const deleteFanfic = useCallback(
-    (id: string) => {
-      try {
-        // 🛡️ V520.27: 삭제된 ID 추적 - restore 경로에서 부활 방지
-        deletedFanficIdsRef.current.add(id);
-        console.log(`[🛡️ V520.27] Marked fanfic as deleted: ${id}`);
-        const existing = getSavedFanfics().filter((f) => f.id !== id);
-        localStorage.setItem(FANFIC_STORAGE_KEY, JSON.stringify(existing));
-        setSavedFanficsList(existing);
-        return true;
-      } catch (e) {
-        console.error("[V160.0] Failed to delete fanfic:", e);
-        return false;
-      }
-    },
-    [getSavedFanfics],
-  );
-  const deleteFanfic = useCallback(
-    (id: string) => {
-      try {
-        // 🛡️ V520.27: 삭제된 ID 추적 - restore 경로에서 부활 방지
-        deletedFanficIdsRef.current.add(id);
-        console.log(`[🛡️ V520.27] Marked fanfic as deleted: ${id}`);
-        const existing = getSavedFanfics().filter((f) => f.id !== id);
-        localStorage.setItem(FANFIC_STORAGE_KEY, JSON.stringify(existing));
-        setSavedFanficsList(existing);
-        return true;
-      } catch (e) {
-        console.error("[V160.0] Failed to delete fanfic:", e);
-        return false;
-      }
-    },
-    [getSavedFanfics],
-  );
-  );
-
   const [savedFanficsList, setSavedFanficsList] = useState<SavedFanfic[]>([]);
   const [showFanficLibrary, setShowFanficLibrary] = useState(false);
   const [editingFanficId, setEditingFanficId] = useState<string | null>(null); // 현재 편집 중인 팬픽 ID
