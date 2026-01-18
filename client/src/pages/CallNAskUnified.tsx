@@ -930,6 +930,21 @@ const stripRoleLabelAndMetadata = (text: string): string => {
   if (!text) return "";
 
   let result = text;
+  
+  // V557: "X vs Y" 패턴 첫 줄 완전 제거 (캐릭터+장르 레거시 형식)
+  const lines = result.split("\n");
+  if (lines.length > 0) {
+    const firstLine = lines[0].trim();
+    // "순이 vs 철수 로맨스", "철수 vs 민희 빙의" 등 패턴 감지
+    if (/^.+ vs .+/.test(firstLine)) {
+      lines.shift(); // 첫 줄 제거
+      // 앞부분 빈 줄 제거
+      while (lines.length > 0 && lines[0].trim() === "") {
+        lines.shift();
+      }
+      result = lines.join("\n");
+    }
+  }
 
   // 🛡️ V520.21: V520 화자 태그 보존 - sanitization 전에 플레이스홀더로 대체
   // [이름] "대사" 패턴을 임시 플레이스홀더로 보호
