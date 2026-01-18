@@ -16605,7 +16605,7 @@ export default function CallNAskUnified({
                         className="absolute z-0 pointer-events-none"
                         style={{ 
                           left: '73%',
-                          top: '-5%',
+                          top: '-8%',
                           transform: 'translateX(0%)',
                           width: '30%',
                           height: 'auto',
