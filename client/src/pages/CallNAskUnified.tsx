@@ -17086,7 +17086,7 @@ export default function CallNAskUnified({
           {/* 🏠 Step 123: viewMode 기반 렌더링 */}
           {viewMode === "HOME" ? (
             /* 🎬 V520.22: 3-프레임 레이아웃 - 시나리오 폼이 중앙 스크롤 영역에 배치 */
-            <div className="flex flex-col flex-1 bg-slate-950">
+            <div className="flex flex-col flex-1 bg-gradient-to-b from-[#C8BFE8] via-slate-900 to-slate-950">
               <div className="flex-1 px-4 py-4 bg-slate-950">
                 <div className="max-w-2xl mx-auto">
                   {/* 🎬 V520.22: 시나리오 설정 폼 (액션 바는 푸터로 분리) */}
