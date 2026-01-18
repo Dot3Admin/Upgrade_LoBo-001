@@ -20497,26 +20497,31 @@ export default function CallNAskUnified({
                             // 📖 V520.11 + V557: 첫 번째 턴에서 제목 줄 제거 (헤더에 이미 표시되므로 중복 방지)
                             // V557: "X vs Y" 패턴 첫 줄도 제거 (캐릭터+장르 형식)
                             if (idx === 0) {
-                              // V557: rawWatchContent에서 "X vs Y" 패턴 확인 (stripRoleLabelAndMetadata 적용 전)
+                              // V557: "X vs Y" 패턴 감지 (대소문자 무시, 공백 허용)
+                              const VS_PATTERN = /^.+\s+vs\s+.+/i;
                               const rawFirstLine = rawWatchContent.split("\n")[0]?.trim() || "";
-                              const isVsPatternFirstLine = /^.+ vs .+/.test(rawFirstLine);
-                              if (isVsPatternFirstLine) {
-                                // watchContent에서도 첫 줄이 "X vs Y" 패턴이면 제거
+                              const watchFirstLine = watchContent.split("\n")[0]?.trim() || "";
+                              
+                              // 원본 또는 처리 후 컨텐츠 중 하나라도 X vs Y 패턴이면 처리
+                              const hasVsPatternRaw = VS_PATTERN.test(rawFirstLine);
+                              const hasVsPatternWatch = VS_PATTERN.test(watchFirstLine);
+                              
+                              if (hasVsPatternRaw || hasVsPatternWatch) {
                                 const lines = watchContent.split("\n");
-                                const firstLineAfterStrip = lines[0]?.trim() || "";
-                                if (/^.+ vs .+/.test(firstLineAfterStrip)) {
+                                // 첫 줄이 X vs Y 패턴이면 제거
+                                if (VS_PATTERN.test(lines[0]?.trim() || "")) {
                                   lines.shift();
                                   while (lines.length > 0 && lines[0].trim() === "") {
                                     lines.shift();
                                   }
                                 }
-                                // V557: 새 제목을 첫 줄에 삽입
+                                // V557: 새 제목을 첫 줄에 삽입 (X vs Y 패턴이 아닌 경우만)
                                 const newTitle = scenarioFields.title || currentEditingFanfic?.title;
-                                if (newTitle && !/^.+ vs .+/.test(newTitle)) {
+                                if (newTitle && !VS_PATTERN.test(newTitle)) {
                                   lines.unshift(newTitle + "\n");
                                 }
                                 watchContent = lines.join("\n");
-                                console.log('[V557] Replaced X vs Y with new title:', newTitle);
+                                console.log('[V557] Replaced X vs Y with new title:', newTitle, 'hasVsPatternRaw:', hasVsPatternRaw, 'hasVsPatternWatch:', hasVsPatternWatch);
                               }
                             }
                             // 📖 V520.11: scenarioFields.title과 일치하는 줄도 제거
