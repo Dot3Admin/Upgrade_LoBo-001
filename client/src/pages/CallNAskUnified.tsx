@@ -22175,7 +22175,7 @@ export default function CallNAskUnified({
                           {t("callnask:director.sceneTransitionBtn")}
                           <svg
                             xmlns="http://www.w3.org/2000/svg"
-                            className={`w-3 h-3 transition-transform ${showAIRecommendOptions ? "rotate-180" : ""}`}
+                            className={`w-3 h-3 transition-transform ${showAIRecommendOptions ? "" : "rotate-180"}`}
                             viewBox="0 0 24 24"
                             fill="none"
                             stroke="currentColor"
