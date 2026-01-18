@@ -934,6 +934,8 @@ export default function SharePage() {
   // V541.1: 리캐스팅 시 hydratedTitle 사용, 없으면 원본 title
   const effectiveMetadata = hydratedMetadata || sharedData.metadata;
   const title = effectiveMetadata?.hydratedTitle || sharedData.title || '';
+  // 📖 V520.28: 원래 제목 (작가 작성) - 메시지 콘텐츠에서 필터링용
+  const originalTitle = sharedData.title || '';
 
   // 🛡️ V537.2: 소환 브릿지 표시 (캐스팅 보드 컨셉)
   if (showSummonBridge && effectiveCharacterMetadata && effectiveCharacterMetadata.length > 0) {
@@ -943,7 +945,7 @@ export default function SharePage() {
         onSummon={handleSummonComplete}
         language={langKey}
         authorName={sharedData.authorNickname || undefined}
-        storyTitle={sharedData.title || undefined}
+        storyTitle={undefined}
       />
     );
   }
@@ -1070,10 +1072,31 @@ export default function SharePage() {
           
           return messages.map((message, idx) => {
             const startingDialogueIndex = cumulativeIndices[idx] || 0;
-          const content = message.content?.trim() || '';
+          let content = message.content?.trim() || '';
           
           // V165.6 + V526: 헤더/시스템 메시지 건너뛰기 (제목, "대화" 라벨 등)
           if (content === title?.trim()) return null;
+          // 📖 V520.28: 원래 제목도 필터링 (캐스팅 전 제목)
+          if (originalTitle && content === originalTitle.trim()) return null;
+          
+          // 📖 V520.28: 첫 메시지 첫 줄에서 원래 제목 제거 (콘텐츠에 포함된 경우)
+          if (idx === 0 && originalTitle) {
+            const normalizeTitle = (s: string) =>
+              s.toLowerCase().replace(/[^a-z0-9가-힣ㄱ-ㅎㅏ-ㅣ]/g, '');
+            const titleNorm = normalizeTitle(originalTitle);
+            const lines = content.split('\n');
+            for (let i = 0; i < Math.min(3, lines.length); i++) {
+              const lineNorm = normalizeTitle(lines[i]);
+              if (lineNorm.length > 0 && lineNorm === titleNorm) {
+                lines.splice(i, 1);
+                while (lines.length > 0 && lines[0].trim() === '') {
+                  lines.shift();
+                }
+                content = lines.join('\n');
+                break;
+              }
+            }
+          }
           // V526: "대화" 패턴 - 모든 변형 필터링 (마크다운, 공백, 특수문자 포함)
           const normalizedContent = content.replace(/[#\s\u200B\u200C\u200D\uFEFF]/g, '');
           if (normalizedContent === '대화') return null;

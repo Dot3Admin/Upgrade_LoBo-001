@@ -20161,6 +20161,19 @@ export default function CallNAskUnified({
                         className={selectedGenre ? "space-y-4" : "space-y-3"}
                         data-testid="watch-mode-turns"
                       >
+                        {/* 📖 V520.28: 시나리오 제목 표시 - 제작 페이지 상단 */}
+                        {scenarioFields.title && (
+                          <div className={NOVEL_STYLE.sceneHeader}>
+                            <div className="text-base sm:text-lg font-medium text-slate-300 mb-3" data-testid="scenario-title-creator">
+                              {scenarioFields.title}
+                            </div>
+                            <div className={NOVEL_STYLE.divider}>
+                              <div className={NOVEL_STYLE.dividerLine} />
+                              <span className={NOVEL_STYLE.dividerStar}>✦</span>
+                              <div className={NOVEL_STYLE.dividerLine} />
+                            </div>
+                          </div>
+                        )}
                         {watchModeTurns.map((turn, idx) => {
                           // 🎬 V130.0: 이전 발화자 확인 (연속 발화 감지)
                           const prevTurn =
