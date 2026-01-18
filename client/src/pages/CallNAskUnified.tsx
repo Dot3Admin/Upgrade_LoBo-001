@@ -16766,7 +16766,7 @@ export default function CallNAskUnified({
                       savedFanficsList.length > 0 && (
                         <button
                           onClick={() => setShowFanficLibrary(true)}
-                          className="flex-shrink-0 flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-purple-400 bg-purple-900/30 border border-purple-700/50 rounded-lg hover:bg-purple-900/50 hover:border-purple-600 transition-colors"
+                          className="flex-shrink-0 flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-purple-700 bg-white border border-purple-300 rounded-lg hover:bg-purple-100 hover:border-purple-400 transition-colors"
                           data-testid="button-fanfic-library"
                         >
                           <FolderOpen className="w-4 h-4" />
@@ -16795,7 +16795,7 @@ export default function CallNAskUnified({
                           }}
                           className={`flex-shrink-0 flex items-center gap-1.5 px-3 py-2 text-sm font-medium rounded-lg transition-colors ${
                             hasUnsavedChanges
-                              ? "text-green-400 bg-green-900/30 border border-green-700/50 hover:bg-green-900/50 hover:border-green-600 animate-pulse"
+                              ? "text-emerald-600 bg-white border border-emerald-400 hover:bg-emerald-50 hover:border-emerald-500 animate-pulse"
                               : "text-purple-600 bg-white border border-purple-300 hover:bg-purple-100"
                           }`}
                           data-testid="button-manual-save"

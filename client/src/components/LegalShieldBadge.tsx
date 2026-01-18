@@ -39,8 +39,8 @@ export function LegalShieldBadge({
       baseStyles,
       "px-3 py-1.5 rounded-full text-xs",
       isActive 
-        ? "bg-gradient-to-r from-emerald-500/20 to-cyan-500/20 text-emerald-400 border border-emerald-500/40 shadow-[0_0_12px_rgba(16,185,129,0.3)] hover:shadow-[0_0_20px_rgba(16,185,129,0.5)]"
-        : "bg-slate-700/50 text-slate-400 border border-slate-600/50"
+        ? "bg-white text-purple-700 border border-purple-400 shadow-sm hover:bg-purple-50 hover:border-purple-500"
+        : "bg-white/80 text-purple-500 border border-purple-300"
     ),
     card: cn(
       baseStyles,
