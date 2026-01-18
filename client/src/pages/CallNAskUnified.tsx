@@ -16529,7 +16529,7 @@ export default function CallNAskUnified({
                       </DropdownMenuTrigger>
                       <DropdownMenuContent
                         align="start"
-                        className="bg-slate-800 border-slate-700 min-w-[180px]"
+                        className="bg-white border-purple-200 min-w-[180px] shadow-lg"
                       >
                         <DropdownMenuItem
                           onClick={() => {
@@ -16538,7 +16538,7 @@ export default function CallNAskUnified({
                             setNicknameAvailable(null);
                             setShowNicknameModal(true);
                           }}
-                          className="flex items-center gap-2 cursor-pointer text-slate-300 hover:bg-slate-700"
+                          className="flex items-center gap-2 cursor-pointer text-purple-700 hover:bg-purple-100"
                           data-testid="menu-edit-nickname"
                         >
                           <User className="w-4 h-4" />
@@ -16550,7 +16550,7 @@ export default function CallNAskUnified({
                         </DropdownMenuItem>
                         <DropdownMenuItem
                           onClick={() => setShowDisclaimerModal(true)}
-                          className="flex items-center gap-2 cursor-pointer text-slate-300 hover:bg-slate-700"
+                          className="flex items-center gap-2 cursor-pointer text-purple-700 hover:bg-purple-100"
                           data-testid="menu-disclaimer-terms"
                         >
                           <FileText className="w-4 h-4" />
@@ -16627,7 +16627,7 @@ export default function CallNAskUnified({
                       </DropdownMenuTrigger>
                       <DropdownMenuContent
                         align="end"
-                        className="bg-slate-800 border-slate-700"
+                        className="bg-white border-purple-200 shadow-lg"
                       >
                         {Object.values(COUNTRY_CONFIGS).map((country) => (
                           <DropdownMenuItem
