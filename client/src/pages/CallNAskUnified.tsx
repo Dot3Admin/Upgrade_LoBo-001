@@ -2562,6 +2562,7 @@ export default function CallNAskUnified({
   // 🎯 Step 206 Fix: 동기적 가드 ref (React 상태 업데이트 전 race condition 방지)
   const isWaitingForResponseRef = useRef(false);
   // 🎬 V109.2: 턴 생성 진행률 추적 (0/12 형식)
+  const [generatingSceneNumber, setGeneratingSceneNumber] = useState<number | null>(null); // 🎬 V552: 생성 중인 Scene 번호 고정
   const [generationProgress, setGenerationProgress] = useState<{
     current: number;
     total: number;
@@ -6081,6 +6082,7 @@ export default function CallNAskUnified({
       // 🎬 V119.2: 재생성 상태 클리어 (서버 메시지 동기화 재활성화)
       regenerationStartIndexRef.current = null;
       setRegeneratingSceneIndex(null);
+      setGeneratingSceneNumber(null); // 🎬 V552: 재생성 완료 시 Scene 번호 리셋
     }
   }, [isWaitingForResponse, regeneratingSceneIndex, displayedMessages.length]);
 
@@ -6548,6 +6550,7 @@ export default function CallNAskUnified({
 
       // 🎬 V119.0: 재생성할 Scene 추적 (messageEndIndex 동기화용)
       setRegeneratingSceneIndex(focusedSceneIndex);
+      setGeneratingSceneNumber(scene.sceneNumber); // 🎬 V552: 재생성 시 Scene 번호 고정
       setCurrentSceneNumber(scene.sceneNumber);
 
       // Scene 재생성 트리거
@@ -9753,6 +9756,7 @@ export default function CallNAskUnified({
       // 로딩 종료 후 1.5초 뒤에 progress 숨김 (마지막 턴 표시 시간 확보)
       const hideTimer = setTimeout(() => {
         setGenerationProgress(null);
+        setGeneratingSceneNumber(null); // 🎬 V552: 생성 완료 시 Scene 번호 리셋
       }, 1500);
       return () => clearTimeout(hideTimer);
     }
@@ -12746,6 +12750,7 @@ export default function CallNAskUnified({
       ? Math.max(1, Math.round(scenarioTargetTokens / 400))
       : 12;
     setGenerationProgress({ current: 0, total: expectedTurns });
+    setGeneratingSceneNumber(sceneHistory.length + 1); // 🎬 V552: 생성 시작 시 Scene 번호 고정
 
     // 🎯 Step 204 v13: 새 질문 전송 시 스크롤 상태 리셋
     userHasScrolledUpRef.current = false;
@@ -23585,7 +23590,7 @@ export default function CallNAskUnified({
               <div className="text-center space-y-3">
                 <p className="text-xl font-medium text-white">
                   {t("callnask:director.authorWriting", {
-                    scene: sceneHistory.length + 1,
+                    scene: generatingSceneNumber || sceneHistory.length + 1, // 🎬 V552: 고정된 Scene 번호 사용
                   })}
                 </p>
 
