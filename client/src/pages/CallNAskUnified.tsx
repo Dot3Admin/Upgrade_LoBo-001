@@ -16601,8 +16601,8 @@ export default function CallNAskUnified({
                         src={myDeluStarsLogo}
                         alt=""
                         animate={{ rotate: [0, 360] }}
-                        transition={{ duration: 8, repeat: Infinity, ease: 'linear' }}
-                        className="absolute z-20 pointer-events-none"
+                        transition={{ duration: 80, repeat: Infinity, ease: 'linear' }}
+                        className="absolute z-0 pointer-events-none"
                         style={{ 
                           left: '50%',
                           top: '-15%',
