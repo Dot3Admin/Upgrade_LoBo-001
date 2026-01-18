@@ -4889,24 +4889,20 @@ export default function CallNAskUnified({
     if (!container || !selectedGenre || sceneHistory.length === 0) return;
 
     const handleScroll = () => {
-      console.log("[🔖 V552] scroll handler called, messageElements:", container.querySelectorAll("[data-message-index]").length);
-      const containerRect = container.getBoundingClientRect();
-      const viewportTop = containerRect.top;
-      
-      // 화면에 실제로 보이는 메시지 요소 찾기 (메시지 상단 <= 뷰포트 상단 < 메시지 하단)
       const messageElements = container.querySelectorAll('[data-message-index]');
+      console.log("[🔖 V554] scroll handler called, messageElements:", messageElements.length, "scrollTop:", container.scrollTop);
+      
+      // 🔖 V554: 스크롤 위치 기반으로 현재 보이는 메시지 찾기
+      const containerRect = container.getBoundingClientRect();
+      const viewportMiddle = containerRect.top + containerRect.height / 3; // 상단 1/3 지점 기준
+      
       let visibleMessageIndex = 0;
       
       if (messageElements.length > 0) {
-        for (let i = 0; i < messageElements.length; i++) {
+        for (let i = messageElements.length - 1; i >= 0; i--) {
           const rect = messageElements[i].getBoundingClientRect();
-          // 요소의 상단이 뷰포트 상단 위에 있고, 하단이 뷰포트 상단 아래에 있으면 현재 보이는 요소
-          if (rect.top <= viewportTop && rect.bottom > viewportTop) {
-            visibleMessageIndex = parseInt(messageElements[i].getAttribute('data-message-index') || '0', 10);
-            break;
-          }
-          // 요소가 뷰포트 상단 바로 아래에 있으면 그것이 첫 번째 보이는 요소
-          if (rect.top > viewportTop && rect.top < containerRect.bottom) {
+          // 메시지 상단이 화면 상단 1/3 지점 위에 있으면 해당 메시지가 현재 보이는 메시지
+          if (rect.top <= viewportMiddle) {
             visibleMessageIndex = parseInt(messageElements[i].getAttribute('data-message-index') || '0', 10);
             break;
           }
@@ -4914,13 +4910,9 @@ export default function CallNAskUnified({
       } else {
         // Fallback: watch-mode-turn 요소 사용
         const turnElements = container.querySelectorAll('[data-testid*="watch-mode-turn-"]');
-        for (let i = 0; i < turnElements.length; i++) {
+        for (let i = turnElements.length - 1; i >= 0; i--) {
           const rect = turnElements[i].getBoundingClientRect();
-          if (rect.top <= viewportTop && rect.bottom > viewportTop) {
-            visibleMessageIndex = i;
-            break;
-          }
-          if (rect.top > viewportTop && rect.top < containerRect.bottom) {
+          if (rect.top <= viewportMiddle) {
             visibleMessageIndex = i;
             break;
           }
