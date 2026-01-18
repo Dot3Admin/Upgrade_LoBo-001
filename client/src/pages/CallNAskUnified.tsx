@@ -16507,7 +16507,7 @@ export default function CallNAskUnified({
             {viewMode === "HOME" ? (
               <>
                 {/* 로고 영역 + 국가 선택 - V527: 양 끝 배치 레이아웃 */}
-                <div className="flex items-center justify-between px-5 h-[66px] md:h-[78px] overflow-visible">
+                <div className="flex items-center justify-between px-5 h-[50px] md:h-[55px] overflow-visible">
                   {/* 왼쪽: 닉네임 드롭다운 메뉴 */}
                   <div className="flex-1 flex justify-start">
                     <DropdownMenu>
@@ -16605,9 +16605,9 @@ export default function CallNAskUnified({
                         className="absolute z-0 pointer-events-none"
                         style={{ 
                           left: '73%',
-                          top: '-8%',
+                          top: '-5%',
                           transform: 'translateX(0%)',
-                          width: '19%',
+                          width: '15%',
                           height: 'auto',
                         }}
                       />
