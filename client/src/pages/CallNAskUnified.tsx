@@ -7715,37 +7715,21 @@ export default function CallNAskUnified({
 
       // 🛡️ V520.23: 레거시 데이터 마이그레이션 - rawContent가 없는 turns에 content를 복사
       // V520.22 이전에 저장된 팬픽은 rawContent가 없어 Visual Narrative 스타일링이 적용되지 않음
+      // V557: fanfic.turns 직접 수정 금지 - hydratedFanfic 생성 후 수정
       let needsMigration = false;
       if (fanfic.turns && fanfic.turns.length > 0) {
-        for (const turn of fanfic.turns) {
-          if (!turn.rawContent && turn.content) {
-            turn.rawContent = turn.content;
-            needsMigration = true;
-          }
-        }
+        // V557: 읽기 전용 검사 - 실제 rawContent 수정은 hydratedFanfic.turns에서 수행
+        needsMigration = fanfic.turns.some(turn => !turn.rawContent && turn.content);
         if (needsMigration) {
           // V520.24: V520 패턴 유무 확인 - 패턴이 없으면 경고 로그
           const v520PatternCheck = /\[.{1,30}\]\s*["“”]/.test(fanfic.turns.map(t => t.content).join(' '));
           if (v520PatternCheck) {
-            console.log("[🛡️ V520.23] Legacy migration: rawContent populated for", fanfic.turns.length, "turns - V520 pattern found");
+            console.log("[🛡️ V520.23] Legacy migration required for", fanfic.turns.length, "turns - V520 pattern found");
           } else {
             console.warn("[⚠️ V520.24] Legacy fanfic lacks V520 pattern - Visual Narrative styling unavailable. Re-save from current session to fix. Title:", fanfic.title);
           }
-          // 마이그레이션된 데이터를 localStorage에 저장
-          try {
-            const stored = localStorage.getItem(FANFIC_STORAGE_KEY);
-            if (stored) {
-              const allFanfics: SavedFanfic[] = JSON.parse(stored);
-              const idx = allFanfics.findIndex(f => f.id === fanfic.id);
-              if (idx >= 0) {
-                allFanfics[idx] = { ...fanfic, updatedAt: Date.now() };
-                localStorage.setItem(FANFIC_STORAGE_KEY, JSON.stringify(allFanfics));
-                console.log("[🛡️ V520.23] Migration persisted to localStorage");
-              }
-            }
-          } catch (e) {
-            console.error("[🛡️ V520.23] Failed to persist migration:", e);
-          }
+          // V557: localStorage 저장은 hydratedFanfic 업데이트에서 통합 처리
+          // (stale fanfic 객체 저장 방지)
         }
       }
 
@@ -7801,32 +7785,49 @@ export default function CallNAskUnified({
         fanfic.targetTokens ||
           (fanfic.targetTurns ? fanfic.targetTurns * 300 : 4000),
       );
-      // V557: fanfic.title이 권위 있는 값 - 캐릭터+장르 패턴이면 autoTitle 재생성
-      const loadedTitle = fanfic.title || fanfic.scenarioFields.title || "";
+      // V557 Comprehensive Fix: hydratedFanfic 생성 및 모든 참조에서 사용
+      const loadedTitle = fanfic.title || fanfic.scenarioFields?.title || "";
       const isLoadedCharGenrePattern = /^.+ vs .+/.test(loadedTitle);
-      // V557 Fix: savedFanficsList 상태 직접 사용하여 stale 데이터 방지
       const currentFanfics = savedFanficsList.length > 0 ? savedFanficsList : getSavedFanfics();
       const existingTitlesForLoad = currentFanfics.map(f => f.title);
       const correctedTitle = isLoadedCharGenrePattern ? generateAutoTitle(existingTitlesForLoad) : loadedTitle;
       
-      // V557 Complete Fix: 항상 savedFanficsList 업데이트하여 currentEditingFanfic 동기화 보장
+      // V557: hydratedFanfic - 수정된 제목이 적용된 팬픽 객체 (이후 모든 참조에서 사용)
+      // Deep copy turns array to prevent mutation from affecting original fanfic
+      const hydratedFanfic = {
+        ...fanfic,
+        title: correctedTitle,
+        scenarioFields: { ...fanfic.scenarioFields, title: correctedTitle },
+        turns: fanfic.turns ? fanfic.turns.map(t => ({ ...t })) : [],
+        characters: fanfic.characters ? [...fanfic.characters] : [],
+      };
+      
+      // V557: hydratedFanfic.turns에서 레거시 마이그레이션 수행 (deep copied array)
+      if (needsMigration && hydratedFanfic.turns.length > 0) {
+        for (const turn of hydratedFanfic.turns) {
+          if (!turn.rawContent && turn.content) {
+            turn.rawContent = turn.content;
+          }
+        }
+        console.log("[🛡️ V520.23] Legacy migration applied to hydratedFanfic.turns");
+      }
+      
+      // V557: 항상 savedFanficsList와 localStorage 업데이트
       const updatedFanficsForLoad = currentFanfics.map(f => 
-        f.id === fanfic.id ? { ...f, title: correctedTitle, scenarioFields: { ...f.scenarioFields, title: correctedTitle } } : f
+        f.id === hydratedFanfic.id ? hydratedFanfic : f
       );
-      // 캐릭터+장르 패턴이면 localStorage도 업데이트
+      localStorage.setItem(FANFIC_STORAGE_KEY, JSON.stringify(updatedFanficsForLoad));
+      setSavedFanficsList(updatedFanficsForLoad);
       if (isLoadedCharGenrePattern) {
-        localStorage.setItem(FANFIC_STORAGE_KEY, JSON.stringify(updatedFanficsForLoad));
         console.log('[V557] Auto-corrected character+genre title on load:', loadedTitle, '->', correctedTitle);
       }
-      // 항상 React 상태 업데이트 - currentEditingFanfic useMemo가 최신 title을 볼 수 있도록
-      setSavedFanficsList(updatedFanficsForLoad);
       
       setScenarioFields({
-        time: fanfic.scenarioFields.time,
-        location: fanfic.scenarioFields.location,
-        worldview: fanfic.scenarioFields.worldview,
-        plot: fanfic.scenarioFields.plot,
-        coreSituation: fanfic.scenarioFields.coreSituation,
+        time: hydratedFanfic.scenarioFields.time,
+        location: hydratedFanfic.scenarioFields.location,
+        worldview: hydratedFanfic.scenarioFields.worldview,
+        plot: hydratedFanfic.scenarioFields.plot,
+        coreSituation: hydratedFanfic.scenarioFields.coreSituation,
         title: correctedTitle,
       });
 
@@ -7839,23 +7840,23 @@ export default function CallNAskUnified({
 
       // 저장된 색상 매핑 복원 (있으면)
       if (
-        fanfic.speakerColors &&
-        Object.keys(fanfic.speakerColors).length > 0
+        hydratedFanfic.speakerColors &&
+        Object.keys(hydratedFanfic.speakerColors).length > 0
       ) {
-        for (const [speaker, color] of Object.entries(fanfic.speakerColors)) {
+        for (const [speaker, color] of Object.entries(hydratedFanfic.speakerColors)) {
           scenarioPastelColorCache[speaker] = { ...color };
         }
-        scenarioPastelColorIndex = Object.keys(fanfic.speakerColors).length;
+        scenarioPastelColorIndex = Object.keys(hydratedFanfic.speakerColors).length;
         console.log(
           "[🎬 V160.10] Restored speakerColors:",
-          Object.keys(fanfic.speakerColors),
+          Object.keys(hydratedFanfic.speakerColors),
         );
       } else {
         // 🎬 V160.10: 레거시 호환 - turns에서 unique speaker 순서로 색상 캐시 재구축
         // characters만으로는 모든 화자를 커버하지 못할 수 있음
         const uniqueSpeakersInOrder: string[] = [];
-        if (fanfic.turns && fanfic.turns.length > 0) {
-          for (const turn of fanfic.turns) {
+        if (hydratedFanfic.turns && hydratedFanfic.turns.length > 0) {
+          for (const turn of hydratedFanfic.turns) {
             if (turn.speaker && !uniqueSpeakersInOrder.includes(turn.speaker)) {
               uniqueSpeakersInOrder.push(turn.speaker);
             }
@@ -7865,7 +7866,7 @@ export default function CallNAskUnified({
         const speakersToInit =
           uniqueSpeakersInOrder.length > 0
             ? uniqueSpeakersInOrder
-            : fanfic.characters;
+            : hydratedFanfic.characters;
         speakersToInit.forEach((speaker, idx) => {
           const color =
             SCENARIO_PASTEL_COLORS[idx % SCENARIO_PASTEL_COLORS.length];
@@ -7895,8 +7896,8 @@ export default function CallNAskUnified({
       // - 저장된 textColor가 있으면 사용
       // - 없으면 방금 복원된 scenarioPastelColorCache에서 조회
       const restoredTurns =
-        fanfic.turns && fanfic.turns.length > 0
-          ? fanfic.turns.map((t, idx) => {
+        hydratedFanfic.turns && hydratedFanfic.turns.length > 0
+          ? hydratedFanfic.turns.map((t, idx) => {
               const watchMessageId = -(idx + 1000);
               // 🎬 V160.15: 저장된 textColor 우선, 없으면 캐시에서 조회 (레거시 호환)
               const cachedColor = scenarioPastelColorCache[t.speaker]?.primary;
@@ -7917,9 +7918,9 @@ export default function CallNAskUnified({
                 rawContent: t.rawContent || t.content, // 🛡️ V520.22: 원본 V520 패턴 복원
                 // 🎬 V160.10: speakerPosition도 복원
                 speakerPosition: t.position,
-                // 📖 V520.17: sceneGenre 복원 - 저장된 per-turn 장르 우선, fanfic.genre는 레거시 폴백
+                // 📖 V520.17: sceneGenre 복원 - 저장된 per-turn 장르 우선, hydratedFanfic.genre는 레거시 폴백
                 sceneGenre:
-                  t.sceneGenre || normalizeGenreFE(fanfic.genre) || undefined,
+                  t.sceneGenre || normalizeGenreFE(hydratedFanfic.genre) || undefined,
               };
             })
           : []; // 레거시 호환: turns가 없으면 빈 배열
@@ -8023,7 +8024,7 @@ export default function CallNAskUnified({
             plot: fanfic.scenarioFields.plot || "",
             coreSituation: fanfic.scenarioFields.coreSituation || "",
           },
-          characters: [...fanfic.characters],
+          characters: [...hydratedFanfic.characters],
           messageStartIndex: 0,
           messageEndIndex: restoredTurns.length,
         };
@@ -8033,7 +8034,7 @@ export default function CallNAskUnified({
         setSceneBreakMarkers([]);
       }
 
-      setEditingFanficId(fanfic.id);
+      setEditingFanficId(hydratedFanfic.id);
       setShowFanficLibrary(false);
       // V160.4: 저장된 콘텐츠 불러오기 시 unsaved 상태 리셋
       setHasUnsavedChanges(false);
@@ -8052,7 +8053,7 @@ export default function CallNAskUnified({
       });
       console.log(
         "[🎬 V160.9] Loaded fanfic:",
-        fanfic.id,
+        hydratedFanfic.id,
         "turns:",
         restoredTurns.length,
         "loadedLength:",
@@ -8069,7 +8070,7 @@ export default function CallNAskUnified({
         );
       }, 100);
     },
-    [toast],
+    [toast, savedFanficsList],
   );
 
   // 🎬 V160.0: 팬픽 삭제 핸들러
