@@ -16636,7 +16636,7 @@ export default function CallNAskUnified({
                             className={`flex items-center gap-2 cursor-pointer ${
                               selectedCountry === country.code
                                 ? "bg-purple-300 text-purple-900 font-medium"
-                                : "text-purple-700 hover:bg-purple-200 hover:text-purple-900"
+                                : "text-purple-700 hover:bg-purple-200/50 hover:text-purple-800"
                             }`}
                             data-testid={`country-option-${country.code}`}
                           >
