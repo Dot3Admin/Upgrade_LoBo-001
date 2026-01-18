@@ -23585,7 +23585,7 @@ export default function CallNAskUnified({
               <div className="text-center space-y-3">
                 <p className="text-xl font-medium text-white">
                   {t("callnask:director.authorWriting", {
-                    scene: currentSceneNumber,
+                    scene: sceneHistory.length + 1,
                   })}
                 </p>
 
