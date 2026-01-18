@@ -20493,8 +20493,22 @@ export default function CallNAskUnified({
                             let watchContent =
                               stripRoleLabelAndMetadata(rawWatchContent);
 
-                            // 📖 V520.11: 첫 번째 턴에서 제목 줄 제거 (헤더에 이미 표시되므로 중복 방지)
-                            // 안전한 방식: 정확히 일치하는 줄만 제거 (구두점/공백 차이 허용)
+                            // 📖 V520.11 + V557: 첫 번째 턴에서 제목 줄 제거 (헤더에 이미 표시되므로 중복 방지)
+                            // V557: "X vs Y" 패턴 첫 줄도 제거 (캐릭터+장르 형식)
+                            if (idx === 0) {
+                              const firstLine = watchContent.split("\n")[0]?.trim() || "";
+                              const isVsPatternFirstLine = /^.+ vs .+/.test(firstLine);
+                              if (isVsPatternFirstLine) {
+                                const lines = watchContent.split("\n");
+                                lines.shift(); // 첫 줄 제거
+                                while (lines.length > 0 && lines[0].trim() === "") {
+                                  lines.shift();
+                                }
+                                watchContent = lines.join("\n");
+                                console.log('[V557] Removed X vs Y pattern first line:', firstLine);
+                              }
+                            }
+                            // 📖 V520.11: scenarioFields.title과 일치하는 줄도 제거
                             if (idx === 0 && scenarioFields.title) {
                               // 제목에서 알파벳/한글/숫자만 추출하여 정규화
                               const normalizeTitle = (s: string) =>
