@@ -20072,8 +20072,12 @@ export default function CallNAskUnified({
                         data-testid="watch-mode-turns"
                       >
                         {/* 📖 V520.28: 시나리오 제목 표시 - 제작 페이지 상단 */}
-                        {/* V557: currentEditingFanfic.title 우선, scenarioFields.title 폴백 */}
-                        {(currentEditingFanfic?.title || scenarioFields.title) && (
+                        {/* V557: currentEditingFanfic.title 우선, scenarioFields.title 폴백 - "X vs Y" 패턴 필터링 */}
+                        {(() => {
+                          const rawTitle = currentEditingFanfic?.title || scenarioFields.title;
+                          const isCharGenrePattern = /^.+ vs .+/.test(rawTitle || "");
+                          return rawTitle && !isCharGenrePattern;
+                        })() && (
                           <div className={NOVEL_STYLE.sceneHeader}>
                             <div className="text-base sm:text-lg font-medium text-slate-300 mb-3" data-testid="scenario-title-creator">
                               {currentEditingFanfic?.title || scenarioFields.title}
