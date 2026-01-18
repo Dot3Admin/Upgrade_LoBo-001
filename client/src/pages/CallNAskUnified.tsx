@@ -16538,7 +16538,7 @@ export default function CallNAskUnified({
                             setNicknameAvailable(null);
                             setShowNicknameModal(true);
                           }}
-                          className="flex items-center gap-2 cursor-pointer text-purple-700 hover:bg-purple-100"
+                          className="flex items-center gap-2 cursor-pointer text-purple-700 focus:bg-purple-200 focus:text-purple-800"
                           data-testid="menu-edit-nickname"
                         >
                           <User className="w-4 h-4" />
@@ -16550,7 +16550,7 @@ export default function CallNAskUnified({
                         </DropdownMenuItem>
                         <DropdownMenuItem
                           onClick={() => setShowDisclaimerModal(true)}
-                          className="flex items-center gap-2 cursor-pointer text-purple-700 hover:bg-purple-100"
+                          className="flex items-center gap-2 cursor-pointer text-purple-700 focus:bg-purple-200 focus:text-purple-800"
                           data-testid="menu-disclaimer-terms"
                         >
                           <FileText className="w-4 h-4" />
