@@ -16588,7 +16588,7 @@ export default function CallNAskUnified({
                     data-testid="logo-home-button"
                   >
                     {/* 🎨 V522: myDelu 로고 (텍스트 고정 + 별 회전) */}
-                    <div className="relative h-[75px] md:h-[86px] flex items-center justify-center overflow-visible">
+                    <div className="relative h-[75px] md:h-[86px] flex items-center justify-center overflow-visible mt-2">
                       {/* 텍스트 이미지 (고정) */}
                       <img
                         src={myDeluTextLogo}
