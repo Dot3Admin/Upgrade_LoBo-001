@@ -16606,7 +16606,7 @@ export default function CallNAskUnified({
                         style={{ 
                           left: '50%',
                           top: '-15%',
-                          transform: 'translateX(-50%)',
+                          transform: 'translateX(0%)',
                           width: '25%',
                           height: 'auto',
                         }}
