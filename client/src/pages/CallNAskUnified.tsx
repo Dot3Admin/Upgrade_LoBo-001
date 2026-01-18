@@ -2789,6 +2789,7 @@ export default function CallNAskUnified({
   const [visibleSceneInfo, setVisibleSceneInfo] = useState<{ sceneNumber: number; turnNumber: number }>({ sceneNumber: 1, turnNumber: 1 });
   const [isDraggingBookmark, setIsDraggingBookmark] = useState(false);
   const [dragStartY, setDragStartY] = useState(0);
+  const [bookmarkOffsetY, setBookmarkOffsetY] = useState(0); // 🔖 V553: 책갈피 실제 Y 위치
   const [dragStartScrollTop, setDragStartScrollTop] = useState(0);
 
   // 🎬 V160.9: 팬픽 불러오기 시 로드된 메시지 수 - 이 수를 초과해야 scene 전환 트리거
@@ -4953,6 +4954,11 @@ export default function CallNAskUnified({
       const container = messagesContainerRef.current;
       if (!container) return;
       const deltaY = e.clientY - dragStartY;
+      // 🔖 V553: 책갈피 자체를 위아래로 이동 (최대 ±150px 제한)
+      const maxOffset = 150;
+      const newOffset = Math.max(-maxOffset, Math.min(maxOffset, deltaY));
+      setBookmarkOffsetY(newOffset);
+      // 스크롤도 함께 이동
       const scrollHeight = container.scrollHeight - container.clientHeight;
       const scrollDelta = (deltaY / container.clientHeight) * scrollHeight;
       container.scrollTop = Math.max(0, Math.min(scrollHeight, dragStartScrollTop + scrollDelta));
@@ -4962,12 +4968,17 @@ export default function CallNAskUnified({
       const container = messagesContainerRef.current;
       if (!container) return;
       const deltaY = e.touches[0].clientY - dragStartY;
+      // 🔖 V553: 책갈피 자체를 위아래로 이동 (최대 ±150px 제한)
+      const maxOffset = 150;
+      const newOffset = Math.max(-maxOffset, Math.min(maxOffset, deltaY));
+      setBookmarkOffsetY(newOffset);
+      // 스크롤도 함께 이동
       const scrollHeight = container.scrollHeight - container.clientHeight;
       const scrollDelta = (deltaY / container.clientHeight) * scrollHeight;
       container.scrollTop = Math.max(0, Math.min(scrollHeight, dragStartScrollTop + scrollDelta));
     };
 
-    const handleEnd = () => setIsDraggingBookmark(false);
+    const handleEnd = () => { setIsDraggingBookmark(false); setBookmarkOffsetY(0); }; // 🔖 V553: 드래그 종료 시 원래 위치로
 
     window.addEventListener('mousemove', handleMouseMove);
     window.addEventListener('mouseup', handleEnd);
@@ -18018,6 +18029,7 @@ export default function CallNAskUnified({
                   {/* 드래그 가능한 책갈피 */}
                   <div
                     className={`cursor-grab active:cursor-grabbing select-none touch-none ${isDraggingBookmark ? 'opacity-80' : ''}`}
+                    style={{ transform: `translateY(${bookmarkOffsetY}px)`, transition: isDraggingBookmark ? 'none' : 'transform 0.3s ease-out' }}
                     data-testid="bookmark-draggable"
                     onMouseDown={(e) => {
                       setIsDraggingBookmark(true);
