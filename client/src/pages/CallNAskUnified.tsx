@@ -2787,6 +2787,8 @@ export default function CallNAskUnified({
   // 🎬 V132.6: watchModeTurns ref - Director Mode 저장/취소 시 사용
   // 🔖 V552: 현재 화면에 보이는 Scene/Turn 정보 (드래그 가능한 책갈피용)
   const [visibleSceneInfo, setVisibleSceneInfo] = useState<{ sceneNumber: number; turnNumber: number }>({ sceneNumber: 1, turnNumber: 1 });
+  const sceneHistoryRef = useRef(sceneHistory); // 🔖 V554: 스크롤 핸들러에서 최신 sceneHistory 참조용
+  useEffect(() => { sceneHistoryRef.current = sceneHistory; }, [sceneHistory]); // 🔖 V554: sceneHistory 변경 시 ref 동기화
   const [isDraggingBookmark, setIsDraggingBookmark] = useState(false);
   const [dragStartY, setDragStartY] = useState(0);
   const [bookmarkOffsetY, setBookmarkOffsetY] = useState(0); // 🔖 V553: 책갈피 실제 Y 위치
@@ -4923,13 +4925,14 @@ export default function CallNAskUnified({
         }
       }
       
-      // 현재 메시지가 속한 Scene 찾기
-      let currentScene = sceneHistory[0];
+      // 현재 메시지가 속한 Scene 찾기 (🔖 V554: ref 사용으로 최신 값 참조)
+      const currentSceneHistory = sceneHistoryRef.current;
+      let currentScene = currentSceneHistory[0];
       let turnWithinScene = visibleMessageIndex + 1;
-      for (let i = sceneHistory.length - 1; i >= 0; i--) {
-        if (visibleMessageIndex >= (sceneHistory[i].messageStartIndex || 0)) {
-          currentScene = sceneHistory[i];
-          turnWithinScene = visibleMessageIndex - (sceneHistory[i].messageStartIndex || 0) + 1;
+      for (let i = currentSceneHistory.length - 1; i >= 0; i--) {
+        if (visibleMessageIndex >= (currentSceneHistory[i].messageStartIndex || 0)) {
+          currentScene = currentSceneHistory[i];
+          turnWithinScene = visibleMessageIndex - (currentSceneHistory[i].messageStartIndex || 0) + 1;
           break;
         }
       }
