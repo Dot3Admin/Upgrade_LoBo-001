@@ -16772,7 +16772,7 @@ export default function CallNAskUnified({
                   <>
                     <button
                       onClick={cancelDirectorMode}
-                      className="flex-shrink-0 flex items-center gap-1.5 px-3 py-3 text-sm font-medium text-slate-300 bg-slate-800 border border-slate-700 rounded-lg hover:bg-slate-700 hover:border-slate-600 transition-colors"
+                      className="flex-shrink-0 flex items-center gap-1.5 px-3 py-3 text-sm font-medium text-purple-200 bg-purple-900/60 border border-purple-700/50 rounded-lg hover:bg-purple-800/70 hover:border-purple-600 transition-colors"
                       data-testid="button-director-cancel"
                     >
                       <X className="w-4 h-4" />
@@ -16781,7 +16781,7 @@ export default function CallNAskUnified({
 
                     {/* 편집 모드 표시 */}
                     <div className="flex-1 flex items-center justify-center">
-                      <span className="text-sm text-amber-400 font-medium">
+                      <span className="text-sm text-purple-300 font-medium">
                         ✏️ {t('callnask:editMode.title')}{" "}
                         {Object.keys(directorEditedMessages).length > 0 &&
                           t('callnask:editMode.changesCount', { count: Object.keys(directorEditedMessages).length })}
@@ -16793,7 +16793,7 @@ export default function CallNAskUnified({
                       disabled={
                         Object.keys(directorEditedMessages).length === 0
                       }
-                      className="flex-shrink-0 flex items-center gap-1.5 px-3 py-3 text-sm font-medium text-white bg-green-600 border border-green-500 rounded-lg hover:bg-green-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="flex-shrink-0 flex items-center gap-1.5 px-3 py-3 text-sm font-medium text-white bg-purple-600 border border-purple-500 rounded-lg hover:bg-purple-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                       data-testid="button-director-save"
                     >
                       <Save className="w-4 h-4" />
@@ -16804,7 +16804,7 @@ export default function CallNAskUnified({
                     {selectedGenre && isCreativeGenreFE(selectedGenre) && (
                       <button
                         onClick={handleSaveFanfic}
-                        className="flex-shrink-0 flex items-center gap-1.5 px-3 py-3 text-sm font-medium text-pink-400 bg-pink-900/30 border border-pink-700/50 rounded-lg hover:bg-pink-900/50 hover:border-pink-600 transition-colors"
+                        className="flex-shrink-0 flex items-center gap-1.5 px-3 py-3 text-sm font-medium text-fuchsia-300 bg-fuchsia-900/30 border border-fuchsia-700/50 rounded-lg hover:bg-fuchsia-900/50 hover:border-fuchsia-500 transition-colors"
                         data-testid="button-fanfic-save"
                       >
                         <Heart className="w-4 h-4" />
