@@ -2787,8 +2787,6 @@ export default function CallNAskUnified({
   // 🎬 V132.6: watchModeTurns ref - Director Mode 저장/취소 시 사용
   // 🔖 V552: 현재 화면에 보이는 Scene/Turn 정보 (드래그 가능한 책갈피용)
   const [visibleSceneInfo, setVisibleSceneInfo] = useState<{ sceneNumber: number; turnNumber: number }>({ sceneNumber: 1, turnNumber: 1 });
-  const sceneHistoryRef = useRef(sceneHistory); // 🔖 V554: 스크롤 핸들러에서 최신 sceneHistory 참조용
-  useEffect(() => { sceneHistoryRef.current = sceneHistory; }, [sceneHistory]); // 🔖 V554: sceneHistory 변경 시 ref 동기화
   const [isDraggingBookmark, setIsDraggingBookmark] = useState(false);
   const [dragStartY, setDragStartY] = useState(0);
   const [bookmarkOffsetY, setBookmarkOffsetY] = useState(0); // 🔖 V553: 책갈피 실제 Y 위치
@@ -4531,6 +4529,10 @@ export default function CallNAskUnified({
       fanficOptions?: FanficOptions; // 🎬 V161.0: Scene별 창작 옵션 저장
     }>
   >([]); // Scene 히스토리
+  const sceneHistoryRef = useRef<typeof sceneHistory>([]); // 🔖 V554: 스크롤 핸들러에서 최신 sceneHistory 참조용
+
+  // 🔖 V554: sceneHistory 변경 시 ref 동기화
+  useEffect(() => { sceneHistoryRef.current = sceneHistory; }, [sceneHistory]);
 
   // 🎬 V162.8: Scene Break 마커 (watchModeTurns 인덱스 기준)
   // 각 값은 해당 Scene이 끝나는 watchModeTurns 인덱스 (exclusive end)
