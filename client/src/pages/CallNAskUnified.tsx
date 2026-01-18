@@ -7716,6 +7716,13 @@ export default function CallNAskUnified({
   // 🎬 V160.0: 팬픽 불러오기 핸들러
   const handleLoadFanfic = useCallback(
     (fanfic: SavedFanfic) => {
+      // 🛡️ V520.25: 보관함 로드 시 watchTurnsRef를 먼저 리셋 - 첫 번째 항목도 새로운 turns로 구성되도록
+      // 문제: 첫 번째 클릭 시 동일 렌더 사이클 내에서 stale 데이터 사용됨
+      // 해결: 먼저 빈 배열로 리셋하여 React가 새로운 상태를 인식하도록 함
+      watchTurnsRef.current = [];
+      setWatchModeTurns([]);
+      console.log("[🛡️ V520.25] watchTurnsRef reset before archive load");
+
       // 📖 V537.4: 보관함 로드 시작 - Step126 reset이 복원된 데이터를 덮어쓰지 않도록 플래그 설정
       isLoadingFromArchiveRef.current = true;
       console.log(
@@ -20501,8 +20508,10 @@ export default function CallNAskUnified({
                             );
 
                             // 🎬 V160.12: 역할 라벨 및 메타데이터 제거 적용 (일반 bold/italic 유지)
+                            // 🛡️ V520.26: rawContent 우선 사용 - stale turn.text 대신 원본 V520 패턴 보존
                             const rawWatchContent =
                               directorEditedMessages[watchMessageId]?.content ??
+                              turn.rawContent ??
                               turn.text;
                             let watchContent =
                               stripRoleLabelAndMetadata(rawWatchContent);
