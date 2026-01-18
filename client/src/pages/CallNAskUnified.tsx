@@ -23196,13 +23196,8 @@ export default function CallNAskUnified({
                                   fanfic.title
                                 );
                                 if (newTitle && newTitle.trim() && newTitle !== fanfic.title) {
-                                  // V557: 보관함 제목 수정 시 scenarioFields.title도 함께 수정
                                   const updated = savedFanficsList.map((f) =>
-                                    f.id === fanfic.id ? { 
-                                      ...f, 
-                                      title: newTitle.trim(),
-                                      scenarioFields: f.scenarioFields ? { ...f.scenarioFields, title: newTitle.trim() } : f.scenarioFields
-                                    } : f
+                                    f.id === fanfic.id ? { ...f, title: newTitle.trim() } : f
                                   );
                                   setSavedFanficsList(updated);
                                   localStorage.setItem(FANFIC_STORAGE_KEY, JSON.stringify(updated));
