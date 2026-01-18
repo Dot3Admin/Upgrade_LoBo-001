@@ -4894,7 +4894,7 @@ export default function CallNAskUnified({
       
       // 🔖 V554: 스크롤 위치 기반으로 현재 보이는 메시지 찾기
       const containerRect = container.getBoundingClientRect();
-      const viewportMiddle = containerRect.top + containerRect.height / 3; // 상단 1/3 지점 기준
+      const viewportMiddle = containerRect.top + 100; // 🔖 V554: 화면 상단 100px 기준 (더 민감하게 반응)
       
       let visibleMessageIndex = 0;
       
@@ -4931,7 +4931,10 @@ export default function CallNAskUnified({
         }
       }
       
-      console.log("[🔖 V552] Setting visibleSceneInfo:", { sceneNumber: currentScene?.sceneNumber || 1, turnNumber: Math.max(1, turnWithinScene), visibleMessageIndex });
+      console.log("[🔖 V554 DEBUG] sceneHistory:", currentSceneHistory.map(s => ({ scene: s.sceneNumber, start: s.messageStartIndex, end: s.messageEndIndex })));
+      const newSceneNumber = currentScene?.sceneNumber || 1;
+      const newTurnNumber = Math.max(1, turnWithinScene);
+      console.log("[🔖 V552] Setting visibleSceneInfo:", { sceneNumber: newSceneNumber, turnNumber: newTurnNumber, visibleMessageIndex });
       setVisibleSceneInfo({
         sceneNumber: currentScene?.sceneNumber || 1,
         turnNumber: Math.max(1, turnWithinScene)
