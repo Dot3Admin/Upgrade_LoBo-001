@@ -146,6 +146,8 @@ import {
   type ArenaCard,
 } from "@/components/StockArenaCarousel";
 import { FearGreedGauge } from "@/components/FearGreedGauge";
+import myDeluTextLogo from "@/assets/mydelu-text.png";
+import myDeluStarsLogo from "@/assets/mydelu-stars.png";
 import { MarketTickerBar } from "@/components/MarketTickerBar";
 import { UnifiedStockPredictionModal } from "@/components/UnifiedStockPredictionModal";
 import { PixelHand } from "@/components/ui/PixelHand";
@@ -16589,14 +16591,14 @@ export default function CallNAskUnified({
                     <div className="relative h-[100px] md:h-[115px] flex items-center justify-center overflow-visible">
                       {/* 텍스트 이미지 (고정) */}
                       <img
-                        src="/mydelu-text.png"
+                        src={myDeluTextLogo}
                         alt="myDelu"
                         className="h-full object-contain relative z-10"
                         data-testid="img-logo"
                       />
                       {/* 별 이미지 (8초 회전) - 중앙 상단 배치 */}
                       <motion.img
-                        src="/mydelu-stars.png"
+                        src={myDeluStarsLogo}
                         alt=""
                         animate={{ rotate: [0, 360] }}
                         transition={{ duration: 8, repeat: Infinity, ease: 'linear' }}
