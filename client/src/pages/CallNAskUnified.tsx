@@ -16585,12 +16585,39 @@ export default function CallNAskUnified({
                     }}
                     data-testid="logo-home-button"
                   >
-                    <img
-                      src="/mydelu-logo.png"
-                      alt="myDelu"
-                      className="h-[100px] md:h-[115px] object-contain mx-auto"
-                      data-testid="img-logo"
-                    />
+                    {/* 🎨 V521: myDelu 로고 + 회전하는 별 애니메이션 */}
+                    <div className="relative h-[100px] md:h-[115px] flex items-center justify-center">
+                      <img
+                        src="/mydelu-logo.png"
+                        alt="myDelu"
+                        className="h-full object-contain"
+                        data-testid="img-logo"
+                      />
+                      {/* 회전하는 4각 별 오버레이 */}
+                      <motion.svg
+                        animate={{ rotate: [0, 360] }}
+                        transition={{ duration: 8, repeat: Infinity, ease: 'linear' }}
+                        className="absolute"
+                        style={{ right: '8%', top: '8%' }}
+                        width="40"
+                        height="40"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                      >
+                        <path
+                          d="M12 2L13.5 9L20 10.5L13.5 12L12 19L10.5 12L4 10.5L10.5 9L12 2Z"
+                          fill="url(#starGradient)"
+                          stroke="rgba(168, 85, 247, 0.6)"
+                          strokeWidth="0.5"
+                        />
+                        <defs>
+                          <linearGradient id="starGradient" x1="0%" y1="0%" x2="100%" y2="100%">
+                            <stop offset="0%" stopColor="#c084fc" />
+                            <stop offset="100%" stopColor="#a855f7" />
+                          </linearGradient>
+                        </defs>
+                      </motion.svg>
+                    </div>
                   </div>
                   {/* 오른쪽: 언어 선택 버튼 */}
                   <div className="flex-1 flex justify-end">
