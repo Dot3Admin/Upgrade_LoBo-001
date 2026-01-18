@@ -1000,6 +1000,1022 @@ const stripRoleLabelAndMetadata = (text: string): string => {
     result = result.replace(placeholderPattern, `[${speaker}] $1`);
   });
 
+  // 🎬 V557: "X vs Y 장르" 레거시 패턴 첫 줄 제거
+  // 모든 렌더링 경로에서 공통 적용 (watchModeTurns, sceneHistory, displayedMessages)
+  // 정밀 매칭: "캐릭터 vs 캐릭터 장르키워드" 형식만 제거 (정상 스토리 첫 줄 보호)
+  const genreKeywords = "로맨스|판타지|빙의|액션|드라마|코미디|스릴러|호러|미스터리|기타|romance|fantasy|action|drama|comedy|thriller|horror|mystery|sf|other|fanfic";
+  const v557Pattern = new RegExp(`^.+\\s+(vs|VS)\\s+.+\\s+(${genreKeywords})\\s*import {
+  useState,
+  useEffect,
+  useRef,
+  useCallback,
+  useMemo,
+  Fragment,
+  Children,
+  isValidElement,
+  cloneElement,
+  type ReactNode,
+} from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogCancel,
+  AlertDialogAction,
+} from "@/components/ui/alert-dialog";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
+  Drawer,
+  DrawerContent,
+  DrawerHeader,
+  DrawerTitle,
+  DrawerClose,
+} from "@/components/ui/drawer";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
+import {
+  Send,
+  ExternalLink,
+  Plus,
+  MessageCircle,
+  Check,
+  Home,
+  RotateCcw,
+  Newspaper,
+  Globe,
+  Building2,
+  Laptop,
+  Tv,
+  Trophy,
+  Heart,
+  Star,
+  TrendingUp,
+  Link2,
+  Lightbulb,
+  Swords,
+  ChevronRight,
+  Sparkles,
+  Share2,
+  ChevronDown,
+  Target,
+  Zap,
+  Search,
+  Loader2,
+  X,
+  Reply,
+  Info,
+  Users,
+  AlertTriangle,
+  Edit3,
+  Trash2,
+  ArrowLeftRight,
+  Save,
+  Play,
+  RefreshCw,
+  User,
+  Copy,
+  FileText,
+  FolderOpen,
+} from "lucide-react";
+import { Switch } from "@/components/ui/switch";
+// NodeBar removed - replaced by inline TeaserCarousel (Step 16)
+import { SmartChip, type SmartChipData } from "@/components/SmartChip";
+import { DeepDivePanel } from "@/components/DeepDivePanel";
+import { TeaserCarousel, type TeaserCard } from "@/components/TeaserCarousel";
+import { COUNTRY_CONFIGS, type CountryCode } from "@/lib/countryConfig";
+import { useToast } from "@/hooks/use-toast";
+import { useSSE } from "@/hooks/useSSE";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import type {
+  MessageReference,
+  FollowUpQuestion,
+  TrendingTopic,
+} from "@shared/schema";
+import {
+  getRandomQuestions,
+  extractCharacterName,
+  type SampleQuestion,
+} from "@/data/sampleQuestions";
+import {
+  EmotionAvatar,
+  extractCharacterNameFromMessage,
+  mapEmotionalToneToEmotion,
+  analyzeEmotionFromContent,
+  type AvatarEmotionType,
+} from "@/components/EmotionAvatar";
+// 🚫 DISABLED: 배팅 기능 관련 (이 버전에서 제외)
+// import { useGhostWallet, formatPoints, NewsOdds } from "@/hooks/useGhostWallet";
+// import { getTierByPoints } from "@/utils/tierSystem";
+// import { GhostWalletHeader } from "@/components/GhostWalletHeader";
+// import { PredictionModal } from "@/components/PredictionModal";
+// import { BetHistoryModal } from "@/components/BetHistoryModal";
+import { PalantirInsightCard } from "@/components/PalantirInsightCard";
+import { MarketOverviewCard } from "@/components/MarketOverviewCard";
+import {
+  StockArenaCarousel,
+  type ArenaCard,
+} from "@/components/StockArenaCarousel";
+import { FearGreedGauge } from "@/components/FearGreedGauge";
+import myDeluTextLogo from "@/assets/mydelu-text.png";
+import myDeluStarsLogo from "@/assets/mydelu-stars.png";
+import { MarketTickerBar } from "@/components/MarketTickerBar";
+import { UnifiedStockPredictionModal } from "@/components/UnifiedStockPredictionModal";
+import { PixelHand } from "@/components/ui/PixelHand";
+import { OnboardingModal } from "@/components/OnboardingModal";
+import type {
+  SuggestedQuestion,
+  ProvokerQueueItem,
+  QuestionSource,
+} from "@/types/news";
+import { isValidProvokerQuestion, getTextFingerprint } from "@/types/news";
+import {
+  initAnalytics,
+  trackTabSelect,
+  trackCardClick,
+  trackSearchSubmit,
+  trackRoomEnter,
+  trackHandShown,
+  trackHandClickShuffle,
+  trackHandClickInsert,
+  trackSuggestedQuestionSubmit,
+  trackPageView,
+} from "@/lib/analyticsTracker";
+import {
+  SYSTEM_TAGS,
+  SYSTEM_TAG_NAMES,
+  isInvalidPersonaName,
+} from "@/constants/summonConfig";
+import { cleanAgentName, sanitizeMessageContent } from "@/utils/streamParser";
+import { ensureAuthorUuid, useSummonAuthor } from "@/hooks/useSummonAuthor";
+import {
+  useUserPersona,
+  getUserPersonaFromStorage,
+} from "@/hooks/useUserPersona";
+import { UserPersonaModal } from "@/components/UserPersonaModal";
+import { isHomeV2Enabled } from "@/lib/featureFlags";
+import {
+  ScenarioDropdowns,
+  getDefaultScenarioOptionsV2,
+} from "@/components/ScenarioDropdowns";
+import {
+  GENRE_AUTO_FILL,
+  type ScenarioOptionsV2,
+  type GenreValue,
+} from "@shared/scenarioOptionsV2";
+import { useTranslation } from "react-i18next";
+import { LegalShieldBadge } from "@/components/LegalShieldBadge";
+import { AnonymizationAnimation } from "@/components/AnonymizationAnimation";
+import {
+  extractAllCharacterMetadata,
+  anonymizeStoryText,
+} from "@shared/characterAnonymizer";
+import type { CharacterMetadata } from "@shared/schema";
+
+// 🎭 V310.0: Character Trait Parsing - "이름(설정)" → displayName + characterTrait
+function parseCharacterDisplayName(input: string): string {
+  const trimmed = input.trim();
+  // 정규식: "이름(설정)" 형식 감지 - 괄호 안 내용 제거
+  const match = trimmed.match(/^(.+?)\s*\((.+)\)$/);
+  return match ? match[1].trim() : trimmed;
+}
+
+interface Agent {
+  id: number;
+  name: string;
+  icon: string;
+  backgroundColor: string;
+  category?: string;
+  description?: string;
+}
+
+interface PersonaMetadata {
+  name: string;
+  role: string;
+  stance: string;
+  sentiment: "positive" | "negative" | "neutral" | "critical";
+  supportive_indices: number[];
+  color: string;
+  dialogue?: string; // 🎬 시나리오 작가 모드: 1인칭 반박 대사
+  isActive?: boolean; // 🎯 V10.7: 실제 발언자(true) vs 대기자(false)
+}
+
+interface PerspectiveData {
+  success?: boolean;
+  errorCode?: string;
+  message?: string;
+  perspectives: PersonaMetadata[];
+  query: string;
+  sourcesReused?: boolean;
+  perspectiveAvailability?: Record<string, boolean>;
+}
+
+// 🌐 V533: 공유 토스트 다국어 번역
+const SHARE_TOAST_TRANSLATIONS: Record<
+  string,
+  {
+    successTitle: string;
+    successDesc: string;
+    failTitle: string;
+    failDesc: string;
+  }
+> = {
+  ko: {
+    successTitle: "🎬 공유 링크 생성 완료",
+    successDesc:
+      "링크가 클립보드에 복사되었습니다. 이 링크를 통해 대화를 재생할 수 있습니다.",
+    failTitle: "공유 실패",
+    failDesc: "공유 링크를 생성할 수 없습니다.",
+  },
+  en: {
+    successTitle: "🎬 Share Link Created",
+    successDesc:
+      "Link copied to clipboard. Use this link to replay the conversation.",
+    failTitle: "Share Failed",
+    failDesc: "Unable to create share link.",
+  },
+  jp: {
+    successTitle: "🎬 共有リンク作成完了",
+    successDesc:
+      "リンクがクリップボードにコピーされました。このリンクで会話を再生できます。",
+    failTitle: "共有失敗",
+    failDesc: "共有リンクを作成できませんでした。",
+  },
+  es: {
+    successTitle: "🎬 Enlace compartido creado",
+    successDesc:
+      "Enlace copiado al portapapeles. Usa este enlace para reproducir la conversación.",
+    failTitle: "Error al compartir",
+    failDesc: "No se pudo crear el enlace.",
+  },
+  pt: {
+    successTitle: "🎬 Link de compartilhamento criado",
+    successDesc:
+      "Link copiado para a área de transferência. Use este link para reproduzir a conversa.",
+    failTitle: "Falha ao compartilhar",
+    failDesc: "Não foi possível criar o link.",
+  },
+  ph: {
+    successTitle: "🎬 Na-create ang Share Link",
+    successDesc:
+      "Nakopya ang link sa clipboard. Gamitin ang link na ito para i-replay ang conversation.",
+    failTitle: "Hindi na-share",
+    failDesc: "Hindi makalikha ng share link.",
+  },
+  zh: {
+    successTitle: "🎬 分享链接已创建",
+    successDesc: "链接已复制到剪贴板。使用此链接可以重播对话。",
+    failTitle: "分享失败",
+    failDesc: "无法创建分享链接。",
+  },
+  th: {
+    successTitle: "🎬 สร้างลิงก์แชร์แล้ว",
+    successDesc:
+      "คัดลอกลิงก์ไปยังคลิปบอร์ดแล้ว ใช้ลิงก์นี้เพื่อเล่นการสนทนาซ้ำ",
+    failTitle: "แชร์ล้มเหลว",
+    failDesc: "ไม่สามารถสร้างลิงก์แชร์ได้",
+  },
+  hi: {
+    successTitle: "🎬 शेयर लिंक बनाया गया",
+    successDesc:
+      "लिंक क्लिपबोर्ड पर कॉपी किया गया। इस लिंक का उपयोग बातचीत को दोबारा चलाने के लिए करें।",
+    failTitle: "शेयर विफल",
+    failDesc: "शेयर लिंक नहीं बनाया जा सका।",
+  },
+  ru: {
+    successTitle: "🎬 Ссылка создана",
+    successDesc:
+      "Ссылка скопирована в буфер обмена. Используйте её для воспроизведения разговора.",
+    failTitle: "Ошибка",
+    failDesc: "Не удалось создать ссылку.",
+  },
+};
+
+const SHARE_LANG_MAP: Record<CountryCode, string> = {
+  kr: "ko",
+  us: "en",
+  jp: "jp",
+  es: "es",
+  pt: "pt",
+  ph: "ph",
+  cn: "zh",
+  th: "th",
+  in: "hi",
+  ru: "ru",
+};
+
+const CATEGORY_KEYWORDS: Record<string, string[]> = {
+  경제_투자: [
+    "투자",
+    "경제",
+    "금융",
+    "CEO",
+    "Finance",
+    "앵커",
+    "애널리스트",
+    "주식",
+    "펀드",
+    "자산",
+    "은행",
+    "증권",
+  ],
+  정치_정책: [
+    "정치",
+    "정책",
+    "의원",
+    "장관",
+    "대통령",
+    "검사",
+    "법원",
+    "외교",
+    "국회",
+    "청와대",
+    "정부",
+  ],
+  사회_반응: [
+    "시민",
+    "사회",
+    "여론",
+    "활동가",
+    "단체",
+    "국민",
+    "네티즌",
+    "교수",
+    "학자",
+  ],
+  기술_미래: [
+    "기술",
+    "IT",
+    "AI",
+    "테크",
+    "개발",
+    "엔지니어",
+    "CTO",
+    "반도체",
+    "소프트웨어",
+    "하드웨어",
+  ],
+};
+
+const getRoleCategoryByKeyword = (role: string): string | null => {
+  const roleLower = role.toLowerCase();
+  for (const [category, keywords] of Object.entries(CATEGORY_KEYWORDS)) {
+    if (keywords.some((keyword) => roleLower.includes(keyword.toLowerCase()))) {
+      return category;
+    }
+  }
+  return null;
+};
+
+// 🎭 Step 46: SuggestionChip 인터페이스
+interface SuggestionChip {
+  name: string;
+  title: string;
+  action: "more_info" | "new_entry";
+  desc: string;
+}
+
+// 📚 Perplexity 스타일 인용 출처 인터페이스
+interface SourceChunk {
+  title?: string;
+  url: string;
+  snippet?: string;
+}
+
+interface SourceSupport {
+  startIndex: number;
+  endIndex: number;
+  text: string;
+  chunkIndices: number[];
+}
+
+// MessageSources는 두 가지 형식을 지원:
+// 1. 새 형식: {chunks: [...], supports: [...]}
+// 2. 레거시 형식: [{url, title, snippet}] (flat array)
+type MessageSources =
+  | { chunks: SourceChunk[]; supports?: SourceSupport[] }
+  | SourceChunk[];
+
+// 🎯 Step 74: 발언 유형 메타데이터 (Grounded vs Inferred)
+interface TurnMetadata {
+  type: "grounded" | "inferred";
+  confidence?: number;
+  evidenceSnippet?: string;
+  referenceSources?: number[]; // 🎯 V10.3: 참조한 소스 번호 목록 [1,3,5] 형태
+}
+
+interface Message {
+  id: number;
+  content: string;
+  senderId?: number | null; // Step 32: AI 메시지 구분용
+  senderName?: string;
+  sender?: { id: number; username: string } | null; // Step 32: API 응답의 sender 객체
+  agentId?: number;
+  agentName?: string;
+  agent?: Agent;
+  createdAt: string;
+  references?: MessageReference[];
+  followUpQuestions?: FollowUpQuestion[];
+  perspectives?: PersonaMetadata[];
+  suggestionChips?: SuggestionChip[]; // 🎭 Step 46: VERDICT에서 생성한 추천 화자 칩
+  sources?: MessageSources; // 📚 Perplexity 스타일 인용 출처
+  metadata?: TurnMetadata; // 🎯 Step 74: Grounded vs Inferred 표시
+  smartChip?: SmartChipData; // 🎯 Step 13: 심화 분석 트리거 버튼 데이터
+  analysisResult?: {
+    // 🎯 Step 152+153: 동적 질문 및 검색 결과 없음 플래그
+    dynamicDeepDiveQuestions?: Array<{
+      id: string;
+      nickname: string;
+      icon: string;
+      question: string;
+    }> | null;
+    hasNoSearchResults?: boolean;
+  } | null;
+  isContextBriefing?: boolean; // 🎯 Step 206: 질문 배경 설명 메시지 (뉴스 카드 클릭 시)
+}
+
+interface Candidate {
+  fullName: string;
+  primaryDescriptor: string;
+  notability: number;
+  confidence: number;
+  isUnique: boolean;
+}
+
+interface CallNAskUnifiedProps {
+  embedCode: string;
+  guestToken: string | null;
+  agents: Agent[];
+  groupChatId?: number;
+  onAgentsUpdate?: () => void;
+}
+
+// 📰 Google News 인터페이스
+interface NewsItem {
+  id: string;
+  title: string; // 원본 RSS 제목
+  transformedTitle?: string; // AI가 재작성한 VERDICT 스타일 제목
+  verdictQuestion: string;
+  source: string;
+  link: string;
+  sourceUrl?: string; // 🎯 Step 82: DB 컬럼명 (URL 기반 캐싱용)
+  pubDate: string;
+  section: string;
+  titleType?: "conflict" | "insight"; // 콘텐츠 유형 (기본: insight)
+  sideA?: string; // conflict 타입일 때 Side A 레이블
+  sideB?: string; // conflict 타입일 때 Side B 레이블
+  insightContext?: string; // insight 타입일 때 배경 설명
+  controversyScore?: number; // 🎯 Prediction eligibility score (0-10)
+  briefingA?: string; // 🎯 Argument/reason to support Side A (max 80 chars)
+  briefingB?: string; // 🎯 Argument/reason to support Side B (max 80 chars)
+  // 🆕 v3.0 - Verification & Heat System
+  isVerified?: boolean; // true: 언론사(Official) / false: 커뮤니티(Buzz/Rumor)
+  heatScore?: number; // 0~100 (도파민 점수)
+  triggerType?: string; // 4대 감정 트리거
+  // 🆕 v3.0 - Gamification & Classification
+  suggestedQuestions?: string[]; // 네티즌이 따지는 날카로운 질문 10개
+  domain?: string; // 소재 분류 (kpop, tech, politics, crypto...)
+  // 🎯 Step 150: 심층 분석 질문 (대화방 컨텍스트 복원용)
+  deepDiveQuestions?: Array<{
+    id: string;
+    nickname: string;
+    icon: string;
+    question: string;
+  }>;
+  // 🎯 계층형 질문: DB 하위 질문 배열 (있으면 AI 생성 대신 사용)
+  subQuestions?: string[];
+}
+
+interface CachedNews {
+  items: NewsItem[];
+  lastUpdated: string;
+  nextUpdate: string;
+}
+
+interface NewsResponse {
+  success: boolean;
+  sections: Record<string, string>;
+  news: Record<string, CachedNews>;
+  cacheStatus: {
+    sections: string[];
+    lastUpdated: string | null;
+    nextUpdate: string;
+    itemCount: number;
+  };
+}
+
+// ============================================================
+// 📰 NEW: 5-Category News System
+// ============================================================
+interface NewsCategoryConfig {
+  id: string;
+  emoji: string;
+  label: string;
+  labelKo: string;
+}
+
+// ============================================================
+// 📰 NEWS CATEGORIES - Internal DB System v1.0
+// ============================================================
+// Now using internal news_cards database table
+// Categories: SPORTS, POLITICS, GAME, KPOP, ENTERTAINMENT
+// (QUESTIONS is separate - used for hand icon suggestions)
+// ============================================================
+const NEWS_CATEGORIES: NewsCategoryConfig[] = [
+  { id: "SPORTS", emoji: "🏟️", label: "SPORTS", labelKo: "스포츠" },
+  { id: "POLITICS", emoji: "🏛️", label: "POLITICS", labelKo: "정치" },
+  { id: "GAME", emoji: "🎮", label: "GAME", labelKo: "게임" },
+  { id: "KPOP", emoji: "🎤", label: "KPOP", labelKo: "케이팝" },
+  { id: "ENTERTAINMENT", emoji: "🍿", label: "ENTERTAINMENT", labelKo: "엔터" },
+];
+
+// Icon mapping for news categories
+const NEWS_SECTION_ICONS: Record<string, JSX.Element> = {
+  SPORTS: <span className="text-base">🏟️</span>,
+  POLITICS: <span className="text-base">🏛️</span>,
+  GAME: <span className="text-base">🎮</span>,
+  KPOP: <span className="text-base">🎤</span>,
+  ENTERTAINMENT: <span className="text-base">🍿</span>,
+  // Legacy (for backward compatibility)
+  money: <span className="text-base">💸</span>,
+  tech: <span className="text-base">💻</span>,
+  kpop: <span className="text-base">🎤</span>,
+  popcorn: <span className="text-base">🍿</span>,
+  arena: <span className="text-base">🏟️</span>,
+  home: <Home className="w-4 h-4" />,
+  recommended: <Star className="w-4 h-4" />,
+  korea: <TrendingUp className="w-4 h-4" />,
+  world: <Globe className="w-4 h-4" />,
+  business: <Building2 className="w-4 h-4" />,
+  technology: <Laptop className="w-4 h-4" />,
+  entertainment: <Tv className="w-4 h-4" />,
+  sports: <Trophy className="w-4 h-4" />,
+  health: <Heart className="w-4 h-4" />,
+};
+
+// 📰 뉴스 제목 정리 함수 - 출처와 불필요한 태그 제거
+const cleanNewsTitle = (title: string): string => {
+  let cleaned = title;
+
+  // 🎯 Step 207: insightContext raw 데이터 패턴 제거
+  // **Target_Entity:** ... **News_Summary:** ... **Verdict_Question:** ... 패턴 제거
+  cleaned = cleaned.replace(/\*\*Target[_\\]*Entity:\*\*[\s\S]*$/i, "");
+  cleaned = cleaned.replace(/Target[_\\]*Entity:[\s\S]*$/i, "");
+
+  // 1. 끝부분의 출처 제거 (- 경향신문, - 조선일보, - 한겨레 등)
+  cleaned = cleaned.replace(/\s*[-–]\s*[가-힣A-Za-z0-9\s]+$/, "");
+
+  // 2. 앞부분의 태그 제거 ([르포], [속보], [단독], [인터뷰], [기획] 등)
+  cleaned = cleaned.replace(/^\s*\[[^\]]+\]\s*/g, "");
+
+  return cleaned.trim();
+};
+
+// 🎨 CSS 색상 이름 → rgba 변환 함수
+const getColorWithOpacity = (color: string, opacity: number): string => {
+  const colorMap: Record<string, string> = {
+    red: "220, 38, 38",
+    blue: "37, 99, 235",
+    green: "22, 163, 74",
+    yellow: "202, 138, 4",
+    gray: "75, 85, 99",
+  };
+
+  const rgb = colorMap[color.toLowerCase()] || "75, 85, 99"; // fallback to gray
+  return `rgba(${rgb}, ${opacity})`;
+};
+
+// 🎨 Step 45: 캐릭터별 고유 색상 생성 (통일된 포맷 + 색상 차별화)
+const CHARACTER_COLORS = [
+  {
+    primary: "#3B82F6",
+    light: "rgba(59, 130, 246, 0.08)",
+    border: "rgba(59, 130, 246, 0.3)",
+  }, // Blue
+  {
+    primary: "#10B981",
+    light: "rgba(16, 185, 129, 0.08)",
+    border: "rgba(16, 185, 129, 0.3)",
+  }, // Emerald
+  {
+    primary: "#F59E0B",
+    light: "rgba(245, 158, 11, 0.08)",
+    border: "rgba(245, 158, 11, 0.3)",
+  }, // Amber
+  {
+    primary: "#EF4444",
+    light: "rgba(239, 68, 68, 0.08)",
+    border: "rgba(239, 68, 68, 0.3)",
+  }, // Red
+  {
+    primary: "#8B5CF6",
+    light: "rgba(139, 92, 246, 0.08)",
+    border: "rgba(139, 92, 246, 0.3)",
+  }, // Violet
+  {
+    primary: "#EC4899",
+    light: "rgba(236, 72, 153, 0.08)",
+    border: "rgba(236, 72, 153, 0.3)",
+  }, // Pink
+  {
+    primary: "#06B6D4",
+    light: "rgba(6, 182, 212, 0.08)",
+    border: "rgba(6, 182, 212, 0.3)",
+  }, // Cyan
+  {
+    primary: "#84CC16",
+    light: "rgba(132, 204, 22, 0.08)",
+    border: "rgba(132, 204, 22, 0.3)",
+  }, // Lime
+];
+
+// 🎬 V128.0: 시나리오 전용 파스텔 메신저 색상
+const SCENARIO_PASTEL_COLORS = [
+  {
+    primary: "#6366F1",
+    light: "rgba(99, 102, 241, 0.15)",
+    border: "rgba(99, 102, 241, 0.25)",
+  }, // Indigo pastel
+  {
+    primary: "#F472B6",
+    light: "rgba(244, 114, 182, 0.15)",
+    border: "rgba(244, 114, 182, 0.25)",
+  }, // Pink pastel
+  {
+    primary: "#34D399",
+    light: "rgba(52, 211, 153, 0.15)",
+    border: "rgba(52, 211, 153, 0.25)",
+  }, // Emerald pastel
+  {
+    primary: "#FBBF24",
+    light: "rgba(251, 191, 36, 0.15)",
+    border: "rgba(251, 191, 36, 0.25)",
+  }, // Amber pastel
+  {
+    primary: "#A78BFA",
+    light: "rgba(167, 139, 250, 0.15)",
+    border: "rgba(167, 139, 250, 0.25)",
+  }, // Violet pastel
+  {
+    primary: "#22D3EE",
+    light: "rgba(34, 211, 238, 0.15)",
+    border: "rgba(34, 211, 238, 0.25)",
+  }, // Cyan pastel
+  {
+    primary: "#FB7185",
+    light: "rgba(251, 113, 133, 0.15)",
+    border: "rgba(251, 113, 133, 0.25)",
+  }, // Rose pastel
+  {
+    primary: "#4ADE80",
+    light: "rgba(74, 222, 128, 0.15)",
+    border: "rgba(74, 222, 128, 0.25)",
+  }, // Green pastel
+];
+
+const scenarioPastelColorCache: Record<
+  string,
+  (typeof SCENARIO_PASTEL_COLORS)[0]
+> = {};
+let scenarioPastelColorIndex = 0;
+
+// 🎬 V134.6: 통일된 말풍선 스타일 법칙 - 모든 메시지에 동일 적용
+// 핵심 원칙:
+// 1. 모든 말풍선은 동일한 폰트 크기, 줄 높이, 패딩 사용
+// 2. Director Mode 편집 시에도 완전히 동일한 스타일 적용 (줄바꿈 위치 동일)
+// 3. 같은 인물 = 같은 색상, 다른 인물 = 다른 색상
+// 4. 시나리오 모드: 말풍선 꼬리 + 80% 너비 제한
+const BUBBLE_STYLE = {
+  // 말풍선 컨테이너 공통 스타일
+  container: "px-3 sm:px-4 py-2.5 sm:py-3 shadow-sm border",
+  // 말풍선 라운딩 (일반)
+  rounded: "rounded-2xl",
+  // 말풍선 라운딩 (시나리오 모드 - 꼬리 포함)
+  roundedLeft: "rounded-[16px] rounded-bl-[4px]",
+  roundedRight: "rounded-[16px] rounded-br-[4px]",
+  // 말풍선 내용 텍스트 스타일 (핵심: 모든 모드에서 동일)
+  text: "text-[16px] leading-[1.6] text-slate-100",
+  // Director Mode 편집 시 추가 스타일 (whitespace-pre-wrap 필수!)
+  editable: "focus:outline-none cursor-text whitespace-pre-wrap min-h-[1.6em]",
+  // 너비 제한 (시나리오 모드)
+  maxWidthScenario: "max-w-[80%] sm:max-w-[75%]",
+  // 너비 제한 (일반 모드)
+  maxWidthNormal: "max-w-[95%] sm:max-w-[85%]",
+} as const;
+
+// 📖 V133.0: 웹소설 전용 UI - image_1767872467886.png 레퍼런스 기반
+// 핵심 원칙:
+// 1. 말풍선, 아바타, 하트 아이콘 완전 제거
+// 2. 단일 컬럼 중앙 흐름, 좌우 정렬 폐기
+// 3. 대사: 화자이름: "대사" 형식 (화자별 고유 색상)
+// 4. 지문: 이탤릭체 + 연한 회색
+// 5. 씬 헤더: SCENE N + [TIME]/[LOCATION] + 줄거리
+const NOVEL_STYLE = {
+  // 전체 배경: 다크 페이퍼 테마
+  wrapper: "bg-[#0a1929] min-h-screen",
+  // 컨테이너: 중앙 정렬, 최대 너비 제한, 충분한 패딩
+  container: "max-w-3xl mx-auto px-4 sm:px-10 py-5",
+  // === 씬 헤더 영역 ===
+  // 씬 타이틀: SCENE N (볼드 중앙)
+  sceneHeader: "text-center mb-6",
+  sceneTitle: "text-lg font-bold text-slate-100 tracking-widest mb-4",
+  // 씬 메타 박스: [TIME]/[LOCATION] + 줄거리 (반투명 배경 - 다크 페이퍼 테마)
+  sceneMeta:
+    "bg-[#0a1929]/80 border border-slate-700/50 rounded-lg px-5 py-4 mb-4 text-center",
+  sceneMetaTag: "text-cyan-400 font-medium",
+  sceneMetaText: "text-slate-300 text-sm leading-relaxed",
+  sceneMetaSummary: "text-slate-500 text-xs mt-2 leading-relaxed italic",
+  // 데코레이티브 디바이더: ---✦---
+  divider: "flex items-center justify-center gap-3 my-6",
+  dividerLine:
+    "w-20 h-px bg-gradient-to-r from-transparent via-slate-600 to-transparent",
+  dividerStar: "text-slate-500 text-sm",
+  // === 대사 영역 ===
+  // 대사 텍스트: 가독성 최적화 (line-height 1.8)
+  dialogue: "text-[17px] leading-[1.85] text-slate-100 mb-6",
+  // 화자 이름 스타일: 볼드 + 고유 색상
+  speaker: "font-bold mr-0.5",
+  // 대사 내용 (따옴표 포함)
+  quote: "text-slate-100",
+  // 지문/내레이션: 이탤릭 + 연한 회색
+  narration: "text-[16px] leading-[1.8] text-slate-400 italic mb-5 text-center",
+  // 문단 간격
+  paragraph: "mb-5",
+  // Director Mode 편집 시 추가 스타일 (block 유지로 WYSIWYG 보장)
+  editable: "focus:outline-none cursor-text whitespace-pre-wrap",
+  // 씬 타이틀 텍스트 (기존 호환용)
+  sceneTitleText: "text-lg font-bold text-slate-100 tracking-widest",
+  sceneInfo: "text-sm text-slate-500 mt-2",
+  // 🎬 V155.2: 시나리오 제목 (다이아몬드 디바이더 아래)
+  scenarioTitle: "text-base font-medium text-slate-300 mb-4 text-center",
+  scenarioTitleEditable:
+    "focus:outline-none cursor-text bg-slate-800/50 border border-slate-600 rounded px-3 py-1.5 text-center",
+  // 📖 V136.0: 웹소설 포맷 - 서술문+대사 블록
+  webNovelBlock: "text-[17px] leading-[1.85] text-slate-100 mb-6",
+  webNovelContent: "space-y-2",
+  // V136.0: 서술문 (화자 행동/표정 묘사) - 일반 텍스트
+  webNovelNarration: "text-slate-300 leading-[1.8]",
+  // V136.0: 대사 (따옴표로 감싸진 텍스트) - 강조
+  webNovelDialogue: "text-slate-100 font-medium",
+} as const;
+
+// 📖 V136.0: 웹소설 콘텐츠 렌더러 - 서술문과 대사를 구분하여 스타일링
+// 서술문: 일반 텍스트 (화자 행동/표정/심리 묘사)
+// 대사: 따옴표로 감싸진 텍스트 (강조 + 스피커 색상)
+// V136.5: 지문과 대사가 한 줄에 붙어있어도 분리하여 행갈이
+// 📖 V136.7: Director Mode WYSIWYG - 일반 모드 레이아웃 유지하면서 인라인 편집
+// 📖 V136.14: 지문/대사 독립 색상 관리
+// 📖 V155.0: 화자별 대사 색상 차별화 - 서술문에서 화자 감지 후 대사에 고유 색상 적용
+
+// V520.0: HSLA 해시 기반 화자별 대사 색상 - 이름 해시로 고유 색상 생성
+// 장점: 인물 수가 늘어나도 색상 충돌 최소화
+const generateHSLAColorFromName = (name: string): string => {
+  let hash = 0;
+  for (let i = 0; i < name.length; i++) {
+    hash = name.charCodeAt(i) + ((hash << 5) - hash);
+    hash = hash & hash; // Convert to 32bit integer
+  }
+
+  // Hue: 0-360 (전체 색상 범위, 단 너무 어둡거나 밝은 색상 제외)
+  const hue = Math.abs(hash) % 360;
+  // Saturation: 65-85% (충분히 생생한 색상)
+  const saturation = 65 + (Math.abs(hash >> 8) % 20);
+  // Lightness: 55-70% (어두운 배경에서 가독성 확보)
+  const lightness = 55 + (Math.abs(hash >> 16) % 15);
+
+  return `hsl(${hue}, ${saturation}%, ${lightness}%)`;
+};
+
+// V155.0: 화자별 대사 색상 팔레트 (fallback용)
+const DIALOGUE_SPEAKER_COLORS = [
+  "#4ade80", // Green
+  "#60a5fa", // Blue
+  "#f472b6", // Pink
+  "#fbbf24", // Amber
+  "#a78bfa", // Violet
+  "#2dd4bf", // Teal
+  "#fb7185", // Rose
+  "#34d399", // Emerald
+];
+
+// V520.0: 화자별 HSLA 색상 캐시 (성능 최적화)
+const dialogueSpeakerColorCache: Record<string, string> = {};
+let dialogueSpeakerColorIndex = 0;
+
+// 🛡️ V520.21: 화자 이름 정규화 레지스트리 - 다국어 변형을 동일 색상에 매핑
+// key: 변형 이름 (소문자), value: 정규화된 기준 이름
+const speakerNameRegistry: Record<string, string> = {};
+
+// 🛡️ V520.21: 화자 이름 등록 - 모든 변형을 같은 기준 이름에 매핑
+const registerSpeakerVariation = (canonicalName: string, variation: string) => {
+  const normalizedVariation = variation.toLowerCase().trim();
+  if (!speakerNameRegistry[normalizedVariation]) {
+    speakerNameRegistry[normalizedVariation] = canonicalName;
+  }
+};
+
+// 🛡️ V520.21: 화자 이름 정규화 - 변형 이름을 기준 이름으로 변환
+const normalizeSpeakerName = (speakerName: string): string => {
+  const normalized = speakerName.toLowerCase().trim();
+  // 레지스트리에 등록된 경우 기준 이름 반환
+  if (speakerNameRegistry[normalized]) {
+    return speakerNameRegistry[normalized];
+  }
+  // 등록되지 않은 경우 첫 번째 출현을 기준으로 등록
+  speakerNameRegistry[normalized] = speakerName;
+  return speakerName;
+};
+
+// 🛡️ V520.21: CharacterMetadata에서 nameVariations을 사용하여 정규화 레지스트리 시드
+// 🛡️ V520.21.1: 기존 항목 덮어쓰기 + 색상 캐시 클리어로 렌더링 타이밍 이슈 해결
+const seedSpeakerNormalizationFromMetadata = (
+  characterMetadata: CharacterMetadata[] | null | undefined,
+): void => {
+  if (!characterMetadata || characterMetadata.length === 0) return;
+
+  // 색상 캐시 클리어 - 새 정규화 매핑이 적용되도록
+  Object.keys(dialogueSpeakerColorCache).forEach(
+    (key) => delete dialogueSpeakerColorCache[key],
+  );
+
+  for (const char of characterMetadata) {
+    const canonicalName = char.displayName;
+    if (!canonicalName) continue;
+
+    // displayName 등록 (덮어쓰기 - 항상 canonical이 우선)
+    speakerNameRegistry[canonicalName.toLowerCase().trim()] = canonicalName;
+
+    // nameVariations의 모든 변형 등록 (덮어쓰기)
+    if (char.nameVariations && char.nameVariations.length > 0) {
+      for (const variation of char.nameVariations) {
+        if (variation) {
+          speakerNameRegistry[variation.toLowerCase().trim()] = canonicalName;
+        }
+      }
+    }
+
+    // originalName도 등록 (덮어쓰기)
+    if (char.originalName) {
+      speakerNameRegistry[char.originalName.toLowerCase().trim()] =
+        canonicalName;
+    }
+  }
+};
+
+// V155.0: 서술문에서 화자 이름 감지
+const extractSpeakerFromNarration = (narration: string): string | null => {
+  // 한국어 패턴: "이름은", "이름이", "이름의", "이름도"
+  const koreanPatterns = [
+    /^([가-힣]{2,10})(?:은|는|이|가|의|도)\s/,
+    /([가-힣]{2,10})(?:은|는|이|가).*(?:말했다|외쳤다|중얼거렸다|속삭였다|대답했다|소리쳤다|웃으며|울며)/,
+  ];
+
+  for (const pattern of koreanPatterns) {
+    const match = narration.match(pattern);
+    if (match) {
+      return match[1];
+    }
+  }
+  return null;
+};
+
+// V520.0: 화자별 HSLA 해시 기반 고유 색상 반환
+// 🛡️ V520.21: 정규화된 이름으로 색상 캐싱 - 다국어 변형 동일 색상 보장
+const getDialogueSpeakerColor = (speakerName: string): string => {
+  // V520.21: 이름 정규화 - 한글/영어 변형을 같은 색상에 매핑
+  const normalizedName = normalizeSpeakerName(speakerName);
+
+  if (dialogueSpeakerColorCache[normalizedName]) {
+    return dialogueSpeakerColorCache[normalizedName];
+  }
+  // V520.0: HSLA 해시 사용 - 정규화된 이름 기반 고유 색상
+  const color = generateHSLAColorFromName(normalizedName);
+  dialogueSpeakerColorCache[normalizedName] = color;
+  return color;
+};
+
+// 🎬 V160.12: 역할 라벨 및 메타데이터 제거 유틸리티 함수
+// 일반 bold/italic은 유지하고, 역할 라벨 패턴만 제거
+const stripRoleLabelAndMetadata = (text: string): string => {
+  if (!text) return "";
+
+  let result = text;
+
+  // 🛡️ V520.21: V520 화자 태그 보존 - sanitization 전에 플레이스홀더로 대체
+  // [이름] "대사" 패턴을 임시 플레이스홀더로 보호
+  const v520Placeholders: string[] = [];
+  const v520Pattern = /\[([^\]]{1,30})\]\s*(["\u201C\u201D])/g;
+  result = result.replace(v520Pattern, (match, speaker, quote) => {
+    const placeholder = `__V520_SPEAKER_${v520Placeholders.length}__${quote}`;
+    v520Placeholders.push(speaker);
+    return placeholder;
+  });
+
+  // 🔥 V520.7: ||| ###PERSONAS### 및 이후 모든 텍스트 완전 제거 (최우선 처리)
+  const personasIndex = result.indexOf("###PERSONAS###");
+  if (personasIndex !== -1) {
+    // ###PERSONAS### 앞의 ||| 구분자도 함께 제거
+    const beforePersonas = result.substring(0, personasIndex);
+    result = beforePersonas.replace(/\s*\|\|\|\s*$/, "").trim();
+  }
+
+  // 🎬 V520.20: "Scene N 시작 - 이전 장면에서..." 자동 생성 프롬프트 제거
+  result = result.replace(
+    /^Scene\s*\d+\s*시작\s*-\s*이전\s*장면에서\s*이어지는\s*이야기를?\s*자연스럽게\s*전개해\s*주세요\.?\s*$/gm,
+    "",
+  );
+
+  // 🛡️ V520.21: Sanitization 후 V520 화자 태그 복원
+  result = result
+    // 🔥 V520.14: 모든 NARRATOR 패턴 완벽 제거 (위치 무관, 최우선 처리)
+    // 모든 **...NARRATOR...** 변형 (이모지 포함/미포함, 공백 변형 모두 포함)
+    .replace(/\*\*[^*]*NARRATOR[^*]*\*\*/gi, "")
+    .replace(/\*\*[^*]*__NARRATOR__[^*]*\*\*/gi, "")
+    .replace(/__NARRATOR__\s*:?\s*/gi, "")
+    .replace(/NARRATOR\s*:?\s*/gi, "")
+    .replace(/\[\s*NARRATOR\s*\]/gi, "")
+    // 🔥 V520.12: **[이름]** 볼드 대괄호 패턴 제거 (이름만 추출하지 않고 전체 제거)
+    .replace(/\*\*\s*\[[^\]]+\]\s*\*\*/g, "")
+    // 🔥 V520.12: 줄 시작의 **이 :�** 역할 헤더 제거 (한글/영어 이름)
+    .replace(/^\*\*[가-힣A-Za-z\s]+\*\*\s*/gm, "")
+    // 🔥 V520.7: **⚖️ __NARRATOR__** 시작 패턴 완벽 제거
+    .replace(/^\*\*⚖️\s*__NARRATOR__\s*\*\*\s*/gm, "")
+    .replace(/^\*\*⚖️[^*]*\*\*\s*/gm, "")
+    // V520.5: 기타 bold 역할 헤더 제거
+    .replace(
+      /^\*\*[⚖️\u{1F5E3}\uFE0F💬🎭🎤👤🧑‍🎤🎬📢🎯✨🔊📣💡🌟⭐🎪🎨🎶🎵📖✍️🖊️]+\s*[^*\n]*\*\*\s*/gmu,
+      "",
+    )
+    // **💬 💬 토론자** 형식 완전 제거 (이모지 + 역할명) - 줄 시작에서만
+    .replace(
+      /^\*\*[\u{1F5E3}\uFE0F💬🎭🎤👤🧑‍🎤🎬📢🎯✨🔊📣💡🌟⭐🎪🎨🎶🎵]+\s*[\u{1F5E3}\uFE0F💬🎭🎤👤🧑‍🎤🎬📢🎯✨🔊📣💡🌟⭐🎪🎨🎶🎵]*\s*[^*\n]+\*\*\s*/gmu,
+      "",
+    )
+    // [name::icon::role] 메타데이터 제거 (줄 시작)
+    .replace(/^\[?[^:\[\]\n]+::[^:\[\]\n]+::[^:\[\]\n]*\]?\s*/gm, "")
+    // 중간의 메타데이터 제거
+    .replace(/\[([^\[\]]+)::([^\[\]]+)::([^\[\]]*)\]\s*/g, "")
+    // V520.4: ||| 턴 구분자 제거 (줄 시작/끝/독립)
+    .replace(/^\|\|\|\s*/gm, "")
+    .replace(/\s*\|\|\|\s*$/gm, "")
+    .replace(/\s*\|\|\|/g, "")
+    .trim();
+
+  // 🛡️ V520.21: V520 화자 태그 복원 - 플레이스홀더를 원래 [이름] 형식으로 되돌림
+  v520Placeholders.forEach((speaker, idx) => {
+    const placeholderPattern = new RegExp(
+      `__V520_SPEAKER_${idx}__(["\u201C\u201D])`,
+      "g",
+    );
+    result = result.replace(placeholderPattern, `[${speaker}] $1`);
+  });
+
+, "i");
+  const lines = result.split("\n");
+  if (lines.length > 0 && v557Pattern.test(lines[0].trim())) {
+    lines.shift();
+    while (lines.length > 0 && lines[0].trim() === "") {
+      lines.shift();
+    }
+    result = lines.join("\n");
+  }
+
   return result;
 };
 
