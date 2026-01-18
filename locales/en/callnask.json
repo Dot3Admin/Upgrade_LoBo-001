@@ -391,5 +391,16 @@
     "saveAndMove": "Save & Continue",
     "myArchive": "My Archive",
     "items": "items"
+  },
+  "title": {
+    "untitled": "Untitled",
+    "copyrightWarningTitle": "Copyright & Portrait Rights Notice",
+    "copyrightWarningMessage": "Using real people, companies, or brands in your creative work may raise portrait and copyright issues. All legal responsibility lies with the author. Please indicate that this is a work of fiction.",
+    "copyrightConfirm": "I Understand",
+    "copyrightCancel": "Cancel",
+    "editTitle": "Edit Title",
+    "editTitlePrompt": "Enter a new title:",
+    "titleSaved": "Title saved",
+    "titlePlaceholder": "Enter title"
   }
 }

@@ -391,5 +391,16 @@
     "saveAndMove": "저장 후 이동",
     "myArchive": "내 보관함",
     "items": "개"
+  },
+  "title": {
+    "untitled": "무제",
+    "copyrightWarningTitle": "저작권 및 초상권 안내",
+    "copyrightWarningMessage": "창작물에 실존 인물, 기업, 브랜드 등을 사용하는 경우 초상권 및 저작권 문제가 발생할 수 있습니다. 모든 법적 책임은 작성자에게 있으며, 허구의 창작물임을 명시해 주세요.",
+    "copyrightConfirm": "확인했습니다",
+    "copyrightCancel": "취소",
+    "editTitle": "제목 편집",
+    "editTitlePrompt": "새 제목을 입력하세요:",
+    "titleSaved": "제목이 저장되었습니다",
+    "titlePlaceholder": "제목을 입력하세요"
   }
 }

@@ -349,5 +349,16 @@
     "save": "Guardar",
     "archive": "Archivar",
     "changesCount": "({{count}} cambios)"
+  },
+  "title": {
+    "untitled": "Sin titulo",
+    "copyrightWarningTitle": "Aviso de derechos de autor y de imagen",
+    "copyrightWarningMessage": "El uso de personas reales, empresas o marcas en tu trabajo creativo puede generar problemas de derechos de imagen y de autor. Toda responsabilidad legal recae en el autor. Por favor, indica que es una obra de ficcion.",
+    "copyrightConfirm": "Entendido",
+    "copyrightCancel": "Cancelar",
+    "editTitle": "Editar titulo",
+    "editTitlePrompt": "Ingresa un nuevo titulo:",
+    "titleSaved": "Titulo guardado",
+    "titlePlaceholder": "Ingresa el titulo"
   }
 }

@@ -349,5 +349,16 @@
     "save": "保存",
     "archive": "保管",
     "changesCount": "({{count}}件変更)"
+  },
+  "title": {
+    "untitled": "無題",
+    "copyrightWarningTitle": "著作権・肖像権についてのご案内",
+    "copyrightWarningMessage": "実在する人物、企業、ブランド等を使用した創作物は、肖像権や著作権の問題が生じる可能性があります。法的責任は全て作成者にあります。フィクションであることを明記してください。",
+    "copyrightConfirm": "了解しました",
+    "copyrightCancel": "キャンセル",
+    "editTitle": "タイトルを編集",
+    "editTitlePrompt": "新しいタイトルを入力してください：",
+    "titleSaved": "タイトルが保存されました",
+    "titlePlaceholder": "タイトルを入力"
   }
 }

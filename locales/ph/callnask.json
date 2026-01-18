@@ -349,5 +349,16 @@
     "save": "I-save",
     "archive": "Archive",
     "changesCount": "({{count}} pagbabago)"
+  },
+  "title": {
+    "untitled": "Walang pamagat",
+    "copyrightWarningTitle": "Abiso sa Copyright at Portrait Rights",
+    "copyrightWarningMessage": "Ang paggamit ng tunay na tao, kumpanya, o brand sa iyong likhang sining ay maaaring magdulot ng problema sa portrait at copyright rights. Lahat ng legal na responsibilidad ay nasa may-akda. Mangyaring ipahiwatig na ito ay isang gawa ng kathang-isip.",
+    "copyrightConfirm": "Naiintindihan ko",
+    "copyrightCancel": "Kanselahin",
+    "editTitle": "I-edit ang pamagat",
+    "editTitlePrompt": "Maglagay ng bagong pamagat:",
+    "titleSaved": "Na-save ang pamagat",
+    "titlePlaceholder": "Ilagay ang pamagat"
   }
 }

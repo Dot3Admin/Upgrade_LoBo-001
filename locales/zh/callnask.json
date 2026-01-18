@@ -349,5 +349,16 @@
     "save": "保存",
     "archive": "收藏",
     "changesCount": "({{count}}项更改)"
+  },
+  "title": {
+    "untitled": "无题",
+    "copyrightWarningTitle": "版权与肖像权提示",
+    "copyrightWarningMessage": "在创作中使用真实人物、公司或品牌可能会引发肖像权和版权问题。所有法律责任由作者承担。请注明这是虚构作品。",
+    "copyrightConfirm": "我已了解",
+    "copyrightCancel": "取消",
+    "editTitle": "编辑标题",
+    "editTitlePrompt": "请输入新标题：",
+    "titleSaved": "标题已保存",
+    "titlePlaceholder": "输入标题"
   }
 }
