@@ -2792,6 +2792,8 @@ export default function CallNAskUnified({
 
   // 🎬 V160.9: 팬픽 불러오기 시 로드된 메시지 수 - 이 수를 초과해야 scene 전환 트리거
   const loadedDisplayedMessagesLengthRef = useRef<number>(0);
+  // 🎬 V132.6: watchModeTurns ref - Director Mode 저장/취소 시 사용
+  const watchTurnsRef = useRef<typeof watchModeTurns>([]);
   // 🎬 V132.6: watchTurnsRef와 watchModeTurns 동기화
   useEffect(() => {
     watchTurnsRef.current = watchModeTurns;
