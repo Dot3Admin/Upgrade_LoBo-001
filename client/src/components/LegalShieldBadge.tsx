@@ -73,7 +73,9 @@ export function LegalShieldBadge({
         ) : (
           <Shield size={iconSize} />
         )}
-        <span>{variant === 'compact' ? compactText : badgeText}</span>
+        <span className={variant === 'header' ? 'hidden sm:inline' : ''}>
+          {variant === 'compact' ? compactText : badgeText}
+        </span>
       </button>
 
       <Dialog open={showInfoDialog} onOpenChange={setShowInfoDialog}>
