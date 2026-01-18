@@ -18012,7 +18012,7 @@ export default function CallNAskUnified({
               {/* 🔖 V552: 왼쪽 책갈피 영역 - 현재 보이는 Scene/Turn만 표시, 드래그로 스크롤 */}
               {selectedGenre && viewMode === "CHAT" && sceneHistory.length > 0 && (
                 <div 
-                  className="sticky top-0 h-full w-10 flex-shrink-0 z-10 flex flex-col items-start justify-center"
+                  className="absolute left-0 top-1/2 -translate-y-1/2 z-20 flex flex-col items-start"
                   data-testid="bookmark-container"
                 >
                   {/* 드래그 가능한 책갈피 */}
