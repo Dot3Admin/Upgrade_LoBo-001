@@ -14197,7 +14197,7 @@ export default function CallNAskUnified({
             className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-lg font-medium transition-all ${
               !hasMinChars || !hasGenre
                 ? "bg-slate-700 text-slate-500 cursor-not-allowed"
-                : "bg-gradient-to-r from-purple-500 to-purple-400 hover:from-purple-400 hover:to-purple-300 text-white shadow-lg ring-2 ring-purple-400/30"
+                : "bg-gradient-to-r from-purple-600 to-fuchsia-500 hover:from-purple-500 hover:to-fuchsia-400 text-white font-bold shadow-xl shadow-purple-500/40 ring-2 ring-white/50"
             }`}
             data-testid="button-next-to-chat-footer"
           >
