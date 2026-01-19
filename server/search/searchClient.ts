@@ -8949,10 +8949,59 @@ ${conversationHistory.slice(-3).map((turn, i) => {
       
       // 🎬 V109.0 + V113.0 + V310.0: 창작 장르 + 캐릭터 격리 강화 + 캐릭터 설정 파싱
       const genre = options?.scenarioContext?.genre || '';
-      const characters = options?.scenarioContext?.characters || [];
+      let characters = options?.scenarioContext?.characters || [];
       // V510.0: Genre 2.0 - 모든 팬픽 장르는 창작 장르로 처리
       // V535.0: 빙의물(possession), 기타(other) 추가 - V520 Visual Narrative 적용
       const isCreativeGenre = ['romance', 'possession', 'regression', 'office', 'fantasy', 'comedy', 'fanfic', 'school', 'other'].includes(genre.toLowerCase());
+      
+      // 🎬 V560.0: 캐릭터가 비어있으면 질문에서 자동 추출 (창작 장르 한정)
+      if (isCreativeGenre && characters.length === 0 && topic) {
+        // 괄호 내 쉼표를 무시하고 이름 분리하는 파서
+        const splitByCommaRespectingParens = (str: string): string[] => {
+          const result: string[] = [];
+          let current = '';
+          let depth = 0;
+          for (const char of str) {
+            if (char === '(' || char === '（') depth++;
+            else if (char === ')' || char === '）') depth--;
+            else if (char === ',' && depth === 0) {
+              if (current.trim()) result.push(current.trim());
+              current = '';
+              continue;
+            }
+            current += char;
+          }
+          if (current.trim()) result.push(current.trim());
+          return result;
+        };
+        
+        // 장르 키워드 이전 부분만 추출
+        const genreKeywords = ['로맨스', '판타지', '빙의', '회귀', '학원', '오피스', '코미디', '써줘', '만들어', '이야기', 'romance', 'fantasy', 'school', 'office', 'story'];
+        let namesPart = topic;
+        
+        for (const keyword of genreKeywords) {
+          const idx = namesPart.toLowerCase().indexOf(keyword.toLowerCase());
+          if (idx > 0) {
+            namesPart = namesPart.substring(0, idx).trim();
+            break;
+          }
+        }
+        
+        // 선행 설명자 제거: "캐릭터 ", "캐릭터:", "등장인물 " 등
+        namesPart = namesPart.replace(/^(캐릭터|등장인물|주인공|characters?)[\s:：]+/i, '');
+        
+        // 쉼표가 있으면 괄호를 존중하며 분리
+        if (namesPart.includes(',')) {
+          const extractedNames = splitByCommaRespectingParens(namesPart)
+            .filter(n => n.length >= 1 && !/^(로맨스|판타지|빙의|회귀|학원|오피스|코미디)$/i.test(n));
+          
+          if (extractedNames.length >= 1) {
+            characters = extractedNames;
+            console.log(`[🎬 V560.0] 질문에서 캐릭터 자동 추출: "${topic}" → [${characters.join(', ')}]`);
+          }
+        }
+      }
+      
       const hasExplicitCast = characters.length > 0;
       
       // 🎭 V310.0: Parse character inputs - "이름(설정)" → displayName + characterTrait
@@ -9546,12 +9595,11 @@ ${Object.entries(narrativeState.characterStates).map(([pair, state]) => `- ${pai
   • 대사만 나열하는 '핑퐁 현상'을 절대 금지!
   • 모든 대사 전후에 반드시 1-2문장의 서술문 삽입!
 
-📚 **Few-Shot 문학 예시 (이 톤을 100% 복제하라!):**
+📚 **Few-Shot 문학 스타일 (이 기법을 적용하라!):**
 
 【서술형 지문 Standard】
-✅ "유진은 장난스레 웃었지만, 창문에 비친 그녀의 눈동자는 진심을 담은 듯 깊게 가라앉아 있었다."
-✅ "정국은 입술을 깨물며 고개를 돌렸다. 쏟아지는 빗줄기가 그의 복잡한 심경을 대변하는 듯했다."
-✅ "장원영은 미소를 지었지만, 그 미소 아래에는 형언할 수 없는 쓸쓸함이 스며 있었다."
+✅ "[캐릭터]는 장난스레 웃었지만, 창문에 비친 눈동자는 진심을 담은 듯 깊게 가라앉아 있었다."
+✅ "[캐릭터]는 입술을 깨물며 고개를 돌렸다. 쏟아지는 빗줄기가 복잡한 심경을 대변하는 듯했다."
 ✅ "그가 말을 멈추자, 침묵이 방 안을 가득 채웠다. 시계 초침 소리만이 두 사람 사이를 오갔다."
 
 【내적 독백 Format】 - 반드시 작은따옴표('...')로 구분!
@@ -9560,11 +9608,15 @@ ${Object.entries(narrativeState.characterStates).map(([pair, state]) => `- ${pai
 ✅ 그의 마음 한편에서 작은 목소리가 속삭였다. '지금 아니면 영원히 후회할 거야.'
 
 【대사 + 서술 통합 예시】
-✅ 유진: "오빠, 나 오늘 예쁘지?"
-   유진은 장난스레 물었지만, 그녀의 눈동자에는 진심이 서려 있었다.
-   '이 질문에 어떻게 대답할까...' 정국은 잠시 망설였다.
-✅ 정국: "...항상 예뻐."
+✅ [캐릭터A]: "대사 내용"
+   서술문으로 감정/행동 묘사 추가
+   '내적 독백' 으로 심리 표현
+✅ [캐릭터B]: "응답 대사"
    짧은 대답이었지만, 그 안에 담긴 무게는 결코 가볍지 않았다.
+
+🚨 **V560.0 플롯 독창성 필수:**
+- 위 예시는 **문체 기법** 안내일 뿐, 구체적 상황/대사를 복사하지 마라!
+- 사용자가 제시한 캐릭터와 설정으로 **완전히 새로운 장면** 생성!
 
 【필수 규칙】
 🔴 모든 dialogue_turn의 text 필드에 **대사 + 서술문**을 함께 포함!
@@ -9604,7 +9656,7 @@ ${Object.entries(narrativeState.characterStates).map(([pair, state]) => `- ${pai
 그녀는 말없이 고개를 끄덕였다.
 
 ❌ 잘못된 예시:
-정국: "오늘도 비가 오네."  ← 이름표 금지!
+이름: "대사"  ← 이름표 금지!
 
 【2. 화자 식별 3가지 기술】
 🔴 "이름:" 형식 금지! 대신:
@@ -9633,13 +9685,12 @@ ${Object.entries(narrativeState.characterStates).map(([pair, state]) => `- ${pai
   • Absolutely FORBID the 'ping-pong phenomenon' of only listing dialogues!
   • Every dialogue MUST have 1-2 sentences of narration before/after!
 
-📚 **Few-Shot Literary Examples (Copy this tone 100%!):**
+📚 **Few-Shot Literary Style Guide (Apply these techniques!):**
 
 【Narrative Standard】
-✅ "Yujin smiled playfully, but her eyes reflected in the window seemed to hold a deep sincerity."
-✅ "Jungkook bit his lip and turned away. The pouring rain seemed to speak for his complicated feelings."
-✅ "Wonyoung smiled, but beneath that smile lay an inexplicable loneliness."
-✅ "When he stopped speaking, silence filled the room. Only the ticking of the clock passed between them."
+✅ "[Character] smiled playfully, but their eyes reflected in the window seemed to hold a deep sincerity."
+✅ "[Character] bit their lip and turned away. The pouring rain seemed to speak for their complicated feelings."
+✅ "When they stopped speaking, silence filled the room. Only the ticking of the clock passed between them."
 
 【Internal Monologue Format】 - Use single quotes ('...')!
 ✅ 'What if this joke is actually serious?' she asked herself.
@@ -9647,11 +9698,15 @@ ${Object.entries(narrativeState.characterStates).map(([pair, state]) => `- ${pai
 ✅ A small voice whispered in his heart. 'If not now, you'll regret it forever.'
 
 【Dialogue + Narration Integration】
-✅ Yujin: "Oppa, do I look pretty today?"
-   Yujin asked playfully, but her eyes held genuine sincerity.
-   'How should I answer this...' Jungkook hesitated for a moment.
-✅ Jungkook: "...Always pretty."
+✅ [CharacterA]: "dialogue content"
+   Add emotional/action description in narration
+   'Internal monologue' for psychology
+✅ [CharacterB]: "response dialogue"
    It was a short answer, but the weight within it was not light at all.
+
+🚨 **V560.0 Plot Originality Required:**
+- Above are STYLE examples only - DO NOT copy specific situations/dialogues!
+- Generate a **completely original scene** using user-provided characters and settings!
 
 【Required Rules】
 🔴 Every dialogue_turn's text field must include **dialogue + narration**!
@@ -9691,7 +9746,7 @@ He turned and looked out the window. The rain had begun to fall.
 She nodded silently at his words.
 
 ❌ Wrong:
-Jungkook: "It's raining again."  ← No name labels!
+Name: "dialogue"  ← No name labels!
 
 【2. 3 Speaker Identification Techniques】
 🔴 NO "Name:" format! Instead use:
@@ -10662,12 +10717,17 @@ ${literaryEnrichment}
   - [이름] 태그는 화면에서 숨겨지고, 대사에 화자별 고유 색상이 입혀진다
   - 독자는 기호 없이 순수한 소설만 보되, 대사 색깔로 화자 구분
 
-✅ **올바른 예시 (V520.4):**
-어둠이 짙게 드리운 낡은 강당, 졸업 파티의 열기가 싸늘하게 식어가는 시간. 벽장 안, 좁은 공간에 갇힌 정국은 유진의 존재에 숨조차 제대로 쉴 수 없었다. 심장이 미친 듯이 쿵쾅거렸다. '젠장, 왜 하필 이런 상황에…'
-[정국] "미안, 너무 좁지?"
+✅ **올바른 형식 예시 (V520.4):**
+[서술] 감각적 배경 묘사 + 캐릭터 심리 + 내적 독백('작은따옴표')
+[캐릭터A] "대사" ← 반드시 [이름] "대사" 형식!
+[서술] 상대방의 반응, 신체 감각 묘사, 긴장감
+[캐릭터B] "대사"
 
-좁은 틈 안에서 그의 손이 슬며시 허리를 감싸 안았을 때, 유진은 숨을 멈췄다. 옷 사이로 전해지는 손바닥의 열기가 피부를 태우는 것 같았다. 심장이 미친 듯이 뛰었고, 그 소리가 그에게도 들릴 것 같아 숨을 죽였다. '미쳤어. 이러면 안 되는데.'
-[유진] "아... 뭐야, 오빠 심장 진짜 빨리 뛰네?"
+🚨 **플롯 독창성 필수 (V560.0):**
+❌ 위 형식은 **서식 예시**일 뿐, 이 장면/설정을 복사하지 마라!
+❌ 졸업파티, 벽장, 숨바꼭질 등 특정 상황 복사 금지!
+✅ 사용자가 제시한 상황/설정/캐릭터로 **완전히 새로운 이야기** 생성!
+✅ 매번 다른 장소, 다른 계기, 다른 전개를 창작하라!
 
 **[창작 최우선 원칙]**
 ✅ 감정을 '설명'하지 말고 '묘사'하라 (Show, Don't Tell)
@@ -10693,9 +10753,9 @@ ${literaryEnrichment}
 
 🎭 **섹시 코미디 - 민망함 극대화**
 - 제3자 등장 시 "누가 봐도 오해할 자세"로 설정!
-- 병맛 주인공: "아 이거 그... 하 씨발... 이게 아닌데...!"
-- 발칙한 도발: "심장 뛰는 거 손바닥으로 다 느껴지는데~?"
-- Savage 독설: "숨바꼭질? 둘이서? 벽장 안에서? 저자세로? ㅋㅋㅋ 창의적이다~"
+- 병맛 주인공: 당황하며 변명하는 대사
+- 발칙한 도발: 상대방을 놀리는 대사
+- Savage 독설: 상황을 꼬집는 재치있는 대사
 
 ❌ **금지: "따뜻하네", "설렜다" 같은 완곡한 표현!**
 ✅ **필수: 본능적 갈증, 노골적 텐션, 멘붕 유발 대사!**
