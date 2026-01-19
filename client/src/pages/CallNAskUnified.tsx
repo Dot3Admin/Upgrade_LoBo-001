@@ -12905,11 +12905,23 @@ export default function CallNAskUnified({
       content: string;
     },
   ) => {
-    // 🎬 V541: 전방위 입력 차단 - 8씬 이후 직접 입력도 차단
-    // sceneHistory가 존재하면 시나리오 세션으로 판단 (장르 무관하게 적용)
-    if (sceneHistory.length >= 8) {
+    // 🎬 V541: 전방위 입력 차단 및 경고
+    const currentSceneCount = sceneHistory.length;
+    
+    // 8씬 이후 차단
+    if (currentSceneCount >= 8) {
       setShowSceneLimitModal(true);
       return;
+    }
+    
+    // 6-7씬 경고 (토스트 표시 후 계속 진행)
+    if (currentSceneCount >= 6 && currentSceneCount < 8) {
+      toast({
+        title: t('callnask:sceneWarning.memoryWeakening'),
+        description: t('callnask:sceneWarning.recommendConclude'),
+        variant: 'default',
+        duration: 4000,
+      });
     }
     
     // 🎯 Step 206 Fix: ref 기반 동기적 가드 (React 상태 업데이트 전 race condition 방지)
@@ -22005,8 +22017,11 @@ export default function CallNAskUnified({
                           setFanficOptions(lastScene.fanficOptions);
                         }
                       }}
+                      disabled={sceneHistory.length >= 8}
                       className={`px-3 py-1.5 text-xs rounded-full transition-all ${
-                        directorsNoteMode === "new"
+                        sceneHistory.length >= 8
+                          ? "bg-slate-800 text-slate-500 cursor-not-allowed opacity-50"
+                          : directorsNoteMode === "new"
                           ? "bg-green-600 text-white"
                           : "bg-slate-700 text-slate-400 hover:bg-slate-600"
                       }`}
