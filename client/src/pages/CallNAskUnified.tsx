@@ -17174,7 +17174,7 @@ export default function CallNAskUnified({
 
                     {/* 편집 모드 표시 */}
                     <div className="flex-1 flex items-center justify-center">
-                      <span className="text-sm text-white font-semibold bg-purple-600/80 px-3 py-1 rounded-full">
+                      <span className="text-sm text-purple-200 font-bold">
                         ✏️ {t('callnask:editMode.title')}{" "}
                         {Object.keys(directorEditedMessages).length > 0 &&
                           t('callnask:editMode.changesCount', { count: Object.keys(directorEditedMessages).length })}
