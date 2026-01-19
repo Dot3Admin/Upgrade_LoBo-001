@@ -17311,6 +17311,7 @@ export default function CallNAskUnified({
                         displayedMessages.length >= 1) && (
                         <button
                           onClick={() => {
+                            if (!hasUnsavedChanges) return;
                             const success = handleManualSave();
                             if (success) {
                               console.log(
@@ -17318,10 +17319,11 @@ export default function CallNAskUnified({
                               );
                             }
                           }}
+                          disabled={!hasUnsavedChanges}
                           className={`flex-shrink-0 flex items-center gap-1.5 px-3 py-2 text-sm font-medium rounded-lg transition-colors ${
                             hasUnsavedChanges
-                              ? "text-emerald-600 bg-white border border-emerald-400 hover:bg-emerald-50 hover:border-emerald-500 animate-pulse"
-                              : "text-purple-600 bg-white border border-purple-300 hover:bg-purple-100"
+                              ? "text-white bg-emerald-500 border border-emerald-500 hover:bg-emerald-600 hover:border-emerald-600 shadow-md shadow-emerald-500/30"
+                              : "text-slate-400 bg-slate-200 border border-slate-300 cursor-not-allowed opacity-60"
                           }`}
                           data-testid="button-manual-save"
                         >
