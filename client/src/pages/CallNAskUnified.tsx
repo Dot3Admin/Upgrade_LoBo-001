@@ -106,6 +106,7 @@ import {
   Copy,
   FileText,
   FolderOpen,
+  Eye,
 } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 // NodeBar removed - replaced by inline TeaserCarousel (Step 16)
@@ -23813,8 +23814,8 @@ export default function CallNAskUnified({
                           📚 {combinedGenre}
                         </p>
 
-                        {/* 4. 파일 크기 + 수정일 (i18n 라벨) */}
-                        <div className="flex items-center gap-3 text-[11px] text-slate-500">
+                        {/* 4. 파일 크기 + 수정일 + 뷰 + 좋아요 (i18n 라벨) */}
+                        <div className="flex items-center gap-3 text-[11px] text-slate-500 flex-wrap">
                           <span>
                             💾 {t("callnask:archive.fileSize")}: {fileSizeStr}
                           </span>
@@ -23824,6 +23825,15 @@ export default function CallNAskUnified({
                               {lastModifiedStr}
                             </span>
                           )}
+                          {/* V564: 뷰와 좋아요 정보 표시 */}
+                          <span className="flex items-center gap-1">
+                            <Eye className="w-3 h-3" />
+                            {fanfic.viewCount || 0}
+                          </span>
+                          <span className="flex items-center gap-1">
+                            <Heart className={`w-3 h-3 ${(fanfic.likeCount || 0) > 0 ? "fill-rose-400 text-rose-400" : "text-slate-500"}`} />
+                            {fanfic.likeCount || 0}
+                          </span>
                         </div>
 
                         {/* 5. 하단 액션 바 (공개토글 | URL복사 | 삭제) */}
