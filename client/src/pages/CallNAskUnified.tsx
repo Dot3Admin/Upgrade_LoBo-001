@@ -14389,9 +14389,9 @@ export default function CallNAskUnified({
                 genreLabelMap[selectedGenre] ||
                 genreLabelMap["fanfic"] ||
                 "Fanfic";
-              // V560: topic에서 레거시 "캐릭터, 캐릭터 장르" 형식 제거
-              // scenarioContext에 characters와 genre가 별도로 전달되므로 topic은 사용자 입력만 사용
-              const topic = messageInput.trim() || "";
+              // V560.6: topic에서 레거시 "캐릭터, 캐릭터 장르" 형식 제거
+              // 빈 topic은 submitQuestion에서 조기 종료되므로 장르 이름을 기본값으로 사용
+              const topic = messageInput.trim() || genreLabel;
               // V558: Auto-generate title immediately when starting scenario
               const existingTitlesForNext = getSavedFanfics().map(f => f.title);
               const autoTitleForNext = generateAutoTitle(existingTitlesForNext);
