@@ -17165,7 +17165,7 @@ export default function CallNAskUnified({
                   <>
                     <button
                       onClick={cancelDirectorMode}
-                      className="flex-shrink-0 flex items-center gap-1.5 px-3 py-3 text-sm font-medium text-purple-200 bg-purple-900/60 border border-purple-700/50 rounded-lg hover:bg-purple-800/70 hover:border-purple-600 transition-colors"
+                      className="flex-shrink-0 flex items-center gap-1.5 px-3 py-3 text-sm font-medium text-slate-100 bg-slate-600 border border-slate-500 rounded-lg hover:bg-slate-500 hover:border-slate-400 transition-colors shadow-sm"
                       data-testid="button-director-cancel"
                     >
                       <X className="w-4 h-4" />
@@ -17174,7 +17174,7 @@ export default function CallNAskUnified({
 
                     {/* 편집 모드 표시 */}
                     <div className="flex-1 flex items-center justify-center">
-                      <span className="text-sm text-purple-300 font-medium">
+                      <span className="text-sm text-amber-300 font-semibold drop-shadow-sm">
                         ✏️ {t('callnask:editMode.title')}{" "}
                         {Object.keys(directorEditedMessages).length > 0 &&
                           t('callnask:editMode.changesCount', { count: Object.keys(directorEditedMessages).length })}
@@ -17197,7 +17197,7 @@ export default function CallNAskUnified({
                     {selectedGenre && isCreativeGenreFE(selectedGenre) && (
                       <button
                         onClick={handleSaveFanfic}
-                        className="flex-shrink-0 flex items-center gap-1.5 px-3 py-3 text-sm font-medium text-fuchsia-300 bg-fuchsia-900/30 border border-fuchsia-700/50 rounded-lg hover:bg-fuchsia-900/50 hover:border-fuchsia-500 transition-colors"
+                        className="flex-shrink-0 flex items-center gap-1.5 px-3 py-3 text-sm font-medium text-white bg-rose-600 border border-rose-500 rounded-lg hover:bg-rose-500 hover:border-rose-400 transition-colors shadow-sm"
                         data-testid="button-fanfic-save"
                       >
                         <Heart className="w-4 h-4" />
