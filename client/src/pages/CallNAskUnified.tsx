@@ -17165,7 +17165,7 @@ export default function CallNAskUnified({
                   <>
                     <button
                       onClick={cancelDirectorMode}
-                      className="flex-shrink-0 flex items-center gap-1.5 px-3 py-3 text-sm font-medium text-slate-100 bg-slate-600 border border-slate-500 rounded-lg hover:bg-slate-500 hover:border-slate-400 transition-colors shadow-sm"
+                      className="flex-shrink-0 flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-slate-600 bg-white border border-slate-300 rounded-lg hover:bg-slate-100 hover:border-slate-400 transition-colors"
                       data-testid="button-director-cancel"
                     >
                       <X className="w-4 h-4" />
@@ -17186,7 +17186,11 @@ export default function CallNAskUnified({
                       disabled={
                         Object.keys(directorEditedMessages).length === 0
                       }
-                      className="flex-shrink-0 flex items-center gap-1.5 px-3 py-3 text-sm font-medium text-white bg-purple-600 border border-purple-500 rounded-lg hover:bg-purple-500 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                      className={`flex-shrink-0 flex items-center gap-1.5 px-3 py-2 text-sm font-medium rounded-lg transition-colors ${
+                        Object.keys(directorEditedMessages).length > 0
+                          ? "text-white bg-emerald-500 border border-emerald-500 hover:bg-emerald-600 shadow-md shadow-emerald-500/30"
+                          : "text-slate-400 bg-slate-200 border border-slate-300 cursor-not-allowed opacity-60"
+                      }`}
                       data-testid="button-director-save"
                     >
                       <Save className="w-4 h-4" />
@@ -17198,7 +17202,11 @@ export default function CallNAskUnified({
                       <button
                         onClick={handleSaveFanfic}
                         disabled={Object.keys(directorEditedMessages).length === 0}
-                        className="flex-shrink-0 flex items-center gap-1.5 px-3 py-3 text-sm font-medium text-white bg-fuchsia-500/80 border border-fuchsia-400/60 rounded-lg hover:bg-fuchsia-500 hover:border-fuchsia-400 transition-colors disabled:bg-fuchsia-900/40 disabled:text-fuchsia-300/60 disabled:border-fuchsia-700/40 disabled:cursor-not-allowed"
+                        className={`flex-shrink-0 flex items-center gap-1.5 px-3 py-2 text-sm font-medium rounded-lg transition-colors ${
+                          Object.keys(directorEditedMessages).length > 0
+                            ? "text-fuchsia-600 bg-white border border-fuchsia-400 hover:bg-fuchsia-50 hover:border-fuchsia-500"
+                            : "text-slate-400 bg-slate-200 border border-slate-300 cursor-not-allowed opacity-60"
+                        }`}
                         data-testid="button-fanfic-save"
                       >
                         <Heart className="w-4 h-4" />
