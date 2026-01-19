@@ -22783,7 +22783,7 @@ export default function CallNAskUnified({
                           className="fixed inset-0 z-40"
                           onClick={() => setShowAIRecommendOptions(false)}
                         />
-                        <div className="absolute left-0 right-0 bottom-full mb-2 bg-gradient-to-b from-slate-800 to-slate-900 border border-purple-500/50 rounded-lg shadow-xl shadow-purple-500/10 z-50 overflow-hidden">
+                        <div className="absolute left-1/2 -translate-x-1/2 w-[70vw] sm:w-[280px] bottom-full mb-2 bg-gradient-to-b from-slate-800 to-slate-900 border border-purple-500/50 rounded-lg shadow-xl shadow-purple-500/10 z-50 overflow-hidden">
                           <div className="px-3 py-2 bg-gradient-to-r from-purple-600/20 to-blue-600/20 border-b border-purple-500/30">
                             <span className="text-xs font-medium text-purple-300">
                               {t("callnask:director.selectDevelopment")}
