@@ -5402,8 +5402,12 @@ export default function CallNAskUnified({
     // V557: 제목 자동 생성
     const existingTitles = getSavedFanfics().map(f => f.title);
     // V557: 캐릭터+장르 패턴 감지 - "X vs Y 장르" 형태면 자동 제목 생성
-      const isCharGenrePattern = scenarioFields.title && /^.+ vs .+/.test(scenarioFields.title);
-      const autoTitle = (!scenarioFields.title || isCharGenrePattern) ? generateAutoTitle(existingTitles) : scenarioFields.title;
+      // V560: 레거시 제목 패턴 확장 - "X vs Y" 및 "X, Y 장르" 패턴 모두 감지
+      const isLegacyTitlePattern = scenarioFields.title && (
+        /^.+ vs .+/.test(scenarioFields.title) || // "X vs Y" 패턴
+        /^.+,s*.+s+(?:로맨스|회귀|직장인|학원|코미디|팬픽|romance|regression|office|school|comedy|fanfic)$/i.test(scenarioFields.title) // "X, Y 장르" 패턴
+      );
+      const autoTitle = (!scenarioFields.title || isLegacyTitlePattern) ? generateAutoTitle(existingTitles) : scenarioFields.title;
 
     const previewText = turnsToSave
       .slice(0, 2)
@@ -7568,11 +7572,14 @@ export default function CallNAskUnified({
         .join(" ")
         .slice(0, 100);
 
-      // V557: 제목 자동 생성 - scenarioFields.title 우선, 없으면 generateAutoTitle 사용
+      // V560: 제목 자동 생성 - scenarioFields.title 우선, 없으면 generateAutoTitle 사용
       const existingTitles = getSavedFanfics().map(f => f.title);
-      // V557: 캐릭터+장르 패턴 감지 - "X vs Y 장르" 형태면 자동 제목 생성
-      const isCharGenrePattern = scenarioFields.title && /^.+ vs .+/.test(scenarioFields.title);
-      const autoTitle = (!scenarioFields.title || isCharGenrePattern) ? generateAutoTitle(existingTitles) : scenarioFields.title;
+      // V560: 레거시 제목 패턴 확장 - "X vs Y" 및 "X, Y 장르" 패턴 모두 감지
+      const isLegacyTitlePattern = scenarioFields.title && (
+        /^.+ vs .+/.test(scenarioFields.title) || // "X vs Y" 패턴
+        /^.+,s*.+s+(?:로맨스|회귀|직장인|학원|코미디|팬픽|romance|regression|office|school|comedy|fanfic)$/i.test(scenarioFields.title) // "X, Y 장르" 패턴
+      );
+      const autoTitle = (!scenarioFields.title || isLegacyTitlePattern) ? generateAutoTitle(existingTitles) : scenarioFields.title;
 
       const now = Date.now();
 
