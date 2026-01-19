@@ -17186,7 +17186,7 @@ export default function CallNAskUnified({
                       disabled={
                         Object.keys(directorEditedMessages).length === 0
                       }
-                      className={`flex-shrink-0 flex items-center gap-1.5 px-3 py-2 text-sm font-medium rounded-lg transition-colors ${
+                      className={`flex-shrink-0 flex items-center gap-1.5 px-2 sm:px-3 py-2 text-sm font-medium rounded-lg transition-colors ${
                         Object.keys(directorEditedMessages).length > 0
                           ? "text-white bg-emerald-500 border border-emerald-500 hover:bg-emerald-600 shadow-md shadow-emerald-500/30"
                           : "text-slate-400 bg-slate-200 border border-slate-300 cursor-not-allowed opacity-60"
@@ -17202,7 +17202,7 @@ export default function CallNAskUnified({
                       <button
                         onClick={handleSaveFanfic}
                         disabled={Object.keys(directorEditedMessages).length === 0}
-                        className={`flex-shrink-0 flex items-center gap-1.5 px-3 py-2 text-sm font-medium rounded-lg transition-colors ${
+                        className={`flex-shrink-0 flex items-center gap-1.5 px-2 sm:px-3 py-2 text-sm font-medium rounded-lg transition-colors ${
                           Object.keys(directorEditedMessages).length > 0
                             ? "text-fuchsia-600 bg-white border border-fuchsia-400 hover:bg-fuchsia-50 hover:border-fuchsia-500"
                             : "text-slate-400 bg-slate-200 border border-slate-300 cursor-not-allowed opacity-60"
@@ -17250,17 +17250,6 @@ export default function CallNAskUnified({
                       )}
                     </button>
 
-                    {/* 🎬 V531: Disclaimer 아이콘 버튼 (법적 고지 접근용, 44x44 모바일 터치 타겟) */}
-                    <button
-                      onClick={() => setShowDisclaimerSheet(true)}
-                      className="flex-shrink-0 flex items-center justify-center w-11 h-11 -ml-1 text-slate-500 hover:text-slate-400 hover:bg-slate-800/50 rounded-lg transition-colors"
-                      data-testid="button-disclaimer-icon"
-                      title="AI Disclaimer & Terms"
-                      aria-label="View AI Disclaimer and Terms"
-                    >
-                      <Info className="w-5 h-5" />
-                    </button>
-
                     {/* 🛡️ V537: Legal Shield 배지 (창작 장르 + 캐릭터 있을 때) */}
                     {selectedGenre &&
                       isCreativeGenreFE(selectedGenre) &&
@@ -17299,7 +17288,7 @@ export default function CallNAskUnified({
                       savedFanficsList.length > 0 && (
                         <button
                           onClick={() => setShowFanficLibrary(true)}
-                          className="flex-shrink-0 flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-purple-700 bg-white border border-purple-300 rounded-lg hover:bg-purple-100 hover:border-purple-400 transition-colors"
+                          className="flex-shrink-0 flex items-center gap-1 px-2 sm:px-3 py-2 text-sm font-medium text-purple-700 bg-white border border-purple-300 rounded-lg hover:bg-purple-100 hover:border-purple-400 transition-colors"
                           data-testid="button-fanfic-library"
                         >
                           <FolderOpen className="w-4 h-4" />
@@ -17333,7 +17322,7 @@ export default function CallNAskUnified({
                             }
                           }}
                           disabled={!hasUnsavedChanges}
-                          className={`flex-shrink-0 flex items-center gap-1.5 px-3 py-2 text-sm font-medium rounded-lg transition-colors ${
+                          className={`flex-shrink-0 flex items-center gap-1.5 px-2 sm:px-3 py-2 text-sm font-medium rounded-lg transition-colors ${
                             hasUnsavedChanges
                               ? "text-white bg-emerald-500 border border-emerald-500 hover:bg-emerald-600 hover:border-emerald-600 shadow-md shadow-emerald-500/30"
                               : "text-slate-400 bg-slate-200 border border-slate-300 cursor-not-allowed opacity-60"
@@ -17355,7 +17344,7 @@ export default function CallNAskUnified({
                         (displayedMessages.length === 0 &&
                           watchModeTurns.length === 0)
                       }
-                      className="flex-shrink-0 flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-purple-700 bg-white border border-purple-300 rounded-lg hover:bg-purple-100 hover:border-purple-400 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="flex-shrink-0 flex items-center gap-1.5 px-2 sm:px-3 py-2 text-sm font-medium text-purple-700 bg-white border border-purple-300 rounded-lg hover:bg-purple-100 hover:border-purple-400 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                       data-testid="button-director-edit"
                     >
                       <Edit3 className="w-4 h-4" />
