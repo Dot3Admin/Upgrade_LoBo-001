@@ -8613,7 +8613,7 @@ ${maxLength}자 이내의 압축된 요약본만 출력하세요 (설명 없이)
   // 🎬 V131.0 + Step 2: Director's Note - AI 추천 API (이전 Scene 정보, 캐스팅, 턴 수, 전개 방식 기반)
   app.post('/api/scenario/ai-recommend', async (req: any, res) => {
     try {
-      const { coreSituation, characters, genre, currentContext, previousScenes, targetTokens, currentSceneNumber, developmentMode, narrativeState } = req.body;
+      const { coreSituation, characters, genre, currentContext, previousScenes, targetTokens, currentSceneNumber, developmentMode, narrativeState, adultContent: requestAdultContent } = req.body;
       
       console.log(`[🎬 Step 2] Director's Note AI Recommend:`, {
         coreSituation: coreSituation?.substring(0, 50),
@@ -8934,7 +8934,7 @@ Based on the above information and **${modeConfig.name}** 전개 방식을 바�
           outputTokenCount: result.response.usageMetadata?.candidatesTokenCount || null,
           totalPromptLength: result.response.usageMetadata?.promptTokenCount || null,
           forceMaxTokens: targetTokens,
-          adultContent: false,
+          adultContent: !!requestAdultContent,
           genre: genre || null,
           model: 'gemini-2.5-flash',
           latencyMs: null,

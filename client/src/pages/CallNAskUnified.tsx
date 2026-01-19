@@ -6522,6 +6522,8 @@ export default function CallNAskUnified({
             // 🎬 V325: 선택된 전개 방식 (One-Click Flow)
             developmentMode: targetMode,
             narrativeState: scenarioFields.narrativeState,
+            // 🎬 V540-Final: 성인향 여부 (토큰 로깅용)
+            adultContent: scenarioOptionsV2.adultContent || false,
           }),
         });
 
