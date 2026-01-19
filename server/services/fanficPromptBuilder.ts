@@ -61,6 +61,8 @@ export type FanficTrope =
   | 'childhood_friends' // 소꿉친구
   | 'love_triangle';   // 삼각관계
 
+export type AdultIntensity = 'none' | 'soft' | 'medium' | 'v300';
+
 export interface FanficOptions {
   tone?: FanficTone | FanficTone[];  // V151.0: 복수 선택 지원
   style?: FanficStyle | FanficStyle[];  // V151.0: 복수 선택 지원
@@ -68,6 +70,7 @@ export interface FanficOptions {
   genre?: FanficGenre;
   trope?: FanficTrope | FanficTrope[];  // V151.0: 복수 선택 지원
   adultContent?: boolean; // 19+ 성인향 허용
+  adultIntensity?: AdultIntensity; // V300 고수위 모드
   // V521 HOME V2 드롭다운 옵션들
   relationship?: string;  // 관계 (연인, 친구, 라이벌 등)
   location?: string;      // 장소 (학교, 회사, 카페 등)

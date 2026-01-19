@@ -74,6 +74,12 @@ export type FanficTrope =
   | 'enemies_to_lovers' // 원수에서 연인 (NEW)
   | 'contract_relationship'; // 계약 관계 (NEW)
 
+export type AdultIntensity = 
+  | 'none'      // 성인향 없음
+  | 'soft'      // 암시적/로맨틱
+  | 'medium'    // 기존 성인향 (문학적)
+  | 'v300';     // V300 고수위 모드
+
 export interface FanficOptions {
   tone?: FanficTone | FanficTone[];
   style?: FanficStyle | FanficStyle[];
@@ -81,6 +87,7 @@ export interface FanficOptions {
   genre?: FanficGenre;
   trope?: FanficTrope | FanficTrope[];
   adultContent?: boolean;
+  adultIntensity?: AdultIntensity;
   // V524: Director's Note dropdown grid properties
   relationship?: string;  // 관계설정
   location?: string;      // 장소

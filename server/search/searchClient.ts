@@ -8487,6 +8487,7 @@ export async function generateDebateScenario(
   
   // 📖 V152.0: Final Creative Engine - 프롬프트 모듈화 + 장르 격리
   const scenarioCharacters = options?.scenarioContext?.characters || [];
+  const currentSceneNumber = options?.scenarioContext?.currentSceneNumber || 1;
   const literaryEnrichment = isCreativeGenreGlobal ? buildFinalCreativeEngine(
     fanficOptions,
     scenarioCharacters.map((c: any) => ({
@@ -8494,7 +8495,8 @@ export async function generateDebateScenario(
       description: c.description || c.role || '',
       speechStyle: c.speechStyle || ''
     })),
-    scenarioGenre  // 🎯 V152.0: 장르 정보 전달 - 코미디/팬픽 격리 지원
+    scenarioGenre,  // 🎯 V152.0: 장르 정보 전달 - 코미디/팬픽 격리 지원
+    currentSceneNumber  // 🔥 V300: 씬 번호 전달 (수위 에스컬레이션용)
   ) : '';
   
   if (isSummonScenario) {
