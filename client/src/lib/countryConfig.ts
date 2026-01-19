@@ -62,6 +62,18 @@ export const COUNTRY_CONFIGS: Record<CountryCode, CountryConfig> = {
       ceid: 'BR:pt-419',
     },
   },
+  th: {
+    code: 'th',
+    name: 'ภาษาไทย',
+    flag: '🇹🇭',
+    language: 'ภาษาไทย',
+    languageCode: 'th',
+    googleNewsParams: {
+      hl: 'th',
+      gl: 'TH',
+      ceid: 'TH:th',
+    },
+  },
   jp: {
     code: 'jp',
     name: '日本語',
@@ -84,18 +96,6 @@ export const COUNTRY_CONFIGS: Record<CountryCode, CountryConfig> = {
       hl: 'ko',
       gl: 'KR',
       ceid: 'KR:ko',
-    },
-  },
-  th: {
-    code: 'th',
-    name: 'ภาษาไทย',
-    flag: '🇹🇭',
-    language: 'ภาษาไทย',
-    languageCode: 'th',
-    googleNewsParams: {
-      hl: 'th',
-      gl: 'TH',
-      ceid: 'TH:th',
     },
   },
   cn: {
