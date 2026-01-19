@@ -23735,7 +23735,7 @@ export default function CallNAskUnified({
                   return (
                     <div
                       key={fanfic.id}
-                      className={`relative border-2 rounded-xl p-4 transition-all cursor-pointer group ${
+                      className={`relative border-2 rounded-xl p-4 transition-all cursor-pointer group select-none touch-manipulation ${
                         isCurrentlyEditing
                           ? "bg-emerald-900/40 border-emerald-500 ring-2 ring-emerald-400/50 shadow-lg shadow-emerald-500/20 hover:bg-emerald-900/50"
                           : "bg-slate-800/60 border-slate-700 hover:bg-slate-800 hover:border-pink-700/50"
@@ -23748,13 +23748,26 @@ export default function CallNAskUnified({
                           handleLoadFanfic(fanfic);
                         }
                       }}
+                      role="button"
+                      tabIndex={0}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          if (fanfic.isBlocked) {
+                            setBlockedFanficModal({ open: true, fanfic });
+                            setAppealText("");
+                          } else {
+                            handleLoadFanfic(fanfic);
+                          }
+                        }
+                      }}
                       data-testid={`fanfic-card-${fanfic.id}`}
                     >
                       {/* V536: 수직 레이아웃 리뉴얼 */}
-                      <div className="flex flex-col gap-2">
+                      <div className="flex flex-col gap-2 pointer-events-none">
                         {/* 1. 제목 + 차단/편집중 뱃지 */}
                         <div className="flex items-center gap-2 flex-wrap">
-                          <h4 className="font-medium text-white text-base leading-tight flex items-center gap-1.5">
+                          <h4 className="font-medium text-white text-base leading-tight flex items-center gap-1.5 pointer-events-auto">
                             <span>{fanfic.title}</span>
                             <button
                               onClick={(e) => {
@@ -23828,7 +23841,7 @@ export default function CallNAskUnified({
 
                         {/* 5. 하단 액션 바 (공개토글 | URL복사 | 삭제) */}
                         <div
-                          className="flex items-center gap-3 pt-3 mt-1 border-t border-slate-700/50"
+                          className="flex items-center gap-3 pt-3 mt-1 border-t border-slate-700/50 pointer-events-auto"
                           onClick={(e) => e.stopPropagation()}
                         >
                           {/* 공개/비공개 토글 (V536.1: 모바일 터치 영역 36px 보장) */}
