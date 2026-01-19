@@ -155,13 +155,13 @@ function Router() {
     }
   }, [preloadingSuccess, preloadedChats]);
 
-  // 공개 페이지는 인증 로딩 건너뛰기
-  if (isLoading && !isPublicCallNAskPage) {
+  // 공개 페이지 및 mydelu.ai/summonchat.com 도메인은 인증 로딩 건너뛰기
+  if (isLoading && !isPublicCallNAskPage && !isSummonDomain) {
     return <LoadingFallback />;
   }
 
-  // 공개 페이지는 로딩 스플래시 건너뛰기
-  const suspenseFallback = isPublicCallNAskPage ? null : <LoadingFallback />;
+  // 공개 페이지 및 mydelu.ai/summonchat.com 도메인은 로딩 스플래시 건너뛰기
+  const suspenseFallback = (isPublicCallNAskPage || isSummonDomain) ? null : <LoadingFallback />;
 
   return (
     <Suspense fallback={suspenseFallback}>
