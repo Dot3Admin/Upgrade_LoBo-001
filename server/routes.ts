@@ -32,7 +32,7 @@ import { generateRelationshipMatrix, CharacterInfo } from "./relationshipMatrix"
 import { createAssistantForRoom, appendMessageToThread } from "./assistantManager";
 import { createHash } from 'crypto';
 import type { Agent, CharacterMetadata } from '@shared/schema';
-import { agentDocumentChunks, documents, insertAgentCanonSchema, insertAgentHumorSchema, groupChatAgents, groupChats, guestSessions, guestAnalytics, insertGuestSessionSchema, insertGuestAnalyticsSchema, users, groupChatUserAgentSettings, agentStats, characterSpeakingPatterns, tokenUsage, groupChatMessages, agentCanon, agentHumor, summonAnalytics, summonSessions, ghostUsers, bets, newsOdds, priceHistory, insertGhostUserSchema, insertBetSchema, type GhostUser, type Bet, type NewsOdds, avatarAssets, characterProfiles, provokerItems, messageLikes, shareSnapshots, insertShareSnapshotSchema, summonAuthors, insertSummonAuthorSchema, summonReactions, summonFollows } from '@shared/schema';
+import { agentDocumentChunks, documents, insertAgentCanonSchema, insertAgentHumorSchema, groupChatAgents, groupChats, guestSessions, guestAnalytics, insertGuestSessionSchema, insertGuestAnalyticsSchema, users, groupChatUserAgentSettings, agentStats, characterSpeakingPatterns, tokenUsage, groupChatMessages, agentCanon, agentHumor, summonAnalytics, summonSessions, ghostUsers, bets, newsOdds, priceHistory, insertGhostUserSchema, insertBetSchema, type GhostUser, type Bet, type NewsOdds, avatarAssets, characterProfiles, provokerItems, messageLikes, shareSnapshots, insertShareSnapshotSchema, summonAuthors, insertSummonAuthorSchema, summonReactions, summonFollows, aiUsageLogs } from '@shared/schema';
 import { anonymizeStoryText, extractNameVariationsFromContent } from '@shared/characterAnonymizer';
 import { db } from './db';
 import { eq, and, desc, sql, gte, lt, isNotNull, like, ne } from 'drizzle-orm';
@@ -8922,6 +8922,27 @@ Based on the above information and **${modeConfig.name}** 전개 방식을 바�
         time: recommendation.time?.substring(0, 30),
         location: recommendation.location?.substring(0, 30)
       });
+
+      // 🎬 V540-Final: 토큰 사용량 로깅 (비동기로 DB에 저장)
+      try {
+        const inputCharCount = JSON.stringify({ coreSituation, characters, genre, currentContext, previousScenes, narrativeState }).length;
+        await db.insert(aiUsageLogs).values({
+          sessionId: req.body.sessionId || null,
+          sceneNumber: currentSceneNumber || 1,
+          developmentMode: developmentMode || 'deepen',
+          inputCharCount,
+          outputTokenCount: result.response.usageMetadata?.candidatesTokenCount || null,
+          totalPromptLength: result.response.usageMetadata?.promptTokenCount || null,
+          forceMaxTokens: targetTokens,
+          adultContent: false,
+          genre: genre || null,
+          model: 'gemini-2.5-flash',
+          latencyMs: null,
+        });
+        console.log('[📊 V540-Final] Usage logged to DB');
+      } catch (logError) {
+        console.warn('[📊 V540-Final] Usage logging failed:', logError);
+      }
       
       res.json(recommendation);
     } catch (error: any) {
@@ -10085,7 +10106,7 @@ ${lastScene.cliffhanger}
                   isInitialDebate,
                   scenarioContext: scenarioContext || undefined, // 🎬 V99.0: Dynamic Context Injection
                   forceMaxTokens: (() => {
-                    // 🎬 V540.3: 토큰 예산 동적 관리 - 누적 보너스 시스템
+                    // 🎬 V540-Final: 토큰 예산 동적 관리 - 누적 보너스 + 전개 모드 버퍼
                     // 원칙: 절대 최소값 + 보너스로 항상 충분한 신규 토큰 보장
                     const userTargetTokens = scenarioContext?.targetTokens || 4000;
                     
@@ -10109,20 +10130,25 @@ ${lastScene.cliffhanger}
                     // 성인향 콘텐츠 보너스 (V300 감각 묘사 300% 강화 대응)
                     const adultBonus = scenarioContext?.adultContent ? 600 : 0;
                     
+                    // 🎬 V540-Final: 전개 모드 보너스 (장면 심화/상황 진전 시 1.5배 버퍼)
+                    // deepen(장면 심화), progress(상황 진전)은 감각 묘사가 많아 추가 토큰 필요
+                    const developmentMode = scenarioContext?.developmentMode || 'deepen';
+                    const intensiveModes = ['deepen', 'progress'];
+                    const modeBonus = intensiveModes.includes(developmentMode) ? Math.round(userTargetTokens * 0.5) : 0;
+                    
                     // 절대 최소값 (바닥값 - 어떤 경우에도 이 이하로 내려가지 않음)
                     // Medium 모드: 최소 4500 토큰 기반
                     // Maximum 모드: 최소 6000 토큰 기반
                     // scenarioContext 없으면 보수적으로 5500 사용
                     const baseMinimum = !scenarioContext ? 5500 : (userTargetTokens >= 6000 ? 6000 : 4500);
                     
-                    // 최종 계산: 절대 최소값 + 씬 보너스 + 성인향 보너스
-                    // 이렇게 하면 긴 스토리에서도 항상 충분한 신규 토큰 보장
-                    const totalWithBonus = baseMinimum + sceneBonus + adultBonus;
+                    // 최종 계산: 절대 최소값 + 씬 보너스 + 성인향 보너스 + 전개 모드 보너스
+                    const totalWithBonus = baseMinimum + sceneBonus + adultBonus + modeBonus;
                     
                     // 사용자가 더 높은 토큰을 요청한 경우 그것도 반영
                     const finalTokens = Math.max(userTargetTokens, totalWithBonus);
                     
-                    console.log(`[🎬 V540.3 Token Budget] target=${userTargetTokens}, scenes=${sceneCount}, base=${baseMinimum}, +scene=${sceneBonus}, +adult=${adultBonus}, final=${finalTokens}`);
+                    console.log(`[🎬 V540-Final Token Budget] target=${userTargetTokens}, scenes=${sceneCount}, mode=${developmentMode}, base=${baseMinimum}, +scene=${sceneBonus}, +adult=${adultBonus}, +mode=${modeBonus}, final=${finalTokens}`);
                     return Math.min(finalTokens, 12000);
                   })()
                 }

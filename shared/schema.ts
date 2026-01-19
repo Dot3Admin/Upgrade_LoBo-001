@@ -3995,3 +3995,37 @@ export const insertContentReportSchema = createInsertSchema(contentReports).omit
 
 export type ContentReport = typeof contentReports.$inferSelect;
 export type InsertContentReport = z.infer<typeof insertContentReportSchema>;
+
+// ============================================================
+// 📊 V540-Final: AI 토큰 사용량 로깅 테이블
+// ============================================================
+// 향후 프롬프트 측정 기반 아키텍처 리팩토링을 위한 데이터 수집
+
+export const aiUsageLogs = pgTable("ai_usage_logs", {
+  id: serial("id").primaryKey(),
+  sessionId: varchar("session_id", { length: 36 }), // 팬픽 세션 ID
+  sceneNumber: integer("scene_number").notNull(), // 씬 번호 (1~N)
+  developmentMode: varchar("development_mode", { length: 30 }), // deepen, progress, conclude 등
+  inputCharCount: integer("input_char_count").notNull(), // 입력 프롬프트 글자 수
+  outputTokenCount: integer("output_token_count"), // 출력 토큰 수
+  totalPromptLength: integer("total_prompt_length"), // 전체 프롬프트 길이
+  forceMaxTokens: integer("force_max_tokens"), // 설정된 forceMaxTokens 값
+  actualGenerated: integer("actual_generated"), // 실제 생성된 토큰 수
+  adultContent: boolean("adult_content").default(false), // 성인향 여부
+  genre: varchar("genre", { length: 50 }), // 장르
+  model: varchar("model", { length: 50 }), // 사용된 모델 (gemini-2.5-pro 등)
+  latencyMs: integer("latency_ms"), // 응답 시간 (ms)
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+}, (table) => ({
+  sessionIdIdx: index("ai_usage_logs_session_id_idx").on(table.sessionId),
+  sceneNumberIdx: index("ai_usage_logs_scene_number_idx").on(table.sceneNumber),
+  createdAtIdx: index("ai_usage_logs_created_at_idx").on(table.createdAt),
+}));
+
+export const insertAiUsageLogSchema = createInsertSchema(aiUsageLogs).omit({
+  id: true,
+  createdAt: true,
+});
+
+export type AiUsageLog = typeof aiUsageLogs.$inferSelect;
+export type InsertAiUsageLog = z.infer<typeof insertAiUsageLogSchema>;

@@ -362,6 +362,13 @@
     "finale": "Complete Story",
     "finaleDesc": "Resolve all foreshadowing, reach final ending"
   },
+  "sceneWarning": {
+    "memoryWeakening": "AI memory may weaken as the story gets longer",
+    "memoryWeakeningDesc": "More than 6 scenes have been generated. AI may forget earlier content.",
+    "sceneLimit": "Scene limit reached",
+    "sceneLimitDesc": "Maximum 8 scenes allowed. Please select 'Conclude Scene' or 'Complete Story'.",
+    "recommendConclude": "Consider 'Conclude Scene' or 'Complete Story'"
+  },
   "editMode": {
     "title": "Edit Mode",
     "cancel": "Cancel",

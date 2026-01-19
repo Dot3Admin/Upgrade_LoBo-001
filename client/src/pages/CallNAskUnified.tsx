@@ -6462,6 +6462,30 @@ export default function CallNAskUnified({
       // 드롭다운 닫기 (메인 버튼 클릭 또는 모드 선택 시)
       setShowAIRecommendOptions(false);
 
+      // 🎬 V540-Final: 씬 한계 가드레일
+      const currentSceneCount = sceneHistory.length;
+      
+      // 8씬 하드 제한: conclude/finale 외에는 진행 불가
+      if (currentSceneCount >= 8 && mode !== 'conclude' && mode !== 'finale') {
+        toast({
+          title: t('callnask:sceneWarning.sceneLimit'),
+          description: t('callnask:sceneWarning.sceneLimitDesc'),
+          variant: 'destructive',
+          duration: 5000,
+        });
+        return;
+      }
+      
+      // 6씬 경고: 경고만 표시하고 계속 진행
+      if (currentSceneCount >= 6 && currentSceneCount < 8) {
+        toast({
+          title: t('callnask:sceneWarning.memoryWeakening'),
+          description: t('callnask:sceneWarning.recommendConclude'),
+          variant: 'default',
+          duration: 4000,
+        });
+      }
+
       // 모드가 전달되면 설정
       const targetMode = mode || sceneDevelopmentMode;
       if (mode) {
