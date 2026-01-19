@@ -21627,7 +21627,7 @@ export default function CallNAskUnified({
         {/* 3. 하단 영역 (질문 입력 및 흥미 유발) - 고정: 스크롤 영향 없음 */}
         {/* 📖 V133.0: 시나리오 모드 푸터 - 다크 페이퍼 테마 적용 */}
         <div
-          className={`sticky bottom-0 z-50 border-t overflow-x-hidden ${selectedGenre && viewMode !== "HOME" ? "border-purple-200 bg-[#D8D0F0]/95 backdrop-blur-sm" : "border-purple-200 bg-[#D8D0F0]"}`}
+          className={`border-t overflow-x-hidden ${selectedGenre && viewMode !== "HOME" ? "border-purple-200 bg-[#D8D0F0]/95" : "border-purple-200 bg-[#D8D0F0]"}`}
         >
           <div className="max-w-6xl mx-auto space-y-3 p-4">
             {/* 🎬 V520.22: HOME 뷰 - 고정 액션 바 (보관함 + AI 채우기/Next) */}
