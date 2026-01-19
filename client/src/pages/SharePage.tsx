@@ -972,63 +972,62 @@ export default function SharePage() {
 
   return (
     <div className={NOVEL_STYLE.wrapper}>
-      {/* 📖 V529.2: 상단 프레임 - myDelu 로고(좌) + 좋아요/닉네임/공유(우) */}
-      <div className="sticky top-0 z-10 border-b border-slate-800 bg-[#0a1929]/95 backdrop-blur-sm h-14 overflow-hidden">
-        <div className="px-4 h-full max-w-4xl mx-auto">
-          <div className="flex items-center justify-between h-full">
-            {/* 왼쪽: myDelu 로고 (80% 확대, 프레임에 꽉 차게) - V533: /callnask로 이동 */}
+      {/* 📖 V529.2: 상단 프레임 - myDelu 로고(좌) + 좋아요/닉네임/공유(우) - V562: CallNAsk 테마 통일 */}
+      <div className="fixed top-0 left-0 right-0 z-50 border-b border-purple-300 bg-[#D8D0F0]/95 backdrop-blur-sm">
+        <div className="px-4 py-3 max-w-4xl mx-auto">
+          <div className="flex items-center justify-between">
+            {/* 왼쪽: myDelu 로고 - V533: /callnask로 이동 */}
             <a href="/callnask" data-testid="link-logo-home">
               <img 
                 src="/mydelu-logo.png" 
                 alt="myDelu" 
-                className="h-[50px] cursor-pointer hover:opacity-80 transition-opacity"
+                className="h-[44px] cursor-pointer hover:opacity-80 transition-opacity"
                 data-testid="img-logo"
               />
             </a>
             
             {/* 오른쪽: 좋아요 - 닉네임 - 공유 순서 */}
-            <div className="flex items-center gap-3">
-              <Button
+            <div className="flex items-center gap-2">
+              <button
                 onClick={handleLike}
-                variant="outline"
-                size="sm"
-                className={`border-slate-700 hover:bg-slate-800 transition-colors ${
-                  isLiked 
-                    ? 'text-rose-400 border-rose-500/50 hover:border-rose-500' 
-                    : 'text-slate-300 hover:text-rose-400'
-                }`}
                 disabled={likeMutation.isPending}
+                className={`flex items-center gap-1.5 px-3 py-2 text-sm font-medium rounded-lg transition-colors ${
+                  isLiked 
+                    ? 'text-rose-600 bg-white border border-rose-400 hover:bg-rose-50' 
+                    : 'text-purple-700 bg-white/80 border border-purple-300 hover:bg-white hover:border-purple-400'
+                }`}
                 data-testid="button-like"
               >
-                <Heart className={`w-4 h-4 mr-1 ${isLiked ? 'fill-current' : ''}`} />
+                <Heart className={`w-4 h-4 ${isLiked ? 'fill-current' : ''}`} />
                 {pageT.like}
-              </Button>
+              </button>
               
               {sharedData.authorNickname && sharedData.authorId && (
-                <span 
-                  className="flex items-center gap-1.5 text-sm text-cyan-400 bg-cyan-900/30 px-3 py-1.5 rounded-full cursor-pointer hover:bg-cyan-900/50 transition-colors" 
+                <button 
+                  className="flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-cyan-600 bg-white border border-cyan-400 rounded-lg cursor-pointer hover:bg-cyan-50 hover:border-cyan-500 transition-colors" 
                   data-testid="text-author"
                   onClick={() => window.location.href = `/profile/${sharedData.authorId}`}
                 >
                   <User className="w-4 h-4" />
-                  {sharedData.authorNickname}님
-                </span>
+                  {sharedData.authorNickname}
+                </button>
               )}
               
-              <Button
+              <button
                 onClick={handleShare}
-                variant="outline"
-                size="sm"
-                className="border-slate-700 text-slate-300 hover:bg-slate-800"
+                className="flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-purple-700 bg-white/80 border border-purple-300 rounded-lg hover:bg-white hover:border-purple-400 transition-colors"
                 data-testid="button-share"
               >
-                {copied ? <Check className="w-4 h-4 mr-1 text-green-400" /> : <Share2 className="w-4 h-4 mr-1" />}
+                {copied ? <Check className="w-4 h-4 text-green-500" /> : <Share2 className="w-4 h-4" />}
                 {copied ? pageT.copied : pageT.share}
-              </Button>
+              </button>
             </div>
           </div>
         </div>
       </div>
+      
+      {/* V562: 고정 헤더 높이만큼 상단 여백 추가 */}
+      <div className="h-16" />
 
       {/* 🎬 V165.6: 메인 콘텐츠 */}
       <div className={NOVEL_STYLE.container}>
