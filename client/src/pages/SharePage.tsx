@@ -943,7 +943,8 @@ export default function SharePage() {
   let rawTitle = effectiveMetadata?.hydratedTitle 
     || (hydratedNameMap && originalTitle ? hydrateStoryTemplate(originalTitle, hydratedNameMap) : '')
     || originalTitle;
-  const legacyTitlePattern = /^(?:.+ vs .+|.+,\s*.+\s+(?:로맨스|판타지|코미디|빙의|회귀|학원물|오피스|팬픽))$/i;
+  // V560: 레거시 제목 패턴 확장 - 모든 창작 장르 포함 (한글/영문)
+  const legacyTitlePattern = /^(?:.+ vs .+|.+,\s*.+\s+(?:로맨스|회귀|직장인|학원|코미디|팬픽|판타지|빙의|학원물|오피스|romance|regression|office|school|comedy|fanfic))$/i;
   const title = (rawTitle && legacyTitlePattern.test(rawTitle)) ? (t('sharePage.untitled') || '무제') : rawTitle;
 
   // 🛡️ V537.2: 소환 브릿지 표시 (캐스팅 보드 컨셉)
