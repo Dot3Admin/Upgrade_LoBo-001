@@ -40,6 +40,7 @@ The backend uses Node.js, Express.js (TypeScript), and Replit Auth.
 -   **Turn Guarantee System**: Implements smart retry logic with forced alert messages to ensure minimum turn counts.
 -   **Scene Description Echo Prevention**: Prevents AI from copying Director's Note "coreSituation" text verbatim into responses.
 -   **V557 Title System**: Automatic title generation in "무제_YYYYMMDD_N" format with collision detection, copyright/portrait rights warning dialogs, bidirectional title editing (vault list + inline creator page), and real-time synchronization between fanfic.title and scenarioFields.title. i18n support for 10 languages.
+-   **V524-L.2 Narrative State Management System**: Prevents narrative loops, spatial hallucination, and character state rollbacks across multi-scene fanfic generation. Features: eventRegistry tracking (e.g., "수현_등장: COMPLETED"), sceneAnchor locking (location/time fixed after Scene 1), characterStates relationship tracking (e.g., "철수_영희: 연인 관계 확정"), bilingual constraint prompts (Korean/English), and post-scene state extraction with regex-based character name detection.
 
 ### System Design Choices
 The project uses PostgreSQL (Neon serverless) with Drizzle ORM. The database schema supports users, agents, conversations, messages, documents, card folders, card layouts, guest sessions, and guest analytics, including document embeddings and structured timeline data.
