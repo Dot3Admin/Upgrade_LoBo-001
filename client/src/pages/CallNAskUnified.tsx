@@ -23889,11 +23889,14 @@ export default function CallNAskUnified({
                           {/* URL 복사 버튼 - 공개 상태일 때만 표시 */}
                           {isPublic && fanfic.shareId && (
                             <button
-                              onClick={(e) => {
+                              onClick={async (e) => {
                                 e.stopPropagation();
-                                handleCopyShareUrl(fanfic.shareId!);
+                                const btn = e.currentTarget;
+                                btn.classList.add('bg-cyan-500/30');
+                                await handleCopyShareUrl(fanfic.shareId!);
+                                setTimeout(() => btn.classList.remove('bg-cyan-500/30'), 300);
                               }}
-                              className="flex items-center gap-1.5 px-3 py-2 text-xs text-cyan-400 hover:text-cyan-300 hover:bg-cyan-900/30 rounded-lg transition-all min-h-[36px]"
+                              className="flex items-center gap-1.5 px-3 py-2 text-xs text-cyan-400 hover:text-cyan-300 hover:bg-cyan-900/30 rounded-lg transition-all min-h-[36px] border border-cyan-500/50"
                               data-testid={`button-copy-url-${fanfic.id}`}
                             >
                               <Copy className="w-4 h-4" />
