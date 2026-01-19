@@ -360,5 +360,9 @@
     "editTitlePrompt": "नया शीर्षक दर्ज करें:",
     "titleSaved": "शीर्षक सहेजा गया",
     "titlePlaceholder": "शीर्षक दर्ज करें"
+  },
+  "save": {
+    "success": "सहेजा गया",
+    "successDesc": "आपके संग्रह में सहेजा गया"
   }
 }

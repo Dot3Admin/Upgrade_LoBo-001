@@ -425,5 +425,9 @@
     "editTitlePrompt": "Enter a new title:",
     "titleSaved": "Title saved",
     "titlePlaceholder": "Enter title"
+  },
+  "save": {
+    "success": "Saved",
+    "successDesc": "Saved to your archive"
   }
 }

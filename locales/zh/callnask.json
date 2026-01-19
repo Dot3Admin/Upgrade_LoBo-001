@@ -360,5 +360,9 @@
     "editTitlePrompt": "请输入新标题：",
     "titleSaved": "标题已保存",
     "titlePlaceholder": "输入标题"
+  },
+  "save": {
+    "success": "保存成功",
+    "successDesc": "已保存到收藏夹"
   }
 }

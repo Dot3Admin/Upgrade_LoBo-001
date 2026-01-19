@@ -17317,6 +17317,11 @@ export default function CallNAskUnified({
                               console.log(
                                 "[🎬 V531] Save button clicked - saved successfully",
                               );
+                              toast({
+                                title: t("callnask:save.success"),
+                                description: t("callnask:save.successDesc"),
+                                duration: 2000,
+                              });
                             }
                           }}
                           disabled={!hasUnsavedChanges}

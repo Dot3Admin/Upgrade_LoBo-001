@@ -360,5 +360,9 @@
     "editTitlePrompt": "新しいタイトルを入力してください：",
     "titleSaved": "タイトルが保存されました",
     "titlePlaceholder": "タイトルを入力"
+  },
+  "save": {
+    "success": "保存完了",
+    "successDesc": "アーカイブに保存されました"
   }
 }

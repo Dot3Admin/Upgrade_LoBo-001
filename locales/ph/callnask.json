@@ -360,5 +360,9 @@
     "editTitlePrompt": "Maglagay ng bagong pamagat:",
     "titleSaved": "Na-save ang pamagat",
     "titlePlaceholder": "Ilagay ang pamagat"
+  },
+  "save": {
+    "success": "Nai-save",
+    "successDesc": "Na-save sa iyong archive"
   }
 }

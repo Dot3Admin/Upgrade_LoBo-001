@@ -360,5 +360,9 @@
     "editTitlePrompt": "Digite um novo titulo:",
     "titleSaved": "Titulo salvo",
     "titlePlaceholder": "Digite o titulo"
+  },
+  "save": {
+    "success": "Salvo",
+    "successDesc": "Salvo no seu arquivo"
   }
 }

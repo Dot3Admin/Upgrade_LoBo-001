@@ -425,5 +425,9 @@
     "editTitlePrompt": "새 제목을 입력하세요:",
     "titleSaved": "제목이 저장되었습니다",
     "titlePlaceholder": "제목을 입력하세요"
+  },
+  "save": {
+    "success": "저장 완료",
+    "successDesc": "보관함에 저장되었습니다"
   }
 }

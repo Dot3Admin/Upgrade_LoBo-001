@@ -360,5 +360,9 @@
     "editTitlePrompt": "Введите новое название:",
     "titleSaved": "Название сохранено",
     "titlePlaceholder": "Введите название"
+  },
+  "save": {
+    "success": "Сохранено",
+    "successDesc": "Сохранено в архив"
   }
 }
