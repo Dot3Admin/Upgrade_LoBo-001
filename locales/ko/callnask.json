@@ -68,7 +68,7 @@
     "on": "ON"
   },
   "director": {
-    "title": "감독 모드",
+    "title": "이어쓰기",
     "casting": "캐스팅",
     "newCharacter": "새 인물 추가",
     "contentLength": "콘텐츠 분량",
