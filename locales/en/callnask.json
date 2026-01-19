@@ -345,14 +345,22 @@
     "reset": "Reset"
   },
   "developmentModes": {
-    "extend": "Extend Scene",
-    "extendDesc": "Maintain current location/time, deepen emotions",
-    "transition": "Scene Transition",
-    "transitionDesc": "Reflect time flow/location change",
+    "deepen": "Deepen Scene",
+    "deepenDesc": "Maintain time continuity, maximize sensory/psychological detail",
+    "progress": "Progress Action",
+    "progressDesc": "Maintain tension, guide next physical action",
+    "relocate": "Change Location",
+    "relocateDesc": "Reset background data, move to new space",
+    "timeskip": "Time Skip",
+    "timeskipDesc": "Time warp in same location (e.g. next day)",
     "event": "Event Occurs",
-    "eventDesc": "New conflict/character appears",
+    "eventDesc": "External variable/new character/incident intrusion",
     "perspective": "Change POV",
-    "perspectiveDesc": "Reinterpret from another character's viewpoint"
+    "perspectiveDesc": "Reinterpret from another character's psychology",
+    "conclude": "Conclude Scene",
+    "concludeDesc": "Resolve current conflict, leave lingering impression",
+    "finale": "Complete Story",
+    "finaleDesc": "Resolve all foreshadowing, reach final ending"
   },
   "editMode": {
     "title": "Edit Mode",

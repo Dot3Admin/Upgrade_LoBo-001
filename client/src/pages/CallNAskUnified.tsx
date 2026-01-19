@@ -4633,10 +4633,10 @@ export default function CallNAskUnified({
   const [isDirectorsNoteAILoading, setIsDirectorsNoteAILoading] =
     useState(false); // AI 추천 로딩 상태
   const [lastScenarioSettingsHash, setLastScenarioSettingsHash] = useState(""); // 설정 변경 감지용 해시
-  // 🎬 V325: 전개 방식 선택 (Scene Development Mode) - AI 추천 버튼과 통합
+  // 🎬 V540: 전개 방식 8종 (Scene Development Mode) - AI 추천 버튼과 통합
   const [sceneDevelopmentMode, setSceneDevelopmentMode] = useState<
-    "extend" | "transition" | "event" | "perspective"
-  >("extend");
+    "deepen" | "progress" | "relocate" | "timeskip" | "event" | "perspective" | "conclude" | "finale"
+  >("deepen");
   const [showAIRecommendOptions, setShowAIRecommendOptions] = useState(false); // AI 추천 옵션 드롭다운 표시
   // 🎬 V131.0: Director's Note 초기값 저장 (리셋용)
   const [initialDirectorsNoteFields, setInitialDirectorsNoteFields] = useState({
@@ -4654,7 +4654,7 @@ export default function CallNAskUnified({
   });
   // 🎬 V544: AI 추천에서 선택된 전개 방식 (하단 버튼 활성화용)
   const [selectedDevelopmentMode, setSelectedDevelopmentMode] = useState<
-    "extend" | "transition" | "event" | "perspective" | null
+    "deepen" | "progress" | "relocate" | "timeskip" | "event" | "perspective" | "conclude" | "finale" | null
   >(null);
 
   // 🎬 V108.0: Episodic Storytelling & Context Bridge
@@ -6402,7 +6402,7 @@ export default function CallNAskUnified({
 
   // 🎬 V325: Director's Note - AI 추천 (One-Click Flow: 모드 선택 즉시 실행)
   const handleDirectorsNoteAIRecommend = useCallback(
-    async (mode?: "extend" | "transition" | "event" | "perspective") => {
+    async (mode?: "deepen" | "progress" | "relocate" | "timeskip" | "event" | "perspective" | "conclude" | "finale") => {
       // 드롭다운 닫기 (메인 버튼 클릭 또는 모드 선택 시)
       setShowAIRecommendOptions(false);
 
@@ -22630,90 +22630,122 @@ export default function CallNAskUnified({
                               {t("callnask:director.selectDevelopment")}
                             </span>
                           </div>
-                          <div className="p-2 space-y-1">
+                          <div className="p-2 space-y-1 max-h-[320px] overflow-y-auto">
+                            {/* 🎬 V540: 8종 전개 방식 */}
+                            {/* 1. 장면 심화 */}
                             <button
                               onClick={() => {
-                                setSelectedDevelopmentMode("extend");
-                                handleDirectorsNoteAIRecommend("extend");
+                                setSelectedDevelopmentMode("deepen");
+                                handleDirectorsNoteAIRecommend("deepen");
                                 setShowAIRecommendOptions(false);
                               }}
-                              className={`w-full px-3 py-2.5 rounded-lg text-left transition-all ${
-                                selectedDevelopmentMode === "extend"
+                              className={`w-full px-3 py-2 rounded-lg text-left transition-all ${
+                                selectedDevelopmentMode === "deepen"
                                   ? "bg-cyan-600/30 border border-cyan-500 text-cyan-300"
                                   : "bg-slate-800/50 border border-transparent text-slate-300 hover:bg-slate-700/50 hover:border-slate-600"
                               }`}
-                              data-testid="button-mode-extend"
+                              data-testid="button-mode-deepen"
                             >
                               <div className="flex items-center gap-2">
-                                <div
-                                  className={`w-6 h-6 rounded-full flex items-center justify-center ${selectedDevelopmentMode === "extend" ? "bg-cyan-500" : "bg-slate-700"}`}
-                                >
-                                  <svg
-                                    xmlns="http://www.w3.org/2000/svg"
-                                    className="w-3.5 h-3.5 text-white"
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    strokeWidth="2"
-                                  >
-                                    <path d="M12 5v14M5 12h14" />
+                                <div className={`w-5 h-5 rounded-full flex items-center justify-center ${selectedDevelopmentMode === "deepen" ? "bg-cyan-500" : "bg-slate-700"}`}>
+                                  <svg xmlns="http://www.w3.org/2000/svg" className="w-3 h-3 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                    <path d="M12 3v18M3 12h18" />
                                   </svg>
                                 </div>
                                 <div>
-                                  <span className="text-sm font-medium">
-                                    {t('callnask:developmentModes.extend')}
-                                  </span>
-                                  <p className="text-[10px] text-slate-500">
-                                    {t('callnask:developmentModes.extendDesc')}
-                                  </p>
+                                  <span className="text-xs font-medium">{t('callnask:developmentModes.deepen')}</span>
+                                  <p className="text-[9px] text-slate-500">{t('callnask:developmentModes.deepenDesc')}</p>
                                 </div>
                               </div>
                             </button>
+                            {/* 2. 상황 진전 */}
                             <button
                               onClick={() => {
-                                setSelectedDevelopmentMode("transition");
-                                handleDirectorsNoteAIRecommend("transition");
+                                setSelectedDevelopmentMode("progress");
+                                handleDirectorsNoteAIRecommend("progress");
                                 setShowAIRecommendOptions(false);
                               }}
-                              className={`w-full px-3 py-2.5 rounded-lg text-left transition-all ${
-                                selectedDevelopmentMode === "transition"
-                                  ? "bg-purple-600/30 border border-purple-500 text-purple-300"
+                              className={`w-full px-3 py-2 rounded-lg text-left transition-all ${
+                                selectedDevelopmentMode === "progress"
+                                  ? "bg-green-600/30 border border-green-500 text-green-300"
                                   : "bg-slate-800/50 border border-transparent text-slate-300 hover:bg-slate-700/50 hover:border-slate-600"
                               }`}
-                              data-testid="button-mode-transition"
+                              data-testid="button-mode-progress"
                             >
                               <div className="flex items-center gap-2">
-                                <div
-                                  className={`w-6 h-6 rounded-full flex items-center justify-center ${selectedDevelopmentMode === "transition" ? "bg-purple-500" : "bg-slate-700"}`}
-                                >
-                                  <svg
-                                    xmlns="http://www.w3.org/2000/svg"
-                                    className="w-3.5 h-3.5 text-white"
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    strokeWidth="2"
-                                  >
+                                <div className={`w-5 h-5 rounded-full flex items-center justify-center ${selectedDevelopmentMode === "progress" ? "bg-green-500" : "bg-slate-700"}`}>
+                                  <svg xmlns="http://www.w3.org/2000/svg" className="w-3 h-3 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                                     <path d="M5 12h14M12 5l7 7-7 7" />
                                   </svg>
                                 </div>
                                 <div>
-                                  <span className="text-sm font-medium">
-                                    {t('callnask:developmentModes.transition')}
-                                  </span>
-                                  <p className="text-[10px] text-slate-500">
-                                    {t('callnask:developmentModes.transitionDesc')}
-                                  </p>
+                                  <span className="text-xs font-medium">{t('callnask:developmentModes.progress')}</span>
+                                  <p className="text-[9px] text-slate-500">{t('callnask:developmentModes.progressDesc')}</p>
                                 </div>
                               </div>
                             </button>
+                            {/* 3. 장소 이동 */}
+                            <button
+                              onClick={() => {
+                                setSelectedDevelopmentMode("relocate");
+                                handleDirectorsNoteAIRecommend("relocate");
+                                setShowAIRecommendOptions(false);
+                              }}
+                              className={`w-full px-3 py-2 rounded-lg text-left transition-all ${
+                                selectedDevelopmentMode === "relocate"
+                                  ? "bg-purple-600/30 border border-purple-500 text-purple-300"
+                                  : "bg-slate-800/50 border border-transparent text-slate-300 hover:bg-slate-700/50 hover:border-slate-600"
+                              }`}
+                              data-testid="button-mode-relocate"
+                            >
+                              <div className="flex items-center gap-2">
+                                <div className={`w-5 h-5 rounded-full flex items-center justify-center ${selectedDevelopmentMode === "relocate" ? "bg-purple-500" : "bg-slate-700"}`}>
+                                  <svg xmlns="http://www.w3.org/2000/svg" className="w-3 h-3 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                                    <circle cx="12" cy="10" r="3" />
+                                  </svg>
+                                </div>
+                                <div>
+                                  <span className="text-xs font-medium">{t('callnask:developmentModes.relocate')}</span>
+                                  <p className="text-[9px] text-slate-500">{t('callnask:developmentModes.relocateDesc')}</p>
+                                </div>
+                              </div>
+                            </button>
+                            {/* 4. 시간 경과 */}
+                            <button
+                              onClick={() => {
+                                setSelectedDevelopmentMode("timeskip");
+                                handleDirectorsNoteAIRecommend("timeskip");
+                                setShowAIRecommendOptions(false);
+                              }}
+                              className={`w-full px-3 py-2 rounded-lg text-left transition-all ${
+                                selectedDevelopmentMode === "timeskip"
+                                  ? "bg-blue-600/30 border border-blue-500 text-blue-300"
+                                  : "bg-slate-800/50 border border-transparent text-slate-300 hover:bg-slate-700/50 hover:border-slate-600"
+                              }`}
+                              data-testid="button-mode-timeskip"
+                            >
+                              <div className="flex items-center gap-2">
+                                <div className={`w-5 h-5 rounded-full flex items-center justify-center ${selectedDevelopmentMode === "timeskip" ? "bg-blue-500" : "bg-slate-700"}`}>
+                                  <svg xmlns="http://www.w3.org/2000/svg" className="w-3 h-3 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                    <circle cx="12" cy="12" r="10" />
+                                    <polyline points="12 6 12 12 16 14" />
+                                  </svg>
+                                </div>
+                                <div>
+                                  <span className="text-xs font-medium">{t('callnask:developmentModes.timeskip')}</span>
+                                  <p className="text-[9px] text-slate-500">{t('callnask:developmentModes.timeskipDesc')}</p>
+                                </div>
+                              </div>
+                            </button>
+                            {/* 5. 사건 발생 */}
                             <button
                               onClick={() => {
                                 setSelectedDevelopmentMode("event");
                                 handleDirectorsNoteAIRecommend("event");
                                 setShowAIRecommendOptions(false);
                               }}
-                              className={`w-full px-3 py-2.5 rounded-lg text-left transition-all ${
+                              className={`w-full px-3 py-2 rounded-lg text-left transition-all ${
                                 selectedDevelopmentMode === "event"
                                   ? "bg-red-600/30 border border-red-500 text-red-300"
                                   : "bg-slate-800/50 border border-transparent text-slate-300 hover:bg-slate-700/50 hover:border-slate-600"
@@ -22721,37 +22753,25 @@ export default function CallNAskUnified({
                               data-testid="button-mode-event"
                             >
                               <div className="flex items-center gap-2">
-                                <div
-                                  className={`w-6 h-6 rounded-full flex items-center justify-center ${selectedDevelopmentMode === "event" ? "bg-red-500" : "bg-slate-700"}`}
-                                >
-                                  <svg
-                                    xmlns="http://www.w3.org/2000/svg"
-                                    className="w-3.5 h-3.5 text-white"
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    strokeWidth="2"
-                                  >
-                                    <path d="M13 2L3 14h9l-1 8 10-12h-9l1-8z" />
+                                <div className={`w-5 h-5 rounded-full flex items-center justify-center ${selectedDevelopmentMode === "event" ? "bg-red-500" : "bg-slate-700"}`}>
+                                  <svg xmlns="http://www.w3.org/2000/svg" className="w-3 h-3 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                    <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2" />
                                   </svg>
                                 </div>
                                 <div>
-                                  <span className="text-sm font-medium">
-                                    {t('callnask:developmentModes.event')}
-                                  </span>
-                                  <p className="text-[10px] text-slate-500">
-                                    {t('callnask:developmentModes.eventDesc')}
-                                  </p>
+                                  <span className="text-xs font-medium">{t('callnask:developmentModes.event')}</span>
+                                  <p className="text-[9px] text-slate-500">{t('callnask:developmentModes.eventDesc')}</p>
                                 </div>
                               </div>
                             </button>
+                            {/* 6. 시점 변경 */}
                             <button
                               onClick={() => {
                                 setSelectedDevelopmentMode("perspective");
                                 handleDirectorsNoteAIRecommend("perspective");
                                 setShowAIRecommendOptions(false);
                               }}
-                              className={`w-full px-3 py-2.5 rounded-lg text-left transition-all ${
+                              className={`w-full px-3 py-2 rounded-lg text-left transition-all ${
                                 selectedDevelopmentMode === "perspective"
                                   ? "bg-amber-600/30 border border-amber-500 text-amber-300"
                                   : "bg-slate-800/50 border border-transparent text-slate-300 hover:bg-slate-700/50 hover:border-slate-600"
@@ -22759,28 +22779,69 @@ export default function CallNAskUnified({
                               data-testid="button-mode-perspective"
                             >
                               <div className="flex items-center gap-2">
-                                <div
-                                  className={`w-6 h-6 rounded-full flex items-center justify-center ${selectedDevelopmentMode === "perspective" ? "bg-amber-500" : "bg-slate-700"}`}
-                                >
-                                  <svg
-                                    xmlns="http://www.w3.org/2000/svg"
-                                    className="w-3.5 h-3.5 text-white"
-                                    viewBox="0 0 24 24"
-                                    fill="none"
-                                    stroke="currentColor"
-                                    strokeWidth="2"
-                                  >
+                                <div className={`w-5 h-5 rounded-full flex items-center justify-center ${selectedDevelopmentMode === "perspective" ? "bg-amber-500" : "bg-slate-700"}`}>
+                                  <svg xmlns="http://www.w3.org/2000/svg" className="w-3 h-3 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
                                     <circle cx="12" cy="12" r="3" />
                                     <path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7z" />
                                   </svg>
                                 </div>
                                 <div>
-                                  <span className="text-sm font-medium">
-                                    {t('callnask:developmentModes.perspective')}
-                                  </span>
-                                  <p className="text-[10px] text-slate-500">
-                                    {t('callnask:developmentModes.perspectiveDesc')}
-                                  </p>
+                                  <span className="text-xs font-medium">{t('callnask:developmentModes.perspective')}</span>
+                                  <p className="text-[9px] text-slate-500">{t('callnask:developmentModes.perspectiveDesc')}</p>
+                                </div>
+                              </div>
+                            </button>
+                            {/* 7. 장면 종결 */}
+                            <button
+                              onClick={() => {
+                                setSelectedDevelopmentMode("conclude");
+                                handleDirectorsNoteAIRecommend("conclude");
+                                setShowAIRecommendOptions(false);
+                              }}
+                              className={`w-full px-3 py-2 rounded-lg text-left transition-all ${
+                                selectedDevelopmentMode === "conclude"
+                                  ? "bg-slate-500/30 border border-slate-400 text-slate-300"
+                                  : "bg-slate-800/50 border border-transparent text-slate-300 hover:bg-slate-700/50 hover:border-slate-600"
+                              }`}
+                              data-testid="button-mode-conclude"
+                            >
+                              <div className="flex items-center gap-2">
+                                <div className={`w-5 h-5 rounded-full flex items-center justify-center ${selectedDevelopmentMode === "conclude" ? "bg-slate-500" : "bg-slate-700"}`}>
+                                  <svg xmlns="http://www.w3.org/2000/svg" className="w-3 h-3 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                    <path d="M18 6L6 18M6 6l12 12" />
+                                  </svg>
+                                </div>
+                                <div>
+                                  <span className="text-xs font-medium">{t('callnask:developmentModes.conclude')}</span>
+                                  <p className="text-[9px] text-slate-500">{t('callnask:developmentModes.concludeDesc')}</p>
+                                </div>
+                              </div>
+                            </button>
+                            {/* 8. 전체 완결 */}
+                            <button
+                              onClick={() => {
+                                setSelectedDevelopmentMode("finale");
+                                handleDirectorsNoteAIRecommend("finale");
+                                setShowAIRecommendOptions(false);
+                              }}
+                              className={`w-full px-3 py-2 rounded-lg text-left transition-all ${
+                                selectedDevelopmentMode === "finale"
+                                  ? "bg-rose-600/30 border border-rose-500 text-rose-300"
+                                  : "bg-slate-800/50 border border-transparent text-slate-300 hover:bg-slate-700/50 hover:border-slate-600"
+                              }`}
+                              data-testid="button-mode-finale"
+                            >
+                              <div className="flex items-center gap-2">
+                                <div className={`w-5 h-5 rounded-full flex items-center justify-center ${selectedDevelopmentMode === "finale" ? "bg-rose-500" : "bg-slate-700"}`}>
+                                  <svg xmlns="http://www.w3.org/2000/svg" className="w-3 h-3 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                                    <path d="M12 2L2 7l10 5 10-5-10-5z" />
+                                    <path d="M2 17l10 5 10-5" />
+                                    <path d="M2 12l10 5 10-5" />
+                                  </svg>
+                                </div>
+                                <div>
+                                  <span className="text-xs font-medium">{t('callnask:developmentModes.finale')}</span>
+                                  <p className="text-[9px] text-slate-500">{t('callnask:developmentModes.finaleDesc')}</p>
                                 </div>
                               </div>
                             </button>

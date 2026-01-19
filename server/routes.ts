@@ -8589,7 +8589,7 @@ ${maxLength}자 이내의 압축된 요약본만 출력하세요 (설명 없이)
         previousScenesCount: previousScenes?.length || 0,
         targetTokens,
         currentSceneNumber,
-        developmentMode: developmentMode || 'extend'
+        developmentMode: developmentMode || 'deepen'
       });
       
       const characterList = characters?.length > 0 ? characters.join(', ') : '등장인물 미정';
@@ -8605,57 +8605,99 @@ ${maxLength}자 이내의 압축된 요약본만 출력하세요 (설명 없이)
       
       const genreHint = genreHints[genre || 'default'] || genreHints.default;
       
-      // 🎬 Step 2: 전개 방식별 추천 지시사항
+      // 🎬 V540: 전개 방식 8종 추천 지시사항
       const developmentModeInstructions: Record<string, { name: string; instruction: string; timeHint: string; locationHint: string }> = {
-        extend: {
-          name: '장면 연장',
-          instruction: `**현재 장소와 시간을 그대로 유지하면서 감정과 묘사를 심화시키세요.**
-- 시간대와 장소를 이전 Scene과 동일하게 유지
-- 캐릭터들의 내면 심리와 감정 변화에 집중
-- 대화의 밀도와 긴장감을 높이는 방향으로 설계
-- 새로운 갈등보다 기존 상황의 심화에 집중`,
+        deepen: {
+          name: '장면 심화',
+          instruction: `**시간의 연속성을 유지하되 사건 전개를 멈추고 묘사에 집중하세요.**
+- 시간대와 장소를 이전 Scene과 동일하게 유지 (시간 정지 효과)
+- 캐릭터들의 내면 심리, 감각적 묘사의 밀도를 극대화
+- 행동보다 감정, 분위기, 촉각/후각/청각 묘사에 집중
+- 새로운 사건 없이 현재 순간의 깊이를 확장`,
           timeHint: '(이전 Scene과 동일한 시간대 유지)',
           locationHint: '(이전 Scene과 동일한 장소 유지)'
         },
-        transition: {
-          name: '장면 전환',
-          instruction: `**시간이 흐르거나 장소가 바뀌는 전환 장면을 설계하세요.**
-- "며칠 후", "다음 날 아침", "일주일 뒤" 등 시간 경과 반영
-- 완전히 새로운 장소로 이동하여 시작
-- 캐릭터들의 관계나 상황이 시간에 따라 발전/변화
+        progress: {
+          name: '상황 진전',
+          instruction: `**현재 텐션을 유지하며 인물의 다음 물리적 행동을 유도하세요.**
+- 시간은 연속적으로 흐르되, 행위의 단계가 상승
+- 대화에서 행동으로, 행동에서 더 강렬한 행동으로 에스컬레이션
+- 캐릭터가 결정을 내리고 그 결과가 나타나는 순간
+- 멈춰있던 상황이 움직이기 시작하는 계기`,
+          timeHint: '(연속적 시간 흐름)',
+          locationHint: '(동일 장소 또는 인접 공간)'
+        },
+        relocate: {
+          name: '장소 이동',
+          instruction: `**이전 배경 데이터를 초기화하고 완전히 새로운 공간으로 이동하세요.**
+- 이전 Scene의 장소 묘사를 절대 반복하지 마세요!
+- 완전히 새로운 장소의 분위기/조명/소리/냄새로 시작
+- 장소 이동에 따른 캐릭터의 상태 변화 반영
+- 독자가 "공간이 바뀌었다"는 것을 첫 문장에서 느낄 수 있게
 
 🚫 **[중요 금지 사항 - Narrative Loop 방지]**
-- ❌ 이전 Scene의 배경/장소 묘사를 절대 반복하지 마세요!
-- ❌ 이전 Scene의 첫 문장과 비슷한 문장으로 시작하지 마세요!
-- ❌ 이전에 나왔던 "폐공장", "강당", "카페" 등 장소를 다시 묘사하지 마세요!
-- ✅ 완전히 새로운 장소에서 새로운 분위기/조명/소리 묘사로 시작하세요!
-- ✅ 독자가 "장면이 바뀌었다"는 것을 첫 문장에서 느낄 수 있게 하세요!`,
-          timeHint: '(시간 경과 반영: 다음 날, 며칠 후 등)',
-          locationHint: '(새로운 장소로 이동 - 이전 장소와 완전히 다른 곳!)'
+- ❌ 이전 Scene의 배경 묘사 반복 금지!
+- ❌ 이전에 나왔던 장소명/특징 재사용 금지!
+- ✅ 완전히 새로운 장소의 디테일로 시작하세요!`,
+          timeHint: '(시간 경과 가능: 이동에 소요된 시간)',
+          locationHint: '(완전히 새로운 장소 - 이전과 다른 곳!)'
+        },
+        timeskip: {
+          name: '시간 경과',
+          instruction: `**동일한 장소에서 시간만 워프하여 상황을 환기하세요.**
+- "다음 날 아침", "그로부터 며칠 후", "일주일이 지났다" 등 시간 점프
+- 장소는 동일하거나 비슷하게 유지 가능
+- 시간 경과에 따른 캐릭터의 상태/감정 변화 반영
+- 독자에게 "시간이 흘렀다"는 느낌을 명확히 전달`,
+          timeHint: '(시간 워프: 다음 날, 며칠 후, 일주일 뒤 등)',
+          locationHint: '(동일 장소 또는 유사한 공간)'
         },
         event: {
           name: '사건 발생',
-          instruction: `**새로운 갈등이나 돌발 상황을 유발하는 사건을 설계하세요.**
+          instruction: `**외부 변수, 새로운 인물, 또는 돌발 사고를 강제로 난입시키세요.**
 - 예상치 못한 인물의 등장 (라이벌, 과거 인연, 새 캐릭터)
-- 갑작스러운 사건 발생 (사고, 소식, 발견 등)
+- 갑작스러운 사건 발생 (사고, 소식, 발견, 침입 등)
 - 관계를 뒤흔드는 비밀 폭로나 오해
-- 스토리에 긴장감과 반전을 부여하는 상황`,
+- 스토리에 긴장감과 반전을 부여하는 상황
+- "갑자기...", "그때...", "뜻밖에도..." 같은 전환 활용`,
           timeHint: '(사건이 발생하는 순간)',
           locationHint: '(사건이 벌어지는 장소)'
         },
         perspective: {
           name: '시점 변경',
-          instruction: `**다른 캐릭터의 시선으로 같은 상황을 재해석하세요.**
+          instruction: `**현재 상황을 다른 캐릭터의 시선과 심리로 재해석하세요.**
 - 주요 캐릭터가 아닌 다른 인물의 관점으로 전환
 - 같은 사건을 다른 각도에서 보여줌
 - 숨겨진 감정이나 생각을 드러냄
-- 독자에게 새로운 정보나 해석을 제공`,
+- 독자에게 새로운 정보나 해석을 제공
+- "한편...", "[캐릭터]의 시선에서는..." 같은 문구 활용`,
           timeHint: '(같은 시간대 또는 약간의 시간 차)',
           locationHint: '(같은 장소 또는 인접한 공간)'
+        },
+        conclude: {
+          name: '장면 종결',
+          instruction: `**현재 씬의 갈등을 정리하고 여운을 남기며 논리적으로 마무리하세요.**
+- 이번 Scene에서 제기된 갈등이나 긴장을 해소 또는 일단락
+- 캐릭터들의 관계/상태가 한 단계 정리되는 느낌
+- 다음 Scene으로 이어질 수 있는 여운이나 궁금증 남기기
+- "그렇게 하루가 저물었다", "그날 밤은..." 같은 종결 문구`,
+          timeHint: '(해당 시간대의 마무리)',
+          locationHint: '(현재 장소에서 마무리)'
+        },
+        finale: {
+          name: '전체 완결',
+          instruction: `**소설의 모든 복선을 정리하고 최종 결말을 도출하세요.**
+- 지금까지 제기된 모든 갈등의 최종 해결
+- 캐릭터들의 관계가 확정적으로 정리됨
+- 에필로그적 성격: 이후의 삶이나 상황을 암시
+- 독자에게 완결감과 만족감을 주는 마무리
+- "그로부터 N년 후...", "모든 것이 끝났다" 같은 완결 문구`,
+          timeHint: '(스토리의 최종 시점)',
+          locationHint: '(스토리의 최종 장소)'
         }
       };
       
-      const modeConfig = developmentModeInstructions[developmentMode || 'extend'] || developmentModeInstructions.extend;
+      const modeConfig = developmentModeInstructions[developmentMode || 'deepen'] || developmentModeInstructions.deepen;
       
       // 🎬 Step 3: 이전 Scene 정보 구성 (Scene Bridge를 위한 상세 결말 포함)
       let previousScenesContext = '';
@@ -8678,19 +8720,45 @@ ${maxLength}자 이내의 압축된 요약본만 출력하세요 (설명 없이)
       }
       
       // 🎬 Step 3: Scene Bridge 생성을 위한 전개 방식별 브릿지 지시사항
+      // 🎬 V540: Scene Bridge 생성을 위한 전개 방식 8종 브릿지 지시사항
       const sceneBridgeInstructions: Record<string, string> = {
-        extend: '이전 씬과 동일한 시간/장소를 유지하면서, 감정과 대화의 깊이를 더하세요.',
-        transition: `직전 씬의 결말을 바탕으로 "그로부터 몇 시간 뒤...", "다음 날 아침...", "장소를 [새로운 곳]으로 옮겨서..." 같은 시간/장소 전환 문구를 plot에 포함시키세요.
+        deepen: '이전 씬과 동일한 시간/장소를 유지하면서, 감각적 묘사와 심리적 깊이를 극대화하세요. 사건 진행 없이 현재 순간에 집중하세요.',
+        progress: '현재 텐션을 유지하며 캐릭터의 다음 물리적 행동을 유도하세요. 행위의 단계가 상승하는 방향으로 설계하세요.',
+        relocate: `이전 장소를 완전히 떠나 새로운 공간으로 이동하세요.
 
 ⚠️ **Narrative Loop 방지 필수:**
 - 새 Scene 시작 시 이전 장소/배경 묘사를 절대 반복하지 마세요!
 - 이전 Scene 첫 문장과 유사한 오프닝을 사용하지 마세요!
 - 완전히 새로운 장소의 분위기/조명/소리로 시작하세요!`,
+        timeskip: '"다음 날 아침...", "그로부터 며칠 후...", "일주일이 지났다" 같은 시간 워프 문구를 plot에 포함시키세요. 동일 장소에서 시간만 경과합니다.',
         event: '예상치 못한 사건이 발생하는 순간을 설계하세요. "갑자기...", "그때...", "뜻밖에도..." 같은 전환 문구를 활용하세요.',
-        perspective: '다른 캐릭터의 시선으로 같은 상황 또는 그 직후를 재해석하세요. "한편...", "[캐릭터]의 시선에서는..." 같은 문구를 활용하세요.'
+        perspective: '다른 캐릭터의 시선으로 같은 상황 또는 그 직후를 재해석하세요. "한편...", "[캐릭터]의 시선에서는..." 같은 문구를 활용하세요.',
+        conclude: '현재 씬의 갈등을 정리하고 여운을 남기며 마무리하세요. "그렇게 하루가 저물었다", "그날 밤은..." 같은 종결 문구를 활용하세요.',
+        finale: '모든 복선을 정리하고 최종 결말을 도출하세요. "그로부터 N년 후...", "모든 것이 끝났다" 같은 완결 문구를 활용하세요.'
       };
       
-      const bridgeInstruction = sceneBridgeInstructions[developmentMode || 'extend'] || sceneBridgeInstructions.extend;
+      const bridgeInstruction = sceneBridgeInstructions[developmentMode || 'deepen'] || sceneBridgeInstructions.deepen;
+      
+      // 🎬 V540: Narrative Loop 방지 - 이전 Scene 마지막 5문장 추출
+      let forbiddenSentences = '';
+      if (previousScenes && previousScenes.length > 0) {
+        const lastScene = previousScenes[previousScenes.length - 1];
+        // 마지막 Scene의 summary나 coreSituation에서 핵심 문장 추출
+        const lastContent = (lastScene.summary || '') + ' ' + (lastScene.settings?.coreSituation || '');
+        // 문장 단위로 분리 (마침표, 느낌표, 물음표 기준)
+        const sentences = lastContent.split(/[.!?。！？]+/).filter((s: string) => s.trim().length > 10);
+        const lastFiveSentences = sentences.slice(-5);
+        if (lastFiveSentences.length > 0) {
+          forbiddenSentences = `
+🚫 **[V540 서사적 루프 방지 - 반드시 피해야 할 표현]**
+이전 Scene에서 사용된 다음 문장들과 유사한 표현을 절대 사용하지 마세요:
+${lastFiveSentences.map((s: string, i: number) => `${i + 1}. "${s.trim()}"`).join('\n')}
+
+⚠️ 위 문장들과 70% 이상 유사한 표현, 동일한 상황 묘사, 반복되는 패턴을 사용하면 안 됩니다.
+✅ 완전히 새로운 관점, 새로운 묘사, 새로운 상황 전개를 사용하세요.
+`;
+        }
+      }
       
       const prompt = `당신은 드라마/시나리오 연출 전문가입니다.
 
@@ -8701,6 +8769,8 @@ ${modeConfig.instruction}
 
 [🌉 Scene Bridge 지시사항]
 ${bridgeInstruction}
+
+${forbiddenSentences}
 
 [참여 인물]
 ${characterList}
@@ -8753,7 +8823,7 @@ Based on the above information and **${modeConfig.name}** 전개 방식을 바�
       
       const recommendation = JSON.parse(jsonMatch[0]);
       
-      console.log(`[🎬 Step 2] AI Recommendation generated (${developmentMode || 'extend'}):`, {
+      console.log(`[🎬 Step 2] AI Recommendation generated (${developmentMode || 'deepen'}):`, {
         coreSituation: recommendation.coreSituation?.substring(0, 30),
         time: recommendation.time?.substring(0, 30),
         location: recommendation.location?.substring(0, 30)

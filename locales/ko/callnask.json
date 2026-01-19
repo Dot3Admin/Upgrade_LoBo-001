@@ -345,14 +345,22 @@
     "reset": "초기화"
   },
   "developmentModes": {
-    "extend": "장면 연장",
-    "extendDesc": "현재 장소/시간 유지, 감정 심화",
-    "transition": "장면 전환",
-    "transitionDesc": "시간 흐름/장소 이동 반영",
+    "deepen": "장면 심화",
+    "deepenDesc": "시간 연속성 유지, 감각/심리 묘사 밀도 극대화",
+    "progress": "상황 진전",
+    "progressDesc": "현재 텐션 유지, 다음 물리적 행동 유도",
+    "relocate": "장소 이동",
+    "relocateDesc": "배경 데이터 초기화, 새로운 공간으로 이동",
+    "timeskip": "시간 경과",
+    "timeskipDesc": "동일 장소에서 시간만 워프 (예: 다음 날)",
     "event": "사건 발생",
-    "eventDesc": "새로운 갈등/인물 등장",
+    "eventDesc": "외부 변수/새 인물/돌발 사고 난입",
     "perspective": "시점 변경",
-    "perspectiveDesc": "다른 캐릭터 시선으로 재해석"
+    "perspectiveDesc": "다른 캐릭터 시선과 심리로 재해석",
+    "conclude": "장면 종결",
+    "concludeDesc": "현재 씬 갈등 정리, 여운 남기며 마무리",
+    "finale": "전체 완결",
+    "finaleDesc": "모든 복선 정리, 최종 결말 도출"
   },
   "editMode": {
     "title": "편집 모드",
