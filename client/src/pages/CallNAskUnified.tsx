@@ -17257,7 +17257,7 @@ export default function CallNAskUnified({
                         <LegalShieldBadge
                           variant="header"
                           isActive={true}
-                          className="-ml-1"
+                          className="ml-3"
                         />
                       )}
 
