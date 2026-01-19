@@ -12659,6 +12659,7 @@ export default function CallNAskUnified({
       agentId?: number;
       content: string;
     },
+    isScenarioStart: boolean = false, // V560.7: 시나리오 시작 시 빈 topic 허용
   ) => {
     // 🎯 Step 206 Fix: ref 기반 동기적 가드 (React 상태 업데이트 전 race condition 방지)
     if (
@@ -12675,7 +12676,9 @@ export default function CallNAskUnified({
     // 🎯 Step 206 Fix: 즉시 ref 가드 설정 (동기적)
     isWaitingForResponseRef.current = true;
 
-    if (!question.trim()) return;
+    // V560.7: 시나리오 시작 시에만 빈 topic 허용
+    // 일반 Q&A 및 다른 플로우에서는 빈 입력 거부
+    if (!question.trim() && !isScenarioStart) return;
 
     // 🎯 V87.9: 사용자 직접 입력 시 워치모드 즉시 정지
     if (watchStateRef.current === "running") {
@@ -14389,9 +14392,9 @@ export default function CallNAskUnified({
                 genreLabelMap[selectedGenre] ||
                 genreLabelMap["fanfic"] ||
                 "Fanfic";
-              // V560.6: topic에서 레거시 "캐릭터, 캐릭터 장르" 형식 제거
-              // 빈 topic은 submitQuestion에서 조기 종료되므로 장르 이름을 기본값으로 사용
-              const topic = messageInput.trim() || genreLabel;
+              // V560.7: topic은 사용자 입력만 포함 (비어있어도 됨)
+              // scenarioContext가 characters, genre 메타데이터 전달
+              const topic = messageInput.trim();
               // V558: Auto-generate title immediately when starting scenario
               const existingTitlesForNext = getSavedFanfics().map(f => f.title);
               const autoTitleForNext = generateAutoTitle(existingTitlesForNext);
@@ -14405,7 +14408,7 @@ export default function CallNAskUnified({
                 },
               );
               // V557: title은 저장 시 자동 생성 - NEXT 클릭 시 설정하지 않음
-              submitQuestion(topic, false, characterInputChips[0]);
+              submitQuestion(topic, false, characterInputChips[0], undefined, undefined, undefined, undefined, true);
             }}
             className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-lg font-medium transition-all ${
               !hasMinChars || !hasGenre
