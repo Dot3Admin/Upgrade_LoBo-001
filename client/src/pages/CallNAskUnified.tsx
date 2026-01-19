@@ -5402,12 +5402,8 @@ export default function CallNAskUnified({
     // V557: 제목 자동 생성
     const existingTitles = getSavedFanfics().map(f => f.title);
     // V557: 캐릭터+장르 패턴 감지 - "X vs Y 장르" 형태면 자동 제목 생성
-      // V560: 레거시 제목 패턴 확장 - "X vs Y" 및 "X, Y 장르" 패턴 모두 감지
-      const isLegacyTitlePattern = scenarioFields.title && (
-        /^.+ vs .+/.test(scenarioFields.title) || // "X vs Y" 패턴
-        /^.+,\s*.+\s+(?:로맨스|회귀|직장인|학원|코미디|팬픽|판타지|빙의|학원물|오피스|romance|regression|office|school|comedy|fanfic|fantasy|isekai)$/i.test(scenarioFields.title) // "X, Y 장르" 패턴
-      );
-      const autoTitle = (!scenarioFields.title || isLegacyTitlePattern) ? generateAutoTitle(existingTitles) : scenarioFields.title;
+      const isCharGenrePattern = scenarioFields.title && /^.+ vs .+/.test(scenarioFields.title);
+      const autoTitle = (!scenarioFields.title || isCharGenrePattern) ? generateAutoTitle(existingTitles) : scenarioFields.title;
 
     const previewText = turnsToSave
       .slice(0, 2)
@@ -7572,14 +7568,11 @@ export default function CallNAskUnified({
         .join(" ")
         .slice(0, 100);
 
-      // V560: 제목 자동 생성 - scenarioFields.title 우선, 없으면 generateAutoTitle 사용
+      // V557: 제목 자동 생성 - scenarioFields.title 우선, 없으면 generateAutoTitle 사용
       const existingTitles = getSavedFanfics().map(f => f.title);
-      // V560: 레거시 제목 패턴 확장 - "X vs Y" 및 "X, Y 장르" 패턴 모두 감지
-      const isLegacyTitlePattern = scenarioFields.title && (
-        /^.+ vs .+/.test(scenarioFields.title) || // "X vs Y" 패턴
-        /^.+,\s*.+\s+(?:로맨스|회귀|직장인|학원|코미디|팬픽|판타지|빙의|학원물|오피스|romance|regression|office|school|comedy|fanfic|fantasy|isekai)$/i.test(scenarioFields.title) // "X, Y 장르" 패턴
-      );
-      const autoTitle = (!scenarioFields.title || isLegacyTitlePattern) ? generateAutoTitle(existingTitles) : scenarioFields.title;
+      // V557: 캐릭터+장르 패턴 감지 - "X vs Y 장르" 형태면 자동 제목 생성
+      const isCharGenrePattern = scenarioFields.title && /^.+ vs .+/.test(scenarioFields.title);
+      const autoTitle = (!scenarioFields.title || isCharGenrePattern) ? generateAutoTitle(existingTitles) : scenarioFields.title;
 
       const now = Date.now();
 
@@ -7668,23 +7661,6 @@ export default function CallNAskUnified({
 
       const success = saveFanfic(newFanfic);
       if (success) {
-        // V560: 저장 후 watchModeTurns 동기화 - 편집된 내용을 원본으로 반영 (롤백 방지)
-        if (turnsToSave.length > 0) {
-          const syncedTurns = turnsToSave.map((t, idx) => ({
-            turnIndex: idx,
-            speakerId: t.speaker,
-            speakerLabel: t.speaker,
-            text: t.rawContent || t.content,
-            rawContent: t.rawContent || t.content,
-            speakerPosition: t.position,
-            sceneGenre: t.sceneGenre,
-          }));
-          watchTurnsRef.current = syncedTurns;
-          setWatchModeTurns(syncedTurns);
-          // 편집 내용이 원본에 반영되었으므로 directorEditedMessages 초기화
-          setDirectorEditedMessages({});
-          console.log("[🎬 V560] watchModeTurns synced after save:", syncedTurns.length);
-        }
         // V557: React 상태 동기화 - 저장된 제목과 일치
         setScenarioFields(prev => ({ ...prev, title: autoTitle }));
         setEditingFanficId(newFanfic.id);
@@ -8386,9 +8362,7 @@ export default function CallNAskUnified({
         // V558.3: Use auto-generated title and persist back to state/localStorage
         const existingTitlesForShare = getSavedFanfics().map(f => f.title);
         let shareTitle = scenarioFields.title;
-        // V559.2: 레거시 패턴 확장 - vs 또는 쉼표+장르 형태
-        const legacyTitlePattern = /^(?:.+ vs .+|.+,\s*.+\s+(?:로맨스|판타지|코미디|빙의|회귀|학원물|오피스|팬픽))$/i;
-        if (!shareTitle || legacyTitlePattern.test(shareTitle)) {
+        if (!shareTitle || /^.+ vs .+/.test(shareTitle)) {
           shareTitle = generateAutoTitle(existingTitlesForShare);
           setScenarioFields(prev => ({ ...prev, title: shareTitle }));
           if (editingFanficId) {
@@ -12659,7 +12633,6 @@ export default function CallNAskUnified({
       agentId?: number;
       content: string;
     },
-    isScenarioStart: boolean = false, // V560.7: 시나리오 시작 시 빈 topic 허용
   ) => {
     // 🎯 Step 206 Fix: ref 기반 동기적 가드 (React 상태 업데이트 전 race condition 방지)
     if (
@@ -12676,9 +12649,7 @@ export default function CallNAskUnified({
     // 🎯 Step 206 Fix: 즉시 ref 가드 설정 (동기적)
     isWaitingForResponseRef.current = true;
 
-    // V560.7: 시나리오 시작 시에만 빈 topic 허용
-    // 일반 Q&A 및 다른 플로우에서는 빈 입력 거부
-    if (!question.trim() && !isScenarioStart) return;
+    if (!question.trim()) return;
 
     // 🎯 V87.9: 사용자 직접 입력 시 워치모드 즉시 정지
     if (watchStateRef.current === "running") {
@@ -14392,9 +14363,9 @@ export default function CallNAskUnified({
                 genreLabelMap[selectedGenre] ||
                 genreLabelMap["fanfic"] ||
                 "Fanfic";
-              // V560.7: topic은 사용자 입력만 포함 (비어있어도 됨)
-              // scenarioContext가 characters, genre 메타데이터 전달
-              const topic = messageInput.trim();
+              // V558: topic uses characters + genre for AI, but title is auto-generated separately
+              const topic = messageInput.trim() || 
+                (characterInputChips.length > 0 ? characterInputChips.join(", ") + " " + genreLabel : genreLabel);
               // V558: Auto-generate title immediately when starting scenario
               const existingTitlesForNext = getSavedFanfics().map(f => f.title);
               const autoTitleForNext = generateAutoTitle(existingTitlesForNext);
@@ -14408,7 +14379,7 @@ export default function CallNAskUnified({
                 },
               );
               // V557: title은 저장 시 자동 생성 - NEXT 클릭 시 설정하지 않음
-              submitQuestion(topic, false, characterInputChips[0], undefined, undefined, undefined, undefined, true);
+              submitQuestion(topic, false, characterInputChips[0]);
             }}
             className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-lg font-medium transition-all ${
               !hasMinChars || !hasGenre
@@ -20561,24 +20532,24 @@ export default function CallNAskUnified({
                             let watchContent =
                               stripRoleLabelAndMetadata(rawWatchContent);
 
-                            // 📖 V559: 첫 번째 턴에서 레거시 제목 줄 제거 (렌더링 시점에서만 필터링)
-                            // 지원 패턴: "X vs Y", "X, Y 장르" 형태
+                            // 📖 V520.11 + V557: 첫 번째 턴에서 제목 줄 제거 (헤더에 이미 표시되므로 중복 방지)
+                            // V557: "X vs Y" 패턴 첫 줄도 제거 (캐릭터+장르 형식)
                             if (idx === 0) {
                               const firstLine = watchContent.split("\n")[0]?.trim() || "";
-                              // V559: 레거시 패턴 확장 - vs 또는 쉼표+장르 형태
-                              const genreKeywords = "(로맨스|판타지|코미디|빙의|회귀|학원물|오피스|팬픽|Romance|Fantasy|Comedy|Fanfic)";
-                              const isVsPattern = /^.+ vs .+/.test(firstLine);
-                              const isCommaGenrePattern = new RegExp("^.+,\\s*.+\\s+" + genreKeywords + "$", "i").test(firstLine);
-                              const isLegacyTitleLine = isVsPattern || isCommaGenrePattern;
-                              if (isLegacyTitleLine) {
+                              const isVsPatternFirstLine = /^.+ vs .+/.test(firstLine);
+                              if (isVsPatternFirstLine) {
                                 const lines = watchContent.split("\n");
                                 lines.shift(); // 첫 줄 제거
                                 while (lines.length > 0 && lines[0].trim() === "") {
                                   lines.shift();
                                 }
-                                // V559: 새 제목 삽입 제거 - 헤더에 이미 표시되므로 중복 방지
+                                // V557: 새 제목을 첫 줄에 삽입
+                                const newTitle = scenarioFields.title || currentEditingFanfic?.title;
+                                if (newTitle && !/^.+ vs .+/.test(newTitle)) {
+                                  lines.unshift(newTitle + "\n");
+                                }
                                 watchContent = lines.join("\n");
-                                console.log('[V559] Filtered legacy title line:', firstLine);
+                                console.log('[V557] Replaced X vs Y with new title:', newTitle);
                               }
                             }
                             // 📖 V520.11: scenarioFields.title과 일치하는 줄도 제거
