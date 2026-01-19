@@ -4570,6 +4570,41 @@ export default function CallNAskUnified({
         }
       });
       
+      // 🎬 V524-L.3: 주요 이벤트 자동 감지 및 COMPLETED 등록
+      // 이벤트가 한 번 발생하면 COMPLETED로 등록하여 반복 방지
+      const eventPatterns: Array<{ pattern: RegExp; eventKey: string }> = [
+        // 펜던트/아이템 발광
+        { pattern: /펜던트.{0,20}(빛|발광|반짝|새어|번쩍)/gi, eventKey: "펜던트_발광" },
+        { pattern: /pendant.{0,20}(glow|light|shine|flash)/gi, eventKey: "펜던트_발광" },
+        // 손 잡기
+        { pattern: /(손을|손에).{0,10}(잡|쥐|꽉|움켜)/gi, eventKey: "손_잡기" },
+        { pattern: /(hold|grab|clasp).{0,10}hand/gi, eventKey: "손_잡기" },
+        // 지켜주겠다 약속
+        { pattern: /지켜(주|줄)겠?다?|보호해|守る/gi, eventKey: "보호_약속" },
+        { pattern: /protect you|keep you safe/gi, eventKey: "보호_약속" },
+        // 눈물/감동
+        { pattern: /눈물.{0,10}(글썽|흘|떨어|닦)/gi, eventKey: "눈물_흘림" },
+        { pattern: /tear.{0,10}(eye|face|cheek|roll|wipe)/gi, eventKey: "눈물_흘림" },
+        // 포옹
+        { pattern: /(안|끌어안|품에|가슴에).{0,10}(았|았다|안음|껴안)/gi, eventKey: "포옹" },
+        { pattern: /(hug|embrace|hold.{0,5}close)/gi, eventKey: "포옹" },
+        // 키스
+        { pattern: /(입술|키스|뽀뽀).{0,10}(맞|닿|했|가까)/gi, eventKey: "키스" },
+        { pattern: /(kiss|lip.{0,5}touch)/gi, eventKey: "키스" },
+        // 고백
+        { pattern: /(좋아해|사랑해|사귀|연인)/gi, eventKey: "고백" },
+        { pattern: /(I love you|I like you|be my|dating)/gi, eventKey: "고백" },
+      ];
+      
+      for (const { pattern, eventKey } of eventPatterns) {
+        if (pattern.test(sceneContent)) {
+          if (!currentState.eventRegistry[eventKey]) {
+            currentState.eventRegistry[eventKey] = "COMPLETED";
+            console.log(`[🎬 V524-L.3] 이벤트 자동 감지: ${eventKey}`);
+          }
+        }
+      }
+      
       // 💕 관계 상태 감지 - 실제 캐릭터명 사용
       const relationshipPatterns = [
         /([가-힣]{2,6})(씨|아|야)?,?s*(저랑|나랑)?s*(사귈래|좋아해)/g,
