@@ -17589,7 +17589,7 @@ export default function CallNAskUnified({
                       disabled={
                         isWaitingForResponse || displayedMessages.length === 0
                       }
-                      className="flex-shrink-0 flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-fuchsia-600 bg-white border border-fuchsia-300 rounded-lg hover:bg-fuchsia-100 hover:border-fuchsia-400 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="flex-shrink-0 flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-fuchsia-600 bg-white border border-fuchsia-300 rounded-lg hover:bg-fuchsia-100 hover:border-fuchsia-400 active:bg-fuchsia-200 active:scale-95 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                       data-testid="button-share"
                     >
                       <Share2 className="w-4 h-4" />
