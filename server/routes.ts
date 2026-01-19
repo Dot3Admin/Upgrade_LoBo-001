@@ -8580,7 +8580,7 @@ ${maxLength}자 이내의 압축된 요약본만 출력하세요 (설명 없이)
   // 🎬 V131.0 + Step 2: Director's Note - AI 추천 API (이전 Scene 정보, 캐스팅, 턴 수, 전개 방식 기반)
   app.post('/api/scenario/ai-recommend', async (req: any, res) => {
     try {
-      const { coreSituation, characters, genre, currentContext, previousScenes, targetTokens, currentSceneNumber, developmentMode } = req.body;
+      const { coreSituation, characters, genre, currentContext, previousScenes, targetTokens, currentSceneNumber, developmentMode, narrativeState } = req.body;
       
       console.log(`[🎬 Step 2] Director's Note AI Recommend:`, {
         coreSituation: coreSituation?.substring(0, 50),
@@ -8589,7 +8589,8 @@ ${maxLength}자 이내의 압축된 요약본만 출력하세요 (설명 없이)
         previousScenesCount: previousScenes?.length || 0,
         targetTokens,
         currentSceneNumber,
-        developmentMode: developmentMode || 'deepen'
+        developmentMode: developmentMode || 'deepen',
+        narrativeState: narrativeState ? 'provided' : 'none'
       });
       
       const characterList = characters?.length > 0 ? characters.join(', ') : '등장인물 미정';
@@ -8760,6 +8761,35 @@ ${lastFiveSentences.map((s: string, i: number) => `${i + 1}. "${s.trim()}"`).joi
         }
       }
       
+      // 🎬 V524-L.2: Narrative State Constraints - 서사 상태 제약 조건
+      let narrativeStateConstraints = '';
+      if (narrativeState) {
+        const { eventRegistry, sceneAnchor, characterStates } = narrativeState;
+        const completedEvents = Object.entries(eventRegistry || {})
+          .filter(([_, status]) => status === 'COMPLETED')
+          .map(([event]) => event);
+        const charRelations = Object.entries(characterStates || {})
+          .map(([pair, relation]) => `${pair}: ${relation}`)
+          .join(', ');
+        if (completedEvents.length > 0 || charRelations || sceneAnchor?.isLocked) {
+          narrativeStateConstraints = `
+🧠 **[V524-L.2 Narrative State Management - 절대 금기 사항]**
+
+${completedEvents.length > 0 ? `📋 **EventRegistry (완료된 사건 - 재발 금지):**
+${completedEvents.map(e => `- ${e}: COMPLETED → 이 사건이 처음 일어나는 것처럼 다시 쓰지 마세요!`).join('\n')}
+` : ''}
+${sceneAnchor?.isLocked ? `📍 **SceneAnchor (장소/시간 고정):**
+- 현재 장소: ${sceneAnchor.location || '미정'}
+- 현재 시간: ${sceneAnchor.time || '미정'}
+- ⚠️ [장소 이동] 또는 [시간 도약] 전개 방식 없이는 이 배경을 변경하지 마세요!
+` : ''}
+${charRelations ? `💕 **CharacterStates (확정된 관계):**
+${Object.entries(characterStates || {}).map(([pair, relation]) => `- ${pair}: ${relation} → 이 관계를 무시하고 이전 상태로 대화하지 마세요!`).join('\n')}
+` : ''}
+`;
+        }
+      }
+
       const prompt = `당신은 드라마/시나리오 연출 전문가입니다.
 
 새로운 Scene을 위한 설정을 추천해주세요. 이전 씬과 자연스럽게 이어지는 "Scene Bridge"를 만들어야 합니다.
@@ -8771,6 +8801,8 @@ ${modeConfig.instruction}
 ${bridgeInstruction}
 
 ${forbiddenSentences}
+
+${narrativeStateConstraints}
 
 [참여 인물]
 ${characterList}

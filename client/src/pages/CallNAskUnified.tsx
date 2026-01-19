@@ -201,6 +201,7 @@ import {
   anonymizeStoryText,
 } from "@shared/characterAnonymizer";
 import type { CharacterMetadata } from "@shared/schema";
+import { detectNarrativeLoop, generateAntiLoopHint } from "@/lib/narrativeLoopDetector";
 
 // 🎭 V310.0: Character Trait Parsing - "이름(설정)" → displayName + characterTrait
 function parseCharacterDisplayName(input: string): string {
@@ -6280,6 +6281,26 @@ export default function CallNAskUnified({
         // 선택된 에이전트들의 이름을 전달
         const selectedCharNames = selectedAgents?.map(a => a.name || a.characterName).filter(Boolean) || [];
         updateNarrativeStateFromScene(sceneContent, currentSceneNumber, selectedCharNames);
+        
+        // 🔄 V524-L.2: 서사적 루프 감지 (이전 씬과 유사도 체크)
+        if (sceneHistory.length > 0) {
+          const prevScene = sceneHistory[sceneHistory.length - 1];
+          const prevContent = displayedMessages
+            .slice(prevScene.messageStartIndex, prevScene.messageEndIndex + 1)
+            .map(m => m.content)
+            .join(' ');
+          const loopResult = detectNarrativeLoop(prevContent, sceneContent, 0.3);
+          if (loopResult.isLoop) {
+            // 🔄 V524-L.2: 루프 감지 시 사용자에게 경고 토스트 표시
+            toast({
+              title: "⚠️ 서사 반복 감지",
+              description: "이전 씬과 유사한 내용이 감지되었습니다. 다음 씬에서 새로운 전개를 시도해보세요.",
+              duration: 5000,
+            });
+            console.warn(`[🔄 V524-L.2 LOOP DETECTED] ${loopResult.details}`);
+            console.log(generateAntiLoopHint(loopResult.details));
+          }
+        }
       }
 
     console.log(`[🎬 V108.0] Scene ${currentSceneNumber} saved to history:`, {
@@ -6441,6 +6462,7 @@ export default function CallNAskUnified({
             currentSceneNumber: currentSceneNumber,
             // 🎬 V325: 선택된 전개 방식 (One-Click Flow)
             developmentMode: targetMode,
+            narrativeState: scenarioFields.narrativeState,
           }),
         });
 
