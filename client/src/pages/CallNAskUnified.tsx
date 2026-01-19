@@ -17174,7 +17174,7 @@ export default function CallNAskUnified({
 
                     {/* 편집 모드 표시 */}
                     <div className="flex-1 flex items-center justify-center">
-                      <span className="text-sm text-amber-300 font-semibold drop-shadow-sm">
+                      <span className="text-sm text-white font-semibold bg-purple-600/80 px-3 py-1 rounded-full">
                         ✏️ {t('callnask:editMode.title')}{" "}
                         {Object.keys(directorEditedMessages).length > 0 &&
                           t('callnask:editMode.changesCount', { count: Object.keys(directorEditedMessages).length })}
@@ -17197,7 +17197,8 @@ export default function CallNAskUnified({
                     {selectedGenre && isCreativeGenreFE(selectedGenre) && (
                       <button
                         onClick={handleSaveFanfic}
-                        className="flex-shrink-0 flex items-center gap-1.5 px-3 py-3 text-sm font-medium text-white bg-rose-600 border border-rose-500 rounded-lg hover:bg-rose-500 hover:border-rose-400 transition-colors shadow-sm"
+                        disabled={Object.keys(directorEditedMessages).length === 0}
+                        className="flex-shrink-0 flex items-center gap-1.5 px-3 py-3 text-sm font-medium text-white bg-fuchsia-500/80 border border-fuchsia-400/60 rounded-lg hover:bg-fuchsia-500 hover:border-fuchsia-400 transition-colors disabled:bg-fuchsia-900/40 disabled:text-fuchsia-300/60 disabled:border-fuchsia-700/40 disabled:cursor-not-allowed"
                         data-testid="button-fanfic-save"
                       >
                         <Heart className="w-4 h-4" />
