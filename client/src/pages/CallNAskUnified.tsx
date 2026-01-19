@@ -4460,8 +4460,153 @@ export default function CallNAskUnified({
     worldview: "",
     plot: "",
     coreSituation: "", // 🎬 V116.0: Director's Situation Priority
+    // 🎬 V524-L.2: Narrative State Management - 서사 상태 추적
+    narrativeState: {
+      eventRegistry: {} as Record<string, "COMPLETED" | "ONGOING">, // 완료된 이벤트
+      sceneAnchor: { location: "", time: "", isLocked: false }, // 현재 장면 고정 정보
+      characterStates: {} as Record<string, string>, // 캐릭터 관계 상태
+      lastUpdatedScene: 0, // 마지막 업데이트된 씬 번호
+    },
   });
   const [isScenarioFieldsLoading, setIsScenarioFieldsLoading] = useState(false);
+
+  // 🎬 V524-L.2 Improved: Narrative State Updater - 실제 캐릭터명 기반 상태 추출
+  const updateNarrativeStateFromScene = useCallback((sceneContent: string, sceneNumber: number, characterNames?: string[]) => {
+    setScenarioFields(prev => {
+      const currentState = prev.narrativeState || {
+        eventRegistry: {} as Record<string, "COMPLETED" | "ONGOING">,
+        sceneAnchor: { location: "", time: "", isLocked: false },
+        characterStates: {} as Record<string, string>,
+        lastUpdatedScene: 0
+      };
+      
+      // 🏠 장소 추출 (AI 출력에서 직접 추출 또는 폼 값 사용)
+      const locationPatterns = [
+        /(?:장소|곳)(?:는|은|:)?s*['"]?([가-힣A-Za-z0-9 ]+)['"]?/,
+        /(?:버스 ?정류장|별장|카페|사무실|원룸|집|호텔|공원|학교|대학교)/gi,
+        /at (?:the )?([A-Za-z ]+)/i
+      ];
+      
+      let extractedLocation = prev.location || "";
+      for (const pattern of locationPatterns) {
+        const match = sceneContent.match(pattern);
+        if (match) {
+          extractedLocation = match[1] || match[0];
+          break;
+        }
+      }
+      
+      // 시간 추출
+      const timePatterns = [
+        /(?:늦은 ?밤|아침|점심|저녁|밤|새벽|오후|오전)/gi,
+        /(?:morning|afternoon|evening|night|midnight|dawn)/gi
+      ];
+      let extractedTime = prev.time || "";
+      for (const pattern of timePatterns) {
+        const match = sceneContent.match(pattern);
+        if (match) {
+          extractedTime = match[0];
+          break;
+        }
+      }
+      
+      // 씬 1에서 장소/시간 고정
+      if (sceneNumber === 1 || !currentState.sceneAnchor.isLocked) {
+        currentState.sceneAnchor = {
+          location: extractedLocation,
+          time: extractedTime,
+          isLocked: true // 첫 씬 후 장소 고정
+        };
+      }
+      
+      // 📋 캐릭터 등장 감지 - 실제 이름 추출
+      // 패턴: "XXX(이/가) 들어왔다/나타났다" 또는 "낯선 XXX"
+      const koreanAppearancePatterns = [
+        /([가-힣]{2,6})(이|가)s*(들어왔|나타났|등장했|문을 열)/g,
+        /낯선s*(여자|남자|사람|인물)(?:[가-힣]*s*([가-힣]{2,6}))?/g,
+        /"([가-힣]{2,6})!?s*여기서s*뭐s*해/g, // "XXX! 여기서 뭐 해?"
+        /([가-힣]{2,6})(이|가)s*활짝s*열/g // XXX가 활짝 열며
+      ];
+      
+      const englishAppearancePatterns = [
+        /([A-Z][a-z]+)s*(entered|appeared|walked in|burst in)/g,
+        /as*(stranger|woman|man)(?:s*nameds*([A-Z][a-z]+))?/gi
+      ];
+      
+      const detectedCharacters = new Set<string>();
+      
+      // 한국어 패턴
+      for (const pattern of koreanAppearancePatterns) {
+        let match;
+        while ((match = pattern.exec(sceneContent)) !== null) {
+          const charName = match[1] || match[2];
+          if (charName && charName.length >= 2 && charName.length <= 6) {
+            // 일반 명사 제외 (여자, 남자, 사람 등)
+            if (!['여자', '남자', '사람', '인물', '그녀', '그', '문'].includes(charName)) {
+              detectedCharacters.add(charName);
+            }
+          }
+        }
+      }
+      
+      // 영어 패턴
+      for (const pattern of englishAppearancePatterns) {
+        let match;
+        while ((match = pattern.exec(sceneContent)) !== null) {
+          const charName = match[1] || match[2];
+          if (charName && !['stranger', 'woman', 'man', 'a'].includes(charName.toLowerCase())) {
+            detectedCharacters.add(charName);
+          }
+        }
+      }
+      
+      // 새로 감지된 캐릭터를 이벤트 레지스트리에 추가
+      detectedCharacters.forEach(charName => {
+        const eventKey = `${charName}_등장`; // 예: "수현_등장"
+        if (!currentState.eventRegistry[eventKey]) {
+          currentState.eventRegistry[eventKey] = "COMPLETED";
+          console.log(`[🎬 V524-L.2] 새 캐릭터 등장 감지: ${charName}`);
+        }
+      });
+      
+      // 💕 관계 상태 감지 - 실제 캐릭터명 사용
+      const relationshipPatterns = [
+        /([가-힣]{2,6})(씨|아|야)?,?s*(저랑|나랑)?s*(사귈래|좋아해)/g,
+        /([가-힣]{2,6})(을|를)s*(좋아|사랑)/g,
+        /Is*(love|like)s*([A-Z][a-z]+)/gi
+      ];
+      
+      // 고백/수락 감지
+      if (/사귈래|좋아해|연인|커플|dating|love you|together/i.test(sceneContent)) {
+        // 등장 인물들의 이름을 사용 (전달된 characterNames 또는 감지된 캐릭터)
+        const chars = characterNames && characterNames.length >= 2 
+          ? characterNames.slice(0, 2) 
+          : Array.from(detectedCharacters).slice(0, 2);
+        
+        if (chars.length >= 2) {
+          const relationKey = `${chars[0]}_${chars[1]}`;
+          currentState.characterStates[relationKey] = "연인 관계 확정";
+        } else if (chars.length === 1) {
+          // 단일 캐릭터의 경우 - 상대방은 "주인공"으로 가정
+          currentState.characterStates[`${chars[0]}_주인공`] = "연인 관계 확정";
+        }
+      }
+      
+      currentState.lastUpdatedScene = sceneNumber;
+      
+      console.log(`[🎬 V524-L.2] NarrativeState updated for Scene ${sceneNumber}:`, {
+        events: Object.keys(currentState.eventRegistry),
+        anchor: currentState.sceneAnchor.location,
+        charStates: currentState.characterStates
+      });
+      
+      return {
+        ...prev,
+        narrativeState: currentState
+      };
+    });
+  }, []);
+
   const [scenarioAutoRecommendCooldown, setScenarioAutoRecommendCooldown] =
     useState(0); // 남은 초
   const scenarioCooldownTimerRef = useRef<NodeJS.Timeout | null>(null);
@@ -6125,6 +6270,17 @@ export default function CallNAskUnified({
 
     // 로컬 변수로 히스토리 구성 (state 비동기 문제 방지)
     const updatedHistory = [...sceneHistory, newSceneEntry];
+      
+      // 🎬 V524-L.2 Improved: 씬 생성 완료 후 Narrative State 업데이트 (실제 캐릭터명 전달)
+      if (newSceneEntry && typeof updateNarrativeStateFromScene === 'function') {
+        const sceneContent = displayedMessages
+          .slice(newSceneEntry.messageStartIndex, newSceneEntry.messageEndIndex + 1)
+          .map(m => m.content)
+          .join(' ');
+        // 선택된 에이전트들의 이름을 전달
+        const selectedCharNames = selectedAgents?.map(a => a.name || a.characterName).filter(Boolean) || [];
+        updateNarrativeStateFromScene(sceneContent, currentSceneNumber, selectedCharNames);
+      }
 
     console.log(`[🎬 V108.0] Scene ${currentSceneNumber} saved to history:`, {
       summary: newSceneEntry.summary.slice(0, 50),
@@ -13275,6 +13431,8 @@ export default function CallNAskUnified({
         // 🎬 V550.0: 새로운 컨텍스트 포맷 - 토큰 효율적인 맥락 전달
         storySoFar,
         recentContext,
+        // 🎬 V524-L.2: Narrative State 전달 - 이벤트/장소/관계 제약 조건
+        narrativeState: scenarioFields.narrativeState,
       };
 
       // 🌐 V545: 첫 씬 생성 시 스토리 언어 고정 - 이후 씬은 동일 언어로 생성됨
