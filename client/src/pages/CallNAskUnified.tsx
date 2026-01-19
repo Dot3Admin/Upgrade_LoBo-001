@@ -5405,7 +5405,7 @@ export default function CallNAskUnified({
       // V560: 레거시 제목 패턴 확장 - "X vs Y" 및 "X, Y 장르" 패턴 모두 감지
       const isLegacyTitlePattern = scenarioFields.title && (
         /^.+ vs .+/.test(scenarioFields.title) || // "X vs Y" 패턴
-        /^.+,s*.+s+(?:로맨스|회귀|직장인|학원|코미디|팬픽|romance|regression|office|school|comedy|fanfic)$/i.test(scenarioFields.title) // "X, Y 장르" 패턴
+        /^.+,\s*.+\s+(?:로맨스|회귀|직장인|학원|코미디|팬픽|판타지|빙의|학원물|오피스|romance|regression|office|school|comedy|fanfic|fantasy|isekai)$/i.test(scenarioFields.title) // "X, Y 장르" 패턴
       );
       const autoTitle = (!scenarioFields.title || isLegacyTitlePattern) ? generateAutoTitle(existingTitles) : scenarioFields.title;
 
@@ -7577,7 +7577,7 @@ export default function CallNAskUnified({
       // V560: 레거시 제목 패턴 확장 - "X vs Y" 및 "X, Y 장르" 패턴 모두 감지
       const isLegacyTitlePattern = scenarioFields.title && (
         /^.+ vs .+/.test(scenarioFields.title) || // "X vs Y" 패턴
-        /^.+,s*.+s+(?:로맨스|회귀|직장인|학원|코미디|팬픽|romance|regression|office|school|comedy|fanfic)$/i.test(scenarioFields.title) // "X, Y 장르" 패턴
+        /^.+,\s*.+\s+(?:로맨스|회귀|직장인|학원|코미디|팬픽|판타지|빙의|학원물|오피스|romance|regression|office|school|comedy|fanfic|fantasy|isekai)$/i.test(scenarioFields.title) // "X, Y 장르" 패턴
       );
       const autoTitle = (!scenarioFields.title || isLegacyTitlePattern) ? generateAutoTitle(existingTitles) : scenarioFields.title;
 
