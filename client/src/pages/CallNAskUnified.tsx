@@ -8359,11 +8359,20 @@ export default function CallNAskUnified({
         const genreLabel = selectedGenre
           ? genreLabelMap[selectedGenre] || genreLabelMap["fanfic"] || "팬픽"
           : "";
-        const shareTitle =
-          messageInput.trim() ||
-          (characterInputChips.length > 0
-            ? `${characterInputChips.join(" vs ")}${genreLabel ? " " + genreLabel : ""}`
-            : "대화");
+        // V558.3: Use auto-generated title and persist back to state/localStorage
+        const existingTitlesForShare = getSavedFanfics().map(f => f.title);
+        let shareTitle = scenarioFields.title;
+        if (!shareTitle || /^.+ vs .+/.test(shareTitle)) {
+          shareTitle = generateAutoTitle(existingTitlesForShare);
+          setScenarioFields(prev => ({ ...prev, title: shareTitle }));
+          if (editingFanficId) {
+            const updated = getSavedFanfics().map(f => 
+              f.id === editingFanficId ? { ...f, title: shareTitle, scenarioFields: { ...f.scenarioFields, title: shareTitle }, updatedAt: Date.now() } : f
+            );
+            localStorage.setItem('summon_saved_fanfics', JSON.stringify(updated));
+            setSavedFanficsList(updated);
+          }
+        }
 
         const response = await fetch("/api/share", {
           method: "POST",
@@ -14354,9 +14363,13 @@ export default function CallNAskUnified({
                 genreLabelMap[selectedGenre] ||
                 genreLabelMap["fanfic"] ||
                 "Fanfic";
-              const topic =
-                messageInput.trim() ||
-                `${characterInputChips.join(" vs ")} ${genreLabel}`;
+              // V558: topic uses characters + genre for AI, but title is auto-generated separately
+              const topic = messageInput.trim() || 
+                (characterInputChips.length > 0 ? characterInputChips.join(", ") + " " + genreLabel : genreLabel);
+              // V558: Auto-generate title immediately when starting scenario
+              const existingTitlesForNext = getSavedFanfics().map(f => f.title);
+              const autoTitleForNext = generateAutoTitle(existingTitlesForNext);
+              setScenarioFields(prev => ({ ...prev, title: autoTitleForNext }));
               console.log(
                 "[V128.0] NEXT clicked - starting scenario directly:",
                 {
@@ -20086,24 +20099,35 @@ export default function CallNAskUnified({
                         className={selectedGenre ? "space-y-4" : "space-y-3"}
                         data-testid="watch-mode-turns"
                       >
-                        {/* 📖 V520.28: 시나리오 제목 표시 - 제작 페이지 상단 */}
-                        {/* V557: currentEditingFanfic.title 우선, scenarioFields.title 폴백 - "X vs Y" 패턴 필터링 */}
-                        {(() => {
-                          const rawTitle = currentEditingFanfic?.title || scenarioFields.title;
-                          const isCharGenrePattern = /^.+ vs .+/.test(rawTitle || "");
-                          return rawTitle && !isCharGenrePattern;
-                        })() && (
-                          <div className={NOVEL_STYLE.sceneHeader}>
-                            <div className="text-base sm:text-lg font-medium text-slate-300 mb-3" data-testid="scenario-title-creator">
-                              {currentEditingFanfic?.title || scenarioFields.title}
-                            </div>
-                            <div className={NOVEL_STYLE.divider}>
-                              <div className={NOVEL_STYLE.dividerLine} />
-                              <span className={NOVEL_STYLE.dividerStar}>✦</span>
-                              <div className={NOVEL_STYLE.dividerLine} />
-                            </div>
+                        {/* 📖 V558.2: 시나리오 제목 표시 - 항상 노출 (조건 없음), 즉시 동기화 */}
+                        <div className={NOVEL_STYLE.sceneHeader}>
+                          <div className="flex items-center gap-2 mb-3">
+                            <input
+                              type="text"
+                              value={scenarioFields.title || ""}
+                              onChange={(e) => {
+                                const newTitle = e.target.value;
+                                setScenarioFields(prev => ({ ...prev, title: newTitle }));
+                                if (editingFanficId) {
+                                  const updated = getSavedFanfics().map(f => 
+                                    f.id === editingFanficId ? { ...f, title: newTitle, scenarioFields: { ...f.scenarioFields, title: newTitle }, updatedAt: Date.now() } : f
+                                  );
+                                  localStorage.setItem('summon_saved_fanfics', JSON.stringify(updated));
+                                  setSavedFanficsList(updated);
+                                }
+                              }}
+                              placeholder={t('callnask:title.untitled') || '무제'}
+                              className="flex-1 bg-transparent text-base sm:text-lg font-medium text-slate-300 border-b border-slate-600 focus:border-cyan-400 focus:outline-none transition-colors px-1 py-0.5"
+                              data-testid="scenario-title-input"
+                            />
+                            <Edit3 className="w-4 h-4 text-slate-500" />
                           </div>
-                        )}
+                          <div className={NOVEL_STYLE.divider}>
+                            <div className={NOVEL_STYLE.dividerLine} />
+                            <span className={NOVEL_STYLE.dividerStar}>✦</span>
+                            <div className={NOVEL_STYLE.dividerLine} />
+                          </div>
+                        </div>
                         {watchModeTurns.map((turn, idx) => {
                           // 🎬 V130.0: 이전 발화자 확인 (연속 발화 감지)
                           const prevTurn =
