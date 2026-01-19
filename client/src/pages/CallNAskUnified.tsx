@@ -17265,23 +17265,6 @@ export default function CallNAskUnified({
                     <div className="flex-1" />
 
                     {/* 🎬 V531: 우측 버튼 그룹 - 좋아요 → 보관함 → 저장 → 편집 → 공유 순서 */}
-                    {/* ❤️ V534: 좋아요 버튼 (현재 편집 중인 공유된 팬픽) - V563: 박스 없는 스타일 */}
-                    {selectedGenre &&
-                      isCreativeGenreFE(selectedGenre) &&
-                      currentEditingFanfic?.shareId && (
-                        <button
-                          onClick={handleLikeFanfic}
-                          disabled={isLiking}
-                          className="flex-shrink-0 flex items-center gap-1 px-1 py-1 text-sm font-medium text-rose-500 hover:text-rose-600 active:scale-90 transition-all disabled:opacity-50"
-                          data-testid="button-like-fanfic"
-                        >
-                          <Heart
-                            className={`w-5 h-5 ${isLiking ? "animate-pulse" : ""} ${currentFanficLikeCount > 0 ? "fill-rose-500" : "fill-transparent stroke-rose-500 stroke-2"}`}
-                          />
-                          <span className="text-rose-500">{currentFanficLikeCount}</span>
-                        </button>
-                      )}
-
                     {/* 🎬 V534: 보관함 버튼 (Folder 아이콘으로 변경) */}
                     {selectedGenre &&
                       isCreativeGenreFE(selectedGenre) &&
