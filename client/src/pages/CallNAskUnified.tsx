@@ -8363,7 +8363,7 @@ export default function CallNAskUnified({
         const existingTitlesForShare = getSavedFanfics().map(f => f.title);
         let shareTitle = scenarioFields.title;
         // V559.2: 레거시 패턴 확장 - vs 또는 쉼표+장르 형태
-        const legacyTitlePattern = /^.+ vs .+|^.+,\s*.+\s+(로맨스|판타지|코미디|빙의|회귀|학원물|오피스|팬픽)$/i;
+        const legacyTitlePattern = /^(?:.+ vs .+|.+,\s*.+\s+(?:로맨스|판타지|코미디|빙의|회귀|학원물|오피스|팬픽))$/i;
         if (!shareTitle || legacyTitlePattern.test(shareTitle)) {
           shareTitle = generateAutoTitle(existingTitlesForShare);
           setScenarioFields(prev => ({ ...prev, title: shareTitle }));

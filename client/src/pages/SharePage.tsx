@@ -943,7 +943,7 @@ export default function SharePage() {
   let rawTitle = effectiveMetadata?.hydratedTitle 
     || (hydratedNameMap && originalTitle ? hydrateStoryTemplate(originalTitle, hydratedNameMap) : '')
     || originalTitle;
-  const legacyTitlePattern = /^.+ vs .+|^.+,\s*.+\s+(로맨스|판타지|코미디|빙의|회귀|학원물|오피스|팬픽)$/i;
+  const legacyTitlePattern = /^(?:.+ vs .+|.+,\s*.+\s+(?:로맨스|판타지|코미디|빙의|회귀|학원물|오피스|팬픽))$/i;
   const title = (rawTitle && legacyTitlePattern.test(rawTitle)) ? (t('sharePage.untitled') || '무제') : rawTitle;
 
   // 🛡️ V537.2: 소환 브릿지 표시 (캐스팅 보드 컨셉)
