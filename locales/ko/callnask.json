@@ -363,11 +363,19 @@
     "finaleDesc": "모든 복선 정리, 최종 결말 도출"
   },
   "sceneWarning": {
+    "prepareConclusion": "마무리를 준비해주세요",
+    "prepareDesc": "5개 씬이 완료되었습니다. 메모리 최적화를 위해 다음 씬부터는 마무리를 준비해주세요.",
     "memoryWeakening": "서사가 길어져 AI의 기억력이 약해질 수 있습니다",
     "memoryWeakeningDesc": "6개 이상의 씬이 진행되었습니다. AI가 이전 내용을 잊을 수 있습니다.",
     "sceneLimit": "씬 한계에 도달했습니다",
     "sceneLimitDesc": "최대 8개 씬까지 진행할 수 있습니다. '장면 종결' 또는 '전체 완결'을 선택해주세요.",
-    "recommendConclude": "'장면 종결' 또는 '전체 완결'을 권장합니다"
+    "recommendConclude": "'장면 종결' 또는 '전체 완결'을 권장합니다",
+    "narrativeLimitReached": "서사의 한계치에 도달했습니다",
+    "narrativeLimitDesc": "피날레를 통해 이야기를 완성하세요. 8개 씬에서 최적의 AI 품질이 보장됩니다.",
+    "inputBlocked": "입력이 차단되었습니다",
+    "inputBlockedDesc": "8개 씬 이후에는 추가 입력이 불가능합니다. '전체 완결' 또는 '에필로그'를 선택해주세요.",
+    "completeStory": "전체 완결",
+    "epilogue": "에필로그"
   },
   "editMode": {
     "title": "편집 모드",

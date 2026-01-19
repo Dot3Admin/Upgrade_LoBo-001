@@ -2355,6 +2355,10 @@ export default function CallNAskUnified({
   // 📜 V530: Disclaimer Modal
   const [showDisclaimerModal, setShowDisclaimerModal] = useState(false);
 
+  // 🎬 V541: Scene Limit Modal - 8씬 도달 시 강제 피날레 안내
+  const [showSceneLimitModal, setShowSceneLimitModal] = useState(false);
+  const sceneLimitWarningShownRef = useRef(false); // 5씬 경고 중복 방지
+
   // 🎬 V165.7: CallNAsk 전용 스크롤 잠금 - 채팅 인터페이스용 고정 레이아웃
   useEffect(() => {
     document.documentElement.classList.add("callnask-scroll-lock");
@@ -6462,27 +6466,33 @@ export default function CallNAskUnified({
       // 드롭다운 닫기 (메인 버튼 클릭 또는 모드 선택 시)
       setShowAIRecommendOptions(false);
 
-      // 🎬 V540-Final: 씬 한계 가드레일
+      // 🎬 V541: 전방위 씬 한계 가드레일
       const currentSceneCount = sceneHistory.length;
       
-      // 8씬 하드 제한: conclude/finale 외에는 진행 불가
+      // 8씬 하드 제한: conclude/finale 외에는 진행 불가 + 모달 표시
       if (currentSceneCount >= 8 && mode !== 'conclude' && mode !== 'finale') {
-        toast({
-          title: t('callnask:sceneWarning.sceneLimit'),
-          description: t('callnask:sceneWarning.sceneLimitDesc'),
-          variant: 'destructive',
-          duration: 5000,
-        });
+        setShowSceneLimitModal(true);
         return;
       }
       
-      // 6씬 경고: 경고만 표시하고 계속 진행
+      // 6-7씬 경고: 경고만 표시하고 계속 진행
       if (currentSceneCount >= 6 && currentSceneCount < 8) {
         toast({
           title: t('callnask:sceneWarning.memoryWeakening'),
           description: t('callnask:sceneWarning.recommendConclude'),
           variant: 'default',
           duration: 4000,
+        });
+      }
+      
+      // 5씬 완료 시 첫 번째 경고 (중복 방지)
+      if (currentSceneCount === 5 && !sceneLimitWarningShownRef.current) {
+        sceneLimitWarningShownRef.current = true;
+        toast({
+          title: t('callnask:sceneWarning.prepareConclusion'),
+          description: t('callnask:sceneWarning.prepareDesc'),
+          variant: 'default',
+          duration: 5000,
         });
       }
 
@@ -6495,14 +6505,26 @@ export default function CallNAskUnified({
       setIsDirectorsNoteAILoading(true);
 
       try {
-        // 🎬 V131.0: 이전 Scene 정보 수집
-        const previousScenesSummary = sceneHistory.map((scene) => ({
-          sceneNumber: scene.sceneNumber,
-          summary: scene.summary,
-          keyConflict: scene.keyConflict,
-          cliffhanger: scene.cliffhanger,
-          settings: scene.settings,
-        }));
+        // 🎬 V541: 슬라이딩 윈도우 컨텍스트 보호
+        // 9씬 이상일 경우 1-3번 씬은 요약본으로 대체하여 토큰 오버플로우 방지
+        const previousScenesSummary = sceneHistory.map((scene, index) => {
+          // 9씬 이상이고 1-3번 씬인 경우 경량화된 요약만 전송
+          if (sceneHistory.length >= 9 && index < 3) {
+            return {
+              sceneNumber: scene.sceneNumber,
+              summary: scene.summary || "[초기 씬 - 요약 참조]",
+              // keyConflict, cliffhanger, settings 제외하여 토큰 절약
+            };
+          }
+          // 나머지 씬은 전체 정보 전송
+          return {
+            sceneNumber: scene.sceneNumber,
+            summary: scene.summary,
+            keyConflict: scene.keyConflict,
+            cliffhanger: scene.cliffhanger,
+            settings: scene.settings,
+          };
+        });
 
         const response = await fetch("/api/scenario/ai-recommend", {
           method: "POST",
@@ -7524,6 +7546,8 @@ export default function CallNAskUnified({
     // 🎬 V559.2: 씬 히스토리 및 씬 번호 완전 초기화 - 새 팬픽 시작 시 이전 세션 컨텍스트 완전 제거
     setSceneHistory([]);
     setCurrentSceneNumber(1);
+    // 🎬 V541: 새 세션 시작 시 5씬 경고 ref 리셋
+    sceneLimitWarningShownRef.current = false;
     setSceneBreakMarkers([]); // 🎬 V559.2: 씬 구분 마커도 초기화
     pendingSubsequentScenesRef.current = []; // 🎬 V559.2: 대기 중인 후속 씬 초기화
     setFanficOptions({}); // V144.0: fanfic 옵션은 항상 리셋
@@ -12881,6 +12905,13 @@ export default function CallNAskUnified({
       content: string;
     },
   ) => {
+    // 🎬 V541: 전방위 입력 차단 - 8씬 이후 직접 입력도 차단
+    // sceneHistory가 존재하면 시나리오 세션으로 판단 (장르 무관하게 적용)
+    if (sceneHistory.length >= 8) {
+      setShowSceneLimitModal(true);
+      return;
+    }
+    
     // 🎯 Step 206 Fix: ref 기반 동기적 가드 (React 상태 업데이트 전 race condition 방지)
     if (
       sendMessageMutation.isPending ||
@@ -16688,6 +16719,35 @@ export default function CallNAskUnified({
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* 🎬 V541: Scene Limit Modal - 8씬 도달 시 강제 피날레 안내 */}
+      <AlertDialog open={showSceneLimitModal} onOpenChange={setShowSceneLimitModal}>
+        <AlertDialogContent className="bg-slate-900 border-slate-700 max-w-md">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-white flex items-center gap-2">
+              <AlertTriangle className="w-5 h-5 text-amber-400" />
+              {t('callnask:sceneWarning.narrativeLimitReached')}
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-slate-300">
+              {t('callnask:sceneWarning.narrativeLimitDesc')}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="flex gap-2 mt-4">
+            <AlertDialogCancel className="bg-slate-700 text-white hover:bg-slate-600 border-slate-600">
+              {t('common:cancel')}
+            </AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-gradient-to-r from-purple-500 to-pink-500 hover:from-purple-600 hover:to-pink-600 text-white"
+              onClick={() => {
+                setShowSceneLimitModal(false);
+                handleDirectorsNoteAIRecommend('finale');
+              }}
+            >
+              {t('callnask:sceneWarning.completeStory')}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       {/* 📜 V530: Disclaimer & Terms of Use Modal */}
       <Dialog open={showDisclaimerModal} onOpenChange={setShowDisclaimerModal}>

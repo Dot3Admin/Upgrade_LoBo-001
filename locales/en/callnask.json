@@ -363,11 +363,19 @@
     "finaleDesc": "Resolve all foreshadowing, reach final ending"
   },
   "sceneWarning": {
+    "prepareConclusion": "Prepare for conclusion",
+    "prepareDesc": "5 scenes completed. Please prepare to wrap up from the next scene for memory optimization.",
     "memoryWeakening": "AI memory may weaken as the story gets longer",
     "memoryWeakeningDesc": "More than 6 scenes have been generated. AI may forget earlier content.",
     "sceneLimit": "Scene limit reached",
     "sceneLimitDesc": "Maximum 8 scenes allowed. Please select 'Conclude Scene' or 'Complete Story'.",
-    "recommendConclude": "Consider 'Conclude Scene' or 'Complete Story'"
+    "recommendConclude": "Consider 'Conclude Scene' or 'Complete Story'",
+    "narrativeLimitReached": "Narrative limit reached",
+    "narrativeLimitDesc": "Complete your story via finale. 8 scenes ensures optimal AI quality.",
+    "inputBlocked": "Input blocked",
+    "inputBlockedDesc": "No additional input allowed after 8 scenes. Please select 'Complete Story' or 'Epilogue'.",
+    "completeStory": "Complete Story",
+    "epilogue": "Epilogue"
   },
   "editMode": {
     "title": "Edit Mode",
