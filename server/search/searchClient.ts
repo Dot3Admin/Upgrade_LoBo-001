@@ -8329,7 +8329,7 @@ export async function generateDebateScenario(
     newsPubDate?: string;    // 📰 Step 202: 뉴스 게시 날짜 (LLM 컨텍스트용)
     isInitialDebate?: boolean; // 🎯 Step 225: 초기 대화 모드 (객관적 요약 + 2개 대립 페르소나)
     deepDiveNodeId?: string; // 🎯 Step 16v2: Single node deep analysis mode
-    scenarioContext?: { time?: string; location?: string; worldview?: string; plot?: string; characters?: string[]; genre?: string; coreSituation?: string; fanficOptions?: FanficOptions; previousSceneLastContent?: string; currentSceneLabel?: string; userPersonaInfo?: string }; // 🎬 V99.0 + V113.0 + V116.0 + V140.0 + Step1 + V500.0: Dynamic Context Injection + Character Lockdown + Director's Situation Priority + 5-Tier Fanfic Options + Scene Continuation Context + Phase 5 User Persona
+    scenarioContext?: { time?: string; location?: string; worldview?: string; plot?: string; characters?: string[]; genre?: string; coreSituation?: string; fanficOptions?: FanficOptions; previousSceneLastContent?: string; currentSceneLabel?: string; userPersonaInfo?: string; storySoFar?: string; recentContext?: string; currentSceneNumber?: number }; // 🎬 V99.0 + V113.0 + V116.0 + V140.0 + Step1 + V500.0: Dynamic Context Injection + Character Lockdown + Director's Situation Priority + 5-Tier Fanfic Options + Scene Continuation Context + Phase 5 User Persona
   }
 ): Promise<DebateScenario> {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -9100,6 +9100,71 @@ ${displayNames.map((name: string, i: number) => `  ${i + 1}. ${name}`).join('\n'
 ═══════════════════════════════════════════════════════════════════════════════`)
       : '';
       
+      // 🎬 V524-L: Multi-language Scene Expansion System - Prevents repetition & length degradation
+      const currentSceneNum = options?.scenarioContext?.currentSceneNumber || 1;
+      const isSubsequentScene = currentSceneNum > 1;
+      
+      // 🎬 V524-L: Dynamic token budget - prevent "narrative contraction" as scenes accumulate
+      // Base: 2000 tokens for new content, +300 tokens buffer per scene for context overhead
+      const contextOverheadTokens = Math.min(currentSceneNum * 100, 500); // Cap at 500 extra tokens
+      const minOutputTokens = 2000; // Minimum guaranteed output length
+      
+      // 🎬 V524-L: Anti-Repetition Directive (Multilingual)
+      const antiRepetitionDirective = isSubsequentScene ? (isKoreanLangFallback
+        ? `
+🚀 **[V524-L SCENE ${currentSceneNum} 확장 지침 - 반복 방지 및 분량 보존]**
+═══════════════════════════════════════════════════════════════════════════════
+⚠️ **현재 Scene ${currentSceneNum}을 작성 중입니다. 다음 규칙을 반드시 따르세요:**
+
+📛 **절대 금지 (NEVER DO):**
+1. 이전 씬에서 나온 문장, 표현, 묘사를 반복하지 마라
+2. 이미 진행된 대화나 사건을 다시 언급하지 마라
+3. "그때 그는..." 같은 회상형 도입부 금지
+4. 같은 감정 묘사나 상황 설명 반복 금지
+
+✅ **반드시 해야 할 것 (MUST DO):**
+1. 새로운 사건, 새로운 대화, 새로운 전개에 집중하라
+2. 인물의 심리 변화와 관계 진전을 보여줘라
+3. 이전 씬의 마지막 순간에서 바로 이어서 시작하라
+4. 최소 ${minOutputTokens}토큰 이상의 풍성한 내용을 작성하라
+
+📊 **분량 보장:**
+- 이 씬은 Scene 1과 동일하거나 더 긴 분량이어야 한다
+- 짧게 끝내지 마라. 장면을 충분히 발전시켜라
+- 서사가 축소되면 안 된다 - 확장하라!
+
+🌍 **언어 일관성:** 소설 전체에서 사용 중인 언어(한국어)를 유지하라
+═══════════════════════════════════════════════════════════════════════════════`
+        : `
+🚀 **[V524-L SCENE ${currentSceneNum} EXPANSION DIRECTIVE - Anti-Repetition & Length Preservation]**
+═══════════════════════════════════════════════════════════════════════════════
+⚠️ **You are writing Scene ${currentSceneNum}. Follow these rules strictly:**
+
+📛 **NEVER DO:**
+1. Do NOT repeat sentences, expressions, or descriptions from previous scenes
+2. Do NOT re-mention dialogues or events that already happened
+3. Avoid flashback-style openings like "Back then, he..."
+4. No repeated emotional descriptions or situation explanations
+
+✅ **MUST DO:**
+1. Focus on NEW events, NEW dialogues, NEW developments
+2. Show character psychological changes and relationship progression
+3. Start immediately from the last moment of the previous scene
+4. Write at least ${minOutputTokens} tokens of rich content
+
+📊 **LENGTH GUARANTEE:**
+- This scene MUST be equal to or longer than Scene 1
+- Do NOT end abruptly. Develop the scene fully
+- Narrative MUST NOT contract - EXPAND it!
+
+🌍 **Language Consistency:** Maintain the language used throughout the story
+═══════════════════════════════════════════════════════════════════════════════`)
+      : '';
+      
+      if (isSubsequentScene) {
+        console.log(`[🎬 V524-L] Scene ${currentSceneNum} expansion: Anti-repetition directive injected, contextOverhead=${contextOverheadTokens}tokens, minOutput=${minOutputTokens}tokens`);
+      }
+      
       // 🌐 V545: Language Enforcement - 창작 장르에서 명시적 언어 강제
       // storyLanguage 또는 userLanguage 기반으로 해당 언어로만 출력하도록 강제
       const languageEnforcementMap: Record<string, { name: string; instruction: string }> = {
@@ -9593,6 +9658,7 @@ ${separationGuardRule}
 ${honorificsFreeze}
 ${contextReconstructionBlock}
 ${sceneContinuationGuard}
+${antiRepetitionDirective}
 ${literaryContentEngine}
 `
         : `\n🎬 **[DIRECTOR MODE V99.0 - Script-based Context]**
@@ -9621,6 +9687,7 @@ ${separationGuardRule}
 ${honorificsFreeze}
 ${contextReconstructionBlock}
 ${sceneContinuationGuard}
+${antiRepetitionDirective}
 ${literaryContentEngine}
 `;
       console.log(`[🎬 V99.0] Director Mode context injected:`, { time, location, worldview: worldview?.substring(0, 30), temporalYear, isSceneExtension });
