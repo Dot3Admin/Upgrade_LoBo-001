@@ -7661,6 +7661,23 @@ export default function CallNAskUnified({
 
       const success = saveFanfic(newFanfic);
       if (success) {
+        // V560: 저장 후 watchModeTurns 동기화 - 편집된 내용을 원본으로 반영 (롤백 방지)
+        if (turnsToSave.length > 0) {
+          const syncedTurns = turnsToSave.map((t, idx) => ({
+            turnIndex: idx,
+            speakerId: t.speaker,
+            speakerLabel: t.speaker,
+            text: t.rawContent || t.content,
+            rawContent: t.rawContent || t.content,
+            speakerPosition: t.position,
+            sceneGenre: t.sceneGenre,
+          }));
+          watchTurnsRef.current = syncedTurns;
+          setWatchModeTurns(syncedTurns);
+          // 편집 내용이 원본에 반영되었으므로 directorEditedMessages 초기화
+          setDirectorEditedMessages({});
+          console.log("[🎬 V560] watchModeTurns synced after save:", syncedTurns.length);
+        }
         // V557: React 상태 동기화 - 저장된 제목과 일치
         setScenarioFields(prev => ({ ...prev, title: autoTitle }));
         setEditingFanficId(newFanfic.id);
