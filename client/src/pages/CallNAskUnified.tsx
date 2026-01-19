@@ -17265,20 +17265,20 @@ export default function CallNAskUnified({
                     <div className="flex-1" />
 
                     {/* 🎬 V531: 우측 버튼 그룹 - 좋아요 → 보관함 → 저장 → 편집 → 공유 순서 */}
-                    {/* ❤️ V534: 좋아요 버튼 (현재 편집 중인 공유된 팬픽) */}
+                    {/* ❤️ V534: 좋아요 버튼 (현재 편집 중인 공유된 팬픽) - V563: 박스 없는 스타일 */}
                     {selectedGenre &&
                       isCreativeGenreFE(selectedGenre) &&
                       currentEditingFanfic?.shareId && (
                         <button
                           onClick={handleLikeFanfic}
                           disabled={isLiking}
-                          className="flex-shrink-0 flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-pink-400 bg-pink-900/30 border border-pink-700/50 rounded-lg hover:bg-pink-900/50 hover:border-pink-600 transition-colors disabled:opacity-50"
+                          className="flex-shrink-0 flex items-center gap-1 px-1 py-1 text-sm font-medium text-rose-500 hover:text-rose-600 active:scale-90 transition-all disabled:opacity-50"
                           data-testid="button-like-fanfic"
                         >
                           <Heart
-                            className={`w-4 h-4 ${isLiking ? "animate-pulse" : ""}`}
+                            className={`w-5 h-5 ${isLiking ? "animate-pulse" : ""} ${currentFanficLikeCount > 0 ? "fill-rose-500" : "fill-transparent stroke-rose-500 stroke-2"}`}
                           />
-                          <span>{currentFanficLikeCount}</span>
+                          <span className="text-rose-500">{currentFanficLikeCount}</span>
                         </button>
                       )}
 
