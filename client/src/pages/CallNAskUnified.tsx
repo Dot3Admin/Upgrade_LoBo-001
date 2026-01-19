@@ -9569,6 +9569,9 @@ export default function CallNAskUnified({
           },
           emptyFields, // 채워야 할 하단 필드 목록
           emptyDropdowns, // V521.3: 채워야 할 드롭다운 목록
+          // V300: 성인향 모드 상태 전달
+          adultContent: scenarioOptionsV2.adultContent || false,
+          adultIntensity: scenarioFields.adultIntensity || undefined,
         }),
       });
 

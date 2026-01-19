@@ -8180,6 +8180,15 @@ ${outputFormatGuide}
 참여 인물: ${characterList}
 핵심 상황 (=갈등의 핵심): ${topicDesc}
 장르: ${genre || 'General'}
+${adultContent ? `
+[🔞 V300 성인향 모드 활성화${adultIntensity === 'v300' ? ' - 고수위' : ''}]
+이 콘텐츠는 성인 전용입니다. 핵심상황(coreSituation)과 플롯(plot)에 다음 요소를 적극 반영하세요:
+- 두 인물 사이의 긴장감 넘치는 물리적 접촉 상황
+- 금기시되는 욕망, 참아왔던 감정의 폭발 계기
+- 관능적이고 자극적인 순간의 묘사 (감각적 서술 강조)
+- 권력 관계나 심리적 밀당이 드러나는 상황
+예시: "우연히 단둘이 갇힌 좁은 공간", "술기운에 무너진 이성의 벽", "오해로 시작된 위험한 신체 접촉"
+성인 웹소설 특유의 아슬아슬하고 자극적인 설정을 제안하세요.` : ''}
 ───────────────────────────────
 
 Based on the above information 흥미진진한 시나리오의 세부 설정을 생성하세요.
@@ -8244,7 +8253,8 @@ Respond in JSON format:
   app.post('/api/scenario/suggest', async (req: any, res) => {
     try {
       // V521.3: emptyDropdowns 추가 (드롭다운 custom 상태 채우기)
-      const { characters, topic, genre, embedCode, existingFields, emptyFields, emptyDropdowns, languageCode } = req.body;
+      // V300: adultContent, adultIntensity 추가 (19금 선택 시 성인향 설정 반영)
+      const { characters, topic, genre, embedCode, existingFields, emptyFields, emptyDropdowns, languageCode, adultContent, adultIntensity } = req.body;
       
       console.log(`[🎬 V126.0 + V521.3] Scenario suggest request:`, { 
         characters, 
@@ -8356,6 +8366,15 @@ This is a strict requirement - do NOT use any other language for the content.
 참여 인물: ${characterList}
 핵심 상황: ${topicDesc}
 장르: ${genre || 'General'}
+${adultContent ? `
+[🔞 V300 성인향 모드 활성화${adultIntensity === 'v300' ? ' - 고수위' : ''}]
+이 콘텐츠는 성인 전용입니다. 핵심상황(coreSituation)과 플롯(plot)에 다음 요소를 적극 반영하세요:
+- 두 인물 사이의 긴장감 넘치는 물리적 접촉 상황
+- 금기시되는 욕망, 참아왔던 감정의 폭발 계기
+- 관능적이고 자극적인 순간의 묘사 (감각적 서술 강조)
+- 권력 관계나 심리적 밀당이 드러나는 상황
+예시: "우연히 단둘이 갇힌 좁은 공간", "술기운에 무너진 이성의 벽", "오해로 시작된 위험한 신체 접촉"
+성인 웹소설 특유의 아슬아슬하고 자극적인 설정을 제안하세요.` : ''}
 ${existingInfo ? `\n[사용자가 이미 입력한 설정 - 이 내용과 개연성 있게 연결하세요]\n${existingInfo}` : ''}
 
 [작성 요청]
@@ -8440,6 +8459,15 @@ ${jsonKeys.map((k: string) => `  "${k}": "..."`).join(',\n')}
 [현재 Scene 정보]
 Scene 번호: ${sceneNumber}
 장르: ${genre || 'General'}
+${adultContent ? `
+[🔞 V300 성인향 모드 활성화${adultIntensity === 'v300' ? ' - 고수위' : ''}]
+이 콘텐츠는 성인 전용입니다. 핵심상황(coreSituation)과 플롯(plot)에 다음 요소를 적극 반영하세요:
+- 두 인물 사이의 긴장감 넘치는 물리적 접촉 상황
+- 금기시되는 욕망, 참아왔던 감정의 폭발 계기
+- 관능적이고 자극적인 순간의 묘사 (감각적 서술 강조)
+- 권력 관계나 심리적 밀당이 드러나는 상황
+예시: "우연히 단둘이 갇힌 좁은 공간", "술기운에 무너진 이성의 벽", "오해로 시작된 위험한 신체 접촉"
+성인 웹소설 특유의 아슬아슬하고 자극적인 설정을 제안하세요.` : ''}
 주제: ${topic || 'Free conversation'}
 배경 설정:
 - 시간: ${currentSettings?.time || 'TBD'}
