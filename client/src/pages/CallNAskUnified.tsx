@@ -8362,7 +8362,9 @@ export default function CallNAskUnified({
         // V558.3: Use auto-generated title and persist back to state/localStorage
         const existingTitlesForShare = getSavedFanfics().map(f => f.title);
         let shareTitle = scenarioFields.title;
-        if (!shareTitle || /^.+ vs .+/.test(shareTitle)) {
+        // V559.2: 레거시 패턴 확장 - vs 또는 쉼표+장르 형태
+        const legacyTitlePattern = /^.+ vs .+|^.+,\s*.+\s+(로맨스|판타지|코미디|빙의|회귀|학원물|오피스|팬픽)$/i;
+        if (!shareTitle || legacyTitlePattern.test(shareTitle)) {
           shareTitle = generateAutoTitle(existingTitlesForShare);
           setScenarioFields(prev => ({ ...prev, title: shareTitle }));
           if (editingFanficId) {
@@ -20532,24 +20534,24 @@ export default function CallNAskUnified({
                             let watchContent =
                               stripRoleLabelAndMetadata(rawWatchContent);
 
-                            // 📖 V520.11 + V557: 첫 번째 턴에서 제목 줄 제거 (헤더에 이미 표시되므로 중복 방지)
-                            // V557: "X vs Y" 패턴 첫 줄도 제거 (캐릭터+장르 형식)
+                            // 📖 V559: 첫 번째 턴에서 레거시 제목 줄 제거 (렌더링 시점에서만 필터링)
+                            // 지원 패턴: "X vs Y", "X, Y 장르" 형태
                             if (idx === 0) {
                               const firstLine = watchContent.split("\n")[0]?.trim() || "";
-                              const isVsPatternFirstLine = /^.+ vs .+/.test(firstLine);
-                              if (isVsPatternFirstLine) {
+                              // V559: 레거시 패턴 확장 - vs 또는 쉼표+장르 형태
+                              const genreKeywords = "(로맨스|판타지|코미디|빙의|회귀|학원물|오피스|팬픽|Romance|Fantasy|Comedy|Fanfic)";
+                              const isVsPattern = /^.+ vs .+/.test(firstLine);
+                              const isCommaGenrePattern = new RegExp("^.+,\\s*.+\\s+" + genreKeywords + "$", "i").test(firstLine);
+                              const isLegacyTitleLine = isVsPattern || isCommaGenrePattern;
+                              if (isLegacyTitleLine) {
                                 const lines = watchContent.split("\n");
                                 lines.shift(); // 첫 줄 제거
                                 while (lines.length > 0 && lines[0].trim() === "") {
                                   lines.shift();
                                 }
-                                // V557: 새 제목을 첫 줄에 삽입
-                                const newTitle = scenarioFields.title || currentEditingFanfic?.title;
-                                if (newTitle && !/^.+ vs .+/.test(newTitle)) {
-                                  lines.unshift(newTitle + "\n");
-                                }
+                                // V559: 새 제목 삽입 제거 - 헤더에 이미 표시되므로 중복 방지
                                 watchContent = lines.join("\n");
-                                console.log('[V557] Replaced X vs Y with new title:', newTitle);
+                                console.log('[V559] Filtered legacy title line:', firstLine);
                               }
                             }
                             // 📖 V520.11: scenarioFields.title과 일치하는 줄도 제거

@@ -939,11 +939,12 @@ export default function SharePage() {
   // 📖 V520.28: 원래 제목 (작가 작성) - 메시지 콘텐츠에서 필터링용
   const originalTitle = sharedData.title || '';
   // V555: 캐스팅된 제목 계산 - hydratedTitle > 원본 title hydrate > 원본 title
-  // V558.4: vs 패턴 sanitization - 레거시 "X vs Y" 형식 제목은 "무제"로 대체
+  // V559.2: 레거시 패턴 확장 - vs 또는 쉼표+장르 형태 모두 sanitization
   let rawTitle = effectiveMetadata?.hydratedTitle 
     || (hydratedNameMap && originalTitle ? hydrateStoryTemplate(originalTitle, hydratedNameMap) : '')
     || originalTitle;
-  const title = (rawTitle && /^.+ vs .+/.test(rawTitle)) ? (t('sharePage.untitled') || '무제') : rawTitle;
+  const legacyTitlePattern = /^.+ vs .+|^.+,\s*.+\s+(로맨스|판타지|코미디|빙의|회귀|학원물|오피스|팬픽)$/i;
+  const title = (rawTitle && legacyTitlePattern.test(rawTitle)) ? (t('sharePage.untitled') || '무제') : rawTitle;
 
   // 🛡️ V537.2: 소환 브릿지 표시 (캐스팅 보드 컨셉)
   if (showSummonBridge && effectiveCharacterMetadata && effectiveCharacterMetadata.length > 0) {
