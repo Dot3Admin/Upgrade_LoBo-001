@@ -7282,6 +7282,11 @@ export default function CallNAskUnified({
       coreSituation: "",
     });
     setScenarioTargetTurns(12);
+    // 🎬 V559.2: 씬 히스토리 및 씬 번호 완전 초기화 - 새 팬픽 시작 시 이전 세션 컨텍스트 완전 제거
+    setSceneHistory([]);
+    setCurrentSceneNumber(1);
+    setSceneBreakMarkers([]); // 🎬 V559.2: 씬 구분 마커도 초기화
+    pendingSubsequentScenesRef.current = []; // 🎬 V559.2: 대기 중인 후속 씬 초기화
     setFanficOptions({}); // V144.0: fanfic 옵션은 항상 리셋
     // 🎬 V534.2: 보관함 편집 ID 초기화 (resetEditingId가 true일 때만)
     // 새 시나리오 시작 시에는 초기화, 보관함에서 불러오기 전 등에서는 유지
