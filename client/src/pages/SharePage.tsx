@@ -13,6 +13,9 @@ import { CountryCode } from '@/lib/countryConfig';
 import { SummonBridge } from '@/components/SummonBridge';
 import { hydrateStoryTemplate } from '@shared/characterAnonymizer';
 import type { CharacterMetadata } from '@shared/schema';
+import { motion } from 'framer-motion';
+import myDeluTextLogo from "@/assets/mydelu-text.png";
+import myDeluStarsLogo from "@/assets/mydelu-stars.png";
 
 interface SharedMessage {
   id: number;
@@ -976,14 +979,30 @@ export default function SharePage() {
       <div className="fixed top-0 left-0 right-0 z-50 border-b border-purple-300 bg-[#D8D0F0]/95 backdrop-blur-sm">
         <div className="px-4 py-3 max-w-4xl mx-auto">
           <div className="flex items-center justify-between">
-            {/* 왼쪽: myDelu 로고 - V533: /callnask로 이동 */}
-            <a href="/callnask" data-testid="link-logo-home">
-              <img 
-                src="/mydelu-logo.png" 
-                alt="myDelu" 
-                className="h-[44px] cursor-pointer hover:opacity-80 transition-opacity"
-                data-testid="img-logo"
-              />
+            {/* 왼쪽: myDelu 로고 - V533: /callnask로 이동 - V563: 새 로고 적용 (회전 별 + 텍스트) */}
+            <a href="/callnask" data-testid="link-logo-home" className="block">
+              <div className="relative h-[36px] flex items-center justify-center overflow-visible cursor-pointer hover:opacity-80 transition-opacity">
+                <img
+                  src={myDeluTextLogo}
+                  alt="myDelu"
+                  className="h-full object-contain relative z-10"
+                  data-testid="img-logo"
+                />
+                <motion.img
+                  src={myDeluStarsLogo}
+                  alt=""
+                  animate={{ rotate: [0, 360] }}
+                  transition={{ duration: 80, repeat: Infinity, ease: 'linear' }}
+                  className="absolute z-0 pointer-events-none"
+                  style={{ 
+                    left: '73%',
+                    top: '-15%',
+                    transform: 'translateX(0%)',
+                    width: '35%',
+                    height: 'auto',
+                  }}
+                />
+              </div>
             </a>
             
             {/* 오른쪽: 좋아요 - 닉네임 - 공유 순서 */}
