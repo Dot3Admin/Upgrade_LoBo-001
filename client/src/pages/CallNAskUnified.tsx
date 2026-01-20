@@ -10129,8 +10129,14 @@ export default function CallNAskUnified({
 
       // 🛡️ Step 126: 세션 시작 시간 이후의 메시지만 표시
       // DELETE가 완료되기 전에 서버가 이전 메시지를 반환해도 필터링됨
+      // 🎬 V561: Scene 재생성 중일 때는 세션 필터링 건너뛰기 - 기존 메시지 보존
+      const isSceneRegeneration = regenerationStartIndexRef.current !== null;
       const currentSessionStart = sessionStartTimeRef.current;
       const baseMessages = rawMessages.filter((msg: Message) => {
+        // 🎬 V561: Scene 재생성 중이면 모든 메시지 허용
+        if (isSceneRegeneration) {
+          return true;
+        }
         // createdAt을 밀리초로 변환 (ISO 문자열 또는 Date 객체 모두 처리)
         let msgTime: number;
         if (msg.createdAt) {
