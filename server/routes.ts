@@ -9590,12 +9590,26 @@ ${lastScene.cliffhanger}
           failedCharacterName = mainCharacter;
           failedTopic = verificationTopic;
           
-          // 🎯 Step 63: 개선된 SUMMON_FAILED 메시지 형식
-          // 형식: "[이름] 님이 소환에 응하지 않았습니다. ([주제]에 대해 공개적으로 언급하신 내용이 없습니다.)"
+          // 🎯 Step 63 + V560: 개선된 SUMMON_FAILED 메시지 형식 (다국어 지원)
           const shortTopic = verificationTopic.length > 30 
             ? verificationTopic.substring(0, 30) + '...' 
             : verificationTopic;
-          const declineContent = `${mainCharacter} 님이 소환에 응하지 않았습니다. (${shortTopic}에 대해 공개적으로 언급하신 내용이 없습니다.)`;
+          
+          // 🌍 V560: 다국어 거부 메시지
+          const declineMessages: Record<string, (name: string, topic: string) => string> = {
+            ko: (name, topic) => `${name} 님이 소환에 응하지 않았습니다. (${topic}에 대해 공개적으로 언급하신 내용이 없습니다.)`,
+            en: (name, topic) => `${name} did not respond to the summon. (No public statement found about ${topic}.)`,
+            ja: (name, topic) => `${name}さんは召喚に応じませんでした。(${topic}についての公的発言が見つかりませんでした。)`,
+            es: (name, topic) => `${name} no respondió a la invocación. (No se encontró ninguna declaración pública sobre ${topic}.)`,
+            pt: (name, topic) => `${name} não respondeu à convocação. (Nenhuma declaração pública encontrada sobre ${topic}.)`,
+            zh: (name, topic) => `${name}没有响应召唤。（未找到关于${topic}的公开发言。）`,
+            th: (name, topic) => `${name} ไม่ตอบรับการเรียก (ไม่พบคำแถลงสาธารณะเกี่ยวกับ ${topic})`,
+            hi: (name, topic) => `${name} ने बुलावे का जवाब नहीं दिया। (${topic} के बारे में कोई सार्वजनिक बयान नहीं मिला।)`,
+            ru: (name, topic) => `${name} не ответил(а) на вызов. (Не найдено публичных заявлений о ${topic}.)`,
+            ph: (name, topic) => `${name} did not respond to the summon. (No public statement found about ${topic}.)`,
+          };
+          const getDeclineMessage = declineMessages[languageCode] || declineMessages['ko'];
+          const declineContent = getDeclineMessage(mainCharacter, shortTopic);
           
           // 거부 메시지 저장
           const declineMessage = await storage.createGroupChatMessage({
