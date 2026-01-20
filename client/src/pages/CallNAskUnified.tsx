@@ -23563,8 +23563,6 @@ export default function CallNAskUnified({
                 pendingShareData.characterMetadata,
                 pendingShareData.fanficIdForShare,
               );
-              setPendingShareData(null);
-              setAnonymizationCharacters([]);
               return result;
             }
             return null;
