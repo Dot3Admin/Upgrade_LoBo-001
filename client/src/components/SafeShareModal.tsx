@@ -10,6 +10,26 @@ import type { CharacterMetadata } from '@shared/schema';
 
 type MainStep = 1 | 2 | 3 | 4;
 
+// V561: SafeShareModal용 최소 fanfic 타입
+interface SafeShareFanfic {
+  id: string;
+  title: string;
+  turns: Array<{
+    speaker: string;
+    content: string;
+    rawContent?: string;
+  }>;
+  characters: string[];
+  genre?: string;
+  sceneCount?: number;
+  totalTurns?: number;
+  updatedAt?: string;
+  scenarioFields?: {
+    title?: string;
+    [key: string]: any;
+  };
+}
+
 const STEP_LABELS: Record<string, {
   step1Title: string;
   step1Subtitle: string;
@@ -256,6 +276,7 @@ interface SafeShareModalProps {
   characters: CharacterMetadata[];
   shareId?: string | null;
   previewUrl?: string;
+  fanfic?: SafeShareFanfic | null;
 }
 
 export function SafeShareModal({
@@ -263,6 +284,7 @@ export function SafeShareModal({
   onClose,
   onConfirmShare,
   shareId,
+  fanfic,
 }: SafeShareModalProps) {
   const { toast } = useToast();
   const lang = useMemo(() => detectLanguage(), []);
@@ -274,6 +296,50 @@ export function SafeShareModal({
   const [checkedResponsibility, setCheckedResponsibility] = useState(false);
   const [isCopied, setIsCopied] = useState(false);
   const [previewOpened, setPreviewOpened] = useState(false);
+
+  // V561: fanfic prop을 사용하여 직접 공유 생성 (closure 문제 해결)
+  const createShareFromFanfic = useCallback(async (targetFanfic: SafeShareFanfic): Promise<string | null> => {
+    try {
+      const authorUuid = localStorage.getItem("summon_author_uuid_v2") ||
+        localStorage.getItem("summon_author_uuid") ||
+        crypto.randomUUID();
+      
+      const messages = targetFanfic.turns.map((turn, idx) => ({
+        id: idx,
+        content: (turn as any).rawContent || turn.content,
+        senderName: turn.speaker,
+        createdAt: targetFanfic.updatedAt || new Date().toISOString(),
+      }));
+
+      const response = await fetch("/api/share", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: targetFanfic.scenarioFields?.title || targetFanfic.title,
+          messages,
+          speakerChips: targetFanfic.characters,
+          metadata: {
+            genre: targetFanfic.genre,
+            scenarioFields: targetFanfic.scenarioFields,
+            sceneCount: targetFanfic.sceneCount || 1,
+            totalTurns: targetFanfic.totalTurns || targetFanfic.turns.length,
+          },
+          createdBy: "guest",
+          authorId: authorUuid,
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error("Share creation failed");
+      }
+
+      const data = await response.json();
+      return data.shareId;
+    } catch (error) {
+      console.error("[V561] Create share from fanfic failed:", error);
+      return null;
+    }
+  }, []);
 
   useEffect(() => {
     if (isOpen) {
@@ -288,18 +354,26 @@ export function SafeShareModal({
         setCurrentStep(2);
         
         try {
-          const newShareId = await onConfirmShare();
+          // V561: fanfic prop이 있으면 직접 공유 생성 (closure 문제 해결)
+          let newShareId: string | null = null;
+          
+          if (fanfic) {
+            newShareId = await createShareFromFanfic(fanfic);
+          } else {
+            newShareId = await onConfirmShare();
+          }
+          
           if (newShareId) {
             setCurrentShareId(newShareId);
             setCurrentStep(3);
           } else if (shareId) {
-            // onConfirmShare가 null을 반환하면 props의 shareId 사용
+            // fallback: props의 shareId 사용
             setCurrentShareId(shareId);
             setCurrentStep(3);
-          } else {
-            // 실패 시 1초 후 재시도
+          } else if (fanfic) {
+            // 재시도: fanfic이 있으면 1초 후 다시 시도
             setTimeout(async () => {
-              const retryShareId = await onConfirmShare();
+              const retryShareId = await createShareFromFanfic(fanfic);
               if (retryShareId) {
                 setCurrentShareId(retryShareId);
                 setCurrentStep(3);
@@ -313,7 +387,7 @@ export function SafeShareModal({
 
       return () => clearTimeout(step1Timer);
     }
-  }, [isOpen, shareId, onConfirmShare]);
+  }, [isOpen, shareId, fanfic, createShareFromFanfic, onConfirmShare]);
 
   const handleOpenPreview = useCallback(() => {
     if (currentShareId) {

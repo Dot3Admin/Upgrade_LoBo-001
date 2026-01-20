@@ -23626,6 +23626,7 @@ export default function CallNAskUnified({
           }}
           characters={safeShareFanfic?.scenarioFields?.characterMetadata || anonymizationCharacters || []}
           shareId={safeShareFanfic?.shareId || null}
+          fanfic={safeShareFanfic}
         />
 
         {/* 🎬 V160.3: 팬픽 보관함 Bottom Sheet - max-height 66vh, slide-up 애니메이션 */}
