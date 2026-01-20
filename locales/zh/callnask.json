@@ -364,5 +364,24 @@
   "save": {
     "success": "保存成功",
     "successDesc": "已保存到收藏夹"
+  },
+  "safeShare": {
+    "title": "创作者保护'安全模板'转换完成",
+    "subtitle": "您的创作作品现已处于受法律保护的安全模板状态。",
+    "protectedCharacters": "受保护角色",
+    "previewButton": "预览匿名分享页面",
+    "previewTitle": "匿名分享页面预览",
+    "previewConfirmed": "预览已确认",
+    "required": "必填",
+    "checkAnonymization": "我已查看匿名页面，并确认除我设置的名称外没有其他身份识别信息。",
+    "checkResponsibility": "我理解分发责任由我承担，myDelu仅提供安全创作工具。",
+    "copyLink": "复制链接",
+    "copySuccess": "复制成功！",
+    "copySuccessDesc": "现在您可以安全地在任何地方分享。",
+    "needPreview": "请先查看预览。",
+    "needCheckboxes": "请同意所有必填项。",
+    "disclaimer": "本服务提供技术保护工具，根据服务条款第12条，分发责任归作者所有。",
+    "close": "关闭",
+    "processing": "处理中..."
   }
 }

@@ -364,5 +364,24 @@
   "save": {
     "success": "保存完了",
     "successDesc": "アーカイブに保存されました"
+  },
+  "safeShare": {
+    "title": "クリエイター保護のための「セーフテンプレート」変換完了",
+    "subtitle": "あなたの創作物は法的に保護されたセーフテンプレート状態になりました。",
+    "protectedCharacters": "保護対象キャラクター",
+    "previewButton": "匿名化された共有ページをプレビュー",
+    "previewTitle": "匿名化された共有ページプレビュー",
+    "previewConfirmed": "プレビュー確認済み",
+    "required": "必須",
+    "checkAnonymization": "匿名化されたページを確認し、設定した名前以外に識別情報がないことを確認しました。",
+    "checkResponsibility": "配布責任は私にあり、myDeluは安全な創作ツールのみを提供することを理解しています。",
+    "copyLink": "リンクをコピー",
+    "copySuccess": "コピー完了！",
+    "copySuccessDesc": "どこでも安心して共有できます。",
+    "needPreview": "まずプレビューを確認してください。",
+    "needCheckboxes": "すべての必須項目に同意してください。",
+    "disclaimer": "本サービスは技術的保護ツールを提供し、利用規約第12条に基づき配布責任は作成者に帰属します。",
+    "close": "閉じる",
+    "processing": "処理中..."
   }
 }

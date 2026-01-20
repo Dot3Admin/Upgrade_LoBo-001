@@ -429,5 +429,24 @@
   "save": {
     "success": "저장 완료",
     "successDesc": "보관함에 저장되었습니다"
+  },
+  "safeShare": {
+    "title": "창작자 보호를 위한 '안전 템플릿' 변환 완료",
+    "subtitle": "당신의 창작물은 이제 법적으로 보호받는 안전한 템플릿 상태입니다. 지정한 키워드가 기술적으로 마스킹되었습니다.",
+    "protectedCharacters": "보호 대상 캐릭터",
+    "previewButton": "익명화된 공유 페이지 미리보기",
+    "previewTitle": "익명화된 공유 페이지 미리보기",
+    "previewConfirmed": "미리보기 확인 완료",
+    "required": "필수",
+    "checkAnonymization": "익명화된 페이지를 확인했으며, 설정한 이름 외에 식별 정보가 없음을 확인합니다.",
+    "checkResponsibility": "배포 책임은 본인에게 있으며, myDelu는 안전 창작 도구만을 제공함을 인지합니다.",
+    "copyLink": "링크 복사하기",
+    "copySuccess": "복사 완료!",
+    "copySuccessDesc": "이제 어디든 안심하고 공유하세요.",
+    "needPreview": "미리보기를 먼저 확인해주세요.",
+    "needCheckboxes": "필수 항목에 모두 동의해주세요.",
+    "disclaimer": "본 서비스는 기술적 보호 도구를 제공하며, 이용약관 제12조에 의거하여 배포 책임은 작성자에게 귀속됩니다.",
+    "close": "닫기",
+    "processing": "처리 중..."
   }
 }

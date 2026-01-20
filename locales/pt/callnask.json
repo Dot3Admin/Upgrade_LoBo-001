@@ -364,5 +364,24 @@
   "save": {
     "success": "Salvo",
     "successDesc": "Salvo no seu arquivo"
+  },
+  "safeShare": {
+    "title": "Conversão de 'Modelo Seguro' concluída para proteção do criador",
+    "subtitle": "Sua obra criativa agora está em um estado de modelo legalmente protegido.",
+    "protectedCharacters": "Personagens Protegidos",
+    "previewButton": "Visualizar página de compartilhamento anônima",
+    "previewTitle": "Visualização da página de compartilhamento anônima",
+    "previewConfirmed": "Visualização confirmada",
+    "required": "Obrigatório",
+    "checkAnonymization": "Eu revisei a página anônima e confirmo que não há informações identificáveis.",
+    "checkResponsibility": "Eu entendo que a responsabilidade de distribuição é minha.",
+    "copyLink": "Copiar link",
+    "copySuccess": "Copiado!",
+    "copySuccessDesc": "Agora você pode compartilhar com segurança em qualquer lugar.",
+    "needPreview": "Por favor, verifique a visualização primeiro.",
+    "needCheckboxes": "Por favor, concorde com todos os itens obrigatórios.",
+    "disclaimer": "Este serviço fornece ferramentas de proteção técnica.",
+    "close": "Fechar",
+    "processing": "Processando..."
   }
 }

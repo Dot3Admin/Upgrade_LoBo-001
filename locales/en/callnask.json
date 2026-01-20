@@ -429,5 +429,24 @@
   "save": {
     "success": "Saved",
     "successDesc": "Saved to your archive"
+  },
+  "safeShare": {
+    "title": "Safe Template Conversion Complete for Creator Protection",
+    "subtitle": "Your creative work is now in a legally protected safe template state. The specified keywords have been technically masked.",
+    "protectedCharacters": "Protected Characters",
+    "previewButton": "Preview Anonymized Share Page",
+    "previewTitle": "Anonymized Share Page Preview",
+    "previewConfirmed": "Preview Confirmed",
+    "required": "Required",
+    "checkAnonymization": "I have reviewed the anonymized page and confirm that there is no identifying information other than the names I set.",
+    "checkResponsibility": "I understand that distribution responsibility lies with me, and myDelu only provides safe creative tools.",
+    "copyLink": "Copy Link",
+    "copySuccess": "Copied!",
+    "copySuccessDesc": "You can now safely share anywhere.",
+    "needPreview": "Please check the preview first.",
+    "needCheckboxes": "Please agree to all required items.",
+    "disclaimer": "This service provides technical protection tools, and according to Terms of Service Article 12, distribution responsibility belongs to the author.",
+    "close": "Close",
+    "processing": "Processing..."
   }
 }

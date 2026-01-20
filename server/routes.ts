@@ -19113,6 +19113,40 @@ Respond in JSON format:
     }
   });
   
+  // 🛡️ V541: POST /api/share/log-share-action - 공유 액션 로깅
+  app.post('/api/share/log-share-action', async (req, res) => {
+    try {
+      const { shareId, action, consentTimestamp, anonymizationConfirmed, responsibilityConfirmed } = req.body;
+      
+      console.log('[🛡️ V541] 공유 액션 로깅:', { 
+        shareId, 
+        action, 
+        consentTimestamp,
+        anonymizationConfirmed,
+        responsibilityConfirmed 
+      });
+
+      // ai_usage_logs에 공유 로그 기록
+      await db.insert(aiUsageLogs).values({
+        sessionId: shareId,
+        sceneNumber: 0, // 공유 액션 표시
+        developmentMode: `share_${action}`,
+        inputCharCount: 0,
+        outputTokenCount: 0,
+        totalPromptLength: 0,
+        adultContent: false,
+        genre: 'share_action',
+        model: 'safe_share_v541',
+        latencyMs: 0,
+      });
+
+      res.json({ success: true, logged: true });
+    } catch (error: any) {
+      console.error('[❌ V541] 공유 로깅 실패:', error);
+      res.status(500).json({ message: '로깅 중 오류가 발생했습니다.' });
+    }
+  });
+  
   // 🔒 V260: PATCH /api/share/:shareId/toggle-public - 공유 ON/OFF 토글
   app.patch('/api/share/:shareId/toggle-public', async (req, res) => {
     try {

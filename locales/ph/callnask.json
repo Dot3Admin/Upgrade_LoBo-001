@@ -364,5 +364,24 @@
   "save": {
     "success": "Nai-save",
     "successDesc": "Na-save sa iyong archive"
+  },
+  "safeShare": {
+    "title": "Kumpleto na ang 'Safe Template' Conversion para sa Proteksyon ng Creator",
+    "subtitle": "Ang iyong creative work ay nasa ligal na protektadong safe template state na.",
+    "protectedCharacters": "Mga Protektadong Karakter",
+    "previewButton": "I-preview ang Anonymized Share Page",
+    "previewTitle": "Preview ng Anonymized Share Page",
+    "previewConfirmed": "Nakumpirma ang Preview",
+    "required": "Kinakailangan",
+    "checkAnonymization": "Aking na-review ang anonymized page at kinukumpirma ko na walang identifying information.",
+    "checkResponsibility": "Nauunawaan ko na ang responsibilidad sa distribution ay nasa akin.",
+    "copyLink": "Kopyahin ang Link",
+    "copySuccess": "Nakopya!",
+    "copySuccessDesc": "Maaari mo na itong i-share kahit saan nang ligtas.",
+    "needPreview": "Pakitingnan muna ang preview.",
+    "needCheckboxes": "Pakisang-ayon sa lahat ng kinakailangang items.",
+    "disclaimer": "Ang serbisyong ito ay nagbibigay ng teknikal na protection tools.",
+    "close": "Isara",
+    "processing": "Nagpoproseso..."
   }
 }

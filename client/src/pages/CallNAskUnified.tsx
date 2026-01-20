@@ -197,6 +197,7 @@ import {
 import { useTranslation } from "react-i18next";
 import { LegalShieldBadge } from "@/components/LegalShieldBadge";
 import { AnonymizationAnimation } from "@/components/AnonymizationAnimation";
+import { SafeShareModal } from "@/components/SafeShareModal";
 import {
   extractAllCharacterMetadata,
   anonymizeStoryText,
@@ -5405,6 +5406,9 @@ export default function CallNAskUnified({
   // 🛡️ V537: 익명화 애니메이션 상태
   const [showAnonymizationAnimation, setShowAnonymizationAnimation] =
     useState(false);
+  // 🛡️ V541: SafeShare 모달 상태
+  const [showSafeShareModal, setShowSafeShareModal] = useState(false);
+  const [safeShareFanfic, setSafeShareFanfic] = useState<SavedFanfic | null>(null);
   const [anonymizationCharacters, setAnonymizationCharacters] = useState<
     CharacterMetadata[]
   >([]);
@@ -23579,6 +23583,23 @@ export default function CallNAskUnified({
           onAnimationComplete={handleAnonymizationComplete}
         />
 
+        {/* 🛡️ V541: SafeShare 모달 */}
+        <SafeShareModal
+          isOpen={showSafeShareModal}
+          onClose={() => {
+            setShowSafeShareModal(false);
+            setSafeShareFanfic(null);
+          }}
+          onConfirmShare={async () => {
+            if (safeShareFanfic) {
+              return await handleCreateShare(safeShareFanfic);
+            }
+            return null;
+          }}
+          characters={safeShareFanfic?.scenarioFields?.characterMetadata || anonymizationCharacters || []}
+          shareId={safeShareFanfic?.shareId || null}
+        />
+
         {/* 🎬 V160.3: 팬픽 보관함 Bottom Sheet - max-height 66vh, slide-up 애니메이션 */}
         <Drawer open={showFanficLibrary} onOpenChange={setShowFanficLibrary}>
           <DrawerContent
@@ -23860,7 +23881,9 @@ export default function CallNAskUnified({
                                     checked,
                                   );
                                 } else {
-                                  await handleCreateShare(fanfic);
+                                  // V541: SafeShare 모달 열기
+                                  setSafeShareFanfic(fanfic);
+                                  setShowSafeShareModal(true);
                                 }
                               }}
                               className={`h-5 w-9 ${isPublic ? "data-[state=checked]:bg-cyan-500" : "bg-slate-600"}`}

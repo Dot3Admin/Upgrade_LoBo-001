@@ -364,5 +364,24 @@
   "save": {
     "success": "Guardado",
     "successDesc": "Guardado en tu archivo"
+  },
+  "safeShare": {
+    "title": "Conversión de 'Plantilla Segura' completada para protección del creador",
+    "subtitle": "Tu trabajo creativo ahora está en un estado de plantilla legalmente protegida. Las palabras clave especificadas han sido técnicamente enmascaradas.",
+    "protectedCharacters": "Personajes Protegidos",
+    "previewButton": "Vista previa de página compartida anónima",
+    "previewTitle": "Vista previa de página compartida anónima",
+    "previewConfirmed": "Vista previa confirmada",
+    "required": "Requerido",
+    "checkAnonymization": "He revisado la página anónima y confirmo que no hay información identificable aparte de los nombres que configuré.",
+    "checkResponsibility": "Entiendo que la responsabilidad de distribución recae en mí, y myDelu solo proporciona herramientas creativas seguras.",
+    "copyLink": "Copiar enlace",
+    "copySuccess": "¡Copiado!",
+    "copySuccessDesc": "Ahora puedes compartir de forma segura en cualquier lugar.",
+    "needPreview": "Por favor, revisa la vista previa primero.",
+    "needCheckboxes": "Por favor, acepta todos los elementos requeridos.",
+    "disclaimer": "Este servicio proporciona herramientas de protección técnica, y según el Artículo 12 de los Términos de Servicio, la responsabilidad de distribución pertenece al autor.",
+    "close": "Cerrar",
+    "processing": "Procesando..."
   }
 }
