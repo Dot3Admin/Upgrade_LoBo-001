@@ -6548,6 +6548,8 @@ export default function CallNAskUnified({
             narrativeState: scenarioFields.narrativeState,
             // 🎬 V540-Final: 성인향 여부 (토큰 로깅용)
             adultContent: scenarioOptionsV2.adultContent || false,
+            // 🌍 V560: 언어 코드 전달 - AI 자동 채우기 다국어 지원
+            languageCode: storyLanguage || countryConfig.languageCode || i18n.language || "ko",
           }),
         });
 
