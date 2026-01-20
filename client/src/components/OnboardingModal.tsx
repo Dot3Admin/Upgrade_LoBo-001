@@ -1,8 +1,8 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Mail, Gift, MessageCircle, Sparkles } from 'lucide-react';
-import mydeluText from '@assets/mydelu-text.png';
-import mydeluStars from '@assets/mydelu-stars.png';
+import mydeluText from '../assets/mydelu-text.png';
+import mydeluStars from '../assets/mydelu-stars.png';
 
 const STORAGE_KEY = 'mydelu_alpha_onboarding_completed';
 
