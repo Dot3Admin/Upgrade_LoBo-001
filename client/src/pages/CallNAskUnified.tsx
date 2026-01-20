@@ -8725,31 +8725,6 @@ export default function CallNAskUnified({
             }
           }
 
-          // 📋 V534: Clipboard API with fallback for iOS Safari
-          let clipboardSuccess = false;
-          try {
-            await navigator.clipboard.writeText(fullShareUrl);
-            clipboardSuccess = true;
-          } catch (clipboardError) {
-            console.warn(
-              "[Share] Clipboard API failed, trying fallback:",
-              clipboardError,
-            );
-            try {
-              const tempInput = document.createElement("input");
-              tempInput.value = fullShareUrl;
-              tempInput.style.position = "fixed";
-              tempInput.style.left = "-9999px";
-              document.body.appendChild(tempInput);
-              tempInput.select();
-              tempInput.setSelectionRange(0, 99999);
-              document.execCommand("copy");
-              document.body.removeChild(tempInput);
-              clipboardSuccess = true;
-            } catch (fallbackError) {
-              console.warn("[Share] Fallback copy also failed:", fallbackError);
-            }
-          }
 
           
           // V541: SafeShareModal에서 사용할 수 있도록 shareId 반환
