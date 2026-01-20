@@ -31,6 +31,7 @@ interface SafeShareFanfic {
 }
 
 const STEP_LABELS: Record<string, {
+  mainTitle: string;
   step1Title: string;
   step1Subtitle: string;
   step1Processing: string;
@@ -52,6 +53,7 @@ const STEP_LABELS: Record<string, {
   copied: string;
 }> = {
   ko: {
+    mainTitle: "\"누군지 모르게, 하지만 더 재미있게\"",
     step1Title: "지정 인물 익명화 진행중...",
     step1Subtitle: "등장 인물이 어떤 매력적인 캐릭터로 재탄생했는지\n공유 페이지 미리보기로 확인해 보세요.\n실명과의 연결 고리를 끊어내는 myDelu만의 익명화 공유로\n창작의 즐거움을 친구들과 나눠보세요.",
     step1Processing: "지정 인물 익명화 진행중...",
@@ -60,19 +62,20 @@ const STEP_LABELS: Record<string, {
     step2Subtitle: "",
     step2Processing: "",
     step2Done: "",
-    step3Title: "공유 전 아래 항목을 확인해 주세요.",
-    step3Subtitle: "미리보기 페이지를 확인해 주세요.",
-    step3Button: "미리보기 페이지 보기",
-    step3Done: "미리보기 페이지 보기",
-    step4Title: "공유 준비 완료",
-    step4Subtitle: "URL 링크를 복사해 공유할 수 있습니다.",
-    checkSectionTitle: "확인 체크 항목",
-    check1: "[필수] 익명화된 페이지를 최종 확인하였으며, 식별 정보가 포함되지 않았음을 확인합니다.\nmyDelu는 기술 도구만을 제공합니다.",
-    check2: "[필수] 콘텐츠 배포 책임은 본인에게 있으며,\nmyDelu는 기술 도구만을 제공함을 인지합니다.",
+    step3Title: "",
+    step3Subtitle: "",
+    step3Button: "공유 페이지 미리보기",
+    step3Done: "공유 페이지 미리보기",
+    step4Title: "",
+    step4Subtitle: "",
+    checkSectionTitle: "",
+    check1: "[필수] 익명화된 결과를 확인했어요.\n개인 식별 정보 없이 안전하게 잘 처리되었습니다.",
+    check2: "[필수] 이 콘텐츠는 타인의 권리를 침해하지 않아요.\n배포에 대한 책임은 저에게 있음을 이해합니다.",
     copyButton: "URL 링크 복사하기",
     copied: "복사 완료!"
   },
   en: {
+    mainTitle: "\"Anonymous, but more fun\"",
     step1Title: "Anonymizing Characters...",
     step1Subtitle: "Discover how your characters are transformed into charming new personas.\nCheck the preview to see the magic.\nmyDelu's unique anonymization breaks all real-name connections.\nShare your creative joy with friends!",
     step1Processing: "Anonymizing Characters...",
@@ -81,19 +84,20 @@ const STEP_LABELS: Record<string, {
     step2Subtitle: "",
     step2Processing: "",
     step2Done: "",
-    step3Title: "Please verify before sharing.",
-    step3Subtitle: "Check the preview page.",
-    step3Button: "View Preview Page",
-    step3Done: "View Preview Page",
-    step4Title: "Ready to Share",
-    step4Subtitle: "You can copy and share the URL link.",
-    checkSectionTitle: "Confirmation Checklist",
-    check1: "[Required] I have verified the masked page and confirm no identifying info remains.\nmyDelu provides technical tools only.",
-    check2: "[Required] I acknowledge that distribution responsibility lies with me.\nmyDelu provides technical tools only.",
+    step3Title: "",
+    step3Subtitle: "",
+    step3Button: "Preview Share Page",
+    step3Done: "Preview Share Page",
+    step4Title: "",
+    step4Subtitle: "",
+    checkSectionTitle: "",
+    check1: "[Required] I've verified the anonymized result.\nPersonal info has been safely processed.",
+    check2: "[Required] This content doesn't infringe on others' rights.\nI understand I'm responsible for distribution.",
     copyButton: "Copy Share Link",
     copied: "Copied!"
   },
   ja: {
+    mainTitle: "「誰かわからないけど、もっと楽しく」",
     step1Title: "指定人物匿名化進行中...",
     step1Subtitle: "登場人物がどんな魅力的なキャラクターに生まれ変わったか\n共有ページのプレビューで確認してください。\n実名との繋がりを断つmyDeluならではの匿名化共有で\n創作の喜びを友達と分かち合いましょう。",
     step1Processing: "指定人物匿名化進行中...",
@@ -102,19 +106,20 @@ const STEP_LABELS: Record<string, {
     step2Subtitle: "",
     step2Processing: "",
     step2Done: "",
-    step3Title: "共有前にご確認ください。",
-    step3Subtitle: "プレビューページをご確認ください。",
-    step3Button: "プレビューページを見る",
-    step3Done: "プレビューページを見る",
-    step4Title: "共有準備完了",
-    step4Subtitle: "URLリンクをコピーして共有できます。",
-    checkSectionTitle: "確認チェック項目",
-    check1: "[必須] 匿名化されたページを確認し、識別情報が含まれていないことを確認しました。\nmyDeluは技術ツールのみを提供します。",
-    check2: "[必須] コンテンツ配布の責任は本人にあることを承諾します。\nmyDeluは技術ツールのみを提供します。",
+    step3Title: "",
+    step3Subtitle: "",
+    step3Button: "共有ページプレビュー",
+    step3Done: "共有ページプレビュー",
+    step4Title: "",
+    step4Subtitle: "",
+    checkSectionTitle: "",
+    check1: "[必須] 匿名化された結果を確認しました。\n個人識別情報なく安全に処理されました。",
+    check2: "[必須] このコンテンツは他人の権利を侵害しません。\n配布の責任は私にあることを理解しています。",
     copyButton: "共有リンクをコピー",
     copied: "コピー完了!"
   },
   zh: {
+    mainTitle: "\"匿名，但更有趣\"",
     step1Title: "指定人物匿名化进行中...",
     step1Subtitle: "看看您的角色变成了什么迷人的新身份。\n在预览页面查看魔法效果。\nmyDelu独特的匿名化功能切断所有真名关联。\n与朋友分享您的创作乐趣！",
     step1Processing: "指定人物匿名化进行中...",
@@ -123,19 +128,20 @@ const STEP_LABELS: Record<string, {
     step2Subtitle: "",
     step2Processing: "",
     step2Done: "",
-    step3Title: "分享前请确认。",
-    step3Subtitle: "请查看预览页面。",
-    step3Button: "查看预览页面",
-    step3Done: "查看预览页面",
-    step4Title: "准备分享",
-    step4Subtitle: "您可以复制并分享URL链接。",
-    checkSectionTitle: "确认事项",
-    check1: "[必选] 我已确认匿名化页面，确保不包含任何身份识别信息。\nmyDelu仅提供技术工具。",
-    check2: "[必选] 我了解分发责任由本人承担。\nmyDelu仅提供技术工具。",
+    step3Title: "",
+    step3Subtitle: "",
+    step3Button: "预览共享页面",
+    step3Done: "预览共享页面",
+    step4Title: "",
+    step4Subtitle: "",
+    checkSectionTitle: "",
+    check1: "[必选] 我已确认匿名化结果。\n个人识别信息已安全处理。",
+    check2: "[必选] 此内容不侵犯他人权利。\n我理解分发责任在我。",
     copyButton: "复制共享链接",
     copied: "已复制!"
   },
   es: {
+    mainTitle: "\"Anónimo, pero más divertido\"",
     step1Title: "Anonimizando personajes...",
     step1Subtitle: "Descubre cómo tus personajes se transforman en nuevas personas encantadoras.\nRevisa la vista previa para ver la magia.\nLa anonimización única de myDelu rompe todas las conexiones con nombres reales.\n¡Comparte tu alegría creativa con amigos!",
     step1Processing: "Anonimizando personajes...",
@@ -144,120 +150,125 @@ const STEP_LABELS: Record<string, {
     step2Subtitle: "",
     step2Processing: "",
     step2Done: "",
-    step3Title: "Por favor verifique antes de compartir.",
-    step3Subtitle: "Revise la página de vista previa.",
-    step3Button: "Ver página de vista previa",
-    step3Done: "Ver página de vista previa",
-    step4Title: "Listo para compartir",
-    step4Subtitle: "Puede copiar y compartir el enlace URL.",
-    checkSectionTitle: "Lista de verificación",
-    check1: "[Obligatorio] He verificado la página y confirmo que no hay información identificable.\nmyDelu solo proporciona herramientas técnicas.",
-    check2: "[Obligatorio] Acepto que la responsabilidad de distribución es mía.\nmyDelu solo proporciona herramientas técnicas.",
+    step3Title: "",
+    step3Subtitle: "",
+    step3Button: "Vista previa de página compartida",
+    step3Done: "Vista previa de página compartida",
+    step4Title: "",
+    step4Subtitle: "",
+    checkSectionTitle: "",
+    check1: "[Obligatorio] He verificado el resultado anonimizado.\nLa info personal se procesó de forma segura.",
+    check2: "[Obligatorio] Este contenido no infringe derechos de otros.\nEntiendo que soy responsable de la distribución.",
     copyButton: "Copiar enlace",
     copied: "¡Copiado!"
   },
   pt: {
-    step1Title: "Aplicando anonimização...",
-    step1Subtitle: "Convertendo informações para aliases seguros.",
-    step1Processing: "Aplicando anonimização...",
-    step1Done: "Anonimização aplicada",
-    step2Title: "Convertendo para modelo seguro...",
-    step2Subtitle: "Criando link de compartilhamento.",
-    step2Processing: "Convertendo para modelo seguro...",
-    step2Done: "Conversão de modelo seguro completa",
-    step3Title: "Por favor, verifique antes de compartilhar.",
-    step3Subtitle: "Verifique a página de visualização.",
-    step3Button: "Ver página de visualização",
-    step3Done: "Ver página de visualização",
-    step4Title: "Pronto para compartilhar",
-    step4Subtitle: "Você pode copiar e compartilhar o link URL.",
-    checkSectionTitle: "Lista de verificação",
-    check1: "[Obrigatório] Verifiquei a página e confirmo que não há informações identificáveis.\nmyDelu fornece apenas ferramentas técnicas.",
-    check2: "[Obrigatório] Reconheço que a responsabilidade de distribuição é minha.\nmyDelu fornece apenas ferramentas técnicas.",
+    mainTitle: "\"Anônimo, mas mais divertido\"",
+    step1Title: "Anonimizando personagens...",
+    step1Subtitle: "Descubra como seus personagens se transformam em novas personas encantadoras.\nConfira a prévia para ver a mágica.\nA anonimização única do myDelu quebra todas as conexões com nomes reais.\nCompartilhe sua alegria criativa com amigos!",
+    step1Processing: "Anonimizando personagens...",
+    step1Done: "Anonimização de personagens completa",
+    step2Title: "",
+    step2Subtitle: "",
+    step2Processing: "",
+    step2Done: "",
+    step3Title: "",
+    step3Subtitle: "",
+    step3Button: "Prévia da página compartilhada",
+    step3Done: "Prévia da página compartilhada",
+    step4Title: "",
+    step4Subtitle: "",
+    checkSectionTitle: "",
+    check1: "[Obrigatório] Verifiquei o resultado anonimizado.\nInfo pessoal foi processada com segurança.",
+    check2: "[Obrigatório] Este conteúdo não infringe direitos de outros.\nEntendo que sou responsável pela distribuição.",
     copyButton: "Copiar link",
     copied: "Copiado!"
   },
   tl: {
-    step1Title: "Inaaplay ang Anonymization...",
-    step1Subtitle: "Kinukumbert ang impormasyon sa mga ligtas na alias.",
-    step1Processing: "Inaaplay ang Anonymization...",
-    step1Done: "Naaplay na ang Anonymization",
-    step2Title: "Kinukumbert sa Safe Template...",
-    step2Subtitle: "Ginagawa ang share link.",
-    step2Processing: "Kinukumbert sa Safe Template...",
-    step2Done: "Kumpleto na ang Safe Template",
-    step3Title: "Pakisuri bago mag-share.",
-    step3Subtitle: "Tingnan ang preview page.",
-    step3Button: "Tingnan ang Preview Page",
-    step3Done: "Tingnan ang Preview Page",
-    step4Title: "Handa nang I-share",
-    step4Subtitle: "Maaari mong kopyahin at i-share ang URL link.",
-    checkSectionTitle: "Listahan ng Kumpirmasyon",
-    check1: "[Required] Na-verify ko ang page at kumpirmadong walang identifying info.\nmyDelu ay nagbibigay lamang ng technical tools.",
-    check2: "[Required] Kinikilala ko na ang responsibilidad sa pamamahagi ay akin.\nmyDelu ay nagbibigay lamang ng technical tools.",
+    mainTitle: "\"Hindi kilala, pero mas masaya\"",
+    step1Title: "Inaanonymize ang mga karakter...",
+    step1Subtitle: "Alamin kung paano nagbago ang iyong mga karakter sa bagong encantadong mga persona.\nTingnan ang preview upang makita ang magic.\nPinaputol ng kakaibang anonymization ng myDelu ang lahat ng koneksyon sa tunay na pangalan.\nIbahagi ang iyong creative joy sa mga kaibigan!",
+    step1Processing: "Inaanonymize ang mga karakter...",
+    step1Done: "Kumpleto na ang pag-anonymize ng karakter",
+    step2Title: "",
+    step2Subtitle: "",
+    step2Processing: "",
+    step2Done: "",
+    step3Title: "",
+    step3Subtitle: "",
+    step3Button: "Preview ng Share Page",
+    step3Done: "Preview ng Share Page",
+    step4Title: "",
+    step4Subtitle: "",
+    checkSectionTitle: "",
+    check1: "[Kinakailangan] Na-verify ko ang anonymized na resulta.\nAng personal na info ay ligtas na naproseso.",
+    check2: "[Kinakailangan] Hindi lumalabag sa karapatan ng iba ang content na ito.\nNaiintindihan ko na ako ang responsable sa pamamahagi.",
     copyButton: "Kopyahin ang Share Link",
     copied: "Nakopya!"
   },
   th: {
-    step1Title: "กำลังใช้การปกปิด...",
-    step1Subtitle: "กำลังแปลงข้อมูลเป็นนามแฝงที่ปลอดภัย",
-    step1Processing: "กำลังใช้การปกปิด...",
-    step1Done: "การปกปิดเสร็จสมบูรณ์",
-    step2Title: "กำลังแปลงเป็นเทมเพลตปลอดภัย...",
-    step2Subtitle: "กำลังสร้างลิงก์แชร์",
-    step2Processing: "กำลังแปลงเป็นเทมเพลตปลอดภัย...",
-    step2Done: "การแปลงเทมเพลตเสร็จสมบูรณ์",
-    step3Title: "กรุณาตรวจสอบก่อนแชร์",
-    step3Subtitle: "ตรวจสอบหน้าตัวอย่าง",
-    step3Button: "ดูหน้าตัวอย่าง",
-    step3Done: "ดูหน้าตัวอย่าง",
-    step4Title: "พร้อมแชร์",
-    step4Subtitle: "คุณสามารถคัดลอกและแชร์ลิงก์ URL ได้",
-    checkSectionTitle: "รายการยืนยัน",
-    check1: "[จำเป็น] ฉันได้ตรวจสอบหน้าเว็บแล้วและยืนยันว่าไม่มีข้อมูลระบุตัวตน\nmyDelu ให้บริการเครื่องมือทางเทคนิคเท่านั้น",
-    check2: "[จำเป็น] ฉันยอมรับว่าความรับผิดชอบในการเผยแพร่อยู่ที่ฉัน\nmyDelu ให้บริการเครื่องมือทางเทคนิคเท่านั้น",
+    mainTitle: "\"ไม่รู้ว่าใคร แต่สนุกกว่า\"",
+    step1Title: "กำลังทำให้ตัวละครไม่ระบุตัวตน...",
+    step1Subtitle: "ค้นพบว่าตัวละครของคุณเปลี่ยนเป็นบุคลิกใหม่ที่น่าหลงใหลอย่างไร\nดูตัวอย่างเพื่อดูความมหัศจรรย์\nการไม่ระบุตัวตนเฉพาะของ myDelu ตัดการเชื่อมต่อกับชื่อจริงทั้งหมด\nแบ่งปันความสุขในการสร้างสรรค์กับเพื่อน!",
+    step1Processing: "กำลังทำให้ตัวละครไม่ระบุตัวตน...",
+    step1Done: "การไม่ระบุตัวตนของตัวละครเสร็จสมบูรณ์",
+    step2Title: "",
+    step2Subtitle: "",
+    step2Processing: "",
+    step2Done: "",
+    step3Title: "",
+    step3Subtitle: "",
+    step3Button: "ตัวอย่างหน้าแชร์",
+    step3Done: "ตัวอย่างหน้าแชร์",
+    step4Title: "",
+    step4Subtitle: "",
+    checkSectionTitle: "",
+    check1: "[จำเป็น] ฉันได้ยืนยันผลลัพธ์ที่ไม่ระบุตัวตนแล้ว\nข้อมูลส่วนบุคคลถูกประมวลผลอย่างปลอดภัย",
+    check2: "[จำเป็น] เนื้อหานี้ไม่ละเมิดสิทธิ์ของผู้อื่น\nฉันเข้าใจว่าความรับผิดชอบในการเผยแพร่อยู่ที่ฉัน",
     copyButton: "คัดลอกลิงก์แชร์",
     copied: "คัดลอกแล้ว!"
   },
   hi: {
-    step1Title: "गुमनामी लागू हो रही है...",
-    step1Subtitle: "जानकारी को सुरक्षित उपनामों में परिवर्तित कर रहा है।",
-    step1Processing: "गुमनामी लागू हो रही है...",
-    step1Done: "गुमनामी लागू",
-    step2Title: "सुरक्षित टेम्पलेट में परिवर्तित हो रहा है...",
-    step2Subtitle: "शेयर लिंक बना रहा है।",
-    step2Processing: "सुरक्षित टेम्पलेट में परिवर्तित हो रहा है...",
-    step2Done: "सुरक्षित टेम्पलेट रूपांतरण पूर्ण",
-    step3Title: "कृपया साझा करने से पहले सत्यापित करें।",
-    step3Subtitle: "पूर्वावलोकन पृष्ठ की जाँच करें।",
-    step3Button: "पूर्वावलोकन पृष्ठ देखें",
-    step3Done: "पूर्वावलोकन पृष्ठ देखें",
-    step4Title: "साझा करने के लिए तैयार",
-    step4Subtitle: "आप URL लिंक कॉपी और साझा कर सकते हैं।",
-    checkSectionTitle: "पुष्टि सूची",
-    check1: "[अनिवार्य] मैंने पेज की पुष्टि कर ली है कि कोई पहचान योग्य जानकारी नहीं है।\nmyDelu केवल तकनीकी उपकरण प्रदान करता है।",
-    check2: "[अनिवार्य] मैं स्वीकार करता हूँ कि वितरण की जिम्मेदारी मेरी है।\nmyDelu केवल तकनीकी उपकरण प्रदान करता है।",
+    mainTitle: "\"गुमनाम, लेकिन अधिक मज़ेदार\"",
+    step1Title: "पात्रों को गुमनाम कर रहा है...",
+    step1Subtitle: "देखें कि आपके पात्र कैसे आकर्षक नए व्यक्तित्व में बदल गए।\nजादू देखने के लिए पूर्वावलोकन देखें।\nmyDelu की अनूठी गुमनामी सभी असली नाम कनेक्शन तोड़ देती है।\nअपने रचनात्मक आनंद को दोस्तों के साथ साझा करें!",
+    step1Processing: "पात्रों को गुमनाम कर रहा है...",
+    step1Done: "पात्र गुमनामी पूर्ण",
+    step2Title: "",
+    step2Subtitle: "",
+    step2Processing: "",
+    step2Done: "",
+    step3Title: "",
+    step3Subtitle: "",
+    step3Button: "साझा पृष्ठ पूर्वावलोकन",
+    step3Done: "साझा पृष्ठ पूर्वावलोकन",
+    step4Title: "",
+    step4Subtitle: "",
+    checkSectionTitle: "",
+    check1: "[अनिवार्य] मैंने गुमनाम परिणाम की पुष्टि कर ली है।\nव्यक्तिगत जानकारी सुरक्षित रूप से संसाधित हुई।",
+    check2: "[अनिवार्य] यह सामग्री दूसरों के अधिकारों का उल्लंघन नहीं करती।\nमैं समझता हूँ कि वितरण की जिम्मेदारी मेरी है।",
     copyButton: "शेयर लिंक कॉपी करें",
     copied: "कॉपी हो गया!"
   },
   ru: {
-    step1Title: "Применение анонимизации...",
-    step1Subtitle: "Преобразование информации в безопасные псевдонимы.",
-    step1Processing: "Применение анонимизации...",
-    step1Done: "Анонимизация применена",
-    step2Title: "Преобразование в безопасный шаблон...",
-    step2Subtitle: "Создание ссылки для обмена.",
-    step2Processing: "Преобразование в безопасный шаблон...",
-    step2Done: "Преобразование шаблона завершено",
-    step3Title: "Пожалуйста, проверьте перед отправкой.",
-    step3Subtitle: "Проверьте страницу предпросмотра.",
-    step3Button: "Просмотреть страницу",
-    step3Done: "Просмотреть страницу",
-    step4Title: "Готово к отправке",
-    step4Subtitle: "Вы можете скопировать и поделиться ссылкой URL.",
-    checkSectionTitle: "Контрольный список",
-    check1: "[Обязательно] Я проверил страницу и подтверждаю отсутствие личных данных.\nmyDelu предоставляет только технические инструменты.",
-    check2: "[Обязательно] Я признаю, что ответственность за распространение несу я.\nmyDelu предоставляет только технические инструменты.",
+    mainTitle: "\"Анонимно, но веселее\"",
+    step1Title: "Анонимизация персонажей...",
+    step1Subtitle: "Узнайте, как ваши персонажи превращаются в очаровательные новые личности.\nПроверьте предпросмотр, чтобы увидеть магию.\nУникальная анонимизация myDelu разрывает все связи с реальными именами.\nДелитесь творческой радостью с друзьями!",
+    step1Processing: "Анонимизация персонажей...",
+    step1Done: "Анонимизация персонажей завершена",
+    step2Title: "",
+    step2Subtitle: "",
+    step2Processing: "",
+    step2Done: "",
+    step3Title: "",
+    step3Subtitle: "",
+    step3Button: "Предпросмотр страницы",
+    step3Done: "Предпросмотр страницы",
+    step4Title: "",
+    step4Subtitle: "",
+    checkSectionTitle: "",
+    check1: "[Обязательно] Я проверил анонимизированный результат.\nЛичная информация безопасно обработана.",
+    check2: "[Обязательно] Этот контент не нарушает права других.\nЯ понимаю, что ответственность за распространение лежит на мне.",
     copyButton: "Копировать ссылку",
     copied: "Скопировано!"
   }
@@ -540,7 +551,17 @@ export function SafeShareModal({
           <DialogDescription>Share your content safely with anonymization</DialogDescription>
         </VisuallyHidden>
 
-        <div className="flex-1 overflow-y-auto p-6 space-y-3">
+        <div className="flex-1 overflow-y-auto p-6 space-y-4">
+          {/* Main Title */}
+          <h2 className="text-lg font-bold text-center text-white italic">
+            {labels.mainTitle}
+          </h2>
+          
+          {/* Subtitle Description */}
+          <p className="text-sm text-slate-400 text-center whitespace-pre-line leading-relaxed">
+            {labels.step1Subtitle}
+          </p>
+
           {/* Combined Step: Character Anonymization (Step 1 + Step 2 merged) */}
           {shareError ? (
             <div className="space-y-2 p-3 bg-red-900/30 rounded-lg border border-red-700">
@@ -561,121 +582,91 @@ export function SafeShareModal({
                 {lang === 'ko' ? '닫기' : 'Close'}
               </Button>
             </div>
+          ) : currentStep >= 3 ? (
+            /* Done state: no box, just dark text */
+            <div className="text-center py-2 text-slate-500 font-medium">
+              {labels.step1Done}
+            </div>
           ) : (
-            <StepRow 
-              status={currentStep >= 3 ? 'done' : (currentStep >= 1 ? 'processing' : 'waiting')}
-              title={labels.step1Title}
-              subtitle={labels.step1Subtitle}
-              processingText={labels.step1Processing}
-              doneText={labels.step1Done}
-            />
+            /* Processing state: box with gradient */
+            <div className="py-3 px-4 bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-lg flex items-center justify-center gap-2 text-sm font-medium">
+              <Loader2 className="w-4 h-4 animate-spin" />
+              {labels.step1Processing}
+            </div>
           )}
 
-          {/* Step 3: Preview */}
-          <div className="space-y-1">
-            <h3 className="font-bold text-base text-white">
-              {labels.step3Title}
-            </h3>
-            <p className="text-sm text-slate-400">{labels.step3Subtitle}</p>
-            
-            {getStepStatus(3) === 'waiting' ? (
-              <div className="mt-2 py-3 text-center text-slate-500 text-sm">
-                {labels.step3Button}
-              </div>
-            ) : getStepStatus(3) === 'done' || previewOpened ? (
-              <Button
-                onClick={handleOpenPreview}
-                className="w-full mt-2 py-3 bg-slate-700 hover:bg-slate-600 text-slate-300 font-medium"
-                data-testid="button-preview-done"
-              >
-                {labels.step3Done}
-              </Button>
-            ) : (
-              <Button
-                onClick={handleOpenPreview}
+          {/* Step 3: Preview Button */}
+          <Button
+            onClick={handleOpenPreview}
+            disabled={!currentShareId}
+            variant="outline"
+            className="w-full py-3 border-slate-600 text-slate-300 hover:bg-slate-800 font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+            data-testid="button-preview"
+          >
+            {labels.step3Button}
+          </Button>
+
+          {/* Checkboxes & Share Button */}
+          <div className={`space-y-3 pt-2 transition-opacity ${!currentShareId ? 'opacity-50' : 'opacity-100'}`}>
+            <div className="flex items-start gap-3">
+              <Checkbox
+                id="check-anon"
+                checked={checkedAnonymization}
+                onCheckedChange={(checked) => setCheckedAnonymization(!!checked)}
                 disabled={!currentShareId}
-                className="w-full mt-2 py-3 bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white font-medium disabled:from-slate-600 disabled:to-slate-600 disabled:opacity-50"
-                data-testid="button-preview"
+                className="mt-1 border-slate-500 data-[state=checked]:bg-pink-600 data-[state=checked]:border-pink-600 disabled:opacity-50 disabled:cursor-not-allowed"
+                data-testid="checkbox-anonymization"
+              />
+              <label 
+                htmlFor="check-anon" 
+                className={`text-xs leading-relaxed whitespace-pre-line ${!currentShareId ? 'text-slate-500 cursor-not-allowed' : 'text-slate-300 cursor-pointer'}`}
               >
-                {!currentShareId ? (
-                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                ) : null}
-                {labels.step3Button}
-              </Button>
-            )}
-          </div>
-
-          {/* Step 4: Confirm & Share */}
-          <div className="space-y-1 pt-2">
-            <h3 className="font-bold text-base text-white">
-              {currentStep === 4 ? labels.step4Title : labels.step4Title}
-            </h3>
-            <p className="text-sm text-slate-400">{labels.step4Subtitle}</p>
-
-            <div className="mt-3 space-y-3">
-              <div className={`bg-slate-800 rounded-lg p-4 space-y-3 border border-slate-700 transition-opacity ${!currentShareId ? 'opacity-50' : 'opacity-100'}`}>
-                <h4 className="font-bold text-sm text-white">{labels.checkSectionTitle}</h4>
-                
-                <div className="flex items-start gap-3">
-                  <Checkbox
-                    id="check-anon"
-                    checked={checkedAnonymization}
-                    onCheckedChange={(checked) => setCheckedAnonymization(!!checked)}
-                    disabled={!currentShareId}
-                    className="mt-1 border-slate-500 data-[state=checked]:bg-pink-600 data-[state=checked]:border-pink-600 disabled:opacity-50 disabled:cursor-not-allowed"
-                    data-testid="checkbox-anonymization"
-                  />
-                  <label 
-                    htmlFor="check-anon" 
-                    className={`text-xs leading-relaxed whitespace-pre-line ${!currentShareId ? 'text-slate-500 cursor-not-allowed' : 'text-slate-300 cursor-pointer'}`}
-                  >
-                    {labels.check1}
-                  </label>
-                </div>
-
-                <div className="flex items-start gap-3">
-                  <Checkbox
-                    id="check-resp"
-                    checked={checkedResponsibility}
-                    onCheckedChange={(checked) => setCheckedResponsibility(!!checked)}
-                    disabled={!currentShareId}
-                    className="mt-1 border-slate-500 data-[state=checked]:bg-pink-600 data-[state=checked]:border-pink-600 disabled:opacity-50 disabled:cursor-not-allowed"
-                    data-testid="checkbox-responsibility"
-                  />
-                  <label 
-                    htmlFor="check-resp" 
-                    className={`text-xs leading-relaxed whitespace-pre-line ${!currentShareId ? 'text-slate-500 cursor-not-allowed' : 'text-slate-300 cursor-pointer'}`}
-                  >
-                    {labels.check2}
-                  </label>
-                </div>
-              </div>
-
-              <Button
-                onClick={handleCopyLink}
-                disabled={!canCopy || isCopied}
-                className={`w-full py-4 font-bold text-base transition-all ${
-                  isCopied 
-                    ? 'bg-emerald-600 hover:bg-emerald-600 text-white'
-                    : canCopy
-                      ? 'bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white'
-                      : 'bg-slate-700 text-slate-500 cursor-not-allowed'
-                }`}
-                data-testid="button-copy-share-link"
-              >
-                {isCopied ? (
-                  <>
-                    <Check className="w-5 h-5 mr-2" />
-                    {labels.copied}
-                  </>
-                ) : (
-                  <>
-                    <Copy className="w-5 h-5 mr-2" />
-                    {labels.copyButton}
-                  </>
-                )}
-              </Button>
+                {labels.check1}
+              </label>
             </div>
+
+            <div className="flex items-start gap-3">
+              <Checkbox
+                id="check-resp"
+                checked={checkedResponsibility}
+                onCheckedChange={(checked) => setCheckedResponsibility(!!checked)}
+                disabled={!currentShareId}
+                className="mt-1 border-slate-500 data-[state=checked]:bg-pink-600 data-[state=checked]:border-pink-600 disabled:opacity-50 disabled:cursor-not-allowed"
+                data-testid="checkbox-responsibility"
+              />
+              <label 
+                htmlFor="check-resp" 
+                className={`text-xs leading-relaxed whitespace-pre-line ${!currentShareId ? 'text-slate-500 cursor-not-allowed' : 'text-slate-300 cursor-pointer'}`}
+              >
+                {labels.check2}
+              </label>
+            </div>
+
+            <Button
+              onClick={handleCopyLink}
+              disabled={!canCopy || isCopied}
+              variant="outline"
+              className={`w-full py-4 font-medium text-base transition-all border-slate-600 ${
+                isCopied 
+                  ? 'bg-emerald-600 hover:bg-emerald-600 text-white border-emerald-600'
+                  : canCopy
+                    ? 'bg-transparent hover:bg-slate-800 text-slate-300'
+                    : 'bg-transparent text-slate-500 cursor-not-allowed'
+              }`}
+              data-testid="button-copy-share-link"
+            >
+              {isCopied ? (
+                <>
+                  <Check className="w-5 h-5 mr-2" />
+                  {labels.copied}
+                </>
+              ) : (
+                <>
+                  <Copy className="w-5 h-5 mr-2" />
+                  {labels.copyButton}
+                </>
+              )}
+            </Button>
           </div>
         </div>
       </DialogContent>
