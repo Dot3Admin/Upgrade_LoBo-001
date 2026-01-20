@@ -8855,7 +8855,7 @@ ${Object.entries(characterStates || {}).map(([pair, relation]) => `- ${pair}: ${
 
       // 🌍 V560: 다국어 출력 지원
       const languageNames: Record<string, string> = {
-        ko: "Korean", en: "English", ja: "Japanese", es: "Spanish",
+        ko: "Korean", en: "English", jp: "Japanese", es: "Spanish",
         pt: "Portuguese", ph: "Filipino", zh: "Chinese", th: "Thai", hi: "Hindi", ru: "Russian"
       };
       const outputLanguage = languageNames[languageCode] || "Korean";
@@ -9599,7 +9599,7 @@ ${lastScene.cliffhanger}
           const declineMessages: Record<string, (name: string, topic: string) => string> = {
             ko: (name, topic) => `${name} 님이 소환에 응하지 않았습니다. (${topic}에 대해 공개적으로 언급하신 내용이 없습니다.)`,
             en: (name, topic) => `${name} did not respond to the summon. (No public statement found about ${topic}.)`,
-            ja: (name, topic) => `${name}さんは召喚に応じませんでした。(${topic}についての公的発言が見つかりませんでした。)`,
+            jp: (name, topic) => `${name}さんは召喚に応じませんでした。(${topic}についての公的発言が見つかりませんでした。)`,
             es: (name, topic) => `${name} no respondió a la invocación. (No se encontró ninguna declaración pública sobre ${topic}.)`,
             pt: (name, topic) => `${name} não respondeu à convocação. (Nenhuma declaração pública encontrada sobre ${topic}.)`,
             zh: (name, topic) => `${name}没有响应召唤。（未找到关于${topic}的公开发言。）`,

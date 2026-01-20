@@ -6202,8 +6202,13 @@ export default function CallNAskUnified({
   ]);
 
   // 🎬 V119.0: 재생성 완료 시 후속 메시지 재첨부 및 Scene 복원
-      );
-
+  useEffect(() => {
+    const regenIdx = regeneratingSceneIndex;
+    if (
+      !isWaitingForResponse &&
+      regenIdx !== null &&
+      displayedMessages.length > 0
+    ) {
       // 후속 Scene 메시지 및 객체가 있으면 다시 append
       if (
         pendingSubsequentMessagesRef.current.length > 0 ||
