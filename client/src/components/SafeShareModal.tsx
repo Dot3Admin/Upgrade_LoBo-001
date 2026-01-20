@@ -532,7 +532,7 @@ export function SafeShareModal({
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent 
-        className="max-w-md bg-neutral-100 border-none text-slate-900 max-h-[90vh] overflow-hidden flex flex-col p-0"
+        className="max-w-md bg-slate-900 border border-slate-700 text-white max-h-[90vh] overflow-hidden flex flex-col p-0"
         aria-describedby={undefined}
       >
         <VisuallyHidden>
@@ -552,20 +552,20 @@ export function SafeShareModal({
 
           {/* Step 2: Safe Template */}
           {shareError ? (
-            <div className="space-y-2 p-3 bg-red-50 rounded-lg border border-red-200">
-              <div className="flex items-center gap-2 text-red-700">
+            <div className="space-y-2 p-3 bg-red-900/30 rounded-lg border border-red-700">
+              <div className="flex items-center gap-2 text-red-400">
                 <AlertTriangle className="w-5 h-5" />
                 <span className="font-medium">
                   {lang === 'ko' ? '공유 링크 생성에 실패했습니다.' : 'Failed to create share link.'}
                 </span>
               </div>
-              <p className="text-sm text-red-600">
+              <p className="text-sm text-red-300">
                 {lang === 'ko' ? '잠시 후 다시 시도해 주세요.' : 'Please try again later.'}
               </p>
               <Button
                 onClick={onClose}
                 variant="outline"
-                className="w-full mt-2 border-red-300 text-red-700 hover:bg-red-100"
+                className="w-full mt-2 border-red-600 text-red-400 hover:bg-red-900/50"
               >
                 {lang === 'ko' ? '닫기' : 'Close'}
               </Button>
@@ -582,19 +582,19 @@ export function SafeShareModal({
 
           {/* Step 3: Preview */}
           <div className="space-y-1">
-            <h3 className="font-bold text-base text-slate-900">
+            <h3 className="font-bold text-base text-white">
               {labels.step3Title}
             </h3>
-            <p className="text-sm text-slate-500">{labels.step3Subtitle}</p>
+            <p className="text-sm text-slate-400">{labels.step3Subtitle}</p>
             
             {getStepStatus(3) === 'waiting' ? (
-              <div className="mt-2 py-3 text-center text-slate-400 text-sm">
+              <div className="mt-2 py-3 text-center text-slate-500 text-sm">
                 {labels.step3Button}
               </div>
             ) : getStepStatus(3) === 'done' || previewOpened ? (
               <Button
                 onClick={handleOpenPreview}
-                className="w-full mt-2 py-3 bg-neutral-300 hover:bg-neutral-400 text-slate-700 font-medium"
+                className="w-full mt-2 py-3 bg-slate-700 hover:bg-slate-600 text-slate-300 font-medium"
                 data-testid="button-preview-done"
               >
                 {labels.step3Done}
@@ -603,7 +603,7 @@ export function SafeShareModal({
               <Button
                 onClick={handleOpenPreview}
                 disabled={!currentShareId}
-                className="w-full mt-2 py-3 bg-slate-900 hover:bg-slate-800 text-white font-medium disabled:bg-slate-400"
+                className="w-full mt-2 py-3 bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white font-medium disabled:from-slate-600 disabled:to-slate-600 disabled:opacity-50"
                 data-testid="button-preview"
               >
                 {!currentShareId ? (
@@ -616,14 +616,14 @@ export function SafeShareModal({
 
           {/* Step 4: Confirm & Share */}
           <div className="space-y-1 pt-2">
-            <h3 className="font-bold text-base text-slate-900">
+            <h3 className="font-bold text-base text-white">
               {currentStep === 4 ? labels.step4Title : labels.step4Title}
             </h3>
-            <p className="text-sm text-slate-500">{labels.step4Subtitle}</p>
+            <p className="text-sm text-slate-400">{labels.step4Subtitle}</p>
 
             <div className="mt-3 space-y-3">
-              <div className={`bg-white rounded-lg p-4 space-y-3 border border-slate-200 transition-opacity ${!currentShareId ? 'opacity-50' : 'opacity-100'}`}>
-                <h4 className="font-bold text-sm text-slate-900">{labels.checkSectionTitle}</h4>
+              <div className={`bg-slate-800 rounded-lg p-4 space-y-3 border border-slate-700 transition-opacity ${!currentShareId ? 'opacity-50' : 'opacity-100'}`}>
+                <h4 className="font-bold text-sm text-white">{labels.checkSectionTitle}</h4>
                 
                 <div className="flex items-start gap-3">
                   <Checkbox
@@ -631,12 +631,12 @@ export function SafeShareModal({
                     checked={checkedAnonymization}
                     onCheckedChange={(checked) => setCheckedAnonymization(!!checked)}
                     disabled={!currentShareId}
-                    className="mt-1 border-slate-400 data-[state=checked]:bg-slate-900 data-[state=checked]:border-slate-900 disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="mt-1 border-slate-500 data-[state=checked]:bg-pink-600 data-[state=checked]:border-pink-600 disabled:opacity-50 disabled:cursor-not-allowed"
                     data-testid="checkbox-anonymization"
                   />
                   <label 
                     htmlFor="check-anon" 
-                    className={`text-xs leading-relaxed whitespace-pre-line ${!currentShareId ? 'text-slate-400 cursor-not-allowed' : 'text-slate-600 cursor-pointer'}`}
+                    className={`text-xs leading-relaxed whitespace-pre-line ${!currentShareId ? 'text-slate-500 cursor-not-allowed' : 'text-slate-300 cursor-pointer'}`}
                   >
                     {labels.check1}
                   </label>
@@ -648,12 +648,12 @@ export function SafeShareModal({
                     checked={checkedResponsibility}
                     onCheckedChange={(checked) => setCheckedResponsibility(!!checked)}
                     disabled={!currentShareId}
-                    className="mt-1 border-slate-400 data-[state=checked]:bg-slate-900 data-[state=checked]:border-slate-900 disabled:opacity-50 disabled:cursor-not-allowed"
+                    className="mt-1 border-slate-500 data-[state=checked]:bg-pink-600 data-[state=checked]:border-pink-600 disabled:opacity-50 disabled:cursor-not-allowed"
                     data-testid="checkbox-responsibility"
                   />
                   <label 
                     htmlFor="check-resp" 
-                    className={`text-xs leading-relaxed whitespace-pre-line ${!currentShareId ? 'text-slate-400 cursor-not-allowed' : 'text-slate-600 cursor-pointer'}`}
+                    className={`text-xs leading-relaxed whitespace-pre-line ${!currentShareId ? 'text-slate-500 cursor-not-allowed' : 'text-slate-300 cursor-pointer'}`}
                   >
                     {labels.check2}
                   </label>
@@ -667,8 +667,8 @@ export function SafeShareModal({
                   isCopied 
                     ? 'bg-emerald-600 hover:bg-emerald-600 text-white'
                     : canCopy
-                      ? 'bg-slate-900 hover:bg-slate-800 text-white'
-                      : 'bg-slate-300 text-slate-500 cursor-not-allowed'
+                      ? 'bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white'
+                      : 'bg-slate-700 text-slate-500 cursor-not-allowed'
                 }`}
                 data-testid="button-copy-share-link"
               >
@@ -703,24 +703,24 @@ interface StepRowProps {
 function StepRow({ status, title, subtitle, processingText, doneText }: StepRowProps) {
   return (
     <div className="space-y-1">
-      <h3 className="font-bold text-base text-slate-900">{title}</h3>
-      <p className="text-sm text-slate-500">{subtitle}</p>
+      <h3 className="font-bold text-base text-white">{title}</h3>
+      <p className="text-sm text-slate-400">{subtitle}</p>
       
       {status === 'processing' && (
-        <div className="mt-2 py-3 px-4 bg-slate-900 text-white rounded-lg flex items-center justify-center gap-2 text-sm font-medium">
+        <div className="mt-2 py-3 px-4 bg-gradient-to-r from-purple-600 to-pink-600 text-white rounded-lg flex items-center justify-center gap-2 text-sm font-medium">
           <Loader2 className="w-4 h-4 animate-spin" />
           {processingText}
         </div>
       )}
       
       {status === 'done' && (
-        <div className="mt-2 py-3 px-4 bg-neutral-300 text-slate-700 rounded-lg text-center text-sm font-medium">
+        <div className="mt-2 py-3 px-4 bg-slate-700 text-slate-300 rounded-lg text-center text-sm font-medium">
           {doneText}
         </div>
       )}
       
       {status === 'waiting' && (
-        <div className="mt-2 py-3 text-center text-slate-400 text-sm">
+        <div className="mt-2 py-3 text-center text-slate-500 text-sm">
           {processingText.replace('...', '')}
         </div>
       )}
