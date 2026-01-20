@@ -342,7 +342,9 @@ export function SafeShareModal({
   }, []);
 
   const fanficRef = useRef(fanfic);
+  const onConfirmShareRef = useRef(onConfirmShare);
   fanficRef.current = fanfic;
+  onConfirmShareRef.current = onConfirmShare;
   
   const [shareError, setShareError] = useState(false);
   
@@ -380,10 +382,10 @@ export function SafeShareModal({
               console.error('[SafeShareModal] Share creation failed:', error);
               return null;
             }
-          } else if (onConfirmShare) {
+          } else if (onConfirmShareRef.current) {
             try {
               console.log('[SafeShareModal] Using onConfirmShare callback');
-              return await onConfirmShare();
+              return await onConfirmShareRef.current();
             } catch (error) {
               console.error('[SafeShareModal] onConfirmShare failed:', error);
               return null;
@@ -458,7 +460,7 @@ export function SafeShareModal({
         if (pollIntervalId) clearInterval(pollIntervalId);
       };
     }
-  }, [isOpen, shareId, createShareFromFanfic, onConfirmShare]);
+  }, [isOpen, shareId, createShareFromFanfic]);
 
   const handleOpenPreview = useCallback(() => {
     if (currentShareId) {
