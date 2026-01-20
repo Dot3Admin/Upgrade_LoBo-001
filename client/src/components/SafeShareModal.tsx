@@ -371,17 +371,26 @@ export function SafeShareModal({
           const currentFanfic = fanficRef.current;
           console.log('[SafeShareModal] tryCreateShare - fanfic:', currentFanfic ? 'exists' : 'null');
           
-          try {
-            if (currentFanfic) {
+          // V562: fanfic 우선, 없으면 onConfirmShare fallback
+          if (currentFanfic) {
+            try {
               console.log('[SafeShareModal] Creating share from fanfic');
               return await createShareFromFanfic(currentFanfic);
-            } else if (onConfirmShare) {
-              console.log('[SafeShareModal] Calling onConfirmShare callback');
-              return await onConfirmShare();
+            } catch (error) {
+              console.error('[SafeShareModal] Share creation failed:', error);
+              return null;
             }
-          } catch (error) {
-            console.error('[SafeShareModal] Share creation failed:', error);
+          } else if (onConfirmShare) {
+            try {
+              console.log('[SafeShareModal] Using onConfirmShare callback');
+              return await onConfirmShare();
+            } catch (error) {
+              console.error('[SafeShareModal] onConfirmShare failed:', error);
+              return null;
+            }
           }
+          
+          console.log('[SafeShareModal] No fanfic and no callback - waiting...');
           return null;
         };
         

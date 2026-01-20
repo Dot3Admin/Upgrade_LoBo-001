@@ -5407,7 +5407,7 @@ export default function CallNAskUnified({
   const [showAnonymizationAnimation, setShowAnonymizationAnimation] =
     useState(false);
   // 🛡️ V541: SafeShare 모달 상태
-  const [showSafeShareModal, setShowSafeShareModal] = useState(false);
+  // V562: showSafeShareModal 제거 - safeShareFanfic !== null로 대체
   const [safeShareFanfic, setSafeShareFanfic] = useState<SavedFanfic | null>(null);
   const [anonymizationCharacters, setAnonymizationCharacters] = useState<
     CharacterMetadata[]
@@ -8825,7 +8825,7 @@ export default function CallNAskUnified({
     // V541: 익명화 완료 후 항상 SafeShareModal 열기 (법적 동의 UI)
     // safeShareFanfic 또는 pendingShareData가 있으면 모달 열기
     if (safeShareFanfic || pendingShareData) {
-      setShowSafeShareModal(true);
+      // V562: 불필요 - setSafeShareFanfic만으로 모달 열림
     }
   }, [safeShareFanfic, pendingShareData]);
 
@@ -23599,9 +23599,8 @@ export default function CallNAskUnified({
 
         {/* 🛡️ V541: SafeShare 모달 */}
         <SafeShareModal
-          isOpen={showSafeShareModal}
+          isOpen={safeShareFanfic !== null || pendingShareData !== null}
           onClose={() => {
-            setShowSafeShareModal(false);
             setSafeShareFanfic(null);
             setPendingShareData(null);
             setAnonymizationCharacters([]);
@@ -23906,7 +23905,7 @@ export default function CallNAskUnified({
                                 if (checked) {
                                   // V541: 공유 켤 때 항상 SafeShare 모달 열기 (법적 동의 필수)
                                   setSafeShareFanfic(fanfic);
-                                  setShowSafeShareModal(true);
+                                  // V562: 불필요 - setSafeShareFanfic만으로 모달 열림
                                 } else if (fanfic.shareId) {
                                   // 공유 끌 때만 바로 토글
                                   handleTogglePublic(
