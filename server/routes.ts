@@ -9569,6 +9569,13 @@ ${lastScene.cliffhanger}
       let failedCharacterName = '';
       let failedTopic = '';
       
+      // 🎬 V560: 창작 장르에서는 실명 인물 증거 검증 스킵
+      const isCreativeGenreForEvidence = isCreativeGenreNormalized(scenarioContext?.genre);
+      if (isCreativeGenreForEvidence && effectiveMainCharacter) {
+        console.log(`[🎬 V560] Creative genre (${scenarioContext?.genre}) detected - skipping evidence verification for fictional character "${effectiveMainCharacter}"`);
+        effectiveMainCharacter = null; // 증거 검증 스킵
+      }
+
       if (effectiveMainCharacter) {
         console.log(`[🎯 Step 59] Specific character requested: "${mainCharacter}" on "${verificationTopic}" (isFollowUp: ${isFollowUp})`);
         
