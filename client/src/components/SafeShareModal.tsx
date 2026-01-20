@@ -543,7 +543,7 @@ export function SafeShareModal({
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent 
-        className="max-w-md bg-white border border-gray-200 text-gray-900 max-h-[90vh] overflow-hidden flex flex-col p-0"
+        className="max-w-md bg-purple-50 border border-purple-200 text-gray-900 max-h-[90vh] overflow-hidden flex flex-col p-0"
         aria-describedby={undefined}
       >
         <VisuallyHidden>
@@ -553,12 +553,12 @@ export function SafeShareModal({
 
         <div className="flex-1 overflow-y-auto p-6 space-y-4">
           {/* Main Title */}
-          <h2 className="text-lg font-bold text-center text-gray-900 italic">
+          <h2 className="text-lg font-bold text-center text-purple-900 italic">
             {labels.mainTitle}
           </h2>
           
           {/* Subtitle Description */}
-          <p className="text-sm text-gray-500 text-center whitespace-pre-line leading-relaxed">
+          <p className="text-sm text-purple-700 text-center whitespace-pre-line leading-relaxed">
             {labels.step1Subtitle}
           </p>
 
@@ -583,13 +583,13 @@ export function SafeShareModal({
               </Button>
             </div>
           ) : currentStep >= 3 ? (
-            /* Done state: no box, just gray text */
-            <div className="text-center py-2 text-gray-500 font-medium">
+            /* Done state: no box, just purple text */
+            <div className="text-center py-2 text-purple-600 font-medium">
               {labels.step1Done}
             </div>
           ) : (
-            /* Processing state: box with dark background */
-            <div className="py-3 px-4 bg-gray-900 text-white rounded-lg flex items-center justify-center gap-2 text-sm font-medium">
+            /* Processing state: box with purple background */
+            <div className="py-3 px-4 bg-purple-600 text-white rounded-lg flex items-center justify-center gap-2 text-sm font-medium">
               <Loader2 className="w-4 h-4 animate-spin" />
               {labels.step1Processing}
             </div>
@@ -600,7 +600,7 @@ export function SafeShareModal({
             onClick={handleOpenPreview}
             disabled={!currentShareId}
             variant="outline"
-            className="w-full py-4 font-medium text-base transition-all border-gray-300 bg-white hover:bg-gray-50 text-gray-700 disabled:opacity-50 disabled:cursor-not-allowed"
+            className="w-full py-4 font-medium text-base transition-all border-purple-300 bg-white hover:bg-purple-100 text-purple-700 disabled:opacity-50 disabled:cursor-not-allowed"
             data-testid="button-preview"
           >
             {labels.step3Button}
@@ -614,12 +614,12 @@ export function SafeShareModal({
                 checked={checkedAnonymization}
                 onCheckedChange={(checked) => setCheckedAnonymization(!!checked)}
                 disabled={!currentShareId}
-                className="mt-1 border-gray-300 data-[state=checked]:bg-purple-600 data-[state=checked]:border-purple-600 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="mt-1 border-purple-400 data-[state=checked]:bg-purple-600 data-[state=checked]:border-purple-600 disabled:opacity-50 disabled:cursor-not-allowed"
                 data-testid="checkbox-anonymization"
               />
               <label 
                 htmlFor="check-anon" 
-                className={`text-xs leading-relaxed whitespace-pre-line ${!currentShareId ? 'text-gray-400 cursor-not-allowed' : 'text-gray-600 cursor-pointer'}`}
+                className={`text-xs leading-relaxed whitespace-pre-line ${!currentShareId ? 'text-purple-400 cursor-not-allowed' : 'text-purple-700 cursor-pointer'}`}
               >
                 {labels.check1}
               </label>
@@ -631,12 +631,12 @@ export function SafeShareModal({
                 checked={checkedResponsibility}
                 onCheckedChange={(checked) => setCheckedResponsibility(!!checked)}
                 disabled={!currentShareId}
-                className="mt-1 border-gray-300 data-[state=checked]:bg-purple-600 data-[state=checked]:border-purple-600 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="mt-1 border-purple-400 data-[state=checked]:bg-purple-600 data-[state=checked]:border-purple-600 disabled:opacity-50 disabled:cursor-not-allowed"
                 data-testid="checkbox-responsibility"
               />
               <label 
                 htmlFor="check-resp" 
-                className={`text-xs leading-relaxed whitespace-pre-line ${!currentShareId ? 'text-gray-400 cursor-not-allowed' : 'text-gray-600 cursor-pointer'}`}
+                className={`text-xs leading-relaxed whitespace-pre-line ${!currentShareId ? 'text-purple-400 cursor-not-allowed' : 'text-purple-700 cursor-pointer'}`}
               >
                 {labels.check2}
               </label>
@@ -646,12 +646,12 @@ export function SafeShareModal({
               onClick={handleCopyLink}
               disabled={!canCopy || isCopied}
               variant="outline"
-              className={`w-full py-4 font-medium text-base transition-all border-gray-300 ${
+              className={`w-full py-4 font-medium text-base transition-all border-purple-300 ${
                 isCopied 
                   ? 'bg-emerald-600 hover:bg-emerald-600 text-white border-emerald-600'
                   : canCopy
-                    ? 'bg-white hover:bg-gray-50 text-gray-700'
-                    : 'bg-gray-100 text-gray-400 cursor-not-allowed'
+                    ? 'bg-white hover:bg-purple-100 text-purple-700'
+                    : 'bg-purple-100 text-purple-400 cursor-not-allowed'
               }`}
               data-testid="button-copy-share-link"
             >
