@@ -1,111 +1,87 @@
 import { useState, useCallback, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Shield, ShieldCheck, Eye, Copy, Check, AlertTriangle, Loader2 } from 'lucide-react';
-import { Dialog, DialogContent } from '@/components/ui/dialog';
+import { Shield, ShieldCheck, Eye, Copy, Check, AlertTriangle, Loader2, FileCheck } from 'lucide-react';
+import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { VisuallyHidden } from '@radix-ui/react-visually-hidden';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useToast } from '@/hooks/use-toast';
 import type { CharacterMetadata } from '@shared/schema';
 
-type SharePhase = 
-  | 'applying'    // 익명화 보호 적용중...
-  | 'applied'     // 익명화 완료
-  | 'templating'  // 창작자 보호를 위한 안전 템플릿 변환 중
-  | 'templated'   // 변환 완료 + 캐릭터 목록 + 미리보기 버튼
-  | 'previewing'  // 미리보기 새 탭 열림 → "미리보기 확인 완료" 버튼 표시
-  | 'previewed'   // 확인 완료 버튼 클릭 후 체크박스 표시
-  | 'verified';   // 체크 완료 → 복사 버튼 활성화
+type MainStep = 1 | 2 | 3 | 4;
+type SubPhase = 
+  | 'step1_processing' | 'step1_done'
+  | 'step2_processing' | 'step2_done'
+  | 'step3_ready' | 'step3_done'
+  | 'step4_ready' | 'step4_done';
 
-const PHASE_CONFIG: Record<string, Record<SharePhase, { title: string; subtitle?: string }>> = {
+interface StepInfo {
+  step: MainStep;
+  title: string;
+  subtitle: string;
+  isProcessing: boolean;
+}
+
+const STEP_CONFIG: Record<string, Record<MainStep, { name: string; title: string; subtitle: string }>> = {
   ko: {
-    applying: { title: "익명화 보호 적용중...", subtitle: "잠시만 기다려주세요" },
-    applied: { title: "익명화 완료", subtitle: "캐릭터 정보가 안전하게 마스킹되었습니다" },
-    templating: { title: "창작자 보호를 위한 안전 템플릿 변환 중...", subtitle: "공유 링크를 생성하고 있습니다" },
-    templated: { title: "창작자 보호를 위한 안전 템플릿 변환 완료", subtitle: "아래에서 미리보기를 확인해주세요" },
-    previewing: { title: "미리보기 페이지가 열렸습니다", subtitle: "확인 후 아래 버튼을 눌러주세요" },
-    previewed: { title: "미리보기 확인 완료", subtitle: "공유 전 아래 항목을 확인해주세요" },
-    verified: { title: "공유 준비 완료", subtitle: "이제 안전하게 공유할 수 있습니다" }
+    1: { name: "익명화", title: "익명화 보호 적용", subtitle: "캐릭터 정보를 안전하게 마스킹합니다" },
+    2: { name: "안전 템플릿", title: "안전 템플릿 변환", subtitle: "공유 링크를 생성합니다" },
+    3: { name: "미리보기", title: "미리보기 확인", subtitle: "변환된 페이지를 확인해주세요" },
+    4: { name: "확인 및 복사", title: "최종 확인", subtitle: "아래 항목 확인 후 공유하세요" }
   },
   en: {
-    applying: { title: "Applying Anonymization...", subtitle: "Please wait a moment" },
-    applied: { title: "Anonymization Complete", subtitle: "Character info has been safely masked" },
-    templating: { title: "Converting to Safe Template...", subtitle: "Creating your share link" },
-    templated: { title: "Safe Template Conversion Complete", subtitle: "Please verify the preview below" },
-    previewing: { title: "Preview Page Opened", subtitle: "Click below after verifying" },
-    previewed: { title: "Preview Confirmed", subtitle: "Please confirm the items below before sharing" },
-    verified: { title: "Ready to Share", subtitle: "You can now share safely" }
+    1: { name: "Anonymize", title: "Applying Anonymization", subtitle: "Safely masking character info" },
+    2: { name: "Safe Template", title: "Safe Template Conversion", subtitle: "Creating share link" },
+    3: { name: "Preview", title: "Preview Check", subtitle: "Please verify the converted page" },
+    4: { name: "Confirm & Copy", title: "Final Confirmation", subtitle: "Confirm items below before sharing" }
   },
   ja: {
-    applying: { title: "匿名化保護を適用中...", subtitle: "しばらくお待ちください" },
-    applied: { title: "匿名化完了", subtitle: "キャラクター情報が安全にマスキングされました" },
-    templating: { title: "安全テンプレートに変換中...", subtitle: "共有リンクを作成しています" },
-    templated: { title: "安全テンプレート変換完了", subtitle: "以下でプレビューをご確認ください" },
-    previewing: { title: "プレビューページが開きました", subtitle: "確認後、下のボタンを押してください" },
-    previewed: { title: "プレビュー確認完了", subtitle: "共有前に以下の項目をご確認ください" },
-    verified: { title: "共有準備完了", subtitle: "安全に共有できます" }
+    1: { name: "匿名化", title: "匿名化保護適用", subtitle: "キャラクター情報を安全にマスキング" },
+    2: { name: "安全テンプレート", title: "安全テンプレート変換", subtitle: "共有リンクを作成中" },
+    3: { name: "プレビュー", title: "プレビュー確認", subtitle: "変換されたページをご確認ください" },
+    4: { name: "確認・コピー", title: "最終確認", subtitle: "以下を確認後、共有してください" }
   },
   zh: {
-    applying: { title: "正在应用匿名保护...", subtitle: "请稍候" },
-    applied: { title: "匿名化完成", subtitle: "角色信息已安全掩码" },
-    templating: { title: "正在转换为安全模板...", subtitle: "正在创建共享链接" },
-    templated: { title: "安全模板转换完成", subtitle: "请确认下方预览" },
-    previewing: { title: "预览页面已打开", subtitle: "确认后请点击下方按钮" },
-    previewed: { title: "预览确认完成", subtitle: "分享前请确认以下项目" },
-    verified: { title: "准备就绪", subtitle: "现在可以安全分享" }
+    1: { name: "匿名化", title: "应用匿名保护", subtitle: "安全隐藏角色信息" },
+    2: { name: "安全模板", title: "安全模板转换", subtitle: "正在创建共享链接" },
+    3: { name: "预览", title: "预览确认", subtitle: "请确认转换后的页面" },
+    4: { name: "确认复制", title: "最终确认", subtitle: "确认以下项目后分享" }
   },
   es: {
-    applying: { title: "Aplicando anonimización...", subtitle: "Por favor espere" },
-    applied: { title: "Anonimización completada", subtitle: "La información ha sido enmascarada" },
-    templating: { title: "Convirtiendo a plantilla segura...", subtitle: "Creando enlace" },
-    templated: { title: "Conversión completada", subtitle: "Verifique la vista previa" },
-    previewing: { title: "Página de vista previa abierta", subtitle: "Haga clic abajo después de verificar" },
-    previewed: { title: "Vista previa confirmada", subtitle: "Confirme los elementos antes de compartir" },
-    verified: { title: "Listo para compartir", subtitle: "Ahora puede compartir" }
+    1: { name: "Anonimizar", title: "Aplicando anonimización", subtitle: "Enmascarando información" },
+    2: { name: "Plantilla", title: "Conversión de plantilla", subtitle: "Creando enlace" },
+    3: { name: "Vista previa", title: "Verificar vista previa", subtitle: "Verifique la página" },
+    4: { name: "Confirmar", title: "Confirmación final", subtitle: "Confirme antes de compartir" }
   },
   pt: {
-    applying: { title: "Aplicando anonimização...", subtitle: "Por favor aguarde" },
-    applied: { title: "Anonimização concluída", subtitle: "Informações mascaradas com segurança" },
-    templating: { title: "Convertendo para modelo seguro...", subtitle: "Criando link" },
-    templated: { title: "Conversão concluída", subtitle: "Verifique a prévia abaixo" },
-    previewing: { title: "Página de prévia aberta", subtitle: "Clique abaixo após verificar" },
-    previewed: { title: "Prévia confirmada", subtitle: "Confirme os itens antes de compartilhar" },
-    verified: { title: "Pronto para compartilhar", subtitle: "Agora pode compartilhar" }
+    1: { name: "Anonimizar", title: "Aplicando anonimização", subtitle: "Mascarando informações" },
+    2: { name: "Modelo", title: "Conversão de modelo", subtitle: "Criando link" },
+    3: { name: "Prévia", title: "Verificar prévia", subtitle: "Verifique a página" },
+    4: { name: "Confirmar", title: "Confirmação final", subtitle: "Confirme antes de compartilhar" }
   },
   tl: {
-    applying: { title: "Inaapply ang anonymization...", subtitle: "Maghintay lamang" },
-    applied: { title: "Kumpleto na ang anonymization", subtitle: "Na-mask na ang impormasyon" },
-    templating: { title: "Kino-convert sa safe template...", subtitle: "Ginagawa ang link" },
-    templated: { title: "Tapos na ang conversion", subtitle: "I-verify ang preview sa ibaba" },
-    previewing: { title: "Bukas na ang preview page", subtitle: "I-click ang button pagkatapos i-verify" },
-    previewed: { title: "Na-confirm na ang preview", subtitle: "I-confirm ang mga item bago mag-share" },
-    verified: { title: "Handang i-share", subtitle: "Maaari nang i-share" }
+    1: { name: "Anonymize", title: "Inaapply ang anonymization", subtitle: "Tinatago ang impormasyon" },
+    2: { name: "Template", title: "Pag-convert ng template", subtitle: "Ginagawa ang link" },
+    3: { name: "Preview", title: "I-verify ang preview", subtitle: "I-check ang page" },
+    4: { name: "Confirm", title: "Final na confirmation", subtitle: "I-confirm bago mag-share" }
   },
   th: {
-    applying: { title: "กำลังใช้การปกปิด...", subtitle: "กรุณารอสักครู่" },
-    applied: { title: "การปกปิดเสร็จสมบูรณ์", subtitle: "ข้อมูลถูกปกปิดอย่างปลอดภัย" },
-    templating: { title: "กำลังแปลงเป็นเทมเพลตที่ปลอดภัย...", subtitle: "กำลังสร้างลิงก์" },
-    templated: { title: "การแปลงเสร็จสมบูรณ์", subtitle: "กรุณาตรวจสอบตัวอย่างด้านล่าง" },
-    previewing: { title: "เปิดหน้าตัวอย่างแล้ว", subtitle: "คลิกด้านล่างหลังจากยืนยัน" },
-    previewed: { title: "ยืนยันตัวอย่างแล้ว", subtitle: "กรุณายืนยันรายการก่อนแชร์" },
-    verified: { title: "พร้อมแชร์", subtitle: "ตอนนี้สามารถแชร์ได้อย่างปลอดภัย" }
+    1: { name: "ปกปิด", title: "กำลังปกปิดข้อมูล", subtitle: "ซ่อนข้อมูลตัวละคร" },
+    2: { name: "เทมเพลต", title: "แปลงเทมเพลต", subtitle: "กำลังสร้างลิงก์" },
+    3: { name: "ตัวอย่าง", title: "ตรวจสอบตัวอย่าง", subtitle: "ตรวจสอบหน้าที่แปลงแล้ว" },
+    4: { name: "ยืนยัน", title: "ยืนยันสุดท้าย", subtitle: "ยืนยันก่อนแชร์" }
   },
   hi: {
-    applying: { title: "गुमनामी लागू हो रहा है...", subtitle: "कृपया प्रतीक्षा करें" },
-    applied: { title: "गुमनामीकरण पूर्ण", subtitle: "जानकारी सुरक्षित रूप से छिपाई गई" },
-    templating: { title: "सुरक्षित टेम्पलेट में परिवर्तित हो रहा है...", subtitle: "लिंक बना रहा है" },
-    templated: { title: "रूपांतरण पूर्ण", subtitle: "नीचे पूर्वावलोकन सत्यापित करें" },
-    previewing: { title: "पूर्वावलोकन पृष्ठ खुला", subtitle: "सत्यापित करने के बाद नीचे क्लिक करें" },
-    previewed: { title: "पूर्वावलोकन पुष्टि", subtitle: "साझा करने से पहले आइटम की पुष्टि करें" },
-    verified: { title: "साझा करने के लिए तैयार", subtitle: "अब सुरक्षित रूप से साझा कर सकते हैं" }
+    1: { name: "गुमनामी", title: "गुमनामी लागू", subtitle: "जानकारी छिपाई जा रही है" },
+    2: { name: "टेम्पलेट", title: "टेम्पलेट रूपांतरण", subtitle: "लिंक बनाया जा रहा है" },
+    3: { name: "पूर्वावलोकन", title: "पूर्वावलोकन जांचें", subtitle: "पृष्ठ सत्यापित करें" },
+    4: { name: "पुष्टि", title: "अंतिम पुष्टि", subtitle: "साझा करने से पहले पुष्टि करें" }
   },
   ru: {
-    applying: { title: "Применение анонимизации...", subtitle: "Пожалуйста, подождите" },
-    applied: { title: "Анонимизация завершена", subtitle: "Информация безопасно скрыта" },
-    templating: { title: "Преобразование в безопасный шаблон...", subtitle: "Создание ссылки" },
-    templated: { title: "Преобразование завершено", subtitle: "Проверьте предварительный просмотр" },
-    previewing: { title: "Страница предпросмотра открыта", subtitle: "Нажмите ниже после проверки" },
-    previewed: { title: "Предпросмотр подтвержден", subtitle: "Подтвердите пункты перед отправкой" },
-    verified: { title: "Готово к отправке", subtitle: "Теперь можно безопасно поделиться" }
+    1: { name: "Анонимизация", title: "Применение анонимизации", subtitle: "Скрытие информации" },
+    2: { name: "Шаблон", title: "Преобразование шаблона", subtitle: "Создание ссылки" },
+    3: { name: "Предпросмотр", title: "Проверка предпросмотра", subtitle: "Проверьте страницу" },
+    4: { name: "Подтверждение", title: "Финальное подтверждение", subtitle: "Подтвердите перед отправкой" }
   }
 };
 
@@ -118,6 +94,9 @@ const LABELS: Record<string, {
   copied: string;
   disclaimer: string;
   protectedChars: string;
+  copyrightWarning: string;
+  processing: string;
+  complete: string;
 }> = {
   ko: {
     check1: "[필수] 익명화된 페이지를 최종 확인하였으며, 식별 정보가 포함되지 않았음을 확인합니다.",
@@ -127,7 +106,10 @@ const LABELS: Record<string, {
     copy: "URL 링크 복사하기",
     copied: "복사 완료!",
     disclaimer: "본 서비스는 기술적 보호 도구를 제공하며, 배포 책임은 작성자에게 귀속됩니다.",
-    protectedChars: "보호 대상 캐릭터"
+    protectedChars: "보호 대상 캐릭터",
+    copyrightWarning: "타인의 초상권 및 저작권을 침해하지 않도록 주의해 주세요.",
+    processing: "처리 중...",
+    complete: "완료"
   },
   en: {
     check1: "[Required] I have verified the masked page and confirm no identifying info remains.",
@@ -137,7 +119,10 @@ const LABELS: Record<string, {
     copy: "Copy Share Link",
     copied: "Copied!",
     disclaimer: "myDelu provides technical tools; distribution liability belongs to the author.",
-    protectedChars: "Protected Characters"
+    protectedChars: "Protected Characters",
+    copyrightWarning: "Please be careful not to infringe on others' portrait rights or copyrights.",
+    processing: "Processing...",
+    complete: "Complete"
   },
   ja: {
     check1: "[必須] 匿名化されたページを確認し、識別情報が含まれていないことを確認します。",
@@ -147,7 +132,10 @@ const LABELS: Record<string, {
     copy: "共有リンクをコピー",
     copied: "コピー完了!",
     disclaimer: "本サービスは技術的保護ツールを提供し、配布の責任は作者に帰属します。",
-    protectedChars: "保護対象キャラクター"
+    protectedChars: "保護対象キャラクター",
+    copyrightWarning: "他者の肖像権や著作権を侵害しないようご注意ください。",
+    processing: "処理中...",
+    complete: "完了"
   },
   zh: {
     check1: "[必选] 我已确认匿名化页面，并确保不包含任何身份识别信息。",
@@ -157,7 +145,10 @@ const LABELS: Record<string, {
     copy: "复制共享链接",
     copied: "已复制!",
     disclaimer: "本服务提供技术保护工具，分发责任归属于创作者。",
-    protectedChars: "受保护角色"
+    protectedChars: "受保护角色",
+    copyrightWarning: "请注意不要侵犯他人的肖像权或版权。",
+    processing: "处理中...",
+    complete: "完成"
   },
   es: {
     check1: "[Obligatorio] He verificado la página y confirmo que no hay información identificable.",
@@ -167,7 +158,10 @@ const LABELS: Record<string, {
     copy: "Copiar enlace",
     copied: "¡Copiado!",
     disclaimer: "myDelu proporciona herramientas técnicas; la responsabilidad es del autor.",
-    protectedChars: "Personajes protegidos"
+    protectedChars: "Personajes protegidos",
+    copyrightWarning: "Por favor, tenga cuidado de no infringir los derechos de imagen o autor de otros.",
+    processing: "Procesando...",
+    complete: "Completo"
   },
   pt: {
     check1: "[Obrigatório] Verifiquei a página e confirmo que não há informações identificáveis.",
@@ -177,7 +171,10 @@ const LABELS: Record<string, {
     copy: "Copiar link",
     copied: "Copiado!",
     disclaimer: "O myDelu fornece ferramentas técnicas; a responsabilidade é do autor.",
-    protectedChars: "Personagens protegidos"
+    protectedChars: "Personagens protegidos",
+    copyrightWarning: "Por favor, tenha cuidado para não infringir os direitos de imagem ou autorais de outros.",
+    processing: "Processando...",
+    complete: "Completo"
   },
   tl: {
     check1: "[Required] Na-verify ko ang page at kumpirmadong walang identifying info.",
@@ -187,7 +184,10 @@ const LABELS: Record<string, {
     copy: "Kopyahin ang Share Link",
     copied: "Nakopya!",
     disclaimer: "Nagbibigay ang myDelu ng technical tools; responsibilidad ng may-akda ang pamamahagi.",
-    protectedChars: "Mga protektadong karakter"
+    protectedChars: "Mga protektadong karakter",
+    copyrightWarning: "Mag-ingat na hindi lumabag sa karapatan ng iba sa larawan o copyright.",
+    processing: "Pinoproseso...",
+    complete: "Kumpleto"
   },
   th: {
     check1: "[จำเป็น] ฉันได้ตรวจสอบหน้าเว็บแล้วและยืนยันว่าไม่มีข้อมูลระบุตัวตน",
@@ -197,7 +197,10 @@ const LABELS: Record<string, {
     copy: "คัดลอกลิงก์แชร์",
     copied: "คัดลอกแล้ว!",
     disclaimer: "myDelu ให้บริการเครื่องมือทางเทคนิค ความรับผิดชอบอยู่ที่ผู้สร้าง",
-    protectedChars: "ตัวละครที่ได้รับการปกป้อง"
+    protectedChars: "ตัวละครที่ได้รับการปกป้อง",
+    copyrightWarning: "กรุณาระวังอย่าละเมิดสิทธิ์ในภาพหรือลิขสิทธิ์ของผู้อื่น",
+    processing: "กำลังประมวลผล...",
+    complete: "เสร็จสมบูรณ์"
   },
   hi: {
     check1: "[अनिवार्य] मैंने पेज की पुष्टि कर ली है कि कोई पहचान योग्य जानकारी नहीं है।",
@@ -207,7 +210,10 @@ const LABELS: Record<string, {
     copy: "शेयर लिंक कॉपी करें",
     copied: "कॉपी हो गया!",
     disclaimer: "myDelu तकनीकी उपकरण प्रदान करता है; वितरण जिम्मेदारी लेखक की है।",
-    protectedChars: "संरक्षित पात्र"
+    protectedChars: "संरक्षित पात्र",
+    copyrightWarning: "कृपया दूसरों के छवि अधिकारों या कॉपीराइट का उल्लंघन न करें।",
+    processing: "प्रोसेसिंग...",
+    complete: "पूर्ण"
   },
   ru: {
     check1: "[Обязательно] Я проверил страницу и подтверждаю отсутствие личных данных.",
@@ -217,14 +223,17 @@ const LABELS: Record<string, {
     copy: "Копировать ссылку",
     copied: "Скопировано!",
     disclaimer: "myDelu предоставляет инструменты; ответственность несет автор.",
-    protectedChars: "Защищенные персонажи"
+    protectedChars: "Защищенные персонажи",
+    copyrightWarning: "Пожалуйста, не нарушайте права на изображения или авторские права других.",
+    processing: "Обработка...",
+    complete: "Готово"
   }
 };
 
 function detectLanguage(): string {
   const browserLang = navigator.language?.toLowerCase() || 'en';
   const langCode = browserLang.split('-')[0];
-  return PHASE_CONFIG[langCode] ? langCode : 'en';
+  return STEP_CONFIG[langCode] ? langCode : 'en';
 }
 
 interface SafeShareModalProps {
@@ -242,6 +251,66 @@ interface CharacterMapping {
   metadata: string;
 }
 
+function StepIndicator({ 
+  currentStep, 
+  stepConfig, 
+  isProcessing,
+  isStep4Complete
+}: { 
+  currentStep: MainStep; 
+  stepConfig: Record<MainStep, { name: string; title: string; subtitle: string }>;
+  isProcessing: boolean;
+  isStep4Complete: boolean;
+}) {
+  return (
+    <div className="flex items-center justify-between mb-6 px-2">
+      {([1, 2, 3, 4] as MainStep[]).map((step, idx) => {
+        const isComplete = currentStep > step || (step === 4 && isStep4Complete);
+        const isCurrent = currentStep === step && !isComplete;
+        
+        return (
+          <div key={step} className="flex items-center">
+            <div className="flex flex-col items-center">
+              <motion.div
+                initial={{ scale: 0.8 }}
+                animate={{ 
+                  scale: isCurrent ? 1.1 : 1,
+                  backgroundColor: isComplete
+                    ? 'rgb(16, 185, 129)' 
+                    : isCurrent 
+                      ? 'rgb(147, 51, 234)' 
+                      : 'rgb(71, 85, 105)'
+                }}
+                className={`w-8 h-8 rounded-full flex items-center justify-center text-white text-sm font-bold transition-all ${
+                  isCurrent && isProcessing ? 'animate-pulse' : ''
+                }`}
+              >
+                {isComplete ? (
+                  <Check className="w-4 h-4" />
+                ) : isCurrent && isProcessing ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  step
+                )}
+              </motion.div>
+              <span className={`text-[10px] mt-1 whitespace-nowrap ${
+                currentStep >= step || isComplete ? 'text-purple-300' : 'text-slate-500'
+              }`}>
+                {stepConfig[step].name}
+              </span>
+            </div>
+            {idx < 3 && (
+              <div className={`w-8 h-0.5 mx-1 transition-colors ${
+                currentStep > step || (step === 3 && currentStep === 4) ? 'bg-emerald-500' : 'bg-slate-600'
+              }`} />
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 export function SafeShareModal({
   isOpen,
   onClose,
@@ -252,14 +321,19 @@ export function SafeShareModal({
 }: SafeShareModalProps) {
   const { toast } = useToast();
   const lang = useMemo(() => detectLanguage(), []);
-  const phaseConfig = PHASE_CONFIG[lang];
+  const stepConfig = STEP_CONFIG[lang] || STEP_CONFIG.en;
   const labels = LABELS[lang] || LABELS.en;
   
-  const [phase, setPhase] = useState<SharePhase>('applying');
+  const [currentStep, setCurrentStep] = useState<MainStep>(1);
+  const [subPhase, setSubPhase] = useState<SubPhase>('step1_processing');
   const [checkedAnonymization, setCheckedAnonymization] = useState(false);
   const [checkedResponsibility, setCheckedResponsibility] = useState(false);
   const [currentShareId, setCurrentShareId] = useState<string | null>(shareId || null);
   const [isCopied, setIsCopied] = useState(false);
+
+  const isProcessing = subPhase.endsWith('_processing');
+  const isStep4Complete = isCopied;
+  const canCopy = subPhase === 'step4_done' && currentShareId;
 
   useEffect(() => {
     if (shareId) {
@@ -269,7 +343,8 @@ export function SafeShareModal({
 
   useEffect(() => {
     if (!isOpen) {
-      setPhase('applying');
+      setCurrentStep(1);
+      setSubPhase('step1_processing');
       setCheckedAnonymization(false);
       setCheckedResponsibility(false);
       setIsCopied(false);
@@ -278,20 +353,20 @@ export function SafeShareModal({
   }, [isOpen, shareId]);
 
   useEffect(() => {
-    if (phase === 'previewed' && checkedAnonymization && checkedResponsibility) {
-      setPhase('verified');
-    } else if (phase === 'verified' && (!checkedAnonymization || !checkedResponsibility)) {
-      setPhase('previewed');
+    if (currentStep === 4 && checkedAnonymization && checkedResponsibility) {
+      setSubPhase('step4_done');
+    } else if (currentStep === 4 && subPhase === 'step4_done' && (!checkedAnonymization || !checkedResponsibility)) {
+      setSubPhase('step4_ready');
     }
-  }, [checkedAnonymization, checkedResponsibility, phase]);
+  }, [checkedAnonymization, checkedResponsibility, currentStep, subPhase]);
 
   const formatMetadataLabel = useCallback((char: CharacterMetadata): string => {
     const parts: string[] = [];
     
     if (char.ageGroup) {
       const ageLabels: Record<string, Record<string, string>> = {
-        ko: { teen: '10대', twenties: '20대', thirties: '30대', forties: '40대', fifties: '50대 이상', '10대': '10대', '20대': '20대', '30대': '30대', '40대': '40대', '50대': '50대 이상' },
-        en: { teen: 'Teen', twenties: '20s', thirties: '30s', forties: '40s', fifties: '50s+', '10대': 'Teen', '20대': '20s', '30대': '30s', '40대': '40s', '50대': '50s+' }
+        ko: { teen: '10대', twenties: '20대', thirties: '30대', forties: '40대', fifties: '50대 이상' },
+        en: { teen: 'Teen', twenties: '20s', thirties: '30s', forties: '40s', fifties: '50s+' }
       };
       const langKey = lang === 'ko' ? 'ko' : 'en';
       parts.push(ageLabels[langKey][char.ageGroup] || char.ageGroup);
@@ -322,14 +397,15 @@ export function SafeShareModal({
   useEffect(() => {
     if (!isOpen) return;
     
-    const runPhaseSequence = async () => {
-      setPhase('applying');
-      await new Promise(r => setTimeout(r, 800));
+    const runStepSequence = async () => {
+      setCurrentStep(1);
+      setSubPhase('step1_processing');
+      await new Promise(r => setTimeout(r, 1000));
+      setSubPhase('step1_done');
+      await new Promise(r => setTimeout(r, 500));
       
-      setPhase('applied');
-      await new Promise(r => setTimeout(r, 600));
-      
-      setPhase('templating');
+      setCurrentStep(2);
+      setSubPhase('step2_processing');
       
       if (!currentShareId) {
         try {
@@ -342,26 +418,33 @@ export function SafeShareModal({
         }
       }
       
-      await new Promise(r => setTimeout(r, 400));
-      setPhase('templated');
+      await new Promise(r => setTimeout(r, 500));
+      setSubPhase('step2_done');
+      await new Promise(r => setTimeout(r, 500));
+      
+      setCurrentStep(3);
+      setSubPhase('step3_ready');
     };
     
-    runPhaseSequence();
+    runStepSequence();
   }, [isOpen]);
 
   const handleOpenPreview = useCallback(() => {
     if (!currentShareId) return;
     const url = previewUrl || `/share/${currentShareId}`;
     window.open(url, '_blank', 'noopener,noreferrer');
-    setPhase('previewing');
   }, [currentShareId, previewUrl]);
 
   const handleConfirmPreview = useCallback(() => {
-    setPhase('previewed');
+    setSubPhase('step3_done');
+    setTimeout(() => {
+      setCurrentStep(4);
+      setSubPhase('step4_ready');
+    }, 300);
   }, []);
 
   const handleCopyLink = useCallback(async () => {
-    if (phase !== 'verified' || !currentShareId) return;
+    if (!canCopy) return;
     
     try {
       const fullUrl = `${window.location.origin}/share/${currentShareId}`;
@@ -399,47 +482,72 @@ export function SafeShareModal({
         variant: "destructive",
       });
     }
-  }, [phase, currentShareId, checkedAnonymization, checkedResponsibility, toast, lang, labels, onClose]);
+  }, [canCopy, currentShareId, checkedAnonymization, checkedResponsibility, toast, lang, labels, onClose]);
 
-  const currentConfig = phaseConfig[phase];
-  const isLoading = phase === 'applying' || phase === 'templating';
+  const currentStepInfo = stepConfig[currentStep];
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-md bg-gradient-to-b from-slate-900 via-slate-900 to-purple-950/30 border border-purple-500/40 text-white max-h-[90vh] overflow-hidden shadow-[0_0_40px_rgba(147,51,234,0.15)] flex flex-col p-0">
+      <DialogContent className="max-w-md bg-gradient-to-b from-slate-900 via-slate-900 to-purple-950/30 border border-purple-500/40 text-white max-h-[90vh] overflow-hidden shadow-[0_0_40px_rgba(147,51,234,0.15)] flex flex-col p-0" aria-describedby={undefined}>
+        <VisuallyHidden>
+          <DialogTitle>Safe Share</DialogTitle>
+          <DialogDescription>Share your content safely with anonymization</DialogDescription>
+        </VisuallyHidden>
         <div className="p-6 pb-0 flex-shrink-0">
+          <StepIndicator 
+            currentStep={currentStep} 
+            stepConfig={stepConfig} 
+            isProcessing={isProcessing}
+            isStep4Complete={isStep4Complete}
+          />
+          
           <AnimatePresence mode="wait">
             <motion.div
-              key={phase}
+              key={`${currentStep}-${subPhase}`}
               initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 10 }}
               transition={{ duration: 0.3 }}
-              className="space-y-3"
+              className="space-y-2"
             >
               <div className="flex items-center gap-3">
                 <div className={`w-12 h-12 rounded-full flex items-center justify-center shadow-[0_0_20px_rgba(147,51,234,0.5)] ${
-                  isLoading 
+                  isProcessing 
                     ? 'bg-gradient-to-br from-amber-500 to-orange-600' 
-                    : phase === 'verified'
+                    : currentStep === 4 && subPhase === 'step4_done'
                       ? 'bg-gradient-to-br from-emerald-500 to-green-600'
                       : 'bg-gradient-to-br from-purple-500 to-indigo-600'
                 }`}>
-                  {isLoading ? (
+                  {isProcessing ? (
                     <Loader2 className="w-6 h-6 text-white animate-spin" />
-                  ) : (
+                  ) : currentStep === 4 && subPhase === 'step4_done' ? (
                     <ShieldCheck className="w-6 h-6 text-white" />
+                  ) : currentStep === 3 ? (
+                    <Eye className="w-6 h-6 text-white" />
+                  ) : currentStep === 4 ? (
+                    <FileCheck className="w-6 h-6 text-white" />
+                  ) : (
+                    <Shield className="w-6 h-6 text-white" />
                   )}
                 </div>
                 <div className="flex-1">
-                  <h2 className="text-lg font-bold text-white leading-tight">
-                    {currentConfig.title}
+                  <div className="flex items-center gap-2">
+                    <span className="text-xs font-medium text-purple-400 bg-purple-500/20 px-2 py-0.5 rounded">
+                      Step {currentStep}/4
+                    </span>
+                    {!isProcessing && subPhase.endsWith('_done') && currentStep < 4 && (
+                      <span className="text-xs text-emerald-400">
+                        <Check className="w-3 h-3 inline mr-1" />
+                        {labels.complete}
+                      </span>
+                    )}
+                  </div>
+                  <h2 className="text-lg font-bold text-white leading-tight mt-1">
+                    {isProcessing ? `${currentStepInfo.title}...` : currentStepInfo.title}
                   </h2>
-                  {currentConfig.subtitle && (
-                    <p className="text-sm text-slate-400 mt-1">
-                      {currentConfig.subtitle}
-                    </p>
-                  )}
+                  <p className="text-sm text-slate-400">
+                    {currentStepInfo.subtitle}
+                  </p>
                 </div>
               </div>
             </motion.div>
@@ -448,7 +556,7 @@ export function SafeShareModal({
 
         <div className="flex-1 overflow-y-auto p-6 pt-4 space-y-4">
           <AnimatePresence mode="popLayout">
-            {phase === 'verified' && (
+            {currentStep === 4 && (
               <motion.div
                 key="copy-button"
                 initial={{ opacity: 0, height: 0, marginBottom: 0 }}
@@ -458,11 +566,13 @@ export function SafeShareModal({
               >
                 <Button
                   onClick={handleCopyLink}
-                  disabled={isCopied}
-                  className={`w-full py-6 text-lg font-bold transition-all shadow-[0_0_30px_rgba(147,51,234,0.4)] ${
+                  disabled={!canCopy || isCopied}
+                  className={`w-full py-6 text-lg font-bold transition-all ${
                     isCopied 
-                      ? 'bg-emerald-600 hover:bg-emerald-600 text-white'
-                      : 'bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white'
+                      ? 'bg-emerald-600 hover:bg-emerald-600 text-white shadow-[0_0_30px_rgba(16,185,129,0.4)]'
+                      : canCopy
+                        ? 'bg-gradient-to-r from-purple-600 to-indigo-600 hover:from-purple-500 hover:to-indigo-500 text-white shadow-[0_0_30px_rgba(147,51,234,0.4)]'
+                        : 'bg-slate-700 text-slate-400 cursor-not-allowed'
                   }`}
                   data-testid="button-copy-share-link"
                 >
@@ -481,50 +591,60 @@ export function SafeShareModal({
               </motion.div>
             )}
 
-            {(phase === 'previewed' || phase === 'verified') && (
+            {currentStep === 4 && (
               <motion.div
                 key="checkboxes"
                 initial={{ opacity: 0, height: 0 }}
                 animate={{ opacity: 1, height: 'auto' }}
                 exit={{ opacity: 0, height: 0 }}
                 transition={{ type: "spring", stiffness: 300, damping: 25 }}
-                className="space-y-3 bg-slate-800/50 rounded-lg p-4 border border-purple-500/20"
+                className="space-y-3"
               >
-                <div className="flex items-start gap-3">
-                  <Checkbox
-                    id="check-anonymization"
-                    checked={checkedAnonymization}
-                    onCheckedChange={(checked) => setCheckedAnonymization(!!checked)}
-                    className="mt-0.5 border-purple-500 data-[state=checked]:bg-purple-500 data-[state=checked]:border-purple-500"
-                    data-testid="checkbox-anonymization"
-                  />
-                  <label htmlFor="check-anonymization" className="text-sm text-slate-300 leading-relaxed cursor-pointer">
-                    {labels.check1}
-                  </label>
+                <div className="bg-amber-500/10 border border-amber-500/30 rounded-lg p-3 mb-3">
+                  <div className="flex items-start gap-2 text-sm text-amber-300">
+                    <AlertTriangle className="w-4 h-4 mt-0.5 flex-shrink-0" />
+                    <span>{labels.copyrightWarning}</span>
+                  </div>
                 </div>
+                
+                <div className="bg-slate-800/50 rounded-lg p-4 border border-purple-500/20 space-y-3">
+                  <div className="flex items-start gap-3">
+                    <Checkbox
+                      id="check-anonymization"
+                      checked={checkedAnonymization}
+                      onCheckedChange={(checked) => setCheckedAnonymization(!!checked)}
+                      className="mt-0.5 border-purple-500 data-[state=checked]:bg-purple-500 data-[state=checked]:border-purple-500"
+                      data-testid="checkbox-anonymization"
+                    />
+                    <label htmlFor="check-anonymization" className="text-sm text-slate-300 leading-relaxed cursor-pointer">
+                      {labels.check1}
+                    </label>
+                  </div>
 
-                <div className="flex items-start gap-3">
-                  <Checkbox
-                    id="check-responsibility"
-                    checked={checkedResponsibility}
-                    onCheckedChange={(checked) => setCheckedResponsibility(!!checked)}
-                    className="mt-0.5 border-purple-500 data-[state=checked]:bg-purple-500 data-[state=checked]:border-purple-500"
-                    data-testid="checkbox-responsibility"
-                  />
-                  <label htmlFor="check-responsibility" className="text-sm text-slate-300 leading-relaxed cursor-pointer">
-                    {labels.check2}
-                  </label>
+                  <div className="flex items-start gap-3">
+                    <Checkbox
+                      id="check-responsibility"
+                      checked={checkedResponsibility}
+                      onCheckedChange={(checked) => setCheckedResponsibility(!!checked)}
+                      className="mt-0.5 border-purple-500 data-[state=checked]:bg-purple-500 data-[state=checked]:border-purple-500"
+                      data-testid="checkbox-responsibility"
+                    />
+                    <label htmlFor="check-responsibility" className="text-sm text-slate-300 leading-relaxed cursor-pointer">
+                      {labels.check2}
+                    </label>
+                  </div>
                 </div>
               </motion.div>
             )}
 
-            {phase === 'templated' && (
+            {currentStep === 3 && subPhase === 'step3_ready' && (
               <motion.div
-                key="preview-button"
+                key="preview-buttons"
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -20 }}
                 transition={{ type: "spring", stiffness: 300, damping: 25 }}
+                className="space-y-3"
               >
                 <Button
                   onClick={handleOpenPreview}
@@ -536,7 +656,7 @@ export function SafeShareModal({
                   {!currentShareId ? (
                     <>
                       <Loader2 className="w-5 h-5 mr-2 animate-spin" />
-                      {lang === 'ko' ? "공유 링크 생성 중..." : "Creating share link..."}
+                      {labels.processing}
                     </>
                   ) : (
                     <>
@@ -545,20 +665,11 @@ export function SafeShareModal({
                     </>
                   )}
                 </Button>
-              </motion.div>
-            )}
-
-            {phase === 'previewing' && (
-              <motion.div
-                key="confirm-preview-button"
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: -20 }}
-                transition={{ type: "spring", stiffness: 300, damping: 25 }}
-              >
+                
                 <Button
                   onClick={handleConfirmPreview}
-                  className="w-full py-6 border-2 border-emerald-500/50 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20 shadow-[0_0_15px_rgba(16,185,129,0.2)]"
+                  disabled={!currentShareId}
+                  className="w-full py-4 border-2 border-emerald-500/50 bg-emerald-500/10 text-emerald-300 hover:bg-emerald-500/20"
                   variant="outline"
                   data-testid="button-confirm-preview"
                 >
@@ -568,25 +679,25 @@ export function SafeShareModal({
               </motion.div>
             )}
 
-            {(phase === 'previewed' || phase === 'verified') && (
+            {(currentStep === 3 && subPhase === 'step3_done') && (
               <motion.div
                 key="preview-confirmed-badge"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
-                className="flex items-center justify-center gap-2 py-2 text-emerald-400 text-sm bg-emerald-500/10 rounded-lg border border-emerald-500/20"
+                className="flex items-center justify-center gap-2 py-3 text-emerald-400 text-sm bg-emerald-500/10 rounded-lg border border-emerald-500/20"
               >
                 <Check className="w-4 h-4" />
                 <span>{labels.previewConfirm}</span>
               </motion.div>
             )}
 
-            {characterMappings.length > 0 && (phase === 'templated' || phase === 'previewing' || phase === 'previewed' || phase === 'verified') && (
+            {characterMappings.length > 0 && currentStep >= 2 && (
               <motion.div
                 key="char-list"
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.1 }}
-                className="bg-slate-800/30 rounded-lg p-4 space-y-3 border border-slate-700/50 max-h-[180px] overflow-y-auto"
+                className="bg-slate-800/30 rounded-lg p-4 space-y-3 border border-slate-700/50 max-h-[150px] overflow-y-auto"
               >
                 <div className="flex items-center gap-2 text-sm font-medium text-purple-300 sticky top-0 bg-slate-800/80 -mx-4 px-4 py-2 -mt-4 backdrop-blur-sm border-b border-slate-700/50">
                   <Shield className="w-4 h-4" />
