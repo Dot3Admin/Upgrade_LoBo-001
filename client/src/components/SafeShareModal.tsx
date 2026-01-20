@@ -614,7 +614,7 @@ export function SafeShareModal({
                 checked={checkedAnonymization}
                 onCheckedChange={(checked) => setCheckedAnonymization(!!checked)}
                 disabled={!currentShareId}
-                className="mt-1 border-purple-400 data-[state=checked]:bg-purple-600 data-[state=checked]:border-purple-600 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="mt-1 border-purple-400 data-[state=checked]:bg-purple-600 data-[state=checked]:border-purple-600 data-[state=checked]:text-white disabled:opacity-50 disabled:cursor-not-allowed"
                 data-testid="checkbox-anonymization"
               />
               <label 
@@ -631,7 +631,7 @@ export function SafeShareModal({
                 checked={checkedResponsibility}
                 onCheckedChange={(checked) => setCheckedResponsibility(!!checked)}
                 disabled={!currentShareId}
-                className="mt-1 border-purple-400 data-[state=checked]:bg-purple-600 data-[state=checked]:border-purple-600 disabled:opacity-50 disabled:cursor-not-allowed"
+                className="mt-1 border-purple-400 data-[state=checked]:bg-purple-600 data-[state=checked]:border-purple-600 data-[state=checked]:text-white disabled:opacity-50 disabled:cursor-not-allowed"
                 data-testid="checkbox-responsibility"
               />
               <label 
