@@ -59,7 +59,7 @@ export default defineConfig({
     strictPort: true,
     allowedHosts: true,
     hmr: {
-      overlay: false,
+      overlay: true,
     },
     watch: {
       usePolling: true,
