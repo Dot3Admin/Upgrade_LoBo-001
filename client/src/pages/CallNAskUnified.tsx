@@ -23760,7 +23760,7 @@ export default function CallNAskUnified({
                       data-testid={`fanfic-card-${fanfic.id}`}
                     >
                       {/* V536: 수직 레이아웃 리뉴얼 */}
-                      <div className="flex flex-col gap-2 pointer-events-none">
+                      <div className="flex flex-col gap-2">
                         {/* 1. 제목 + 차단/편집중 뱃지 */}
                         <div className="flex items-center gap-2 flex-wrap">
                           <h4 className="font-medium text-white text-base leading-tight flex items-center gap-1.5 pointer-events-auto">
