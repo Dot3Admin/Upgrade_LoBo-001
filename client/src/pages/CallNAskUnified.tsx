@@ -4745,6 +4745,7 @@ export default function CallNAskUnified({
   const pendingSubsequentMessagesRef = useRef<typeof displayedMessages>([]); // 🎬 V119.0: 재생성 시 후속 Scene 메시지 보관
   const pendingSubsequentScenesRef = useRef<typeof sceneHistory>([]); // 🎬 V119.0: 재생성 시 후속 Scene 객체 전체 보관
   const regenerationStartIndexRef = useRef<number | null>(null); // 🎬 V119.2: 재생성 시작 인덱스 (null = 재생성 아님)
+  const regenerationBackupRef = useRef<{ messages: typeof displayedMessages; scenes: typeof sceneHistory } | null>(null); // 🎬 V552.2: 재생성 실패 시 복원용 백업
   const [pendingSceneSummary, setPendingSceneSummary] = useState<{
     summary: string;
     keyConflict: string;
@@ -6201,12 +6202,6 @@ export default function CallNAskUnified({
   ]);
 
   // 🎬 V119.0: 재생성 완료 시 후속 메시지 재첨부 및 Scene 복원
-  useEffect(() => {
-    // 재생성 중이었고 응답이 완료되면 클리어
-    if (regeneratingSceneIndex !== null && !isWaitingForResponse) {
-      const regenIdx = regeneratingSceneIndex;
-      console.log(
-        `[🎬 V119.0] Regeneration complete for scene index ${regenIdx}`,
       );
 
       // 후속 Scene 메시지 및 객체가 있으면 다시 append
@@ -6266,6 +6261,7 @@ export default function CallNAskUnified({
       regenerationStartIndexRef.current = null;
       setRegeneratingSceneIndex(null);
       setGeneratingSceneNumber(null); // 🎬 V552: 재생성 완료 시 Scene 번호 리셋
+      regenerationBackupRef.current = null; // 🎬 V552.2: 재생성 성공 시 백업 정리
     }
   }, [isWaitingForResponse, regeneratingSceneIndex, displayedMessages.length]);
 
@@ -6784,6 +6780,12 @@ export default function CallNAskUnified({
         pendingSubsequentMessagesRef.current = [];
         pendingSubsequentScenesRef.current = [];
       }
+
+      // 🎬 V552.2: 재생성 실패 시 복원을 위한 백업 저장
+      regenerationBackupRef.current = {
+        messages: [...displayedMessages],
+        scenes: [...sceneHistory],
+      };
 
       // 🎬 V119.0: 해당 Scene + 후속 메시지 모두 삭제 (재생성 시 append로 추가됨)
       setDisplayedMessages((prev) => prev.slice(0, startIdx));
@@ -13074,7 +13076,11 @@ export default function CallNAskUnified({
       ? Math.max(1, Math.round(scenarioTargetTokens / 400))
       : 12;
     setGenerationProgress({ current: 0, total: expectedTurns });
-    setGeneratingSceneNumber(sceneHistory.length + 1); // 🎬 V552: 생성 시작 시 Scene 번호 고정
+    // 🎬 V552.1: 재생성 중(edit 모드)일 때는 이미 설정된 Scene 번호 유지
+    // regeneratingSceneIndex !== null이면 handleDirectorsNoteSubmit에서 이미 scene.sceneNumber로 설정됨
+    if (regeneratingSceneIndex === null) {
+      setGeneratingSceneNumber(sceneHistory.length + 1); // 🎬 V552: 새 Scene 생성 시에만 다음 번호 설정
+    }
 
     // 🎯 Step 204 v13: 새 질문 전송 시 스크롤 상태 리셋
     userHasScrolledUpRef.current = false;
