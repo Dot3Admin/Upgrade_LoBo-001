@@ -5409,11 +5409,11 @@ export default function CallNAskUnified({
   // 🛡️ V541: SafeShare 모달 상태
   // V562: showSafeShareModal 제거 - safeShareFanfic !== null로 대체
   const [safeShareFanfic, setSafeShareFanfic] = useState<SavedFanfic | null>(null);
+  const [isSafeShareModalOpen, setIsSafeShareModalOpen] = useState(false);
   const [anonymizationCharacters, setAnonymizationCharacters] = useState<
     CharacterMetadata[]
   >([]);
   const [pendingShareData, setPendingShareData] = useState<{
-    processing?: boolean;
     anonymizedMessages: any[];
     storyTemplate: string;
     characterMetadata: CharacterMetadata[];
@@ -17356,19 +17356,8 @@ export default function CallNAskUnified({
                           const hasCharacters = characterInputChips.length > 0;
 
                           if (isCreativeMode && hasCharacters) {
-                            // V560: 즉시 모달 열기 (processing 상태)
-                            const rawMetadataImmediate = extractAllCharacterMetadata(characterInputChips);
-                            setPendingShareData({
-                              processing: true,
-                              anonymizedMessages: [],
-                              storyTemplate: "",
-                              characterMetadata: rawMetadataImmediate,
-                              fanficIdForShare,
-                            });
-
-                            // 비동기로 익명화 처리 수행
-                            (async () => {
-                              try {
+                            // V560: 즉시 모달 열기
+                            setIsSafeShareModalOpen(true);
                             // V539: Gemini API로 캐릭터 분석 + personaLabel 생성
                             const rawMetadata =
                               extractAllCharacterMetadata(characterInputChips);
@@ -23559,8 +23548,9 @@ export default function CallNAskUnified({
 
         {/* 🛡️ V541: SafeShare 모달 */}
         <SafeShareModal
-          isOpen={safeShareFanfic !== null || pendingShareData !== null}
+          isOpen={isSafeShareModalOpen || safeShareFanfic !== null || pendingShareData !== null}
           onClose={() => {
+            setIsSafeShareModalOpen(false);
             setSafeShareFanfic(null);
             setPendingShareData(null);
             setAnonymizationCharacters([]);
