@@ -615,80 +615,70 @@ export function SafeShareModal({
             </h3>
             <p className="text-sm text-slate-500">{labels.step4Subtitle}</p>
 
-            {currentStep >= 4 && (
-              <motion.div
-                initial={{ opacity: 0, y: 10 }}
-                animate={{ opacity: 1, y: 0 }}
-                className="mt-3 space-y-3"
-              >
-                <div className="bg-white rounded-lg p-4 space-y-3 border border-slate-200">
-                  <h4 className="font-bold text-sm text-slate-900">{labels.checkSectionTitle}</h4>
-                  
-                  <div className="flex items-start gap-3">
-                    <Checkbox
-                      id="check-anon"
-                      checked={checkedAnonymization}
-                      onCheckedChange={(checked) => setCheckedAnonymization(!!checked)}
-                      className="mt-1 border-slate-400 data-[state=checked]:bg-slate-900 data-[state=checked]:border-slate-900"
-                      data-testid="checkbox-anonymization"
-                    />
-                    <label 
-                      htmlFor="check-anon" 
-                      className="text-xs text-slate-600 leading-relaxed cursor-pointer whitespace-pre-line"
-                    >
-                      {labels.check1}
-                    </label>
-                  </div>
-
-                  <div className="flex items-start gap-3">
-                    <Checkbox
-                      id="check-resp"
-                      checked={checkedResponsibility}
-                      onCheckedChange={(checked) => setCheckedResponsibility(!!checked)}
-                      className="mt-1 border-slate-400 data-[state=checked]:bg-slate-900 data-[state=checked]:border-slate-900"
-                      data-testid="checkbox-responsibility"
-                    />
-                    <label 
-                      htmlFor="check-resp" 
-                      className="text-xs text-slate-600 leading-relaxed cursor-pointer whitespace-pre-line"
-                    >
-                      {labels.check2}
-                    </label>
-                  </div>
+            <div className="mt-3 space-y-3">
+              <div className={`bg-white rounded-lg p-4 space-y-3 border border-slate-200 transition-opacity ${!currentShareId ? 'opacity-50' : 'opacity-100'}`}>
+                <h4 className="font-bold text-sm text-slate-900">{labels.checkSectionTitle}</h4>
+                
+                <div className="flex items-start gap-3">
+                  <Checkbox
+                    id="check-anon"
+                    checked={checkedAnonymization}
+                    onCheckedChange={(checked) => setCheckedAnonymization(!!checked)}
+                    disabled={!currentShareId}
+                    className="mt-1 border-slate-400 data-[state=checked]:bg-slate-900 data-[state=checked]:border-slate-900 disabled:opacity-50 disabled:cursor-not-allowed"
+                    data-testid="checkbox-anonymization"
+                  />
+                  <label 
+                    htmlFor="check-anon" 
+                    className={`text-xs leading-relaxed whitespace-pre-line ${!currentShareId ? 'text-slate-400 cursor-not-allowed' : 'text-slate-600 cursor-pointer'}`}
+                  >
+                    {labels.check1}
+                  </label>
                 </div>
 
-                <Button
-                  onClick={handleCopyLink}
-                  disabled={!canCopy || isCopied}
-                  className={`w-full py-4 font-bold text-base transition-all ${
-                    isCopied 
-                      ? 'bg-emerald-600 hover:bg-emerald-600 text-white'
-                      : canCopy
-                        ? 'bg-slate-900 hover:bg-slate-800 text-white'
-                        : 'bg-slate-300 text-slate-500 cursor-not-allowed'
-                  }`}
-                  data-testid="button-copy-share-link"
-                >
-                  {isCopied ? (
-                    <>
-                      <Check className="w-5 h-5 mr-2" />
-                      {labels.copied}
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="w-5 h-5 mr-2" />
-                      {labels.copyButton}
-                    </>
-                  )}
-                </Button>
-              </motion.div>
-            )}
-
-            {currentStep < 4 && (
-              <div className="mt-2 py-3 text-center text-slate-400 text-sm">
-                {labels.copyButton}
+                <div className="flex items-start gap-3">
+                  <Checkbox
+                    id="check-resp"
+                    checked={checkedResponsibility}
+                    onCheckedChange={(checked) => setCheckedResponsibility(!!checked)}
+                    disabled={!currentShareId}
+                    className="mt-1 border-slate-400 data-[state=checked]:bg-slate-900 data-[state=checked]:border-slate-900 disabled:opacity-50 disabled:cursor-not-allowed"
+                    data-testid="checkbox-responsibility"
+                  />
+                  <label 
+                    htmlFor="check-resp" 
+                    className={`text-xs leading-relaxed whitespace-pre-line ${!currentShareId ? 'text-slate-400 cursor-not-allowed' : 'text-slate-600 cursor-pointer'}`}
+                  >
+                    {labels.check2}
+                  </label>
+                </div>
               </div>
-            )}
+
+              <Button
+                onClick={handleCopyLink}
+                disabled={!canCopy || isCopied}
+                className={`w-full py-4 font-bold text-base transition-all ${
+                  isCopied 
+                    ? 'bg-emerald-600 hover:bg-emerald-600 text-white'
+                    : canCopy
+                      ? 'bg-slate-900 hover:bg-slate-800 text-white'
+                      : 'bg-slate-300 text-slate-500 cursor-not-allowed'
+                }`}
+                data-testid="button-copy-share-link"
+              >
+                {isCopied ? (
+                  <>
+                    <Check className="w-5 h-5 mr-2" />
+                    {labels.copied}
+                  </>
+                ) : (
+                  <>
+                    <Copy className="w-5 h-5 mr-2" />
+                    {labels.copyButton}
+                  </>
+                )}
+              </Button>
+            </div>
           </div>
         </div>
       </DialogContent>
