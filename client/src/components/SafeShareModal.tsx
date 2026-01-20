@@ -470,7 +470,7 @@ export function SafeShareModal({
     }
   }, [currentShareId]);
 
-  const canCopy = currentStep === 4 && checkedAnonymization && checkedResponsibility && currentShareId;
+  const canCopy = currentStep === 4 && checkedAnonymization && checkedResponsibility && currentShareId && previewOpened;
 
   const handleCopyLink = useCallback(async () => {
     if (!canCopy) return;
