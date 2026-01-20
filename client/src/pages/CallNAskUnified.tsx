@@ -8765,6 +8765,9 @@ export default function CallNAskUnified({
                 : `링크가 생성되었습니다: ${fullShareUrl}`,
             });
           }
+          
+          // V541: SafeShareModal에서 사용할 수 있도록 shareId 반환
+          return data.shareId;
         } else {
           throw new Error(data.message || "Share link creation failed");
         }
