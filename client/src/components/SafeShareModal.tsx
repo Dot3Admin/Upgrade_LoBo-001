@@ -52,14 +52,14 @@ const STEP_LABELS: Record<string, {
   copied: string;
 }> = {
   ko: {
-    step1Title: "익명화 보호 적용 중...",
-    step1Subtitle: "캐릭터 정보를 안전한 앨범닉으로 변환하고 있습니다.",
-    step1Processing: "익명화 보호 적용 중...",
-    step1Done: "익명화 보호 적용 완료",
-    step2Title: "창작자 보호를 위한 안전 템플릿 변환 중...",
-    step2Subtitle: "공유 링크를 생성하고 있습니다.",
-    step2Processing: "창작자 보호를 위한 안전 템플릿 변환 중...",
-    step2Done: "창작자 보호를 위한 안전 템플릿 변환 완료",
+    step1Title: "지정 인물 익명화 진행중...",
+    step1Subtitle: "등장 인물이 어떤 매력적인 캐릭터로 재탄생했는지\n공유 페이지 미리보기로 확인해 보세요.\n실명과의 연결 고리를 끊어내는 myDelu만의 익명화 공유로\n창작의 즐거움을 친구들과 나눠보세요.",
+    step1Processing: "지정 인물 익명화 진행중...",
+    step1Done: "지정 인물 익명화 완료",
+    step2Title: "",
+    step2Subtitle: "",
+    step2Processing: "",
+    step2Done: "",
     step3Title: "공유 전 아래 항목을 확인해 주세요.",
     step3Subtitle: "미리보기 페이지를 확인해 주세요.",
     step3Button: "미리보기 페이지 보기",
@@ -73,14 +73,14 @@ const STEP_LABELS: Record<string, {
     copied: "복사 완료!"
   },
   en: {
-    step1Title: "Applying Anonymization...",
-    step1Subtitle: "Converting character info to safe aliases.",
-    step1Processing: "Applying Anonymization...",
-    step1Done: "Anonymization Applied",
-    step2Title: "Converting to Safe Template...",
-    step2Subtitle: "Creating share link.",
-    step2Processing: "Converting to Safe Template...",
-    step2Done: "Safe Template Conversion Complete",
+    step1Title: "Anonymizing Characters...",
+    step1Subtitle: "Discover how your characters are transformed into charming new personas.\nCheck the preview to see the magic.\nmyDelu's unique anonymization breaks all real-name connections.\nShare your creative joy with friends!",
+    step1Processing: "Anonymizing Characters...",
+    step1Done: "Character Anonymization Complete",
+    step2Title: "",
+    step2Subtitle: "",
+    step2Processing: "",
+    step2Done: "",
     step3Title: "Please verify before sharing.",
     step3Subtitle: "Check the preview page.",
     step3Button: "View Preview Page",
@@ -94,14 +94,14 @@ const STEP_LABELS: Record<string, {
     copied: "Copied!"
   },
   ja: {
-    step1Title: "匿名化保護を適用中...",
-    step1Subtitle: "キャラクター情報を安全なエイリアスに変換しています。",
-    step1Processing: "匿名化保護を適用中...",
-    step1Done: "匿名化保護適用完了",
-    step2Title: "安全テンプレートに変換中...",
-    step2Subtitle: "共有リンクを作成しています。",
-    step2Processing: "安全テンプレートに変換中...",
-    step2Done: "安全テンプレート変換完了",
+    step1Title: "指定人物匿名化進行中...",
+    step1Subtitle: "登場人物がどんな魅力的なキャラクターに生まれ変わったか\n共有ページのプレビューで確認してください。\n実名との繋がりを断つmyDeluならではの匿名化共有で\n創作の喜びを友達と分かち合いましょう。",
+    step1Processing: "指定人物匿名化進行中...",
+    step1Done: "指定人物匿名化完了",
+    step2Title: "",
+    step2Subtitle: "",
+    step2Processing: "",
+    step2Done: "",
     step3Title: "共有前にご確認ください。",
     step3Subtitle: "プレビューページをご確認ください。",
     step3Button: "プレビューページを見る",
@@ -115,14 +115,14 @@ const STEP_LABELS: Record<string, {
     copied: "コピー完了!"
   },
   zh: {
-    step1Title: "正在应用匿名保护...",
-    step1Subtitle: "正在将角色信息转换为安全别名。",
-    step1Processing: "正在应用匿名保护...",
-    step1Done: "匿名保护应用完成",
-    step2Title: "正在转换为安全模板...",
-    step2Subtitle: "正在创建共享链接。",
-    step2Processing: "正在转换为安全模板...",
-    step2Done: "安全模板转换完成",
+    step1Title: "指定人物匿名化进行中...",
+    step1Subtitle: "看看您的角色变成了什么迷人的新身份。\n在预览页面查看魔法效果。\nmyDelu独特的匿名化功能切断所有真名关联。\n与朋友分享您的创作乐趣！",
+    step1Processing: "指定人物匿名化进行中...",
+    step1Done: "指定人物匿名化完成",
+    step2Title: "",
+    step2Subtitle: "",
+    step2Processing: "",
+    step2Done: "",
     step3Title: "分享前请确认。",
     step3Subtitle: "请查看预览页面。",
     step3Button: "查看预览页面",
@@ -136,14 +136,14 @@ const STEP_LABELS: Record<string, {
     copied: "已复制!"
   },
   es: {
-    step1Title: "Aplicando anonimización...",
-    step1Subtitle: "Convirtiendo información a alias seguros.",
-    step1Processing: "Aplicando anonimización...",
-    step1Done: "Anonimización aplicada",
-    step2Title: "Convirtiendo a plantilla segura...",
-    step2Subtitle: "Creando enlace para compartir.",
-    step2Processing: "Convirtiendo a plantilla segura...",
-    step2Done: "Conversión de plantilla segura completa",
+    step1Title: "Anonimizando personajes...",
+    step1Subtitle: "Descubre cómo tus personajes se transforman en nuevas personas encantadoras.\nRevisa la vista previa para ver la magia.\nLa anonimización única de myDelu rompe todas las conexiones con nombres reales.\n¡Comparte tu alegría creativa con amigos!",
+    step1Processing: "Anonimizando personajes...",
+    step1Done: "Anonimización de personajes completada",
+    step2Title: "",
+    step2Subtitle: "",
+    step2Processing: "",
+    step2Done: "",
     step3Title: "Por favor verifique antes de compartir.",
     step3Subtitle: "Revise la página de vista previa.",
     step3Button: "Ver página de vista previa",
@@ -541,16 +541,7 @@ export function SafeShareModal({
         </VisuallyHidden>
 
         <div className="flex-1 overflow-y-auto p-6 space-y-3">
-          {/* Step 1: Anonymization */}
-          <StepRow 
-            status={getStepStatus(1)}
-            title={labels.step1Title}
-            subtitle={labels.step1Subtitle}
-            processingText={labels.step1Processing}
-            doneText={labels.step1Done}
-          />
-
-          {/* Step 2: Safe Template */}
+          {/* Combined Step: Character Anonymization (Step 1 + Step 2 merged) */}
           {shareError ? (
             <div className="space-y-2 p-3 bg-red-900/30 rounded-lg border border-red-700">
               <div className="flex items-center gap-2 text-red-400">
@@ -572,11 +563,11 @@ export function SafeShareModal({
             </div>
           ) : (
             <StepRow 
-              status={getStepStatus(2)}
-              title={labels.step2Title}
-              subtitle={labels.step2Subtitle}
-              processingText={labels.step2Processing}
-              doneText={labels.step2Done}
+              status={currentStep >= 3 ? 'done' : (currentStep >= 1 ? 'processing' : 'waiting')}
+              title={labels.step1Title}
+              subtitle={labels.step1Subtitle}
+              processingText={labels.step1Processing}
+              doneText={labels.step1Done}
             />
           )}
 
