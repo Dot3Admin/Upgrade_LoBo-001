@@ -23724,7 +23724,19 @@ export default function CallNAskUnified({
                           ? "bg-emerald-900/40 border-emerald-500 ring-2 ring-emerald-400/50 shadow-lg shadow-emerald-500/20 hover:bg-emerald-900/50"
                           : "bg-slate-800/60 border-slate-700 hover:bg-slate-800 hover:border-pink-700/50"
                       }`}
-                      onClick={() => {
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        console.log("[📂 VAULT CARD] Click detected:", fanfic.id, fanfic.title);
+                        if (fanfic.isBlocked) {
+                          setBlockedFanficModal({ open: true, fanfic });
+                          setAppealText("");
+                        } else {
+                          handleLoadFanfic(fanfic);
+                        }
+                      }}
+                      onTouchEnd={(e) => {
+                        e.stopPropagation();
+                        console.log("[📂 VAULT CARD] Touch detected:", fanfic.id, fanfic.title);
                         if (fanfic.isBlocked) {
                           setBlockedFanficModal({ open: true, fanfic });
                           setAppealText("");
