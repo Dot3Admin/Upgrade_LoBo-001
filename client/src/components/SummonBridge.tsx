@@ -445,6 +445,7 @@ export function SummonBridge({ characterMetadata, onSummon, language = 'ko', aut
   
   // V564: 엔터키로 다음 필드 이동을 위한 refs
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
+  const submitButtonRef = useRef<HTMLButtonElement | null>(null);
   
   const t = useMemo(() => TRANSLATIONS[language] || TRANSLATIONS['ko'], [language]);
   
@@ -494,8 +495,8 @@ export function SummonBridge({ characterMetadata, onSummon, language = 'ko', aut
         // 다음 필드로 포커스 이동
         inputRefs.current[nextIndex]?.focus();
       } else {
-        // 마지막 필드에서는 캐스팅 완료 실행
-        handleSummon();
+        // 마지막 필드에서는 제출 버튼으로 포커스 이동 (자동 실행 안함)
+        submitButtonRef.current?.focus();
       }
     }
   };
@@ -646,6 +647,7 @@ export function SummonBridge({ characterMetadata, onSummon, language = 'ko', aut
           onMouseLeave={() => setIsHovering(false)}
         >
           <Button
+            ref={submitButtonRef}
             onClick={handleSummon}
             disabled={!allFieldsFilled}
             className="w-full h-14 text-lg font-bold rounded-xl transition-all duration-300 disabled:opacity-40"
