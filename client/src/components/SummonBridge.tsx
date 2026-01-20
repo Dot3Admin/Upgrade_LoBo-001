@@ -486,18 +486,29 @@ export function SummonBridge({ characterMetadata, onSummon, language = 'ko', aut
     onSummon(nameInputs);
   };
   
-  // V564: 엔터키로 다음 입력 필드 이동
+  // V564: 엔터키로 다음 입력 필드 이동 (한글 IME 조합 문제 해결)
   const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>, index: number) => {
     if (e.key === 'Enter') {
       e.preventDefault();
-      const nextIndex = index + 1;
-      if (nextIndex < characterMetadata.length) {
-        // 다음 필드로 포커스 이동
-        inputRefs.current[nextIndex]?.focus();
-      } else {
-        // 마지막 필드에서는 제출 버튼으로 포커스 이동 (자동 실행 안함)
-        submitButtonRef.current?.focus();
+      
+      // 한글 IME 조합 중이면 무시 (조합 완료 후 처리)
+      if (e.nativeEvent.isComposing) {
+        return;
       }
+      
+      const nextIndex = index + 1;
+      // 현재 필드를 blur해서 IME 조합 완료 후 다음 필드로 이동
+      (e.target as HTMLInputElement).blur();
+      
+      setTimeout(() => {
+        if (nextIndex < characterMetadata.length) {
+          // 다음 필드로 포커스 이동
+          inputRefs.current[nextIndex]?.focus();
+        } else {
+          // 마지막 필드에서는 제출 버튼으로 포커스 이동 (자동 실행 안함)
+          submitButtonRef.current?.focus();
+        }
+      }, 10);
     }
   };
   
