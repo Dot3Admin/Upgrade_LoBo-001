@@ -1,0 +1,11 @@
+{
+  "title": "Incognito, yet more fun",
+  "description": "Check the preview to see how your characters are reborn. Share the joy with myDelu's unique anonymized sharing that protects privacy.",
+  "status_complete": "Character Anonymization Complete",
+  "status_processing": "Processing anonymization...",
+  "btn_preview": "Share Page Preview",
+  "check_1": "[Required] I confirmed the anonymized results. It's safely processed without personal info.",
+  "check_2": "[Required] This content respects others' rights. I take full responsibility for sharing.",
+  "btn_copy": "Copy URL Link",
+  "copy_success": "Link copied to clipboard!"
+}

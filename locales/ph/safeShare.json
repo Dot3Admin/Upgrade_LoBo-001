@@ -1,0 +1,11 @@
+{
+  "title": "Incognito, pero mas masaya",
+  "description": "Tingnan ang preview kung paano muling ipinanganak ang iyong mga karakter. Ibahagi ang kasiyahan sa natatanging anonymized sharing ng myDelu.",
+  "status_complete": "Kumpleto na ang Character Anonymization",
+  "status_processing": "Pinoproseso ang anonymization...",
+  "btn_preview": "Preview ng Share Page",
+  "check_1": "[Kinakailangan] Na-confirm ko ang anonymized na resulta. Ligtas na naproseso nang walang personal na impormasyon.",
+  "check_2": "[Kinakailangan] Ang content na ito ay hindi lumalabag sa karapatan ng iba. Buong responsibilidad ko ang pagbabahagi.",
+  "btn_copy": "Kopyahin ang URL Link",
+  "copy_success": "Nakopya na ang link!"
+}

@@ -1,0 +1,11 @@
+{
+  "title": "Incógnito, pero más divertido",
+  "description": "Mira la vista previa para ver cómo renacen tus personajes. Comparte la alegría con el sistema de anonimización de myDelu.",
+  "status_complete": "Anonimización de personajes completada",
+  "status_processing": "Procesando anonimización...",
+  "btn_preview": "Vista previa de la página",
+  "check_1": "[Obligatorio] Confirmé los resultados. Se procesó de forma segura sin datos personales.",
+  "check_2": "[Obligatorio] Este contenido respeta los derechos ajenos. Asumo la responsabilidad.",
+  "btn_copy": "Copiar enlace URL",
+  "copy_success": "¡Enlace copiado!"
+}
