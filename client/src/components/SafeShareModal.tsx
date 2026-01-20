@@ -462,11 +462,17 @@ export function SafeShareModal({
     }
   }, [isOpen, shareId, createShareFromFanfic]);
 
+  // shareId 생성 시 자동으로 Step 4로 전환 (미리보기는 옵션)
+  useEffect(() => {
+    if (currentShareId && currentStep === 3) {
+      setCurrentStep(4);
+    }
+  }, [currentShareId, currentStep]);
+
   const handleOpenPreview = useCallback(() => {
     if (currentShareId) {
       window.open(`/share/${currentShareId}`, '_blank');
       setPreviewOpened(true);
-      setCurrentStep(4);
     }
   }, [currentShareId]);
 
