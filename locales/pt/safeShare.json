@@ -7,5 +7,9 @@
   "check_1": "[Obrigatório] Confirmei os resultados anonimizados. Processado com segurança sem informações pessoais.",
   "check_2": "[Obrigatório] Este conteúdo respeita os direitos de outros. Assumo total responsabilidade.",
   "btn_copy": "Copiar link URL",
-  "copy_success": "Link copiado!"
+  "copy_success": "Link copiado!",
+  "copy_success_desc": "Agora você pode compartilhar com segurança em qualquer lugar.",
+  "error_title": "Falha ao criar link de compartilhamento.",
+  "error_desc": "Por favor, tente novamente mais tarde.",
+  "btn_close": "Fechar"
 }

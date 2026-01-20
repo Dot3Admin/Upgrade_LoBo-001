@@ -7,5 +7,9 @@
   "check_1": "[Kinakailangan] Na-confirm ko ang anonymized na resulta. Ligtas na naproseso nang walang personal na impormasyon.",
   "check_2": "[Kinakailangan] Ang content na ito ay hindi lumalabag sa karapatan ng iba. Buong responsibilidad ko ang pagbabahagi.",
   "btn_copy": "Kopyahin ang URL Link",
-  "copy_success": "Nakopya na ang link!"
+  "copy_success": "Nakopya na ang link!",
+  "copy_success_desc": "Maaari mo nang ligtas na ibahagi kahit saan.",
+  "error_title": "Nabigo ang paggawa ng share link.",
+  "error_desc": "Pakisubukan ulit mamaya.",
+  "btn_close": "Isara"
 }

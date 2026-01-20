@@ -7,5 +7,9 @@
   "check_1": "[Required] I confirmed the anonymized results. It's safely processed without personal info.",
   "check_2": "[Required] This content respects others' rights. I take full responsibility for sharing.",
   "btn_copy": "Copy URL Link",
-  "copy_success": "Link copied to clipboard!"
+  "copy_success": "Link copied to clipboard!",
+  "copy_success_desc": "You can now safely share anywhere.",
+  "error_title": "Failed to create share link.",
+  "error_desc": "Please try again later.",
+  "btn_close": "Close"
 }
