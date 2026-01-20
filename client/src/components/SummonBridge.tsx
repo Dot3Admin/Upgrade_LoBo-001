@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Sparkles, User, ChevronRight, Wand2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -443,6 +443,9 @@ export function SummonBridge({ characterMetadata, onSummon, language = 'ko', aut
   const [showError, setShowError] = useState(false);
   const [isHovering, setIsHovering] = useState(false);
   
+  // V564: 엔터키로 다음 필드 이동을 위한 refs
+  const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
+  
   const t = useMemo(() => TRANSLATIONS[language] || TRANSLATIONS['ko'], [language]);
   
   // V537.2: 동적 헤더 문구 생성 (언어별 폴백 사용)
@@ -480,6 +483,21 @@ export function SummonBridge({ characterMetadata, onSummon, language = 'ko', aut
       return;
     }
     onSummon(nameInputs);
+  };
+  
+  // V564: 엔터키로 다음 입력 필드 이동
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>, index: number) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      const nextIndex = index + 1;
+      if (nextIndex < characterMetadata.length) {
+        // 다음 필드로 포커스 이동
+        inputRefs.current[nextIndex]?.focus();
+      } else {
+        // 마지막 필드에서는 캐스팅 완료 실행
+        handleSummon();
+      }
+    }
   };
   
   const allFieldsFilled = characterMetadata.every(char => nameInputs[char.charKey]?.trim());
@@ -586,8 +604,10 @@ export function SummonBridge({ characterMetadata, onSummon, language = 'ko', aut
                   <div className="relative">
                     <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-purple-400/60" />
                     <Input
+                      ref={(el) => { inputRefs.current[index] = el; }}
                       value={nameInputs[char.charKey] || ''}
                       onChange={(e) => handleInputChange(char.charKey, e.target.value)}
+                      onKeyDown={(e) => handleKeyDown(e, index)}
                       placeholder={t.placeholder}
                       className="pl-10 bg-slate-900/60 border-purple-500/30 text-white placeholder:text-purple-300/40 focus:border-fuchsia-400 focus:ring-fuchsia-400/30 h-12 text-base rounded-xl transition-all duration-300"
                       style={{
