@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useMemo } from 'react';
+import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { Copy, Check, AlertTriangle, Loader2 } from 'lucide-react';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
@@ -341,6 +341,11 @@ export function SafeShareModal({
     }
   }, []);
 
+  const fanficRef = useRef(fanfic);
+  fanficRef.current = fanfic;
+  
+  const [shareError, setShareError] = useState(false);
+  
   useEffect(() => {
     if (isOpen) {
       setCurrentStep(1);
@@ -349,45 +354,102 @@ export function SafeShareModal({
       setCheckedResponsibility(false);
       setIsCopied(false);
       setPreviewOpened(false);
+      setShareError(false);
+      
+      console.log('[SafeShareModal] Modal opened, fanfic:', fanfic ? 'exists' : 'null', 'shareId:', shareId);
+      
+      let step2Completed = false;
+      let pollIntervalId: NodeJS.Timeout;
+      let isMounted = true;
       
       const step1Timer = setTimeout(async () => {
+        if (!isMounted) return;
         setCurrentStep(2);
+        console.log('[SafeShareModal] Step 2 started');
         
-        try {
-          // V561: fanfic prop이 있으면 직접 공유 생성 (closure 문제 해결)
-          let newShareId: string | null = null;
+        const tryCreateShare = async (): Promise<string | null> => {
+          const currentFanfic = fanficRef.current;
+          console.log('[SafeShareModal] tryCreateShare - fanfic:', currentFanfic ? 'exists' : 'null');
           
-          if (fanfic) {
-            newShareId = await createShareFromFanfic(fanfic);
-          } else {
-            newShareId = await onConfirmShare();
+          try {
+            if (currentFanfic) {
+              console.log('[SafeShareModal] Creating share from fanfic');
+              return await createShareFromFanfic(currentFanfic);
+            } else if (onConfirmShare) {
+              console.log('[SafeShareModal] Calling onConfirmShare callback');
+              return await onConfirmShare();
+            }
+          } catch (error) {
+            console.error('[SafeShareModal] Share creation failed:', error);
           }
-          
-          if (newShareId) {
+          return null;
+        };
+        
+        const completeStep2 = (newShareId: string) => {
+          if (!step2Completed && isMounted) {
+            step2Completed = true;
+            if (pollIntervalId) clearInterval(pollIntervalId);
             setCurrentShareId(newShareId);
             setCurrentStep(3);
-          } else if (shareId) {
-            // fallback: props의 shareId 사용
-            setCurrentShareId(shareId);
-            setCurrentStep(3);
-          } else if (fanfic) {
-            // 재시도: fanfic이 있으면 1초 후 다시 시도
-            setTimeout(async () => {
-              const retryShareId = await createShareFromFanfic(fanfic);
-              if (retryShareId) {
-                setCurrentShareId(retryShareId);
-                setCurrentStep(3);
-              }
-            }, 1000);
+            console.log('[SafeShareModal] Step 3 reached with shareId:', newShareId);
           }
-        } catch (error) {
-          console.error('Share creation failed:', error);
+        };
+        
+        const handleError = () => {
+          if (!step2Completed && isMounted) {
+            step2Completed = true;
+            if (pollIntervalId) clearInterval(pollIntervalId);
+            setShareError(true);
+            console.log('[SafeShareModal] Share creation failed, showing error');
+          }
+        };
+        
+        const newShareId = await tryCreateShare();
+        
+        if (newShareId) {
+          completeStep2(newShareId);
+        } else if (shareId) {
+          completeStep2(shareId);
+        } else if (!step2Completed) {
+          console.log('[SafeShareModal] No shareId yet, polling every 300ms (max 10s)...');
+          let pollCount = 0;
+          const maxPolls = 33;
+          
+          pollIntervalId = setInterval(async () => {
+            if (!isMounted) {
+              clearInterval(pollIntervalId);
+              return;
+            }
+            pollCount++;
+            console.log(`[SafeShareModal] Poll attempt ${pollCount}/${maxPolls}`);
+            
+            if (step2Completed) {
+              clearInterval(pollIntervalId);
+              return;
+            }
+            
+            if (pollCount >= maxPolls) {
+              clearInterval(pollIntervalId);
+              handleError();
+              return;
+            }
+            
+            const polledShareId = await tryCreateShare();
+            if (polledShareId) {
+              completeStep2(polledShareId);
+              clearInterval(pollIntervalId);
+            }
+          }, 300);
         }
       }, 1200);
 
-      return () => clearTimeout(step1Timer);
+      return () => {
+        isMounted = false;
+        clearTimeout(step1Timer);
+        if (pollIntervalId) clearInterval(pollIntervalId);
+      };
     }
-  }, [isOpen, shareId, fanfic, createShareFromFanfic, onConfirmShare]);
+  }, [isOpen, shareId, createShareFromFanfic, onConfirmShare]);
 
   const handleOpenPreview = useCallback(() => {
     if (currentShareId) {
@@ -472,13 +534,34 @@ export function SafeShareModal({
           />
 
           {/* Step 2: Safe Template */}
-          <StepRow 
-            status={getStepStatus(2)}
-            title={labels.step2Title}
-            subtitle={labels.step2Subtitle}
-            processingText={labels.step2Processing}
-            doneText={labels.step2Done}
-          />
+          {shareError ? (
+            <div className="space-y-2 p-3 bg-red-50 rounded-lg border border-red-200">
+              <div className="flex items-center gap-2 text-red-700">
+                <AlertTriangle className="w-5 h-5" />
+                <span className="font-medium">
+                  {lang === 'ko' ? '공유 링크 생성에 실패했습니다.' : 'Failed to create share link.'}
+                </span>
+              </div>
+              <p className="text-sm text-red-600">
+                {lang === 'ko' ? '잠시 후 다시 시도해 주세요.' : 'Please try again later.'}
+              </p>
+              <Button
+                onClick={onClose}
+                variant="outline"
+                className="w-full mt-2 border-red-300 text-red-700 hover:bg-red-100"
+              >
+                {lang === 'ko' ? '닫기' : 'Close'}
+              </Button>
+            </div>
+          ) : (
+            <StepRow 
+              status={getStepStatus(2)}
+              title={labels.step2Title}
+              subtitle={labels.step2Subtitle}
+              processingText={labels.step2Processing}
+              doneText={labels.step2Done}
+            />
+          )}
 
           {/* Step 3: Preview */}
           <div className="space-y-1">
