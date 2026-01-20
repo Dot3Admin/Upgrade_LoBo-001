@@ -5413,6 +5413,7 @@ export default function CallNAskUnified({
     CharacterMetadata[]
   >([]);
   const [pendingShareData, setPendingShareData] = useState<{
+    processing?: boolean;
     anonymizedMessages: any[];
     storyTemplate: string;
     characterMetadata: CharacterMetadata[];
@@ -17355,6 +17356,19 @@ export default function CallNAskUnified({
                           const hasCharacters = characterInputChips.length > 0;
 
                           if (isCreativeMode && hasCharacters) {
+                            // V560: 즉시 모달 열기 (processing 상태)
+                            const rawMetadataImmediate = extractAllCharacterMetadata(characterInputChips);
+                            setPendingShareData({
+                              processing: true,
+                              anonymizedMessages: [],
+                              storyTemplate: "",
+                              characterMetadata: rawMetadataImmediate,
+                              fanficIdForShare,
+                            });
+
+                            // 비동기로 익명화 처리 수행
+                            (async () => {
+                              try {
                             // V539: Gemini API로 캐릭터 분석 + personaLabel 생성
                             const rawMetadata =
                               extractAllCharacterMetadata(characterInputChips);
