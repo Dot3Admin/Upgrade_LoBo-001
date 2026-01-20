@@ -8800,20 +8800,25 @@ export default function CallNAskUnified({
     ],
   );
 
-  // 🛡️ V537 + V542: 익명화 애니메이션 완료 핸들러
+  // 🛡️ V537 + V542 + V541: 익명화 애니메이션 완료 핸들러 → SafeShareModal 열기
   const handleAnonymizationComplete = useCallback(async () => {
-    if (pendingShareData) {
+    setShowAnonymizationAnimation(false);
+    
+    // V541: 익명화 완료 후 SafeShareModal 열기 (법적 동의 UI)
+    if (safeShareFanfic) {
+      setShowSafeShareModal(true);
+    } else if (pendingShareData) {
+      // 기존 로직: pendingShareData가 있으면 직접 공유 실행 (fallback)
       await executeShare(
         pendingShareData.anonymizedMessages,
         pendingShareData.storyTemplate,
         pendingShareData.characterMetadata,
-        pendingShareData.fanficIdForShare, // V542: 자동 저장된 ID 전달
+        pendingShareData.fanficIdForShare,
       );
       setPendingShareData(null);
+      setAnonymizationCharacters([]);
     }
-    setShowAnonymizationAnimation(false);
-    setAnonymizationCharacters([]);
-  }, [pendingShareData, executeShare]);
+  }, [pendingShareData, executeShare, safeShareFanfic]);
 
   // 🔗 V260: URL 복사 핸들러
   const handleCopyShareUrl = useCallback(
