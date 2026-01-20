@@ -17502,8 +17502,7 @@ export default function CallNAskUnified({
                                 characterMetadata: charMetadata,
                                 fanficIdForShare, // V542: 자동 저장된 ID 전달
                               });
-                              setShowAnonymizationAnimation(true);
-                              return; // 애니메이션 완료 후 실제 공유 수행
+                              return; // SafeShareModal이 공유 흐름을 처리
                             }
                           }
 
