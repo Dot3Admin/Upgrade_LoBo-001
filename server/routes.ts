@@ -8623,7 +8623,8 @@ ${maxLength}자 이내의 압축된 요약본만 출력하세요 (설명 없이)
         targetTokens,
         currentSceneNumber,
         developmentMode: developmentMode || 'deepen',
-        narrativeState: narrativeState ? 'provided' : 'none'
+        narrativeState: narrativeState ? 'provided' : 'none',
+        languageCode: languageCode || 'ko'
       });
       
       const characterList = characters?.length > 0 ? characters.join(', ') : '등장인물 미정';
@@ -8852,6 +8853,16 @@ ${Object.entries(characterStates || {}).map(([pair, relation]) => `- ${pair}: ${
         }
       }
 
+      // 🌍 V560: 다국어 출력 지원
+      const languageNames: Record<string, string> = {
+        ko: "Korean", en: "English", ja: "Japanese", es: "Spanish",
+        pt: "Portuguese", ph: "Filipino", zh: "Chinese", th: "Thai", hi: "Hindi", ru: "Russian"
+      };
+      const outputLanguage = languageNames[languageCode] || "Korean";
+      const languageInstruction = languageCode && languageCode !== "ko" 
+        ? `\n\n[⚠️ CRITICAL LANGUAGE INSTRUCTION]\nYou MUST write ALL responses in ${outputLanguage} language ONLY.\nCharacter names can remain in their original form, but ALL descriptions, situations, worldview, and plot MUST be written in ${outputLanguage}.\nDo NOT write any Korean text except character names.`
+        : "";
+
       const prompt = `당신은 드라마/시나리오 연출 전문가입니다.
 
 새로운 Scene을 위한 설정을 추천해주세요. 이전 씬과 자연스럽게 이어지는 "Scene Bridge"를 만들어야 합니다.
@@ -8900,7 +8911,7 @@ Based on the above information and **${modeConfig.name}** 전개 방식을 바�
 
 ⚠️ **${modeConfig.name}** 전개 방식의 특성을 잘 반영하세요.
 ⚠️ plot 필드에는 이전 씬에서 다음 씬으로 넘어가는 브릿지 문구를 자연스럽게 포함시키세요.
-⚠️ 이전 씬의 내용을 그대로 반복하지 말고, 새로운 전개를 제시하세요.`;
+⚠️ 이전 씬의 내용을 그대로 반복하지 말고, 새로운 전개를 제시하세요.${languageInstruction}`;
 
       const { GoogleGenerativeAI } = await import('@google/generative-ai');
       const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
