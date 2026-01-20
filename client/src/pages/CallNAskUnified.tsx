@@ -8500,10 +8500,6 @@ export default function CallNAskUnified({
         localStorage.setItem(FANFIC_STORAGE_KEY, JSON.stringify(updated));
         setSavedFanficsList(updated);
 
-        toast({
-          title: t("callnask:toast.shareSuccess"),
-          description: t("callnask:toast.shareSuccessDesc"),
-        });
 
         return newShareId;
       } catch (error) {
@@ -8755,31 +8751,6 @@ export default function CallNAskUnified({
             }
           }
 
-          const shareLang = SHARE_LANG_MAP[selectedCountry] || "en";
-          const shareT =
-            SHARE_TOAST_TRANSLATIONS[shareLang] ||
-            SHARE_TOAST_TRANSLATIONS["en"];
-
-          // 🛡️ V537: 익명화 완료 시 안심 메시지 표시
-          if (isAnonymized) {
-            const isKorean = i18n.language?.startsWith("ko");
-            toast({
-              title: isKorean
-                ? "🛡️ 익명화 공유 완료!"
-                : "🛡️ Anonymized Share Complete!",
-              description: isKorean
-                ? "당신의 최애는 완벽히 익명화되었습니다. 독자가 직접 이름을 넣기 전까지 이 소설은 안전한 템플릿 상태입니다."
-                : "Your favorite characters are fully anonymized. This story remains a secure template until readers personalize the names.",
-              duration: 6000,
-            });
-          } else {
-            toast({
-              title: shareT.successTitle,
-              description: clipboardSuccess
-                ? shareT.successDesc
-                : `링크가 생성되었습니다: ${fullShareUrl}`,
-            });
-          }
           
           // V541: SafeShareModal에서 사용할 수 있도록 shareId 반환
           return data.shareId;
