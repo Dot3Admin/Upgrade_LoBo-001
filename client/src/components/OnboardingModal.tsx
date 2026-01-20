@@ -1,6 +1,8 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Mail, Sparkles, Star, Gift, MessageCircle } from 'lucide-react';
+import { Mail, Gift, MessageCircle, Sparkles } from 'lucide-react';
+import mydeluText from '@assets/mydelu-text.png';
+import mydeluStars from '@assets/mydelu-stars.png';
 
 const STORAGE_KEY = 'mydelu_alpha_onboarding_completed';
 
@@ -167,51 +169,6 @@ function detectLanguage(): SupportedLanguage {
   return 'en';
 }
 
-function highlightKeywords(text: string): JSX.Element {
-  const keywords = [
-    'Genesis', 'genesis', 'Génesis', 'Gênesis',
-    'Alpha Pioneer', 'Alpha', 'alpha',
-    'Pioneer', 'Pionero', 'Pioneiro', 'Pioneer',
-    '제네시스', '알파 파이오니어', '알파',
-    'アルファパイオニア', 'アルファ', '開拓者',
-    '创世', 'Alpha 开拓者', '开拓者',
-    'Pionero Alpha', 'Pioneiro Alpha',
-    'Alpha Pioneer', 'アルファパイオニア',
-    'пионера', 'пионер', 'Alpha Pioneer',
-    'ผู้บุกเบิก', 'Alpha Pioneer',
-    'पायनियर', 'Alpha Pioneer',
-  ];
-  
-  let result: (string | JSX.Element)[] = [text];
-  
-  keywords.forEach((keyword) => {
-    result = result.flatMap((part, idx) => {
-      if (typeof part !== 'string') return part;
-      const parts = part.split(new RegExp(`(${keyword})`, 'gi'));
-      return parts.map((p, i) => {
-        if (p.toLowerCase() === keyword.toLowerCase()) {
-          return (
-            <span
-              key={`${idx}-${i}-${keyword}`}
-              className="font-bold"
-              style={{
-                background: 'linear-gradient(135deg, #c084fc 0%, #a855f7 50%, #7c3aed 100%)',
-                WebkitBackgroundClip: 'text',
-                WebkitTextFillColor: 'transparent',
-                textShadow: '0 0 20px rgba(168, 85, 247, 0.5)',
-              }}
-            >
-              {p}
-            </span>
-          );
-        }
-        return p;
-      });
-    });
-  });
-  
-  return <>{result}</>;
-}
 
 interface OnboardingModalProps {
   onComplete?: () => void;
@@ -294,27 +251,22 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
                 className="text-center mb-6 sm:mb-8"
               >
                 <div className="flex justify-center mb-4">
-                  <motion.div
-                    animate={{ 
-                      rotate: [0, 5, -5, 0],
-                      scale: [1, 1.05, 1],
-                    }}
-                    transition={{ 
-                      duration: 4,
-                      repeat: Infinity,
-                      repeatType: 'reverse',
-                    }}
-                    className="relative"
-                  >
-                    <Sparkles className="w-12 h-12 sm:w-16 sm:h-16 text-purple-400" />
-                    <motion.div
-                      className="absolute inset-0"
-                      animate={{ opacity: [0.5, 1, 0.5] }}
-                      transition={{ duration: 2, repeat: Infinity }}
-                    >
-                      <Star className="w-12 h-12 sm:w-16 sm:h-16 text-purple-300 opacity-50" />
-                    </motion.div>
-                  </motion.div>
+                  <div className="relative h-[60px] sm:h-[80px] w-[120px] sm:w-[160px]">
+                    <motion.img
+                      src={mydeluStars}
+                      alt=""
+                      className="absolute left-[73%] top-[-8%] w-[32%]"
+                      style={{ zIndex: 0 }}
+                      animate={{ rotate: 360 }}
+                      transition={{ duration: 80, repeat: Infinity, ease: 'linear' }}
+                    />
+                    <img
+                      src={mydeluText}
+                      alt="myDelu"
+                      className="absolute inset-0 w-full h-full object-contain"
+                      style={{ zIndex: 10 }}
+                    />
+                  </div>
                 </div>
 
                 <h1 
@@ -338,7 +290,7 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
                   transition={{ delay: 0.3 }}
                   className="text-sm sm:text-base text-slate-300 leading-relaxed"
                 >
-                  {highlightKeywords(t.pioneer_intro)}
+                  {t.pioneer_intro}
                 </motion.div>
 
                 <motion.div
@@ -347,7 +299,7 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
                   transition={{ delay: 0.4 }}
                   className="text-sm sm:text-base text-slate-400 leading-relaxed"
                 >
-                  {highlightKeywords(t.crafting_msg)}
+                  {t.crafting_msg}
                 </motion.div>
 
                 <motion.div
@@ -356,7 +308,7 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
                   transition={{ delay: 0.5 }}
                   className="text-sm sm:text-base text-slate-400 leading-relaxed"
                 >
-                  {highlightKeywords(t.voice_is_code)}
+                  {t.voice_is_code}
                 </motion.div>
 
                 <motion.div
@@ -383,7 +335,7 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
                         {t.privilege_title}
                       </h3>
                       <p className="text-xs sm:text-sm text-slate-300 leading-relaxed">
-                        {highlightKeywords(t.privilege_msg)}
+                        {t.privilege_msg}
                       </p>
                     </div>
                   </div>
