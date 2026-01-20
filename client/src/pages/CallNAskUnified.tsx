@@ -23874,16 +23874,185 @@ export default function CallNAskUnified({
                             <Switch
                               checked={!!isPublic}
                               onCheckedChange={async (checked) => {
-                                if (fanfic.shareId) {
+                                if (checked) {
+                                  // V541: 공유 켤 때 항상 SafeShare 모달 열기 (법적 동의 필수)
+                                  setSafeShareFanfic(fanfic);
+                                  setShowSafeShareModal(true);
+                                } else if (fanfic.shareId) {
+                                  // 공유 끌 때만 바로 토글
                                   handleTogglePublic(
                                     fanfic.id,
                                     fanfic.shareId,
                                     checked,
                                   );
-                                } else {
-                                  // V541: SafeShare 모달 열기
+                                }
+                              }}
+                              onCheckedChange={async (checked) => {
+                                if (checked) {
+                                  // V541: 공유 켤 때 항상 SafeShare 모달 열기 (법적 동의 필수)
                                   setSafeShareFanfic(fanfic);
                                   setShowSafeShareModal(true);
+                                } else if (fanfic.shareId) {
+                                  // 공유 끌 때만 바로 토글
+                                  handleTogglePublic(
+                                    fanfic.id,
+                                    fanfic.shareId,
+                                    checked,
+                                  );
+                                }
+                              }}
+                              onCheckedChange={async (checked) => {
+                                if (checked) {
+                                  // V541: 공유 켤 때 항상 SafeShare 모달 열기 (법적 동의 필수)
+                                  setSafeShareFanfic(fanfic);
+                                  setShowSafeShareModal(true);
+                                } else if (fanfic.shareId) {
+                                  // 공유 끌 때만 바로 토글
+                                  handleTogglePublic(
+                                    fanfic.id,
+                                    fanfic.shareId,
+                                    checked,
+                                  );
+                                }
+                              }}
+                              onCheckedChange={async (checked) => {
+                                if (checked) {
+                                  // V541: 공유 켤 때 항상 SafeShare 모달 열기 (법적 동의 필수)
+                                  setSafeShareFanfic(fanfic);
+                                  setShowSafeShareModal(true);
+                                } else if (fanfic.shareId) {
+                                  // 공유 끌 때만 바로 토글
+                                  handleTogglePublic(
+                                    fanfic.id,
+                                    fanfic.shareId,
+                                    checked,
+                                  );
+                                }
+                              }}
+                              onCheckedChange={async (checked) => {
+                                if (checked) {
+                                  // V541: 공유 켤 때 항상 SafeShare 모달 열기 (법적 동의 필수)
+                                  setSafeShareFanfic(fanfic);
+                                  setShowSafeShareModal(true);
+                                } else if (fanfic.shareId) {
+                                  // 공유 끌 때만 바로 토글
+                                  handleTogglePublic(
+                                    fanfic.id,
+                                    fanfic.shareId,
+                                    checked,
+                                  );
+                                }
+                              }}
+                              onCheckedChange={async (checked) => {
+                                if (checked) {
+                                  // V541: 공유 켤 때 항상 SafeShare 모달 열기 (법적 동의 필수)
+                                  setSafeShareFanfic(fanfic);
+                                  setShowSafeShareModal(true);
+                                } else if (fanfic.shareId) {
+                                  // 공유 끌 때만 바로 토글
+                                  handleTogglePublic(
+                                    fanfic.id,
+                                    fanfic.shareId,
+                                    checked,
+                                  );
+                                }
+                              }}
+                              onCheckedChange={async (checked) => {
+                                if (checked) {
+                                  // V541: 공유 켤 때 항상 SafeShare 모달 열기 (법적 동의 필수)
+                                  setSafeShareFanfic(fanfic);
+                                  setShowSafeShareModal(true);
+                                } else if (fanfic.shareId) {
+                                  // 공유 끌 때만 바로 토글
+                                  handleTogglePublic(
+                                    fanfic.id,
+                                    fanfic.shareId,
+                                    checked,
+                                  );
+                                }
+                              }}
+                              onCheckedChange={async (checked) => {
+                                if (checked) {
+                                  // V541: 공유 켤 때 항상 SafeShare 모달 열기 (법적 동의 필수)
+                                  setSafeShareFanfic(fanfic);
+                                  setShowSafeShareModal(true);
+                                } else if (fanfic.shareId) {
+                                  // 공유 끌 때만 바로 토글
+                                  handleTogglePublic(
+                                    fanfic.id,
+                                    fanfic.shareId,
+                                    checked,
+                                  );
+                                }
+                              }}
+                              onCheckedChange={async (checked) => {
+                                if (checked) {
+                                  // V541: 공유 켤 때 항상 SafeShare 모달 열기 (법적 동의 필수)
+                                  setSafeShareFanfic(fanfic);
+                                  setShowSafeShareModal(true);
+                                } else if (fanfic.shareId) {
+                                  // 공유 끌 때만 바로 토글
+                                  handleTogglePublic(
+                                    fanfic.id,
+                                    fanfic.shareId,
+                                    checked,
+                                  );
+                                }
+                              }}
+                              onCheckedChange={async (checked) => {
+                                if (checked) {
+                                  // V541: 공유 켤 때 항상 SafeShare 모달 열기 (법적 동의 필수)
+                                  setSafeShareFanfic(fanfic);
+                                  setShowSafeShareModal(true);
+                                } else if (fanfic.shareId) {
+                                  // 공유 끌 때만 바로 토글
+                                  handleTogglePublic(
+                                    fanfic.id,
+                                    fanfic.shareId,
+                                    checked,
+                                  );
+                                }
+                              }}
+                              onCheckedChange={async (checked) => {
+                                if (checked) {
+                                  // V541: 공유 켤 때 항상 SafeShare 모달 열기 (법적 동의 필수)
+                                  setSafeShareFanfic(fanfic);
+                                  setShowSafeShareModal(true);
+                                } else if (fanfic.shareId) {
+                                  // 공유 끌 때만 바로 토글
+                                  handleTogglePublic(
+                                    fanfic.id,
+                                    fanfic.shareId,
+                                    checked,
+                                  );
+                                }
+                              }}
+                              onCheckedChange={async (checked) => {
+                                if (checked) {
+                                  // V541: 공유 켤 때 항상 SafeShare 모달 열기 (법적 동의 필수)
+                                  setSafeShareFanfic(fanfic);
+                                  setShowSafeShareModal(true);
+                                } else if (fanfic.shareId) {
+                                  // 공유 끌 때만 바로 토글
+                                  handleTogglePublic(
+                                    fanfic.id,
+                                    fanfic.shareId,
+                                    checked,
+                                  );
+                                }
+                              }}
+                              onCheckedChange={async (checked) => {
+                                if (checked) {
+                                  // V541: 공유 켤 때 항상 SafeShare 모달 열기 (법적 동의 필수)
+                                  setSafeShareFanfic(fanfic);
+                                  setShowSafeShareModal(true);
+                                } else if (fanfic.shareId) {
+                                  // 공유 끌 때만 바로 토글
+                                  handleTogglePublic(
+                                    fanfic.id,
+                                    fanfic.shareId,
+                                    checked,
+                                  );
                                 }
                               }}
                               className={`h-5 w-9 ${isPublic ? "data-[state=checked]:bg-cyan-500" : "bg-slate-600"}`}
