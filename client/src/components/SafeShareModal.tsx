@@ -600,7 +600,7 @@ export function SafeShareModal({
             onClick={handleOpenPreview}
             disabled={!currentShareId}
             variant="outline"
-            className="w-full py-3 border-slate-600 text-slate-300 hover:bg-slate-800 font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+            className="w-full py-4 font-medium text-base transition-all border-slate-600 bg-transparent hover:bg-slate-800 text-slate-300 disabled:opacity-50 disabled:cursor-not-allowed"
             data-testid="button-preview"
           >
             {labels.step3Button}
