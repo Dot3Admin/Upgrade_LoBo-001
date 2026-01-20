@@ -284,15 +284,31 @@ export function SafeShareModal({
       setIsCopied(false);
       setPreviewOpened(false);
       
-      const step1Timer = setTimeout(() => {
+      const step1Timer = setTimeout(async () => {
         setCurrentStep(2);
         
-        onConfirmShare().then((newShareId) => {
+        try {
+          const newShareId = await onConfirmShare();
           if (newShareId) {
             setCurrentShareId(newShareId);
             setCurrentStep(3);
+          } else if (shareId) {
+            // onConfirmShare가 null을 반환하면 props의 shareId 사용
+            setCurrentShareId(shareId);
+            setCurrentStep(3);
+          } else {
+            // 실패 시 1초 후 재시도
+            setTimeout(async () => {
+              const retryShareId = await onConfirmShare();
+              if (retryShareId) {
+                setCurrentShareId(retryShareId);
+                setCurrentStep(3);
+              }
+            }, 1000);
           }
-        }).catch(console.error);
+        } catch (error) {
+          console.error('Share creation failed:', error);
+        }
       }, 1200);
 
       return () => clearTimeout(step1Timer);
