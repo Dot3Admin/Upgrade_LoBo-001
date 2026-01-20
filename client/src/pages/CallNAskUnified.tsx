@@ -7705,6 +7705,21 @@ export default function CallNAskUnified({
       return;
     }
 
+    // --- 🚀 GA4: 직접 문장 수정(manual) 진입 추적 추가 ---
+    try {
+      if (window.gtag) {
+        window.gtag('event', 'click_manual_edit', {
+          'current_scene_edit_type': 'manual', // 수동 편집 모드
+          'scene_number': currentSceneNumber,  // 현재 도달한 씬 번호
+          'selected_genre': selectedGenre || 'none'
+        });
+        console.log("✅ GA4: click_manual_edit (manual) 전송 성공!");
+      }
+    } catch (e) {
+      console.error("❌ GA4 Manual Edit 추적 오류:", e);
+    }
+    // ------------------------------------------------
+
     // 🎬 V133.7: 진입 전 모든 메시지 버블의 높이 캡처
     const heights: Record<number, number> = {};
 
