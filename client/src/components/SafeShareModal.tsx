@@ -258,7 +258,7 @@ interface SafeShareModalProps {
   previewUrl?: string;
 }
 
-export default function SafeShareModal({
+export function SafeShareModal({
   isOpen,
   onClose,
   onConfirmShare,
