@@ -11,6 +11,103 @@ export type DisclaimerContent = {
 
 export type DisclaimerLanguage = 'ko' | 'en' | 'ja' | 'zh-CN' | 'zh-TW' | 'es' | 'fr' | 'vi' | 'th' | 'id' | 'de';
 
+export type AnonymizationContent = {
+  title: string;
+  p: string[];
+  footer_link: string;
+};
+
+export const ANONYMIZATION_CONTENT: Record<DisclaimerLanguage, AnonymizationContent> = {
+  ko: {
+    title: "익명화 보호 시스템",
+    p: [
+      "등장인물의 초상권 문제를 예방하기 위해, 읽는 사람이 원하는 인물로 이름을 변환하여 감상할 수 있는 기능입니다.",
+      "독자는 자신이 원하는 이름으로 자유롭게 캐릭터를 바꿔 이야기에 더 깊이 몰입할 수 있습니다."
+    ],
+    footer_link: "전체 면책 조항 및 이용 약관 보기"
+  },
+  en: {
+    title: "Anonymization Protection System",
+    p: [
+      "This feature converts characters to prevent portrait rights issues, allowing readers to enjoy the story with any names they choose.",
+      "Readers can freely switch character names to their preference for a more personalized and immersive experience."
+    ],
+    footer_link: "View Full Disclaimer and Terms"
+  },
+  ja: {
+    title: "匿名化保護システム",
+    p: [
+      "肖像権の問題を回避するため、読者が好きな名前にキャラクターを変換して楽しめる機能です。",
+      "読者は自分好みの名前に自由に入れ替えることで、物語にさらに深く没入できます。"
+    ],
+    footer_link: "免責事項および利用規約の全文を表示"
+  },
+  "zh-CN": {
+    title: "匿名保护系统",
+    p: [
+      "此功能可以转换角色名称以避免肖像权问题，允许读者将角色更名为自己喜欢的名称进行阅读。",
+      "读者可以根据个人喜好自由更改名称，从而获得更具代入感的沉浸式体验。"
+    ],
+    footer_link: "查看免责声明及使用条款全文"
+  },
+  "zh-TW": {
+    title: "匿名保護系統",
+    p: [
+      "此功能可以轉換角色名稱以避免肖像權問題，允許讀者將角色更名為自己喜歡的名稱進行閱讀。",
+      "讀者可以根據個人喜好自由更改名稱，從而獲得更具代入感的沉浸式體驗。"
+    ],
+    footer_link: "查看免責聲明及使用條款全文"
+  },
+  es: {
+    title: "Sistema de Protección de Anonimato",
+    p: [
+      "Esta función convierte los nombres de los personajes para evitar problemas de derechos de imagen, permitiendo que el lector elija los nombres que desee.",
+      "Los lectores pueden cambiar libremente los nombres a su gusto para sumergirse mejor en la historia."
+    ],
+    footer_link: "Ver Aviso Legal y Términos completos"
+  },
+  fr: {
+    title: "Système de Protection d'Anonymat",
+    p: [
+      "Cette fonction convertit les noms des personnages pour éviter les problèmes de droits à l'image, permettant aux lecteurs de choisir les noms qu'ils préfèrent.",
+      "Les lecteurs peuvent changer librement les noms pour une immersion plus profonde et personnalisée dans l'histoire."
+    ],
+    footer_link: "Voir les Mentions Légales et Conditions"
+  },
+  vi: {
+    title: "Hệ Thống Bảo Vệ Ẩn Danh",
+    p: [
+      "Tính năng này chuyển đổi tên nhân vật để tránh các vấn đề về bản quyền hình ảnh, cho phép người đọc thay đổi tên theo ý muốn.",
+      "Người đọc có thể tự do thay đổi tên nhân vật để tăng cường sự nhập vai và trải nghiệm câu chuyện tốt hơn."
+    ],
+    footer_link: "Xem toàn bộ Miễn trừ trách nhiệm và Điều khoản"
+  },
+  th: {
+    title: "ระบบปกป้องการนิรนาม",
+    p: [
+      "ฟีเจอร์นี้จะเปลี่ยนชื่อตัวละครเพื่อป้องกันปัญหาละเมิดสิทธิในภาพลักษณ์ โดยให้ผู้อ่านเลือกชื่อที่ต้องการได้เอง",
+      "ผู้อ่านสามารถเปลี่ยนชื่อตัวละครได้อย่างอิสระตามความชอบ เพื่อความเพลิดเพลินและสมจริงยิ่งขึ้นในการอ่าน"
+    ],
+    footer_link: "ดูข้อสงวนสิทธิ์และเงื่อนไขทั้งหมด"
+  },
+  id: {
+    title: "Sistem Perlindungan Anonimitas",
+    p: [
+      "Fitur ini mengubah nama karakter untuk menghindari masalah hak citra, memungkinkan pembaca memilih nama sesuai keinginan.",
+      "Pembaca dapat mengganti nama karakter dengan bebas untuk pengalaman membaca yang lebih mendalam dan personal."
+    ],
+    footer_link: "Lihat Penafian dan Ketentuan Lengkap"
+  },
+  de: {
+    title: "Anonymisierungs-Schutzsystem",
+    p: [
+      "Diese Funktion wandelt Namen um, um Probleme mit Bildrechten zu vermeiden, sodass Leser die Namen nach Belieben anpassen können.",
+      "Leser können Charakternamen frei wählen, um noch tiefer in die Geschichte einzutauchen."
+    ],
+    footer_link: "Vollständigen Haftungsausschluss anzeigen"
+  }
+};
+
 export const DISCLAIMER_TERMS: Record<DisclaimerLanguage, DisclaimerContent> = {
   ko: {
     title: "myDelu 면책 조항 및 이용 약관",
@@ -175,4 +272,9 @@ const COUNTRY_TO_DISCLAIMER_LANG: Partial<Record<CountryCode, DisclaimerLanguage
 export function getDisclaimerContent(countryCode: CountryCode): DisclaimerContent {
   const lang = COUNTRY_TO_DISCLAIMER_LANG[countryCode] || 'en';
   return DISCLAIMER_TERMS[lang] || DISCLAIMER_TERMS['en'];
+}
+
+export function getAnonymizationContent(countryCode: CountryCode): AnonymizationContent {
+  const lang = COUNTRY_TO_DISCLAIMER_LANG[countryCode] || 'en';
+  return ANONYMIZATION_CONTENT[lang] || ANONYMIZATION_CONTENT['en'];
 }

@@ -196,7 +196,7 @@ import {
   type GenreValue,
 } from "@shared/scenarioOptionsV2";
 import { useTranslation } from "react-i18next";
-import { LegalShieldBadge } from "@/components/LegalShieldBadge";
+import { InfoDropdownButton } from "@/components/InfoDropdownButton";
 import { AnonymizationAnimation } from "@/components/AnonymizationAnimation";
 import { SafeShareModal } from "@/components/SafeShareModal";
 import {
@@ -17572,16 +17572,11 @@ export default function CallNAskUnified({
                       )}
                     </button>
 
-                    {/* 🛡️ V537: Legal Shield 배지 (창작 장르 + 캐릭터 있을 때) */}
-                    {selectedGenre &&
-                      isCreativeGenreFE(selectedGenre) &&
-                      characterInputChips.length > 0 && (
-                        <LegalShieldBadge
-                          variant="header"
-                          isActive={true}
-                          className="ml-3"
-                        />
-                      )}
+                    {/* ℹ️ V579: Info Dropdown 버튼 */}
+                    <InfoDropdownButton
+                      countryCode={selectedCountry}
+                      className="ml-3"
+                    />
 
                     {/* 🎬 V531: 중앙 스페이서 - 버튼들을 우측으로 밀기 */}
                     <div className="flex-1" />
