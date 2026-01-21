@@ -16941,6 +16941,13 @@ export default function CallNAskUnified({
             >
               Disclaimer & Terms of Use
             </button>
+            <a
+              href="mailto:dev@dot3company.com?subject=[myDelu Feedback]"
+              className="mt-2 text-[12px] text-purple-400 hover:text-purple-300 underline transition-colors pointer-events-auto py-3 px-4 min-h-[44px] flex items-center justify-center"
+              data-testid="link-report-bugs"
+            >
+              Report Bugs & Suggest
+            </a>
           </div>
 
           {/* 🎬 V520.22: 하단 액션 바 - hideActionBar가 false일 때만 표시 (3-프레임 레이아웃에서는 푸터로 분리) */}
