@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Mail, Gift, MessageCircle, Sparkles } from 'lucide-react';
+import { Gift, Sparkles } from 'lucide-react';
 import mydeluText from '../assets/mydelu-text.png';
 import mydeluStars from '../assets/mydelu-stars.png';
 
@@ -15,8 +15,6 @@ interface OnboardingTexts {
   voice_is_code: string;
   privilege_title: string;
   privilege_msg: string;
-  found_glitch: string;
-  btn_feedback: string;
   legal_notice: string;
   legal_link: string;
   btn_join: string;
@@ -30,8 +28,6 @@ const translations: Record<SupportedLanguage, OnboardingTexts> = {
     voice_is_code: "여러분의 한마디가 곧 저희의 코드가 됩니다: 여러분은 단순한 사용자가 아니라, 저희 개발팀의 든든한 파트너입니다. 여러분이 건네주시는 소중한 피드백 하나하나가 이 유니버스의 미래를 직접 그려나가는 밑거름이 될 거예요.",
     privilege_title: "개척자만을 위한 특별한 혜택",
     privilege_msg: "알파 파이오니어(Alpha Pioneer)인 여러분은 모든 창작 기능을 무료로 마음껏 이용하실 수 있습니다. 장벽 없는 상상력의 끝을 보여주세요! 그 대신 전해주시는 여러분의 솔직한 의견과 제보가 저희에겐 가장 큰 힘이 됩니다.",
-    found_glitch: "혹시 이용 중에 불편한 점이나 반짝이는 아이디어가 떠올랐나요?",
-    btn_feedback: "오류 제보 및 제안하기",
     legal_notice: "아래 버튼을 누르면 본 서비스가 테스트 버전임을 인지하고, 면책 조항 및 이용 약관에 동의하는 것으로 간주됩니다. 알파 버전 특성상 데이터 보존이 완벽하지 않을 수 있다는 점 너그러이 이해 부탁드려요.",
     legal_link: "면책 조항 및 이용 약관",
     btn_join: "반가워요, myDelu 알파 참여하기"
@@ -43,8 +39,6 @@ const translations: Record<SupportedLanguage, OnboardingTexts> = {
     voice_is_code: "Your voice becomes our code: You aren't just a user; you are our development partner. Every piece of feedback you share will directly paint the future of this universe.",
     privilege_title: "Pioneer's Exclusive Privilege",
     privilege_msg: "As an Alpha Pioneer, you have full, free access to all creative features. Push the limits of your imagination! In return, your honest feedback and bug reports will be our greatest asset.",
-    found_glitch: "Found a glitch or have a brilliant idea to share?",
-    btn_feedback: "Report Bugs & Suggest",
     legal_notice: "By clicking below, you acknowledge this is a test version and agree to our Terms of Use. Please understand that data persistence isn't guaranteed in Alpha.",
     legal_link: "Terms of Use",
     btn_join: "Nice to meet you, Join myDelu Alpha"
@@ -56,8 +50,6 @@ const translations: Record<SupportedLanguage, OnboardingTexts> = {
     voice_is_code: "あなたの声が私たちのコードになります：あなたは単なるユーザーではなく、開発チームの大切なパートナーです。あなたのフィードバックが、このユニバースの未来を形作ります。",
     privilege_title: "開拓者だけの特別な特典",
     privilege_msg: "アルファパイオニア（Alpha Pioneer）として、全ての創作機能を無料で自由にご利用いただけます。想像力を存分に発揮してください！その代わり、皆様の率直なご意見が私たちの最大の力になります。",
-    found_glitch: "不具合を見つけたり、素晴らしいアイデアが浮かんだりしましたか？",
-    btn_feedback: "不具合報告・提案する",
     legal_notice: "下のボタンをクリックすることで、テスト版であることを理解し利用規約に同意したものとみなされます。アルファ版のため、データ保存が完全でない可能性があることをご了承ください。",
     legal_link: "利用規約",
     btn_join: "はじめまして、myDeluアルファに参加する"
@@ -69,8 +61,6 @@ const translations: Record<SupportedLanguage, OnboardingTexts> = {
     voice_is_code: "你的每一句话都会变成我们的代码：你不仅是用户，更是我们的合作伙伴。你的每一次反馈都将直接描绘出这个宇宙的未来。",
     privilege_title: "开拓者专属特权",
     privilege_msg: "作为 Alpha 开拓者，你可以免费尽情体验所有创意功能。请尽情发挥你的想象力！作为回报，你最真实的建议将是我们最宝贵的财富。",
-    found_glitch: "发现了 Bug 或有什么奇思妙想？",
-    btn_feedback: "报告错误并建议",
     legal_notice: "点击下方按钮即表示你知悉这是测试版本，并同意我们的免责声明及使用条款。请理解 Alpha 版数据可能无法永久保存。",
     legal_link: "免责声明及使用条款",
     btn_join: "很高兴遇见你，加入 myDelu Alpha"
@@ -82,8 +72,6 @@ const translations: Record<SupportedLanguage, OnboardingTexts> = {
     voice_is_code: "Tu voz es nuestro código: Eres nuestro socio de desarrollo. Cada comentario que compartas pintará directamente el futuro de este universo.",
     privilege_title: "Privilegio Exclusivo del Pionero",
     privilege_msg: "Como Pionero Alpha, tienes acceso total gratuito a todas las funciones. ¡Lleva tu imaginación al límite! A cambio, tus comentarios honestos serán nuestro mayor activo.",
-    found_glitch: "¿Encontraste un error o tienes una idea brillante?",
-    btn_feedback: "Reportar errores y sugerir",
     legal_notice: "Al hacer clic abajo, aceptas que es una versión de prueba y estás de acuerdo con nuestros Términos de Uso. Por favor, entiende que la persistencia de datos no está garantizada.",
     legal_link: "Términos de Uso",
     btn_join: "Encantado de conocerte, Unirse a myDelu Alpha"
@@ -95,8 +83,6 @@ const translations: Record<SupportedLanguage, OnboardingTexts> = {
     voice_is_code: "Sua voz se torna nosso código: Você não é apenas um usuário; você é nosso parceiro de desenvolvimento. Cada feedback que você compartilhar pintará diretamente o futuro deste universo.",
     privilege_title: "Privilégio Exclusivo do Pioneiro",
     privilege_msg: "Como Pioneiro Alpha, você tem acesso total e gratuito a todos os recursos criativos. Leve sua imaginação ao limite! Em troca, seu feedback honesto será nosso maior ativo.",
-    found_glitch: "Encontrou um bug ou tem uma ideia brilhante para compartilhar?",
-    btn_feedback: "Reportar Bugs e Sugerir",
     legal_notice: "Ao clicar abaixo, você reconhece que esta é uma versão de teste e concorda com nossos Termos de Uso. Por favor, entenda que a persistência de dados não é garantida no Alpha.",
     legal_link: "Termos de Uso",
     btn_join: "Prazer em conhecê-lo, Junte-se ao myDelu Alpha"
@@ -108,8 +94,6 @@ const translations: Record<SupportedLanguage, OnboardingTexts> = {
     voice_is_code: "Ang iyong boses ang magiging code namin: Hindi ka lang user; ikaw ang aming development partner. Bawat feedback na ibabahagi mo ay direktang magpipinta ng kinabukasan ng universe na ito.",
     privilege_title: "Eksklusibong Pribilehiyo ng Pioneer",
     privilege_msg: "Bilang Alpha Pioneer, may full at libreng access ka sa lahat ng creative features. Itulak ang hangganan ng iyong imahinasyon! Kapalit nito, ang iyong tapat na feedback at bug reports ang magiging pinakamahalagang asset namin.",
-    found_glitch: "Nakakita ka ba ng glitch o may brilliant idea na gusto mong ibahagi?",
-    btn_feedback: "Mag-report ng Bugs at Magmungkahi",
     legal_notice: "Sa pag-click sa ibaba, kinikilala mo na ito ay test version at sumasang-ayon ka sa aming Terms of Use. Pakiintindi na hindi garantisado ang data persistence sa Alpha.",
     legal_link: "Terms of Use",
     btn_join: "Ikinagagalak kitang makilala, Sumali sa myDelu Alpha"
@@ -121,8 +105,6 @@ const translations: Record<SupportedLanguage, OnboardingTexts> = {
     voice_is_code: "เสียงของคุณคือรหัสของเรา: คุณคือคู่คิดในการพัฒนาของเรา ทุกความคิดเห็นของคุณจะกำหนดอนาคตของจักรวาลนี้โดยตรง",
     privilege_title: "สิทธิพิเศษสำหรับผู้บุกเบิก",
     privilege_msg: "ในฐานะ Alpha Pioneer คุณสามารถใช้ฟีเจอร์สร้างสรรค์ทั้งหมดได้ฟรี! ปลดปล่อยจินตนาการให้เต็มที่ ความคิดเห็นที่ตรงไปตรงมาของคุณคือสิ่งที่มีค่าที่สุดสำหรับเรา",
-    found_glitch: "พบข้อผิดพลาดหรือมีไอเดียดีๆ จะแชร์ไหม?",
-    btn_feedback: "รายงานข้อผิดพลาดและเสนอแนะ",
     legal_notice: "การคลิกปุ่มด้านล่างแสดงว่าคุณยอมรับว่านี่คือเวอร์ชันทดสอบและยอมรับเงื่อนไขการใช้งาน โปรดเข้าใจว่าข้อมูลอาจไม่ถูกเก็บรักษาไว้อย่างถาวร",
     legal_link: "เงื่อนไขการใช้งาน",
     btn_join: "ยินดีที่ได้รู้จัก, เข้าร่วม myDelu Alpha"
@@ -134,8 +116,6 @@ const translations: Record<SupportedLanguage, OnboardingTexts> = {
     voice_is_code: "आपकी आवाज़ हमारा कोड बन जाती है: आप सिर्फ एक उपयोगकर्ता नहीं हैं; आप हमारे विकास भागीदार हैं। आपकी हर प्रतिक्रिया इस ब्रह्मांड के भविष्य को सीधे आकार देगी।",
     privilege_title: "पायनियर का विशेष विशेषाधिकार",
     privilege_msg: "Alpha Pioneer के रूप में, आपके पास सभी रचनात्मक सुविधाओं तक पूर्ण, मुफ्त पहुंच है। अपनी कल्पना की सीमाओं को आगे बढ़ाएं! बदले में, आपकी ईमानदार प्रतिक्रिया हमारी सबसे बड़ी संपत्ति होगी।",
-    found_glitch: "कोई त्रुटि मिली या साझा करने के लिए कोई शानदार विचार है?",
-    btn_feedback: "बग रिपोर्ट करें और सुझाव दें",
     legal_notice: "नीचे क्लिक करके, आप स्वीकार करते हैं कि यह एक परीक्षण संस्करण है और हमारी उपयोग की शर्तों से सहमत हैं। कृपया समझें कि Alpha में डेटा स्थायित्व की गारंटी नहीं है।",
     legal_link: "उपयोग की शर्तें",
     btn_join: "आपसे मिलकर खुशी हुई, myDelu Alpha में शामिल हों"
@@ -147,8 +127,6 @@ const translations: Record<SupportedLanguage, OnboardingTexts> = {
     voice_is_code: "Ваш голос становится нашим кодом: Вы не просто пользователь; вы наш партнёр по разработке. Каждый отзыв, которым вы делитесь, напрямую формирует будущее этой вселенной.",
     privilege_title: "Эксклюзивная привилегия пионера",
     privilege_msg: "Как Alpha Pioneer, у вас есть полный бесплатный доступ ко всем творческим функциям. Раздвигайте границы воображения! Взамен ваши честные отзывы будут нашим главным активом.",
-    found_glitch: "Нашли ошибку или есть блестящая идея?",
-    btn_feedback: "Сообщить об ошибке и предложить",
     legal_notice: "Нажимая ниже, вы подтверждаете, что это тестовая версия, и соглашаетесь с нашими Условиями использования. Пожалуйста, поймите, что сохранность данных в Alpha не гарантируется.",
     legal_link: "Условия использования",
     btn_join: "Рады знакомству, присоединиться к myDelu Alpha"
@@ -177,7 +155,6 @@ interface OnboardingModalProps {
 export function OnboardingModal({ onComplete }: OnboardingModalProps) {
   const [isVisible, setIsVisible] = useState(false);
   const [isJoinHovered, setIsJoinHovered] = useState(false);
-  const [isFeedbackHovered, setIsFeedbackHovered] = useState(false);
   const [language, setLanguage] = useState<SupportedLanguage>('en');
 
   useEffect(() => {
@@ -192,10 +169,6 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
     localStorage.setItem(STORAGE_KEY, 'true');
     setIsVisible(false);
     onComplete?.();
-  };
-
-  const handleFeedback = () => {
-    window.location.href = 'mailto:dev@dot3company.com?subject=[myDelu Alpha Feedback]';
   };
 
   const t = translations[language];
@@ -341,38 +314,6 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
                   </div>
                 </motion.div>
               </div>
-
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: 0.7 }}
-                className="text-center mb-5 sm:mb-6"
-              >
-                <p className="text-xs sm:text-sm text-slate-400 mb-3 flex items-center justify-center gap-2">
-                  <MessageCircle className="w-4 h-4" />
-                  {t.found_glitch}
-                </p>
-                <button
-                  onClick={handleFeedback}
-                  onMouseEnter={() => setIsFeedbackHovered(true)}
-                  onMouseLeave={() => setIsFeedbackHovered(false)}
-                  className="inline-flex items-center gap-2 px-4 sm:px-5 py-2 sm:py-2.5 rounded-full text-xs sm:text-sm font-medium transition-all duration-300"
-                  style={{
-                    background: isFeedbackHovered 
-                      ? 'rgba(168, 85, 247, 0.25)' 
-                      : 'rgba(168, 85, 247, 0.15)',
-                    border: '1px solid rgba(168, 85, 247, 0.4)',
-                    color: '#c084fc',
-                    boxShadow: isFeedbackHovered 
-                      ? '0 0 20px rgba(168, 85, 247, 0.3)' 
-                      : 'none',
-                  }}
-                  data-testid="onboarding-feedback-button"
-                >
-                  <Mail className="w-4 h-4" />
-                  {t.btn_feedback}
-                </button>
-              </motion.div>
 
               <motion.p
                 initial={{ opacity: 0 }}
