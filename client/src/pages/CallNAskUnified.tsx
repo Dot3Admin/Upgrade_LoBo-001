@@ -10170,14 +10170,18 @@ export default function CallNAskUnified({
 
       }
     },
-    onError: (error) => {
+    onError: (error, variables) => {
       console.error("Reset chat error:", error);
+      // 🏠 V576: handleGoHome 호출 시 에러 토스트 숨김 (세션 전환 중 실패는 정상)
+      if (variables?.showToast === false) {
+        console.log("[🏠 V576] Suppressing error toast - home navigation in progress");
+        return;
+      }
       toast({
         title: "오류",
         description: "대화 초기화에 실패했습니다.",
         variant: "destructive",
       });
-
     },
   });
 
@@ -12602,7 +12606,7 @@ export default function CallNAskUnified({
         );
       }
     },
-    onError: (error) => {
+    onError: (error, variables) => {
       setLoadingSpeakers(false);
       console.error("[🎭 Step 46] Failed to fetch speakers:", error);
     },
