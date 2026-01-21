@@ -13600,6 +13600,12 @@ export default function CallNAskUnified({
         console.log(
           `[🎬 V563.1] First scene - sessionStartTimeRef updated: ${newSessionStart}`,
         );
+        // 🎬 V566: 첫 씬 생성 시 viewMode를 CHAT으로 전환 - 빈 화면 버그 수정
+        if (viewMode === "HOME") {
+          console.log("[🎬 V566] First scene - switching viewMode to CHAT");
+          setViewMode("CHAT");
+          viewModeRef.current = "CHAT";
+        }
       }
 
       scenarioMutation.mutate({
@@ -13784,6 +13790,12 @@ export default function CallNAskUnified({
       const newSessionStart = Date.now() - 2000;
       sessionStartTimeRef.current = newSessionStart;
       console.log(`[🎬 V563.1] Hot topic first scene - sessionStartTimeRef updated: ${newSessionStart}`);
+      // 🎬 V566: 첫 씬 생성 시 viewMode를 CHAT으로 전환 - 빈 화면 버그 수정
+      if (viewMode === "HOME") {
+        console.log("[🎬 V566] Hot topic first scene - switching viewMode to CHAT");
+        setViewMode("CHAT");
+        viewModeRef.current = "CHAT";
+      }
     }
 
 
