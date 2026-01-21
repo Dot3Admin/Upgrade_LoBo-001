@@ -1,6 +1,6 @@
 export type DisclaimerSection = {
   h: string;
-  p: string;
+  p: string[];
 };
 
 export type DisclaimerContent = {
@@ -9,154 +9,170 @@ export type DisclaimerContent = {
   sections: DisclaimerSection[];
 };
 
-export type DisclaimerLanguage = 'ko' | 'en' | 'ja' | 'zh-CN' | 'zh-TW' | 'es' | 'fr' | 'vi' | 'th' | 'id';
+export type DisclaimerLanguage = 'ko' | 'en' | 'ja' | 'zh-CN' | 'zh-TW' | 'es' | 'fr' | 'vi' | 'th' | 'id' | 'de';
 
 export const DISCLAIMER_TERMS: Record<DisclaimerLanguage, DisclaimerContent> = {
   ko: {
     title: "myDelu 면책 조항 및 이용 약관",
     last_updated: "최종 업데이트: 2026년 1월 22일",
     sections: [
-      { h: "1. 책임의 한계", p: "본 서비스는 '있는 그대로' 제공됩니다. (주)닷닷닷은 서비스 이용 중 발생하는 예상치 못한 문제에 대해 책임을 지지 않으며, 총 배상 책임은 미화 100달러($100) 또는 지난 12개월간 귀하가 지불한 금액을 초과하지 않습니다." },
-      { h: "2. 창작물에 대한 책임", p: "귀하가 생성한 모든 콘텐츠에 대한 책임은 전적으로 귀하에게 있습니다. 콘텐츠가 제3자의 권리를 침해하지 않는지 확인해 주세요. AI 결과물의 정확성이나 독창성을 당사가 보장하지 않으므로 공개 전 직접 검토가 필요합니다." },
-      { h: "3. 지식재산권 및 수익화", p: "콘텐츠의 주인은 원칙적으로 귀하입니다. myDelu가 제공하는 공식 기능(후원, 유료 연재 등)을 통한 영리 활동은 언제든 환영합니다. 단, 당사의 사전 동의 없이 콘텐츠를 외부 플랫폼에 무단 전제하거나 상업적으로 재판매하는 행위는 금지됩니다." },
-      { h: "4. 금지 행위 및 위반 조치", p: "아동 보호 위반, 폭력/테러 조장, 혐오 표현, 괴롭힘 및 딥페이크 악용은 엄격히 금지됩니다. 위반 시 사전 통지 없이 계정이 정지될 수 있으며, 당사는 수사 기관에 적극 협조할 것입니다." },
-      { h: "5. 기타", p: "알파 테스트 특성상 데이터 보존은 보장되지 않습니다. 성인 콘텐츠(19+)는 만 18세 이상만 이용 가능합니다. 본 약관은 대한민국 법률에 따릅니다." }
+      { h: "1. 책임의 한계", p: [ "본 서비스는 \"있는 그대로\" 제공됩니다. 회사의 고의 또는 중대한 과실이 없는 한, 회사는 서비스 이용 중 발생하는 예상치 못한 문제나 간접적 손해에 대해 책임을 지지 않습니다.", "회사가 사용자에게 부담하는 총 배상 책임은 미화 100달러($100) 또는 지난 12개월간 귀하가 회사에 지불한 금액 중 적은 금액을 초과하지 않습니다." ] },
+      { h: "2. 창작물에 대한 책임", p: [ "사용자 책임: 귀하가 생성한 모든 콘텐츠(텍스트, 이미지 등)에 대한 책임은 전적으로 제작자인 귀하에게 있습니다. 콘텐츠가 제3자의 저작권 등 권리를 침해하지 않는지 직접 확인해야 합니다.", "AI의 특성: AI 결과물의 정확성, 독창성 또는 저작권 적합성을 회사가 보장하지 않습니다. 공개 전 반드시 사용자가 직접 검토하시길 권장합니다." ] },
+      { h: "3. 지식재산권 및 수익화", p: [ "소유권: 귀하가 본 서비스를 통해 창작한 콘텐츠의 지식재산권은 원칙적으로 귀하에게 귀속됩니다.", "이용 허락: 귀하는 서비스의 운영, 홍보, 그리고 AI 모델 최적화 및 서비스 개선을 목적으로 회사가 해당 콘텐츠를 사용, 복제, 수정 및 전시할 수 있는 비독점적 무상 라이선스를 회사에 부여합니다.", "수익 창출: 공식 기능(후원 등)을 통한 영리 활동은 적극 권장됩니다. 다만, 회사의 서면 동의 없는 외부 플랫폼으로의 무단 대량 재판매는 금지됩니다." ] },
+      { h: "4. 금지 행위 및 무관용 원칙", p: [ "4.1 엄격 금지 사항: 사용자는 myDelu를 이용하여 다음과 같은 내용이 포함된 콘텐츠를 생성, 업로드 또는 공유하는 것이 엄격히 금지됩니다.", "• 아동 및 청소년 보호: 미성년자에 대한 성적 학대, 착취 또는 기타 위해를 묘사, 조장 혹은 용인하는 내용", "• 테러 및 폭력: 테러 활동, 폭력적 극단주의, 자해 또는 자살을 조장하는 내용", "• 혐오 표현 및 차별: 인종, 종교, 민족, 성별, 장애, 성적 지향 등을 이유로 증오나 차별을 조장하는 내용", "• 괴롭힘 및 개인정보 침해: 타인을 괴롭히거나 명예를 훼손하고, 사생활을 침해하는 내용 (동의 없는 딥페이크 포함)", "4.2 사용자의 전적인 책임: 귀하가 생성한 콘텐츠의 유일한 제작자이자 발행인임을 인정합니다. 금지된 콘텐츠의 생성 또는 공개 공유로 인해 발생하는 모든 법적 결과에 대한 책임은 전적으로 귀하에게 있습니다. (주)닷닷닷은 사용자가 생성한 콘텐츠를 보증하지 않으며, 위반 사항이 발견될 경우 수사 기관에 적극 협조할 것입니다.", "4.3 강제 조치: 회사는 본 약관을 위반한 계정을 모니터링하고 표시(Flagging)할 수 있으며, 위반이 확인될 경우 사전 통지 없이 해당 계정을 영구적으로 정지할 수 있는 권리를 보유합니다." ] },
+      { h: "5. 데이터 및 개인정보", p: [ "서비스 개선: 회사는 AI 모델 최적화 및 서비스 품질 향상을 위해 사용자의 이용 패턴 및 생성 콘텐츠를 수집하고 분석할 수 있습니다.", "알파 테스트 특성: 본 서비스는 실험적 단계에 있습니다. 시스템 업데이트 과정에서 데이터 보존이 보장되지 않을 수 있음을 이해해 주세요.", "연령 제한: 성인 전용 콘텐츠는 만 18세 이상의 사용자만 이용 가능합니다." ] },
+      { h: "6. 준거법 및 관할", p: [ "본 약관은 대한민국 법률에 따라 해석됩니다. 서비스 이용과 관련하여 발생한 분쟁의 제1심 관할법원은 대한민국 서울중앙지방법원으로 합니다." ] },
+      { h: "7. 문의처", p: [ "회사: (주)닷닷닷 (DotDotDot Co. Ltd.)", "이메일: dev@dot3company.com" ] }
     ]
   },
   en: {
-    title: "myDelu Disclaimer and Terms of Use",
+    title: "DISCLAIMER AND TERMS OF USE: myDelu",
     last_updated: "Last Updated: January 22, 2026",
     sections: [
-      { h: "1. Limitation of Liability", p: "This platform is provided 'AS IS'. DotDotDot Co. Ltd. disclaims all warranties. Total liability shall not exceed $100 or the amount paid to us in the past 12 months." },
-      { h: "2. User Responsibility", p: "You retain full responsibility for any content you create. You warrant that your content does not infringe on third-party rights. Review all AI output before use." },
-      { h: "3. Intellectual Property & Monetization", p: "You own the content you create. Monetization through official myDelu features (donations, paid series) is welcomed and encouraged. However, unauthorized external resale or distribution without our consent is prohibited." },
-      { h: "4. Prohibited Conduct", p: "Zero tolerance for content involving child safety violations, terrorism, hate speech, or harassment (including deepfakes). Violators may be banned without notice and reported to law enforcement." },
-      { h: "5. Privacy & Law", p: "Data persistence is not guaranteed during Alpha Test. Users must be 18+ for adult content. Governing law: Republic of Korea." }
+      { h: "1. LIMITATION OF LIABILITY", p: [ "This platform is provided \"AS IS.\" To the fullest extent permitted by law, DotDotDot Co. Ltd. disclaims all warranties. Unless caused by intentional misconduct or gross negligence, our total liability shall not exceed $100 or the amount you have paid to us in the past 12 months.", "We are not liable for unexpected issues or indirect damages arising from the use of the service." ] },
+      { h: "2. USER-GENERATED CONTENT & AI LIMITATIONS", p: [ "User Responsibility: You retain full responsibility for any content you create (text, images, etc.). You are solely responsible for ensuring that your content does not infringe on third-party rights.", "AI Output: We do not guarantee that AI-generated content is original, factually accurate, or free from copyright infringement. You must review and verify all AI output before public use." ] },
+      { h: "3. INTELLECTUAL PROPERTY & MONETIZATION", p: [ "Ownership: You own the intellectual property rights to the content you create using our services.", "License to Us: You grant us a non-exclusive, royalty-free, worldwide license to use, reproduce, and modify your content for the purposes of operating, promoting, and improving our services (including AI model optimization).", "Monetization: Official platform features are encouraged. However, unauthorized mass resale or redistribution on external platforms without our consent is strictly prohibited." ] },
+      { h: "4. PROHIBITED CONDUCT", p: [ "4.1 Strict Prohibitions: Content involving child safety violations, terrorism, hate speech, or harassment (including non-consensual deepfakes) is strictly prohibited.", "4.2 Sole Responsibility: You are the sole creator and publisher. Any legal consequences are entirely your responsibility. We will cooperate fully with law enforcement if violations are detected.", "4.3 Enforcement: We reserve the right to monitor and permanently ban accounts found violating these terms without notice." ] },
+      { h: "5. PRIVACY & DATA", p: [ "Service Improvement: We may collect and analyze usage patterns and generated content to optimize our AI models.", "Alpha Test Disclaimer: Data persistence is not guaranteed during this phase. We are not liable for any loss of data due to technical resets.", "Age Restriction: Users must be at least 18 years of age to access adult-oriented content." ] },
+      { h: "6. GOVERNING LAW AND JURISDICTION", p: [ "These Terms shall be governed by the laws of the Republic of Korea.", "Any legal proceedings shall be brought exclusively in the Seoul Central District Court of Korea." ] },
+      { h: "7. CONTACT INFORMATION", p: [ "Company: DotDotDot Co. Ltd.", "Email: dev@dot3company.com" ] }
     ]
   },
   ja: {
     title: "myDelu 免責事項および利用規約",
     last_updated: "最終更新日：2026年1月22日",
     sections: [
-      { h: "1. 免責事項", p: "本サービスは「現状有姿」で提供されます。弊社は予期せぬ問題について責任を負わず、賠償責任の総額は100米ドルまたは過去12ヶ月間の支払額を超えないものとします。" },
-      { h: "2. コンテンツの責任", p: "作成したコンテンツの責任は全てユーザーに帰属します。第三者の権利を侵害していないか確認してください。AI出力の正確性や独創性は保証されません。" },
-      { h: "3. 知的財産権と収益化", p: "作成したコンテンツの所有権は原則としてユーザーにあります。myDelu公式機能（投げ銭、有料連載など）を通じた営利活動は歓迎します。ただし、弊社の承諾なく外部で再販売する行為は禁止します。" },
-      { h: "4. 禁止事項と措置", p: "児童ポルノ、暴力、ヘイトスピーチ、ディープフェイクの悪用は厳禁です。違反時は予告なくアカウントを停止し、捜査機関に協力する場合があります。" },
-      { h: "5. その他", p: "アルファテスト中につきデータの保存は保証されません。19+コンテンツは18歳以上のみ利用可能です。準拠法は韓国法とします。" }
+      { h: "1. 責任の制限", p: [ "本サービスは「現状有姿」で提供されます。故意または重過失を除き、弊社はサービス利用中に発生する予期せぬ問題や間接的損害について責任を負いません。", "賠償責任の上限は100米ドルまたは過去12ヶ月間の支払額のいずれか低い方とします。" ] },
+      { h: "2. コンテンツの責任", p: [ "ユーザー責任：作成した全てのコンテンツ(テキスト、画像等)の責任は制作者本人に帰属します。第三者の権利を侵害していないか直接確認してください。", "AIの特性：AI出力の正確性、独創性、著作権適合性は保証されません。公開前にユーザー自身で必ず検閲してください。" ] },
+      { h: "3. 知的財産権と収益化", p: [ "所有権：本サービスを通じて創出したコンテンツの知的財産権は原則としてユーザーに帰属します。", "利用許諾：運営、宣伝、AIモデル最適化を目的に、弊社がコンテンツを使用・複製・修正・展示できる非独占的無償ライセンスを付与するものとします。", "収益化：公式機能による営利活動は推奨されます。ただし、弊社の同意なき外部での大量再販売は禁止します。" ] },
+      { h: "4. 禁止事項", p: [ "4.1 厳禁事項：児童保護、テロ、ヘイトスピーチ、ディープフェイクの悪用を含むコンテンツの作成は厳禁です。", "4.2 ユーザーの全責任：全責任はユーザーにあり、弊社は捜査機関に協力します。", "4.3 強制措置：違反時は予告なくアカウントを永久停止する権利を保有します。" ] },
+      { h: "5. データとプライバシー", p: [ "サービス改善：AIモデル最適化のため、利用パターンおよび生成コンテンツを収集・分析することがあります。", "アルファテスト特性：本段階ではデータの永続性は保証されません。", "年齢制限：成人向けコンテンツは18歳以上のユーザーのみ利用可能です。" ] },
+      { h: "6. 準拠法および管轄", p: [ "韓国法に基づき解釈されます。", "第一審管轄裁判所は大韓民国のソウル中央地方裁判所とします。" ] },
+      { h: "7. お問い合わせ", p: [ "会社：(株)ドットドットドット (DotDotDot Co. Ltd.)", "メール：dev@dot3company.com" ] }
     ]
   },
   "zh-CN": {
     title: "myDelu 免责声明及使用条款",
     last_updated: "最后更新：2026年1月22日",
     sections: [
-      { h: "1. 责任限制", p: "本服务按'现状'提供。对于意外问题，本公司不承担法律允许范围外的责任，总赔偿额不超过100美元或过去12个月内您支付的金额。" },
-      { h: "2. 用户内容责任", p: "您对所创内容承担全部责任。请确保不侵犯第三方权利。本公司不保证AI生成内容的准确性，公开前请务必自行审核。" },
-      { h: "3. 知识产权与收益化", p: "内容所有权原则上归您所有。欢迎通过myDelu官方功能（赞赏、付费连载等）获取收益。但未经许可，严禁在外部平台擅自转载或商业转售。" },
-      { h: "4. 禁止行为及处理", p: "严禁涉及儿童保护、恐怖暴力、仇恨言论及恶意伪造（Deepfake）。违者将被封号，本公司将配合执法部门调查。" },
-      { h: "5. 其他事项", p: "Alpha测试期间不保证数据永久保存。19+内容仅限18岁以上用户。本条款受大韩民国法律管辖。" }
+      { h: "1. 责任限制", p: [ "本服务按「现状」提供。除非存在故意或重大过失，否则公司不对意外问题或间接损害负责。", "赔偿限额为100美元或过去12个月内您支付的金额中的较低者。" ] },
+      { h: "2. 内容责任", p: [ "用户责任：您对所创内容(文本、图像等)承担全部责任。请确保不侵犯第三方权利。", "AI特性：公司不保证AI输出的准确性、原创性或版权合规性；发布前请务必自行审核。" ] },
+      { h: "3. 知识产权与收益化", p: [ "所有权：内容知识产权原则上归您所有。", "利用许可：您授予公司非独家无偿许可，用于运营、宣传及AI模型优化与改进。", "收益化：鼓励通过官方功能获取收益，但严禁未经书面同意在外部平台进行大规模转售。" ] },
+      { h: "4. 禁止行为", p: [ "4.1 严禁事项：严禁创建涉及儿童保护、恐怖主义、仇恨言论或骚扰（包括未经同意的深度伪造）的内容。", "4.2 用户全责：您是唯一的创作者和发布者，所有法律后果由您承担。我们将积极配合执法机关。", "4.3 强制措施：我们保留监控并永久封禁违规账户的权利，恕不另行通知。" ] },
+      { h: "5. 数据与隐私", p: [ "服务改进：我们可能收集和分析使用模式及生成内容以优化AI模型。", "Alpha测试特性：此阶段不保证数据持久性。", "年龄限制：成人内容仅限18岁以上用户访问。" ] },
+      { h: "6. 准据法与管辖", p: [ "受大韩民国法律管辖。", "第一审管辖法院为韩国首尔中央地方法院。" ] },
+      { h: "7. 联系方式", p: [ "公司：DotDotDot Co. Ltd.", "邮箱：dev@dot3company.com" ] }
     ]
   },
   "zh-TW": {
     title: "myDelu 免責聲明及使用條款",
     last_updated: "最後更新：2026年1月22日",
     sections: [
-      { h: "1. 責任限制", p: "本服務按'現狀'提供。對於意外問題，本公司不承擔法律允許範圍外的責任，總賠償額不超過100美元或過去12個月內您支付的金額。" },
-      { h: "2. 用戶內容責任", p: "您對所創內容承擔全部責任。請確保不侵犯第三方權利。本公司不保證AI生成內容的正確性，公開前請務必自行審核。" },
-      { h: "3. 知識產權與收益化", p: "內容所有權原則上歸您所有。歡迎透過myDelu官方功能（贊助、付費連載等）獲取收益。但未經許可，嚴禁在外部平台擅自轉載或商業轉售。" },
-      { h: "4. 禁止行為及處理", p: "嚴禁涉及兒童保護、恐怖暴力、仇恨言論及惡意偽造（Deepfake）。違者將被封號，本公司將配合執法部門調查。" },
-      { h: "5. 其他事項", p: "Alpha測試期間不保證數據永久保存。19+內容僅限18歲以上用戶。本條款受大韓民國法律管轄。" }
+      { h: "1. 責任限制", p: [ "本服務按「現狀」提供。除非存在故意或重大過失，否則公司不對意外問題或間接損害負責。", "賠償限額為100美元或過去12個月內您支付的金額中的較低者。" ] },
+      { h: "2. 內容責任", p: [ "用戶責任：您對所創內容(文本、圖像等)承擔全部責任。請確保不侵犯第三方權利。", "AI特性：公司不保證AI輸出的準確性、原創性或版權合規性；發布前請務必自行審核。" ] },
+      { h: "3. 知識產權與收益化", p: [ "所有權：內容知識產權原則上歸您所有。", "利用許可：您授予公司非獨家無償許可，用於運營、宣傳及AI模型優化與改進。", "收益化：鼓勵通過官方功能獲取收益，但嚴禁未經書面同意在外部平台進行大規模轉售。" ] },
+      { h: "4. 禁止行為", p: [ "4.1 嚴禁事項：嚴禁創建涉及兒童保護、恐怖主義、仇恨言論或騷擾（包括未經同意的深度偽造）的內容。", "4.2 用戶全責：您是唯一的創作者和發布者，所有法律後果由您承擔。我們將積極配合執法機關。", "4.3 強制措施：我們保留監控並永久封禁違規帳戶的權利，恕不另行通知。" ] },
+      { h: "5. 數據與隱私", p: [ "服務改進：我們可能收集和分析使用模式及生成內容以優化AI模型。", "Alpha測試特性：此階段不保證數據持久性。", "年齡限制：成人內容僅限18歲以上用戶訪問。" ] },
+      { h: "6. 準據法與管轄", p: [ "受大韓民國法律管轄。", "第一審管轄法院為韓國首爾中央地方法院。" ] },
+      { h: "7. 聯繫方式", p: [ "公司：DotDotDot Co. Ltd.", "郵箱：dev@dot3company.com" ] }
     ]
   },
   es: {
     title: "Aviso legal y Términos de uso de myDelu",
     last_updated: "Última actualización: 22 de enero de 2026",
     sections: [
-      { h: "1. Limitación de responsabilidad", p: "Este servicio se proporciona 'TAL CUAL'. DotDotDot Co. Ltd. no se hace responsable de problemas inesperados. La responsabilidad total no superará los $100 o el monto pagado en los últimos 12 meses." },
-      { h: "2. Responsabilidad del usuario", p: "Usted es el único responsable del contenido que cree. Asegúrese de no infringir derechos de terceros. Revise el contenido de la IA antes de publicarlo." },
-      { h: "3. Propiedad intelectual y monetización", p: "Usted es el dueño de su contenido. La monetización a través de funciones oficiales de myDelu es bienvenida. Se prohíbe la reventa o distribución externa sin nuestro consentimiento." },
-      { h: "4. Conducta prohibida", p: "Prohibido contenido que viole la seguridad infantil, promueva violencia, odio o acoso. Los infractores serán bloqueados y reportados a las autoridades." },
-      { h: "5. Otros", p: "No se garantiza la persistencia de datos en la fase Alpha. Contenido 19+ solo para mayores de 18 años. Sujeto a las leyes de la República de Corea." }
+      { h: "1. Limitación de responsabilidad", p: [ "Proporcionado 'TAL CUAL'. Salvo dolo o negligencia grave, la responsabilidad total no superará los $100 o el monto pagado en los últimos 12 meses.", "No nos hacemos responsables de daños indirectos o inesperados." ] },
+      { h: "2. Responsabilidad y IA", p: [ "Responsabilidad: Usted es responsable de todo el contenido (texto, imágenes); asegúrese de no infringir derechos de terceros.", "IA: No garantizamos exactitud o legalidad de derechos de autor; verifique todo antes de publicar." ] },
+      { h: "3. Propiedad intelectual", p: [ "Propiedad: Los derechos le pertenecen.", "Licencia: Nos otorga una licencia gratuita para operar, promocionar y optimizar modelos de IA.", "Monetización: Se fomenta el uso oficial; prohibida la reventa masiva externa sin permiso." ] },
+      { h: "4. Conducta prohibida", p: [ "4.1 Prohibiciones estrictas: Está estrictamente prohibido el contenido que involucre violaciones de seguridad infantil, terrorismo, discurso de odio o acoso.", "4.2 Responsabilidad exclusiva: Usted es el único creador y editor. Cualquier consecuencia legal es enteramente su responsabilidad.", "4.3 Aplicación: Nos reservamos el derecho de monitorear y prohibir permanentemente cuentas sin previo aviso." ] },
+      { h: "5. Privacidad y datos", p: [ "Mejora del servicio: Podemos recopilar y analizar patrones de uso y contenido generado para optimizar nuestros modelos de IA.", "Descargo de responsabilidad de prueba alfa: La persistencia de datos no está garantizada durante esta fase.", "Restricción de edad: Los usuarios deben tener al menos 18 años para acceder a contenido para adultos." ] },
+      { h: "6. Ley aplicable y jurisdicción", p: [ "Regido por las leyes de la República de Corea.", "Jurisdicción exclusiva en el Tribunal del Distrito Central de Seúl." ] },
+      { h: "7. Información de contacto", p: [ "Empresa: DotDotDot Co. Ltd.", "Correo electrónico: dev@dot3company.com" ] }
     ]
   },
   fr: {
-    title: "Avis de non-responsabilité et Conditions d'utilisation myDelu",
+    title: "Avis de non-responsabilité et Conditions d'utilisation",
     last_updated: "Dernière mise à jour : 22 janvier 2026",
     sections: [
-      { h: "1. Limite de responsabilité", p: "Ce service est fourni 'EN L'ÉTAT'. DotDotDot Co. Ltd. décline toute responsabilité en cas de problème imprévu. La responsabilité totale est limitée à 100 $ ou au montant payé l'année passée." },
-      { h: "2. Responsabilité de l'utilisateur", p: "Vous êtes responsable du contenu créé. Veillez à respecter les droits des tiers. Vérifiez les résultats de l'IA avant toute publication." },
-      { h: "3. Propriété intellectuelle et monétisation", p: "Vous êtes propriétaire de votre contenu. La monétisation via les outils officiels myDelu est encouragée. La revente externe non autorisée est interdite." },
-      { h: "4. Comportements interdits", p: "Tolérance zéro pour les contenus haineux, violents ou nuisibles aux mineurs. En cas de violation, le compte sera suspendu et signalé aux autorités." },
-      { h: "5. Divers", p: "Persistance des données non garantie en phase Alpha. Contenu 19+ réservé aux 18 ans et plus. Loi applicable : République de Corée." }
+      { h: "1. Limite de responsabilité", p: [ "Fourni 'EN L'ÉTAT'. Sauf faute intentionnelle, la responsabilité est limitée à 100 $ ou au montant payé l'an dernier.", "Nous déclinons toute responsabilité pour les dommages indirects." ] },
+      { h: "2. Responsabilité et IA", p: [ "Responsabilité : Vous êtes seul responsable du contenu créé (texte, images) ; respectez les droits des tiers.", "IA : L'exactitude et la légalité ne sont pas garanties ; vérifiez tout avant publication." ] },
+      { h: "3. Propriété intellectuelle", p: [ "Propriété : Les droits vous appartiennent.", "Licence : Vous nous accordez une licence gratuite pour opérer, promouvoir et optimiser les modèles d'IA.", "Monétisation : L'utilisation officielle est encouragée ; la revente massive externe sans permission est interdite." ] },
+      { h: "4. Conduite interdite", p: [ "4.1 Interdictions strictes : Le contenu impliquant des violations de la sécurité des enfants, le terrorisme, les discours de haine ou le harcèlement est strictement interdit.", "4.2 Responsabilité exclusive : Vous êtes le seul créateur et éditeur. Toutes les conséquences juridiques sont entièrement votre responsabilité.", "4.3 Application : Nous nous réservons le droit de surveiller et de bannir définitivement les comptes sans préavis." ] },
+      { h: "5. Confidentialité et données", p: [ "Amélioration du service : Nous pouvons collecter et analyser les modèles d'utilisation et le contenu généré pour optimiser nos modèles d'IA.", "Avertissement de test alpha : La persistance des données n'est pas garantie pendant cette phase.", "Restriction d'âge : Les utilisateurs doivent avoir au moins 18 ans pour accéder au contenu pour adultes." ] },
+      { h: "6. Loi et juridiction", p: [ "Loi de la République de Corée.", "Litiges portés exclusivement devant le tribunal de district central de Séoul." ] },
+      { h: "7. Coordonnées", p: [ "Société : DotDotDot Co. Ltd.", "Email : dev@dot3company.com" ] }
     ]
   },
   vi: {
-    title: "Miễn trừ trách nhiệm và Điều khoản sử dụng myDelu",
+    title: "Miễn trừ trách nhiệm và Điều khoản sử dụng",
     last_updated: "Cập nhật lần cuối: 22 tháng 1, 2026",
     sections: [
-      { h: "1. Giới hạn trách nhiệm", p: "Dịch vụ được cung cấp 'nguyên trạng'. Chúng tôi không chịu trách nhiệm cho các vấn đề phát sinh ngoài ý muốn. Trách nhiệm tối đa không quá 100 USD hoặc số tiền bạn đã thanh toán trong 12 tháng qua." },
-      { h: "2. Trách nhiệm người dùng", p: "Bạn chịu hoàn toàn trách nhiệm về nội dung mình tạo ra. Hãy đảm bảo không vi phạm quyền của bên thứ ba. Kiểm tra kỹ kết quả từ AI trước khi công khai." },
-      { h: "3. Sở hữu trí tuệ và Kiếm tiền", p: "Bạn là chủ sở hữu nội dung. Chúng tôi khuyến khích kiếm tiền qua các tính năng chính thức của myDelu. Nghiêm cấm bán lại hoặc đăng tải trái phép trên các nền tảng khác." },
-      { h: "4. Hành vi bị cấm", p: "Nghiêm cấm nội dung bạo lực, thù ghét, xâm hại trẻ em hoặc Deepfake. Vi phạm sẽ bị khóa tài khoản và báo cáo với cơ quan chức năng." },
-      { h: "5. Khác", p: "Không bảo đảm lưu trữ dữ liệu trong giai đoạn Alpha. Nội dung 19+ chỉ dành cho người trên 18 tuổi. Áp dụng luật pháp Hàn Quốc." }
+      { h: "1. Giới hạn trách nhiệm", p: [ "Dịch vụ cung cấp 'nguyên trạng'. Trừ khi do lỗi cố ý, trách nhiệm không quá 100 USD hoặc số tiền đã thanh toán trong 12 tháng qua.", "Chúng tôi không chịu trách nhiệm cho thiệt hại gián tiếp." ] },
+      { h: "2. Trách nhiệm người dùng & IA", p: [ "Bạn chịu trách nhiệm về nội dung (văn bản, hình ảnh); không vi phạm quyền bên thứ ba.", "IA không bảo đảm chính xác; hãy tự kiểm tra trước khi đăng." ] },
+      { h: "3. Sở hữu trí tuệ", p: [ "Quyền sở hữu: Quyền sở hữu trí tuệ thuộc về bạn.", "Giấy phép: Bạn cấp cho chúng tôi giấy phép miễn phí để vận hành, quảng bá và tối ưu hóa mô hình AI.", "Kiếm tiền: Khuyến khích sử dụng tính năng chính thức; cấm bán lại hàng loạt bên ngoài mà không có sự cho phép." ] },
+      { h: "4. Hành vi bị cấm", p: [ "4.1 Cấm nghiêm ngặt: Nội dung liên quan đến vi phạm an toàn trẻ em, khủng bố, phát ngôn thù địch hoặc quấy rối bị nghiêm cấm.", "4.2 Trách nhiệm duy nhất: Bạn là người sáng tạo và xuất bản duy nhất. Mọi hậu quả pháp lý hoàn toàn thuộc trách nhiệm của bạn.", "4.3 Thực thi: Chúng tôi có quyền giám sát và cấm vĩnh viễn tài khoản mà không cần thông báo trước." ] },
+      { h: "5. Quyền riêng tư và dữ liệu", p: [ "Cải thiện dịch vụ: Chúng tôi có thể thu thập và phân tích các mẫu sử dụng và nội dung được tạo để tối ưu hóa mô hình AI.", "Tuyên bố từ chối trách nhiệm kiểm tra Alpha: Tính bền vững của dữ liệu không được đảm bảo trong giai đoạn này.", "Hạn chế độ tuổi: Người dùng phải từ 18 tuổi trở lên để truy cập nội dung dành cho người lớn." ] },
+      { h: "6. Luật áp dụng", p: [ "Luật Hàn Quốc.", "Tranh chấp giải quyết tại Tòa án Trung tâm Seoul." ] },
+      { h: "7. Thông tin liên hệ", p: [ "Công ty: DotDotDot Co. Ltd.", "Email: dev@dot3company.com" ] }
     ]
   },
   th: {
-    title: "ข้อสงวนสิทธิ์และเงื่อนไขการใช้งาน myDelu",
+    title: "ข้อสงวนสิทธิ์และเงื่อนไขการใช้งาน",
     last_updated: "อัปเดตล่าสุด: 22 มกราคม 2026",
     sections: [
-      { h: "1. การจำกัดความรับผิดชอบ", p: "บริการนี้จัดหาให้ 'ตามสภาพที่เป็นอยู่' บริษัทจะไม่รับผิดชอบต่อปัญหาที่ไม่ได้คาดการณ์ไว้ ความรับผิดชอบสูงสุดไม่เกิน 100 ดอลลาร์สหรัฐ หรือตามจำนวนเงินที่คุณชำระในช่วง 12 เดือนที่ผ่านมา" },
-      { h: "2. ความรับผิดชอบของผู้ใช้", p: "คุณเป็นผู้รับผิดชอบต่อเนื้อหาที่สร้างขึ้นทั้งหมด โปรดตรวจสอบว่าไม่ละเมิดสิทธิของบุคคลที่สาม และควรตรวจสอบเนื้อหาจาก AI ก่อนเผยแพร่ทุกครั้ง" },
-      { h: "3. ทรัพย์สินทางปัญญาและการสร้างรายได้", p: "คุณเป็นเจ้าของเนื้อหาที่สร้างขึ้น เราสนับสนุนการสร้างรายได้ผ่านฟีเจอร์ทางการของ myDelu แต่ห้ามนำไปขายต่อหรือเผยแพร่ภายนอกโดยไม่ได้รับอนุญาต" },
-      { h: "4. พฤติกรรมที่ต้องห้าม", p: "ห้ามเนื้อหาที่เกี่ยวข้องกับการคุกคามเด็ก ความรุนแรง หรือการใช้ Deepfake ในทางที่ผิด หากฝ่าฝืนจะถูกระงับบัญชีและแจ้งเจ้าหน้าที่ที่เกี่ยวข้อง" },
-      { h: "5. อื่นๆ", p: "ในช่วงการทดสอบ Alpha ไม่รับประกันการคงอยู่ของข้อมูล เนื้อหาสำหรับผู้ใหญ่ (19+) สำหรับผู้ที่มีอายุ 18 ปีขึ้นไปเท่านั้น ภายใต้กฎหมายของสาธารณรัฐเกาหลี" }
+      { h: "1. การจำกัดความรับผิดชอบ", p: [ "ให้บริการ 'ตามสภาพที่เป็นอยู่' ความรับผิดสูงสุดไม่เกิน 100 ดอลลาร์สหรัฐ ยกเว้นกรณีประมาทเลินเล่ออย่างร้ายแรง", "บริษัทจะไม่รับผิดชอบต่อความเสียหายทางอ้อม" ] },
+      { h: "2. ความรับผิดชอบต่อเนื้อหาและ AI", p: [ "คุณรับผิดชอบเนื้อหาทั้งหมด (ข้อความ, ภาพ); อย่าละเมิดสิทธิผู้อื่น", "AI ไม่รับประกันความถูกต้อง; โปรดตรวจสอบก่อนเผยแพร่" ] },
+      { h: "3. ทรัพย์สินทางปัญญา", p: [ "กรรมสิทธิ์: สิทธิ์ในทรัพย์สินทางปัญญาเป็นของคุณ", "ใบอนุญาต: คุณมอบใบอนุญาตฟรีให้เราดำเนินการ ส่งเสริม และเพิ่มประสิทธิภาพโมเดล AI", "การสร้างรายได้: สนับสนุนการใช้คุณสมบัติอย่างเป็นทางการ; ห้ามขายต่อจำนวนมากภายนอกโดยไม่ได้รับอนุญาต" ] },
+      { h: "4. พฤติกรรมต้องห้าม", p: [ "4.1 ข้อห้ามเคร่งครัด: เนื้อหาที่เกี่ยวข้องกับการละเมิดความปลอดภัยของเด็ก การก่อการร้าย คำพูดแสดงความเกลียดชัง หรือการล่วงละเมิดเป็นสิ่งต้องห้ามอย่างเคร่งครัด", "4.2 ความรับผิดชอบแต่เพียงผู้เดียว: คุณเป็นผู้สร้างและผู้จัดพิมพ์แต่เพียงผู้เดียว ผลทางกฎหมายทั้งหมดเป็นความรับผิดชอบของคุณทั้งหมด", "4.3 การบังคับใช้: เราขอสงวนสิทธิ์ในการตรวจสอบและแบนบัญชีอย่างถาวรโดยไม่ต้องแจ้งให้ทราบล่วงหน้า" ] },
+      { h: "5. ความเป็นส่วนตัวและข้อมูล", p: [ "การปรับปรุงบริการ: เราอาจรวบรวมและวิเคราะห์รูปแบบการใช้งานและเนื้อหาที่สร้างขึ้นเพื่อเพิ่มประสิทธิภาพโมเดล AI ของเรา", "ข้อจำกัดความรับผิดชอบในการทดสอบอัลฟ่า: ความคงอยู่ของข้อมูลไม่ได้รับประกันในระยะนี้", "การจำกัดอายุ: ผู้ใช้ต้องมีอายุอย่างน้อย 18 ปีเพื่อเข้าถึงเนื้อหาสำหรับผู้ใหญ่" ] },
+      { h: "6. กฎหมายและเขตอำนาจศาล", p: [ "ภายใต้กฎหมายเกาหลีใต้", "ข้อพิพาทจะถูกตัดสินที่ศาลแขวงกลางกรุงโซล" ] },
+      { h: "7. ข้อมูลติดต่อ", p: [ "บริษัท: DotDotDot Co. Ltd.", "อีเมล: dev@dot3company.com" ] }
     ]
   },
   id: {
-    title: "Penafian dan Ketentuan Penggunaan myDelu",
+    title: "Penafian dan Ketentuan Penggunaan",
     last_updated: "Pembaruan Terakhir: 22 Januari 2026",
     sections: [
-      { h: "1. Batasan Tanggung Jawab", p: "Layanan ini disediakan 'APA ADANYA'. Kami tidak bertanggung jawab atas masalah yang tidak terduga. Tanggung jawab total tidak akan melebihi $100 atau jumlah yang Anda bayarkan dalam 12 bulan terakhir." },
-      { h: "2. Tanggung Jawab Pengguna", p: "Anda bertanggung jawab penuh atas konten yang Anda buat. Pastikan tidak melanggar hak pihak ketiga. Tinjau hasil AI sebelum dipublikasikan." },
-      { h: "3. Hak Kekayaan Intelektual & Monetisasi", p: "Anda adalah pemilik konten Anda. Monetisasi melalui fitur resmi myDelu sangat disambut. Penjualan kembali di platform eksternal tanpa izin dilarang." },
-      { h: "4. Larangan dan Tindakan", p: "Dilarang keras konten kekerasan, kebencian, eksploitasi anak, atau penyalahgunaan Deepfake. Pelanggar akan diblokir dan dilaporkan ke pihak berwajib." },
-      { h: "5. Lain-lain", p: "Data tidak dijamin tersimpan selama fase Alpha Test. Konten 19+ hanya untuk usia 18 ke atas. Tunduk pada hukum Republik Korea." }
+      { h: "1. Batasan Tanggung Jawab", p: [ "Disediakan 'APA ADANYA'. Kecuali dolo, tanggung jawab total maksimal $100.", "Kami tidak bertanggung jawab atas kerugian tidak langsung." ] },
+      { h: "2. Tanggung Jawab Pengguna & AI", p: [ "Anda bertanggung jawab atas konten (teks, gambar); jangan langgar hak orang lain.", "AI tidak dijamin akurat; periksa sebelum publikasi." ] },
+      { h: "3. Kekayaan Intelektual", p: [ "Kepemilikan: Hak kekayaan intelektual adalah milik Anda.", "Lisensi: Anda memberikan lisensi gratis kepada kami untuk mengoperasikan, mempromosikan, dan mengoptimalkan model AI.", "Monetisasi: Penggunaan fitur resmi didorong; dilarang menjual kembali secara massal di luar tanpa izin." ] },
+      { h: "4. Perilaku Terlarang", p: [ "4.1 Larangan Ketat: Konten yang melibatkan pelanggaran keselamatan anak, terorisme, ujaran kebencian, atau pelecehan dilarang keras.", "4.2 Tanggung Jawab Tunggal: Anda adalah satu-satunya pencipta dan penerbit. Semua konsekuensi hukum sepenuhnya menjadi tanggung jawab Anda.", "4.3 Penegakan: Kami berhak memantau dan melarang akun secara permanen tanpa pemberitahuan." ] },
+      { h: "5. Privasi dan Data", p: [ "Peningkatan Layanan: Kami dapat mengumpulkan dan menganalisis pola penggunaan dan konten yang dihasilkan untuk mengoptimalkan model AI kami.", "Penafian Uji Alfa: Persistensi data tidak dijamin selama fase ini.", "Pembatasan Usia: Pengguna harus berusia minimal 18 tahun untuk mengakses konten dewasa." ] },
+      { h: "6. Hukum dan Yurisdiksi", p: [ "Tunduk pada hukum Republik Korea.", "Sengketa diselesaikan di Pengadilan Distrik Pusat Seoul." ] },
+      { h: "7. Informasi Kontak", p: [ "Perusahaan: DotDotDot Co. Ltd.", "Email: dev@dot3company.com" ] }
+    ]
+  },
+  de: {
+    title: "myDelu Haftungsausschluss und Bedingungen",
+    last_updated: "Zuletzt aktualisiert: 22. Januar 2026",
+    sections: [
+      { h: "1. Haftungsbeschränkung", p: [ "Bereitstellung 'WIE BESEHEN'. Sofern nicht vorsätzlich, ist die Haftung auf 100 $ begrenzt.", "Keine Haftung für unvorhergesehene indirekte Schäden." ] },
+      { h: "2. Nutzerverantwortung & KI", p: [ "Sie tragen die Verantwortung für alle Inhalte (Text, Bild); keine Rechte Dritter verletzen.", "KI-Ergebnisse sind nicht garantiert; Prüfung vor Veröffentlichung erforderlich." ] },
+      { h: "3. Geistiges Eigentum", p: [ "Eigentum: Geistige Eigentumsrechte gehören Ihnen.", "Lizenz: Sie gewähren uns eine kostenlose Lizenz zur Nutzung, Förderung und Optimierung von KI-Modellen.", "Monetarisierung: Offizielle Funktionen werden gefördert; Massenweiterverkauf ohne Genehmigung ist verboten." ] },
+      { h: "4. Verbotenes Verhalten", p: [ "4.1 Strenge Verbote: Inhalte, die Verletzungen der Kindersicherheit, Terrorismus, Hassrede oder Belästigung beinhalten, sind strengstens verboten.", "4.2 Alleinige Verantwortung: Sie sind der alleinige Schöpfer und Herausgeber. Alle rechtlichen Konsequenzen liegen vollständig in Ihrer Verantwortung.", "4.3 Durchsetzung: Wir behalten uns das Recht vor, Konten ohne Vorankündigung zu überwachen und dauerhaft zu sperren." ] },
+      { h: "5. Datenschutz und Daten", p: [ "Serviceverbesserung: Wir können Nutzungsmuster und generierte Inhalte sammeln und analysieren, um unsere KI-Modelle zu optimieren.", "Alpha-Test-Haftungsausschluss: Datenpersistenz ist in dieser Phase nicht garantiert.", "Altersbeschränkung: Benutzer müssen mindestens 18 Jahre alt sein, um auf Inhalte für Erwachsene zuzugreifen." ] },
+      { h: "6. Recht & Gerichtsstand", p: [ "Es gilt das Recht der Republik Korea.", "Gerichtsstand ist das Zentrale Bezirksgericht Seoul." ] },
+      { h: "7. Kontaktinformationen", p: [ "Unternehmen: DotDotDot Co. Ltd.", "E-Mail: dev@dot3company.com" ] }
     ]
   }
 };
 
-export function getDisclaimerLanguage(countryCode: string): DisclaimerLanguage {
-  const languageMap: Record<string, DisclaimerLanguage> = {
-    'kr': 'ko',
-    'ko': 'ko',
-    'us': 'en',
-    'en': 'en',
-    'gb': 'en',
-    'jp': 'ja',
-    'ja': 'ja',
-    'cn': 'zh-CN',
-    'zh': 'zh-CN',
-    'tw': 'zh-TW',
-    'hk': 'zh-TW',
-    'es': 'es',
-    'mx': 'es',
-    'ar': 'es',
-    'fr': 'fr',
-    'ca': 'fr',
-    'vn': 'vi',
-    'vi': 'vi',
-    'th': 'th',
-    'id': 'id',
-    'ph': 'en',
-    'pt': 'en',
-    'br': 'en',
-    'ru': 'en',
-    'in': 'en',
-    'hi': 'en',
-  };
-  return languageMap[countryCode.toLowerCase()] || 'en';
-}
+import { CountryCode } from '@/lib/countryConfig';
 
-export function getDisclaimerContent(countryCode: string): DisclaimerContent {
-  const lang = getDisclaimerLanguage(countryCode);
-  return DISCLAIMER_TERMS[lang];
+const COUNTRY_TO_DISCLAIMER_LANG: Partial<Record<CountryCode, DisclaimerLanguage>> = {
+  'kr': 'ko',
+  'us': 'en',
+  'jp': 'ja',
+  'cn': 'zh-CN',
+  'es': 'es',
+  'ph': 'en',
+  'th': 'th',
+  'in': 'en',
+  'ru': 'en',
+  'pt': 'en'
+};
+
+export function getDisclaimerContent(countryCode: CountryCode): DisclaimerContent {
+  const lang = COUNTRY_TO_DISCLAIMER_LANG[countryCode] || 'en';
+  return DISCLAIMER_TERMS[lang] || DISCLAIMER_TERMS['en'];
 }

@@ -1273,7 +1273,7 @@ export default function SharePage() {
                   <h3 className="text-white font-semibold mb-2">
                     {section.h}
                   </h3>
-                  <p>{section.p}</p>
+                  <div className="space-y-2">{section.p.map((paragraph, pIndex) => (<p key={pIndex}>{paragraph}</p>))}</div>
                 </section>
               ))}
               <div className="pt-4 border-t border-slate-700 text-center">
