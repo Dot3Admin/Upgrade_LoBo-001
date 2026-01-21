@@ -4,7 +4,6 @@ import { Copy, Check, AlertTriangle, Loader2 } from 'lucide-react';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { VisuallyHidden } from '@radix-ui/react-visually-hidden';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
 import { useToast } from '@/hooks/use-toast';
 import { useTranslation } from 'react-i18next';
 import type { CharacterMetadata } from '@shared/schema';
@@ -54,8 +53,6 @@ export function SafeShareModal({
 
   const [currentStep, setCurrentStep] = useState<MainStep>(1);
   const [currentShareId, setCurrentShareId] = useState<string | null>(shareId || null);
-  const [checkedAnonymization, setCheckedAnonymization] = useState(false);
-  const [checkedResponsibility, setCheckedResponsibility] = useState(false);
   const [isCopied, setIsCopied] = useState(false);
   const [previewOpened, setPreviewOpened] = useState(false);
 
@@ -114,8 +111,6 @@ export function SafeShareModal({
     if (isOpen) {
       setCurrentStep(1);
       setCurrentShareId(shareId || null);
-      setCheckedAnonymization(false);
-      setCheckedResponsibility(false);
       setIsCopied(false);
       setPreviewOpened(false);
       setShareError(false);
@@ -238,7 +233,8 @@ export function SafeShareModal({
     }
   }, [currentShareId]);
 
-  const canCopy = currentStep === 4 && checkedAnonymization && checkedResponsibility && currentShareId;
+  // V563: 통합 버튼 방식 - 체크박스 없이 버튼 활성화
+  const canCopy = currentStep === 4 && currentShareId;
 
   const handleCopyLink = useCallback(async () => {
     if (!canCopy) return;
@@ -256,6 +252,7 @@ export function SafeShareModal({
         duration: 3000,
       });
 
+      // V563: 통합 버튼 방식 - 클릭 시 동의한 것으로 처리
       await fetch('/api/share/log-share-action', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -263,8 +260,8 @@ export function SafeShareModal({
           shareId: currentShareId,
           action: 'copy_link',
           consentTimestamp: new Date().toISOString(),
-          anonymizationConfirmed: checkedAnonymization,
-          responsibilityConfirmed: checkedResponsibility,
+          anonymizationConfirmed: true,
+          responsibilityConfirmed: true,
         })
       }).catch(console.error);
 
@@ -278,7 +275,7 @@ export function SafeShareModal({
         variant: "destructive",
       });
     }
-  }, [canCopy, currentShareId, checkedAnonymization, checkedResponsibility, toast, t, onClose]);
+  }, [canCopy, currentShareId, toast, t, onClose]);
 
   const getStepStatus = (step: MainStep): 'processing' | 'done' | 'waiting' | 'active' => {
     if (step < currentStep) return 'done';
@@ -354,41 +351,12 @@ export function SafeShareModal({
             {t('btn_preview')}
           </Button>
 
-          {/* Checkboxes & Share Button */}
+          {/* V563: 통합 동의 문구 & 버튼 */}
           <div className={`space-y-3 pt-2 transition-opacity ${!currentShareId ? 'opacity-50' : 'opacity-100'}`}>
-            <div className="flex items-start gap-3">
-              <Checkbox
-                id="check-anon"
-                checked={checkedAnonymization}
-                onCheckedChange={(checked) => setCheckedAnonymization(!!checked)}
-                disabled={!currentShareId}
-                className="mt-1 border-purple-400 data-[state=checked]:bg-purple-600 data-[state=checked]:border-purple-600 data-[state=checked]:text-white disabled:opacity-50 disabled:cursor-not-allowed"
-                data-testid="checkbox-anonymization"
-              />
-              <label 
-                htmlFor="check-anon" 
-                className={`text-xs leading-relaxed whitespace-pre-line ${!currentShareId ? 'text-purple-400 cursor-not-allowed' : 'text-purple-700 cursor-pointer'}`}
-              >
-                {t('check_1')}
-              </label>
-            </div>
-
-            <div className="flex items-start gap-3">
-              <Checkbox
-                id="check-resp"
-                checked={checkedResponsibility}
-                onCheckedChange={(checked) => setCheckedResponsibility(!!checked)}
-                disabled={!currentShareId}
-                className="mt-1 border-purple-400 data-[state=checked]:bg-purple-600 data-[state=checked]:border-purple-600 data-[state=checked]:text-white disabled:opacity-50 disabled:cursor-not-allowed"
-                data-testid="checkbox-responsibility"
-              />
-              <label 
-                htmlFor="check-resp" 
-                className={`text-xs leading-relaxed whitespace-pre-line ${!currentShareId ? 'text-purple-400 cursor-not-allowed' : 'text-purple-700 cursor-pointer'}`}
-              >
-                {t('check_2')}
-              </label>
-            </div>
+            {/* 통합 동의 안내 문구 */}
+            <p className={`text-xs text-center leading-relaxed px-2 ${!currentShareId ? 'text-purple-400' : 'text-purple-600'}`}>
+              {t('consent_msg')}
+            </p>
 
             <Button
               onClick={handleCopyLink}
@@ -410,7 +378,7 @@ export function SafeShareModal({
               ) : (
                 <>
                   <Copy className="w-5 h-5 mr-2" />
-                  {t('btn_copy')}
+                  {t('btn_copy_agree')}
                 </>
               )}
             </Button>
