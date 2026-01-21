@@ -6254,8 +6254,12 @@ export default function CallNAskUnified({
         console.log(`[🎬 V569] Scene regeneration guard released (empty displayedMessages)`);
         regenerationJustCompletedRef.current = true;
         regenerationStartIndexRef.current = null;
-        setRegeneratingSceneIndex(null);
-        setGeneratingSceneNumber(null);
+        
+        // 🎬 V574: 인디케이터 타이밍 동기화
+        requestAnimationFrame(() => {
+          setRegeneratingSceneIndex(null);
+          setGeneratingSceneNumber(null);
+        });
         regenerationBackupRef.current = null;
         return;
       }
@@ -6339,8 +6343,13 @@ export default function CallNAskUnified({
       // 🎬 V563.4: 재생성 직후 플래그 설정 - 다음 query에서 Step 126 필터링 건너뛰기
       regenerationJustCompletedRef.current = true;
       regenerationStartIndexRef.current = null;
-      setRegeneratingSceneIndex(null);
-      setGeneratingSceneNumber(null); // 🎬 V552: 재생성 완료 시 Scene 번호 리셋
+      
+      // 🎬 V574: 인디케이터 타이밍 동기화 - displayedMessages 렌더링 후 인디케이터 off
+      // requestAnimationFrame을 사용하여 콘텐츠가 화면에 렌더링된 후 인디케이터를 끔
+      requestAnimationFrame(() => {
+        setRegeneratingSceneIndex(null);
+        setGeneratingSceneNumber(null); // 🎬 V552: 재생성 완료 시 Scene 번호 리셋
+      });
       regenerationBackupRef.current = null; // 🎬 V552.2: 재생성 성공 시 백업 정리
     }
   }, [isWaitingForResponse, regeneratingSceneIndex, displayedMessages.length]);
