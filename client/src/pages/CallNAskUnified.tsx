@@ -10630,11 +10630,15 @@ export default function CallNAskUnified({
     // 메시지가 비어있으면 UI 클리어
     // 🎬 V160.9: 단, 불러온 팬픽이 있으면 클리어하지 않음
     // loadedDisplayedMessagesLengthRef > 0 이면 라이브러리에서 불러온 콘텐츠가 있는 상태
+    // 🎬 V569.2: Scene 재생성 중에도 클리어 방지
     if (!sessionFilteredMessages || sessionFilteredMessages.length === 0) {
       const isLibraryLoaded = loadedDisplayedMessagesLengthRef.current > 0;
+      // 🎬 V569.2: 재생성 중일 때도 클리어 건너뛰기
+      const isRegeneration = regenerationJustCompletedRef.current || regenerationStartIndexRef.current !== null;
       if (
         (displayedMessages.length > 0 || messageQueueRef.current.length > 0) &&
-        !isLibraryLoaded
+        !isLibraryLoaded &&
+        !isRegeneration
       ) {
         console.log(
           `[🎬 Step 44] 메시지 클리어 감지 (session filtered), UI 리셋`,
