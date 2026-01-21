@@ -10,6 +10,7 @@ import { ensureAuthorUuid } from "@/hooks/useSummonAuthor";
 import { useTranslation } from 'react-i18next';
 import { ReportModal } from '@/components/ReportModal';
 import { CountryCode } from '@/lib/countryConfig';
+import { getDisclaimerContent } from '@/lib/disclaimerTerms';
 import { SummonBridge } from '@/components/SummonBridge';
 import { hydrateStoryTemplate } from '@shared/characterAnonymizer';
 import type { CharacterMetadata } from '@shared/schema';
@@ -530,6 +531,7 @@ export default function SharePage() {
   const userCountry = getUserCountry();
   const langKey = SHARE_LANG_MAP[userCountry] || 'en';
   const pageT = SHARE_PAGE_TRANSLATIONS[langKey] || SHARE_PAGE_TRANSLATIONS['en'];
+  const disclaimerContent = useMemo(() => getDisclaimerContent(userCountry), [userCountry]);
   
   // ❤️ V2.0: 좋아요 상태
   const [isLiked, setIsLiked] = useState(false);
@@ -1256,48 +1258,26 @@ export default function SharePage() {
           language={userCountry}
         />
 
-        {/* 📜 V530: Disclaimer & Terms Modal */}
+        {/* 📜 V530 + V577: Disclaimer & Terms Modal - 10개국어 지원 */}
         <Dialog open={showDisclaimerModal} onOpenChange={setShowDisclaimerModal}>
           <DialogContent className="bg-slate-900 border-slate-700 max-w-2xl max-h-[80vh] overflow-y-auto">
             <DialogHeader>
               <DialogTitle className="text-white flex items-center gap-2">
                 <FileText className="w-5 h-5 text-cyan-400" />
-                {t('sharePage.disclaimerTitle')}
+                {disclaimerContent.title}
               </DialogTitle>
             </DialogHeader>
             <div className="space-y-4 pt-2 text-slate-300 text-sm leading-relaxed">
-              <section>
-                <h3 className="text-white font-semibold mb-2">1. {t('sharePage.natureOfContent')}</h3>
-                <p>{t('sharePage.natureOfContentDesc')}</p>
-              </section>
-              
-              <section>
-                <h3 className="text-white font-semibold mb-2">2. {t('sharePage.noRealPerson')}</h3>
-                <p>{t('sharePage.noRealPersonDesc')}</p>
-              </section>
-              
-              <section>
-                <h3 className="text-white font-semibold mb-2">3. {t('sharePage.userResponsibility')}</h3>
-                <p>{t('sharePage.userResponsibilityDesc')}</p>
-              </section>
-              
-              <section>
-                <h3 className="text-white font-semibold mb-2">4. {t('sharePage.noWarranty')}</h3>
-                <p>{t('sharePage.noWarrantyDesc')}</p>
-              </section>
-              
-              <section>
-                <h3 className="text-white font-semibold mb-2">5. {t('sharePage.limitationOfLiability')}</h3>
-                <p>{t('sharePage.limitationOfLiabilityDesc')}</p>
-              </section>
-              
-              <section>
-                <h3 className="text-white font-semibold mb-2">6. {t('sharePage.ageRestriction')}</h3>
-                <p>{t('sharePage.ageRestrictionDesc')}</p>
-              </section>
-              
+              {disclaimerContent.sections.map((section, index) => (
+                <section key={index}>
+                  <h3 className="text-white font-semibold mb-2">
+                    {section.h}
+                  </h3>
+                  <p>{section.p}</p>
+                </section>
+              ))}
               <div className="pt-4 border-t border-slate-700 text-center">
-                <p className="text-xs text-slate-500">{t('sharePage.lastUpdated')}</p>
+                <p className="text-xs text-slate-500">{disclaimerContent.last_updated}</p>
               </div>
             </div>
           </DialogContent>

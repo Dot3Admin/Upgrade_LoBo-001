@@ -114,6 +114,7 @@ import { SmartChip, type SmartChipData } from "@/components/SmartChip";
 import { DeepDivePanel } from "@/components/DeepDivePanel";
 import { TeaserCarousel, type TeaserCard } from "@/components/TeaserCarousel";
 import { COUNTRY_CONFIGS, type CountryCode } from "@/lib/countryConfig";
+import { getDisclaimerContent } from "@/lib/disclaimerTerms";
 import { useToast } from "@/hooks/use-toast";
 import { useSSE } from "@/hooks/useSSE";
 import ReactMarkdown from "react-markdown";
@@ -11413,6 +11414,7 @@ export default function CallNAskUnified({
   };
 
   const countryConfig = COUNTRY_CONFIGS[selectedCountry];
+  const disclaimerContent = useMemo(() => getDisclaimerContent(selectedCountry), [selectedCountry]);
 
   // 🎯 Shadow Provoker v2: Provoker Items 쿼리 (72h TTL, Freshness Bias)
   interface ProvokerItem {
@@ -17143,88 +17145,28 @@ export default function CallNAskUnified({
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* 📜 V530: Disclaimer & Terms of Use Modal */}
+      {/* 📜 V530 + V577: Disclaimer & Terms of Use Modal - 10개국어 지원 */}
       <Dialog open={showDisclaimerModal} onOpenChange={setShowDisclaimerModal}>
         <DialogContent className="bg-slate-900 border-slate-700 max-w-2xl max-h-[80vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle className="text-white flex items-center gap-2">
               <FileText className="w-5 h-5 text-cyan-400" />
-              Disclaimer & Terms of Use
+              {disclaimerContent.title}
             </DialogTitle>
           </DialogHeader>
           <div className="space-y-4 pt-2 text-slate-300 text-sm leading-relaxed">
-            <section>
-              <h3 className="text-white font-semibold mb-2">
-                1. Nature of Content
-              </h3>
-              <p>
-                myDelu is an AI-powered creative writing platform. All
-                characters, stories, dialogues, and scenarios generated through
-                this service are entirely fictional and are created solely for
-                entertainment and creative purposes.
-              </p>
-            </section>
-
-            <section>
-              <h3 className="text-white font-semibold mb-2">
-                2. No Real Person Representation
-              </h3>
-              <p>
-                The characters and narratives produced do not represent,
-                endorse, or reflect the views, beliefs, opinions, or identities
-                of any real person, living or deceased, or any real organization
-                or entity. Any resemblance to actual persons or events is purely
-                coincidental and unintentional.
-              </p>
-            </section>
-
-            <section>
-              <h3 className="text-white font-semibold mb-2">
-                3. User Responsibility
-              </h3>
-              <p>
-                Users are responsible for their use of the generated content.
-                Users agree not to use the platform to create content that is
-                defamatory, harassing, or infringing on the rights of others.
-                Users should exercise discretion when sharing generated content
-                publicly.
-              </p>
-            </section>
-
-            <section>
-              <h3 className="text-white font-semibold mb-2">4. No Warranty</h3>
-              <p>
-                The service is provided "as is" without warranties of any kind.
-                We do not guarantee the accuracy, completeness, or reliability
-                of any generated content.
-              </p>
-            </section>
-
-            <section>
-              <h3 className="text-white font-semibold mb-2">
-                5. Limitation of Liability
-              </h3>
-              <p>
-                myDelu and its operators shall not be liable for any damages
-                arising from the use of this service or the content generated
-                through it.
-              </p>
-            </section>
-
-            <section>
-              <h3 className="text-white font-semibold mb-2">
-                6. Age Restriction
-              </h3>
-              <p>
-                Users must be at least 18 years of age to access content marked
-                as adult (+19). By enabling adult content filters, users confirm
-                they meet this age requirement.
-              </p>
-            </section>
+            {disclaimerContent.sections.map((section, index) => (
+              <section key={index}>
+                <h3 className="text-white font-semibold mb-2">
+                  {section.h}
+                </h3>
+                <p>{section.p}</p>
+              </section>
+            ))}
 
             <div className="pt-4 border-t border-slate-700 text-center">
               <p className="text-xs text-slate-500">
-                Last updated: January 2026
+                {disclaimerContent.last_updated}
               </p>
             </div>
           </div>
