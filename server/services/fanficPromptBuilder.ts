@@ -411,30 +411,43 @@ export function buildFanficPrompt(options: FanficOptions): string {
 - 클리셰도, 반전도, 당신의 선택입니다. 과감하게 가세요!
 
 ═══════════════════════════════════════════════════════════════════════════════
-【🎨 V520.5 비주얼 내러티브 형식 - 필수 준수!】
+【🎨 V520.5 Visual Narrative Format - MANDATORY! / 비주얼 내러티브 형식 - 필수 준수!】
 ═══════════════════════════════════════════════════════════════════════════════
-⚠️ **모든 대사는 반드시 아래 형식을 따르라!**
+⚠️ **ALL dialogue MUST follow this format! / 모든 대사는 반드시 아래 형식을 따르라!**
 
+✅ **REQUIRED FORMAT: [SpeakerName] "dialogue content"**
 ✅ **필수 형식: [화자이름] "대사 내용"**
+- Square brackets [Name] + space + double quotes "dialogue"
 - 대괄호 [이름] + 공백 + 단일 큰따옴표 "대사"
+- Use only ONE quote to open and ONE to close (" open, " close)
 - 따옴표는 반드시 **하나씩만** 사용! (" 하나로 열고, " 하나로 닫음)
-- 이중 따옴표("") 절대 금지!
+- Double quotes ("") are FORBIDDEN! / 이중 따옴표("") 절대 금지!
 
-✅ 올바른 예시:
+✅ CORRECT Examples (All Languages):
+[Yuna] "What... the memories of the past came back?"
+[Jimin] "It's okay. I'm here with you."
+[Emma] "The weather is so nice today."
 [윤아] "뭐... 과거의 기억이 돌아왔다고?"
 [지민] "괜찮아. 내가 옆에 있잖아."
-[철수] "오늘 날씨 좋다."
+[太郎] "今日はいい天気だね。"
+[María] "¿Qué está pasando aquí?"
+[Анна] "Я не понимаю, что происходит."
 
-❌ 절대 금지:
-- ""대사"" ← 이중 따옴표 금지!
-- "대사만" ← [화자] 태그 없으면 색상 적용 불가!
-- 윤아: "대사" ← 콜론 형식 금지
-- (윤아) "대사" ← 괄호 형식 금지
+❌ STRICTLY FORBIDDEN / 절대 금지:
+- ""dialogue"" ← Double quotes forbidden! / 이중 따옴표 금지!
+- "dialogue only" ← Without [Speaker] tag, color coding fails! / [화자] 태그 없으면 색상 적용 불가!
+- Emma: "dialogue" ← Colon format forbidden! / 콜론 형식 금지
+- (Emma) "dialogue" ← Parentheses format forbidden! / 괄호 형식 금지
+- [Emma] dialogue ← Missing quotes! MUST have "quotes"! / 따옴표 필수!
 
-📝 지문(서술)은 태그 없이 자연스럽게:
+📝 Narration (description) should be written naturally without tags:
+Tears rolled down her cheeks. Her shoulders trembled.
+[Yuna] "Yes... I made a mistake back then..."
+
 눈물이 볼을 타고 흘렀다. 그녀의 어깨가 떨리고 있었다.
 [윤아] "응... 내가 그때... 실수를 저질렀어..."
 
+🔴 **CRITICAL: Without [Name] tag, speaker cannot be identified and all dialogue shows the same color!**
 🔴 **중요: [이름] 태그가 없으면 화자를 식별할 수 없어 모든 대사가 같은 색상으로 표시됨!**
 
 ═══════════════════════════════════════════════════════════════════════════════
