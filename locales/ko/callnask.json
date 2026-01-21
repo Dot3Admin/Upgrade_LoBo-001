@@ -95,7 +95,9 @@
     "directSceneContext": "직접 Scene 맥락"
   },
   "footer": {
-    "disclaimer": "myDelu는 AI 기반 창작 플랫폼입니다. 생성된 모든 캐릭터와 이야기는 허구이며, 실제 인물이나 단체를 대표하지 않습니다."
+    "platform_description": "myDelu는 AI 기반 창작 글쓰기 플랫폼입니다. 생성된 모든 캐릭터와 스토리는 허구이며, 실제 인물이나 단체의 견해나 정체성을 대변하지 않습니다.",
+    "disclaimer_terms": "이용약관 및 면책조항",
+    "report_bugs": "버그 신고 및 제안"
   },
   "relationshipOptions": {
     "hatred": "혐오하는 관계",

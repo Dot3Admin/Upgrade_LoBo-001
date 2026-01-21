@@ -91,7 +91,9 @@
     "directSceneContext": "Direktang Scene Context"
   },
   "footer": {
-    "disclaimer": "Ang myDelu ay isang AI-powered creative writing platform. Lahat ng mga karakter at kwento na nabuo ay fictional at hindi kumakatawan sa mga pananaw o pagkakakilanlan ng sinumang tunay na tao o entity."
+    "platform_description": "Ang myDelu ay isang AI-powered na creative writing platform. Lahat ng mga character at kuwento na nabuo ay kathang-isip at hindi kumakatawan sa mga pananaw o pagkakakilanlan ng sinumang tunay na tao o entidad.",
+    "disclaimer_terms": "Disclaimer at Mga Tuntunin ng Paggamit",
+    "report_bugs": "Mag-ulat ng Bugs at Magmungkahi"
   },
   "relationshipOptions": {
     "hatred": "Relasyong may galit",

@@ -91,7 +91,9 @@
     "directSceneContext": "直接Sceneコンテキスト"
   },
   "footer": {
-    "disclaimer": "myDeluはAI搭載のクリエイティブライティングプラットフォームです。生成されたすべてのキャラクターとストーリーはフィクションであり、実在の人物や団体の見解やアイデンティティを表すものではありません。"
+    "platform_description": "myDeluはAI搭載の創作ライティングプラットフォームです。生成されたすべてのキャラクターとストーリーはフィクションであり、実在の人物や団体の見解やアイデンティティを代表するものではありません。",
+    "disclaimer_terms": "利用規約と免責事項",
+    "report_bugs": "バグ報告と提案"
   },
   "relationshipOptions": {
     "hatred": "憎悪関係",

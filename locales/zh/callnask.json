@@ -91,7 +91,9 @@
     "directSceneContext": "直接场景上下文"
   },
   "footer": {
-    "disclaimer": "myDelu是一个AI驱动的创意写作平台。所有生成的角色和故事都是虚构的，不代表任何真实人物或实体的观点或身份。"
+    "platform_description": "myDelu是一个AI驱动的创意写作平台。所有生成的角色和故事都是虚构的，不代表任何真实人物或实体的观点或身份。",
+    "disclaimer_terms": "免责声明和使用条款",
+    "report_bugs": "报告错误和建议"
   },
   "relationshipOptions": {
     "hatred": "仇恨关系",

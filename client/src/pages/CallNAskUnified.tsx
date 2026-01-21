@@ -16936,23 +16936,21 @@ export default function CallNAskUnified({
             data-testid="legal-disclaimer-home"
           >
             <p className="text-[12px] text-[#999] leading-relaxed">
-              myDelu is an AI-powered creative writing platform. All characters
-              and stories generated are fictional and do not represent the views
-              or identities of any real person or entity.
+              {t('callnask:footer.platform_description')}
             </p>
             <button
               onClick={() => setShowDisclaimerModal(true)}
               className="mt-4 text-[12px] text-cyan-500 hover:text-cyan-400 underline transition-colors pointer-events-auto py-3 px-4 min-h-[44px] inline-flex items-center justify-center"
               data-testid="link-disclaimer-terms"
             >
-              Disclaimer & Terms of Use
+              {t('callnask:footer.disclaimer_terms')}
             </button>
             <a
               href="mailto:dev@dot3company.com?subject=[myDelu Feedback]"
               className="mt-2 text-[12px] text-purple-400 hover:text-purple-300 underline transition-colors pointer-events-auto py-3 px-4 min-h-[44px] inline-flex items-center justify-center"
               data-testid="link-report-bugs"
             >
-              Report Bugs & Suggest
+              {t('callnask:footer.report_bugs')}
             </a>
           </div>
 
@@ -17145,7 +17143,7 @@ export default function CallNAskUnified({
         </AlertDialogContent>
       </AlertDialog>
 
-      {/* 📜 V530 + V577: Disclaimer & Terms of Use Modal - 10개국어 지원 */}
+      {/* 📜 V530 + V577: {t('callnask:footer.disclaimer_terms')} Modal - 10개국어 지원 */}
       <Dialog open={showDisclaimerModal} onOpenChange={setShowDisclaimerModal}>
         <DialogContent className="bg-slate-900 border-slate-700 max-w-2xl max-h-[80vh] overflow-y-auto">
           <DialogHeader>

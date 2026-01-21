@@ -91,7 +91,9 @@
     "directSceneContext": "Contexto Directo de Escena"
   },
   "footer": {
-    "disclaimer": "myDelu es una plataforma de escritura creativa impulsada por IA. Todos los personajes e historias generados son ficticios y no representan las opiniones o identidades de ninguna persona o entidad real."
+    "platform_description": "myDelu es una plataforma de escritura creativa impulsada por IA. Todos los personajes e historias generados son ficticios y no representan las opiniones ni identidades de ninguna persona o entidad real.",
+    "disclaimer_terms": "Descargo de responsabilidad y términos de uso",
+    "report_bugs": "Reportar errores y sugerencias"
   },
   "relationshipOptions": {
     "hatred": "Relación de odio",

@@ -95,7 +95,9 @@
     "directSceneContext": "Direct Scene Context"
   },
   "footer": {
-    "disclaimer": "myDelu is an AI-powered creative writing platform. All characters and stories generated are fictional and do not represent the views or identities of any real person or entity."
+    "platform_description": "myDelu is an AI-powered creative writing platform. All characters and stories generated are fictional and do not represent the views or identities of any real person or entity.",
+    "disclaimer_terms": "Disclaimer & Terms of Use",
+    "report_bugs": "Report Bugs & Suggest"
   },
   "relationshipOptions": {
     "hatred": "Hateful relationship",
