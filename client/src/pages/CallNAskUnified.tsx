@@ -13869,7 +13869,10 @@ export default function CallNAskUnified({
       // 🎬 V563.1: 첫 Scene 생성 시에만 sessionStartTimeRef 업데이트 - Step 126 필터링 통과 보장
       // 조건: displayedMessages가 비어있고 watchModeTurns도 비어있을 때 (진정한 첫 Scene)
       // 이미 진행 중인 세션에서는 기존 메시지를 보존하기 위해 업데이트하지 않음
-      const isFirstScene = displayedMessages.length === 0 && watchModeTurns.length === 0;
+      // 🎬 V573: 재생성 중일 때는 sessionStartTimeRef 업데이트 건너뛰기
+      // regeneratingSceneIndex !== null이면 V572에서 이미 설정한 값을 유지해야 함
+      const isRegeneration = regeneratingSceneIndex !== null;
+      const isFirstScene = displayedMessages.length === 0 && watchModeTurns.length === 0 && !isRegeneration;
       if (isFirstScene) {
         const newSessionStart = Date.now() - 2000; // 2초 버퍼 (서버 시간 동기화 오차 보정)
         sessionStartTimeRef.current = newSessionStart;
@@ -14063,7 +14066,10 @@ export default function CallNAskUnified({
     // 🎯 Step 59: Hot Topic은 시스템 생성 질문이므로 Deep Search 리셋 안함
     // 🌐 V545: 스토리 언어 우선 사용
     // 🎬 V563.1: 첫 Scene 생성 시에만 sessionStartTimeRef 업데이트
-    const isFirstScene = displayedMessages.length === 0 && watchModeTurns.length === 0;
+    // 🎬 V573: 재생성 중일 때는 sessionStartTimeRef 업데이트 건너뛰기
+      // regeneratingSceneIndex !== null이면 V572에서 이미 설정한 값을 유지해야 함
+      const isRegeneration = regeneratingSceneIndex !== null;
+      const isFirstScene = displayedMessages.length === 0 && watchModeTurns.length === 0 && !isRegeneration;
     if (isFirstScene) {
       const newSessionStart = Date.now() - 2000;
       sessionStartTimeRef.current = newSessionStart;
