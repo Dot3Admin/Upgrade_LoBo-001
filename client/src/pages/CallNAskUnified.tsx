@@ -6889,6 +6889,12 @@ export default function CallNAskUnified({
       setGeneratingSceneNumber(scene.sceneNumber); // 🎬 V552: 재생성 시 Scene 번호 고정
       setCurrentSceneNumber(scene.sceneNumber);
 
+      // 🎬 V568: 씬 재생성 전 가드 상태 초기화
+      // submitQuestion 내부의 isWaitingForResponse 가드에 의해 차단되는 것을 방지
+      setIsWaitingForResponse(false);
+      isWaitingForResponseRef.current = false;
+      console.log(`[🎬 V568] Reset waiting guards before scene regeneration`);
+
       // Scene 재생성 트리거
       const regeneratePrompt =
         directorsNoteFields.coreSituation.trim() ||
@@ -6900,6 +6906,8 @@ export default function CallNAskUnified({
         }),
         description: t("callnask:toast.sceneRegeneratingDesc"),
       });
+      
+      console.log(`[🎬 V568] Calling submitQuestion for scene regeneration: "${regeneratePrompt.substring(0, 50)}..."`);
       submitQuestion(regeneratePrompt, true);
       return;
     }
