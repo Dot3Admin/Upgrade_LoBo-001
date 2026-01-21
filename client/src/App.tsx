@@ -86,7 +86,7 @@ function Router() {
      window.location.hostname === 'www.mydelu.ai');
   
   // CallNAsk, VERDICT, Share 페이지는 인증 불필요
-  const isPublicCallNAskPage = location === '/' || location.startsWith('/callnask') || location.startsWith('/embed') || location.startsWith('/verdict') || location.startsWith('/share');
+  const isPublicCallNAskPage = location === '/' || location === '/auth' || location.startsWith('/callnask') || location.startsWith('/embed') || location.startsWith('/verdict') || location.startsWith('/share');
   
   // summonchat.com 도메인에서 루트로 접속하면 /callnask로 리다이렉트
   useEffect(() => {
