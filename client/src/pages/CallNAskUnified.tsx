@@ -14393,6 +14393,12 @@ export default function CallNAskUnified({
       sessionCleanupTimerRef.current = setTimeout(() => {
         // 래치가 이미 설정됐으면 (성공적으로 AI 응답 받음) 무시
         if (firstResponseReceivedRef.current) return;
+        
+        // 🎬 V569.1: 재생성 직후에는 세션 클리어 스킵 (서버 메시지 수신 대기)
+        if (regenerationJustCompletedRef.current) {
+          console.log(`[🎯 Step 204] Session cleanup skipped: regeneration just completed`);
+          return;
+        }
 
         // 세션이 아직 활성이고 큐가 비어있으면 (에러/타임아웃) 정리
         if (
