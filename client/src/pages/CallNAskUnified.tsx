@@ -6731,27 +6731,56 @@ export default function CallNAskUnified({
         characters: [...characterInputChips],
       };
       // 해당 Scene 메시지 범위 삭제 (재생성 준비)
-      // 🎬 V567: 새 팬픽에서 sceneHistory 인덱스가 부정확할 수 있으므로 유효성 검사 및 재계산
+      // 🎬 V567.1: 새 팬픽에서 sceneHistory 인덱스가 부정확할 수 있으므로 포괄적 유효성 검사
       let startIdx = scene.messageStartIndex;
       let endIdx = scene.messageEndIndex;
 
-      // V567: 인덱스 유효성 검사 및 재계산
+      console.log(`[🎬 V567.1] Original scene range: startIdx=${startIdx}, endIdx=${endIdx}, focusedSceneIndex=${focusedSceneIndex}, sceneHistory.length=${sceneHistory.length}`);
+
+      // V567.1: startIdx 재계산 - 첫 번째 씬이 아닌데 startIdx가 0인 경우
       if (focusedSceneIndex > 0 && startIdx === 0) {
-        // 첫 번째 씬이 아닌데 startIdx가 0인 경우 - 이전 씬 기반으로 재계산
         const prevScene = sceneHistory[focusedSceneIndex - 1];
-        if (prevScene) {
+        if (prevScene && prevScene.messageEndIndex > 0) {
           startIdx = prevScene.messageEndIndex;
-          console.log(`[🎬 V567] Recalculated startIdx from previous scene: ${startIdx}`);
+          console.log(`[🎬 V567.1] Recalculated startIdx from previous scene: ${startIdx}`);
         }
       }
 
-      // endIdx가 startIdx보다 작거나 같으면 현재 메시지 길이 사용
-      if (endIdx <= startIdx) {
+      // V567.1: endIdx 재계산 - sceneBreakMarkers 또는 다음 씬 기반
+      if (focusedSceneIndex < sceneHistory.length - 1) {
+        // 중간 씬: 다음 씬의 시작 인덱스 사용
+        const nextScene = sceneHistory[focusedSceneIndex + 1];
+        if (nextScene && nextScene.messageStartIndex > startIdx) {
+          endIdx = nextScene.messageStartIndex;
+          console.log(`[🎬 V567.1] endIdx from next scene: ${endIdx}`);
+        } else if (endIdx <= startIdx) {
+          // 다음 씬 인덱스도 부정확 - sceneBreakMarkers 사용
+          const marker = sceneBreakMarkers[focusedSceneIndex];
+          if (marker && marker > startIdx) {
+            endIdx = marker;
+            console.log(`[🎬 V567.1] endIdx from sceneBreakMarker: ${endIdx}`);
+          } else {
+            endIdx = displayedMessages.length;
+            console.log(`[🎬 V567.1] endIdx fallback to displayedMessages.length: ${endIdx}`);
+          }
+        }
+      } else if (endIdx <= startIdx) {
+        // 마지막 씬: displayedMessages.length 사용
         endIdx = displayedMessages.length;
-        console.log(`[🎬 V567] Recalculated endIdx to displayedMessages.length: ${endIdx}`);
+        console.log(`[🎬 V567.1] Last scene endIdx: ${endIdx}`);
       }
 
-      console.log(`[🎬 V567] Final scene range: startIdx=${startIdx}, endIdx=${endIdx}, focusedSceneIndex=${focusedSceneIndex}`);
+      // V567.1 CRITICAL: endIdx가 여전히 startIdx보다 작거나 같으면 해당 씬만 재생성 (메시지 삭제 없음)
+      if (endIdx <= startIdx) {
+        console.warn(`[🎬 V567.1] WARNING: Invalid range detected (startIdx=${startIdx}, endIdx=${endIdx}), using full message range`);
+        // 첫 씬이면 0부터, 아니면 이전 씬 끝부터
+        if (focusedSceneIndex === 0) {
+          startIdx = 0;
+        }
+        endIdx = displayedMessages.length;
+      }
+
+      console.log(`[🎬 V567.1] Final scene range: startIdx=${startIdx}, endIdx=${endIdx}`);
 
       // 🎬 V119.2 FIX: 재생성 가드를 DB 삭제 **전에** 설정
       // 이렇게 해야 DB 삭제 중 useQuery refetch가 발생해도 메시지 동기화가 차단됨
