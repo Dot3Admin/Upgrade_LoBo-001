@@ -6730,10 +6730,28 @@ export default function CallNAskUnified({
         },
         characters: [...characterInputChips],
       };
-
       // 해당 Scene 메시지 범위 삭제 (재생성 준비)
-      const startIdx = scene.messageStartIndex;
-      const endIdx = scene.messageEndIndex;
+      // 🎬 V567: 새 팬픽에서 sceneHistory 인덱스가 부정확할 수 있으므로 유효성 검사 및 재계산
+      let startIdx = scene.messageStartIndex;
+      let endIdx = scene.messageEndIndex;
+
+      // V567: 인덱스 유효성 검사 및 재계산
+      if (focusedSceneIndex > 0 && startIdx === 0) {
+        // 첫 번째 씬이 아닌데 startIdx가 0인 경우 - 이전 씬 기반으로 재계산
+        const prevScene = sceneHistory[focusedSceneIndex - 1];
+        if (prevScene) {
+          startIdx = prevScene.messageEndIndex;
+          console.log(`[🎬 V567] Recalculated startIdx from previous scene: ${startIdx}`);
+        }
+      }
+
+      // endIdx가 startIdx보다 작거나 같으면 현재 메시지 길이 사용
+      if (endIdx <= startIdx) {
+        endIdx = displayedMessages.length;
+        console.log(`[🎬 V567] Recalculated endIdx to displayedMessages.length: ${endIdx}`);
+      }
+
+      console.log(`[🎬 V567] Final scene range: startIdx=${startIdx}, endIdx=${endIdx}, focusedSceneIndex=${focusedSceneIndex}`);
 
       // 🎬 V119.2 FIX: 재생성 가드를 DB 삭제 **전에** 설정
       // 이렇게 해야 DB 삭제 중 useQuery refetch가 발생해도 메시지 동기화가 차단됨
