@@ -9871,6 +9871,12 @@ export default function CallNAskUnified({
   // 🎯 Step 211: showToast 변수 추가 - handleGoHome에서는 토스트 표시 안함
   const resetChatMutation = useMutation({
     mutationFn: async (options?: { showToast?: boolean }) => {
+      // 🛡️ V564: embedCode 또는 guestToken이 없으면 조기 반환 (에러 방지)
+      if (!embedCode || !guestToken) {
+        console.log("[🛡️ V564] No embedCode or guestToken - skipping reset API call");
+        return { newGroupChatId: null, showToast: options?.showToast ?? true };
+      }
+
       // 🛑 Step 86: 진행 중인 모든 스트리밍 요청 취소
       abortAllRequests();
       // 🛑 Step 122: 비동기 mutation 캐시 업데이트 방지 플래그
