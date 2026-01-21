@@ -5680,7 +5680,7 @@ export default function CallNAskUnified({
       speakerColors: speakerColorsToSave, // 🎬 V160.10: 화자별 색상 매핑 저장
       // 🌐 V545: 스토리 언어 저장 - 기존 저장된 언어 유지, 없으면 현재 언어 사용
       storyLanguage:
-        storyLanguage || countryConfig.languageCode || i18n.language || "ko",
+        storyLanguage || i18n.language || countryConfig.languageCode || "ko",
       createdAt: editingFanficId
         ? getSavedFanfics().find((f) => f.id === editingFanficId)?.createdAt ||
           now
@@ -6575,7 +6575,7 @@ export default function CallNAskUnified({
             // 🎬 V540-Final: 성인향 여부 (토큰 로깅용)
             adultContent: scenarioOptionsV2.adultContent || false,
             // 🌍 V560: 언어 코드 전달 - AI 자동 채우기 다국어 지원
-            languageCode: storyLanguage || countryConfig.languageCode || i18n.language || "ko",
+            languageCode: storyLanguage || i18n.language || countryConfig.languageCode || "ko",
           }),
         });
 
@@ -7970,7 +7970,7 @@ export default function CallNAskUnified({
         speakerColors: speakerColorsToSave, // 🎬 V160.10: 화자별 색상 매핑 저장
         // 🌐 V545: 스토리 언어 저장 - 기존 저장된 언어 유지, 없으면 현재 언어 사용
         storyLanguage:
-          storyLanguage || countryConfig.languageCode || i18n.language || "ko",
+          storyLanguage || i18n.language || countryConfig.languageCode || "ko",
         createdAt: editingFanficId
           ? getSavedFanfics().find((f) => f.id === editingFanficId)
               ?.createdAt || now
@@ -9659,10 +9659,11 @@ export default function CallNAskUnified({
           genre: selectedGenre,
           embedCode,
           // 🌐 V545: 스토리 언어 우선 사용 - 보관함에서 로드한 팬픽의 원본 언어 유지
+          // 🌐 V565: UI 언어를 국가 설정보다 우선 적용 (새 팬픽 언어 버그 수정)
           languageCode:
             storyLanguage ||
-            countryConfig.languageCode ||
             i18n.language ||
+            countryConfig.languageCode ||
             "ko",
           // V128.0: 사용자가 이미 입력한 필드 전달 (덮어쓰기 방지)
           existingFields: {
@@ -13581,7 +13582,7 @@ export default function CallNAskUnified({
 
       // 🌐 V545: 첫 씬 생성 시 스토리 언어 고정 - 이후 씬은 동일 언어로 생성됨
       const effectiveLanguage =
-        storyLanguage || countryConfig.languageCode || i18n.language || "ko";
+        storyLanguage || i18n.language || countryConfig.languageCode || "ko";
       if (!storyLanguage && isCreativeGenre) {
         setStoryLanguage(effectiveLanguage);
         console.log(
@@ -13791,7 +13792,7 @@ export default function CallNAskUnified({
       mainCharacter: characterName,
       isFromSpeakerChip: true,
       languageCode:
-        storyLanguage || countryConfig.languageCode || i18n.language || "ko",
+        storyLanguage || i18n.language || countryConfig.languageCode || "ko",
       selectedCountry: selectedCountry,
       clientRequestId: hotTopicRequestId,
     });
