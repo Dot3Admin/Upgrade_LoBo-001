@@ -16936,14 +16936,14 @@ export default function CallNAskUnified({
             </p>
             <button
               onClick={() => setShowDisclaimerModal(true)}
-              className="mt-4 text-[12px] text-cyan-500 hover:text-cyan-400 underline transition-colors pointer-events-auto py-3 px-4 min-h-[44px] flex items-center justify-center"
+              className="mt-4 text-[12px] text-cyan-500 hover:text-cyan-400 underline transition-colors pointer-events-auto py-3 px-4 min-h-[44px] inline-flex items-center justify-center"
               data-testid="link-disclaimer-terms"
             >
               Disclaimer & Terms of Use
             </button>
             <a
               href="mailto:dev@dot3company.com?subject=[myDelu Feedback]"
-              className="mt-2 text-[12px] text-purple-400 hover:text-purple-300 underline transition-colors pointer-events-auto py-3 px-4 min-h-[44px] flex items-center justify-center"
+              className="mt-2 text-[12px] text-purple-400 hover:text-purple-300 underline transition-colors pointer-events-auto py-3 px-4 min-h-[44px] inline-flex items-center justify-center"
               data-testid="link-report-bugs"
             >
               Report Bugs & Suggest
