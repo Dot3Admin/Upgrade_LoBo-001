@@ -10,7 +10,6 @@ import { useIsTablet } from "@/hooks/use-tablet";
 import { useSSE } from "@/hooks/useSSE";
 import { useGeoInit } from "@/hooks/useGeoInit";
 import { useEffect, lazy, Suspense, useMemo } from "react";
-import myDeluLogo from "@/assets/mydelu-logo.png";
 import AuthPage from "@/pages/auth-page";
 import Home from "@/pages/Home";
 import Chat from "@/pages/Chat";
@@ -50,19 +49,6 @@ const NewsAdminPage = lazy(() => import("@/pages/NewsAdminPage"));
 const SecretAdminDashboard = lazy(() => import("@/pages/SecretAdminDashboard"));
 const ReportManagement = lazy(() => import("@/pages/ReportManagement"));
 
-import { getServiceDescriptor } from "@/lib/serviceDescriptor";
-
-const LoadingFallback = () => (
-  <div className="flex flex-col items-center justify-center min-h-screen" style={{ backgroundColor: '#0B0E14' }}>
-    <img src={myDeluLogo} alt="myDelu" className="w-48 h-auto mb-6" />
-    <div className="flex gap-2 mb-4">
-      <span className="w-2 h-2 bg-cyan-400 rounded-full animate-pulse" style={{ animationDelay: '0ms' }}></span>
-      <span className="w-2 h-2 bg-cyan-400 rounded-full animate-pulse" style={{ animationDelay: '150ms' }}></span>
-      <span className="w-2 h-2 bg-cyan-400 rounded-full animate-pulse" style={{ animationDelay: '300ms' }}></span>
-    </div>
-    <p className="text-sm text-slate-400">{getServiceDescriptor()}</p>
-  </div>
-);
 
 function MobileHomeRouter() {
   const { data: user } = useQuery<any>({ queryKey: ["/api/user"] });
@@ -85,8 +71,6 @@ function Router() {
      window.location.hostname === 'mydelu.ai' ||
      window.location.hostname === 'www.mydelu.ai');
   
-  // CallNAsk, VERDICT, Share 페이지는 인증 불필요
-  const isPublicCallNAskPage = location === '/' || location === '/auth' || location.startsWith('/callnask') || location.startsWith('/embed') || location.startsWith('/verdict') || location.startsWith('/share');
   
   // summonchat.com 도메인에서 루트로 접속하면 /callnask로 리다이렉트
   useEffect(() => {
@@ -155,21 +139,22 @@ function Router() {
     }
   }, [preloadingSuccess, preloadedChats]);
 
-  // 공개 페이지 및 mydelu.ai/summonchat.com 도메인은 인증 로딩 건너뛰기
-  if (isLoading && !isPublicCallNAskPage && !isSummonDomain) {
-    return <LoadingFallback />;
+  // 인증 상태 로딩 중일 때 빈 화면 표시 (공개 페이지 제외)
+  const isPublicPath = location === '/' || location === '/auth' || 
+    location.startsWith('/callnask') || location.startsWith('/embed') || 
+    location.startsWith('/verdict') || location.startsWith('/share');
+  
+  if (isLoading && !isPublicPath && !isSummonDomain) {
+    return null;
   }
 
-  // 공개 페이지 및 mydelu.ai/summonchat.com 도메인은 로딩 스플래시 건너뛰기
-  const suspenseFallback = (isPublicCallNAskPage || isSummonDomain) ? null : <LoadingFallback />;
-
   return (
-    <Suspense fallback={suspenseFallback}>
+    <Suspense fallback={null}>
       {isAuthenticated && isAdmin && <TokenGaugeBar limit={1000000} period={24} />}
       <Switch>
         <Route path="/verdict">{() => <VerdictConflicts />}</Route>
         <Route path="/my-page">{() => <BettingDashboard />}</Route>
-        <Route path="/stock-debate">{() => <Suspense fallback={<LoadingFallback />}><StockDebate /></Suspense>}</Route>
+        <Route path="/stock-debate">{() => <Suspense fallback={null}><StockDebate /></Suspense>}</Route>
         <Route path="/share/:shareId">{() => <SharePage />}</Route>
         <Route path="/profile/:uuid">{() => <ProfilePage />}</Route>
         <Route path="/callnask">{() => <CallNAskPage />}</Route>
@@ -180,27 +165,27 @@ function Router() {
         <Route path="/embed/:embedCode">{() => <EmbedChat />}</Route>
         
         {/* 비밀 분석 페이지 경로 - 항상 접근 가능 */}
-        <Route path="/z3v6b8c1w5y9r2">{() => <Suspense fallback={<LoadingFallback />}><SummonAnalyticsDashboard /></Suspense>}</Route>
+        <Route path="/z3v6b8c1w5y9r2">{() => <Suspense fallback={null}><SummonAnalyticsDashboard /></Suspense>}</Route>
         
         {/* 기존 분석 페이지 경로 - summonchat.com에서는 404, 다른 도메인에서는 접근 가능 */}
         <Route path="/summon-analytics">{() => 
-          isSummonDomain ? <NotFound /> : <Suspense fallback={<LoadingFallback />}><SummonAnalyticsDashboard /></Suspense>
+          isSummonDomain ? <NotFound /> : <Suspense fallback={null}><SummonAnalyticsDashboard /></Suspense>
         }</Route>
         
         {/* 비밀 로그인 페이지 경로 - 항상 접근 가능 */}
         <Route path="/x7k9m2q4f8n3p1" component={AuthPage} />
         
         {/* Pixel Avatar Admin - 인증 후 관리자만 접근 가능 */}
-        <Route path="/admin/pixel">{() => <Suspense fallback={<LoadingFallback />}><PixelAdmin /></Suspense>}</Route>
+        <Route path="/admin/pixel">{() => <Suspense fallback={null}><PixelAdmin /></Suspense>}</Route>
         
         {/* News Admin - 뉴스 DB 관리 */}
-        <Route path="/admin/news">{() => <Suspense fallback={<LoadingFallback />}><NewsAdminPage /></Suspense>}</Route>
+        <Route path="/admin/news">{() => <Suspense fallback={null}><NewsAdminPage /></Suspense>}</Route>
         
         {/* Report Management - 신고 관리 */}
-        <Route path="/x92-delta-echo-sigma-00">{() => <Suspense fallback={<LoadingFallback />}><ReportManagement /></Suspense>}</Route>
+        <Route path="/x92-delta-echo-sigma-00">{() => <Suspense fallback={null}><ReportManagement /></Suspense>}</Route>
         
         {/* 🔐 Step 2: 비밀 관리자 대시보드 - ADMIN_PATH 경로로만 접근 가능 */}
-        <Route path="/secret-admin/:secretPath">{() => <Suspense fallback={<LoadingFallback />}><SecretAdminDashboard /></Suspense>}</Route>
+        <Route path="/secret-admin/:secretPath">{() => <Suspense fallback={null}><SecretAdminDashboard /></Suspense>}</Route>
         
         {!isAuthenticated ? (
           <>
