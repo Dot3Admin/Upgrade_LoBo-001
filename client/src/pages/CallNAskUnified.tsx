@@ -9877,14 +9877,230 @@ export default function CallNAskUnified({
     onSuccess: (data) => {
       // 🎯 Step 127+128: 서버에서 새 groupChatId가 반환됨
       // 로컬 상태 업데이트 → useEffect가 트리거되어 speakerChips 자동 초기화
+      // 🎬 V562: Scene 재생성 중일 때는 groupChatId 변경 무시 - 기존 메시지 보존
       if (data?.newGroupChatId) {
-        console.log(
-          `[🎯 Step 128+154] Updating localGroupChatId: ${localGroupChatId} → ${data.newGroupChatId}`,
-        );
-        setLocalGroupChatId(data.newGroupChatId);
-        // 🎯 Step 154: ref도 동기적으로 업데이트 (SSE 이벤트 필터링용)
-        // useEffect는 비동기이므로, SSE 이벤트가 먼저 도착하면 이전 값으로 필터링됨
-        groupChatIdRef.current = data.newGroupChatId;
+        if (regenerationStartIndexRef.current !== null) {
+          console.log(
+            `[🎬 V562] Scene regeneration in progress - SKIPPING groupChatId update: ${localGroupChatId} → ${data.newGroupChatId} (blocked)`,
+          );
+        } else {
+          console.log(
+            `[🎯 Step 128+154] Updating localGroupChatId: ${localGroupChatId} → ${data.newGroupChatId}`,
+          );
+          setLocalGroupChatId(data.newGroupChatId);
+          // 🎯 Step 154: ref도 동기적으로 업데이트 (SSE 이벤트 필터링용)
+          // useEffect는 비동기이므로, SSE 이벤트가 먼저 도착하면 이전 값으로 필터링됨
+          groupChatIdRef.current = data.newGroupChatId;
+        }
+      }
+    onSuccess: (data) => {
+      // 🎯 Step 127+128: 서버에서 새 groupChatId가 반환됨
+      // 로컬 상태 업데이트 → useEffect가 트리거되어 speakerChips 자동 초기화
+      // 🎬 V562: Scene 재생성 중일 때는 groupChatId 변경 무시 - 기존 메시지 보존
+      if (data?.newGroupChatId) {
+        if (regenerationStartIndexRef.current !== null) {
+          console.log(
+            `[🎬 V562] Scene regeneration in progress - SKIPPING groupChatId update: ${localGroupChatId} → ${data.newGroupChatId} (blocked)`,
+          );
+        } else {
+          console.log(
+            `[🎯 Step 128+154] Updating localGroupChatId: ${localGroupChatId} → ${data.newGroupChatId}`,
+          );
+          setLocalGroupChatId(data.newGroupChatId);
+          // 🎯 Step 154: ref도 동기적으로 업데이트 (SSE 이벤트 필터링용)
+          // useEffect는 비동기이므로, SSE 이벤트가 먼저 도착하면 이전 값으로 필터링됨
+          groupChatIdRef.current = data.newGroupChatId;
+        }
+      }
+    onSuccess: (data) => {
+      // 🎯 Step 127+128: 서버에서 새 groupChatId가 반환됨
+      // 로컬 상태 업데이트 → useEffect가 트리거되어 speakerChips 자동 초기화
+      // 🎬 V562: Scene 재생성 중일 때는 groupChatId 변경 무시 - 기존 메시지 보존
+      if (data?.newGroupChatId) {
+        if (regenerationStartIndexRef.current !== null) {
+          console.log(
+            `[🎬 V562] Scene regeneration in progress - SKIPPING groupChatId update: ${localGroupChatId} → ${data.newGroupChatId} (blocked)`,
+          );
+        } else {
+          console.log(
+            `[🎯 Step 128+154] Updating localGroupChatId: ${localGroupChatId} → ${data.newGroupChatId}`,
+          );
+          setLocalGroupChatId(data.newGroupChatId);
+          // 🎯 Step 154: ref도 동기적으로 업데이트 (SSE 이벤트 필터링용)
+          // useEffect는 비동기이므로, SSE 이벤트가 먼저 도착하면 이전 값으로 필터링됨
+          groupChatIdRef.current = data.newGroupChatId;
+        }
+      }
+    onSuccess: (data) => {
+      // 🎯 Step 127+128: 서버에서 새 groupChatId가 반환됨
+      // 로컬 상태 업데이트 → useEffect가 트리거되어 speakerChips 자동 초기화
+      // 🎬 V562: Scene 재생성 중일 때는 groupChatId 변경 무시 - 기존 메시지 보존
+      if (data?.newGroupChatId) {
+        if (regenerationStartIndexRef.current !== null) {
+          console.log(
+            `[🎬 V562] Scene regeneration in progress - SKIPPING groupChatId update: ${localGroupChatId} → ${data.newGroupChatId} (blocked)`,
+          );
+        } else {
+          console.log(
+            `[🎯 Step 128+154] Updating localGroupChatId: ${localGroupChatId} → ${data.newGroupChatId}`,
+          );
+          setLocalGroupChatId(data.newGroupChatId);
+          // 🎯 Step 154: ref도 동기적으로 업데이트 (SSE 이벤트 필터링용)
+          // useEffect는 비동기이므로, SSE 이벤트가 먼저 도착하면 이전 값으로 필터링됨
+          groupChatIdRef.current = data.newGroupChatId;
+        }
+      }
+    onSuccess: (data) => {
+      // 🎯 Step 127+128: 서버에서 새 groupChatId가 반환됨
+      // 로컬 상태 업데이트 → useEffect가 트리거되어 speakerChips 자동 초기화
+      // 🎬 V562: Scene 재생성 중일 때는 groupChatId 변경 무시 - 기존 메시지 보존
+      if (data?.newGroupChatId) {
+        if (regenerationStartIndexRef.current !== null) {
+          console.log(
+            `[🎬 V562] Scene regeneration in progress - SKIPPING groupChatId update: ${localGroupChatId} → ${data.newGroupChatId} (blocked)`,
+          );
+        } else {
+          console.log(
+            `[🎯 Step 128+154] Updating localGroupChatId: ${localGroupChatId} → ${data.newGroupChatId}`,
+          );
+          setLocalGroupChatId(data.newGroupChatId);
+          // 🎯 Step 154: ref도 동기적으로 업데이트 (SSE 이벤트 필터링용)
+          // useEffect는 비동기이므로, SSE 이벤트가 먼저 도착하면 이전 값으로 필터링됨
+          groupChatIdRef.current = data.newGroupChatId;
+        }
+      }
+    onSuccess: (data) => {
+      // 🎯 Step 127+128: 서버에서 새 groupChatId가 반환됨
+      // 로컬 상태 업데이트 → useEffect가 트리거되어 speakerChips 자동 초기화
+      // 🎬 V562: Scene 재생성 중일 때는 groupChatId 변경 무시 - 기존 메시지 보존
+      if (data?.newGroupChatId) {
+        if (regenerationStartIndexRef.current !== null) {
+          console.log(
+            `[🎬 V562] Scene regeneration in progress - SKIPPING groupChatId update: ${localGroupChatId} → ${data.newGroupChatId} (blocked)`,
+          );
+        } else {
+          console.log(
+            `[🎯 Step 128+154] Updating localGroupChatId: ${localGroupChatId} → ${data.newGroupChatId}`,
+          );
+          setLocalGroupChatId(data.newGroupChatId);
+          // 🎯 Step 154: ref도 동기적으로 업데이트 (SSE 이벤트 필터링용)
+          // useEffect는 비동기이므로, SSE 이벤트가 먼저 도착하면 이전 값으로 필터링됨
+          groupChatIdRef.current = data.newGroupChatId;
+        }
+      }
+    onSuccess: (data) => {
+      // 🎯 Step 127+128: 서버에서 새 groupChatId가 반환됨
+      // 로컬 상태 업데이트 → useEffect가 트리거되어 speakerChips 자동 초기화
+      // 🎬 V562: Scene 재생성 중일 때는 groupChatId 변경 무시 - 기존 메시지 보존
+      if (data?.newGroupChatId) {
+        if (regenerationStartIndexRef.current !== null) {
+          console.log(
+            `[🎬 V562] Scene regeneration in progress - SKIPPING groupChatId update: ${localGroupChatId} → ${data.newGroupChatId} (blocked)`,
+          );
+        } else {
+          console.log(
+            `[🎯 Step 128+154] Updating localGroupChatId: ${localGroupChatId} → ${data.newGroupChatId}`,
+          );
+          setLocalGroupChatId(data.newGroupChatId);
+          // 🎯 Step 154: ref도 동기적으로 업데이트 (SSE 이벤트 필터링용)
+          // useEffect는 비동기이므로, SSE 이벤트가 먼저 도착하면 이전 값으로 필터링됨
+          groupChatIdRef.current = data.newGroupChatId;
+        }
+      }
+    onSuccess: (data) => {
+      // 🎯 Step 127+128: 서버에서 새 groupChatId가 반환됨
+      // 로컬 상태 업데이트 → useEffect가 트리거되어 speakerChips 자동 초기화
+      // 🎬 V562: Scene 재생성 중일 때는 groupChatId 변경 무시 - 기존 메시지 보존
+      if (data?.newGroupChatId) {
+        if (regenerationStartIndexRef.current !== null) {
+          console.log(
+            `[🎬 V562] Scene regeneration in progress - SKIPPING groupChatId update: ${localGroupChatId} → ${data.newGroupChatId} (blocked)`,
+          );
+        } else {
+          console.log(
+            `[🎯 Step 128+154] Updating localGroupChatId: ${localGroupChatId} → ${data.newGroupChatId}`,
+          );
+          setLocalGroupChatId(data.newGroupChatId);
+          // 🎯 Step 154: ref도 동기적으로 업데이트 (SSE 이벤트 필터링용)
+          // useEffect는 비동기이므로, SSE 이벤트가 먼저 도착하면 이전 값으로 필터링됨
+          groupChatIdRef.current = data.newGroupChatId;
+        }
+      }
+    onSuccess: (data) => {
+      // 🎯 Step 127+128: 서버에서 새 groupChatId가 반환됨
+      // 로컬 상태 업데이트 → useEffect가 트리거되어 speakerChips 자동 초기화
+      // 🎬 V562: Scene 재생성 중일 때는 groupChatId 변경 무시 - 기존 메시지 보존
+      if (data?.newGroupChatId) {
+        if (regenerationStartIndexRef.current !== null) {
+          console.log(
+            `[🎬 V562] Scene regeneration in progress - SKIPPING groupChatId update: ${localGroupChatId} → ${data.newGroupChatId} (blocked)`,
+          );
+        } else {
+          console.log(
+            `[🎯 Step 128+154] Updating localGroupChatId: ${localGroupChatId} → ${data.newGroupChatId}`,
+          );
+          setLocalGroupChatId(data.newGroupChatId);
+          // 🎯 Step 154: ref도 동기적으로 업데이트 (SSE 이벤트 필터링용)
+          // useEffect는 비동기이므로, SSE 이벤트가 먼저 도착하면 이전 값으로 필터링됨
+          groupChatIdRef.current = data.newGroupChatId;
+        }
+      }
+    onSuccess: (data) => {
+      // 🎯 Step 127+128: 서버에서 새 groupChatId가 반환됨
+      // 로컬 상태 업데이트 → useEffect가 트리거되어 speakerChips 자동 초기화
+      // 🎬 V562: Scene 재생성 중일 때는 groupChatId 변경 무시 - 기존 메시지 보존
+      if (data?.newGroupChatId) {
+        if (regenerationStartIndexRef.current !== null) {
+          console.log(
+            `[🎬 V562] Scene regeneration in progress - SKIPPING groupChatId update: ${localGroupChatId} → ${data.newGroupChatId} (blocked)`,
+          );
+        } else {
+          console.log(
+            `[🎯 Step 128+154] Updating localGroupChatId: ${localGroupChatId} → ${data.newGroupChatId}`,
+          );
+          setLocalGroupChatId(data.newGroupChatId);
+          // 🎯 Step 154: ref도 동기적으로 업데이트 (SSE 이벤트 필터링용)
+          // useEffect는 비동기이므로, SSE 이벤트가 먼저 도착하면 이전 값으로 필터링됨
+          groupChatIdRef.current = data.newGroupChatId;
+        }
+      }
+    onSuccess: (data) => {
+      // 🎯 Step 127+128: 서버에서 새 groupChatId가 반환됨
+      // 로컬 상태 업데이트 → useEffect가 트리거되어 speakerChips 자동 초기화
+      // 🎬 V562: Scene 재생성 중일 때는 groupChatId 변경 무시 - 기존 메시지 보존
+      if (data?.newGroupChatId) {
+        if (regenerationStartIndexRef.current !== null) {
+          console.log(
+            `[🎬 V562] Scene regeneration in progress - SKIPPING groupChatId update: ${localGroupChatId} → ${data.newGroupChatId} (blocked)`,
+          );
+        } else {
+          console.log(
+            `[🎯 Step 128+154] Updating localGroupChatId: ${localGroupChatId} → ${data.newGroupChatId}`,
+          );
+          setLocalGroupChatId(data.newGroupChatId);
+          // 🎯 Step 154: ref도 동기적으로 업데이트 (SSE 이벤트 필터링용)
+          // useEffect는 비동기이므로, SSE 이벤트가 먼저 도착하면 이전 값으로 필터링됨
+          groupChatIdRef.current = data.newGroupChatId;
+        }
+      }
+    onSuccess: (data) => {
+      // 🎯 Step 127+128: 서버에서 새 groupChatId가 반환됨
+      // 로컬 상태 업데이트 → useEffect가 트리거되어 speakerChips 자동 초기화
+      // 🎬 V562: Scene 재생성 중일 때는 groupChatId 변경 무시 - 기존 메시지 보존
+      if (data?.newGroupChatId) {
+        if (regenerationStartIndexRef.current !== null) {
+          console.log(
+            `[🎬 V562] Scene regeneration in progress - SKIPPING groupChatId update: ${localGroupChatId} → ${data.newGroupChatId} (blocked)`,
+          );
+        } else {
+          console.log(
+            `[🎯 Step 128+154] Updating localGroupChatId: ${localGroupChatId} → ${data.newGroupChatId}`,
+          );
+          setLocalGroupChatId(data.newGroupChatId);
+          // 🎯 Step 154: ref도 동기적으로 업데이트 (SSE 이벤트 필터링용)
+          // useEffect는 비동기이므로, SSE 이벤트가 먼저 도착하면 이전 값으로 필터링됨
+          groupChatIdRef.current = data.newGroupChatId;
+        }
       }
 
       // 클라이언트 상태 초기화
