@@ -6971,6 +6971,22 @@ export default function CallNAskUnified({
         `[🎬 V115.2] Director's Note: Scene change detected - creating Scene ${currentSceneNumber + 1}`,
       );
 
+      // --- 🚀 GA4: 새로운 장면 생성 완료(ai_new) 추적 추가 ---
+      try {
+        if (window.gtag) {
+          window.gtag('event', 'click_scene_generate', {
+            'current_scene_edit_type': 'ai_new',
+            'scene_number': currentSceneNumber + 1, // 새로 생성될 씬 번호
+            'preset_type': sceneDevelopmentMode,   // 선택된 전개 방식 (deepen, event 등)
+            'selected_genre': selectedGenre || 'none'
+          });
+          console.log(`✅ GA4: click_scene_generate (Scene ${currentSceneNumber + 1}) 전송 성공!`);
+        }
+      } catch (e) {
+        console.error("❌ GA4 Scene Generate 오류:", e);
+      }
+      // --------------------🚀 GA4 추적 끝
+
       // 현재 Scene 요약 생성 후 다음 Scene 시작
       if (displayedMessages.length > 0) {
         // Scene 구분선용 메시지 추가 (시각적 구분)
