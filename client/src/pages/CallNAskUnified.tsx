@@ -4745,6 +4745,7 @@ export default function CallNAskUnified({
   const pendingSubsequentMessagesRef = useRef<typeof displayedMessages>([]); // 🎬 V119.0: 재생성 시 후속 Scene 메시지 보관
   const pendingSubsequentScenesRef = useRef<typeof sceneHistory>([]); // 🎬 V119.0: 재생성 시 후속 Scene 객체 전체 보관
   const regenerationStartIndexRef = useRef<number | null>(null); // 🎬 V119.2: 재생성 시작 인덱스 (null = 재생성 아님)
+  const regenerationJustCompletedRef = useRef<boolean>(false); // 🎬 V563.4: 재생성 직후 플래그 - Step 126 필터링 일시 건너뛰기
   const regenerationBackupRef = useRef<{ messages: typeof displayedMessages; scenes: typeof sceneHistory } | null>(null); // 🎬 V552.2: 재생성 실패 시 복원용 백업
   const [pendingSceneSummary, setPendingSceneSummary] = useState<{
     summary: string;
@@ -6263,6 +6264,26 @@ export default function CallNAskUnified({
       }
 
       // 🎬 V119.2: 재생성 상태 클리어 (서버 메시지 동기화 재활성화)
+      // 🎬 V563.3: 재생성 완료 시 sessionStartTimeRef 업데이트 - Step 126 필터링 통과 보장
+      // displayedMessages의 가장 오래된 메시지보다 이전 시간으로 설정하여 모든 메시지 보존
+      // Infinity로 초기화하여 메시지가 없으면 기존 sessionStartTimeRef 유지
+      const oldestMsgTime = displayedMessages.reduce((oldest, msg) => {
+        if (!msg.createdAt) return oldest;
+        const msgTime = new Date(msg.createdAt).getTime();
+        return isNaN(msgTime) ? oldest : Math.min(oldest, msgTime);
+      }, Infinity);
+      // 메시지가 있으면 가장 오래된 시간 기준, 없으면 기존값 유지
+      if (oldestMsgTime !== Infinity) {
+        sessionStartTimeRef.current = oldestMsgTime - 5000; // 5초 버퍼
+        console.log(`[🎬 V563.3] Regeneration complete - sessionStartTimeRef set to oldest msg - 5s: ${sessionStartTimeRef.current}`);
+      } else {
+        console.log(`[🎬 V563.3] Regeneration complete - no messages, keeping existing sessionStartTimeRef: ${sessionStartTimeRef.current}`);
+      }
+
+
+
+      // 🎬 V563.4: 재생성 직후 플래그 설정 - 다음 query에서 Step 126 필터링 건너뛰기
+      regenerationJustCompletedRef.current = true;
       regenerationStartIndexRef.current = null;
       setRegeneratingSceneIndex(null);
       setGeneratingSceneNumber(null); // 🎬 V552: 재생성 완료 시 Scene 번호 리셋
@@ -10128,7 +10149,7 @@ export default function CallNAskUnified({
       // 🛡️ Step 126: 세션 시작 시간 이후의 메시지만 표시
       // DELETE가 완료되기 전에 서버가 이전 메시지를 반환해도 필터링됨
       // 🎬 V561: Scene 재생성 중일 때는 세션 필터링 건너뛰기 - 기존 메시지 보존
-      const isSceneRegeneration = regenerationStartIndexRef.current !== null;
+      const isSceneRegeneration = regenerationStartIndexRef.current !== null || regenerationJustCompletedRef.current;
       const currentSessionStart = sessionStartTimeRef.current;
       const baseMessages = rawMessages.filter((msg: Message) => {
         // 🎬 V561: Scene 재생성 중이면 모든 메시지 허용
@@ -10152,6 +10173,11 @@ export default function CallNAskUnified({
         }
         return isAfterSessionStart;
       });
+      // 🎬 V563.4: 재생성 직후 플래그 리셋 - 다음 query부터 정상 필터링 재개
+      if (regenerationJustCompletedRef.current) {
+        console.log("[🎬 V563.4] Regeneration just completed flag reset");
+        regenerationJustCompletedRef.current = false;
+      }
 
       // 🔍 Debug: Check sources in messages (주석 처리 - 과도한 로그 출력 방지)
       // const sourcesCheck = baseMessages.filter((m: Message) => m.sources);
