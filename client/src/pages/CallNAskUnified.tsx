@@ -6863,6 +6863,10 @@ export default function CallNAskUnified({
       // 🎬 V119.2 FIX: 재생성 가드를 DB 삭제 **전에** 설정
       // 이렇게 해야 DB 삭제 중 useQuery refetch가 발생해도 메시지 동기화가 차단됨
       regenerationStartIndexRef.current = startIdx;
+      // 🎬 V572: 재생성 시작 시 sessionStartTimeRef를 10초 전으로 강제 리셋
+      // 새 AI 메시지가 Step 126 세션 필터링을 확실히 통과하도록 함
+      sessionStartTimeRef.current = Date.now() - 10000;
+      console.log(`[🎬 V572] Session time reset for regeneration: ${sessionStartTimeRef.current}`);
       console.log(
         `[🎬 V119.2] Regeneration guard set BEFORE DB delete: startIdx=${startIdx}`,
       );
