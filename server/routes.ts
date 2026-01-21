@@ -8176,30 +8176,30 @@ ${professionalFinishing}
 ${outputFormatGuide}
 
 ───────────────────────────────
-[입력 정보]
-참여 인물: ${characterList}
+[INPUT INFORMATION]
+Characters: ${characterList}
 핵심 상황 (=갈등의 핵심): ${topicDesc}
-장르: ${genre || 'General'}
+Genre: ${genre || 'General'}
 ${adultContent ? `
-[🔞 V300 성인향 모드 활성화${adultIntensity === 'v300' ? ' - 고수위 (감각 묘사 300%)' : ''}]
-이 콘텐츠는 성인 전용입니다. 핵심상황(coreSituation)과 플롯(plot)에 다음 요소를 적극 반영하세요:
+[🔞 V300 ADULT MODE ACTIVATED${adultIntensity === 'v300' ? ' - High Intensity (Sensory Description 300%)' : ''}]
+This content is for adults only. Actively reflect the following elements in coreSituation and plot:
 
-**[V300 감각 로직 - 5감 묘사 300% 강화]**
-1. 👃 **후각 (체취)**: 상대의 향기, 땀 냄새, 샴푸 향, 피부에서 나는 미묘한 체취
-2. ✋ **촉각 (열기/마찰)**: 피부의 열기, 손끝의 떨림, 옷감의 마찰, 숨결이 닿는 감각
-3. 👂 **청각 (숨소리)**: 거친 숨소리, 작은 신음, 심장 박동 소리, 옷이 스치는 소리
+**[V300 Sensory Logic - 5 Senses Description 300% Enhanced]**
+1. 👃 **Smell (Body scent)**: Partner's fragrance, sweat, shampoo scent, subtle body odor from skin
+2. ✋ **Touch (Heat/Friction)**: Skin heat, trembling fingertips, fabric friction, breath touching sensation
+3. 👂 **Sound (Breathing)**: Rough breathing, small moans, heartbeat sound, clothes rustling
 
-**[심리→육체 전환 법칙]**
-- 심리적 압박/긴장 → 육체적 반응(떨림, 열감, 호흡 변화)으로 즉시 연결
-- 참아왔던 감정 → 섬세한 신체 접촉 또는 폭발적 행동으로 표출
-- 웹소설 성인판 문법: 은유적이면서도 생생한 감각 묘사
+**[Psychological→Physical Transition Law]**
+- Psychological pressure/tension → Immediately connect to physical reactions (trembling, heat, breathing changes)
+- Suppressed emotions → Express through delicate physical contact or explosive actions
+- Adult web novel grammar: Metaphorical yet vivid sensory descriptions
 
-예시 설정:
-- "우연히 단둘이 갇힌 좁은 공간에서 느껴지는 상대의 체온과 향기"
-- "술기운에 무너진 이성의 벽, 닿는 손끝마다 전해지는 미세한 떨림"
-- "오해로 시작된 위험한 신체 접촉, 거칠어지는 호흡 속 감추지 못하는 욕망"
+Example settings:
+- "Body heat and fragrance felt in a cramped space where two people are accidentally trapped alone"
+- "The wall of reason collapsed by alcohol, subtle trembling transmitted through every touch"
+- "Dangerous physical contact that started from misunderstanding, desire that cannot be hidden in roughening breath"
 
-성인 웹소설 특유의 아슬아슬하고 자극적인 설정을 제안하세요.` : ''}
+Suggest thrilling and stimulating settings characteristic of adult web novels.` : ''}
 ───────────────────────────────
 
 Based on the above information 흥미진진한 시나리오의 세부 설정을 생성하세요.
@@ -8315,40 +8315,41 @@ Respond in JSON format:
         pt: 'Portuguese', ph: 'Filipino', zh: 'Chinese', th: 'Thai', hi: 'Hindi', ru: 'Russian'
       };
       const outputLanguage = languageNames[languageCode] || 'Korean';
+      // 🎬 V575: English personas to ensure AI outputs in the requested language
       const genrePersonas: Record<string, string> = {
-        documentary: `당신은 다큐멘터리 전문 작가입니다. BBC/NHK급 심층 다큐를 제작해온 베테랑입니다.`,
-        debate: `당신은 토론 프로그램 연출가입니다. 논쟁의 불꽃이 튀는 순간을 포착합니다.`,
-        fanfic: `당신은 인기 웹소설 작가입니다. 캐릭터 케미스트리와 설렘의 달인입니다.`,
-        comedy: `당신은 SNL 코리아 출신 개그 작가입니다. 시사 풍자와 언어 유희의 달인입니다.`,
-        romance: `당신은 로맨스 전문 웹소설 작가입니다. 심쿵 설레는 순간을 연출하는 달인입니다.`,
-        possession: `당신은 빙의/환생물 전문 작가입니다. 전생의 기억과 현재의 갈등을 조화롭게 엮습니다.`,
-        regression: `당신은 회귀물 전문 작가입니다. 두 번째 기회와 복수/성장 서사의 달인입니다.`,
-        office: `당신은 오피스 로맨스 전문 작가입니다. 직장 내 아슬아슬한 관계를 그립니다.`,
-        school: `당신은 학원물 전문 작가입니다. 청춘의 설렘과 성장통을 섬세하게 담아냅니다.`,
-        fantasy: `당신은 판타지 전문 작가입니다. 이세계 모험과 마법의 세계관을 구축합니다.`,
-        default: `당신은 종합 드라마 작가입니다. 다양한 장르를 넘나드는 유연함이 있습니다.`
+        documentary: `You are a documentary specialist writer. A veteran who has produced BBC/NHK-level in-depth documentaries.`,
+        debate: `You are a debate program director. You capture the sparks of controversy.`,
+        fanfic: `You are a popular web novel author. A master of character chemistry and romantic tension.`,
+        comedy: `You are a comedy writer. A master of satire and wordplay.`,
+        romance: `You are a romance-specialized web novel author. A master of creating heart-fluttering moments.`,
+        possession: `You are a possession/reincarnation specialist author. You weave past memories and present conflicts harmoniously.`,
+        regression: `You are a regression story specialist. A master of second-chance and revenge/growth narratives.`,
+        office: `You are an office romance specialist. You depict the delicate relationships in the workplace.`,
+        school: `You are a school-life story specialist. You delicately capture the excitement and growing pains of youth.`,
+        fantasy: `You are a fantasy specialist. You build isekai adventures and magical worldviews.`,
+        default: `You are a versatile drama writer with flexibility to cross various genres.`
       };
       
       const selectedPersona = genrePersonas[genre] || genrePersonas.default;
       
-      // V128.0: 빈 필드만 요청하는 프롬프트 (coreSituation 포함)
+      // V128.0 + V575: Field descriptions in English for consistent AI output language
       const fieldDescriptions: Record<string, string> = {
-        time: 'Time (시간): 시나리오가 발생하는 시간적 배경. 1-2문장으로 작성.',
-        location: 'Location (장소): 대화가 이루어지는 구체적인 장소. 1-2문장으로 작성.',
-        coreSituation: 'CoreSituation (핵심 상황): 연출하고 싶은 가장 중요한 장면이나 순간. 인물들이 어떤 감정적/극적 상황에 놓이는지 구체적으로. 2-3문장으로 작성.',
-        worldview: 'Worldview (세계관): 시나리오의 배경이 되는 세계 상황과 갈등의 맥락. 1-2문장으로 작성.',
-        plot: 'Plot (플롯): 기승전결 구조로 대화 전개 설계. 2-3문장으로 작성.'
+        time: 'Time: The temporal setting of the scenario. Write 1-2 sentences.',
+        location: 'Location: The specific place where the dialogue takes place. Write 1-2 sentences.',
+        coreSituation: 'CoreSituation: The most important scene or moment you want to portray. Describe specifically what emotional/dramatic situation the characters are in. Write 2-3 sentences.',
+        worldview: 'Worldview: The world situation and context of conflict that serves as the background of the scenario. Write 1-2 sentences.',
+        plot: 'Plot: Design the dialogue progression with a beginning-development-climax-conclusion structure. Write 2-3 sentences.'
       };
       
-      // V521.3: 드롭다운 커스텀 필드 설명 추가
+      // V521.3 + V575: Dropdown custom field descriptions in English
       const dropdownDescriptions: Record<string, string> = {
-        relationship: 'relationshipCustom (관계 설정): 두 인물 사이의 독특하고 구체적인 관계. 예: "어릴 적 같은 고아원에서 자란 사이", "정체를 숨긴 왕자와 그를 모르는 시녀". 1문장으로 작성.',
-        location: 'locationCustom (장소): 이야기가 펼쳐지는 구체적인 배경 장소. 예: "폐허가 된 마법 아카데미", "비밀 지하 연구소". 1문장으로 작성.',
-        time: 'timeCustom (시간): 이야기의 시간적 배경. 예: "마법이 사라진 1000년 후 미래", "조선 후기 암행어사 시대". 1문장으로 작성.',
-        hook: 'hookCustom (훅): 독자를 사로잡는 독특한 설정이나 계기. 예: "죽기 전 마지막 소원을 들어주는 요정", "적의 기억을 읽을 수 있는 저주". 1문장으로 작성.',
-        trope: 'tropeCustom (트로프): 이야기에 활용할 클리셰나 장치. 예: "영혼 교환", "기억 조작", "운명의 붉은 실". 1문장으로 작성.',
-        tone: 'toneCustom (톤): 이야기의 전체적인 분위기. 예: "잔잔하지만 가슴 시린", "유쾌하고 정신없는", "어둡고 처연한". 1-2단어로 작성.',
-        style: 'styleCustom (스타일): 서술 스타일. 예: "시적이고 감각적인", "빠른 템포의 액션 중심", "섬세한 심리 묘사". 1-2단어로 작성.'
+        relationship: 'relationshipCustom: A unique and specific relationship between two characters. Example: "Raised together in the same orphanage", "A prince hiding his identity and a maid who does not know him". Write 1 sentence.',
+        location: 'locationCustom: The specific background location where the story unfolds. Example: "A ruined magic academy", "A secret underground laboratory". Write 1 sentence.',
+        time: 'timeCustom: The temporal setting of the story. Example: "1000 years in the future after magic disappeared", "Late Joseon era secret inspector period". Write 1 sentence.',
+        hook: 'hookCustom: A unique setting or trigger that captivates readers. Example: "A fairy who grants one last wish before death", "A curse that allows reading enemy memories". Write 1 sentence.',
+        trope: 'tropeCustom: Clichés or devices to use in the story. Example: "Soul swap", "Memory manipulation", "Red thread of fate". Write 1 sentence.',
+        tone: 'toneCustom: The overall atmosphere of the story. Example: "Calm but heartbreaking", "Cheerful and chaotic", "Dark and sorrowful". Write 1-2 words.',
+        style: 'styleCustom: Narrative style. Example: "Poetic and sensory", "Fast-paced action-focused", "Delicate psychological description". Write 1-2 words.'
       };
       
       // 생성할 필드 목록 구성
@@ -8373,35 +8374,35 @@ You MUST write ALL responses in ${outputLanguage} language ONLY.
 Character names can remain in their original language, but ALL descriptions, situations, worldview, and plot MUST be written in ${outputLanguage}.
 This is a strict requirement - do NOT use any other language for the content.
 
-[입력 정보]
-참여 인물: ${characterList}
-핵심 상황: ${topicDesc}
-장르: ${genre || 'General'}
+[INPUT INFORMATION]
+Characters: ${characterList}
+Topic/Situation: ${topicDesc}
+Genre: ${genre || 'General'}
 ${adultContent ? `
-[🔞 V300 성인향 모드 활성화${adultIntensity === 'v300' ? ' - 고수위 (감각 묘사 300%)' : ''}]
-이 콘텐츠는 성인 전용입니다. 핵심상황(coreSituation)과 플롯(plot)에 다음 요소를 적극 반영하세요:
+[🔞 V300 ADULT MODE ACTIVATED${adultIntensity === 'v300' ? ' - High Intensity (Sensory 300%)' : ''}]
+This is adult-only content. Actively reflect the following elements in coreSituation and plot:
 
-**[V300 감각 로직 - 5감 묘사 300% 강화]**
-1. 👃 **후각 (체취)**: 상대의 향기, 땀 냄새, 샴푸 향, 피부에서 나는 미묘한 체취
-2. ✋ **촉각 (열기/마찰)**: 피부의 열기, 손끝의 떨림, 옷감의 마찰, 숨결이 닿는 감각
-3. 👂 **청각 (숨소리)**: 거친 숨소리, 작은 신음, 심장 박동 소리, 옷이 스치는 소리
+**[V300 Sensory Logic - 5 Senses 300% Enhanced]**
+1. 👃 **Smell**: Partner fragrance, sweat, shampoo scent, subtle body odor
+2. ✋ **Touch**: Skin heat, trembling fingertips, fabric friction, breath sensation
+3. 👂 **Sound**: Rough breathing, moans, heartbeat, clothes rustling
 
-**[심리→육체 전환 법칙]**
-- 심리적 압박/긴장 → 육체적 반응(떨림, 열감, 호흡 변화)으로 즉시 연결
-- 참아왔던 감정 → 섬세한 신체 접촉 또는 폭발적 행동으로 표출
-- 웹소설 성인판 문법: 은유적이면서도 생생한 감각 묘사
+**[Psychological→Physical Transition]**
+- Pressure/tension → Physical reactions (trembling, heat, breathing changes)
+- Suppressed emotions → Delicate physical contact or explosive actions
+- Adult web novel style: Metaphorical yet vivid sensory descriptions
 
-예시 설정:
-- "우연히 단둘이 갇힌 좁은 공간에서 느껴지는 상대의 체온과 향기"
-- "술기운에 무너진 이성의 벽, 닿는 손끝마다 전해지는 미세한 떨림"
-- "오해로 시작된 위험한 신체 접촉, 거칠어지는 호흡 속 감추지 못하는 욕망"
+Example settings:
+- "Body heat and fragrance felt trapped alone together in cramped space"
+- "Wall of reason collapsed by alcohol, subtle trembling through every touch"
+- "Dangerous physical contact from misunderstanding, desire in roughening breath"
 
-성인 웹소설 특유의 아슬아슬하고 자극적인 설정을 제안하세요.` : ''}
-${existingInfo ? `\n[사용자가 이미 입력한 설정 - 이 내용과 개연성 있게 연결하세요]\n${existingInfo}` : ''}
+Suggest thrilling settings characteristic of adult web novels.` : ''}
+${existingInfo ? `\n[USER ALREADY PROVIDED SETTINGS - Connect coherently with this content]\n${existingInfo}` : ''}
 
-[작성 요청]
-다음 빈 필드만 채워주세요. 사용자가 이미 입력한 내용과 자연스럽게 연결되도록 작성하세요.
-장르(${genre})에 어울리는 창의적이고 흥미로운 설정을 제안해주세요.
+[WRITING REQUEST]
+Please fill in only the following empty fields. Write content that naturally connects with what the user has already entered.
+Suggest creative and interesting settings that fit the genre (${genre}).
 
 ${fieldsToGenerate}
 ${dropdownsToGenerate}
@@ -8480,27 +8481,27 @@ ${jsonKeys.map((k: string) => `  "${k}": "..."`).join(',\n')}
 
 [현재 Scene 정보]
 Scene 번호: ${sceneNumber}
-장르: ${genre || 'General'}
+Genre: ${genre || 'General'}
 ${adultContent ? `
-[🔞 V300 성인향 모드 활성화${adultIntensity === 'v300' ? ' - 고수위 (감각 묘사 300%)' : ''}]
-이 콘텐츠는 성인 전용입니다. 핵심상황(coreSituation)과 플롯(plot)에 다음 요소를 적극 반영하세요:
+[🔞 V300 ADULT MODE ACTIVATED${adultIntensity === 'v300' ? ' - High Intensity (Sensory 300%)' : ''}]
+This is adult-only content. Actively reflect the following elements in coreSituation and plot:
 
-**[V300 감각 로직 - 5감 묘사 300% 강화]**
-1. 👃 **후각 (체취)**: 상대의 향기, 땀 냄새, 샴푸 향, 피부에서 나는 미묘한 체취
-2. ✋ **촉각 (열기/마찰)**: 피부의 열기, 손끝의 떨림, 옷감의 마찰, 숨결이 닿는 감각
-3. 👂 **청각 (숨소리)**: 거친 숨소리, 작은 신음, 심장 박동 소리, 옷이 스치는 소리
+**[V300 Sensory Logic - 5 Senses 300% Enhanced]**
+1. 👃 **Smell**: Partner fragrance, sweat, shampoo scent, subtle body odor
+2. ✋ **Touch**: Skin heat, trembling fingertips, fabric friction, breath sensation
+3. 👂 **Sound**: Rough breathing, moans, heartbeat, clothes rustling
 
-**[심리→육체 전환 법칙]**
-- 심리적 압박/긴장 → 육체적 반응(떨림, 열감, 호흡 변화)으로 즉시 연결
-- 참아왔던 감정 → 섬세한 신체 접촉 또는 폭발적 행동으로 표출
-- 웹소설 성인판 문법: 은유적이면서도 생생한 감각 묘사
+**[Psychological→Physical Transition]**
+- Pressure/tension → Physical reactions (trembling, heat, breathing changes)
+- Suppressed emotions → Delicate physical contact or explosive actions
+- Adult web novel style: Metaphorical yet vivid sensory descriptions
 
-예시 설정:
-- "우연히 단둘이 갇힌 좁은 공간에서 느껴지는 상대의 체온과 향기"
-- "술기운에 무너진 이성의 벽, 닿는 손끝마다 전해지는 미세한 떨림"
-- "오해로 시작된 위험한 신체 접촉, 거칠어지는 호흡 속 감추지 못하는 욕망"
+Example settings:
+- "Body heat and fragrance felt trapped alone together in cramped space"
+- "Wall of reason collapsed by alcohol, subtle trembling through every touch"
+- "Dangerous physical contact from misunderstanding, desire in roughening breath"
 
-성인 웹소설 특유의 아슬아슬하고 자극적인 설정을 제안하세요.` : ''}
+Suggest thrilling settings characteristic of adult web novels.` : ''}
 주제: ${topic || 'Free conversation'}
 배경 설정:
 - 시간: ${currentSettings?.time || 'TBD'}
@@ -8757,7 +8758,7 @@ ${maxLength}자 이내의 압축된 요약본만 출력하세요 (설명 없이)
 [📍 직전 Scene 결말 분석]
 - 마지막 장소: ${lastScene.settings?.location || 'TBD'}
 - 마지막 시간대: ${lastScene.settings?.time || 'TBD'}
-- 핵심 상황: ${lastScene.settings?.coreSituation || lastScene.summary || 'TBD'}
+- Topic/Situation: ${lastScene.settings?.coreSituation || lastScene.summary || 'TBD'}
 - 클리프행어: ${lastScene.cliffhanger || '다음 장면에 대한 궁금증'}
 `;
       }
@@ -18309,7 +18310,7 @@ JSON 형식으로 응답해주세요. 각 카테고리의 개수를 정수로 �
 
 인물 목록: ${characters.join(', ')}
 
-가능한 장르:
+가능한 Genre:
 1. romance (로맨스) - 설렘, 갈등, 고백, 삼각관계
 2. regression (빙의/회귀) - 환생, 미래 지식, 신분 변화
 3. office (오피스) - 상사-부하, 사내 연애, 전문직
