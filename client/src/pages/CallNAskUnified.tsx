@@ -6201,15 +6201,26 @@ export default function CallNAskUnified({
     currentSceneNumber,
     sceneHistory,
   ]);
-
   // 🎬 V119.0: 재생성 완료 시 후속 메시지 재첨부 및 Scene 복원
+  // 🎬 V569: displayedMessages.length > 0 조건 제거 - Scene 1 재생성 시에도 완료 감지
   useEffect(() => {
     const regenIdx = regeneratingSceneIndex;
-    if (
-      !isWaitingForResponse &&
-      regenIdx !== null &&
-      displayedMessages.length > 0
-    ) {
+    
+    // 🎬 V569: 재생성 완료 감지 - isWaitingForResponse가 false이고 regenIdx가 설정되어 있으면
+    // displayedMessages가 비어있어도 재생성 완료로 처리
+    if (!isWaitingForResponse && regenIdx !== null) {
+      // 🎬 V569: displayedMessages가 비어있으면 재생성 가드만 해제하고 종료
+      // (새 메시지는 서버 동기화를 통해 들어옴)
+      if (displayedMessages.length === 0) {
+        console.log(`[🎬 V569] Scene regeneration guard released (empty displayedMessages)`);
+        regenerationJustCompletedRef.current = true;
+        regenerationStartIndexRef.current = null;
+        setRegeneratingSceneIndex(null);
+        setGeneratingSceneNumber(null);
+        regenerationBackupRef.current = null;
+        return;
+      }
+      
       // 후속 Scene 메시지 및 객체가 있으면 다시 append
       if (
         pendingSubsequentMessagesRef.current.length > 0 ||
@@ -6491,6 +6502,18 @@ export default function CallNAskUnified({
   // 🎬 V325: Director's Note - AI 추천 (One-Click Flow: 모드 선택 즉시 실행)
   const handleDirectorsNoteAIRecommend = useCallback(
     async (mode?: "deepen" | "progress" | "relocate" | "timeskip" | "event" | "perspective" | "conclude" | "finale") => {
+
+      // 🚀 GA4: 장면 전개 프리셋 선택 추적
+      if (window.gtag && mode) {
+        window.gtag('event', 'select_scene_preset', {
+          'preset_type': mode,
+          'scene_number': currentSceneNumber,
+          'selected_genre': selectedGenre || 'none'
+        });
+        console.log(`✅ GA4: select_scene_preset (${mode}) sent!`);
+      }
+      // 🚀 GA4: 추적 끝
+      
       // 드롭다운 닫기 (메인 버튼 클릭 또는 모드 선택 시)
       setShowAIRecommendOptions(false);
 
