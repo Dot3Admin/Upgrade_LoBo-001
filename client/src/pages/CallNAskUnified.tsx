@@ -1148,6 +1148,9 @@ const WebNovelContent = ({
           text: `"${dialogueContent}"`,
           speaker: currentSpeaker,
         });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
       }
       lastIndex = match.index + match[0].length;
     }
@@ -1174,7 +1177,13 @@ const WebNovelContent = ({
           type: isDialogue ? "dialogue" : "narration",
           text: paragraph,
         });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
       });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
     } else {
       // 📖 V520.17: Unicode 곡선 따옴표 지원
       const dialoguePattern =
@@ -1234,6 +1243,9 @@ const WebNovelContent = ({
         };
       }
     });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
 
     return (
       <div className="space-y-2">
@@ -1633,6 +1645,9 @@ const transformChildrenWithCitations = (
           fullCatalog,
         ),
       });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
     }
 
     return child;
@@ -2052,6 +2067,9 @@ const CitationContent = ({
       description: it.aiInferenceDescription,
       duration: 5000,
     });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
   };
 
   // 🎯 Step 74: metadata.type에 따른 분기 렌더링
@@ -2321,6 +2339,9 @@ const trackAnalyticsEvent = async (
         referrer: document.referrer || null,
       }),
     });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
   } catch (error) {
     console.log("[📊 Analytics] Tracking failed (non-blocking):", error);
   }
@@ -2470,6 +2491,9 @@ export default function CallNAskUnified({
             );
           }
         });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
       }
     }
   }, [groupChatId]);
@@ -3041,6 +3065,9 @@ export default function CallNAskUnified({
           eventRequestId,
           activeRequestId,
         });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
         return;
       }
 
@@ -3102,6 +3129,9 @@ export default function CallNAskUnified({
           count: e.detail.questions.length,
           deepDiveCount: e.detail.deepDiveQuestions?.length || 0,
         });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
 
         // 🎯 Task 3: Fallback 타이머 취소 (SSE가 도착했으므로)
         if (suggestedQuestionsFallbackTimerRef.current) {
@@ -3336,6 +3366,9 @@ export default function CallNAskUnified({
               guestToken: guestToken,
             });
 
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
+
             if (navigator.sendBeacon) {
               const blob = new Blob([payload], { type: "application/json" });
               const sent = navigator.sendBeacon("/api/watch/cancel", blob);
@@ -3503,8 +3536,14 @@ export default function CallNAskUnified({
               isExisting: true, // Treat as existing to skip progressive activation
               speakerId: turn.speakerId, // 🎯 V80.6: speakerId 기반 매칭용
             });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
           }
         });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
         const watchSpeakers = Array.from(uniqueSpeakers.values());
         if (watchSpeakers.length > 0) {
           setSpeakerChips(watchSpeakers);
@@ -3526,6 +3565,9 @@ export default function CallNAskUnified({
             speakerLabels: [firstTurn.speakerLabel],
             visible: true,
           });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
           // 스크롤
           setTimeout(() => {
             messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -3599,6 +3641,9 @@ export default function CallNAskUnified({
               visible: true,
               isPulsing: true,
             });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
             setCurrentTurnIndex(idx);
 
             // 스크롤
@@ -3626,6 +3671,9 @@ export default function CallNAskUnified({
                     visible: true,
                     isPulsing: true,
                   });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
                 },
                 1500 + Math.random() * 500,
               );
@@ -3645,6 +3693,9 @@ export default function CallNAskUnified({
                 visible: false,
                 isPulsing: false,
               });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
 
               setWatchModeTurns((prev) => [
                 ...prev,
@@ -3714,6 +3765,9 @@ export default function CallNAskUnified({
           cumulativeDelay +=
             typingDuration + remainingTime + (hasFakeout ? 1000 : 0);
         });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
       }
 
       // watch_stop: 서버에서 중단 신호 (사용자 개입)
@@ -3882,6 +3936,9 @@ export default function CallNAskUnified({
           return true;
         });
 
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
+
         // 🎯 Step 225 FIX: 중복 제거 (이름 기준)
         const seenNames = new Set<string>();
         const uniquePersonas = cleanPersonas.filter((p) => {
@@ -3890,6 +3947,9 @@ export default function CallNAskUnified({
           seenNames.add(cleaned);
           return true;
         });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
 
         // 🎯 Step 225 FIX: 페르소나 필드 방어 처리
         const newSpeakerChips = uniquePersonas.slice(0, 12).map((p) => {
@@ -3929,6 +3989,9 @@ export default function CallNAskUnified({
             isNew: true,
           };
         });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
 
         if (newSpeakerChips.length > 0) {
           // 🎯 Step 225 FIX: Replace 모드 - 기존 칩 완전 교체 (12개 제한)
@@ -3997,6 +4060,9 @@ export default function CallNAskUnified({
 
         return prev;
       });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
     };
 
     const handleMessageSourcesUpdate = (
@@ -4096,6 +4162,9 @@ export default function CallNAskUnified({
         }
       });
 
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
+
       if (appliedCount > 0) {
         console.log(
           `[📚 PENDING SOURCES APPLIED] ${appliedCount}개 메시지에 pending sources 적용`,
@@ -4104,6 +4173,9 @@ export default function CallNAskUnified({
       }
       return prev;
     });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
   }, [displayedMessages.length]);
 
   // 🏠 Step 123: 명시적 ViewMode 상태 (데이터 기반 → 상태 기반 렌더링)
@@ -4575,6 +4647,9 @@ export default function CallNAskUnified({
           console.log(`[🎬 V524-L.2] 새 캐릭터 등장 감지: ${charName}`);
         }
       });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
       
       // 🎬 V524-L.3: 주요 이벤트 자동 감지 및 COMPLETED 등록
       // 이벤트가 한 번 발생하면 COMPLETED로 등록하여 반복 방지
@@ -4641,12 +4716,18 @@ export default function CallNAskUnified({
         anchor: currentState.sceneAnchor.location,
         charStates: currentState.characterStates
       });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
       
       return {
         ...prev,
         narrativeState: currentState
       };
     });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
   }, []);
 
   const [scenarioAutoRecommendCooldown, setScenarioAutoRecommendCooldown] =
@@ -4789,6 +4870,9 @@ export default function CallNAskUnified({
         .catch((err) => {
           console.error("[🎬 Director Mode] Watch Mode 취소 실패:", err);
         });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
     }
   }, [isDirectorMode, groupChatId, guestToken]);
 
@@ -4897,6 +4981,9 @@ export default function CallNAskUnified({
           money: false,
           arena: false,
         });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
         return;
       }
 
@@ -5383,6 +5470,9 @@ export default function CallNAskUnified({
         if (num > maxNum) maxNum = num;
       }
     });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
     
     // 제로 패딩 없이 숫자만 반환
     return untitledWord + '_' + dateStr + '_' + (maxNum + 1);
@@ -5588,6 +5678,9 @@ export default function CallNAskUnified({
                 undefined,
             };
           });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
 
     if (turnsToSave.length < 1) return false;
 
@@ -5813,6 +5906,9 @@ export default function CallNAskUnified({
         };
         return updated;
       });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
       console.log(
         `[🎬 V119.0] Scene ${targetScene.sceneNumber} messageEndIndex synced: ${newEndIndex} (regenerating)`,
       );
@@ -5860,6 +5956,9 @@ export default function CallNAskUnified({
           genre: selectedGenre,
           fanficOptions: { ...fanficOptions },
         });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
       }
 
       if (newScenes.length > 0) {
@@ -5886,6 +5985,9 @@ export default function CallNAskUnified({
         };
         return updated;
       });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
       console.log(
         `[🎬 V162.9] Scene ${lastScene.sceneNumber} endIndex synced: ${currentTurnCount}`,
       );
@@ -5960,6 +6062,9 @@ export default function CallNAskUnified({
       viewMode,
       chatSessionId: chatSessionIdRef.current,
     });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
     console.log(
       `[🎯 Step 16 DEBUG] Teaser trigger check: messages=${displayedMessagesCount}, waiting=${isWaitingForResponse}, fetched=${hasFetchedTeaserRef.current}, viewMode=${viewMode}`,
     );
@@ -5990,6 +6095,9 @@ export default function CallNAskUnified({
               category: currentNewsCategory,
             }),
           });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
 
           const data = await response.json();
           if (data.success && data.cards) {
@@ -6125,6 +6233,9 @@ export default function CallNAskUnified({
           text: perspectiveQuestions[0], // 🎯 첫 번째 질문부터 시작 (랜덤 X)
           source: "PERSPECTIVES",
         });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
         setLastPerspectivesCache(perspectiveQuestions);
         return;
       }
@@ -6146,6 +6257,9 @@ export default function CallNAskUnified({
             currentProvoker.disclaimerShort || "커뮤니티 썰 기반",
           provokerId: currentProvoker.id,
         });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
         return;
       }
     }
@@ -6162,6 +6276,9 @@ export default function CallNAskUnified({
       ],
       source: "FALLBACK",
     });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
   }, [
     viewMode,
     displayedMessages,
@@ -6266,6 +6383,9 @@ export default function CallNAskUnified({
 
           return updated;
         });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
 
         console.log(
           `[🎬 V119.0] Reattached ${subsequentMsgs.length} subsequent messages, ${subsequentScenes.length} scenes`,
@@ -6375,6 +6495,9 @@ export default function CallNAskUnified({
               description: "이전 씬과 유사한 내용이 감지되었습니다. 다음 씬에서 새로운 전개를 시도해보세요.",
               duration: 5000,
             });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
             console.warn(`[🔄 V524-L.2 LOOP DETECTED] ${loopResult.details}`);
             console.log(generateAntiLoopHint(loopResult.details));
           }
@@ -6386,6 +6509,9 @@ export default function CallNAskUnified({
       keyConflict: newSceneEntry.keyConflict.slice(0, 50),
       cliffhanger: newSceneEntry.cliffhanger.slice(0, 50),
     });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
 
     // State 업데이트
     setSceneHistory(updatedHistory);
@@ -6510,6 +6636,9 @@ export default function CallNAskUnified({
           'scene_number': currentSceneNumber,
           'selected_genre': selectedGenre || 'none'
         });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
         console.log(`✅ GA4: select_scene_preset (${mode}) sent!`);
       }
       // 🚀 GA4: 추적 끝
@@ -6534,6 +6663,9 @@ export default function CallNAskUnified({
           variant: 'default',
           duration: 4000,
         });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
       }
       
       // 5씬 완료 시 첫 번째 경고 (중복 방지)
@@ -6545,6 +6677,9 @@ export default function CallNAskUnified({
           variant: 'default',
           duration: 5000,
         });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
       }
 
       // 모드가 전달되면 설정
@@ -6577,6 +6712,9 @@ export default function CallNAskUnified({
           };
         });
 
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
+
         const response = await fetch("/api/scenario/ai-recommend", {
           method: "POST",
           headers: {
@@ -6602,6 +6740,9 @@ export default function CallNAskUnified({
           }),
         });
 
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
+
         if (response.ok) {
           const { time, location, plot, worldview, coreSituation } =
             await response.json();
@@ -6621,6 +6762,9 @@ export default function CallNAskUnified({
             worldview,
           });
 
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
+
           // 🔧 V536.7: AI 채우기 후 모든 Director's Note textarea 높이 자동 조정
           setTimeout(() => {
             const textareaIds = [
@@ -6637,6 +6781,9 @@ export default function CallNAskUnified({
                 textarea.style.height = textarea.scrollHeight + "px";
               }
             });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
           }, 50);
         } else {
           toast({
@@ -6644,6 +6791,9 @@ export default function CallNAskUnified({
             description: t("toast.aiFillFailedDesc"),
             variant: "destructive",
           });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
         }
       } catch (error) {
         console.error("[🎬 V325] AI Recommendation error:", error);
@@ -6652,6 +6802,9 @@ export default function CallNAskUnified({
           description: t("toast.aiFillErrorDesc"),
           variant: "destructive",
         });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
       } finally {
         setIsDirectorsNoteAILoading(false);
       }
@@ -6683,6 +6836,9 @@ export default function CallNAskUnified({
       displayedMessagesLength: displayedMessages.length,
       sceneHistoryLength: sceneHistory.length,
     });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
 
     // 📖 V520.24: Director's Note 생성 시 activeScenarioGenreRef 동기화
     // 이렇게 해야 submitQuestion에서 생성되는 턴에 올바른 sceneGenre가 할당되고
@@ -6902,6 +7058,9 @@ export default function CallNAskUnified({
         return updated.slice(0, focusedSceneIndex + 1);
       });
 
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
+
       // Director's Note 팝업 닫기
       setShowDirectorsNote(false);
       setFocusedSceneIndex(null);
@@ -6929,6 +7088,9 @@ export default function CallNAskUnified({
         }),
         description: t("callnask:toast.sceneRegeneratingDesc"),
       });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
       
       console.log(`[🎬 V568] Calling submitQuestion for scene regeneration: "${regeneratePrompt.substring(0, 50)}..."`);
       submitQuestion(regeneratePrompt, true);
@@ -6980,6 +7142,9 @@ export default function CallNAskUnified({
             'preset_type': sceneDevelopmentMode,   // 선택된 전개 방식 (deepen, event 등)
             'selected_genre': selectedGenre || 'none'
           });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
           console.log(`✅ GA4: click_scene_generate (Scene ${currentSceneNumber + 1}) 전송 성공!`);
         }
       } catch (e) {
@@ -7055,6 +7220,9 @@ export default function CallNAskUnified({
                   topic: originalTopic,
                 }),
               });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
 
               if (summaryResponse.ok) {
                 const summaryData = await summaryResponse.json();
@@ -7183,6 +7351,9 @@ export default function CallNAskUnified({
         plot: scene.settings.plot || "",
         worldview: scene.settings.worldview || "", // 🎬 V118.0
       });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
       // Scene의 캐릭터도 로드
       if (scene.characters && scene.characters.length > 0) {
         setCharacterInputChips(scene.characters);
@@ -7267,6 +7438,9 @@ export default function CallNAskUnified({
         plot: lastScene?.settings.plot || "",
       });
 
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
+
       // 🎬 V544: 모든 필드를 비우고 placeholder로만 이전 값 참조
       const fields = {
         coreSituation: "", // 비워둠 - placeholder로 이전 값 참조
@@ -7318,6 +7492,9 @@ export default function CallNAskUnified({
         text: lastPerspectivesCache[nextIdx],
         source: "PERSPECTIVES",
       });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
     } else if (
       suggestedQuestion.source === "PROVOKER" ||
       suggestedQuestion.source === "FALLBACK"
@@ -7601,10 +7778,16 @@ export default function CallNAskUnified({
     queryClient.cancelQueries({
       queryKey: [`/api/embed/${embedCode}/messages`],
     });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
     queryClient.cancelQueries({ queryKey: ["embed", embedCode, "messages"] });
     queryClient.removeQueries({
       queryKey: [`/api/embed/${embedCode}/messages`],
     });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
     queryClient.removeQueries({ queryKey: ["embed", embedCode, "messages"] });
 
     // 6. 새 세션의 캐시를 빈 배열로 미리 설정 (기존 쿼리 키 사용 - useQuery와 일치)
@@ -7672,6 +7855,9 @@ export default function CallNAskUnified({
       plot: "",
       coreSituation: "",
     });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
     setScenarioTargetTurns(12);
     // 🎬 V559.2: 씬 히스토리 및 씬 번호 완전 초기화 - 새 팬픽 시작 시 이전 세션 컨텍스트 완전 제거
     setSceneHistory([]);
@@ -7749,10 +7935,16 @@ export default function CallNAskUnified({
     queryClient.cancelQueries({
       queryKey: [`/api/embed/${embedCode}/messages`],
     });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
     queryClient.cancelQueries({ queryKey: ["embed", embedCode, "messages"] });
     queryClient.removeQueries({
       queryKey: [`/api/embed/${embedCode}/messages`],
     });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
     queryClient.removeQueries({ queryKey: ["embed", embedCode, "messages"] });
 
     // 7. 🛡️ Step 126: 새 세션의 캐시를 빈 배열로 미리 설정
@@ -7810,6 +8002,9 @@ export default function CallNAskUnified({
       variant: "destructive",
     });
 
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
+
     // handleGoHome 호출하여 전체 리셋 (groupChatId 초기화, Watch Mode 중단, 서버 리셋 포함)
     handleGoHome();
     console.log(
@@ -7827,6 +8022,9 @@ export default function CallNAskUnified({
         description: t("toast.noMessagesToEditDesc"),
         variant: "destructive",
       });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
       return;
     }
 
@@ -7838,6 +8036,9 @@ export default function CallNAskUnified({
           'scene_number': currentSceneNumber,  // 현재 도달한 씬 번호
           'selected_genre': selectedGenre || 'none'
         });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
         console.log("✅ GA4: click_manual_edit (manual) 전송 성공!");
       }
     } catch (e) {
@@ -7856,6 +8057,9 @@ export default function CallNAskUnified({
       }
     });
 
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
+
     // Watch Mode 턴의 버블 높이 캡처 (음수 ID 사용)
     watchModeTurns.forEach((_, idx) => {
       const watchMessageId = -(idx + 1000);
@@ -7866,6 +8070,9 @@ export default function CallNAskUnified({
         heights[watchMessageId] = bubbleEl.clientHeight;
       }
     });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
 
     setBubbleHeightsSnapshot(heights);
     console.log(
@@ -7913,6 +8120,9 @@ export default function CallNAskUnified({
             description: t("toast.creativeGenreOnlyDesc"),
             variant: "destructive",
           });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
         }
         return null;
       }
@@ -7963,6 +8173,9 @@ export default function CallNAskUnified({
               };
             });
 
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
+
       if (turnsToSave.length === 0) {
         if (showToast) {
           toast({
@@ -7970,6 +8183,9 @@ export default function CallNAskUnified({
             description: t("toast.noContentToSaveDesc"),
             variant: "destructive",
           });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
         }
         return null;
       }
@@ -8083,6 +8299,9 @@ export default function CallNAskUnified({
             title: t("toast.saveSuccess"),
             description: t("toast.saveSuccessDesc", { title: autoTitle }),
           });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
         }
         return newFanfic.id;
       } else {
@@ -8092,6 +8311,9 @@ export default function CallNAskUnified({
             description: t("toast.saveFailedDesc"),
             variant: "destructive",
           });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
         }
         return null;
       }
@@ -8259,6 +8481,9 @@ export default function CallNAskUnified({
         title: correctedTitle,
       });
 
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
+
       // 🎬 V160.10: 색상 캐시 클리어 후 저장된 색상 복원
       // 기존 캐시 비우기 (새 팬픽 로드 시 이전 색상 제거)
       for (const key of Object.keys(scenarioPastelColorCache)) {
@@ -8300,6 +8525,9 @@ export default function CallNAskUnified({
             SCENARIO_PASTEL_COLORS[idx % SCENARIO_PASTEL_COLORS.length];
           scenarioPastelColorCache[speaker] = color;
         });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
         scenarioPastelColorIndex = speakersToInit.length;
         console.log(
           "[🎬 V160.10] Legacy color init from turns/characters:",
@@ -8407,6 +8635,9 @@ export default function CallNAskUnified({
             const correctedEnd = Math.max(0, rawEnd - (idx + 1));
             return Math.min(correctedEnd, actualTurnCount);
           });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
           console.log(
             `[🎬 V162.14] Legacy migration: derived markers from sceneHistory`,
           );
@@ -8427,6 +8658,9 @@ export default function CallNAskUnified({
             messageEndIndex: Math.min(endIndex, actualTurnCount),
           };
         });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
 
         setSceneHistory(rebuiltHistory);
         const lastSceneNumber =
@@ -8479,6 +8713,9 @@ export default function CallNAskUnified({
         title: t("toast.loadSuccess"),
         description: t("toast.loadSuccessDesc", { title: correctedTitle }),
       });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
       console.log(
         "[🎬 V160.9] Loaded fanfic:",
         hydratedFanfic.id,
@@ -8513,6 +8750,9 @@ export default function CallNAskUnified({
           title: t("callnask:toast.deleteComplete"),
           description: t("callnask:toast.deleteSuccessDesc", { title }),
         });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
       }
     },
     [deleteFanfic, editingFanficId, toast, t],
@@ -8532,6 +8772,9 @@ export default function CallNAskUnified({
             description: t("callnask:toast.authorNotFound"),
             variant: "destructive",
           });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
           return;
         }
 
@@ -8540,6 +8783,9 @@ export default function CallNAskUnified({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ authorId: authorUuid, isPublic }),
         });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
 
         if (!response.ok) {
           throw new Error("공유 상태 변경 실패");
@@ -8560,6 +8806,9 @@ export default function CallNAskUnified({
             ? t("callnask:toast.publicToggleDesc")
             : t("callnask:toast.privateToggleDesc"),
         });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
       } catch (error) {
         console.error("[V260] Toggle public failed:", error);
         toast({
@@ -8567,6 +8816,9 @@ export default function CallNAskUnified({
           description: t("callnask:toast.shareStatusFailedDesc"),
           variant: "destructive",
         });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
       }
     },
     [getSavedFanfics, toast, t],
@@ -8609,6 +8861,9 @@ export default function CallNAskUnified({
           }),
         });
 
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
+
         if (!response.ok) {
           throw new Error("공유 생성 실패");
         }
@@ -8634,6 +8889,9 @@ export default function CallNAskUnified({
           description: t("callnask:toast.shareFailedDesc"),
           variant: "destructive",
         });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
         return null;
       }
     },
@@ -8824,6 +9082,9 @@ export default function CallNAskUnified({
           }),
         });
 
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
+
         const data = await response.json();
 
         if (data.success && data.shareUrl) {
@@ -8867,6 +9128,9 @@ export default function CallNAskUnified({
           description: error.message || shareT.failDesc,
           variant: "destructive",
         });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
       }
     },
     [
@@ -8910,6 +9174,9 @@ export default function CallNAskUnified({
           title: t("callnask:toast.urlCopied"),
           description: fullUrl,
         });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
       } catch (error) {
         console.error("[V260] Copy URL failed:", error);
         toast({
@@ -8917,6 +9184,9 @@ export default function CallNAskUnified({
           description: t("callnask:toast.copyFailedDesc"),
           variant: "destructive",
         });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
       }
     },
     [toast, t],
@@ -8949,6 +9219,9 @@ export default function CallNAskUnified({
         description: "공유된 작품만 좋아요할 수 있습니다.",
         variant: "destructive",
       });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
       return;
     }
 
@@ -8991,11 +9264,17 @@ export default function CallNAskUnified({
               ? "이 작품을 좋아합니다."
               : "좋아요를 취소했습니다.",
           });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
         } else {
           toast({
             title: "작가 본인",
             description: "본인의 작품은 좋아요가 집계되지 않습니다.",
           });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
         }
       } else {
         throw new Error(data.message || "Like failed");
@@ -9007,6 +9286,9 @@ export default function CallNAskUnified({
         description: error.message || "좋아요 처리에 실패했습니다.",
         variant: "destructive",
       });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
     } finally {
       setIsLiking(false);
     }
@@ -9189,6 +9471,9 @@ export default function CallNAskUnified({
         return updated;
       });
 
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
+
       // 🎬 V133.0: Watch Mode 턴 업데이트 - 편집된 턴의 현재 위치를 명시적으로 저장
       // 위치가 undefined인 경우 현재 렌더링 시점의 alignment를 계산하여 저장
       // 🎬 V134.1: speakerLabel 보존 - 편집 후에도 아바타/이름 유지
@@ -9249,6 +9534,9 @@ export default function CallNAskUnified({
         description: savedMsg + watchModeNote,
       });
 
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
+
       setDirectorEditedMessages({});
       setIsDirectorMode(false);
       console.log(
@@ -9264,6 +9552,9 @@ export default function CallNAskUnified({
             : "변경사항을 저장하는 중 오류가 발생했습니다.",
         variant: "destructive",
       });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
     }
   }, [directorEditedMessages, embedCode, guestToken, toast]);
 
@@ -9450,6 +9741,9 @@ export default function CallNAskUnified({
             }
           });
 
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
+
           // 🎬 V94.8: watchModeTurns 처리 (음수 ID 사용)
           watchModeTurns.forEach((turn, idx) => {
             const watchId = -(idx + 1000);
@@ -9475,10 +9769,16 @@ export default function CallNAskUnified({
               }
             }
           });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
         }
 
         return newEdits;
       });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
       setCascadeDialog(null);
     },
     [displayedMessages, watchModeTurns],
@@ -9557,6 +9857,9 @@ export default function CallNAskUnified({
             }
           });
 
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
+
           // 🎬 V94.9: watchModeTurns 처리 (음수 ID 사용)
           watchModeTurns.forEach((turn, idx) => {
             const watchId = -(idx + 1000);
@@ -9582,10 +9885,16 @@ export default function CallNAskUnified({
               }
             }
           });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
         }
 
         return newEdits;
       });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
       setCascadeDialog(null);
     },
     [displayedMessages, watchModeTurns],
@@ -9661,6 +9970,9 @@ export default function CallNAskUnified({
         description: t("toast.characterInsufficientDesc"),
         variant: "destructive",
       });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
       return;
     }
 
@@ -9670,6 +9982,9 @@ export default function CallNAskUnified({
         description: t("toast.genreRequiredDesc"),
         variant: "destructive",
       });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
       return;
     }
 
@@ -9734,6 +10049,9 @@ export default function CallNAskUnified({
         title: "모든 필드가 입력되었습니다",
         description: "AI 추천이 필요한 빈 필드가 없습니다.",
       });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
       return;
     }
 
@@ -9772,6 +10090,9 @@ export default function CallNAskUnified({
           adultIntensity: scenarioFields.adultIntensity || undefined,
         }),
       });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
 
       if (!response.ok) {
         throw new Error("Failed to get recommendations");
@@ -9833,6 +10154,9 @@ export default function CallNAskUnified({
           count: totalFilled,
         }),
       });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
     } catch (error) {
       console.error("[🎬 V126.0] Scenario suggest error:", error);
       toast({
@@ -9840,6 +10164,9 @@ export default function CallNAskUnified({
         description: t("callnask:toast.scenarioLoadError"),
         variant: "destructive",
       });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
     } finally {
       setIsScenarioFieldsLoading(false);
     }
@@ -9900,6 +10227,9 @@ export default function CallNAskUnified({
             [messageId]: { ...prev[messageId], showPlusOne: false },
           };
         });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
       }, 800);
     }
 
@@ -9923,6 +10253,9 @@ export default function CallNAskUnified({
           sessionId: chatSessionId || guestToken || "anonymous",
         }),
       });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
 
       if (!response.ok) {
         // 실패 시 롤백
@@ -9956,6 +10289,9 @@ export default function CallNAskUnified({
       await fetch(`/api/callnask/language-lock/${groupChatId}`, {
         method: "DELETE",
       });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
       console.log(`[🔓 Language Lock] Cleared for groupChatId=${groupChatId}`);
     } catch (error) {
       console.error("[🔓 Language Lock] Clear failed:", error);
@@ -9992,6 +10328,9 @@ export default function CallNAskUnified({
           "Content-Type": "application/json",
         },
       });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
       if (!response.ok) throw new Error("Failed to reset chat");
       const data = await response.json();
       return { ...data, showToast: options?.showToast ?? true };
@@ -10038,6 +10377,9 @@ export default function CallNAskUnified({
           title: "새 대화 시작",
           description: "대화가 초기화되었습니다. 새로운 질문을 입력해보세요!",
         });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
       }
     },
     onError: (error) => {
@@ -10047,6 +10389,9 @@ export default function CallNAskUnified({
         description: "대화 초기화에 실패했습니다.",
         variant: "destructive",
       });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
     },
   });
 
@@ -10061,12 +10406,18 @@ export default function CallNAskUnified({
       country: countryConfig.name,
       countryCode: countryConfig.code,
     });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
     // page_view SECOND (fires on every component mount)
     trackAnalyticsEvent("page_view", {
       pageUrl: window.location.pathname,
       country: countryConfig.name,
       countryCode: countryConfig.code,
     });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
 
     // Note: Session end tracking is handled at module level (registerSessionEndListener)
     // This ensures the listener persists across SPA navigation
@@ -10229,6 +10580,9 @@ export default function CallNAskUnified({
           "Cache-Control": "no-cache",
         },
       });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
       // 🛡️ V62.1 BLOCK E: 409 세션 불일치 시 복구 플로우 (async 함수 호출)
       if (response.status === 409) {
         const errorData = await response.json();
@@ -10274,6 +10628,9 @@ export default function CallNAskUnified({
         }
         return isAfterSessionStart;
       });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
       // 🎬 V563.4: 재생성 직후 플래그 리셋 - 다음 query부터 정상 필터링 재개
       if (regenerationJustCompletedRef.current) {
         console.log("[🎬 V563.4] Regeneration just completed flag reset");
@@ -10513,6 +10870,9 @@ export default function CallNAskUnified({
           watchScript: script,
         },
       });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
       window.dispatchEvent(watchEvent);
     }
 
@@ -10620,6 +10980,9 @@ export default function CallNAskUnified({
       const msgTime = new Date(msg.createdAt).getTime();
       return isNaN(msgTime) || msgTime >= currentSessionStart - 1000;
     });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
 
     // 🔧 Fix3: 메시지 ID 시그니처로 변경 감지 (방 전환, 삭제, 클리어 모두 처리)
     const currentIdsSignature = sessionFilteredMessages
@@ -10831,6 +11194,9 @@ export default function CallNAskUnified({
       );
     });
 
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
+
     // 새 메시지 ID 기록
     newMessages.forEach((m) => queuedIdsRef.current.add(m.id));
 
@@ -10845,6 +11211,9 @@ export default function CallNAskUnified({
       const bIdx = serverOrderMap.get(b.id) ?? Number.MAX_SAFE_INTEGER;
       return aIdx - bIdx;
     });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
     messageQueueRef.current = sortedQueue;
 
     // 🔧 Step 44 Fix: 초기 로드시 모든 메시지 즉시 표시, 새 메시지만 순차 표시
@@ -10889,6 +11258,9 @@ export default function CallNAskUnified({
           lastDisplayedIdRef.current = nextMessage.id;
           return [...prev, nextMessage];
         });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
 
         queuedIdsRef.current.delete(nextMessage.id);
         console.log(
@@ -10950,6 +11322,9 @@ export default function CallNAskUnified({
         signal: controller.signal,
       });
 
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
+
       clearTimeout(timeoutId);
 
       if (!response.ok) throw new Error("Failed to fetch perspectives");
@@ -10973,6 +11348,9 @@ export default function CallNAskUnified({
           title: "관점 분석 실패",
           description: data.message || "관점을 찾을 수 없습니다.",
         });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
         return;
       }
 
@@ -10991,6 +11369,9 @@ export default function CallNAskUnified({
           title: "관점 없음",
           description: "이 주제에서 다양한 관점을 찾을 수 없었습니다.",
         });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
         return;
       }
 
@@ -11021,6 +11402,9 @@ export default function CallNAskUnified({
 
         return updated;
       });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
 
       // 📊 perspectiveAvailability 저장 (카테고리별 데이터 유무)
       if (data.perspectiveAvailability) {
@@ -11060,6 +11444,9 @@ export default function CallNAskUnified({
         description:
           "관점을 불러오는 중 오류가 발생했습니다. 잠시 후 다시 시도해주세요.",
       });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
     } finally {
       unregisterAbortController(controller);
       if (isComponentMountedRef.current) {
@@ -11121,6 +11508,9 @@ export default function CallNAskUnified({
         hasFailed, // ✅ 실패 여부 추가
       });
 
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
+
       // 에이전트 메시지이고, 이전 메시지가 사용자 메시지이며, 아직 perspectives가 없고, 실패하지 않은 경우
       if (
         lastMsg.agentId &&
@@ -11158,6 +11548,9 @@ export default function CallNAskUnified({
           Origin: window.location.origin,
         },
       });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
       if (!response.ok) throw new Error("Failed to fetch trending topics");
       return response.json();
     },
@@ -11239,6 +11632,9 @@ export default function CallNAskUnified({
           changePercent: data.data.changePercent || 0,
           companyName: shortname,
         });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
         console.log(
           `[Stock Quote] ✅ Fetched ${symbol}: $${data.data.currentPrice}`,
         );
@@ -11257,6 +11653,9 @@ export default function CallNAskUnified({
       country: countryConfig.name,
       countryCode: countryConfig.code,
     });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
   };
 
   const countryConfig = COUNTRY_CONFIGS[selectedCountry];
@@ -11345,6 +11744,9 @@ export default function CallNAskUnified({
           body: JSON.stringify({ content: syntheticQuestion }),
         });
 
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
+
         // 🛡️ V62.1 BLOCK E: 409 세션 불일치 시 복구 플로우
         if (response.status === 409) {
           const errorData = await response.json();
@@ -11372,6 +11774,9 @@ export default function CallNAskUnified({
         queryClient.invalidateQueries({
           queryKey: ["embed", embedCode, "messages"],
         });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
       } catch (error) {
         console.error("[🎬 WATCH] synthetic POST error:", error);
       }
@@ -11564,6 +11969,9 @@ export default function CallNAskUnified({
       subQuestionsLength: currentHotKeyword.subQuestions?.length || 0,
       embedCode,
     });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
 
     setIsHandAnimating(true);
     setTimeout(() => setIsHandAnimating(false), 300);
@@ -11778,6 +12186,9 @@ export default function CallNAskUnified({
         },
         body: JSON.stringify({ characterName }),
       });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
       if (!response.ok) {
         const error = await response.json();
         throw new Error(error.message || "Failed to search character");
@@ -11822,6 +12233,9 @@ export default function CallNAskUnified({
           title: "인물을 찾을 수 없습니다",
           description: "다른 이름을 시도해 주세요.",
         });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
       }
     },
     onError: (error: any) => {
@@ -11832,6 +12246,9 @@ export default function CallNAskUnified({
         description: error.message || "인물 검색에 실패했습니다.",
         variant: "destructive",
       });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
     },
   });
 
@@ -11851,6 +12268,9 @@ export default function CallNAskUnified({
         },
         body: JSON.stringify(params),
       });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
       if (!response.ok) {
         const error = await response.json();
         throw new Error(error.message || "Failed to search character details");
@@ -11876,11 +12296,17 @@ export default function CallNAskUnified({
           title: "기존 NODE 발견",
           description: `${data.profile.fullName} NODE가 이미 존재합니다. 해당 NODE로 전환합니다.`,
         });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
       } else {
         toast({
           title: "신규 NODE 확인",
           description: `${data.profile.fullName}에 대한 정보를 찾았습니다. 새 NODE를 소환합니다.`,
         });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
       }
 
       const candidate: Candidate = {
@@ -11899,6 +12325,9 @@ export default function CallNAskUnified({
         description: error.message || "상세 검색에 실패했습니다.",
         variant: "destructive",
       });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
     },
   });
 
@@ -11972,6 +12401,9 @@ export default function CallNAskUnified({
             },
             body: JSON.stringify({ agentId: data.agent.id }),
           });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
         } catch (error) {
           console.error("Failed to auto-select agent:", error);
         }
@@ -11980,9 +12412,15 @@ export default function CallNAskUnified({
       await queryClient.invalidateQueries({
         queryKey: [`/api/embed/${embedCode}/agents`],
       });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
       await queryClient.refetchQueries({
         queryKey: [`/api/embed/${embedCode}/agents`],
       });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
       if (onAgentsUpdate) {
         onAgentsUpdate();
       }
@@ -11990,6 +12428,9 @@ export default function CallNAskUnified({
         title: "NODE 소환 완료",
         description: `${data.agent.name} NODE가 활성화되었습니다.`,
       });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
 
       // 질문 예시로부터 생성된 경우 자동으로 질문 전송
       // characterName이 일치하는 경우에만 전송 (동시성 버그 방지)
@@ -12035,6 +12476,9 @@ export default function CallNAskUnified({
         description: error.message || "NODE 소환에 실패했습니다.",
         variant: "destructive",
       });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
     },
   });
 
@@ -12063,6 +12507,9 @@ export default function CallNAskUnified({
           body: JSON.stringify({ content }),
           signal: controller.signal,
         });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
         // 🛡️ V62.1 BLOCK E: 409 세션 불일치 시 복구 플로우
         if (response.status === 409) {
           const errorData = await response.json();
@@ -12112,6 +12559,9 @@ export default function CallNAskUnified({
       queryClient.invalidateQueries({
         queryKey: ["embed", embedCode, "messages", chatSessionIdRef.current],
       });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
     },
     onError: (error: any) => {
       // 🛑 Step 86: AbortError는 무시 (사용자가 네비게이션으로 취소한 경우)
@@ -12131,6 +12581,9 @@ export default function CallNAskUnified({
         description: error.message || "메시지 전송에 실패했습니다.",
         variant: "destructive",
       });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
     },
   });
 
@@ -12226,6 +12679,9 @@ export default function CallNAskUnified({
           }),
           signal: controller.signal,
         });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
         // 🛡️ V62.1 BLOCK E: 409 세션 불일치 시 복구 플로우
         if (response.status === 409) {
           const errorData = await response.json();
@@ -12290,6 +12746,9 @@ export default function CallNAskUnified({
           description: `${data.declinedCharacter} NODE는 이 주제에 대한 관련 정보가 없어 소환되지 않았습니다.`,
           variant: "default",
         });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
         console.log(
           `[🎯 Step 59] Character "${data.declinedCharacter}" declined - no verified statement`,
         );
@@ -12297,6 +12756,9 @@ export default function CallNAskUnified({
         queryClient.invalidateQueries({
           queryKey: ["embed", embedCode, "messages", chatSessionIdRef.current],
         });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
         return;
       }
 
@@ -12317,6 +12779,9 @@ export default function CallNAskUnified({
             : "이 주제에 해당하는 NODE를 찾지 못했습니다. 다른 질문을 시도해주세요.",
           variant: "default",
         });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
         console.log(
           "[🎭 Step 58] No perspectives found - immersive message shown",
         );
@@ -12327,6 +12792,9 @@ export default function CallNAskUnified({
       queryClient.invalidateQueries({
         queryKey: ["embed", embedCode, "messages", chatSessionIdRef.current],
       });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
     },
     onError: (error: any) => {
       // 🛑 Step 86: AbortError는 무시 (사용자가 네비게이션으로 취소한 경우)
@@ -12373,6 +12841,9 @@ export default function CallNAskUnified({
         description,
         variant: "destructive",
       });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
     },
   });
 
@@ -12401,6 +12872,9 @@ export default function CallNAskUnified({
           languageCode: COUNTRY_CONFIGS[selectedCountry]?.languageCode || "ko",
         }),
       });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
       if (!response.ok) throw new Error("Failed to fetch speakers");
       return response.json();
     },
@@ -12473,6 +12947,9 @@ export default function CallNAskUnified({
           }),
           signal: controller.signal,
         });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
         if (!response.ok) {
           const error = await response.json();
           throw new Error(error.message || "Failed to expand speaker");
@@ -12510,12 +12987,18 @@ export default function CallNAskUnified({
           description: `${failedName} NODE는 해당 주제에 대한 관련 정보가 없습니다.`,
           variant: "destructive",
         });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
         return;
       }
 
       queryClient.invalidateQueries({
         queryKey: ["embed", embedCode, "messages", chatSessionIdRef.current],
       });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
       // 🎯 Step 223: Toast 알림 제거 - 메시지 자체가 피드백이므로 불필요
 
       // 🎯 V81.6: 자동 티키타카 트리거 - 응답 후 다른 스피커와 자동 대화
@@ -12556,6 +13039,9 @@ export default function CallNAskUnified({
           error.message || "추가 발언을 생성하는 중 오류가 발생했습니다.",
         variant: "destructive",
       });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
     },
   });
 
@@ -12718,6 +13204,9 @@ export default function CallNAskUnified({
           }
           return prev;
         });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
         return;
       }
     }
@@ -12872,6 +13361,9 @@ export default function CallNAskUnified({
           }),
         });
 
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
+
         const result = await response.json();
 
         if (result.hasData) {
@@ -12897,6 +13389,9 @@ export default function CallNAskUnified({
             ...speaker,
             searchedEvidence: result.evidence,
           });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
         } else {
           // 자료 없음 → 가상 캐릭터가 AI 추론 뱃지와 함께 대리 답변
           console.log(
@@ -12985,7 +13480,13 @@ export default function CallNAskUnified({
         top: messagesContainerRef.current.scrollHeight,
         behavior: "smooth",
       });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
     });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
 
     // 다음 스피커 응답 트리거
     expandSpeakerMutation.mutate(nextSpeaker, {
@@ -12993,6 +13494,9 @@ export default function CallNAskUnified({
         autoDialogueActiveRef.current = false;
       },
     });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
   };
 
   // 📰 Step 47: 핵심 제출 로직 추출 (직접 호출 가능)
@@ -13032,6 +13536,9 @@ export default function CallNAskUnified({
         variant: 'default',
         duration: 4000,
       });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
     }
     
     // 🎯 Step 206 Fix: ref 기반 동기적 가드 (React 상태 업데이트 전 race condition 방지)
@@ -13106,6 +13613,9 @@ export default function CallNAskUnified({
         console.log("[SUGGESTED] fallback_safe_pool", {
           activeRequestId: newRequestId,
         });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
         // 🌐 V38.0: Multi-language Safe Pool fallback questions
         const safePool =
           countryConfig.languageCode === "ko"
@@ -13411,6 +13921,9 @@ export default function CallNAskUnified({
             }
           }
         });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
         if (speakersFromMessages.size > 0) {
           selectedCharactersForContext = Array.from(speakersFromMessages);
           console.log(
@@ -13725,6 +14238,9 @@ export default function CallNAskUnified({
           ? scenarioContext
           : undefined,
       });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
     };
 
     // 🎯 Step 209: 클라이언트 context briefing 제거
@@ -13879,6 +14395,9 @@ export default function CallNAskUnified({
       countryCode: countryConfig.code,
     });
 
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
+
     // 시나리오 생성 API 호출
     // 🎯 Step 59: Hot Topic은 시스템 생성 질문이므로 Deep Search 리셋 안함
     // 🌐 V545: 스토리 언어 우선 사용
@@ -13906,6 +14425,9 @@ export default function CallNAskUnified({
       selectedCountry: selectedCountry,
       clientRequestId: hotTopicRequestId,
     });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
   };
 
   const handleSelectAgent = async (agentId: number) => {
@@ -13923,12 +14445,18 @@ export default function CallNAskUnified({
         body: JSON.stringify({ agentId }),
       });
 
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
+
       setSelectedAgentId(agentId);
       setShowManageModal(false);
 
       await queryClient.invalidateQueries({
         queryKey: [`/api/embed/${embedCode}/agents`],
       });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
       if (onAgentsUpdate) {
         onAgentsUpdate();
       }
@@ -13938,12 +14466,18 @@ export default function CallNAskUnified({
         title: "NODE 선택 완료",
         description: `${agent?.name} NODE로 전환되었습니다.`,
       });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
     } catch (error) {
       toast({
         title: "오류",
         description: "NODE 선택에 실패했습니다.",
         variant: "destructive",
       });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
     }
   };
 
@@ -13954,6 +14488,9 @@ export default function CallNAskUnified({
         description: "NODE 이름을 입력해주세요.",
         variant: "destructive",
       });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
       return;
     }
 
@@ -13974,6 +14511,9 @@ export default function CallNAskUnified({
         description: "NODE 이름을 입력해주세요.",
         variant: "destructive",
       });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
       return;
     }
 
@@ -13988,6 +14528,9 @@ export default function CallNAskUnified({
         affiliation: affiliation.trim() || undefined,
         activePeriod: activePeriod.trim() || undefined,
       });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
       setQuickCreateInput("");
     } else {
       // 기본 동명이인 검색
@@ -14164,6 +14707,9 @@ export default function CallNAskUnified({
           index: scene.messageStartIndex,
           key: sceneKey,
         });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
         sceneScrollLockActiveRef.current = true;
         activeSceneKeyRef.current = sceneKey;
         console.log(
@@ -14229,6 +14775,9 @@ export default function CallNAskUnified({
                 behavior: "smooth",
                 block: "start",
               });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
               console.log(
                 `[🎬 V536.26] Scene anchor scroll (RAF retry) to index ${savedAnchor.index}, key=${savedAnchor.key}`,
               );
@@ -14239,6 +14788,9 @@ export default function CallNAskUnified({
               }, 500);
             }
           });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
           break; // DOM 미준비 시 루프 종료
         }
       } else {
@@ -14505,6 +15057,9 @@ export default function CallNAskUnified({
           title: t("toast.responseDelayed"),
           description: t("toast.pleaseWait"),
         });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
       }
     }, 60000);
 
@@ -14519,6 +15074,9 @@ export default function CallNAskUnified({
         description: t("toast.errorGenerating"),
         variant: "destructive",
       });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
     }, 120000); // 120초 (Step 99 v3)
 
     return () => {
@@ -14533,6 +15091,9 @@ export default function CallNAskUnified({
       hour: "2-digit",
       minute: "2-digit",
     });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
   };
 
   // 🎭 하단 버튼: Perspectives만 표시 (trending topics fallback 제거)
@@ -14635,6 +15196,9 @@ export default function CallNAskUnified({
                     location: "footer_sticky_bar",
                     selected_genre: selectedGenre || "none",
                   });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
                   console.log("✅ GA4: 하단 보라색 버튼 클릭 전송!");
                 }
               } catch (e) {
@@ -14682,6 +15246,9 @@ export default function CallNAskUnified({
                     selected_genre: selectedGenre || "none", // 선택된 장르
                     character_count: characterInputChips.length, // 캐릭터 수
                   });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
                   console.log("✅ GA4: click_next_step 이벤트 전송 성공!");
                 }
               } catch (e) {
@@ -15162,12 +15729,18 @@ export default function CallNAskUnified({
                         title: "스타일 저장됨",
                         description: "현재 창작 옵션이 저장되었습니다.",
                       });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
                     } catch (e) {
                       toast({
                         title: "저장 실패",
                         description: "스타일을 저장할 수 없습니다.",
                         variant: "destructive",
                       });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
                     }
                   }}
                   className="flex items-center gap-1 px-2 py-0.5 text-xs rounded-full bg-blue-600/30 text-blue-300 hover:bg-blue-600/50 transition-all"
@@ -15187,6 +15760,9 @@ export default function CallNAskUnified({
                           description: "먼저 스타일을 저장해주세요.",
                           variant: "destructive",
                         });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
                         return;
                       }
                       const snapshot = JSON.parse(saved);
@@ -15198,6 +15774,9 @@ export default function CallNAskUnified({
                           description:
                             "저장된 창작 옵션이 복원되고 잠금되었습니다.",
                         });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
                       }
                     } catch (e) {
                       toast({
@@ -15205,6 +15784,9 @@ export default function CallNAskUnified({
                         description: "스타일을 복원할 수 없습니다.",
                         variant: "destructive",
                       });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
                     }
                   }}
                   className="flex items-center gap-1 px-2 py-0.5 text-xs rounded-full bg-green-600/30 text-green-300 hover:bg-green-600/50 transition-all"
@@ -15265,6 +15847,9 @@ export default function CallNAskUnified({
                       filled_count: autoFilledList.length, // 몇 개나 채웠는지
                       is_fully_automated: autoFilledList.length === 4, // 4개 다 비어있었는지 여부
                     });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
                   } catch (e) {
                     console.error("GA4 Error:", e);
                   }
@@ -16510,6 +17095,9 @@ export default function CallNAskUnified({
                     );
                     textarea.style.height = `${newHeight}px`;
                   });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
                 }
               }}
               placeholder={
@@ -16860,6 +17448,9 @@ export default function CallNAskUnified({
                       title: "필명이 설정되었습니다",
                       description: `"${nicknameInput}"(으)로 설정되었습니다.`,
                     });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
                     setShowNicknameModal(false);
                   } else {
                     setNicknameError(result.error || "설정에 실패했습니다.");
@@ -17454,6 +18045,9 @@ export default function CallNAskUnified({
                                 description: t("callnask:save.successDesc"),
                                 duration: 2000,
                               });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
                             }
                           }}
                           disabled={!hasUnsavedChanges}
@@ -17501,6 +18095,9 @@ export default function CallNAskUnified({
                               description: "공유할 메시지가 없습니다.",
                               variant: "destructive",
                             });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
                             return;
                           }
 
@@ -17526,6 +18123,9 @@ export default function CallNAskUnified({
                                 ),
                                 variant: "destructive",
                               });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
                               return;
                             }
                             // V542: 새로 저장된 ID를 공유에 사용
@@ -17538,6 +18138,9 @@ export default function CallNAskUnified({
                               ),
                               duration: 2000,
                             });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
                           }
                           const hasCharacters = characterInputChips.length > 0;
 
@@ -17645,6 +18248,9 @@ export default function CallNAskUnified({
                                           : "supporting",
                                   };
                                 });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
                               }
                             } catch (err) {
                               console.warn(
@@ -17688,6 +18294,9 @@ export default function CallNAskUnified({
                                 characterMetadata: charMetadata,
                                 fanficIdForShare, // V542: 자동 저장된 ID 전달
                               });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
                               return; // SafeShareModal이 공유 흐름을 처리
                             }
                           }
@@ -17720,6 +18329,9 @@ export default function CallNAskUnified({
                             description: error.message || shareT.failDesc,
                             variant: "destructive",
                           });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
                         }
                       }}
                       disabled={
@@ -17819,6 +18431,9 @@ export default function CallNAskUnified({
                             country: countryConfig.name,
                             countryCode: countryConfig.code,
                           });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
                           setCurrentNewsForBetting(news);
                           setStockQuoteData(null);
                           // 🎯 Step 207: 입력창에 깔끔한 질문만 표시 (raw insightContext 제거)
@@ -18096,6 +18711,9 @@ export default function CallNAskUnified({
                                           country: countryConfig.name,
                                           countryCode: countryConfig.code,
                                         });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
                                         setCurrentNewsForBetting(news);
                                         setStockQuoteData(null);
                                         // 🎯 Step 207 Fix: cleanNewsTitle을 transformedTitle에도 적용
@@ -18236,6 +18854,9 @@ export default function CallNAskUnified({
                                       country: countryConfig.name,
                                       countryCode: countryConfig.code,
                                     });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
                                     setCurrentNewsForBetting(recommendedNews);
                                     setStockQuoteData(null);
                                     setMessageInput(
@@ -18325,6 +18946,9 @@ export default function CallNAskUnified({
                                       country: countryConfig.name,
                                       countryCode: countryConfig.code,
                                     });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
                                     setCurrentNewsForBetting(news);
                                     setStockQuoteData(null);
                                     // 🎯 Step 207 Fix: cleanNewsTitle을 transformedTitle에도 적용
@@ -19109,6 +19733,9 @@ export default function CallNAskUnified({
                                           )
                                         );
                                       });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
                                     if (matchedCastName) {
                                       displayName = matchedCastName; // Casting 이름으로 치환
                                     } else {
@@ -19308,6 +19935,9 @@ export default function CallNAskUnified({
                                           score,
                                           pos: charPos,
                                         });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
                                       }
                                     }
 
@@ -19605,6 +20235,9 @@ export default function CallNAskUnified({
                                                           displayName,
                                                         newName: newName,
                                                       });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
                                                     }
                                                   }}
                                                   onKeyDown={(e) =>
@@ -19734,6 +20367,9 @@ export default function CallNAskUnified({
                                                             displayName,
                                                           newName: newName,
                                                         });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
                                                       }
                                                     }}
                                                     onKeyDown={(e) => {
@@ -19791,6 +20427,9 @@ export default function CallNAskUnified({
                                                                 ? "right"
                                                                 : "left",
                                                           });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
                                                         }}
                                                         className="p-1 rounded hover:bg-amber-500/20 text-amber-400 transition-colors"
                                                         title="위치 변경"
@@ -20022,6 +20661,9 @@ export default function CallNAskUnified({
                                                               "",
                                                           },
                                                         });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
                                                       }}
                                                     />
                                                   )}
@@ -20433,6 +21075,9 @@ export default function CallNAskUnified({
                         </Fragment>
                       );
                     });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
                   })()}
 
                 {/* 🎯 V87.6: 표준 챗봇 타이핑 인디케이터 - 왼쪽 배치 (AI 응답이 올 자리) */}
@@ -20526,6 +21171,9 @@ export default function CallNAskUnified({
                         mode: nodeMode,
                       }),
                     });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
                     const data = await response.json();
                     if (data.success) {
                       return data.briefing;
@@ -20871,6 +21519,9 @@ export default function CallNAskUnified({
                                             updateDirectorEdit(watchMessageId, {
                                               content: newContent,
                                             });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
                                           }
                                         }}
                                         className="w-full bg-slate-900/50 border border-slate-600 rounded text-sm text-slate-300 focus:outline-none focus:border-blue-500 min-h-[1.6em] whitespace-pre-wrap"
@@ -21079,6 +21730,9 @@ export default function CallNAskUnified({
                                           updateDirectorEdit(watchMessageId, {
                                             content: newContent,
                                           });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
                                         }}
                                         onKeyDown={(e) => {
                                           if (
@@ -21141,6 +21795,9 @@ export default function CallNAskUnified({
                                                   originalName: displayName,
                                                   newName: newName,
                                                 });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
                                               }
                                             }}
                                             onKeyDown={(e) =>
@@ -21329,6 +21986,9 @@ export default function CallNAskUnified({
                                                   originalName: displayName,
                                                   newName: newName,
                                                 });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
                                               }
                                             }}
                                             onKeyDown={(e) => {
@@ -21375,6 +22035,9 @@ export default function CallNAskUnified({
                                                     ? "right"
                                                     : "left",
                                                 });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
                                               }}
                                               className="p-1 rounded hover:bg-amber-500/20 text-amber-400 transition-colors"
                                               title="위치 변경"
@@ -21832,6 +22495,9 @@ export default function CallNAskUnified({
                           briefingB: currentNewsForBetting.briefingB,
                           initialChoice: "A",
                         });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
                       }
                     }}
                     className="flex items-center gap-2 px-4 py-3 bg-gradient-to-r from-purple-500 to-pink-500 text-white font-bold rounded-full shadow-lg hover:shadow-xl transition-all hover:scale-105"
@@ -22150,6 +22816,9 @@ export default function CallNAskUnified({
                             lastScene?.settings.worldview ||
                             scenarioFields.worldview,
                         });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
                         // 🎬 V161.0: 가장 최근 Scene의 genre와 fanficOptions 상속
                         if (lastScene?.genre) {
                           setSelectedGenre(lastScene.genre);
@@ -23712,6 +24381,9 @@ export default function CallNAskUnified({
                       title: t('callnask:title.titleSaved'),
                       duration: 2000,
                     });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
                   }
                   setPendingTitleSave(null);
                 }}
@@ -23874,6 +24546,9 @@ export default function CallNAskUnified({
                         selectedTropes.push(item);
                       }
                     });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
                   }
 
                   // 트로프를 번역된 이름으로 변환하여 조합
@@ -23963,6 +24638,9 @@ export default function CallNAskUnified({
                                     fanficId: fanfic.id,
                                     newTitle: newTitle.trim()
                                   });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
                                   setShowCopyrightWarning(true);
                                 }
                               }}
@@ -24180,12 +24858,18 @@ export default function CallNAskUnified({
                             description: data.error,
                             variant: "destructive",
                           });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
                         }
                       } catch (e) {
                         toast({
                           title: t("callnask:archive.appealError"),
                           variant: "destructive",
                         });
+
+    // 🔍 V570 DEBUG: Step 44 진입 확인
+    console.log(`[🔍 V570 DEBUG] Step 44 entry - messages: ${messages.length}, sessionFiltered: ${sessionFilteredMessages.length}, displayed: ${displayedMessages.length}, sessionStart: ${currentSessionStart}, regenRef: ${regenerationStartIndexRef.current}, regenJust: ${regenerationJustCompletedRef.current}`);
                       } finally {
                         setIsSubmittingAppeal(false);
                       }
