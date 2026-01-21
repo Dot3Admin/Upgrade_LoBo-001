@@ -92,7 +92,7 @@ export function InfoDropdownButton({
         {showDropdown && (
           <div 
             className={cn(
-              "absolute right-0 top-full mt-2 z-50",
+              "absolute left-0 top-full mt-2 z-50",
               "bg-white rounded-xl shadow-xl border border-slate-200",
               "min-w-[220px] py-2 overflow-hidden",
               "animate-in fade-in-0 zoom-in-95 duration-150"
