@@ -266,15 +266,15 @@ function AdultModeTipAndRoadmap({
 
   return (
     <div className="mt-3">
-      {/* 팁 풍선 - 5초 후 페이드아웃 (아이콘 없음) */}
+      {/* 팁 텍스트 - 5초 후 페이드아웃 (말풍선 없음) */}
       {showTip && (
-        <div 
-          className={`text-xs text-orange-400/90 bg-orange-500/10 rounded-lg px-3 py-2 border border-orange-500/20 transition-opacity duration-500 ${
+        <p 
+          className={`text-xs text-orange-400/90 leading-relaxed transition-opacity duration-500 ${
             isFading ? 'opacity-0' : 'opacity-100'
           }`}
         >
           {t ? t('callnask:adult_mode.combo_tip') : 'Intensity changes completely based on combos. Mix settings to discover your own level!'}
-        </div>
+        </p>
       )}
       {/* 🚀 로드맵 고지 - 팁이 사라진 후 표시 */}
       {showRoadmap && (
