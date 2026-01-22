@@ -84,17 +84,18 @@ const SHARE_PAGE_TRANSLATIONS: Record<string, {
   report: string;
   disclaimerText: string;
   disclaimerTitle: string;
+  urlCopied: string;
 }> = {
-  ko: { like: '좋아요', share: '공유', copied: '복사됨', startNew: 'myDelu 시작하기', privateContent: '비공개 콘텐츠', notFound: '대화를 찾을 수 없습니다', privateDesc: '이 글은 작가에 의해 비공개로 전환되었습니다.', notFoundDesc: '이 링크가 만료되었거나 존재하지 않는 대화입니다.', report: '신고', disclaimerText: 'myDelu는 AI 기반 창작 글쓰기 플랫폼입니다. 생성된 모든 캐릭터와 스토리는 허구이며 실제 인물이나 단체의 견해나 정체성을 나타내지 않습니다.', disclaimerTitle: '면책 조항 및 이용 약관' },
-  en: { like: 'Like', share: 'Share', copied: 'Copied', startNew: 'Start myDelu', privateContent: 'Private Content', notFound: 'Conversation not found', privateDesc: 'This content has been set to private by the author.', notFoundDesc: 'This link has expired or the conversation does not exist.', report: 'Report', disclaimerText: 'myDelu is an AI-powered creative writing platform. All characters and stories generated are fictional and do not represent the views or identities of any real person or entity.', disclaimerTitle: 'Disclaimer & Terms' },
-  jp: { like: 'いいね', share: '共有', copied: 'コピー済', startNew: 'myDeluを始める', privateContent: '非公開コンテンツ', notFound: '会話が見つかりません', privateDesc: 'このコンテンツは作者により非公開に設定されました。', notFoundDesc: 'このリンクは期限切れか、存在しない会話です。', report: '報告', disclaimerText: 'myDeluはAI搭載のクリエイティブライティングプラットフォームです。生成されたすべてのキャラクターとストーリーはフィクションであり、実在の人物や団体の見解やアイデンティティを表すものではありません。', disclaimerTitle: '免責事項と利用規約' },
-  es: { like: 'Me gusta', share: 'Compartir', copied: 'Copiado', startNew: 'Iniciar myDelu', privateContent: 'Contenido privado', notFound: 'Conversación no encontrada', privateDesc: 'Este contenido ha sido configurado como privado por el autor.', notFoundDesc: 'Este enlace ha expirado o la conversación no existe.', report: 'Reportar', disclaimerText: 'myDelu es una plataforma de escritura creativa impulsada por IA. Todos los personajes e historias generados son ficticios y no representan las opiniones o identidades de ninguna persona o entidad real.', disclaimerTitle: 'Aviso Legal y Términos' },
-  pt: { like: 'Curtir', share: 'Compartilhar', copied: 'Copiado', startNew: 'Iniciar myDelu', privateContent: 'Conteúdo privado', notFound: 'Conversa não encontrada', privateDesc: 'Este conteúdo foi definido como privado pelo autor.', notFoundDesc: 'Este link expirou ou a conversa não existe.', report: 'Denunciar', disclaimerText: 'myDelu é uma plataforma de escrita criativa alimentada por IA. Todos os personagens e histórias gerados são fictícios e não representam as opiniões ou identidades de qualquer pessoa ou entidade real.', disclaimerTitle: 'Aviso Legal e Termos' },
-  ph: { like: 'Like', share: 'Share', copied: 'Nakopya', startNew: 'Simulan ang myDelu', privateContent: 'Pribadong Nilalaman', notFound: 'Hindi nahanap ang usapan', privateDesc: 'Ang nilalamang ito ay itinakda bilang pribado ng may-akda.', notFoundDesc: 'Ang link na ito ay nag-expire na o hindi umiiral ang usapan.', report: 'I-report', disclaimerText: 'Ang myDelu ay isang AI-powered creative writing platform. Lahat ng mga karakter at kwento na nabuo ay fictional at hindi kumakatawan sa mga pananaw o pagkakakilanlan ng sinumang tunay na tao o entity.', disclaimerTitle: 'Disclaimer at Mga Tuntunin' },
-  zh: { like: '喜欢', share: '分享', copied: '已复制', startNew: '开始 myDelu', privateContent: '私密内容', notFound: '未找到对话', privateDesc: '此内容已被作者设为私密。', notFoundDesc: '此链接已过期或对话不存在。', report: '举报', disclaimerText: 'myDelu是一个AI驱动的创意写作平台。所有生成的角色和故事都是虚构的，不代表任何真实人物或实体的观点或身份。', disclaimerTitle: '免责声明和条款' },
-  th: { like: 'ถูกใจ', share: 'แชร์', copied: 'คัดลอกแล้ว', startNew: 'เริ่ม myDelu', privateContent: 'เนื้อหาส่วนตัว', notFound: 'ไม่พบการสนทนา', privateDesc: 'เนื้อหานี้ถูกตั้งค่าเป็นส่วนตัวโดยผู้เขียน', notFoundDesc: 'ลิงก์นี้หมดอายุหรือการสนทนาไม่มีอยู่', report: 'รายงาน', disclaimerText: 'myDelu เป็นแพลตฟอร์มการเขียนสร้างสรรค์ที่ขับเคลื่อนด้วย AI ตัวละครและเรื่องราวทั้งหมดที่สร้างขึ้นเป็นเรื่องสมมติและไม่ได้แสดงถึงมุมมองหรือตัวตนของบุคคลหรือหน่วยงานใดๆ ที่มีอยู่จริง', disclaimerTitle: 'ข้อจำกัดความรับผิดชอบและข้อกำหนด' },
-  hi: { like: 'पसंद', share: 'शेयर', copied: 'कॉपी किया', startNew: 'myDelu शुरू करें', privateContent: 'निजी सामग्री', notFound: 'बातचीत नहीं मिली', privateDesc: 'यह सामग्री लेखक द्वारा निजी सेट की गई है।', notFoundDesc: 'यह लिंक समाप्त हो गया है या बातचीत मौजूद नहीं है।', report: 'रिपोर्ट', disclaimerText: 'myDelu एक AI-संचालित रचनात्मक लेखन मंच है। उत्पन्न सभी पात्र और कहानियां काल्पनिक हैं और किसी भी वास्तविक व्यक्ति या संस्था के विचारों या पहचान का प्रतिनिधित्व नहीं करती हैं।', disclaimerTitle: 'अस्वीकरण और शर्तें' },
-  ru: { like: 'Нравится', share: 'Поделиться', copied: 'Скопировано', startNew: 'Начать myDelu', privateContent: 'Приватный контент', notFound: 'Разговор не найден', privateDesc: 'Этот контент был скрыт автором.', notFoundDesc: 'Эта ссылка истекла или разговор не существует.', report: 'Жалоба', disclaimerText: 'myDelu — это платформа для творческого письма на базе ИИ. Все созданные персонажи и истории являются вымышленными и не отражают взгляды или личность каких-либо реальных людей или организаций.', disclaimerTitle: 'Отказ от ответственности и условия' },
+  ko: { like: '좋아요', share: '공유', copied: '복사됨', startNew: 'myDelu 시작하기', privateContent: '비공개 콘텐츠', notFound: '대화를 찾을 수 없습니다', privateDesc: '이 글은 작가에 의해 비공개로 전환되었습니다.', notFoundDesc: '이 링크가 만료되었거나 존재하지 않는 대화입니다.', report: '신고', disclaimerText: 'myDelu는 AI 기반 창작 글쓰기 플랫폼입니다. 생성된 모든 캐릭터와 스토리는 허구이며 실제 인물이나 단체의 견해나 정체성을 나타내지 않습니다.', disclaimerTitle: '면책 조항 및 이용 약관', urlCopied: 'URL이 클립보드에 복사되었습니다!' },
+  en: { like: 'Like', share: 'Share', copied: 'Copied', startNew: 'Start myDelu', privateContent: 'Private Content', notFound: 'Conversation not found', privateDesc: 'This content has been set to private by the author.', notFoundDesc: 'This link has expired or the conversation does not exist.', report: 'Report', disclaimerText: 'myDelu is an AI-powered creative writing platform. All characters and stories generated are fictional and do not represent the views or identities of any real person or entity.', disclaimerTitle: 'Disclaimer & Terms', urlCopied: 'URL copied to clipboard!' },
+  jp: { like: 'いいね', share: '共有', copied: 'コピー済', startNew: 'myDeluを始める', privateContent: '非公開コンテンツ', notFound: '会話が見つかりません', privateDesc: 'このコンテンツは作者により非公開に設定されました。', notFoundDesc: 'このリンクは期限切れか、存在しない会話です。', report: '報告', disclaimerText: 'myDeluはAI搭載のクリエイティブライティングプラットフォームです。生成されたすべてのキャラクターとストーリーはフィクションであり、実在の人物や団体の見解やアイデンティティを表すものではありません。', disclaimerTitle: '免責事項と利用規約', urlCopied: 'URLがクリップボードにコピーされました！' },
+  es: { like: 'Me gusta', share: 'Compartir', copied: 'Copiado', startNew: 'Iniciar myDelu', privateContent: 'Contenido privado', notFound: 'Conversación no encontrada', privateDesc: 'Este contenido ha sido configurado como privado por el autor.', notFoundDesc: 'Este enlace ha expirado o la conversación no existe.', report: 'Reportar', disclaimerText: 'myDelu es una plataforma de escritura creativa impulsada por IA. Todos los personajes e historias generados son ficticios y no representan las opiniones o identidades de ninguna persona o entidad real.', disclaimerTitle: 'Aviso Legal y Términos', urlCopied: '¡URL copiada al portapapeles!' },
+  pt: { like: 'Curtir', share: 'Compartilhar', copied: 'Copiado', startNew: 'Iniciar myDelu', privateContent: 'Conteúdo privado', notFound: 'Conversa não encontrada', privateDesc: 'Este conteúdo foi definido como privado pelo autor.', notFoundDesc: 'Este link expirou ou a conversa não existe.', report: 'Denunciar', disclaimerText: 'myDelu é uma plataforma de escrita criativa alimentada por IA. Todos os personagens e histórias gerados são fictícios e não representam as opiniões ou identidades de qualquer pessoa ou entidade real.', disclaimerTitle: 'Aviso Legal e Termos', urlCopied: 'URL copiado para a área de transferência!' },
+  ph: { like: 'Like', share: 'Share', copied: 'Nakopya', startNew: 'Simulan ang myDelu', privateContent: 'Pribadong Nilalaman', notFound: 'Hindi nahanap ang usapan', privateDesc: 'Ang nilalamang ito ay itinakda bilang pribado ng may-akda.', notFoundDesc: 'Ang link na ito ay nag-expire na o hindi umiiral ang usapan.', report: 'I-report', disclaimerText: 'Ang myDelu ay isang AI-powered creative writing platform. Lahat ng mga karakter at kwento na nabuo ay fictional at hindi kumakatawan sa mga pananaw o pagkakakilanlan ng sinumang tunay na tao o entity.', disclaimerTitle: 'Disclaimer at Mga Tuntunin', urlCopied: 'Nakopya ang URL sa clipboard!' },
+  zh: { like: '喜欢', share: '分享', copied: '已复制', startNew: '开始 myDelu', privateContent: '私密内容', notFound: '未找到对话', privateDesc: '此内容已被作者设为私密。', notFoundDesc: '此链接已过期或对话不存在。', report: '举报', disclaimerText: 'myDelu是一个AI驱动的创意写作平台。所有生成的角色和故事都是虚构的，不代表任何真实人物或实体的观点或身份。', disclaimerTitle: '免责声明和条款', urlCopied: 'URL已复制到剪贴板！' },
+  th: { like: 'ถูกใจ', share: 'แชร์', copied: 'คัดลอกแล้ว', startNew: 'เริ่ม myDelu', privateContent: 'เนื้อหาส่วนตัว', notFound: 'ไม่พบการสนทนา', privateDesc: 'เนื้อหานี้ถูกตั้งค่าเป็นส่วนตัวโดยผู้เขียน', notFoundDesc: 'ลิงก์นี้หมดอายุหรือการสนทนาไม่มีอยู่', report: 'รายงาน', disclaimerText: 'myDelu เป็นแพลตฟอร์มการเขียนสร้างสรรค์ที่ขับเคลื่อนด้วย AI ตัวละครและเรื่องราวทั้งหมดที่สร้างขึ้นเป็นเรื่องสมมติและไม่ได้แสดงถึงมุมมองหรือตัวตนของบุคคลหรือหน่วยงานใดๆ ที่มีอยู่จริง', disclaimerTitle: 'ข้อจำกัดความรับผิดชอบและข้อกำหนด', urlCopied: 'คัดลอก URL ไปยังคลิปบอร์ดแล้ว!' },
+  hi: { like: 'पसंद', share: 'शेयर', copied: 'कॉपी किया', startNew: 'myDelu शुरू करें', privateContent: 'निजी सामग्री', notFound: 'बातचीत नहीं मिली', privateDesc: 'यह सामग्री लेखक द्वारा निजी सेट की गई है।', notFoundDesc: 'यह लिंक समाप्त हो गया है या बातचीत मौजूद नहीं है।', report: 'रिपोर्ट', disclaimerText: 'myDelu एक AI-संचालित रचनात्मक लेखन मंच है। उत्पन्न सभी पात्र और कहानियां काल्पनिक हैं और किसी भी वास्तविक व्यक्ति या संस्था के विचारों या पहचान का प्रतिनिधित्व नहीं करती हैं।', disclaimerTitle: 'अस्वीकरण और शर्तें', urlCopied: 'URL क्लिपबोर्ड पर कॉपी किया गया!' },
+  ru: { like: 'Нравится', share: 'Поделиться', copied: 'Скопировано', startNew: 'Начать myDelu', privateContent: 'Приватный контент', notFound: 'Разговор не найден', privateDesc: 'Этот контент был скрыт автором.', notFoundDesc: 'Эта ссылка истекла или разговор не существует.', report: 'Жалоба', disclaimerText: 'myDelu — это платформа для творческого письма на базе ИИ. Все созданные персонажи и истории являются вымышленными и не отражают взгляды или личность каких-либо реальных людей или организаций.', disclaimerTitle: 'Отказ от ответственности и условия', urlCopied: 'URL скопирован в буфер обмена!' },
 };
 
 const SHARE_LANG_MAP: Record<CountryCode, string> = {
@@ -510,6 +511,7 @@ export default function SharePage() {
   const { shareId } = useParams<{ shareId: string }>();
   const { t } = useTranslation('callnask');
   const [copied, setCopied] = useState(false);
+  const [showToast, setShowToast] = useState(false);
   const [expandedSources, setExpandedSources] = useState<number | null>(null);
   
   // 🌐 V533: 언어 설정 가져오기 (localStorage 우선, 없으면 브라우저 언어 감지)
@@ -888,22 +890,30 @@ export default function SharePage() {
   const handleShare = async () => {
     const shareUrl = window.location.href;
     
+    // 🔔 항상 클립보드에 복사하고 토스트 표시 (먼저 실행)
+    try {
+      await navigator.clipboard.writeText(shareUrl);
+      setCopied(true);
+      setShowToast(true);
+      setTimeout(() => {
+        setCopied(false);
+        setShowToast(false);
+      }, 2000);
+    } catch (clipboardErr) {
+      console.error('Clipboard copy failed:', clipboardErr);
+    }
+    
+    // 🔗 네이티브 공유 지원 시 추가로 공유 다이얼로그 표시 (선택적)
     if (navigator.share) {
       try {
         await navigator.share({
-          title: sharedData?.title || 'SUMMON 대화',
-          text: 'SUMMON에서 생성된 대화를 확인해보세요',
+          title: sharedData?.title || 'myDelu 창작',
+          text: 'myDelu에서 생성된 창작물을 확인해보세요',
           url: shareUrl,
         });
-      } catch (err) {
-        await navigator.clipboard.writeText(shareUrl);
-        setCopied(true);
-        setTimeout(() => setCopied(false), 2000);
+      } catch (shareErr) {
+        // 사용자가 공유 취소하거나 오류 발생 시 무시 (이미 복사됨)
       }
-    } else {
-      await navigator.clipboard.writeText(shareUrl);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
     }
   };
 
@@ -1282,9 +1292,19 @@ export default function SharePage() {
                 <p className="text-xs text-slate-500">{disclaimerContent.last_updated}</p>
               </div>
             </div>
-          </DialogContent>
+                  </DialogContent>
         </Dialog>
         
+        {/* 🔔 Toast 알림 - URL 복사 완료 */}
+        {showToast && (
+          <div className="fixed inset-0 flex items-center justify-center z-50 pointer-events-none">
+            <div className="bg-slate-800 border border-cyan-500/50 text-white px-6 py-3 rounded-xl shadow-2xl animate-fade-in flex items-center gap-3">
+              <Check className="w-5 h-5 text-green-400" />
+              <span className="text-sm font-medium">{pageT.urlCopied}</span>
+            </div>
+          </div>
+        )}
+
         {/* 하단 여백 */}
         <div className="h-20" />
       </div>
