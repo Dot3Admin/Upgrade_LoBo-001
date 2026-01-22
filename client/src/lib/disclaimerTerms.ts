@@ -194,36 +194,36 @@ export const DISCLAIMER_TERMS: Record<DisclaimerLanguage, DisclaimerContent> = {
       {
         h: "2. USER-GENERATED CONTENT & AI LIMITATIONS",
         p: [
-          "• User Responsibility: You retain full responsibility for any content you create. You are solely responsible for ensuring that your content does not infringe on third-party rights.",
-          "• AI Output: We do not guarantee that AI-generated content is original, factually accurate, or free from copyright infringement. You must review and verify all AI output before public use."
+          "**User Responsibility:** You retain full responsibility for any content you create. You are solely responsible for ensuring that your content does not infringe on third-party rights.",
+          "**AI Output:** We do not guarantee that AI-generated content is original, factually accurate, or free from copyright infringement. You must review and verify all AI output before public use."
         ]
       },
       {
         h: "3. INTELLECTUAL PROPERTY & MONETIZATION",
         p: [
-          "• Ownership: As between you and DotDotDot Co. Ltd., you own the intellectual property rights to the content you create using our services.",
-          "• License to Us: By creating content, you grant us a non-exclusive, royalty-free, worldwide license to use, host, reproduce, and modify your content for the purposes of operating, promoting, and improving our services (including AI model optimization).",
-          "• Monetization: We encourage monetization through official platform features. However, unauthorized mass resale or redistribution on external platforms without our prior written consent is strictly prohibited."
+          "**Ownership:** As between you and DotDotDot Co. Ltd., **you own the intellectual property rights to the content you create using our services.**",
+          "**License to Us:** By creating content, you grant us a non-exclusive, royalty-free, worldwide license to use, host, reproduce, and modify your content for the purposes of operating, promoting, and improving our services (including AI model optimization).",
+          "**Monetization:** We encourage monetization through official platform features. However, unauthorized mass resale or redistribution on external platforms without our prior written consent is strictly prohibited."
         ]
       },
       {
         h: "4. PROHIBITED CONDUCT & ZERO TOLERANCE POLICY",
         p: [
-          "4.1 Strict Prohibitions: You are strictly prohibited from using myDelu to create, upload, or share any content that involves:",
-          "• Child Safety: Content that depicts, promotes, or facilitates child sexual abuse, exploitation, or any harm to minors.",
-          "• Terrorism & Violence: Content that encourages terrorist activities, violent extremism, or self-harm/suicide.",
-          "• Hate Speech & Discrimination: Content that promotes hatred or discrimination based on race, religion, ethnicity, gender, disability, or sexual orientation.",
-          "• Harassment & Privacy: Content intended to harass, defame, or violate the privacy of others (including non-consensual deepfakes).",
-          "4.2 User Sole Responsibility: You acknowledge that you are the sole creator and publisher of your content. Any legal consequences arising from the creation or public sharing of prohibited content are entirely your responsibility. DotDotDot Co. Ltd. does not endorse user-generated content and will cooperate fully with law enforcement agencies if violations are detected.",
-          "4.3 Enforcement: We reserve the right to monitor, flag, and permanently ban any account found violating these terms without prior notice."
+          "**4.1 Strict Prohibitions:** You are strictly prohibited from using myDelu to create, upload, or share any content that involves:",
+          "&nbsp;&nbsp;&nbsp;&nbsp;**Child Safety:** Content that depicts, promotes, or facilitates child sexual abuse, exploitation, or any harm to minors.",
+          "&nbsp;&nbsp;&nbsp;&nbsp;**Terrorism & Violence:** Content that encourages terrorist activities, violent extremism, or self-harm/suicide.",
+          "&nbsp;&nbsp;&nbsp;&nbsp;**Hate Speech & Discrimination:** Content that promotes hatred or discrimination based on race, religion, ethnicity, gender, disability, or sexual orientation.",
+          "&nbsp;&nbsp;&nbsp;&nbsp;**Harassment & Privacy:** Content intended to harass, defame, or violate the privacy of others (including non-consensual deepfakes).",
+          "**4.2 User Sole Responsibility:** You acknowledge that you are the sole creator and publisher of your content. Any legal consequences arising from the creation or public sharing of prohibited content are entirely your responsibility. DotDotDot Co. Ltd. does not endorse user-generated content and will cooperate fully with law enforcement agencies if violations are detected.",
+          "**4.3 Enforcement:** We reserve the right to monitor, flag, and permanently ban any account found violating these terms without prior notice."
         ]
       },
       {
         h: "5. PRIVACY & DATA",
         p: [
-          "• Service Improvement: We may collect and analyze usage patterns and generated content to optimize our AI models and enhance service quality.",
-          "• Alpha Test Disclaimer: As this is an Alpha Test phase, data persistence is not guaranteed. We are not liable for any loss of data due to technical resets.",
-          "• Age Restriction: Users must be at least 18 years of age to access or create adult-oriented content."
+          "**Service Improvement:** We may collect and analyze usage patterns and generated content to optimize our AI models and enhance service quality.",
+          "**Alpha Test Disclaimer:** As this is an Alpha Test phase, data persistence is not guaranteed. We are not liable for any loss of data due to technical resets.",
+          "**Age Restriction:** Users must be at least 18 years of age to access or create adult-oriented content."
         ]
       },
       {
@@ -235,8 +235,8 @@ export const DISCLAIMER_TERMS: Record<DisclaimerLanguage, DisclaimerContent> = {
       {
         h: "7. CONTACT INFORMATION",
         p: [
-          "Company: DotDotDot Co. Ltd.",
-          "Email: dev@dot3company.com"
+          "**Company:** DotDotDot Co. Ltd.",
+          "**Email:** dev@dot3company.com"
         ]
       }
     ]
