@@ -5455,7 +5455,10 @@ export default function CallNAskUnified({
   const handleAdultConsentConfirm = useCallback(() => {
     localStorage.setItem(ADULT_CONSENT_KEY, "true");
     setFanficOptions((prev) => ({ ...prev, adultContent: true }));
+    // V405: Also update scenarioOptionsV2 to keep UI in sync
+    setScenarioOptionsV2((prev) => ({ ...prev, adultContent: true }));
     setShowAdultConsentDialog(false);
+    console.log("[V405 DEBUG] Consent confirmed, adultContent set to true in both fanficOptions and scenarioOptionsV2");
   }, []);
 
   // 🚨 V533: 차단 안내 및 소명 모달 상태
