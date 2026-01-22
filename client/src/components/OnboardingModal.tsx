@@ -300,34 +300,27 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
                   dangerouslySetInnerHTML={{ __html: t.voice_is_code }}
                 />
 
-                <motion.div
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.6 }}
-                  className="relative p-4 sm:p-5 rounded-xl border-none"
-                  style={{
-                    background: 'linear-gradient(135deg, rgba(168, 85, 247, 0.12) 0%, rgba(139, 92, 246, 0.08) 100%)',
-                  }}
-                >
-                  <div className="flex items-start gap-3">
-                    <Gift className="w-5 h-5 sm:w-6 sm:h-6 text-purple-400 flex-shrink-0 mt-0.5" />
-                    <div>
-                      <h3 
-                        className="text-sm sm:text-base font-bold mb-2"
-                        style={{
-                          background: 'linear-gradient(135deg, #c084fc 0%, #a855f7 100%)',
-                          WebkitBackgroundClip: 'text',
-                          WebkitTextFillColor: 'transparent',
-                        }}
-                      >
-                        {t.privilege_title}
-                      </h3>
-                      <div 
-                        className="text-xs sm:text-sm text-slate-100 leading-relaxed"
-                        dangerouslySetInnerHTML={{ __html: t.privilege_msg }}
-                      />
-                    </div>
+                <motion.div>
+                  {/* 1. 상단: 아이콘과 제목을 한 줄에 (Flex 유지) */}
+                  <div className="flex items-center gap-2 mb-2">
+                    <Gift className="w-5 h-5 sm:w-6 sm:h-6 text-purple-400 flex-shrink-0" />
+                    <h3 
+                      className="text-sm sm:text-base font-bold"
+                      style={{
+                        background: 'linear-gradient(135deg, #c084fc 0%, #a855f7 100%)',
+                        WebkitBackgroundClip: 'text',
+                        WebkitTextFillColor: 'transparent',
+                      }}
+                    >
+                      {t.privilege_title}
+                    </h3>
                   </div>
+
+                  {/* 2. 하단: 제목 아래에서 왼쪽 끝부터 시작 (아이콘 옆으로 밀리지 않음) */}
+                  <div 
+                    className="text-xs sm:text-sm text-slate-100 leading-relaxed text-left pl-0"
+                    dangerouslySetInnerHTML={{ __html: t.privilege_msg }}
+                  />
                 </motion.div>
               </div>
 
