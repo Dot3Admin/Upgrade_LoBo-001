@@ -98,7 +98,7 @@ const SHARE_PAGE_TRANSLATIONS: Record<string, {
   ru: { like: 'Нравится', share: 'Поделиться', copied: 'Скопировано', startNew: 'Начать myDelu', privateContent: 'Приватный контент', notFound: 'Разговор не найден', privateDesc: 'Этот контент был скрыт автором.', notFoundDesc: 'Эта ссылка истекла или разговор не существует.', report: 'Жалоба', disclaimerText: 'myDelu — это платформа для творческого письма на базе ИИ. Все созданные персонажи и истории являются вымышленными и не отражают взгляды или личность каких-либо реальных людей или организаций.', disclaimerTitle: 'Отказ от ответственности и условия', urlCopied: 'URL скопирован в буфер обмена!' },
 };
 
-const SHARE_LANG_MAP: Record<CountryCode, string> = {
+const SHARE_LANG_MAP: Partial<Record<CountryCode, string>> = {
   kr: 'ko', us: 'en', jp: 'jp', es: 'es', pt: 'pt', ph: 'ph', cn: 'zh', th: 'th', in: 'hi', ru: 'ru',
 };
 

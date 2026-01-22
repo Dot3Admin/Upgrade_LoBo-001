@@ -1,4 +1,9 @@
-export type CountryCode = 'kr' | 'us' | 'jp' | 'es' | 'pt' | 'ph' | 'cn' | 'th' | 'in' | 'ru';
+export type CountryCode = 
+  | 'kr' | 'us' | 'jp' | 'es' | 'pt' | 'ph' | 'cn' | 'th' | 'in' | 'ru'
+  | 'tw' | 'hk' | 'gb' | 'ca' | 'au'
+  | 'mx' | 'ar' | 'cl' | 'co' | 'pe'
+  | 'br' | 'fr' | 'de' | 'vn' | 'id'
+  | 'sa' | 'ae' | 'eg' | 'qa';
 
 export interface CountryConfig {
   code: CountryCode;
@@ -13,7 +18,7 @@ export interface CountryConfig {
   };
 }
 
-export const COUNTRY_CONFIGS: Record<CountryCode, CountryConfig> = {
+export const COUNTRY_CONFIGS: Partial<Record<CountryCode, CountryConfig>> = {
   us: {
     code: 'us',
     name: 'English',
