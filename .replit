@@ -50,3 +50,6 @@ GEO_CACHE_TTL_HOURS = "24"
 DOC_PIPELINE_ENABLED = "false"
 USE_HOME_V2 = "true"
 VITE_USE_HOME_V2 = "true"
+
+[userenv.production]
+NODE_ENV = "production"
