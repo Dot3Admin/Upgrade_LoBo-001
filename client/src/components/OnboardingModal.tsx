@@ -21,9 +21,10 @@ interface OnboardingTexts {
 }
 
 const translations: Record<SupportedLanguage, OnboardingTexts> = {
+  // ... (기존 translations 데이터 유지)
   ko: {
     welcome_title: "myDelu 알파 테스트에 오신 것을 환영합니다",
-    pioneer_intro: "<b>당신은 선택받은 알파 개척자입니다.</b> 환영합니다! 당신은 myDelu에 가장 먼저 발을 내딛는 전 세계의 소수 개척자 중 한 명입니다. 이것은 단순한 테스트가 아닙니다. 당신은 지금 myDelu의 '창세기' 단계부터 우리와 함께하고 있습니다.",
+    pioneer_intro: "<b>당신은 선택받은 알파 개척자입니다.</b> 환영합니다! 당신은 myDelu에 가장 먼저 발을 내딛는 전 세계의 소수 개척자 중 한 명입니다. 이것은 단순한 테스트가 아니라, 당신은 지금 myDelu의 '창세기' 단계부터 우리와 함께하고 있습니다.",
     crafting_msg: "<b>아직 저희는 스토리를 써내려가는 중입니다:</b> myDelu는 현재 알파 단계에 있습니다. 다듬어지지 않은 부분들, 예상치 못한 버그, 혹은 아직 완성되지 않은 기능을 경험할 수 있습니다. 이 모든 것은 걸작이 탄생하는 과정의 생생한 뒷이야기라고 생각해 주세요.",
     voice_is_code: "<b>당신의 목소리가 곧 우리의 코드가 됩니다:</b> 당신은 단순한 사용자가 아닙니다. 당신은 우리 개발팀의 공동 창작자입니다. 당신의 상호작용과 피드백이 이 세계를 함께 빚어갑니다.",
     privilege_title: "[개척자의 특권: 올-액세스 패스]",
@@ -45,7 +46,7 @@ const translations: Record<SupportedLanguage, OnboardingTexts> = {
   },
   ja: {
     welcome_title: "myDeluアルファテストへようこそ",
-    pioneer_intro: "<b>あなたは選ばれたアルファ開拓者です。</b>  ようこそ！あなたは世界中でmyDeluに最初の一歩を踏み出す、ごく限られた開拓者の一人です。これは単なるテストではありません。今、あなたはmyDeluの「創世記」から私たちと共に歩んでいます。",
+    pioneer_intro: "<b>あなたは選ばれたアルファ開拓者です。</b>  ようこそ！あなたは世界中でmyDelu에最初の一歩を踏み出す、ごく限られた開拓者の一人です。これは単なるテストではありません。今、あなたはmyDeluの「創世記」から私たちと共に歩んでいます。",
     crafting_msg: "<b>私たちはまだ物語を紡いでいる最中です：</b> myDeluは現在アルファ段階にあります。洗練されていない部分や予期せぬバグ、完成前の機能に出くわすかもしれません。それらすべては、傑作が生まれる過程のリアルな舞台裏だと捉えていただければ幸いです。",
     voice_is_code: "<b>あなたの声が、そのまま私たちのコードになります：</b> あなたはただのユーザーではありません。あなたは開発チームの共同クリエイターです。あなたの行動とフィードバックが、この世界を共に形づくっていきます。",
     privilege_title: "[開拓者の特権：オールアクセスパス]",
@@ -61,31 +62,31 @@ const translations: Record<SupportedLanguage, OnboardingTexts> = {
     voice_is_code: "<b>您的声音，就是我们的代码：</b> 您不只是用户，更是我们开发团队的共创者。您的每一次互动与反馈，都在共同塑造这个世界。",
     privilege_title: "[开拓者特权：全功能通行证]",
     privilege_msg: "<b>作为阿尔法开拓者，您可免费无限制地使用所有创作功能。</b> 我们希望您毫无障碍地挑战想象力的边界。而您坦诚的反馈与漏洞报告，将是我们最宝贵的财富。",
-    legal_notice: "点击下方按钮，即表示您已知悉本服务为阿尔法测试版本，并同意免责声明及使用条款。请您理解，服务稳定性与数据保存可能无法得到保障。",
+    legal_notice: "点击下方按钮，即表示您已知悉本服务为阿尔法测试版本，并同意免责声明及使用条款自定义。请您理解，服务稳定性与数据保存可能无法得到保障。",
     legal_link: "免责声明及使用条款",
     btn_join: "加入 myDelu 阿尔法测试"
   },
   es: {
-      welcome_title: "Bienvenido a myDelu - Prueba Alfa",
-      pioneer_intro: "<b>Eres de los Elegidos.</b> ¡Bienvenido! Estás entre los primeros en el mundo (y en el universo) en entrar a myDelu. Esto no es solo una prueba; te estás uniendo a nosotros en la etapa del 'Génesis'.",
-      crafting_msg: "<b>Todavía Estamos Creando:</b> myDelu está actualmente en su etapa Alfa. Esto significa que podrías encontrar algunas asperezas, bugs inesperados o funciones en desarrollo. Piensa en esto como un vistazo detrás de cámaras de una obra maestra en proceso.",
-      voice_is_code: "<b>Tu Voz es Nuestro Código:</b> No eres solo un usuario; eres una extensión de nuestro equipo de desarrollo. Tus interacciones y comentarios moldearán directamente el futuro de este universo.",
-      privilege_title: "[Privilegio del Pionero: Pase de Acceso Total]",
-      privilege_msg: "<b>Como Pionero Alfa, tienes acceso completo a todas las funciones creativas sin costo alguno.</b> Queremos que lleves tu imaginación al límite sin barreras. A cambio, tus comentarios honestos y reportes de bugs serán nuestro mayor tesoro.",
-      legal_notice: "Al hacer clic en el botón de abajo, reconoces que esta es una versión de prueba y aceptas nuestros Términos de Uso y Deslinde de Responsabilidad. También entiendes que como versión Alfa, la estabilidad del servicio y la persistencia de datos no están garantizadas.",
-      legal_link: "Términos de Uso y Deslinde de Responsabilidad",
-      btn_join: "Únete a myDelu Alfa"
+    welcome_title: "Bienvenido a myDelu - Prueba Alfa",
+    pioneer_intro: "<b>Eres de los Elegidos.</b> ¡Bienvenido! Estás entre los primeros en el mundo (and in the universe) en entrar a myDelu. Esto no es solo una prueba; te estás uniendo a nosotros en la etapa del 'Génesis'.",
+    crafting_msg: "<b>Todavía Estamos Creando:</b> myDelu está actualmente en su etapa Alfa. Esto significa que podrías encontrar algunas asperezas, bugs inesperados o funciones en desarrollo. Piensa en esto como un vistazo detrás de cámaras de una obra maestra en proceso.",
+    voice_is_code: "<b>Tu Voz es Nuestro Código:</b> No eres solo un usuario; eres una extensión de nuestro equipo de desarrollo. Tus interacciones y comentarios moldearán directamente el futuro de este universo.",
+    privilege_title: "[Privilegio del Pionero: Pase de Acceso Total]",
+    privilege_msg: "<b>Como Pionero Alfa, tienes acceso completo a todas las funciones creativas sin costo alguno.</b> Queremos que lleves tu imaginación al límite sin barreras. A cambio, tus comentarios honestos y reportes de bugs serán nuestro mayor tesoro.",
+    legal_notice: "Al hacer clic en el botón de abajo, reconoces que esta es una versión de prueba y aceptas nuestros Términos de Uso y Deslinde de Responsabilidad. También entiendes que como versión Alfa, la estabilidad del servicio y la persistencia de datos no están garantizadas.",
+    legal_link: "Términos de Uso y Deslinde de Responsabilidad",
+    btn_join: "Únete a myDelu Alfa"
   },
   pt: {
-      welcome_title: "Bem-vindo ao myDelu - Teste Alfa",
-      pioneer_intro: "<b>Você é um dos Escolhidos.</b> Bem-vindo! Você está entre os primeiros no mundo (e no universo) a entrar no myDelu. Isso não é apenas um teste; você está se juntando a nós no estágio 'Gênesis'.",
-      crafting_msg: "<b>Ainda Estamos Criando:</b> myDelu está atualmente em sua fase Alfa. Isso significa que você pode encontrar algumas arestas, bugs inesperados ou recursos em desenvolvimento. Pense nisso como uma olhada nos bastidores de uma obra-prima sendo criada.",
-      voice_is_code: "<b>Sua Voz é Nosso Código:</b> Você não é apenas um usuário; você é uma extensão da nossa equipe de desenvolvimento. Suas interações e feedback moldarão diretamente o futuro deste universo.",
-      privilege_title: "[Privilégio do Pioneiro: Passe de Acesso Total]",
-      privilege_msg: "<b>Como Pioneiro Alfa, você tem acesso completo a todos os recursos criativos sem custo.</b> Queremos que você leve sua imaginação ao limite sem barreiras. Em troca, seu feedback honesto e relatórios de bugs serão nosso maior patrimônio.",
-      legal_notice: "Ao clicar no botão abaixo, você reconhece que esta é uma versão de teste e concorda com nossos Termos de Uso e Isenção de Responsabilidade. Você também entende que como versão Alfa, a estabilidade do serviço e a persistência de dados não são garantidas.",
-      legal_link: "Termos de Uso e Isenção de Responsabilidade",
-      btn_join: "Entrar no myDelu Alfa"
+    welcome_title: "Bem-vindo ao myDelu - Teste Alfa",
+    pioneer_intro: "<b>Você é um dos Escolhidos.</b> Bem-vindo! Você está entre os primeiros no mundo (e no universo) a entrar no myDelu. Isso não é apenas um teste; você está se juntando a nós no estágio 'Gênesis'.",
+    crafting_msg: "<b>Ainda Estamos Criando:</b> myDelu está atualmente em sua fase Alfa. Isso significa que você pode encontrar algumas arestas, bugs inesperados ou recursos em desenvolvimento. Pense nisso como uma olhada nos bastidores de uma obra-prima sendo criada.",
+    voice_is_code: "<b>Sua Voz é Nosso Código:</b> Você não é apenas um usuário; você é uma extensão da nossa equipe de desenvolvimento. Suas interações e feedback moldarão diretamente o futuro deste universo.",
+    privilege_title: "[Privilégio do Pioneiro: Passe de Acesso Total]",
+    privilege_msg: "<b>Como Pioneiro Alpha, você tem acesso completo a todos os recursos criativos sem custo.</b> Queremos que você leve sua imaginação ao limite sem barreiras. Em troca, seu feedback honesto e relatórios de bugs serão nosso maior patrimônio.",
+    legal_notice: "Ao clicar no botão abaixo, você reconhece que esta é uma versão de teste e concorda com nossos Termos de Uso e Isenção de Responsabilidade. Você também entende que como versão Alfa, a estabilidade do serviço e a persistencia de dados não são garantidas.",
+    legal_link: "Termos de Uso e Isenção de Responsabilidade",
+    btn_join: "Entrar no myDelu Alfa"
   },
   fil: {
     welcome_title: "Maligayang pagdating sa myDelu Alpha Test!",
@@ -111,25 +112,25 @@ const translations: Record<SupportedLanguage, OnboardingTexts> = {
   },
   hi: {
     welcome_title: "myDelu - Alpha Test में आपका स्वागत है",
-    pioneer_intro: "<b>आप हमारे उन चुनिंदा (Chosen Few) साथियों में से एक हैं।</b> स्वागत है! आप इस दुनिया (और इस ब्रह्मांड) के उन चंद लोगों में शामिल हैं, जो सबसे पहले myDelu में कदम रख रहे हैं। यह सिर्फ एक टेस्ट नहीं है; आप 'Genesis' (शुरुआत) के इस ऐतिहासिक सफर में हमारे साथ जुड़ रहे हैं।",
-    crafting_msg: "<b>हम अभी इसे संवार रहे हैं (Still Crafting):</b> myDelu अभी अपने Alpha चरण में है। इसका मतलब है कि आपको कुछ खामियां या अनपेक्षित बग्स मिल सकते हैं। इसे एक 'Masterpiece' बनने के सफ़र को करीब से देखने के एक विशेष मौके के रूप में देखें।",
-    voice_is_code: "<b>आपकी आवाज़ हमारा कोड है:</b> आप केवल एक यूजर नहीं हैं; आप हमारी डेवलपमेंट टीम का हिस्सा हैं। आपकी हर बातचीत और फीडबैक इस ब्रह्मांड के भविष्य को सीधे आकार देगी।",
-    privilege_title: "[Pioneer का विशेषाधिकार: ऑल-एक्सेस पास]",
-    privilege_msg: "<b>एक Alpha Pioneer के रूप में, आपके पास सभी क्रिएटिव फीचर्स का मुफ्त एक्सेस है।</b> हम चाहते हैं कि आप अपनी कल्पना की सीमाओं को बिना किसी बाधा के आज़माएँ। बदले में, आपका ईमानदारी भरा फीडबैक हमारी सबसे बड़ी संपत्ति होगी।",
+    pioneer_intro: "<b>आप हमारे उन चुनिंदा (Chosen Few) साथियों में से एक हैं।</b> स्वागत है! आप इस दुनिया (और इस ब्रह्मांड) के उन चंद लोगों में शामिल हैं, जो सबसे पहले myDelu में कदम रख रहे हैं। यह सिर्फ एक टेस्ट नहीं है; आप 'Genesis' (शुरुआत) के इस ऐतिहासिक सफर में हमारे साथ जुड़ रहे हैं।",
+    crafting_msg: "<b>हम अभी इसे संवार रहे हैं (Still Crafting):</b> myDelu अभी अपने Alpha चरण में है। इसका मतलब है कि आपको कुछ खामियां या अनपेक्षित बग्स मिल सकते हैं। इसे एक 'Masterpiece' बनने के सफ़र को करीब से देखने के एक विशेष मौके के रूप में देखें।",
+    voice_is_code: "<b>आपकी आवाज़ हमारा कोड है:</b> आप केवल एक उपयोगकर्ता नहीं हैं; आप हमारी डेवलपमेंट टीम का हिस्सा हैं। आपकी हर बातचीत और फीडबैक इस ब्रह्मांड के भविष्य को सीधे आकार देगी।",
+    privilege_title: "[Pioneer का विशेषाधिकार: ऑल-এक्सेस पास]",
+    privilege_msg: "<b>एक Alpha Pioneer के रूप में, आपके पास सभी क्रिएटिव फीचर्स का मुफ्त एक्सेस है।</b> हम चाहते हैं कि आप अपनी कल्पना की सीमाओं को बिना किसी बाधा के आज़माएँ। बदले में, आपका ईमानदारी भरा फीडबैक हमारी सबसे बड़ी संपत्ति होगी।",
     legal_notice: "नीचे दिए गए बटन पर क्लिक करके, आप स्वीकार करते हैं कि यह एक टेस्ट वर्जन है और आप हमारी नियम व शर्तों से सहमत हैं। कृपया ध्यान दें कि Alpha वर्जन में डेटा स्थायित्व (Data persistence) की गारंटी नहीं है।",
     legal_link: "नियम व शर्तें",
     btn_join: "myDelu Alpha में शामिल हों"
   },
   ru: {
-      welcome_title: "Добро пожаловать в myDelu - Альфа-тест",
-      pioneer_intro: "<b>Вы - Избранные.</b> Добро пожаловать! Вы среди самых первых в мире (и во вселенной), кто входит в myDelu. Это не просто тест; вы присоединяетесь к нам на этапе 'Генезиса'.",
-      crafting_msg: "<b>Мы Всё Ещё Создаём:</b> myDelu находится на стадии Альфа-версии. Это означает, что вы можете столкнуться с некоторыми недоработками, неожиданными багами или функциями в разработке. Представьте это как взгляд за кулисы создания шедевра.",
-      voice_is_code: "<b>Ваш Голос - Наш Код:</b> Вы не просто пользователь; вы - продолжение нашей команды разработчиков. Ваши действия и отзывы напрямую формируют будущее этой вселенной.",
-      privilege_title: "[Привилегия Первопроходца: Полный Доступ]",
-      privilege_msg: "<b>Как Альфа-первопроходец, вы имеете полный доступ ко всем творческим функциям бесплатно.</b> Мы хотим, чтобы вы раздвинули границы своего воображения без каких-либо барьеров. В ответ ваши честные отзывы и баг-репорты станут нашим величайшим достоянием.",
-      legal_notice: "Нажимая кнопку ниже, вы подтверждаете, что это тестовая версия, и соглашаетесь с нашими Условиями использования и Отказом от ответственности. Вы также понимаете, что как Альфа-версия, стабильность сервиса и сохранность данных не гарантируются.",
-      legal_link: "Условия использования и Отказ от ответственности",
-      btn_join: "Присоединиться к myDelu Альфа"
+    welcome_title: "Добро пожаловать в myDelu - Альфа-тест",
+    pioneer_intro: "<b>Вы - Избранные.</b> Добро пожаловать! Вы среди самых первых в мире (и во вселенной), кто входит в myDelu. Это не просто тест; вы присоединяетесь к нам на этапе 'Генезиса'.",
+    crafting_msg: "<b>Мы Всё Ещё Создаём:</b> myDelu находится на стадии Альфа-версии. Это означает, что вы можете столкнуться с некоторыми недоработками, неожиданными багами или функциями в разработке. Представьте это как взгляд за кулисы создания шедевра.",
+    voice_is_code: "<b>Ваш Голос - Наш Код:</b> Вы не просто пользователь; вы - продолжение нашей команды разработчиков. Ваши действия и отзывы напрямую формируют будущее этой вселенной.",
+    privilege_title: "[Привилегия Первопроходца: Полный Доступ]",
+    privilege_msg: "<b>Как Альфа-первопроходец, вы имеете полный доступ ко всем творческим функциям бесплатно.</b> Мы хотим, чтобы вы раздвинули границы своего воображения без каких-либо барьеров. В ответ ваши честные отзывы и баг-репорты станут нашим величайшим достоянием.",
+    legal_notice: "Нажимая кнопку ниже, вы подтверждаете, что это тестовая версия, и соглашаетесь с нашими Условиями использования и Отказом от ответственности. Вы также понимаете, что как Альфа-версия, стабильность сервиса и сохранность данных не гарантируются.",
+    legal_link: "Условия использования и Отказ от ответственности",
+    btn_join: "Присоединиться к myDelu Альфа"
   }
 };
 
@@ -146,7 +147,6 @@ function detectLanguage(): SupportedLanguage {
   if (browserLang.startsWith('fil') || browserLang.startsWith('tl')) return 'fil';
   return 'en';
 }
-
 
 interface OnboardingModalProps {
   onComplete?: () => void;
@@ -182,7 +182,6 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
           exit={{ opacity: 0 }}
           className="fixed inset-0 z-[9999] flex items-center justify-center p-3 sm:p-4"
           style={{ backgroundColor: 'rgba(0, 0, 0, 0.9)' }}
-          data-testid="onboarding-modal-backdrop"
         >
           <div 
             className="absolute inset-0 opacity-20"
@@ -207,9 +206,7 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
               border: '1px solid rgba(168, 85, 247, 0.25)',
               boxShadow: '0 0 60px rgba(168, 85, 247, 0.2), 0 0 120px rgba(139, 92, 246, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.05)',
             }}
-            data-testid="onboarding-modal-content"
-          >                               
-
+          >
             <div className="p-5 sm:p-8">
               <motion.div
                 initial={{ opacity: 0, y: -20 }}
@@ -223,7 +220,6 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
                       src={mydeluStars}
                       alt=""
                       className="absolute left-[73%] top-[-8%] w-[32%]"
-                      style={{ zIndex: 0 }}
                       animate={{ rotate: 360 }}
                       transition={{ duration: 80, repeat: Infinity, ease: 'linear' }}
                     />
@@ -244,7 +240,6 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
                     WebkitTextFillColor: 'transparent',
                     textShadow: '0 0 40px rgba(168, 85, 247, 0.4)',
                   }}
-                  data-testid="onboarding-title"
                 >
                   {t.welcome_title}
                 </h1>
@@ -255,8 +250,7 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
                   initial={{ opacity: 0, x: -20 }}
                   animate={{ opacity: 1, x: 0 }}
                   transition={{ delay: 0.3 }}
-                  className="text-sm sm:text-base text-slate-300 leading-relaxed"
-                // 텍스트에 html 속성 부여를 위한 코드
+                  className="text-sm sm:text-base text-slate-100 leading-relaxed font-medium"
                   dangerouslySetInnerHTML={{ __html: t.pioneer_intro }}
                 />
 
@@ -264,7 +258,7 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
                   initial={{ opacity: 0, x: -20 }}
                   animate={{ opacity: 1, x: 0 }}
                   transition={{ delay: 0.4 }}
-                  className="text-sm sm:text-base text-slate-300 leading-relaxed"
+                  className="text-sm sm:text-base text-slate-200 leading-relaxed"
                   dangerouslySetInnerHTML={{ __html: t.crafting_msg }}
                 />
 
@@ -272,7 +266,7 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
                   initial={{ opacity: 0, x: -20 }}
                   animate={{ opacity: 1, x: 0 }}
                   transition={{ delay: 0.5 }}
-                  className="text-sm sm:text-base text-slate-300 leading-relaxed"
+                  className="text-sm sm:text-base text-slate-200 leading-relaxed"
                   dangerouslySetInnerHTML={{ __html: t.voice_is_code }}
                 />
 
@@ -280,17 +274,16 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
                   initial={{ opacity: 0, y: 20 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: 0.6 }}
-                  className="relative p-4 sm:p-5 rounded-xl"
+                  className="relative p-4 sm:p-5 rounded-xl border-none"
                   style={{
-                    background: 'linear-gradient(135deg, rgba(168, 85, 247, 0.1) 0%, rgba(139, 92, 246, 0.05) 100%)',
-                    border: '1px solid rgba(168, 85, 247, 0.2)',
+                    background: 'linear-gradient(135deg, rgba(168, 85, 247, 0.12) 0%, rgba(139, 92, 246, 0.08) 100%)',
                   }}
                 >
                   <div className="flex items-start gap-3">
                     <Gift className="w-5 h-5 sm:w-6 sm:h-6 text-purple-400 flex-shrink-0 mt-0.5" />
                     <div>
                       <h3 
-                        className="text-sm sm:text-base font-semibold mb-2"
+                        className="text-sm sm:text-base font-bold mb-2"
                         style={{
                           background: 'linear-gradient(135deg, #c084fc 0%, #a855f7 100%)',
                           WebkitBackgroundClip: 'text',
@@ -299,8 +292,8 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
                       >
                         {t.privilege_title}
                       </h3>
-                      <p 
-                        className="text-xs sm:text-sm text-slate-300 leading-relaxed"
+                      <div 
+                        className="text-xs sm:text-sm text-slate-100 leading-relaxed"
                         dangerouslySetInnerHTML={{ __html: t.privilege_msg }}
                       />
                     </div>
@@ -312,14 +305,12 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 transition={{ delay: 0.8 }}
-                className="text-[10px] sm:text-xs text-slate-500/70 text-center mb-5 sm:mb-6 px-2 leading-relaxed"
-                data-testid="onboarding-disclaimer"
+                className="text-[10px] sm:text-xs text-slate-400 text-center mb-5 sm:mb-6 px-2 leading-relaxed"
               >
                 {t.legal_notice.split(t.legal_link)[0]}
                 <a 
                   href="/terms" 
-                  className="text-purple-400/80 hover:text-purple-300 underline underline-offset-2 transition-colors"
-                  data-testid="onboarding-terms-link"
+                  className="text-purple-400 font-semibold hover:text-purple-300 underline underline-offset-2 transition-colors"
                 >
                   {t.legal_link}
                 </a>
@@ -330,7 +321,7 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ delay: 0.9 }}
-                className="text-center"
+                className="text-center pb-2"
               >
                 <motion.button
                   onClick={handleComplete}
@@ -346,7 +337,6 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
                       ? '0 0 40px rgba(168, 85, 247, 0.6), 0 0 80px rgba(192, 38, 211, 0.3)' 
                       : '0 0 25px rgba(168, 85, 247, 0.4)',
                   }}
-                  data-testid="onboarding-cta-button"
                 >
                   <motion.div
                     className="absolute inset-0"
@@ -369,8 +359,6 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
                 </motion.button>
               </motion.div>
             </div>
-            
-           
           </motion.div>
         </motion.div>
       )}
