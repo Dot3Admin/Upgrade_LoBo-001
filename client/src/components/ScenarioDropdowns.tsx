@@ -215,6 +215,71 @@ function DropdownWithCustom({
   );
 }
 
+// V405 Phase 2.1: 팁 풍선 (5초 페이드아웃) + 로드맵 고지 (고정)
+function AdultModeTipAndRoadmap({ 
+  isActive, 
+  t 
+}: { 
+  isActive: boolean; 
+  t: ReturnType<typeof useTranslation>['t']; 
+}) {
+  const [showTip, setShowTip] = useState(false);
+  const [isFading, setIsFading] = useState(false);
+  const prevActiveRef = useRef(isActive);
+  
+  useEffect(() => {
+    // ON으로 전환될 때만 팁 표시
+    if (isActive && !prevActiveRef.current) {
+      setShowTip(true);
+      setIsFading(false);
+      
+      // 5초 후 페이드아웃 시작
+      const fadeTimer = setTimeout(() => {
+        setIsFading(true);
+      }, 5000);
+      
+      // 페이드아웃 완료 후 숨김 (0.5초 트랜지션)
+      const hideTimer = setTimeout(() => {
+        setShowTip(false);
+      }, 5500);
+      
+      prevActiveRef.current = isActive;
+      return () => {
+        clearTimeout(fadeTimer);
+        clearTimeout(hideTimer);
+      };
+    }
+    
+    // OFF로 전환되면 팁 숨기고 상태 리셋
+    if (!isActive && prevActiveRef.current) {
+      setShowTip(false);
+      setIsFading(false);
+      prevActiveRef.current = isActive;
+    }
+  }, [isActive]);
+
+  if (!isActive) return null;
+
+  return (
+    <div className="mt-3 space-y-2">
+      {/* 🌶️ 팁 풍선 - 5초 후 페이드아웃 */}
+      {showTip && (
+        <div 
+          className={`text-xs text-orange-400/90 bg-orange-500/10 rounded-lg px-3 py-2 border border-orange-500/20 transition-opacity duration-500 ${
+            isFading ? 'opacity-0' : 'opacity-100'
+          }`}
+        >
+          🌶️ {t ? t('callnask:adult_mode.combo_tip') : 'Intensity changes completely based on combos. Mix settings to discover your own level!'}
+        </div>
+      )}
+      {/* 🚀 로드맵 고지 - 고정 노출 */}
+      <p className="text-[10px] text-gray-500 leading-relaxed">
+        {t ? t('callnask:adult_mode.roadmap_notice') : "Alpha version is limited. The 'Limitless Engine,' freeing your imagination, will be unlocked in the full version."}
+      </p>
+    </div>
+  );
+}
+
 export function ScenarioDropdowns({ value, onChange, disabled, hideGenreAndAdult, onAdultToggle }: ScenarioDropdownsProps) {
   const { t } = useTranslation('callnask');
   
@@ -404,19 +469,11 @@ export function ScenarioDropdowns({ value, onChange, disabled, hideGenreAndAdult
           t={t}
         />
 
-        {/* V405 Phase 2: 성인 모드 ON 시 조합 팁 및 로드맵 안내 */}
-        {value.adultContent && (
-          <div className="mt-3 space-y-2">
-            {/* 🌶️ 조합 팁 */}
-            <div className="text-xs text-orange-400/90 bg-orange-500/10 rounded-lg px-3 py-2 border border-orange-500/20">
-              {t ? t('callnask:adult_mode.combo_tip') : '🌶️ Tip: [Fake Romance] + [Angst] + [Descriptive]'}
-            </div>
-            {/* 알파 버전 로드맵 안내 */}
-            <p className="text-[10px] text-gray-500 leading-relaxed">
-              {t ? t('callnask:adult_mode.roadmap_notice') : "Alpha version has limited intensity. 'Uncensored Engine' will be unlocked in the full version."}
-            </p>
-          </div>
-        )}
+        {/* V405 Phase 2.1: 팁 풍선 (5초 후 페이드아웃) + 로드맵 고지 (고정) */}
+        <AdultModeTipAndRoadmap 
+          isActive={value.adultContent} 
+          t={t} 
+        />
       </div>
     </div>
   );

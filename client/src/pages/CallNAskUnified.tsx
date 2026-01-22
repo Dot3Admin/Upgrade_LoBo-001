@@ -16245,7 +16245,7 @@ export default function CallNAskUnified({
                       </span>
                     </TooltipTrigger>
                     <TooltipContent side="bottom" className="bg-slate-800 text-slate-200 text-xs max-w-[200px]">
-                      {t("callnask:adult_mode.guide")}
+                      {t("callnask:adult_mode.combo_tip")}
                     </TooltipContent>
                   </Tooltip>
                 </TooltipProvider>
@@ -22616,7 +22616,7 @@ export default function CallNAskUnified({
                       }}
                       placeholder={
                         previousSceneSettings.coreSituation ||
-                        (scenarioOptionsV2.adultContent ? t("callnask:adult_mode.guide") : t("callnask:scenario.keySituationPlaceholder"))
+                        (scenarioOptionsV2.adultContent ? t("callnask:adult_mode.combo_tip") : t("callnask:scenario.keySituationPlaceholder"))
                       }
                       className="w-full px-3 py-2 bg-slate-800 border border-amber-500/50 rounded-lg text-sm text-white placeholder:text-slate-500 focus:border-amber-400 focus:outline-none resize-none overflow-hidden"
                       style={{ minHeight: "4rem" }}
@@ -23112,7 +23112,7 @@ export default function CallNAskUnified({
                               </span>
                             </TooltipTrigger>
                             <TooltipContent side="top" className="bg-slate-800 text-slate-200 text-xs max-w-[200px]">
-                              {t("callnask:adult_mode.guide")}
+                              {t("callnask:adult_mode.combo_tip")}
                             </TooltipContent>
                           </Tooltip>
                         </TooltipProvider>
