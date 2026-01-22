@@ -902,19 +902,6 @@ export default function SharePage() {
     } catch (clipboardErr) {
       console.error('Clipboard copy failed:', clipboardErr);
     }
-    
-    // 🔗 네이티브 공유 지원 시 추가로 공유 다이얼로그 표시 (선택적)
-    if (navigator.share) {
-      try {
-        await navigator.share({
-          title: sharedData?.title || 'myDelu 창작',
-          text: 'myDelu에서 생성된 창작물을 확인해보세요',
-          url: shareUrl,
-        });
-      } catch (shareErr) {
-        // 사용자가 공유 취소하거나 오류 발생 시 무시 (이미 복사됨)
-      }
-    }
   };
 
   if (isLoading) {
