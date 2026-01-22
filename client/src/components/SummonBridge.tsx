@@ -678,10 +678,6 @@ export function SummonBridge({ characterMetadata, onSummon, language = 'ko', aut
             {t.summonButton}
           </Button>
         </motion.div>
-        
-        <div className="mt-6 flex items-center justify-center gap-2">
-          <img src="/mydelu-logo.png" alt="myDelu" className="h-6 opacity-50" />
-        </div>
       </motion.div>
     </div>
   );
