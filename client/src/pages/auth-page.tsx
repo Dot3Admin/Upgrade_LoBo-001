@@ -100,7 +100,6 @@ function CallNAskRoomsDropdown() {
         className="border-gray-300 hover:bg-gray-50 px-12 py-8 rounded-2xl shadow-lg hover:shadow-xl transition-all duration-300"
         data-testid="button-summon"
       >
-        <MessageCircle className="w-14 h-14 mr-4" />
         <span className="text-4xl font-semibold">myDelu</span>
       </Button>
     </Link>
