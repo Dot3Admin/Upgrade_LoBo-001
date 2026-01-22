@@ -138,9 +138,10 @@ export function InfoDropdownButton({
                 className="flex gap-3 items-start"
               >
                 <div className="w-2 h-2 rounded-full bg-purple-400 mt-2 shrink-0" />
-                <p className="text-slate-700 text-base leading-relaxed">
-                  {paragraph}
-                </p>
+                <p 
+                  className="text-slate-700 text-base leading-relaxed"
+                  dangerouslySetInnerHTML={{ __html: paragraph }}
+                />
               </div>
             ))}
             
@@ -179,9 +180,11 @@ export function InfoDropdownButton({
                 </h3>
                 <div className="space-y-2">
                   {section.p.map((paragraph, pIndex) => (
-                    <p key={pIndex} className="text-slate-600 text-sm leading-relaxed">
-                      {paragraph}
-                    </p>
+                    <p 
+                      key={pIndex} 
+                      className="text-slate-600 text-sm leading-relaxed"
+                      dangerouslySetInnerHTML={{ __html: paragraph }}
+                    />
                   ))}
                 </div>
               </div>

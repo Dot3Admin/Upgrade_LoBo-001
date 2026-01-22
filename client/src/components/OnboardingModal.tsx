@@ -410,7 +410,7 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
               <div key={idx}>
                 <h3 className="font-semibold text-white mb-2">{section.h}</h3>
                 {section.p.map((paragraph, pIdx) => (
-                  <p key={pIdx} className="mb-2 leading-relaxed">{paragraph}</p>
+                  <p key={pIdx} className="mb-2 leading-relaxed" dangerouslySetInnerHTML={{ __html: paragraph }} />
                 ))}
               </div>
             ))}
