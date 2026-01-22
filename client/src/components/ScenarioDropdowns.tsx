@@ -278,7 +278,7 @@ function AdultModeTipAndRoadmap({
       )}
       {/* 🚀 로드맵 고지 - 팁이 사라진 후 표시 */}
       {showRoadmap && (
-        <p className="text-[10px] text-gray-500 leading-relaxed animate-fade-in">
+        <p className="text-xs text-gray-400 leading-relaxed animate-fade-in">
           {t ? t('callnask:adult_mode.roadmap_notice') : "Alpha version is limited. The 'Limitless Engine,' freeing your imagination, will be unlocked in the full version."}
         </p>
       )}
