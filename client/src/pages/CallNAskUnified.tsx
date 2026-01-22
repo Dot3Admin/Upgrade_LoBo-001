@@ -9814,8 +9814,8 @@ export default function CallNAskUnified({
 
     if (selectedCharacters.length < 1) {
       toast({
-        title: t("toast.characterInsufficient"),
-        description: t("toast.characterInsufficientDesc"),
+        title: t("callnask:toast.characterInsufficient"),
+        description: t("callnask:toast.characterInsufficientDesc"),
         variant: "destructive",
       });
 
@@ -9824,8 +9824,8 @@ export default function CallNAskUnified({
 
     if (!selectedGenre) {
       toast({
-        title: t("toast.genreRequired"),
-        description: t("toast.genreRequiredDesc"),
+        title: t("callnask:toast.genreRequired"),
+        description: t("callnask:toast.genreRequiredDesc"),
         variant: "destructive",
       });
 
