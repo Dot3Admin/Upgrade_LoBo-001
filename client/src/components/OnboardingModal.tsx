@@ -136,14 +136,14 @@ const translations: Record<SupportedLanguage, OnboardingTexts> = {
 function detectLanguage(): SupportedLanguage {
   const browserLang = navigator.language.toLowerCase();
   if (browserLang.startsWith('ko')) return 'ko';
-  if (browserLang.startsWith('ja')) return 'jp';
+  if (browserLang.startsWith('ja')) return 'ja';
   if (browserLang.startsWith('zh')) return 'zh';
   if (browserLang.startsWith('es')) return 'es';
   if (browserLang.startsWith('pt')) return 'pt';
   if (browserLang.startsWith('th')) return 'th';
   if (browserLang.startsWith('hi')) return 'hi';
   if (browserLang.startsWith('ru')) return 'ru';
-  if (browserLang.startsWith('fil') || browserLang.startsWith('tl')) return 'ph';
+  if (browserLang.startsWith('fil') || browserLang.startsWith('tl')) return 'fil';
   return 'en';
 }
 
@@ -262,9 +262,9 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
                   animate={{ opacity: 1, x: 0 }}
                   transition={{ delay: 0.3 }}
                   className="text-sm sm:text-base text-slate-300 leading-relaxed"
-                >
-                  {t.pioneer_intro}
-                </motion.div>
+                // 텍스트에 html 속성 부여를 위한 코드
+                  dangerouslySetInnerHTML={{ __html: t.pioneer_intro }}
+                />
 
                 <motion.div
                   initial={{ opacity: 0, x: -20 }}
