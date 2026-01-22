@@ -209,12 +209,14 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
             }}
             data-testid="onboarding-modal-content"
           >
+            
             <div 
               className="absolute top-0 left-0 right-0 h-[2px]"
               style={{
                 background: 'linear-gradient(90deg, transparent, #a855f7, #c084fc, #a855f7, transparent)',
               }}
             />
+            
 
             <div className="p-5 sm:p-8">
               <motion.div
@@ -270,7 +272,7 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
                   initial={{ opacity: 0, x: -20 }}
                   animate={{ opacity: 1, x: 0 }}
                   transition={{ delay: 0.4 }}
-                  className="text-sm sm:text-base text-slate-400 leading-relaxed"
+                  className="text-sm sm:text-base text-slate-300 leading-relaxed"
                   dangerouslySetInnerHTML={{ __html: t.crafting_msg }}
                 />
 
@@ -278,7 +280,7 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
                   initial={{ opacity: 0, x: -20 }}
                   animate={{ opacity: 1, x: 0 }}
                   transition={{ delay: 0.5 }}
-                  className="text-sm sm:text-base text-slate-400 leading-relaxed"
+                  className="text-sm sm:text-base text-slate-300 leading-relaxed"
                   dangerouslySetInnerHTML={{ __html: t.voice_is_code }}
                 />
 
@@ -375,7 +377,7 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
                 </motion.button>
               </motion.div>
             </div>
-
+            
             <div 
               className="absolute bottom-0 left-0 right-0 h-[2px]"
               style={{
