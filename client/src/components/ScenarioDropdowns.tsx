@@ -403,6 +403,20 @@ export function ScenarioDropdowns({ value, onChange, disabled, hideGenreAndAdult
           blinkDelayMs={980}
           t={t}
         />
+
+        {/* V405 Phase 2: 성인 모드 ON 시 조합 팁 및 로드맵 안내 */}
+        {value.adultContent && (
+          <div className="mt-3 space-y-2">
+            {/* 🌶️ 조합 팁 */}
+            <div className="text-xs text-orange-400/90 bg-orange-500/10 rounded-lg px-3 py-2 border border-orange-500/20">
+              {t ? t('callnask:adult_mode.combo_tip') : '🌶️ Tip: [Fake Romance] + [Angst] + [Descriptive]'}
+            </div>
+            {/* 알파 버전 로드맵 안내 */}
+            <p className="text-[10px] text-gray-500 leading-relaxed">
+              {t ? t('callnask:adult_mode.roadmap_notice') : "Alpha version has limited intensity. 'Uncensored Engine' will be unlocked in the full version."}
+            </p>
+          </div>
+        )}
       </div>
     </div>
   );

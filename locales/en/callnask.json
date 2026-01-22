@@ -73,7 +73,9 @@
     "guide": "Combine options for bolder descriptions! Uncensored engine coming in the full version.",
     "tip": "🌶️ Tip: [Fake Dating] + [Angsty]",
     "confirm": "Confirm",
-    "cancel": "Cancel"
+    "cancel": "Cancel",
+    "combo_tip": "🌶️ Tip: [Fake Romance] + [Angst] + [Descriptive]",
+    "roadmap_notice": "Alpha version has limited intensity. 'Uncensored Engine' will be unlocked in the full version."
   },
   "director": {
     "title": "Write Next",

@@ -72,7 +72,9 @@
     "guide": "Gabungkan opsi untuk deskripsi yang lebih berani! Engine tanpa sensor hadir di versi penuh.",
     "tip": "🌶️ Tip: [Hubungan palsu] + [Menyedihkan]",
     "confirm": "Konfirmasi",
-    "cancel": "Batal"
+    "cancel": "Batal",
+    "combo_tip": "🌶️ Tip: [Fake Romance] + [Angst] + [Descriptive]",
+    "roadmap_notice": "Alpha version has limited intensity. 'Uncensored Engine' will be unlocked in the full version."
   },
   "director": {
     "title": "आगे लिखें",

@@ -72,7 +72,9 @@
     "guide": "Комбинируйте опции для более смелых описаний! Нецензурный движок в полной версии.",
     "tip": "🌶️ Tip: [Притворные отношения] + [Тоскливый]",
     "confirm": "Подтвердить",
-    "cancel": "Отмена"
+    "cancel": "Отмена",
+    "combo_tip": "🌶️ Tip: [Fake Romance] + [Angst] + [Descriptive]",
+    "roadmap_notice": "Alpha version has limited intensity. 'Uncensored Engine' will be unlocked in the full version."
   },
   "director": {
     "title": "Продолжить",

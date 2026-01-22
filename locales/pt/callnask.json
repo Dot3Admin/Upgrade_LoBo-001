@@ -72,7 +72,9 @@
     "guide": "Combine opções para descrições mais ousadas! Motor sem censura na versão completa.",
     "tip": "🌶️ Tip: [Namoro falso] + [Angustiante]",
     "confirm": "Confirmar",
-    "cancel": "Cancelar"
+    "cancel": "Cancelar",
+    "combo_tip": "🌶️ Tip: [Fake Romance] + [Angst] + [Descriptive]",
+    "roadmap_notice": "Alpha version has limited intensity. 'Uncensored Engine' will be unlocked in the full version."
   },
   "director": {
     "title": "Continuar",
