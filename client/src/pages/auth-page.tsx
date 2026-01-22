@@ -102,7 +102,7 @@ function CallNAskRoomsDropdown() {
         data-testid="button-summon"
       >
         <MessageCircle className="w-4 h-4 mr-2" />
-        <span className="text-sm">SUMMON</span>
+        <span className="text-sm">myDelu</span>
       </Button>
     </Link>
   );
@@ -614,91 +614,9 @@ export default function AuthPage() {
               
             </form>
 
-            {/* Language & CallNAsk Rooms & Analytics */}
-            <div className="flex justify-center gap-3 mt-6 pb-4 flex-wrap">
-              <DropdownMenu>
-                <DropdownMenuTrigger asChild>
-                  <Button 
-                    variant="outline" 
-                    size="sm"
-                    className="border-gray-200 hover:bg-gray-50"
-                  >
-                    <Globe className="w-4 h-4 mr-2" />
-                    <span className="text-sm">{languages.find(lang => lang.code === language)?.name}</span>
-                  </Button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="center" className="w-[160px]">
-                  {languages.map((lang) => (
-                    <DropdownMenuItem
-                      key={lang.code}
-                      onClick={() => setLanguage(lang.code)}
-                      className={`cursor-pointer ${language === lang.code ? 'bg-accent' : ''}`}
-                    >
-                      <span className="mr-2">{lang.flag}</span>
-                      <span>{lang.name}</span>
-                    </DropdownMenuItem>
-                  ))}
-                </DropdownMenuContent>
-              </DropdownMenu>
-              
+            {/* myDelu Button Only */}
+            <div className="flex justify-center gap-3 mt-6 pb-4">
               <CallNAskRoomsDropdown />
-              
-              {/* SUMMON Analytics Button */}
-              <Button
-                variant="outline"
-                size="sm"
-                className="border-gray-200 hover:bg-gray-50"
-                onClick={() => {
-                  sessionStorage.setItem('authReturnUrl', '/summon-analytics');
-                  toast({
-                    title: language === 'ko' ? '로그인이 필요합니다' : 'Login Required',
-                    description: language === 'ko' ? '로그인 후 SUMMON 분석 페이지로 이동합니다' : 'You will be redirected to SUMMON Analytics after login',
-                  });
-                  document.getElementById('username-input')?.focus();
-                }}
-                data-testid="button-summon-analytics"
-              >
-                <BarChart3 className="w-4 h-4 mr-2" />
-                <span className="text-sm">SUMMON 분석</span>
-              </Button>
-              
-              {/* Pixel Avatar Admin Button */}
-              <Button
-                variant="outline"
-                size="sm"
-                className="border-gray-200 hover:bg-gray-50"
-                onClick={() => {
-                  sessionStorage.setItem('authReturnUrl', '/admin/pixel');
-                  toast({
-                    title: language === 'ko' ? '로그인이 필요합니다' : 'Login Required',
-                    description: language === 'ko' ? '로그인 후 Pixel 아바타 페이지로 이동합니다' : 'You will be redirected to Pixel Avatar after login',
-                  });
-                  document.getElementById('username-input')?.focus();
-                }}
-                data-testid="button-pixel-admin"
-              >
-                <Palette className="w-4 h-4 mr-2" />
-                <span className="text-sm">Pixel 아바타</span>
-              </Button>
-              
-              {/* News DB Admin Button */}
-              <Button
-                variant="outline"
-                size="sm"
-                className="border-gray-200 hover:bg-gray-50"
-                onClick={() => {
-                  sessionStorage.setItem('authReturnUrl', '/admin/news');
-                  toast({
-                    title: language === 'ko' ? '로그인이 필요합니다' : 'Login Required',
-                    description: language === 'ko' ? '로그인 후 뉴스 DB 업데이트 페이지로 이동합니다' : 'You will be redirected to News DB Update after login',
-                  });
-                  document.getElementById('username-input')?.focus();
-                }}
-                data-testid="button-news-admin"
-              >
-                <Database className="w-4 h-4 mr-2" />
-                <span className="text-sm">뉴스 DB 업데이트</span>
-              </Button>
             </div>
           </div>
         </div>
