@@ -184,8 +184,16 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
     if (!hasCompleted) {
       setIsVisible(true);
     }
-    setLanguage(detectLanguage());
-  }, []);
+    // [테스트용] URL에 ?lang=hi 등이 있으면 그 언어로 보여줌
+      const params = new URLSearchParams(window.location.search);
+      const langParam = params.get('lang') as SupportedLanguage;
+
+      if (langParam && translations[langParam]) {
+        setLanguage(langParam);
+      } else {
+        setLanguage(detectLanguage()); // 파라미터 없으면 자동 감지
+      }
+    }, []);
 
   const handleComplete = () => {
     localStorage.setItem(STORAGE_KEY, 'true');
