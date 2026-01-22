@@ -16910,7 +16910,7 @@ export default function CallNAskUnified({
               }}
               placeholder={t("callnask:scenario.worldviewPlaceholder")}
               rows={1}
-              className={`w-full px-3 py-2 text-sm bg-slate-800 border border-slate-600 rounded text-slate-200 placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none resize-none ${
+              className={`w-full px-3 py-2 text-sm bg-slate-800 border border-slate-600 rounded text-slate-200 placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none resize-none overflow-hidden ${
                 isScenarioFieldsLoading ? "animate-pulse bg-slate-700" : ""
               }`}
               disabled={isScenarioFieldsLoading}
@@ -16937,7 +16937,7 @@ export default function CallNAskUnified({
               }}
               placeholder={t("callnask:scenario.plotPlaceholder")}
               rows={2}
-              className={`w-full px-3 py-2 text-sm bg-slate-800 border border-slate-600 rounded text-slate-200 placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none resize-none ${
+              className={`w-full px-3 py-2 text-sm bg-slate-800 border border-slate-600 rounded text-slate-200 placeholder:text-slate-500 focus:border-cyan-500 focus:outline-none resize-none overflow-hidden ${
                 isScenarioFieldsLoading ? "animate-pulse bg-slate-700" : ""
               }`}
               disabled={isScenarioFieldsLoading}
