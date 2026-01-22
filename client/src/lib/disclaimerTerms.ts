@@ -173,25 +173,25 @@ export const DISCLAIMER_TERMS: Record<DisclaimerLanguage, DisclaimerContent> = {
     last_updated: "최종 업데이트: 2026년 1월 22일",
     sections: [
       { h: "1. 책임의 한계", p: [ "본 서비스는 \"있는 그대로\" 제공됩니다. 회사의 고의 또는 중대한 과실이 없는 한, 회사는 서비스 이용 중 발생하는 예상치 못한 문제나 간접적 손해에 대해 책임을 지지 않습니다. [cite: 37]", "회사가 사용자에게 부담하는 총 배상 책임은 미화 100달러($100) 또는 지난 12개월간 귀하가 회사에 지불한 금액 중 적은 금액을 초과하지 않습니다. [cite: 38]" ] },
-      { h: "2. 창작물에 대한 책임", p: [ "사용자 책임: 귀하가 생성한 모든 콘텐츠에 대한 책임은 전적으로 귀하에게 있습니다. [cite: 40]", "AI의 특성: AI 결과물의 정확성이나 저작권 적합성을 보장하지 않으며, 공개 전 직접 검토를 권장합니다. [cite: 42]" ] },
-      { h: "3. 지식재산권 및 수익화", p: [ "소유권: 창작한 콘텐츠의 지식재산권은 원칙적으로 귀하에게 귀속됩니다. [cite: 44]", "이용 허락: 서비스 운영 및 AI 최적화를 위해 회사가 콘텐츠를 사용할 수 있는 무상 라이선스를 부여합니다. [cite: 45]", "수익 창출: 공식 기능을 통한 활동은 권장되나, 외부 무단 재판매는 금지됩니다. [cite: 46, 47]" ] },
-      { h: "4. 금지 행위 및 무관용 원칙", p: [ "4.1 엄격 금지 사항: 아동 보호 위반, 테러, 혐오 표현, 괴롭힘 등을 엄격히 금지합니다. [cite: 49-53]", "4.2 사용자의 전적인 책임: 귀하는 유일한 제작자이며 발생하는 법적 결과에 책임을 집니다. [cite: 54, 55]", "4.3 강제 조치: 위반 시 사전 통지 없이 계정을 영구 정지할 수 있습니다. [cite: 57]" ] },
-      { h: "5. 데이터 및 개인정보", p: [ "서비스 개선: 품질 향상을 위해 이용 패턴을 분석할 수 있습니다. [cite: 59]", "알파 테스트 특성: 실험 단계로 데이터 보존이 보장되지 않습니다. [cite: 60]", "연령 제한: 성인 콘텐츠는 만 18세 이상만 이용 가능합니다. [cite: 61]" ] },
-      { h: "6. 준거법 및 관할", p: [ "본 약관은 대한민국 법률에 따르며 관할법원은 서울중앙지방법원입니다. [cite: 63]" ] },
-      { h: "7. 문의처", p: [ "회사: (주)닫닫닫 (DotDotDot Co. Ltd.)", "이메일: dev@dot3company.com [cite: 65, 66]" ] }
+      { h: "2. 창작물에 대한 책임", p: [ "사용자 책임: 귀하가 생성한 모든 콘텐츠(텍스트, 이미지 등)에 대한 책임은 전적으로 제작자인 귀하에게 있습니다. 콘텐츠가 제3자의 저작권 등 권리를 침해하지 않는지 직접 확인해야 합니다. [cite: 40, 41]", "AI의 특성: AI 결과물의 정확성, 독창성 또는 저작권 적합성을 회사가 보장하지 않습니다. 공개 전 반드시 사용자가 직접 검토하시길 권장합니다. [cite: 42]" ] },
+      { h: "3. 지식재산권 및 수익화", p: [ "소유권: 귀하가 본 서비스를 통해 창작한 콘텐츠의 지식재산권은 원칙적으로 귀하에게 귀속 됩니다. [cite: 44]", "이용 허락: 귀하는 서비스의 운영, 홍보, 그리고 AI 모델 최적화 및 서비스 개선을 목적으로 회사가 해당 콘텐츠를 사용, 복제, 수정 및 전시할 수 있는 비독점적 무상 라이선스를 회사에 부여합니다. [cite: 45]", "수익 창출: 공식 기능(후원 등)을 통한 영리 활동은 적극 권장 됩니다. 다만, 회사의 서면 동의 없는 외부 플랫폼으로의 무단 대량 재판매는 금지됩니다. [cite: 46, 47]" ] },
+      { h: "4. 금지 행위 및 무관용 원칙", p: [ "4.1 엄격 금지 사항: 사용자는 myDelu를 이용하여 다음과 같은 내용이 포함된 콘텐츠를 생성, 업로드 또는 공유하는 것이 엄격히 금지됩니다. [cite: 49]", "• 아동 및 청소년 보호, 테러 및 폭력, 혐오 표현 및 차별, 괴롭힘 및 개인정보 침해(동의 없는 딥페이크 포함) 등. [cite: 50-53]", "4.2 사용자의 전적인 책임: 귀하는 귀하가 생성한 콘텐츠의 유일한 제작자이자 발행인임을 인정합니다. 발생하는 모든 법적 결과에 대한 책임은 전적으로 귀하에게 있습니다. [cite: 54, 55]", "4.3 강제 조치: 회사는 위반 확인 시 사전 통지 없이 해당 계정을 영구적으로 정지할 수 있는 권리를 보유합니다. [cite: 57]" ] },
+      { h: "5. 데이터 및 개인정보", p: [ "서비스 개선: 회사는 AI 모델 최적화 및 서비스 품질 향상을 위해 사용자의 이용 패턴 및 생성 콘텐츠를 수집하고 분석할 수 있습니다. [cite: 59]", "알파 테스트 특성: 본 서비스는 실험적 단계에 있습니다. 시스템 업데이트 과정에서 데이터 보존이 보장되지 않을 수 있음을 이해해 주세요. [cite: 60]", "연령 제한: 성인 전용 콘텐츠는 만 18세 이상의 사용자만 이용 가능합니다. [cite: 61]" ] },
+      { h: "6. 준거법 및 관할", p: [ "본 약관은 대한민국 법률에 따라 해석됩니다. 서비스 이용과 관련하여 발생한 분쟁의 제1심 관할법원은 대한민국 서울중앙지방법원으로 합니다. [cite: 63]" ] },
+      { h: "7. 문의처", p: [ "회사: (주)닫닫닫 (DotDotDot Co. Ltd.) [cite: 65]", "이메일: dev@dot3company.com [cite: 66]" ] }
     ]
   },
   en: {
     title: "DISCLAIMER AND TERMS OF USE: myDelu",
     last_updated: "Last Updated: January 22, 2026",
     sections: [
-      { h: "1. LIMITATION OF LIABILITY", p: [ "This platform is provided \"AS IS.\" DotDotDot Co. Ltd. disclaims all warranties. [cite: 3]", "Total liability shall not exceed $100 or the amount paid in the past 12 months. [cite: 4]" ] },
-      { h: "2. USER-GENERATED CONTENT & AI LIMITATIONS", p: [ "User Responsibility: You retain full responsibility for any content you create. [cite: 6]", "AI Output: We do not guarantee originality or accuracy; verify all output before use. [cite: 8, 9]" ] },
-      { h: "3. INTELLECTUAL PROPERTY & MONETIZATION", p: [ "Ownership: You own the intellectual property rights to your content. [cite: 11]", "License: You grant us a license to use and modify content for service improvement and AI optimization. [cite: 12]", "Monetization: Unauthorized mass resale on external platforms is prohibited. [cite: 14]" ] },
-      { h: "4. PROHIBITED CONDUCT & ZERO TOLERANCE POLICY", p: [ "4.1 Strict Prohibitions: Child safety, terrorism, hate speech, and harassment are strictly prohibited. [cite: 16-20]", "4.2 User Sole Responsibility: You are the sole creator and publisher. [cite: 21]", "4.3 Enforcement: Accounts violating these terms may be banned without notice. [cite: 24]" ] },
-      { h: "5. PRIVACY & DATA", p: [ "Service Improvement: Usage patterns may be analyzed for AI optimization. [cite: 26]", "Alpha Test Disclaimer: Data persistence is not guaranteed. [cite: 27]", "Age Restriction: Users must be 18+ for adult content. [cite: 29]" ] },
-      { h: "6. GOVERNING LAW and Jurisdiction", p: [ "Governed by the laws of the Republic of Korea. Jurisdiction: Seoul Central District Court. [cite: 31, 32]" ] },
-      { h: "7. CONTACT INFORMATION", p: [ "Company: DotDotDot Co. Ltd.", "Email: dev@dot3company.com [cite: 34]" ] }
+      { h: "1. LIMITATION OF LIABILITY", p: [ "This platform is provided \"AS IS.\" To the fullest extent permitted by law, DotDotDot Co. Ltd. disclaims all warranties. [cite: 3]", "Unless caused by intentional misconduct or gross negligence, our total liability shall not exceed one hundred dollars ($100) or the amount you have paid to us in the past twelve (12) months, whichever is less. [cite: 4]" ] },
+      { h: "2. USER-GENERATED CONTENT & AI LIMITATIONS", p: [ "User Responsibility: You retain full responsibility for any content you create. You are solely responsible for ensuring that your content does not infringe on third-party rights. [cite: 6, 7]", "AI Output: We do not guarantee that AI-generated content is original, factually accurate, or free from copyright infringement. You must review and verify all AI output before public use. [cite: 8, 9]" ] },
+      { h: "3. INTELLECTUAL PROPERTY & MONETIZATION", p: [ "Ownership: As between you and DotDotDot Co. Ltd., you own the intellectual property rights to the content you create using our services. [cite: 11]", "License to Us: By creating content, you grant us a non-exclusive, royalty-free, worldwide license to use, host, reproduce, and modify your content for the purposes of operating, promoting, and improving our services. [cite: 12]", "Monetization: We encourage monetization through official platform features. Unauthorized mass resale or redistribution on external platforms is strictly prohibited. [cite: 13, 14]" ] },
+      { h: "4. PROHIBITED CONDUCT & ZERO TOLERANCE POLICY", p: [ "4.1 Strict Prohibitions: You are strictly prohibited from using myDelu to create content involving: Child sexual abuse, Terrorism, Hate Speech, or Harassment (including non-consensual deepfakes). [cite: 16-20]", "4.2 User Sole Responsibility: You are the sole creator and publisher of your content. Any legal consequences are entirely your responsibility. [cite: 21, 22]", "4.3 Enforcement: We reserve the right to permanently ban any account found violating these terms without prior notice. [cite: 24]" ] },
+      { h: "5. PRIVACY & DATA", p: [ "Service Improvement: We may collect and analyze usage patterns and generated content to optimize our AI models. [cite: 26]", "Alpha Test Disclaimer: Data persistence is not guaranteed. We are not liable for any loss of data due to technical resets. [cite: 27, 28]", "Age Restriction: Users must be at least 18 years of age to access or create adult-oriented content. [cite: 29]" ] },
+      { h: "6. GOVERNING LAW and Jurisdiction", p: [ "These Terms shall be governed by the laws of the Republic of Korea. Any legal proceedings shall be brought exclusively in the Seoul Central District Court of Korea. [cite: 31, 32]" ] },
+      { h: "7. CONTACT INFORMATION", p: [ "Company: DotDotDot Co. Ltd. [cite: 34]", "Email: dev@dot3company.com [cite: 34]" ] }
     ]
   },
   ja: {
