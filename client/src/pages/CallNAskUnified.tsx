@@ -17235,7 +17235,7 @@ export default function CallNAskUnified({
                 <h3 className="text-white font-semibold mb-2">
                   {section.h}
                 </h3>
-                <div className="space-y-2">{section.p.map((paragraph, pIndex) => (<p key={pIndex}>{paragraph}</p>))}</div>
+                <div className="space-y-2">{section.p.map((paragraph, pIndex) => (<p key={pIndex} dangerouslySetInnerHTML={{ __html: paragraph }} />))}</div>
               </section>
             ))}
 
