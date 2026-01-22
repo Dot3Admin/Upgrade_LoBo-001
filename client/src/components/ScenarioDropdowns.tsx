@@ -460,20 +460,22 @@ export function ScenarioDropdowns({ value, onChange, disabled, hideGenreAndAdult
 
         {/* V523: +19 ON/OFF 버튼 (드롭다운과 동일한 디자인) */}
         {/* V405: Use onAdultToggle callback for consent-based toggle if provided */}
-        <AdultContentButton
-          value={value.adultContent}
-          onChange={onAdultToggle ? () => onAdultToggle() : (checked) => updateField('adultContent', checked)}
-          disabled={disabled}
-          blinkActive={isBlinking}
-          blinkDelayMs={980}
-          t={t}
-        />
-
-        {/* V405 Phase 2.1: 팁 풍선 (5초 후 페이드아웃) + 로드맵 고지 (고정) */}
-        <AdultModeTipAndRoadmap 
-          isActive={value.adultContent} 
-          t={t} 
-        />
+        {/* V405 Phase 2.1: +19 버튼과 팁/로드맵을 수직으로 묶음 */}
+        <div className="flex flex-col">
+          <AdultContentButton
+            value={value.adultContent}
+            onChange={onAdultToggle ? () => onAdultToggle() : (checked) => updateField('adultContent', checked)}
+            disabled={disabled}
+            blinkActive={isBlinking}
+            blinkDelayMs={980}
+            t={t}
+          />
+          {/* V405 Phase 2.1: 팁 풍선 (5초 후 페이드아웃) + 로드맵 고지 (고정) */}
+          <AdultModeTipAndRoadmap 
+            isActive={value.adultContent} 
+            t={t} 
+          />
+        </div>
       </div>
     </div>
   );
