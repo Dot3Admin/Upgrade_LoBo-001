@@ -215,7 +215,7 @@ function DropdownWithCustom({
   );
 }
 
-// V405 Phase 2.1: 팁 풍선 (5초 페이드아웃) + 로드맵 고지 (고정)
+// V405 Phase 2.1: 팁 풍선 (5초 페이드아웃) → 로드맵 고지 (팁 사라진 후 표시)
 function AdultModeTipAndRoadmap({ 
   isActive, 
   t 
@@ -225,6 +225,7 @@ function AdultModeTipAndRoadmap({
 }) {
   const [showTip, setShowTip] = useState(false);
   const [isFading, setIsFading] = useState(false);
+  const [showRoadmap, setShowRoadmap] = useState(false);
   const prevActiveRef = useRef(isActive);
   
   useEffect(() => {
@@ -232,15 +233,17 @@ function AdultModeTipAndRoadmap({
     if (isActive && !prevActiveRef.current) {
       setShowTip(true);
       setIsFading(false);
+      setShowRoadmap(false);
       
       // 5초 후 페이드아웃 시작
       const fadeTimer = setTimeout(() => {
         setIsFading(true);
       }, 5000);
       
-      // 페이드아웃 완료 후 숨김 (0.5초 트랜지션)
+      // 페이드아웃 완료 후 팁 숨기고 로드맵 표시 (0.5초 트랜지션)
       const hideTimer = setTimeout(() => {
         setShowTip(false);
+        setShowRoadmap(true);
       }, 5500);
       
       prevActiveRef.current = isActive;
@@ -250,10 +253,11 @@ function AdultModeTipAndRoadmap({
       };
     }
     
-    // OFF로 전환되면 팁 숨기고 상태 리셋
+    // OFF로 전환되면 모두 숨기고 상태 리셋
     if (!isActive && prevActiveRef.current) {
       setShowTip(false);
       setIsFading(false);
+      setShowRoadmap(false);
       prevActiveRef.current = isActive;
     }
   }, [isActive]);
@@ -261,21 +265,23 @@ function AdultModeTipAndRoadmap({
   if (!isActive) return null;
 
   return (
-    <div className="mt-3 space-y-2">
-      {/* 🌶️ 팁 풍선 - 5초 후 페이드아웃 */}
+    <div className="mt-3">
+      {/* 팁 풍선 - 5초 후 페이드아웃 (아이콘 없음) */}
       {showTip && (
         <div 
           className={`text-xs text-orange-400/90 bg-orange-500/10 rounded-lg px-3 py-2 border border-orange-500/20 transition-opacity duration-500 ${
             isFading ? 'opacity-0' : 'opacity-100'
           }`}
         >
-          🌶️ {t ? t('callnask:adult_mode.combo_tip') : 'Intensity changes completely based on combos. Mix settings to discover your own level!'}
+          {t ? t('callnask:adult_mode.combo_tip') : 'Intensity changes completely based on combos. Mix settings to discover your own level!'}
         </div>
       )}
-      {/* 🚀 로드맵 고지 - 고정 노출 */}
-      <p className="text-[10px] text-gray-500 leading-relaxed">
-        {t ? t('callnask:adult_mode.roadmap_notice') : "Alpha version is limited. The 'Limitless Engine,' freeing your imagination, will be unlocked in the full version."}
-      </p>
+      {/* 🚀 로드맵 고지 - 팁이 사라진 후 표시 */}
+      {showRoadmap && (
+        <p className="text-[10px] text-gray-500 leading-relaxed animate-fade-in">
+          {t ? t('callnask:adult_mode.roadmap_notice') : "Alpha version is limited. The 'Limitless Engine,' freeing your imagination, will be unlocked in the full version."}
+        </p>
+      )}
     </div>
   );
 }
