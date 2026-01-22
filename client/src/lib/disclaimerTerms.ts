@@ -171,7 +171,7 @@ export const ANONYMIZATION_CONTENT: Record<
   ar: {
     title: "نظام حماية إخفاء الهوية",
     p: [
-      "تقوم هذه الميزة بتحويل أسماء الشخصيات لتجنب مشاكل حقr�ق الصور، مما يسمح للقراء باختيار الأسماء التي يفضلونها.",
+      "تقوم هذه الميزة بتحويل أسماء الشخصيات لتجنب مشاكل حقوق الصور، مما يسمح للقراء باختيار الأسماء التي يفضلونها.",
       "يمكن للقراء تغيير أسماء الشخصيات بحرية للحصول على تجربة أكثر عمقاً وانغماساً في القصة.",
     ],
     footer_link: "عرض إخلاء المسؤولية والشروط بالكامل",
@@ -301,7 +301,8 @@ export const DISCLAIMER_TERMS: Record<DisclaimerLanguage, DisclaimerContent> = {
       {
         h: "7. CONTACT INFORMATION",
         p: [
-          "<span style='margin-left: 20px'><b>Company:</b> DotDotDot Co. Ltd.<br><b>Email:</b> <a href='mailto:dev@dot3company.com' style='color: #60a5fa; text-decoration: underline;'>dev@dot3company.com</a></span>",
+          "<span style='margin-left: 20px'><b>Company:</b> DotDotDot Co. Ltd.</span>",
+          "<span style='margin-left: 20px'><b>Email:</b> dev@dot3company.com</span>",
         ],
       },
     ],
