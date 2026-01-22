@@ -5436,6 +5436,7 @@ export default function CallNAskUnified({
 
   // V405: Handler for adult toggle with one-time consent
   const handleAdultToggle = useCallback(() => {
+    console.log("[V405 DEBUG] handleAdultToggle called, current adultContent:", fanficOptions.adultContent);
     if (fanficOptions.adultContent) {
       // Turning OFF - no consent needed
       setFanficOptions((prev) => ({ ...prev, adultContent: false }));
@@ -5445,7 +5446,7 @@ export default function CallNAskUnified({
       if (hasConsent) {
         setFanficOptions((prev) => ({ ...prev, adultContent: true }));
       } else {
-        setShowAdultConsentDialog(true);
+        console.log("[V405 DEBUG] No consent yet, showing dialog"); setShowAdultConsentDialog(true);
       }
     }
   }, [fanficOptions.adultContent]);
