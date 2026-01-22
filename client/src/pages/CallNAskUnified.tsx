@@ -15290,6 +15290,7 @@ export default function CallNAskUnified({
             }}
             disabled={isWaitingForResponse}
             hideGenreAndAdult={true}
+            onAdultToggle={handleAdultToggle}
           />
         </>
       )}

@@ -40,6 +40,7 @@ interface ScenarioDropdownsProps {
   onChange: (value: ScenarioOptionsV2) => void;
   disabled?: boolean;
   hideGenreAndAdult?: boolean; // V521.1: Hide genre buttons and +19 toggle (rendered externally)
+  onAdultToggle?: () => void; // V405: Custom handler for adult toggle with consent check
 }
 
 interface DropdownWithCustomProps {
@@ -214,7 +215,7 @@ function DropdownWithCustom({
   );
 }
 
-export function ScenarioDropdowns({ value, onChange, disabled, hideGenreAndAdult }: ScenarioDropdownsProps) {
+export function ScenarioDropdowns({ value, onChange, disabled, hideGenreAndAdult, onAdultToggle }: ScenarioDropdownsProps) {
   const { t } = useTranslation('callnask');
   
   // V521: Track genre changes for blink animation
@@ -393,9 +394,10 @@ export function ScenarioDropdowns({ value, onChange, disabled, hideGenreAndAdult
         />
 
         {/* V523: +19 ON/OFF 버튼 (드롭다운과 동일한 디자인) */}
+        {/* V405: Use onAdultToggle callback for consent-based toggle if provided */}
         <AdultContentButton
           value={value.adultContent}
-          onChange={(checked) => updateField('adultContent', checked)}
+          onChange={onAdultToggle ? () => onAdultToggle() : (checked) => updateField('adultContent', checked)}
           disabled={disabled}
           blinkActive={isBlinking}
           blinkDelayMs={980}
