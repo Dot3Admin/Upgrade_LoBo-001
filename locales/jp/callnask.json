@@ -27,7 +27,7 @@
     "trope": "トロープ",
     "tone": "雰囲気",
     "style": "文体",
-    "adult": "+19"
+    "adult": "+18"
   },
   "scenario": {
     "keySituation": "演出したい重要な場面",
@@ -65,6 +65,14 @@
   "adult": {
     "off": "OFF",
     "on": "ON"
+  },
+  "adult_mode": {
+    "label": "+18 モード",
+    "consent": "18歳以上ですか？",
+    "guide": "オプションを組み合わせてより過激な描写に挑戦！正式版では無修正エンジンが登場します。",
+    "tip": "🌶️ Tip: [偽の恋愛] + [切ない]",
+    "confirm": "確認",
+    "cancel": "キャンセル"
   },
   "director": {
     "title": "続きを書く",

@@ -5428,6 +5428,35 @@ export default function CallNAskUnified({
   const [showFanficLibrary, setShowFanficLibrary] = useState(false);
   const [editingFanficId, setEditingFanficId] = useState<string | null>(null); // 현재 편집 중인 팬픽 ID
 
+  // V405: Adult consent dialog state
+  const [showAdultConsentDialog, setShowAdultConsentDialog] = useState(false);
+  const ADULT_CONSENT_KEY = "mydelu_adult_consent";
+
+  // V405: Adult label based on language (KR: +19, others: +18)
+
+  // V405: Handler for adult toggle with one-time consent
+  const handleAdultToggle = useCallback(() => {
+    if (fanficOptions.adultContent) {
+      // Turning OFF - no consent needed
+      setFanficOptions((prev) => ({ ...prev, adultContent: false }));
+    } else {
+      // Turning ON - check for consent
+      const hasConsent = localStorage.getItem(ADULT_CONSENT_KEY) === "true";
+      if (hasConsent) {
+        setFanficOptions((prev) => ({ ...prev, adultContent: true }));
+      } else {
+        setShowAdultConsentDialog(true);
+      }
+    }
+  }, [fanficOptions.adultContent]);
+
+  // V405: Handle consent confirmation
+  const handleAdultConsentConfirm = useCallback(() => {
+    localStorage.setItem(ADULT_CONSENT_KEY, "true");
+    setFanficOptions((prev) => ({ ...prev, adultContent: true }));
+    setShowAdultConsentDialog(false);
+  }, []);
+
   // 🚨 V533: 차단 안내 및 소명 모달 상태
   const [blockedFanficModal, setBlockedFanficModal] = useState<{
     open: boolean;
@@ -16173,38 +16202,48 @@ export default function CallNAskUnified({
               </div>
             </div>
 
-            {/* Adult Content Toggle */}
-            <div className="flex items-center gap-2 pt-2 border-t border-slate-600">
-              <button
-                type="button"
-                disabled={styleLocked}
-                onClick={() =>
-                  setFanficOptions((prev) => ({
-                    ...prev,
-                    adultContent: !prev.adultContent,
-                  }))
-                }
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium transition-all ${
-                  styleLocked ? "opacity-50 cursor-not-allowed" : ""
-                } ${
-                  fanficOptions.adultContent
-                    ? "bg-red-600 text-white"
-                    : "bg-slate-700 text-slate-400 hover:bg-slate-600"
-                }`}
-                data-testid="button-adult-toggle"
-              >
-                <span>🔞</span>
-                <span>19+ 성인향</span>
-              </button>
+            {/* Adult Content Toggle - V405 */}
+            <div className="flex flex-col gap-2 pt-2 border-t border-slate-600">
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={styleLocked}
+                  onClick={handleAdultToggle}
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-medium transition-all ${
+                    styleLocked ? "opacity-50 cursor-not-allowed" : ""
+                  } ${
+                    fanficOptions.adultContent
+                      ? "bg-red-600 text-white"
+                      : "bg-slate-700 text-slate-400 hover:bg-slate-600"
+                  }`}
+                  data-testid="button-adult-toggle"
+                >
+                  <span>🔞</span>
+                  <span>{t("callnask:adult_mode.label")}</span>
+                </button>
+                {fanficOptions.adultContent && (
+                  <span className="text-xs text-red-400">
+                    {fanficOptions.adultContent ? t("callnask:adult.on") : t("callnask:adult.off")}
+                  </span>
+                )}
+              </div>
               {fanficOptions.adultContent && (
-                <span className="text-xs text-red-400">
-                  성인 콘텐츠가 활성화됩니다
-                </span>
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <span className="text-[10px] text-slate-500 cursor-help max-w-full">
+                        {t("callnask:adult_mode.tip")}
+                      </span>
+                    </TooltipTrigger>
+                    <TooltipContent side="bottom" className="bg-slate-800 text-slate-200 text-xs max-w-[200px]">
+                      {t("callnask:adult_mode.guide")}
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
               )}
             </div>
           </div>
         )}
-
       {/* 🎬 V128.0: UI 재구성 - 2. 등장인물 (장르 다음) - V2에서는 위에서 렌더링됨 */}
       {!isFollowUp && !isHomeV2Enabled() && (
         <div className="space-y-2">
@@ -17143,6 +17182,35 @@ export default function CallNAskUnified({
         </AlertDialogContent>
       </AlertDialog>
 
+
+      {/* V405: Adult Consent Dialog - 일회성 성인 인증 */}
+      <AlertDialog open={showAdultConsentDialog} onOpenChange={setShowAdultConsentDialog}>
+        <AlertDialogContent className="bg-slate-900 border-slate-700 max-w-md">
+          <AlertDialogHeader>
+            <AlertDialogTitle className="text-white flex items-center gap-2">
+              🔞 {t("callnask:adult_mode.label")}
+            </AlertDialogTitle>
+            <AlertDialogDescription className="text-slate-300">
+              {t("callnask:adult_mode.consent")}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="flex gap-2 mt-4">
+            <AlertDialogCancel 
+              className="bg-slate-700 text-white hover:bg-slate-600 border-slate-600"
+              data-testid="button-adult-consent-cancel"
+            >
+              {t("callnask:adult_mode.cancel")}
+            </AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-red-600 hover:bg-red-700 text-white"
+              onClick={handleAdultConsentConfirm}
+              data-testid="button-adult-consent-confirm"
+            >
+              {t("callnask:adult_mode.confirm")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       {/* 📜 V530 + V577: {t('callnask:footer.disclaimer_terms')} Modal - 10개국어 지원 */}
       <Dialog open={showDisclaimerModal} onOpenChange={setShowDisclaimerModal}>
         <DialogContent className="bg-slate-900 border-slate-700 max-w-2xl max-h-[80vh] overflow-y-auto">
@@ -23010,15 +23078,10 @@ export default function CallNAskUnified({
                         </div>
                       </div>
 
-                      {/* +19 ON/OFF 버튼 */}
+                      {/* +19/+18 ON/OFF 버튼 - V405 */}
                       <button
                         type="button"
-                        onClick={() =>
-                          setFanficOptions((prev) => ({
-                            ...prev,
-                            adultContent: !prev.adultContent,
-                          }))
-                        }
+                        onClick={handleAdultToggle}
                         className={`w-full px-3 py-2 rounded-lg text-xs font-medium transition-all border ${
                           fanficOptions.adultContent
                             ? "bg-red-600/30 border-red-500 text-red-300"
@@ -23026,11 +23089,25 @@ export default function CallNAskUnified({
                         }`}
                         data-testid="button-directors-adult"
                       >
-                        🔞 +19{" "}
+                        🔞 {t("callnask:adult_mode.label")}{" "}
                         {fanficOptions.adultContent
                           ? t("callnask:adult.on")
                           : t("callnask:adult.off")}
                       </button>
+                      {fanficOptions.adultContent && (
+                        <TooltipProvider>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <span className="text-[10px] text-slate-500 cursor-help block mt-1">
+                                {t("callnask:adult_mode.tip")}
+                              </span>
+                            </TooltipTrigger>
+                            <TooltipContent side="top" className="bg-slate-800 text-slate-200 text-xs max-w-[200px]">
+                              {t("callnask:adult_mode.guide")}
+                            </TooltipContent>
+                          </Tooltip>
+                        </TooltipProvider>
+                      )}
                     </div>
                   </div>
                 </div>

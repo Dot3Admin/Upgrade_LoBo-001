@@ -27,7 +27,7 @@
     "trope": "Tropo",
     "tone": "Tom",
     "style": "Estilo",
-    "adult": "+19"
+    "adult": "+18"
   },
   "scenario": {
     "keySituation": "Situação chave a retratar",
@@ -65,6 +65,14 @@
   "adult": {
     "off": "OFF",
     "on": "ON"
+  },
+  "adult_mode": {
+    "label": "Modo +18",
+    "consent": "Você tem 18 anos ou mais?",
+    "guide": "Combine opções para descrições mais ousadas! Motor sem censura na versão completa.",
+    "tip": "🌶️ Tip: [Namoro falso] + [Angustiante]",
+    "confirm": "Confirmar",
+    "cancel": "Cancelar"
   },
   "director": {
     "title": "Continuar",

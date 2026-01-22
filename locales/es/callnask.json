@@ -27,7 +27,7 @@
     "trope": "Tropo",
     "tone": "Tono",
     "style": "Estilo",
-    "adult": "+19"
+    "adult": "+18"
   },
   "scenario": {
     "keySituation": "Situación clave a retratar",
@@ -65,6 +65,14 @@
   "adult": {
     "off": "OFF",
     "on": "ON"
+  },
+  "adult_mode": {
+    "label": "Modo +18",
+    "consent": "¿Eres mayor de 18 años?",
+    "guide": "¡Combina opciones para descripciones más audaces! Motor sin censura en la versión final.",
+    "tip": "🌶️ Tip: [Relación falsa] + [Angustioso]",
+    "confirm": "Confirmar",
+    "cancel": "Cancelar"
   },
   "director": {
     "title": "Continuar",

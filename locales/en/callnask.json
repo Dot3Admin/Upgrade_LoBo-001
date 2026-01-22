@@ -28,7 +28,7 @@
     "trope": "Trope",
     "tone": "Tone",
     "style": "Style",
-    "adult": "+19"
+    "adult": "+18"
   },
   "scenario": {
     "keySituation": "Key situation to portray",
@@ -66,6 +66,14 @@
   "adult": {
     "off": "OFF",
     "on": "ON"
+  },
+  "adult_mode": {
+    "label": "+18 Mode",
+    "consent": "Are you 18 or older?",
+    "guide": "Combine options for bolder descriptions! Uncensored engine coming in the full version.",
+    "tip": "🌶️ Tip: [Fake Dating] + [Angsty]",
+    "confirm": "Confirm",
+    "cancel": "Cancel"
   },
   "director": {
     "title": "Write Next",

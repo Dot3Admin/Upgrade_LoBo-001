@@ -27,7 +27,7 @@
     "trope": "套路",
     "tone": "氛围",
     "style": "文风",
-    "adult": "+19"
+    "adult": "+18"
   },
   "scenario": {
     "keySituation": "想要呈现的关键场景",
@@ -65,6 +65,14 @@
   "adult": {
     "off": "关闭",
     "on": "开启"
+  },
+  "adult_mode": {
+    "label": "+18 模式",
+    "consent": "您是否年满18岁？",
+    "guide": "组合不同选项，尝试更大胆的描写！正式版将推出无删减引擎。",
+    "tip": "🌶️ Tip: [假恋爱] + [虐心]",
+    "confirm": "确认",
+    "cancel": "取消"
   },
   "director": {
     "title": "续写",

@@ -27,7 +27,7 @@
     "trope": "ट्रोप",
     "tone": "माहौल",
     "style": "शैली",
-    "adult": "+19"
+    "adult": "+18"
   },
   "scenario": {
     "keySituation": "प्रमुख स्थिति जो दिखानी है",
@@ -65,6 +65,14 @@
   "adult": {
     "off": "बंद",
     "on": "चालू"
+  },
+  "adult_mode": {
+    "label": "Mode +18",
+    "consent": "Apakah Anda berusia 18 tahun atau lebih?",
+    "guide": "Gabungkan opsi untuk deskripsi yang lebih berani! Engine tanpa sensor hadir di versi penuh.",
+    "tip": "🌶️ Tip: [Hubungan palsu] + [Menyedihkan]",
+    "confirm": "Konfirmasi",
+    "cancel": "Batal"
   },
   "director": {
     "title": "आगे लिखें",

@@ -27,7 +27,7 @@
     "trope": "Trope",
     "tone": "Tono",
     "style": "Istilo",
-    "adult": "+19"
+    "adult": "+18"
   },
   "scenario": {
     "keySituation": "Pangunahing sitwasyon na gustong ipakita",
@@ -65,6 +65,14 @@
   "adult": {
     "off": "OFF",
     "on": "ON"
+  },
+  "adult_mode": {
+    "label": "Mode +18",
+    "consent": "Ikaw ba ay 18 taong gulang o mas matanda?",
+    "guide": "Pagsamahin ang mga opsyon para sa mas matapang na paglalarawan! Uncensored engine sa buong bersyon.",
+    "tip": "🌶️ Tip: [Pekeng relasyon] + [Masakit]",
+    "confirm": "Kumpirmahin",
+    "cancel": "Kanselahin"
   },
   "director": {
     "title": "Ipagpatuloy",

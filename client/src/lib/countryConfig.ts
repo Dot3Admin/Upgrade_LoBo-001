@@ -139,3 +139,15 @@ export const COUNTRY_CONFIGS: Record<CountryCode, CountryConfig> = {
 // 🌐 Step 89: 번역은 이제 DB 기반으로 관리됩니다
 // GET /api/translations/:languageCode 로 번역 로드
 // 새 언어 추가 시 DB에 직접 삽입하면 됩니다 (코드 배포 불필요)
+
+// V405: 지역별 성인 라벨 분기 시스템
+// KR은 +19, 그 외 지역은 +18
+export function getAdultLabel(countryCode: CountryCode): string {
+  return countryCode === 'kr' ? '+19' : '+18';
+}
+
+// V405: 언어 코드로 성인 라벨 가져오기
+export function getAdultLabelByLanguage(languageCode: string): string {
+  // 한국어인 경우 +19, 그 외 +18
+  return languageCode === 'ko' ? '+19' : '+18';
+}
