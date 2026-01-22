@@ -235,8 +235,8 @@ export const DISCLAIMER_TERMS: Record<DisclaimerLanguage, DisclaimerContent> = {
       {
         h: "7. CONTACT INFORMATION",
         p: [
-          "<span style='margin-left: 20px; margin-bottom: 2px'><b>Company:</b> DotDotDot Co. Ltd.</span>",
-          "<span style='margin-left: 20px;'><b>Email:</b> dev@dot3company.com</span>"
+          "<span style='display: block; margin-left: 20px; margin-bottom: 0; line-height: 1.4;'><b>Company:</b> DotDotDot Co. Ltd.</span>",
+          "<span style='display: block; margin-left: 20px; margin-top: 0; line-height: 1.4;'><b>Email:</b> <a href='mailto:dev@dot3company.com' style='color: #60a5fa; text-decoration: underline;'>dev@dot3company.com</a></span>"
         ]
       }
     ]
