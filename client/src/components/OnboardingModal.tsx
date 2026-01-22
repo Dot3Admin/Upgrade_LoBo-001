@@ -24,7 +24,7 @@ const translations: Record<SupportedLanguage, OnboardingTexts> = {
   ko: {
     welcome_title: "myDelu 알파 테스트에 오신 것을 환영합니다",
     pioneer_intro: "<b>당신은 선택받은 알파 개척자입니다.</b> 환영합니다! 당신은 myDelu에 가장 먼저 발을 내딛는 전 세계의 소수 개척자 중 한 명입니다. 이것은 단순한 테스트가 아닙니다. 당신은 지금 myDelu의 '창세기' 단계부터 우리와 함께하고 있습니다.",
-    crafting_msg: "<b>아직 저희는 스토리를 써내려가는 중입니다:</b> myDelu는 현재 알파 단계에 있습니다. 다음어지지 않은 부분들, 예상치 못한 버그, 혹은 아직 완성되지 않은 기능을 경험할 수 있습니다. 이 모든 것은 걸작이 탄생하는 과정의 생생한 뒷이야기라고 생각해 주세요.",
+    crafting_msg: "<b>아직 저희는 스토리를 써내려가는 중입니다:</b> myDelu는 현재 알파 단계에 있습니다. 다듬어지지 않은 부분들, 예상치 못한 버그, 혹은 아직 완성되지 않은 기능을 경험할 수 있습니다. 이 모든 것은 걸작이 탄생하는 과정의 생생한 뒷이야기라고 생각해 주세요.",
     voice_is_code: "<b>당신의 목소리가 곧 우리의 코드가 됩니다:</b> 당신은 단순한 사용자가 아닙니다. 당신은 우리 개발팀의 공동 창작자입니다. 당신의 상호작용과 피드백이 이 세계를 함께 빚어갑니다.",
     privilege_title: "[개척자의 특권: 올-액세스 패스]",
     privilege_msg: "<b>알파 개척자로서, 당신은 모든 창작 기능을 무료로 전부 이용할 수 있습니다.</b> 우리는 당신이 어떠한 장벽 없이 상상력의 한계를 시험해보기를 원합니다. 그 대가로, 당신의 솔직한 피드백과 버그 리포트가 우리의 가장 큰 자산이 될 것입니다.",
@@ -208,15 +208,7 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
               boxShadow: '0 0 60px rgba(168, 85, 247, 0.2), 0 0 120px rgba(139, 92, 246, 0.1), inset 0 1px 0 rgba(255, 255, 255, 0.05)',
             }}
             data-testid="onboarding-modal-content"
-          >
-            
-            <div 
-              className="absolute top-0 left-0 right-0 h-[2px]"
-              style={{
-                background: 'linear-gradient(90deg, transparent, #a855f7, #c084fc, #a855f7, transparent)',
-              }}
-            />
-            
+          >                               
 
             <div className="p-5 sm:p-8">
               <motion.div
@@ -378,12 +370,7 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
               </motion.div>
             </div>
             
-            <div 
-              className="absolute bottom-0 left-0 right-0 h-[2px]"
-              style={{
-                background: 'linear-gradient(90deg, transparent, #7c3aed, #a855f7, #7c3aed, transparent)',
-              }}
-            />
+           
           </motion.div>
         </motion.div>
       )}
