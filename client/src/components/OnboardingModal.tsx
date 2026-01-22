@@ -1,12 +1,28 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Gift, Sparkles } from 'lucide-react';
 import mydeluText from '../assets/mydelu-text.png';
 import mydeluStars from '../assets/mydelu-stars.png';
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { getDisclaimerContent } from "@/lib/disclaimerTerms";
+import type { CountryCode } from "@/lib/countryConfig";
 
 const STORAGE_KEY = 'mydelu_alpha_onboarding_completed';
 
 type SupportedLanguage = 'ko' | 'en' | 'ja' | 'zh' | 'es' | 'pt' | 'fil' | 'th' | 'hi' | 'ru';
+
+const LANG_TO_COUNTRY_CODE: Record<SupportedLanguage, CountryCode> = {
+  ko: 'kr',
+  en: 'us',
+  ja: 'jp',
+  zh: 'cn',
+  es: 'es',
+  pt: 'pt',
+  fil: 'ph',
+  th: 'th',
+  hi: 'in',
+  ru: 'ru'
+};
 
 interface OnboardingTexts {
   welcome_title: string;
@@ -156,6 +172,12 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
   const [isVisible, setIsVisible] = useState(false);
   const [isJoinHovered, setIsJoinHovered] = useState(false);
   const [language, setLanguage] = useState<SupportedLanguage>('en');
+  const [showDisclaimerModal, setShowDisclaimerModal] = useState(false);
+
+  const disclaimerContent = useMemo(() => {
+    const countryCode = LANG_TO_COUNTRY_CODE[language];
+    return getDisclaimerContent(countryCode);
+  }, [language]);
 
   useEffect(() => {
     const hasCompleted = localStorage.getItem(STORAGE_KEY);
@@ -308,12 +330,18 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
                 className="text-[10px] sm:text-xs text-slate-400 text-center mb-5 sm:mb-6 px-2 leading-relaxed"
               >
                 {t.legal_notice.split(t.legal_link)[0]}
-                <a 
-                  href="/terms" 
-                  className="text-purple-400 font-semibold hover:text-purple-300 underline underline-offset-2 transition-colors"
+                <button 
+                  type="button"
+                  data-testid="button-open-terms"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setShowDisclaimerModal(true);
+                  }}
+                  className="text-purple-400 font-semibold hover:text-purple-300 underline underline-offset-2 transition-colors cursor-pointer"
                 >
                   {t.legal_link}
-                </a>
+                </button>
                 {t.legal_notice.split(t.legal_link)[1] || ''}
               </motion.p>
 
@@ -362,6 +390,34 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
           </motion.div>
         </motion.div>
       )}
+
+      {/* Disclaimer Modal */}
+      <Dialog open={showDisclaimerModal} onOpenChange={setShowDisclaimerModal}>
+        <DialogContent 
+          className="max-w-2xl max-h-[80vh] overflow-y-auto bg-slate-900 border-slate-700"
+          style={{ zIndex: 10000 }}
+          data-testid="modal-disclaimer-terms"
+        >
+          <DialogHeader>
+            <DialogTitle className="text-lg font-semibold text-white">
+              {disclaimerContent.title}
+            </DialogTitle>
+          </DialogHeader>
+          <div className="space-y-4 text-sm text-slate-300">
+            {disclaimerContent.sections.map((section, idx) => (
+              <div key={idx}>
+                <h3 className="font-semibold text-white mb-2">{section.h}</h3>
+                {section.p.map((paragraph, pIdx) => (
+                  <p key={pIdx} className="mb-2 leading-relaxed">{paragraph}</p>
+                ))}
+              </div>
+            ))}
+          </div>
+          <p className="text-xs text-slate-500 mt-4">
+            {disclaimerContent.last_updated}
+          </p>
+        </DialogContent>
+      </Dialog>
     </AnimatePresence>
   );
 }
