@@ -210,7 +210,7 @@ export const DISCLAIMER_TERMS: Record<DisclaimerLanguage, DisclaimerContent> = {
         h: "4. PROHIBITED CONDUCT & ZERO TOLERANCE POLICY",
         p: [
           "<b>4.1 Strict Prohibitions:</b> You are strictly prohibited from using myDelu to create, upload, or share any content that involves:",
-          "&nbsp;&nbsp;&nbsp;&nbsp;<b>Child Safety:</b> Content that depicts, promotes, or facilitates child sexual abuse, exploitation, or any harm to minors.",
+          "<span style='margin-left: 5px;'><b>Child Safety:</b> Content that depicts, promotes, or facilitates child sexual abuse, exploitation, or any harm to minors.</span>",
           "&nbsp;&nbsp;&nbsp;&nbsp;<b>Terrorism & Violence:</b> Content that encourages terrorist activities, violent extremism, or self-harm/suicide.",
           "&nbsp;&nbsp;&nbsp;&nbsp;<b>Hate Speech & Discrimination:</b> Content that promotes hatred or discrimination based on race, religion, ethnicity, gender, disability, or sexual orientation.",
           "&nbsp;&nbsp;&nbsp;&nbsp;<b>Harassment & Privacy:</b> Content intended to harass, defame, or violate the privacy of others (including non-consensual deepfakes).",
