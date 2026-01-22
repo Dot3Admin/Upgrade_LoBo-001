@@ -75,6 +75,7 @@ const TRANSLATIONS: Record<string, {
   title: string;
   subtitle: string;
   castingHeader: string;
+  castingHeaderAnonymous: string;
   placeholder: string;
   summonButton: string;
   fillAllFields: string;
@@ -86,7 +87,8 @@ const TRANSLATIONS: Record<string, {
   ko: {
     title: '캐스팅 보드',
     subtitle: '이 이야기의 등장인물을 당신의 최애로 소환하세요',
-    castingHeader: "작가 '{author}'님의 작품을 읽기 전, 주인공들을 캐스팅해 주세요!",
+    castingHeader: "{author} 작가님의 작품을 읽기 전, 주인공들을 캐스팅해 주세요!",
+    castingHeaderAnonymous: "익명의 작가님의 작품을 읽기 전, 주인공들을 캐스팅해 주세요!",
     placeholder: '이름을 입력하세요',
     summonButton: '🎬 캐스팅 완료하고 읽기',
     fillAllFields: '모든 캐릭터 이름을 입력해주세요',
@@ -98,7 +100,8 @@ const TRANSLATIONS: Record<string, {
   en: {
     title: 'Casting Board',
     subtitle: 'Cast your favorites as the characters in this story',
-    castingHeader: "Before reading '{author}'s story, cast the protagonists!",
+    castingHeader: "Before reading {author}'s story, cast the protagonists!",
+    castingHeaderAnonymous: "Before reading the anonymous author's story, cast the protagonists!",
     placeholder: 'Enter name',
     summonButton: '🎬 Complete Casting & Read',
     fillAllFields: 'Please fill in all character names',
@@ -110,7 +113,8 @@ const TRANSLATIONS: Record<string, {
   jp: {
     title: 'キャスティングボード',
     subtitle: 'この物語の登場人物をあなたの推しでキャスティング',
-    castingHeader: "作家'{author}'さんの作品を読む前に、主人公たちをキャスティングしてください！",
+    castingHeader: "{author}さんの作品を読む前に、主人公たちをキャスティングしてください！",
+    castingHeaderAnonymous: "匿名の作家さんの作品を読む前に、主人公たちをキャスティングしてください！",
     placeholder: '名前を入力',
     summonButton: '🎬 キャスティング完了して読む',
     fillAllFields: 'すべてのキャラクター名を入力してください',
@@ -122,7 +126,8 @@ const TRANSLATIONS: Record<string, {
   es: {
     title: 'Tablero de Casting',
     subtitle: 'Elige a tus favoritos como los personajes de esta historia',
-    castingHeader: "Antes de leer la obra de '{author}', ¡elige a los protagonistas!",
+    castingHeader: "Antes de leer la obra de {author}, ¡elige a los protagonistas!",
+    castingHeaderAnonymous: "Antes de leer la obra del autor anónimo, ¡elige a los protagonistas!",
     placeholder: 'Ingresa el nombre',
     summonButton: '🎬 Completar Casting y Leer',
     fillAllFields: 'Por favor complete todos los nombres de los personajes',
@@ -134,7 +139,8 @@ const TRANSLATIONS: Record<string, {
   pt: {
     title: 'Quadro de Casting',
     subtitle: 'Escolha seus favoritos como os personagens desta história',
-    castingHeader: "Antes de ler a obra de '{author}', escolha os protagonistas!",
+    castingHeader: "Antes de ler a obra de {author}, escolha os protagonistas!",
+    castingHeaderAnonymous: "Antes de ler a obra do autor anônimo, escolha os protagonistas!",
     placeholder: 'Digite o nome',
     summonButton: '🎬 Completar Casting e Ler',
     fillAllFields: 'Por favor preencha todos os nomes dos personagens',
@@ -146,7 +152,8 @@ const TRANSLATIONS: Record<string, {
   ph: {
     title: 'Casting Board',
     subtitle: 'I-cast ang iyong mga paborito bilang mga karakter sa kuwentong ito',
-    castingHeader: "Bago basahin ang obra ni '{author}', i-cast ang mga bida!",
+    castingHeader: "Bago basahin ang obra ni {author}, i-cast ang mga bida!",
+    castingHeaderAnonymous: "Bago basahin ang obra ng anonymous na may-akda, i-cast ang mga bida!",
     placeholder: 'Ilagay ang pangalan',
     summonButton: '🎬 Kumpletuhin ang Casting at Basahin',
     fillAllFields: 'Pakikompletuhin ang lahat ng pangalan ng karakter',
@@ -158,7 +165,8 @@ const TRANSLATIONS: Record<string, {
   zh: {
     title: '选角板',
     subtitle: '将你喜欢的人物选为这个故事的角色',
-    castingHeader: "在阅读'{author}'的作品之前，请为主角们选角！",
+    castingHeader: "在阅读{author}的作品之前，请为主角们选角！",
+    castingHeaderAnonymous: "在阅读匿名作家的作品之前，请为主角们选角！",
     placeholder: '输入名字',
     summonButton: '🎬 完成选角并阅读',
     fillAllFields: '请填写所有角色名称',
@@ -170,7 +178,8 @@ const TRANSLATIONS: Record<string, {
   th: {
     title: 'กระดานคัดเลือกนักแสดง',
     subtitle: 'เลือกคนที่คุณชื่นชอบมาเป็นตัวละครในเรื่องนี้',
-    castingHeader: "ก่อนอ่านผลงานของ '{author}' มาเลือกตัวเอกกันเถอะ!",
+    castingHeader: "ก่อนอ่านผลงานของ {author} มาเลือกตัวเอกกันเถอะ!",
+    castingHeaderAnonymous: "ก่อนอ่านผลงานของนักเขียนนิรนาม มาเลือกตัวเอกกันเถอะ!",
     placeholder: 'ใส่ชื่อ',
     summonButton: '🎬 เสร็จสิ้นการเลือกและอ่าน',
     fillAllFields: 'กรุณากรอกชื่อตัวละครทั้งหมด',
@@ -182,7 +191,8 @@ const TRANSLATIONS: Record<string, {
   hi: {
     title: 'कास्टिंग बोर्ड',
     subtitle: 'इस कहानी के पात्रों के रूप में अपने पसंदीदा को चुनें',
-    castingHeader: "'{author}' की रचना पढ़ने से पहले, मुख्य पात्रों को कास्ट करें!",
+    castingHeader: "{author} की रचना पढ़ने से पहले, मुख्य पात्रों को कास्ट करें!",
+    castingHeaderAnonymous: "अनाम लेखक की रचना पढ़ने से पहले, मुख्य पात्रों को कास्ट करें!",
     placeholder: 'नाम दर्ज करें',
     summonButton: '🎬 कास्टिंग पूरी करें और पढ़ें',
     fillAllFields: 'कृपया सभी पात्रों के नाम भरें',
@@ -194,7 +204,8 @@ const TRANSLATIONS: Record<string, {
   ru: {
     title: 'Доска кастинга',
     subtitle: 'Выберите своих любимцев на роли персонажей этой истории',
-    castingHeader: "Перед прочтением произведения '{author}', выберите главных героев!",
+    castingHeader: "Перед прочтением произведения {author}, выберите главных героев!",
+    castingHeaderAnonymous: "Перед прочтением произведения анонимного автора, выберите главных героев!",
     placeholder: 'Введите имя',
     summonButton: '🎬 Завершить кастинг и читать',
     fillAllFields: 'Пожалуйста, заполните все имена персонажей',
@@ -451,9 +462,11 @@ export function SummonBridge({ characterMetadata, onSummon, language = 'ko', aut
   
   // V537.2: 동적 헤더 문구 생성 (언어별 폴백 사용)
   const castingHeaderText = useMemo(() => {
-    const author = authorName || t.defaultAuthor;
-    return t.castingHeader.replace('{author}', author);
-  }, [t.castingHeader, t.defaultAuthor, authorName]);
+    if (authorName && authorName.trim()) {
+      return t.castingHeader.replace('{author}', authorName.trim());
+    }
+    return t.castingHeaderAnonymous;
+  }, [t.castingHeader, t.castingHeaderAnonymous, authorName]);
   
   // V539.2: 랜덤 질문 캐싱 (렌더링 시 변경 방지)
   const cachedQuestions = useMemo(() => {
