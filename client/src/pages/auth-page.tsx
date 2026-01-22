@@ -97,12 +97,11 @@ function CallNAskRoomsDropdown() {
     <Link href="/callnask">
       <Button 
         variant="outline" 
-        size="sm"
-        className="border-gray-200 hover:bg-gray-50"
+        className="border-gray-300 hover:bg-gray-50 px-12 py-8 rounded-2xl shadow-lg hover:shadow-xl transition-all duration-300"
         data-testid="button-summon"
       >
-        <MessageCircle className="w-4 h-4 mr-2" />
-        <span className="text-sm">myDelu</span>
+        <MessageCircle className="w-14 h-14 mr-4" />
+        <span className="text-4xl font-semibold">myDelu</span>
       </Button>
     </Link>
   );
@@ -409,37 +408,14 @@ export default function AuthPage() {
          style={{ 
            background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)'
          }}>
-      {/* Settings dropdown in top right */}
-      <div className="fixed top-4 right-4 z-50">
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button 
-              variant="outline" 
-              size="sm"
-              className="bg-white/10 border-white/20 text-white hover:bg-white/20"
-            >
-              <Settings className="w-4 h-4" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-48">
-            <div className="px-2 py-1">
-              <div className="text-sm text-muted-foreground mb-2">{t('auth.themeSettings')}</div>
-              <ThemeSelector />
-            </div>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
-      <div className="w-full max-w-md mx-auto">
+      <div className="w-full max-w-lg mx-auto">
         {/* myDelu Button Only */}
-        <div className="bg-white rounded-3xl shadow-2xl overflow-hidden px-12 py-16">
+        <div className="bg-white rounded-3xl shadow-2xl overflow-hidden px-16 py-20">
           <div className="flex justify-center">
             <CallNAskRoomsDropdown />
           </div>
         </div>
       </div>
-
-      {/* Floating Chat Widget */}
-      <FloatingChatWidget embedCode="3f419167-ada2-4361-be9d-5d9dd9c0d60f" />
     </div>
   );
 }
