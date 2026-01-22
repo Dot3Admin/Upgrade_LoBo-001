@@ -210,10 +210,10 @@ export const DISCLAIMER_TERMS: Record<DisclaimerLanguage, DisclaimerContent> = {
         h: "4. PROHIBITED CONDUCT & ZERO TOLERANCE POLICY",
         p: [
           "<b>4.1 Strict Prohibitions:</b> You are strictly prohibited from using myDelu to create, upload, or share any content that involves:",
-          "<span style='margin-left: 5px;'><b>Child Safety:</b> Content that depicts, promotes, or facilitates child sexual abuse, exploitation, or any harm to minors.</span>",
-          "&nbsp;&nbsp;&nbsp;&nbsp;<b>Terrorism & Violence:</b> Content that encourages terrorist activities, violent extremism, or self-harm/suicide.",
-          "&nbsp;&nbsp;&nbsp;&nbsp;<b>Hate Speech & Discrimination:</b> Content that promotes hatred or discrimination based on race, religion, ethnicity, gender, disability, or sexual orientation.",
-          "&nbsp;&nbsp;&nbsp;&nbsp;<b>Harassment & Privacy:</b> Content intended to harass, defame, or violate the privacy of others (including non-consensual deepfakes).",
+          "<span style='margin-left: 20px;'><b>Child Safety:</b> Content that depicts, promotes, or facilitates child sexual abuse, exploitation, or any harm to minors.</span>",
+          "<span style='margin-left: 20px;'><b>Terrorism & Violence:</b> Content that encourages terrorist activities, violent extremism, or self-harm/suicide.</span>",
+          "<span style='margin-left: 20px;'><b>Hate Speech & Discrimination:</b> Content that promotes hatred or discrimination based on race, religion, ethnicity, gender, disability, or sexual orientation.</span>",
+          "<span style='margin-left: 20px;'><b>Harassment & Privacy:</b> Content intended to harass, defame, or violate the privacy of others (including non-consensual deepfakes).</span>",
           "<b>4.2 User Sole Responsibility:</b> You acknowledge that you are the sole creator and publisher of your content. Any legal consequences arising from the creation or public sharing of prohibited content are entirely your responsibility. DotDotDot Co. Ltd. does not endorse user-generated content and will cooperate fully with law enforcement agencies if violations are detected.",
           "<b>4.3 Enforcement:</b> We reserve the right to monitor, flag, and permanently ban any account found violating these terms without prior notice."
         ]
