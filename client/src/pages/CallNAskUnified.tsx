@@ -5440,13 +5440,17 @@ export default function CallNAskUnified({
     if (fanficOptions.adultContent) {
       // Turning OFF - no consent needed
       setFanficOptions((prev) => ({ ...prev, adultContent: false }));
+      setScenarioOptionsV2((prev) => ({ ...prev, adultContent: false }));
     } else {
       // Turning ON - check for consent
       const hasConsent = localStorage.getItem(ADULT_CONSENT_KEY) === "true";
       if (hasConsent) {
         setFanficOptions((prev) => ({ ...prev, adultContent: true }));
+        setScenarioOptionsV2((prev) => ({ ...prev, adultContent: true }));
+        console.log("[V405 DEBUG] Already has consent, turning ON");
       } else {
-        console.log("[V405 DEBUG] No consent yet, showing dialog"); setShowAdultConsentDialog(true);
+        console.log("[V405 DEBUG] No consent yet, showing dialog");
+        setShowAdultConsentDialog(true);
       }
     }
   }, [fanficOptions.adultContent]);
