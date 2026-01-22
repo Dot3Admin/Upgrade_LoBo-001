@@ -40,14 +40,14 @@ const translations: Record<SupportedLanguage, OnboardingTexts> = {
   // ... (기존 translations 데이터 유지)
   ko: {
     welcome_title: "myDelu 알파 테스트에 오신 것을 환영합니다",
-    pioneer_intro: "<b>당신은 선택받은 알파 개척자입니다.</b> 당신은 myDelu에 가장 먼저 발을 내딛는 전 세계의 소수 개척자 중 한 명이며, 저희는 당신과 함께 myDelu 세상을 만들어가기를 희망합니다.",
-    crafting_msg: "<b>아직 저희는 스토리의 시작에 서 있습니다.</b> myDelu는 현재 알파 단계에 있습니다. 거칠지만 진짜인 이 과정 속에서, 다듬어지지 않은 기능이나 예기치 않은 버그를 마주칠 수도 있습니다. 이 모든 것은 걸작이 탄생하는 과정의 생생한 뒷이야기라고 생각해 주세요.",
-    voice_is_code: "<b>당신의 참여와 경험이 이 세계를 함께 빚어갑니다.</b> 당신은 단순한 사용자가 아니라, 우리 개발팀과 어깨를 나란히 하는 공동 창작자입니다. 당신의 피드백 한 줌으로, 저희는 세계를 빚습니다.",
-    privilege_title: "[개척자의 특권: 올-액세스 패스]",
-    privilege_msg: "<b>알파 개척자로서, 모든 창작 기능을 무료로 사용하실 수 있습니다.</b> 우리는 당신이 어떤 제약 없이 상상력의 끝까지 탐험하기를 바랍니다. 그 여정 속에서 나누어 주는 솔직한 피드백과 버그 리포트는, 우리에게 가장 소중한 선물이 될 것입니다.",
-    legal_notice: "아래 버튼을 클릭하면, 이 서비스가 알파 테스트 버전임을 이해하고 이용 약관에 동의하는 것으로 간주됩니다.",
+    pioneer_intro: "<b>당신은 알파 개척자입니다.</b> myDelu를 가장 먼저 경험하는 전 세계 소수의 사용자 중 한 명으로 초대되었습니다. 지금 이곳은 myDelu가 처음 세상에 모습을 드러내는 시작 단계입니다.",
+    crafting_msg: "<b>아직 개발 중입니다:</b> myDelu는 현재 알파 단계에 있으며, 일부 기능은 미완성이거나 예기치 않은 오류가 발생할 수 있습니다. 이 모든 것은 걸작이 탄생하는 과정의 생생한 뒷이야기라고 생각해 주세요.",
+    voice_is_code: "<b>당신의 피드백이 방향을 만듭니다:</b> 당신은 단순한 사용자가 아닙니다. 사용 경험과 의견 하나하나가 myDelu의 다음 모습을 결정하는 데 직접 반영됩니다.",
+    privilege_title: "[알파 개척자 혜택: 올 액세스]",
+    privilege_msg: "<b>알파 테스트 기간 동안 모든 창작 기능을 무료로 이용하실 수 있습니다.</b> 제한 없이 사용해 보시고, 느낀 점이나 문제를 자유롭게 알려 주세요. 여러분의 피드백이 가장 큰 도움이 됩니다.",
+    legal_notice: "아래 버튼을 클릭하면 본 서비스가 테스트 버전임을 이해하고, 이용 약관에 동의한 것으로 간주됩니다. 알파 버전 특성상 서비스 안정성 및 데이터 보존은 보장되지 않을 수 있습니다.",
     legal_link: "이용 약관",
-    btn_join: "myDelu 알파에 참여하기"
+    btn_join: "myDelu 알파 테스트 참여하기"
   },
   en: {
     welcome_title: "Welcome to myDelu - Alpha Test",
@@ -56,7 +56,7 @@ const translations: Record<SupportedLanguage, OnboardingTexts> = {
     voice_is_code: "<b>Your Voice is Our Code.</b> You aren't just a user; you are an extension of our development team. Your interactions and feedback will directly shape the future of this universe.",
     privilege_title: "[Pioneer's Privilege: All-Access Pass]",
     privilege_msg: "<b>As an Alpha Pioneer, you have full access to all creative features at no cost.</b> We want you to push the limits of your imagination without any barriers. In return, your honest feedback and bug reports will be our greatest asset.",
-    legal_notice: "By clicking the button below, you acknowledge that this is a test version and agree to our Terms of Use. You also understand that as an Alpha version, service stability and data persistence are not guaranteed.",
+    legal_notice: "By clicking the button below, you acknowledge that this is a test version and agree to our Terms of Use.",
     legal_link: "Terms of Use",
     btn_join: "Join myDelu Alpha"
   },
