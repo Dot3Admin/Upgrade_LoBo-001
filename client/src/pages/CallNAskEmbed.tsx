@@ -3,8 +3,6 @@ import { useParams } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
 import CallNAskUnified from "./CallNAskUnified";
-import myDeluLogo from "@/assets/mydelu-logo.png";
-import { getServiceDescriptor } from "@/lib/serviceDescriptor";
 
 interface Agent {
   id: number;
@@ -70,10 +68,8 @@ export default function CallNAskEmbed() {
         localStorage.setItem(`callnask_groupChatId_${embedCode}`, String(data.groupChatId));
         console.log('[VERDICT] New session created, groupChatId:', data.groupChatId, 'expires:', data.expiresAt);
         
-        setLoadingStage('TRANSITIONING');
-        setTimeout(() => {
-          setLoadingStage('READY');
-        }, 300);
+        // 🚀 V584: 300ms 대기 제거 - 즉시 READY 상태로 전환
+        setLoadingStage('READY');
         
         queryClient.invalidateQueries({ queryKey: [`/api/embed/${embedCode}/agents`] });
         queryClient.invalidateQueries({ queryKey: [`/api/embed/${embedCode}/messages`] });
@@ -121,40 +117,17 @@ export default function CallNAskEmbed() {
       if (savedGroupChatId) {
         setGroupChatId(parseInt(savedGroupChatId, 10));
       }
-      setLoadingStage('TRANSITIONING');
-      setTimeout(() => {
-        setLoadingStage('READY');
-      }, 300);
+      // 🚀 V584: 300ms 대기 제거 - 즉시 READY 상태로 전환
+      setLoadingStage('READY');
     } else {
       createSessionMutation.mutate();
     }
   }, [embedCode]);
 
-  if (loadingStage === 'INITIALIZING') {
+  // 🚀 V584: 로딩 화면 간소화 - 빈 배경만 표시하여 깜빡임 최소화
+  if (loadingStage !== 'READY') {
     return (
-      <div className="h-screen flex flex-col items-center justify-center animate-fade-in" style={{ backgroundColor: '#0B0E14' }}>
-        <img src={myDeluLogo} alt="myDelu" className="w-48 h-auto mb-6" />
-        <div className="flex gap-2 mb-4">
-          <span className="w-2 h-2 bg-cyan-400 rounded-full animate-pulse" style={{ animationDelay: '0ms' }}></span>
-          <span className="w-2 h-2 bg-cyan-400 rounded-full animate-pulse" style={{ animationDelay: '150ms' }}></span>
-          <span className="w-2 h-2 bg-cyan-400 rounded-full animate-pulse" style={{ animationDelay: '300ms' }}></span>
-        </div>
-        <p className="text-sm text-slate-400">{getServiceDescriptor()}</p>
-      </div>
-    );
-  }
-
-  if (loadingStage === 'TRANSITIONING') {
-    return (
-      <div className="h-screen flex flex-col items-center justify-center animate-fade-out" style={{ backgroundColor: '#0B0E14' }}>
-        <img src={myDeluLogo} alt="myDelu" className="w-48 h-auto mb-6" />
-        <div className="flex gap-2 mb-4">
-          <span className="w-2 h-2 bg-cyan-400 rounded-full animate-pulse" style={{ animationDelay: '0ms' }}></span>
-          <span className="w-2 h-2 bg-cyan-400 rounded-full animate-pulse" style={{ animationDelay: '150ms' }}></span>
-          <span className="w-2 h-2 bg-cyan-400 rounded-full animate-pulse" style={{ animationDelay: '300ms' }}></span>
-        </div>
-        <p className="text-sm text-slate-400">{getServiceDescriptor()}</p>
-      </div>
+      <div className="h-screen" style={{ backgroundColor: '#0B0E14' }} />
     );
   }
 
