@@ -8864,7 +8864,129 @@ ${Object.entries(characterStates || {}).map(([pair, relation]) => `- ${pair}: ${
         ? `\n\n[⚠️ CRITICAL LANGUAGE INSTRUCTION]\nYou MUST write ALL responses in ${outputLanguage} language ONLY.\nCharacter names can remain in their original form, but ALL descriptions, situations, worldview, and plot MUST be written in ${outputLanguage}.\nDo NOT write any Korean text except character names.`
         : "";
 
-      const prompt = `당신은 드라마/시나리오 연출 전문가입니다.
+      // 🌍 V587: 다국어 프롬프트 지원 - 비한국어 사용자를 위해 영어 프롬프트 사용
+      const useEnglishPrompt = languageCode && languageCode !== "ko";
+      
+      // 🌍 V587.1: 영어 장르 힌트
+      const genreHintsEn: Record<string, string> = {
+        fanfic: 'Create a romantic and emotional atmosphere. Design situations that evoke butterflies and excitement.',
+        comedy: 'Create settings where comedic situations naturally arise. Consider scenes with irony and twists.',
+        debate: 'Create tense atmosphere where arguments can escalate. Design situations where positions sharply conflict.',
+        documentary: 'Create a realistic and in-depth atmosphere. Consider settings suited for interviews or investigations.',
+        romance: 'Build romantic tension with heart-fluttering moments and emotional connections between characters.',
+        possession: 'Weave past memories and present conflicts harmoniously for possession/reincarnation narratives.',
+        regression: 'Create second-chance and revenge/growth narratives typical of regression stories.',
+        office: 'Depict delicate workplace relationships and office dynamics.',
+        school: 'Capture the excitement and growing pains of youth in a school setting.',
+        fantasy: 'Build isekai adventures and magical worldviews.',
+        default: 'Design natural and immersive situations with flexibility across genres.'
+      };
+      const genreHintEn = genreHintsEn[genre || 'default'] || genreHintsEn.default;
+      
+      // 🌍 V587.1: 영어 전개 방식 지시사항
+      const developmentModeInstructionsEn: Record<string, { name: string; instruction: string }> = {
+        deepen: {
+          name: 'Scene Deepening',
+          instruction: 'Maintain time continuity but pause plot progression and focus on description. Maximize sensory and psychological detail.'
+        },
+        progress: {
+          name: 'Situation Progress', 
+          instruction: 'Maintain current tension while guiding characters to their next physical action. Escalate from dialogue to action.'
+        },
+        relocate: {
+          name: 'Location Change',
+          instruction: 'Reset previous background data and move to a completely new space. Start with fresh atmosphere, lighting, sounds.'
+        },
+        timeskip: {
+          name: 'Time Skip',
+          instruction: 'Time warp in the same location. Use phrases like "The next morning...", "Days later...", "A week passed..."'
+        },
+        event: {
+          name: 'Event Occurs',
+          instruction: 'Force an external variable, new character, or sudden incident. Create unexpected turns using "Suddenly...", "Just then..."'
+        },
+        perspective: {
+          name: 'Perspective Change',
+          instruction: 'Reinterpret the situation through a different character\'s eyes and psychology.'
+        },
+        conclude: {
+          name: 'Scene Conclusion',
+          instruction: 'Wrap up the current scene\'s conflict while leaving lingering emotions for the next scene.'
+        },
+        finale: {
+          name: 'Story Finale',
+          instruction: 'Resolve all foreshadowing and deliver the final ending. Use phrases like "Years later...", "And so, their story..."'
+        }
+      };
+      const modeConfigEn = developmentModeInstructionsEn[developmentMode || 'deepen'] || developmentModeInstructionsEn.deepen;
+      
+      // 🌍 V587.1: 영어 브릿지 지시사항
+      const sceneBridgeInstructionsEn: Record<string, string> = {
+        deepen: 'Maintain same time/location as previous scene while maximizing sensory and psychological depth. No plot progression, focus on the current moment.',
+        progress: 'Reflect at least 5 minutes passing since the previous scene. Include physical movement, new topics, or external factors.',
+        relocate: 'Leave the previous location completely and move to a new space. Do NOT repeat previous scene\'s location descriptions!',
+        timeskip: 'Include time warp phrases like "The next morning...", "Days later..." in the plot. Same location, only time passes.',
+        event: 'Design the moment when an unexpected event occurs. Use transition phrases like "Suddenly...", "Just then...", "Unexpectedly..."',
+        perspective: 'Reinterpret the same situation from a different character\'s perspective. Use phrases like "Meanwhile...", "From [character]\'s view..."',
+        conclude: 'Wrap up the current scene\'s conflict while leaving lingering emotions. Use conclusion phrases.',
+        finale: 'Resolve all foreshadowing and deliver the final ending. Use finale phrases like "Years later...", "In the end..."'
+      };
+      const bridgeInstructionEn = sceneBridgeInstructionsEn[developmentMode || 'deepen'] || sceneBridgeInstructionsEn.deepen;
+
+      const prompt = useEnglishPrompt 
+        ? `You are a drama/scenario directing expert.
+
+[⚠️ CRITICAL LANGUAGE REQUIREMENT - READ FIRST]
+You MUST write ALL content in ${outputLanguage} language ONLY.
+Character names can stay in their original form, but ALL descriptions, situations, worldview, and plot MUST be written in ${outputLanguage}.
+This is a strict requirement - do NOT use Korean for any content except character names.
+
+Please recommend settings for a new Scene. Create a "Scene Bridge" that naturally connects with the previous scene.
+
+[🎬 Development Mode: ${modeConfigEn.name}]
+${modeConfigEn.instruction}
+
+[🌉 Scene Bridge Instructions]
+${bridgeInstructionEn}
+
+[Genre-Specific Direction Hint]
+${genreHintEn}
+
+[Participating Characters]
+${characterList}
+
+[Genre]
+${genre || 'General'}
+
+[Current Context]
+${currentContext || 'New scenario start'}
+
+${previousScenesContext ? `[Previous Scene Summary]\n${previousScenesContext}\n` : ''}
+${lastSceneEnding}
+[This Scene Number]
+Scene ${currentSceneNumber || 1}
+
+[This Scene Turn Count]
+${targetTokens ? Math.floor(targetTokens / 400) : 10} turns (tokens: ${targetTokens || 4000})
+
+${coreSituation?.trim() ? `[User's Desired Core Situation]\n${coreSituation}` : '[User did not specify core situation - recommend one based on development mode]'}
+
+Based on the above information and the **${modeConfigEn.name}** development mode, recommend the most suitable direction elements in JSON format.
+Write ALL content in ${outputLanguage}:
+
+{
+  "coreSituation": "The core situation to portray in this Scene (1-2 sentences, reflecting ${modeConfigEn.name} approach, in ${outputLanguage})",
+  "time": "Specific time setting",
+  "location": "Atmospheric location setting",
+  "worldview": "Worldview/atmosphere for this Scene (1-2 sentences, in ${outputLanguage})",
+  "plot": "Core plot development for this scene (${modeConfigEn.name} approach, including Scene Bridge phrase, in ${outputLanguage})"
+}
+
+⚠️ Reflect the characteristics of **${modeConfigEn.name}** development mode well.
+⚠️ Include natural bridge phrases connecting from the previous scene in the plot field.
+⚠️ Do not repeat content from previous scenes - present new developments.
+⚠️ REMINDER: ALL fields must be written in ${outputLanguage}, NOT Korean.`
+        : `당신은 드라마/시나리오 연출 전문가입니다.
 
 새로운 Scene을 위한 설정을 추천해주세요. 이전 씬과 자연스럽게 이어지는 "Scene Bridge"를 만들어야 합니다.
 
@@ -8912,7 +9034,7 @@ Based on the above information and **${modeConfig.name}** 전개 방식을 바�
 
 ⚠️ **${modeConfig.name}** 전개 방식의 특성을 잘 반영하세요.
 ⚠️ plot 필드에는 이전 씬에서 다음 씬으로 넘어가는 브릿지 문구를 자연스럽게 포함시키세요.
-⚠️ 이전 씬의 내용을 그대로 반복하지 말고, 새로운 전개를 제시하세요.${languageInstruction}`;
+⚠️ 이전 씬의 내용을 그대로 반복하지 말고, 새로운 전개를 제시하세요.`;
 
       const { GoogleGenerativeAI } = await import('@google/generative-ai');
       const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
