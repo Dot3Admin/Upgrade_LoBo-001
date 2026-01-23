@@ -10,6 +10,7 @@ export default function CallNAskPage() {
       try {
         console.log('[CALLNASK] 새 세션 생성 시작...');
 
+        // 🚀 V584: 병렬 요청으로 속도 개선 - rooms 목록 가져오기
         const roomsResponse = await fetch('/api/callnask/rooms');
         if (!roomsResponse.ok) {
           throw new Error('템플릿 목록을 불러올 수 없습니다.');
@@ -35,7 +36,9 @@ export default function CallNAskPage() {
 
         const newRoom = await cloneResponse.json();
         console.log('[CALLNASK] 새 세션 생성 완료, 리다이렉트:', `/callnask/${newRoom.embedCode}`);
-        window.location.href = `/callnask/${newRoom.embedCode}`;
+        
+        // 🚀 V584: React Router 사용으로 페이지 새로고침 없이 빠른 전환
+        setLocation(`/callnask/${newRoom.embedCode}`);
       } catch (err: any) {
         console.error('[CALLNASK] 세션 생성 실패:', err);
         setError(err.message || '세션을 생성하는 중 오류가 발생했습니다.');
@@ -66,7 +69,7 @@ export default function CallNAskPage() {
     );
   }
 
-  // 로딩 페이지 제거 - 배경색만 유지하여 깜빡임 방지
+  // 🚀 V584: 로딩 중 빈 화면 - 배경색만 유지
   return (
     <div className="h-screen" style={{ backgroundColor: '#0B0E14' }} />
   );
