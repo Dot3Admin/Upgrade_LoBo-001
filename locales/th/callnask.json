@@ -1,14 +1,14 @@
 {
   "genres": {
-    "romance": "โรแมนติก",
-    "possession": "สิงร่าง",
-    "regression": "ย้อนเวลา",
-    "office": "ออฟฟิศ",
+    "romance": "โรแมนซ์",
+    "possession": "เข้าสิง",
+    "regression": "รีเกรสชัน",
+    "office": "ที่ทำงาน",
     "school": "โรงเรียน",
     "fantasy": "แฟนตาซี",
     "comedy": "ตลก",
     "other": "อื่นๆ",
-    "comedyAlt": "ตลก/ซิทคอม"
+    "comedyAlt": "ตลก (เบาสมอง)"
   },
   "characters": {
     "title": "ตัวละคร",
@@ -131,7 +131,7 @@
     "custom": "กรอกเอง"
   },
   "locationOptions": {
-    "office": "ออฟฟิศ",
+    "office": "ที่ทำงาน",
     "school": "โรงเรียน",
     "cafe": "คาเฟ่",
     "home": "บ้าน",
@@ -163,8 +163,8 @@
     "contract": "สัญญา",
     "revenge": "แก้แค้น",
     "redemption": "ไถ่บาป",
-    "regression": "ย้อนเวลา",
-    "possession": "สิงร่าง",
+    "regression": "รีเกรสชัน",
+    "possession": "เข้าสิง",
     "reincarnation": "กลับชาติมาเกิด",
     "time_slip": "ข้ามเวลา",
     "isekai": "ต่างโลก",
@@ -189,13 +189,13 @@
     "custom": "กรอกเอง"
   },
   "toneOptions": {
-    "fluff": "หวาน",
+    "fluff": "ฟลัฟ (หวานใส)",
     "angst": "เศร้า",
     "crack": "สนุกสนาน",
     "romantic": "โรแมนติก",
     "dramatic": "ดราม่า",
     "sensual": "เย้ายวน",
-    "sweet": "หวาน",
+    "sweet": "อบอุ่น/หวานละมุน",
     "angsty": "เศร้า",
     "lighthearted": "สนุกสนาน",
     "absurd": "ไร้สาระ",
@@ -305,7 +305,7 @@
   },
   "genre": {
     "romance": "โรแมนซ์",
-    "regression": "ย้อนเวลา",
+    "regression": "รีเกรสชัน",
     "office": "ออฟฟิศ",
     "school": "โรงเรียน",
     "fantasy": "แฟนตาซี",

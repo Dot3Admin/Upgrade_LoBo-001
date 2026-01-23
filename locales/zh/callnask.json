@@ -1,14 +1,14 @@
 {
   "genres": {
-    "romance": "浪漫",
+    "romance": "爱情",
     "possession": "附身",
     "regression": "回归",
-    "office": "办公室",
+    "office": "职场",
     "school": "校园",
     "fantasy": "奇幻",
     "comedy": "喜剧",
     "other": "其他",
-    "comedyAlt": "相声/喜剧"
+    "comedyAlt": "轻松喜剧"
   },
   "characters": {
     "title": "角色",
@@ -163,7 +163,7 @@
     "contract": "契约",
     "revenge": "复仇",
     "redemption": "救赎",
-    "regression": "回归",
+    "regression": "重生",
     "possession": "附身",
     "reincarnation": "转世",
     "time_slip": "穿越",
@@ -189,13 +189,13 @@
     "custom": "自定义输入"
   },
   "toneOptions": {
-    "fluff": "甜蜜",
+    "fluff": "糖",
     "angst": "悲伤",
     "crack": "轻松",
     "romantic": "浪漫",
     "dramatic": "戏剧性",
     "sensual": "感性",
-    "sweet": "甜蜜",
+    "sweet": "温馨",
     "angsty": "虐心",
     "lighthearted": "轻松",
     "absurd": "沙雕",
@@ -296,8 +296,8 @@
     "appealSuccess": "申诉提交成功",
     "appealError": "申诉提交失败",
     "editing": "编辑中",
-    "turns": "轮",
-    "scenes": "幕",
+    "turns": "轮次",
+    "scenes": "场景",
     "public": "公开",
     "private": "私密",
     "copyUrl": "复制链接",

@@ -12,7 +12,7 @@
   },
   "characters": {
     "title": "Characters",
-    "placeholder": "e.g., Sherlock Holmes (detective), Romeo (separate with comma or enter)",
+    "placeholder": "e.g., Sherlock Holmes (detective), Romeo (separate with commas or line breaks)",
     "addMore": "Add more characters...",
     "addMe": "Add Me",
     "setProfile": "Set My Profile",
@@ -28,14 +28,14 @@
     "trope": "Trope",
     "tone": "Tone",
     "style": "Style",
-    "adult": "+18"
+    "adult": "Adult Mode (18+)"
   },
   "scenario": {
-    "keySituation": "Key situation to portray",
+    "keySituation": "Key scene",
     "keySituationPlaceholder": "e.g., Two people who broke up 5 years ago reunite by chance on a rainy rooftop, revealing secrets they couldn't share before",
     "worldview": "Worldview",
     "worldviewPlaceholder": "e.g., A world where international tensions are high due to climate crisis",
-    "plot": "Plot",
+    "plot": "Plot outline",
     "plotPlaceholder": "e.g., Each leader announces their position and the debate intensifies"
   },
   "length": {
@@ -47,7 +47,7 @@
   },
   "actions": {
     "archive": "Archive",
-    "aiFill": "AI Auto-fill Empty Fields",
+    "aiFill": "Auto-fill with AI",
     "next": "Next",
     "save": "Save",
     "share": "Share",
@@ -68,7 +68,7 @@
     "on": "ON"
   },
   "adult_mode": {
-    "label": "+18 Mode",
+    "label": "Adult Mode (18+)",
     "consent": "Are you 18 or older?",
     "guide": "Combine options for bolder descriptions! Uncensored engine coming in the full version.",
     "tip": "🌶️ Tip: [Fake Dating] + [Angsty]",
@@ -100,7 +100,7 @@
     "sceneTransitionBtn": "AI Story Flow",
     "selectDevelopment": "Select Development",
     "scene": "Scene",
-    "turns": "turns",
+    "turns": "Turns",
     "authorWriting": "The author is writing Scene {{scene}}...",
     "loadingMessages": {
       "early1": "Your scene is taking shape…",
@@ -115,10 +115,10 @@
   "footer": {
     "platform_description": "myDelu is an AI-powered creative writing platform. All characters and stories generated are fictional and do not represent the views or identities of any real person or entity.",
     "disclaimer_terms": "Disclaimer & Terms of Use",
-    "report_bugs": "Report Bugs & Suggest"
+    "report_bugs": "Report Bugs & Suggestions"
   },
   "relationshipOptions": {
-    "hatred": "Hateful relationship",
+    "hatred": "Enemies",
     "first_love": "First love",
     "ex": "Ex-lover",
     "ex_lovers": "Ex-lovers",
@@ -131,7 +131,7 @@
     "arranged_marriage": "Arranged marriage",
     "mentor_student": "Mentor/Student",
     "rivals": "Rivals",
-    "lifesaver": "Lifesaver",
+    "lifesaver": "Savior",
     "custom": "Custom input"
   },
   "locationOptions": {
@@ -142,7 +142,7 @@
     "outdoor": "Outdoor",
     "restaurant": "Restaurant",
     "hospital": "Hospital",
-    "fantasy": "Fantasy world",
+    "fantasy": "Fantasy realm",
     "entertainment": "Entertainment",
     "custom": "Custom input"
   },
@@ -321,9 +321,9 @@
   },
   "genre": {
     "romance": "Romance",
-    "regression": "Reincarnation",
+    "regression": "Regression",
     "office": "Office",
-    "school": "Academy",
+    "school": "School",
     "fantasy": "Fantasy",
     "comedy": "Comedy",
     "other": "Other",
@@ -334,23 +334,23 @@
     "regression": "Regression",
     "possession": "Possession",
     "reincarnation": "Reincarnation",
-    "time_slip": "Time Slip",
+    "time_slip": "Time slip",
     "isekai": "Isekai",
     "superpower": "Superpower",
-    "overpowered": "OP",
+    "overpowered": "Overpowered",
     "disguise": "Disguise",
-    "terminal": "Terminal",
+    "terminal": "Terminal illness",
     "amnesia": "Amnesia",
     "prophecy": "Prophecy",
     "alpha_omega": "ABO",
     "guideverse": "Guideverse",
     "nameverse": "Nameverse",
-    "love_triangle": "Love Triangle",
-    "fake_dating": "Fake Dating",
+    "love_triangle": "Love triangle",
+    "fake_dating": "Fake dating",
     "contract": "Contract",
     "office": "Office",
     "school": "School",
-    "fantasy": "Fantasy Space",
+    "fantasy": "Fantasy realm",
     "entertainment": "Entertainment"
   },
   "directorNote": {
@@ -423,7 +423,7 @@
     "limitationOfLiability": "Limitation of Liability",
     "limitationOfLiabilityDesc": "myDelu and its operators shall not be liable for any damages arising from the use of this service or the content generated through it.",
     "ageRestriction": "Age Restriction",
-    "ageRestrictionDesc": "Users must be at least 18 years of age to access content marked as adult (+19). By enabling adult content filters, users confirm they meet this age requirement.",
+    "ageRestrictionDesc": "Users must be at least 18 years of age to access content marked as adult (18+). By enabling adult content filters, users confirm they meet this age requirement.",
     "lastUpdated": "Last updated: January 2026"
   },
   "dialog": {

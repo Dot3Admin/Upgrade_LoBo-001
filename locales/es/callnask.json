@@ -12,10 +12,10 @@
   },
   "characters": {
     "title": "Personajes",
-    "placeholder": "ej: Sherlock Holmes (detective), Romeo (separar con coma o enter)",
+    "placeholder": "p. ej., Sherlock Holmes (detective), Romeo (separa con comas o saltos de línea)",
     "addMore": "Agregar más personajes...",
-    "addMe": "Agregarme",
-    "setProfile": "Configurar Mi Perfil",
+    "addMe": "Agrégame",
+    "setProfile": "Configurar mi perfil",
     "noParticipants": "Sin participantes",
     "me": "Yo"
   },
@@ -70,7 +70,7 @@
     "label": "Modo +18",
     "consent": "¿Eres mayor de 18 años?",
     "guide": "¡Combina opciones para descripciones más audaces! Motor sin censura en la versión final.",
-    "tip": "🌶️ Tip: [Relación falsa] + [Angustioso]",
+    "tip": "🌶️ Tip: [Citas falsas] + [Angst]",
     "confirm": "Confirmar",
     "cancel": "Cancelar",
     "combo_tip": "La intensidad cambia según la combinación. ¡Mezcla ajustes para descubrir tu propio nivel!",
@@ -78,7 +78,7 @@
   },
   "director": {
     "title": "Continuar",
-    "casting": "Casting",
+    "casting": "Reparto",
     "newCharacter": "Agregar Nuevo Personaje",
     "contentLength": "Longitud del Contenido",
     "newConflict": "Nuevo conflicto/personaje aparece",
@@ -169,7 +169,7 @@
     "time_slip": "Salto temporal",
     "isekai": "Isekai",
     "superpower": "Superpoder",
-    "overpowered": "Sobrepoderado",
+    "overpowered": "OP",
     "disguise": "Disfraz",
     "terminal": "Enfermedad terminal",
     "prophecy": "Profecía",
@@ -185,18 +185,18 @@
     "alpha_omega": "Alfa/Omega",
     "guideverse": "Guideverse",
     "nameverse": "Nameverse",
-    "overpowered": "Sobrepoderado",
+    "overpowered": "OP",
     "custom": "Entrada personalizada"
   },
   "toneOptions": {
     "fluff": "Dulce",
     "angst": "Triste",
-    "crack": "Ligero",
+    "crack": "Chiflado",
     "romantic": "Romántico",
     "dramatic": "Dramático",
     "sensual": "Sensual",
     "sweet": "Dulce",
-    "angsty": "Angustioso",
+    "angsty": "Angst",
     "lighthearted": "Ligero",
     "absurd": "Absurdo",
     "tense": "Tenso",
@@ -305,7 +305,7 @@
   },
   "genre": {
     "romance": "Romance",
-    "regression": "Reencarnación",
+    "regression": "Regresión",
     "office": "Oficina",
     "school": "Academia",
     "fantasy": "Fantasía",
@@ -341,7 +341,7 @@
     "limitationOfLiability": "Limitación de Responsabilidad",
     "limitationOfLiabilityDesc": "myDelu y sus operadores no serán responsables de ningún daño derivado del uso de este servicio o del contenido generado a través de él.",
     "ageRestriction": "Restricción de Edad",
-    "ageRestrictionDesc": "Los usuarios deben tener al menos 18 años para acceder a contenido marcado como adulto (+19). Al habilitar los filtros de contenido adulto, los usuarios confirman que cumplen con este requisito de edad.",
+    "ageRestrictionDesc": "Los usuarios deben tener al menos 18 años para acceder al contenido marcado como adulto (18+). Al activar el filtro de contenido para adultos, confirman que cumplen con este requisito.". Al habilitar los filtros de contenido adulto, los usuarios confirman que cumplen con este requisito de edad.",
     "lastUpdated": "Última actualización: Enero 2026"
   },
   "dialog": {
@@ -371,15 +371,15 @@
     "changesCount": "({{count}} cambios)"
   },
   "title": {
-    "untitled": "Sin titulo",
+    "untitled": "Sin título",
     "copyrightWarningTitle": "Aviso de derechos de autor y de imagen",
-    "copyrightWarningMessage": "El uso de personas reales, empresas o marcas en tu trabajo creativo puede generar problemas de derechos de imagen y de autor. Toda responsabilidad legal recae en el autor. Por favor, indica que es una obra de ficcion.",
+    "copyrightWarningMessage": "El uso de personas reales, empresas o marcas en tu trabajo creativo puede generar problemas de derechos de imagen y de autor. Toda responsabilidad legal recae en el autor. Por favor, indica que es una obra de ficción.",
     "copyrightConfirm": "Entendido",
     "copyrightCancel": "Cancelar",
-    "editTitle": "Editar titulo",
-    "editTitlePrompt": "Ingresa un nuevo titulo:",
-    "titleSaved": "Titulo guardado",
-    "titlePlaceholder": "Ingresa el titulo"
+    "editTitle": "Editar título",
+    "editTitlePrompt": "Ingresa un nuevo título:",
+    "titleSaved": "Título guardado",
+    "titlePlaceholder": "Ingresa el título"
   },
   "save": {
     "success": "Guardado",
