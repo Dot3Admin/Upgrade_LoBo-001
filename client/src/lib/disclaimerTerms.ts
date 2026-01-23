@@ -242,7 +242,7 @@ export const DISCLAIMER_TERMS: Record<DisclaimerLanguage, DisclaimerContent> = {
         h: "7. 연락처",
         p: [
           "<span style='margin-left: 20px'><b>회사:</b> (주)닫닫닫 (DotDotDot Co. Ltd.)</span>",
-          "<span style='margin-left: 20px'><b>이메일:</b> dev@dot3company.com</span>"
+          "<span style='margin-left: 20px'><b>이메일:</b> <a href='mailto:dev@dot3company.com' style='color: #3b82f6;'>dev@dot3company.com</a></span>"
         ],
       },
     ],
@@ -303,7 +303,7 @@ export const DISCLAIMER_TERMS: Record<DisclaimerLanguage, DisclaimerContent> = {
         h: "7. CONTACT INFORMATION",
         p: [
           "<span style='margin-left: 20px'><b>Company:</b> DotDotDot Co. Ltd.</span>",
-          "<span style='margin-left: 20px'><b>Email:</b> dev@dot3company.com</span>"
+          "<span style='margin-left: 20px'><b>Email:</b> <a href='mailto:dev@dot3company.com' style='color: #3b82f6;'>dev@dot3company.com</a></span>"
         ],
       },
     ],
@@ -364,7 +364,7 @@ export const DISCLAIMER_TERMS: Record<DisclaimerLanguage, DisclaimerContent> = {
           h: "7. お問い合わせ",
           p: [
             "<span style='margin-left: 20px'><b>会社名：</b> (株)ドットドットドット (DotDotDot Co. Ltd.)</span>",
-            "<span style='margin-left: 20px'><b>メールアドレス：</b> dev@dot3company.com</span>"
+            "<span style='margin-left: 20px'><b>メールアドレス：</b> <a href='mailto:dev@dot3company.com' style='color: #3b82f6;'>dev@dot3company.com</a></span>"
           ],
         },
       ],
@@ -425,7 +425,7 @@ export const DISCLAIMER_TERMS: Record<DisclaimerLanguage, DisclaimerContent> = {
         h: "7. 联系方式",
         p: [
           "<span style='margin-left: 20px'><b>公司：</b> DotDotDot Co. Ltd.</span>",
-          "<span style='margin-left: 20px'><b>电子邮件：</b> dev@dot3company.com</span>"
+          "<span style='margin-left: 20px'><b>电子邮件：</b> <a href='mailto:dev@dot3company.com' style='color: #3b82f6;'>dev@dot3company.com</a></span>"
         ],
       },
     ],
@@ -486,7 +486,7 @@ export const DISCLAIMER_TERMS: Record<DisclaimerLanguage, DisclaimerContent> = {
         h: "7. 聯絡方式",
         p: [
           "<span style='margin-left: 20px'><b>公司：</b> DotDotDot Co. Ltd.</span>",
-          "<span style='margin-left: 20px'><b>電子郵件：</b> dev@dot3company.com</span>"
+          "<span style='margin-left: 20px'><b>電子郵件：</b> <a href='mailto:dev@dot3company.com' style='color: #3b82f6;'>dev@dot3company.com</a></span>"
         ],
       },
     ],
@@ -547,7 +547,7 @@ export const DISCLAIMER_TERMS: Record<DisclaimerLanguage, DisclaimerContent> = {
         h: "7. INFORMACIÓN DE CONTACTO",
         p: [
           "<span style='margin-left: 20px'><b>Empresa:</b> DotDotDot Co. Ltd.</span>",
-          "<span style='margin-left: 20px'><b>Correo electrónico:</b> dev@dot3company.com</span>"
+          "<span style='margin-left: 20px'><b>Correo electrónico:</b> <a href='mailto:dev@dot3company.com' style='color: #3b82f6;'>dev@dot3company.com</a></span>"
         ],
       },
     ],
@@ -608,7 +608,7 @@ export const DISCLAIMER_TERMS: Record<DisclaimerLanguage, DisclaimerContent> = {
         h: "7. CONTACTO",
         p: [
           "<span style='margin-left: 20px'><b>Empresa:</b> DotDotDot Co. Ltd.</span>",
-          "<span style='margin-left: 20px'><b>Email:</b> dev@dot3company.com</span>"
+          "<span style='margin-left: 20px'><b>Email:</b> <a href='mailto:dev@dot3company.com' style='color: #3b82f6;'>dev@dot3company.com</a></span>"
         ],
       },
     ],
@@ -669,7 +669,7 @@ export const DISCLAIMER_TERMS: Record<DisclaimerLanguage, DisclaimerContent> = {
         h: "7. CONTACT",
         p: [
           "<span style='margin-left: 20px'><b>Société :</b> DotDotDot Co. Ltd.</span>",
-          "<span style='margin-left: 20px'><b>Email :</b> dev@dot3company.com</span>"
+          "<span style='margin-left: 20px'><b>Email :</b> <a href='mailto:dev@dot3company.com' style='color: #3b82f6;'>dev@dot3company.com</a></span>"
         ],
       },
     ],
@@ -730,7 +730,7 @@ export const DISCLAIMER_TERMS: Record<DisclaimerLanguage, DisclaimerContent> = {
         h: "7. THÔNG TIN LIÊN HỆ",
         p: [
           "<span style='margin-left: 20px'><b>Công ty:</b> DotDotDot Co. Ltd.</span>",
-          "<span style='margin-left: 20px'><b>Email:</b> dev@dot3company.com</span>"
+          "<span style='margin-left: 20px'><b>Email:</b> <a href='mailto:dev@dot3company.com' style='color: #3b82f6;'>dev@dot3company.com</a></span>"
         ],
       },
     ],
@@ -792,7 +792,7 @@ export const DISCLAIMER_TERMS: Record<DisclaimerLanguage, DisclaimerContent> = {
         h: "7. ข้อมูลติดต่อ",
         p: [
           "<span style='margin-left: 20px'><b>บริษัท:</b> DotDotDot Co. Ltd.</span>",
-          "<span style='margin-left: 20px'><b>อีเมล:</b> dev@dot3company.com</span>"
+          "<span style='margin-left: 20px'><b>อีเมล:</b> <a href='mailto:dev@dot3company.com' style='color: #3b82f6;'>dev@dot3company.com</a></span>"
         ],
       },
     ],
@@ -853,7 +853,7 @@ export const DISCLAIMER_TERMS: Record<DisclaimerLanguage, DisclaimerContent> = {
         h: "7. INFORMASI KONTAK",
         p: [
           "<span style='margin-left: 20px'><b>Perusahaan:</b> DotDotDot Co. Ltd.</span>",
-          "<span style='margin-left: 20px'><b>Email:</b> dev@dot3company.com</span>"
+          "<span style='margin-left: 20px'><b>Email:</b> <a href='mailto:dev@dot3company.com' style='color: #3b82f6;'>dev@dot3company.com</a></span>"
         ],
       },
     ],
@@ -914,7 +914,7 @@ export const DISCLAIMER_TERMS: Record<DisclaimerLanguage, DisclaimerContent> = {
         h: "7. KONTAKT",
         p: [
           "<span style='margin-left: 20px'><b>Unternehmen:</b> DotDotDot Co. Ltd.</span>",
-          "<span style='margin-left: 20px'><b>E-Mail:</b> dev@dot3company.com</span>"
+          "<span style='margin-left: 20px'><b>E-Mail:</b> <a href='mailto:dev@dot3company.com' style='color: #3b82f6;'>dev@dot3company.com</a></span>"
         ],
       },
     ],
@@ -975,7 +975,7 @@ export const DISCLAIMER_TERMS: Record<DisclaimerLanguage, DisclaimerContent> = {
         h: "7. CONTATO",
         p: [
           "<span style='margin-left: 20px'><b>Empresa:</b> DotDotDot Co. Ltd.</span>",
-          "<span style='margin-left: 20px'><b>E-mail:</b> dev@dot3company.com</span>"
+          "<span style='margin-left: 20px'><b>E-mail:</b> <a href='mailto:dev@dot3company.com' style='color: #3b82f6;'>dev@dot3company.com</a></span>"
         ],
       },
     ],
@@ -1036,7 +1036,7 @@ export const DISCLAIMER_TERMS: Record<DisclaimerLanguage, DisclaimerContent> = {
         h: "7. CONTACTO",
         p: [
           "<span style='margin-left: 20px'><b>Empresa:</b> DotDotDot Co. Ltd.</span>",
-          "<span style='margin-left: 20px'><b>Email:</b> dev@dot3company.com</span>"
+          "<span style='margin-left: 20px'><b>Email:</b> <a href='mailto:dev@dot3company.com' style='color: #3b82f6;'>dev@dot3company.com</a></span>"
         ],
       },
     ],
@@ -1097,7 +1097,7 @@ export const DISCLAIMER_TERMS: Record<DisclaimerLanguage, DisclaimerContent> = {
         h: "7. IMPORMASYON SA PAKIKIPAG-UGNAYAN",
         p: [
           "<span style='margin-left: 20px'><b>Kumpanya:</b> DotDotDot Co. Ltd.</span>",
-          "<span style='margin-left: 20px'><b>Email:</b> dev@dot3company.com</span>"
+          "<span style='margin-left: 20px'><b>Email:</b> <a href='mailto:dev@dot3company.com' style='color: #3b82f6;'>dev@dot3company.com</a></span>"
         ],
       },
     ],
@@ -1158,7 +1158,7 @@ export const DISCLAIMER_TERMS: Record<DisclaimerLanguage, DisclaimerContent> = {
         h: "7. संपर्क जानकारी",
         p: [
           "<span style='margin-left: 20px'><b>कंपनी:</b> DotDotDot Co. Ltd.</span>",
-          "<span style='margin-left: 20px'><b>ईमेल:</b> dev@dot3company.com</span>"
+          "<span style='margin-left: 20px'><b>ईमेल:</b> <a href='mailto:dev@dot3company.com' style='color: #3b82f6;'>dev@dot3company.com</a></span>"
         ],
       },
     ],
@@ -1219,7 +1219,7 @@ export const DISCLAIMER_TERMS: Record<DisclaimerLanguage, DisclaimerContent> = {
         h: "7. معلومات الاتصال",
         p: [
           "<span style='margin-left: 20px'><b>الشركة:</b> DotDotDot Co. Ltd.</span>",
-          "<span style='margin-left: 20px'><b>البريد الإلكتروني:</b> dev@dot3company.com</span>"
+          "<span style='margin-left: 20px'><b>البريد الإلكتروني:</b> <a href='mailto:dev@dot3company.com' style='color: #3b82f6;'>dev@dot3company.com</a></span>"
         ],
       },
     ],
@@ -1280,7 +1280,7 @@ export const DISCLAIMER_TERMS: Record<DisclaimerLanguage, DisclaimerContent> = {
         h: "7. КОНТАКТНАЯ ИНФОРМАЦИЯ",
         p: [
           "<span style='margin-left: 20px'><b>Компания:</b> DotDotDot Co. Ltd.</span>",
-          "<span style='margin-left: 20px'><b>Email:</b> dev@dot3company.com</span>"
+          "<span style='margin-left: 20px'><b>Email:</b> <a href='mailto:dev@dot3company.com' style='color: #3b82f6;'>dev@dot3company.com</a></span>"
         ],
       },
     ],
