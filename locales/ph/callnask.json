@@ -98,6 +98,14 @@
     "scene": "Scene",
     "turns": "turns",
     "authorWriting": "Ang may-akda ay nagsusulat ng Scene {{scene}}...",
+    "loadingMessages": {
+      "early1": "Ang iyong eksena ay ginagawa...",
+      "early2": "Hinuhabi ang iyong kuwento...",
+      "mid1": "Nabubuhay ang eksena...",
+      "mid2": "Nagsisimulang gumalaw ang mga karakter...",
+      "late1": "Humihinga na ang eksena...",
+      "late2": "Pumapasok ang mga karakter sa frame..."
+    },
     "directSceneContext": "Direktang Scene Context"
   },
   "footer": {

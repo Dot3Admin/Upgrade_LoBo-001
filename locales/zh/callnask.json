@@ -98,6 +98,14 @@
     "scene": "场景",
     "turns": "回合",
     "authorWriting": "作者正在撰写场景 {{scene}}...",
+    "loadingMessages": {
+      "early1": "您的场景正在创作中...",
+      "early2": "正在编织您的故事...",
+      "mid1": "场景正在变得生动...",
+      "mid2": "人物开始活动了...",
+      "late1": "场景开始呼吸了...",
+      "late2": "人物正在进入画面..."
+    },
     "directSceneContext": "直接场景上下文"
   },
   "footer": {

@@ -98,6 +98,14 @@
     "scene": "Scene",
     "turns": "ターン",
     "authorWriting": "作家がScene {{scene}}を執筆中...",
+    "loadingMessages": {
+      "early1": "あなたのシーンが作られています...",
+      "early2": "物語を紡いでいます...",
+      "mid1": "シーンが息づき始めています...",
+      "mid2": "キャラクターたちが動き始めました...",
+      "late1": "シーンが呼吸を始めました...",
+      "late2": "キャラクターたちがフレームに入ってきます..."
+    },
     "directSceneContext": "直接Sceneコンテキスト"
   },
   "footer": {

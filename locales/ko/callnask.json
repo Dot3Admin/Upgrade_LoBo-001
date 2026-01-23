@@ -102,6 +102,14 @@
     "scene": "Scene",
     "turns": "턴",
     "authorWriting": "작가가 Scene {{scene}}을 집필 중입니다...",
+    "loadingMessages": {
+      "early1": "당신의 씬이 만들어지고 있습니다...",
+      "early2": "이야기를 꺼내는 중이에요...",
+      "mid1": "장면이 살아나고 있어요...",
+      "mid2": "인물들이 움직이기 시작했어요...",
+      "late1": "장면이 숨을 쉬기 시작했어요...",
+      "late2": "인물들이 화면에 들어옵니다..."
+    },
     "directSceneContext": "직접 Scene 맥락"
   },
   "footer": {

@@ -2599,6 +2599,9 @@ export default function CallNAskUnified({
     current: number;
     total: number;
   } | null>(null);
+  // 🎬 V583: 씬 생성 로딩 메시지 시스템 (시간대별 랜덤 메시지)
+  const [loadingMessageKey, setLoadingMessageKey] = useState<string>("early1");
+  const generationStartTimeRef = useRef<number>(0);
   const generationStartAiMessageCountRef = useRef(0); // AI 메시지만 카운트
   // 🎯 V81.8: 4번째 AI 메시지 후 12초 지연 로딩 인디케이터
   const [showDelayedLoading, setShowDelayedLoading] = useState(false);
@@ -10370,6 +10373,50 @@ export default function CallNAskUnified({
       return () => clearTimeout(hideTimer);
     }
   }, [isWaitingForResponse, generationProgress]);
+
+  // 🎬 V583: 시간대별 랜덤 로딩 메시지 시스템
+  // 초반(0-10초): early1, early2 / 중반(5-15초): mid1, mid2 / 후반(10초+): late1, late2
+  useEffect(() => {
+    if (!generationProgress) {
+      generationStartTimeRef.current = 0;
+      setLoadingMessageKey("early1");
+      return;
+    }
+
+    // 생성 시작 시 시간 기록
+    if (generationStartTimeRef.current === 0) {
+      generationStartTimeRef.current = Date.now();
+    }
+
+    const getTimeBasedMessage = () => {
+      const elapsedSeconds = (Date.now() - generationStartTimeRef.current) / 1000;
+      
+      // 시간대별 메시지 풀
+      if (elapsedSeconds < 5) {
+        // 초반 (0-5초): early1, early2
+        const earlyMessages = ["early1", "early2"];
+        return earlyMessages[Math.floor(Math.random() * earlyMessages.length)];
+      } else if (elapsedSeconds < 10) {
+        // 중반 (5-10초): mid1, mid2
+        const midMessages = ["mid1", "mid2"];
+        return midMessages[Math.floor(Math.random() * midMessages.length)];
+      } else {
+        // 후반 (10초+): late1, late2
+        const lateMessages = ["late1", "late2"];
+        return lateMessages[Math.floor(Math.random() * lateMessages.length)];
+      }
+    };
+
+    // 첫 메시지 설정
+    setLoadingMessageKey(getTimeBasedMessage());
+
+    // 5초마다 메시지 변경
+    const messageInterval = setInterval(() => {
+      setLoadingMessageKey(getTimeBasedMessage());
+    }, 5000);
+
+    return () => clearInterval(messageInterval);
+  }, [generationProgress]);
 
   // Initialize selectedAgentId when agents change
   useEffect(() => {
@@ -24622,11 +24669,41 @@ export default function CallNAskUnified({
 
               {/* 메시지 */}
               <div className="text-center space-y-3">
-                <p className="text-xl font-medium text-white">
-                  {t("callnask:director.authorWriting", {
-                    scene: generatingSceneNumber || sceneHistory.length + 1, // 🎬 V552: 고정된 Scene 번호 사용
-                  })}
+                {/* 🎬 V583: 시간대별 랜덤 로딩 메시지 */}
+                <p className="text-xl font-medium text-white transition-opacity duration-500">
+                  {t(`callnask:director.loadingMessages.${loadingMessageKey}`)}
                 </p>
+
+              <div className="text-center space-y-3">
+                {/* 🎬 V583: 시간대별 랜덤 로딩 메시지 */}
+                <p className="text-xl font-medium text-white transition-opacity duration-500">
+                  {t(`callnask:director.loadingMessages.${loadingMessageKey}`)}
+                </p>
+
+              <div className="text-center space-y-3">
+                {/* 🎬 V583: 시간대별 랜덤 로딩 메시지 */}
+                <p className="text-xl font-medium text-white transition-opacity duration-500">
+                  {t(`callnask:director.loadingMessages.${loadingMessageKey}`)}
+                </p>
+
+              <div className="text-center space-y-3">
+                {/* 🎬 V583: 시간대별 랜덤 로딩 메시지 */}
+                <p className="text-xl font-medium text-white transition-opacity duration-500">
+                  {t(`callnask:director.loadingMessages.${loadingMessageKey}`)}
+                </p>
+
+              <div className="text-center space-y-3">
+                {/* 🎬 V583: 시간대별 랜덤 로딩 메시지 */}
+                <p className="text-xl font-medium text-white transition-opacity duration-500">
+                  {t(`callnask:director.loadingMessages.${loadingMessageKey}`)}
+                </p>
+
+              <div className="text-center space-y-3">
+                {/* 🎬 V583: 시간대별 랜덤 로딩 메시지 */}
+                <p className="text-xl font-medium text-white transition-opacity duration-500">
+                  {t(`callnask:director.loadingMessages.${loadingMessageKey}`)}
+                </p>
+
 
                 {/* 진행률 표시 */}
                 <div className="flex flex-col items-center gap-2">
