@@ -124,10 +124,70 @@ export default function CallNAskEmbed() {
     }
   }, [embedCode]);
 
-  // 🚀 V584: 로딩 화면 간소화 - 빈 배경만 표시하여 깜빡임 최소화
+  // 🚀 V585: 스켈레톤 UI - 폼 레이아웃 플레이스홀더 표시
   if (loadingStage !== 'READY') {
     return (
-      <div className="h-screen" style={{ backgroundColor: '#0B0E14' }} />
+      <div className="h-screen flex flex-col" style={{ backgroundColor: '#D8D0F0' }}>
+        {/* 헤더 스켈레톤 */}
+        <div className="px-4 py-4 border-b border-purple-200">
+          <div className="flex items-center justify-between max-w-6xl mx-auto">
+            {/* 닉네임 버튼 */}
+            <div className="w-24 h-9 bg-purple-200/50 rounded-lg animate-pulse" />
+            {/* 로고 */}
+            <div className="w-32 h-16 bg-purple-200/50 rounded-lg animate-pulse" />
+            {/* 언어/설정 */}
+            <div className="w-20 h-9 bg-purple-200/50 rounded-lg animate-pulse" />
+          </div>
+        </div>
+        
+        {/* 폼 스켈레톤 */}
+        <div className="flex-1 bg-gradient-to-b from-[#6B5B95] to-[#8B4B6B] px-4 py-6">
+          <div className="max-w-2xl mx-auto">
+            <div className="bg-slate-900/90 rounded-lg p-4 space-y-4">
+              {/* 캐릭터 입력 영역 */}
+              <div className="space-y-2">
+                <div className="w-24 h-4 bg-slate-700 rounded animate-pulse" />
+                <div className="flex gap-2">
+                  <div className="w-20 h-8 bg-purple-600/30 rounded-full animate-pulse" />
+                  <div className="w-24 h-8 bg-purple-600/30 rounded-full animate-pulse" />
+                  <div className="flex-1 h-8 bg-slate-800 rounded-full animate-pulse" />
+                </div>
+              </div>
+              
+              {/* +19 토글 영역 */}
+              <div className="flex items-center justify-between py-2">
+                <div className="w-32 h-4 bg-slate-700 rounded animate-pulse" />
+                <div className="w-12 h-6 bg-slate-700 rounded-full animate-pulse" />
+              </div>
+              
+              {/* 장르 버튼 영역 */}
+              <div className="space-y-2">
+                <div className="w-20 h-4 bg-slate-700 rounded animate-pulse" />
+                <div className="flex flex-wrap gap-2">
+                  {[1, 2, 3, 4, 5, 6].map((i) => (
+                    <div key={i} className="w-16 h-8 bg-slate-700/50 rounded-full animate-pulse" />
+                  ))}
+                </div>
+              </div>
+              
+              {/* 드롭다운 영역 */}
+              <div className="grid grid-cols-2 gap-3">
+                {[1, 2, 3, 4].map((i) => (
+                  <div key={i} className="h-10 bg-slate-800 rounded-lg animate-pulse" />
+                ))}
+              </div>
+              
+              {/* 입력창 영역 */}
+              <div className="space-y-2">
+                <div className="h-24 bg-slate-800 rounded-lg animate-pulse" />
+                <div className="flex justify-end">
+                  <div className="w-20 h-10 bg-purple-600/50 rounded-lg animate-pulse" />
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
     );
   }
 
