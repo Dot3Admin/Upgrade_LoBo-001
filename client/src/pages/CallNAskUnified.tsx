@@ -14427,10 +14427,11 @@ export default function CallNAskUnified({
       forceSkipBottomScroll = true;
     }
 
-    // 🎬 V536.27: 모든 Scene 2+를 큐에 추가 (아직 처리되지 않은 것만)
+    // 🎬 V585: 모든 Scene (Scene 1 포함)을 큐에 추가 (아직 처리되지 않은 것만)
+    // 첫 씬도 시작 부분으로 스크롤되도록 sceneNumber >= 1로 변경
     for (const scene of sceneHistory) {
       if (
-        scene.sceneNumber > 1 &&
+        scene.sceneNumber >= 1 &&
         typeof scene.messageStartIndex === "number"
       ) {
         const sceneKey = `${scene.sceneNumber}:${scene.messageStartIndex}`;
