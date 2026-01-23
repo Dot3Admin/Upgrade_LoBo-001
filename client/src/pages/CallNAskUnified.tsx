@@ -24674,37 +24674,6 @@ export default function CallNAskUnified({
                   {t(`callnask:director.loadingMessages.${loadingMessageKey}`)}
                 </p>
 
-              <div className="text-center space-y-3">
-                {/* 🎬 V583: 시간대별 랜덤 로딩 메시지 */}
-                <p className="text-xl font-medium text-white transition-opacity duration-500">
-                  {t(`callnask:director.loadingMessages.${loadingMessageKey}`)}
-                </p>
-
-              <div className="text-center space-y-3">
-                {/* 🎬 V583: 시간대별 랜덤 로딩 메시지 */}
-                <p className="text-xl font-medium text-white transition-opacity duration-500">
-                  {t(`callnask:director.loadingMessages.${loadingMessageKey}`)}
-                </p>
-
-              <div className="text-center space-y-3">
-                {/* 🎬 V583: 시간대별 랜덤 로딩 메시지 */}
-                <p className="text-xl font-medium text-white transition-opacity duration-500">
-                  {t(`callnask:director.loadingMessages.${loadingMessageKey}`)}
-                </p>
-
-              <div className="text-center space-y-3">
-                {/* 🎬 V583: 시간대별 랜덤 로딩 메시지 */}
-                <p className="text-xl font-medium text-white transition-opacity duration-500">
-                  {t(`callnask:director.loadingMessages.${loadingMessageKey}`)}
-                </p>
-
-              <div className="text-center space-y-3">
-                {/* 🎬 V583: 시간대별 랜덤 로딩 메시지 */}
-                <p className="text-xl font-medium text-white transition-opacity duration-500">
-                  {t(`callnask:director.loadingMessages.${loadingMessageKey}`)}
-                </p>
-
-
                 {/* 진행률 표시 */}
                 <div className="flex flex-col items-center gap-2">
                   <div className="w-48 h-2 bg-slate-700 rounded-full overflow-hidden">
