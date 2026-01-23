@@ -9,19 +9,27 @@ import type { CountryCode } from "@/lib/countryConfig";
 
 const STORAGE_KEY = 'mydelu_alpha_onboarding_completed';
 
-type SupportedLanguage = 'ko' | 'en' | 'ja' | 'zh' | 'es' | 'pt' | 'fil' | 'th' | 'hi' | 'ru';
+type SupportedLanguage =   | 'ko' | 'en' | 'ja' | 'zh-CN' | 'zh-TW' | 'es' | 'es-ES' | 'fr' | 'de' | 'pt' | 'pt-PT' | 'fil' | 'th' | 'vi' | 'id' | 'hi' | 'ar' | 'ru' ;
 
 const LANG_TO_COUNTRY_CODE: Record<SupportedLanguage, CountryCode> = {
-  ko: 'kr',
-  en: 'us',
-  ja: 'jp',
-  zh: 'cn',
-  es: 'es',
-  pt: 'pt',
-  fil: 'ph',
-  th: 'th',
-  hi: 'in',
-  ru: 'ru'
+   ko: 'kr',
+   en: 'us',
+   ja: 'jp',
+   'zh-CN': 'cn',
+   'zh-TW': 'tw',
+   es: 'mx',        // 라틴아메리카 → 멕시코 기준
+   'es-ES': 'es',   // 유럽 스페인
+   fr: 'fr',
+   de: 'de',
+   pt: 'br',        // 브라질
+   'pt-PT': 'pt',   // 유럽 포르투갈
+   fil: 'ph',
+   th: 'th',
+   vi: 'vn',
+   id: 'id',
+   ar: 'sa',         // 사우디아라비아 기준 (표준 아랍어)      
+   hi: 'in',
+   ru: 'ru', 
 };
 
 interface OnboardingTexts {
@@ -71,16 +79,27 @@ const translations: Record<SupportedLanguage, OnboardingTexts> = {
     legal_link: "利用規約",
     btn_join: "myDeluアルファテストに参加"
   },
-  zh: {
+  'zh-CN': {
     welcome_title: "欢迎加入 myDelu 阿尔法测试",
-    pioneer_intro: "<b>您是阿尔法开拓者。</b> 您已被邀请成为全球首批体验 myDelu 的少数用户之一。此刻，您正与我们共同开启 myDelu 的起点。",
-    crafting_msg: "<b>仍在开发中。</b> myDelu 目前处于阿尔法阶段，部分功能可能尚未完善，或出现意外错误。请将此视为提前体验作品诞生全过程的特别机会。",
-    voice_is_code: "<b>您的反馈将塑造 myDelu 的未来。</b> 您不只是普通用户。您的每一次使用体验和每一条意见，都会直接决定 myDelu 的下一步方向。",
-    privilege_title: "[阿尔法开拓者权益：全功能开放]",
-    privilege_msg: "<b>在阿尔法测试期间，所有创作功能均可免费使用。</b> 请尽情探索，无须顾虑。使用中的任何感受或问题，都欢迎随时告诉我们——您的反馈对我们至关重要。",
+    pioneer_intro: "<b>您是开创者。</b> 您是全球极少数首批体验 myDelu 的用户之一。此刻，您正与我们共同书写 myDelu 的第一章。",
+    crafting_msg: "<b>仍在精心打磨中。</b> myDelu 目前处于阿尔法阶段，部分功能可能尚未完善，或偶有意外状况。请将此视为提前见证一件杰作诞生的珍贵机会。",
+    voice_is_code: "<b>您的反馈，就是我们的代码。</b> 您不只是用户，更是共创者。您的每一条建议，都将直接塑造 myDelu 的未来形态。",
+    privilege_title: "[阿尔法开创者特权：全功能畅用]",
+    privilege_msg: "<b>阿尔法测试期间，所有创作功能免费开放。</b> 请尽情发挥想象力，无拘无束地探索。使用中的任何感受或问题，都欢迎随时告诉我们——您的声音，对我们无比珍贵。",
     legal_notice: "点击下方按钮，即表示您已知悉本服务为测试版本，并同意相关使用条款。由于处于阿尔法阶段，服务稳定性与数据保存可能无法得到保障。",
     legal_link: "使用条款",
-    btn_join: "参与 myDelu 阿尔法测试"
+    btn_join: "立即加入 myDelu 阿尔法测试"
+  },
+  'zh-TW': {
+    welcome_title: "歡迎加入 myDelu 阿爾法測試",
+    pioneer_intro: "<b>您是開創者。</b> 您是全球極少數首批體驗 myDelu 的用戶之一。此刻，您正與我們共同書寫 myDelu 的第一章。",
+    crafting_msg: "<b>仍在精心打磨中。</b> myDelu 目前處於阿爾法階段，部分功能可能尚未完善，或偶有意外狀況。請將此視為提前見證一件傑作誕生的珍貴機會。",
+    voice_is_code: "<b>您的回饋，就是我們的程式碼。</b> 您不只是使用者，更是共同創作者。您的每一條建議，都將直接塑造 myDelu 的未來形態。",
+    privilege_title: "[阿爾法開創者特權：全功能暢用]",
+    privilege_msg: "<b>阿爾法測試期間，所有創作功能免費開放。</b> 請盡情發揮想像力，無拘無束地探索。使用中的任何感受或問題，都歡迎隨時告訴我們——您的聲音，對我們無比珍貴。",
+    legal_notice: "點擊下方按鈕，即表示您已知悉本服務為測試版本，並同意相關使用條款。由於處於阿爾法階段，服務穩定性與資料保存可能無法得到保障。",
+    legal_link: "使用條款",
+    btn_join: "立即加入 myDelu 阿爾法測試"
   },
   es: {
     welcome_title: "Bienvenido a myDelu - Prueba Alfa",
@@ -93,6 +112,39 @@ const translations: Record<SupportedLanguage, OnboardingTexts> = {
     legal_link: "Términos de Uso",
     btn_join: "Únete a myDelu Alfa"
   },
+  'es-ES': {
+    welcome_title: "Bienvenido a la Prueba Alfa de myDelu",
+    pioneer_intro: "<b>Eres uno de los primeros en el universo.</b> No es solo una prueba: estás presenciando el 'Génesis' de myDelu. Tu presencia aquí es histórica.",
+    crafting_msg: "<b>Aún estamos tallando la piedra.</b> myDelu está en fase Alfa: encontrarás aristas sin pulir, sorpresas inesperadas y funciones en gestación. Es como asomarte al taller de un escultor mientras da forma a una obra maestra.",
+    voice_is_code: "<b>Tu voz escribe nuestro código.</b> No eres un usuario: eres coautor de este universo digital. Cada clic, cada comentario, teje el futuro de myDelu.",
+    privilege_title: "[Privilegio del Pionero Alfa: Acceso Total]",
+    privilege_msg: "<b>Como pionero, disfrutas de todas las herramientas creativas sin coste alguno.</b> Rompe límites, explora lo imposible. A cambio, tus críticas sinceras y hallazgos serán el alma de esta creación.",
+    legal_notice: "Al pulsar el botón, reconoces que esta es una versión de prueba y aceptas nuestros Términos de Uso. Al ser Alfa, no garantizamos estabilidad ni persistencia de datos.",
+    legal_link: "Términos de Uso",
+    btn_join: "Unirme a la Prueba Alfa"
+  },
+  fr: {
+    welcome_title: "Bienvenue dans le Test Alpha de myDelu",
+    pioneer_intro: "<b>Vous êtes parmi les Élus du Commencement.</b> Ce n’est pas un simple test : vous assistez à la genèse d’un nouvel univers. Votre présence ici est historique.",
+    crafting_msg: "<b>Nous sculptons encore l’œuvre.</b> myDelu est en phase Alpha : vous croiserez des aspérités, des surprises inattendues, des fonctions en devenir. Imaginez-vous dans l’atelier d’un artiste façonnant une œuvre vivante.",
+    voice_is_code: "<b>Votre voix devient notre code.</b> Vous n’êtes pas un utilisateur : vous êtes co-créateur. Chaque interaction, chaque retour, tisse l’avenir de cet univers.",
+    privilege_title: "[Privilège du Pionnier Alpha : Accès Total]",
+    privilege_msg: "<b>En tant que pionnier, vous bénéficiez de toutes les fonctionnalités créatives gratuitement.</b> Osez l’impossible, repoussez les frontières. En échange, vos retours sincères seront l’âme de cette création.",
+    legal_notice: "En cliquant ci-dessous, vous reconnaissez utiliser une version de test et acceptez nos Conditions d’Utilisation. Étant en phase Alpha, la stabilité et la persistance des données ne sont pas garanties.",
+    legal_link: "Conditions d’Utilisation",
+    btn_join: "Rejoindre le Test Alpha"
+  },
+  de: {
+    welcome_title: "Willkommen zum myDelu Alpha-Test",
+    pioneer_intro: "<b>Sie gehören zu den Ersten im Universum.</b> Dies ist keine gewöhnliche Testphase – Sie erleben die „Genesis“ von myDelu. Ihre Anwesenheit hier ist historisch.",
+    crafting_msg: "<b>Wir formen das Werk noch.</b> myDelu befindet sich in der Alpha-Phase: Sie werden auf raue Kanten, unerwartete Entdeckungen und Funktionen im Werden stoßen. Stellen Sie sich vor, Sie blicken in die Werkstatt eines Künstlers, der ein Meisterwerk erschafft.",
+    voice_is_code: "<b>Ihre Stimme schreibt unseren Code.</b> Sie sind kein Nutzer – Sie sind Mitgestalter. Jeder Klick, jedes Feedback webt die Zukunft von myDelu.",
+    privilege_title: "[Alpha-Pionier-Vorteil: Vollzugriff]",
+    privilege_msg: "<b>Als Pionier nutzen Sie alle kreativen Funktionen kostenlos.</b> Brechen Sie Grenzen, erforschen Sie das Unmögliche. Im Gegenzug werden Ihre ehrlichen Rückmeldungen die Seele dieser Schöpfung sein.",
+    legal_notice: "Mit Klick auf die Schaltfläche bestätigen Sie, dass dies eine Testversion ist, und stimmen unseren Nutzungsbedingungen zu. In der Alpha-Phase können Stabilität und Datensicherheit nicht garantiert werden.",
+    legal_link: "Nutzungsbedingungen",
+    btn_join: "Am Alpha-Test teilnehmen"
+  },
   pt: {
     welcome_title: "Bem-vindo ao myDelu - Teste Alfa",
     pioneer_intro: "<b>Você é um dos Escolhidos.</b> Você está entre os primeiros no mundo (e no universo) a entrar no myDelu. Isso não é apenas um teste; você está se juntando a nós no estágio 'Gênesis'.",
@@ -104,38 +156,82 @@ const translations: Record<SupportedLanguage, OnboardingTexts> = {
     legal_link: "Termos de Uso",
     btn_join: "Entrar no myDelu Alfa"
   },
+  'pt-PT': {
+    welcome_title: "Bem-vindo ao Teste Alfa do myDelu",
+    pioneer_intro: "<b>É um dos Primeiros no Universo.</b> Isto não é apenas um teste: está a testemunhar a 'Génese' do myDelu. A sua presença aqui é histórica.",
+    crafting_msg: "<b>Ainda estamos a esculpir a obra.</b> O myDelu está em fase Alfa: encontrará arestas por polir, surpresas inesperadas e funcionalidades em gestação. Imagine-se na oficina de um artista a dar forma a uma obra-prima viva.",
+    voice_is_code: "<b>A sua voz escreve o nosso código.</b> Não é um utilizador: é co-criador. Cada clique, cada comentário, tece o futuro do myDelu.",
+    privilege_title: "[Privilégio do Pioneiro Alfa: Acesso Total]",
+    privilege_msg: "<b>Como pioneiro, tem acesso gratuito a todas as funcionalidades criativas.</b> Desafie limites, explore o impossível. Em troca, os seus comentários sinceros serão a alma desta criação.",
+    legal_notice: "Ao clicar no botão, reconhece que esta é uma versão de teste e aceita os nossos Termos de Utilização. Por estar em fase Alfa, não garantimos estabilidade nem persistência de dados.",
+    legal_link: "Termos de Utilização",
+    btn_join: "Juntar-se ao Teste Alfa"
+  },
   fil: {
-    welcome_title: "Maligayang pagdating sa myDelu Alpha Test!",
-    pioneer_intro: "<b>Ikaw ay isang Alpha Pioneer.</b> Inanyayahan ka bilang isa sa napakakaunting user sa buong mundo na unang maranasan ang myDelu. Sa ngayon, kasama mo kaming sinisimulan ang myDelu.",
-    crafting_msg: "<b>Kasalukuyang ginagawa pa ito.</b> Nasa alpha stage pa ang myDelu, at maaaring hindi pa kompleto ang ilang feature o magkaroon ng di inaasahang error. Pakiusap, tingnan mo ito bilang espesyal na pagkakataon na maranasan ang proseso bago pa man ito tapusin.",
-    voice_is_code: "<b>Ang iyong feedback ang maghuhugis sa hinaharap ng myDelu.</b> Hindi ka lang simpleng user. Ang bawat karanasan at opinyon mo ay direktang nakakaapekto sa susunod na anyo ng myDelu.",
-    privilege_title: "[Benepisyo ng Alpha Pioneer: Full Access]",
-    privilege_msg: "<b>Sa buong alpha test period, libre mong magagamit ang lahat ng creative feature.</b> Gamitin mo nang buong gana, walang limitasyon. Ipaalam lang sa amin ang anumang naramdaman mo o problema—ang feedback mo ang pinakamalaking tulong para sa amin.",
-    legal_notice: "Sa pag-click sa button sa ibaba, inaamin mong nauunawaan mo na ito ay isang test version at pumapayag ka sa aming Terms of Use. Dahil ito ay alpha version, maaaring hindi magarantiyado ang stability ng serbisyo at pag-save ng data.",
+    welcome_title: "Maligayang pagdating sa Alpha Test ng myDelu!",
+    pioneer_intro: "<b>Ikaw ay tunay na Pioneer!</b> Isa ka sa unang grupo ng users sa buong mundo na mararanasan ang myDelu. Ngayon, kasama mo kaming sumusulat ng unang kabanata ng myDelu.",
+    crafting_msg: "<b>Pinapaganda pa namin ito nang detalyado.</b> Nasa Alpha stage pa ang myDelu — maaaring hindi pa perpekto ang ilang feature o may minor bugs. Tingnan mo ito bilang bihirang pagkakataon na makita ang isang obra maestra habang ginagawa!",
+    voice_is_code: "<b>Ang feedback mo ay code namin.</b> Hindi ka lang user — kasama kang gumagawa. Lahat ng suggestion mo ay direktang magdidikta sa hinaharap ng myDelu.",
+    privilege_title: "[Alpha Pioneer Perk: Libreng Access sa Lahat ng Feature!]",
+    privilege_msg: "<b>Sa buong Alpha test, LIBRE mong magagamit ang LAHAT ng creative feature.</b> Galawin ang imagination mo nang walang takot! Kung may sasabihin ka man, sabihin mo lang — ang boses mo ang pinakamahalaga para sa amin.",
+    legal_notice: "Sa pag-click sa button sa ibaba, inaamin mong nauunawaan mo na ito ay test version at pumapayag ka sa aming Terms of Use. Dahil ito ay Alpha version, maaaring hindi magarantiyado ang stability at data retention.",
     legal_link: "Terms of Use",
-    btn_join: "Sumali sa myDelu Alpha Test"
+    btn_join: "Sumali sa Alpha Test Ngayon!"
   },
   th: {
     welcome_title: "ยินดีต้อนรับสู่การทดสอบอัลฟ่าของ myDelu",
-    pioneer_intro: "<b>คุณคือผู้บุกเบิกอัลฟ่า</b> คุณได้รับเชิญให้เป็นหนึ่งในกลุ่มผู้ใช้งานจำนวนน้อยทั่วโลกที่ได้สัมผัส myDelu เป็นคนแรก ในขณะนี้ คุณกำลังร่วมก้าวแรกของ myDelu ไปพร้อมกับเรา",
-    crafting_msg: "<b>ยังอยู่ระหว่างการพัฒนา</b> myDelu ขณะนี้อยู่ในขั้นอัลฟ่า ฟีเจอร์บางส่วนอาจยังไม่สมบูรณ์ หรือเกิดข้อผิดพลาดที่ไม่คาดคิดได้ กรุณาเข้าใจว่านี่คือช่วงที่คุณได้สัมผัสกระบวนการสร้างสรรค์ก่อนจะเสร็จสมบูรณ์",
-    voice_is_code: "<b>ความคิดเห็นของคุณคือสิ่งที่หล่อหลอมอนาคตของ myDelu</b> คุณไม่ใช่แค่ผู้ใช้งานทั่วไป ทุกประสบการณ์และทุกความคิดเห็นของคุณ จะถูกนำไปกำหนดทิศทางของ myDelu โดยตรง",
-    privilege_title: "[สิทธิพิเศษผู้บุกเบิกอัลฟ่า: เข้าถึงทุกฟีเจอร์]",
-    privilege_msg: "<b>ตลอดช่วงทดสอบอัลฟ่า คุณสามารถใช้งานฟีเจอร์สร้างสรรค์ทั้งหมดได้ฟรี</b> ใช้งานได้เต็มที่โดยไม่มีข้อจำกัด และหากมีความรู้สึกหรือปัญหาใด ๆ โปรดแจ้งเราได้เสมอ ความคิดเห็นของคุณคือสิ่งที่มีค่าที่สุดสำหรับเรา",
+    pioneer_intro: "<b>คุณคือผู้บุกเบิกตัวจริง!</b> คุณได้รับเชิญให้เป็นหนึ่งในกลุ่มผู้ใช้งานจำนวนน้อยทั่วโลกที่ได้สัมผัส myDelu เป็นคนแรก ตอนนี้ คุณกำลังร่วมสร้างประวัติศาสตร์ไปกับเรา",
+    crafting_msg: "<b>เรายังคงขัดเกลาอย่างตั้งใจ</b> myDelu อยู่ในช่วงอัลฟ่า บางฟีเจอร์อาจยังไม่สมบูรณ์ หรือมีข้อผิดพลาดเล็กน้อย แต่นี่คือโอกาสพิเศษที่คุณจะได้เห็นผลงานชิ้นเอกถูกหล่อหลอมแบบเรียลไทม์!",
+    voice_is_code: "<b>ความคิดเห็นของคุณ คือโค้ดของเรา</b> คุณไม่ใช่แค่ผู้ใช้งาน แต่คือผู้ร่วมสร้าง myDelu ทุกคำแนะนำของคุณจะถูกนำไปใช้จริงเพื่อสร้างอนาคตของ myDelu",
+    privilege_title: "[สิทธิพิเศษผู้บุกเบิกอัลฟ่า: ใช้งานทุกฟีเจอร์ฟรี!]",
+    privilege_msg: "<b>ตลอดช่วงอัลฟ่า คุณสามารถใช้ฟีเจอร์สร้างสรรค์ทั้งหมดได้โดยไม่มีค่าใช้จ่าย</b> ลองเล่นให้เต็มที่ ไม่ต้องกังวล! หากมีอะไรอยากบอก โปรดแชร์กับเราเสมอ — ความคิดเห็นของคุณมีค่ามากกว่าที่คุณคิด",
     legal_notice: "การคลิกปุ่มด้านล่าง ถือว่าคุณเข้าใจแล้วว่าบริการนี้เป็นเวอร์ชันทดสอบ และคุณยอมรับข้อกำหนดการใช้งาน โปรดทราบว่าเนื่องจากเป็นเวอร์ชันอัลฟ่า ความเสถียรของบริการและการเก็บรักษาข้อมูลอาจไม่ได้รับการรับประกัน",
     legal_link: "ข้อกำหนดการใช้งาน",
-    btn_join: "เข้าร่วมการทดสอบอัลฟ่า myDelu"
+    btn_join: "เข้าร่วมการทดสอบอัลฟ่าเลยตอนนี้!"
+  },
+  vi: {
+    welcome_title: "Chào mừng bạn đến với bản thử nghiệm Alpha của myDelu!",
+    pioneer_intro: "<b>Bạn chính là người tiên phong!</b> Bạn được chọn vào nhóm người dùng đầu tiên trên thế giới trải nghiệm myDelu. Ngay lúc này, bạn đang cùng chúng tôi viết nên chương đầu tiên của myDelu.",
+    crafting_msg: "<b>Chúng tôi vẫn đang hoàn thiện từng chi tiết.</b> myDelu hiện ở giai đoạn Alpha — một số tính năng có thể chưa hoàn chỉnh hoặc xảy ra lỗi nhỏ. Hãy xem đây là cơ hội hiếm có để chứng kiến một kiệt tác được hình thành theo thời gian thực!",
+    voice_is_code: "<b>Ý kiến của bạn chính là mã nguồn của chúng tôi.</b> Bạn không chỉ là người dùng, mà là cộng sự sáng tạo. Mọi phản hồi của bạn sẽ trực tiếp định hình tương lai của myDelu.",
+    privilege_title: "[Đặc quyền Tiên phong Alpha: Truy cập mọi tính năng miễn phí!]",
+    privilege_msg: "<b>Trong suốt giai đoạn Alpha, bạn được sử dụng MIỄN PHÍ mọi tính năng sáng tạo.</b> Hãy tha hồ khám phá, không giới hạn! Nếu có bất kỳ cảm nhận hay vấn đề nào, đừng ngần ngại chia sẻ — ý kiến của bạn là điều quý giá nhất với chúng tôi.",
+    legal_notice: "Bằng cách nhấn nút bên dưới, bạn xác nhận đã hiểu đây là phiên bản thử nghiệm và đồng ý với Điều khoản sử dụng. Do đây là bản Alpha, độ ổn định và lưu trữ dữ liệu có thể không được đảm bảo.",
+    legal_link: "Điều khoản sử dụng",
+    btn_join: "Tham gia thử nghiệm Alpha ngay!"
+  },
+  id: {
+    welcome_title: "Selamat datang di Uji Coba Alpha myDelu!",
+    pioneer_intro: "<b>Kamu adalah pelopor sejati!</b> Kamu termasuk segelintir orang pertama di dunia yang mencoba myDelu. Saat ini, kamu sedang menulis bab pertama sejarah myDelu bersama kami.",
+    crafting_msg: "<b>Kami masih menyempurnakan setiap detail.</b> myDelu saat ini dalam tahap Alpha — beberapa fitur mungkin belum sempurna atau ada bug kecil. Anggap ini sebagai kesempatan langka menyaksikan sebuah mahakarya terbentuk secara langsung!",
+    voice_is_code: "<b>Saranmu adalah kode kami.</b> Kamu bukan sekadar pengguna, tapi rekan kreator. Setiap masukanmu akan langsung membentuk masa depan myDelu.",
+    privilege_title: "[Hak Istimewa Pelopor Alpha: Akses Semua Fitur Gratis!]",
+    privilege_msg: "<b>Sepanjang uji coba Alpha, kamu bisa menggunakan SEMUA fitur kreatif secara GRATIS.</b> Jelajahi sepuasnya, tanpa batas! Jika ada masukan atau masalah, jangan ragu beri tahu kami — suaramu adalah hal paling berharga bagi kami.",
+    legal_notice: "Dengan menekan tombol di bawah, kamu mengonfirmasi bahwa ini adalah versi uji coba dan menyetujui Ketentuan Penggunaan. Karena ini versi Alpha, stabilitas layanan dan penyimpanan data mungkin tidak dijamin.",
+    legal_link: "Ketentuan Penggunaan",
+    btn_join: "Gabung Uji Coba Alpha Sekarang!"
   },
   hi: {
-    welcome_title: "myDelu अल्फा टेस्ट में आपका स्वागत है",
-    pioneer_intro: "<b>आप चुनिंदा लोगों में से हैं।</b> आप myDelu में कदम रखने वाले दुनिया के सबसे पहले लोगों में शामिल हैं। यह सिर्फ एक टेस्ट नहीं है; आप 'Genesis' चरण में हमारे साथ जुड़ रहे हैं।",
-    crafting_msg: "<b>हम अभी इसे बना रहे हैं।</b> myDelu अभी अल्फा चरण में है। इसका मतलब है कि आपको कुछ कमियां या बग मिल सकते हैं। इसे एक उत्कृष्ट कृति बनने की प्रक्रिया के रूप में देखें।",
-    voice_is_code: "<b>आपकी आवाज़ हमारा कोड है।</b> आपकी प्रतिक्रिया सीधे इस ब्रह्मांड के भविष्य को आकार देगी। आप केवल एक उपयोगकर्ता नहीं, बल्कि हमारी टीम का हिस्सा हैं।",
-    privilege_title: "[अल्फा पायनियर लाभ: ऑल-एक्सेस पास]",
-    privilege_msg: "<b>अल्फा टेस्ट के दौरान सभी सुविधाओं का मुफ्त उपयोग करें।</b> बिना किसी बाधा के अपनी कल्पना की सीमाओं को बढ़ाएं। बदले में, आपकी ईमानदार प्रतिक्रिया हमारी सबसे बड़ी संपत्ति होगी।",
-    legal_notice: "नीचे बटन पर क्लिक करके, आप सहमत हैं कि यह एक टेस्ट वर्जन है। अल्फा वर्जन के रूप में, स्थिरता और डेटा सुरक्षा की गारंटी नहीं है।",
+    welcome_title: "myDelu अल्फा टेस्ट में आपका स्वागत है!",
+    pioneer_intro: "<b>आप एक सच्चे अग्रदूत हैं!</b> आप दुनिया के उन कुछ चुनिंदा उपयोगकर्ताओं में से हैं जिन्हें myDelu का पहला अनुभव करने का मौका मिला है। इस पल, आप हमारे साथ myDelu का पहला अध्याय लिख रहे हैं।",
+    crafting_msg: "<b>हम अभी भी हर विवरण को सुधार रहे हैं।</b> myDelu अभी अल्फा चरण में है — कुछ सुविधाएँ अभी पूरी नहीं हुई हो सकतीं या छोटी त्रुटियाँ हो सकती हैं। इसे एक दुर्लभ अवसर मानें जहाँ आप एक शाहकार को जन्म लेते हुए देख सकते हैं!",
+    voice_is_code: "<b>आपकी राय हमारा कोड है।</b> आप केवल उपयोगकर्ता नहीं, बल्कि सह-निर्माता हैं। आपका हर सुझाव myDelu के भविष्य को सीधे आकार देगा।",
+    privilege_title: "[अल्फा अग्रदूत लाभ: सभी सुविधाओं का निःशुल्क उपयोग!]",
+    privilege_msg: "<b>अल्फा टेस्ट के दौरान, आप सभी रचनात्मक सुविधाओं का निःशुल्क उपयोग कर सकते हैं।</b> बिना किसी डर के अपनी कल्पना को आज़ादी से उड़ाएँ! अगर कुछ कहना हो, तो बिल्कुल संकोच न करें — आपकी आवाज़ हमारे लिए सबसे कीमती है।",
+    legal_notice: "नीचे दिए गए बटन पर क्लिक करके, आप पुष्टि करते हैं कि यह एक टेस्ट वर्जन है और आप हमारी उपयोग की शर्तों से सहमत हैं। चूँकि यह अल्फा वर्जन है, सेवा स्थिरता और डेटा संरक्षण की गारंटी नहीं है।",
     legal_link: "उपयोग की शर्तें",
-    btn_join: "myDelu अल्फा में शामिल हों"
+    btn_join: "अभी अल्फा टेस्ट में शामिल हों!"
+  },
+  ar: {
+    welcome_title: "مرحباً بك في اختبار ألفا لـ myDelu",
+    pioneer_intro: "<b>أنت من السبّاقين الأوائل في هذا الكون.</b> هذه ليست مجرد تجربة عادية — بل أنت تشهد 'التكوين' الأول لـ myDelu. وجودك هنا تاريخي.",
+    crafting_msg: "<b>ما زلنا ننحت التحفة.</b> myDelu الآن في مرحلة ألفا: ستجد زوايا خشنة، مفاجآت غير متوقعة، وميزات قيد التكوّن. تخيّل أنك داخل ورشة فنانٍ يصوغ عملاً خالداً أمام عينيك.",
+    voice_is_code: "<b>صوتك هو كودنا.</b> لست مجرد مستخدم — بل شريك في الإبداع. كل نقرة، وكل تعليق، ينسجان مستقبل هذا الكون.",
+    privilege_title: "[امتياز رائد ألفا: وصول كامل]",
+    privilege_msg: "<b>كمُبتكر أول، يمكنك استخدام جميع الميزات الإبداعية مجاناً.</b> اكسر الحدود، استكشف المستحيل. وفي المقابل، ستكون ملاحظاتك الصادقة هي روح هذا الإبداع.",
+    legal_notice: "بالنقر على الزر أدناه، فإنك تقر بأن هذه نسخة تجريبية وتوافق على شروط الاستخدام. وبما أنها نسخة ألفا، فلا يمكن ضمان استقرار الخدمة أو بقاء البيانات.",
+    legal_link: "شروط الاستخدام",
+    btn_join: "الانضمام إلى اختبار ألفا الآن"
   },
   ru: {
     welcome_title: "Добро пожаловать в myDelu - Альфа-тест",
@@ -154,7 +250,8 @@ function detectLanguage(): SupportedLanguage {
   const browserLang = navigator.language.toLowerCase();
   if (browserLang.startsWith('ko')) return 'ko';
   if (browserLang.startsWith('ja')) return 'ja';
-  if (browserLang.startsWith('zh')) return 'zh';
+  if (browserLang.includes('tw') || browserLang.includes('hk')) return 'zh-TW';
+  if (browserLang.startsWith('zh')) return 'zh-CN';
   if (browserLang.startsWith('es')) return 'es';
   if (browserLang.startsWith('pt')) return 'pt';
   if (browserLang.startsWith('th')) return 'th';
