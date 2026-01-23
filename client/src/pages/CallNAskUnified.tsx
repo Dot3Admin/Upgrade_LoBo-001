@@ -898,7 +898,25 @@ const seedSpeakerNormalizationFromMetadata = (
 
 // V155.0: 서술문에서 화자 이름 감지
 const extractSpeakerFromNarration = (narration: string): string | null => {
-  // 한국어 패턴: "이름은", "이름이", "이름의", "이름도"
+  // 🌍 V588: 다국어 화자 감지 - 모든 언어 지원
+  
+  // 1순위: 서술문 끝 "Speaker:" 패턴 (영어, 스페인어, 포르투갈어 등)
+  // 예: "She looked at him nervously. Sue:", "He stepped closer. Me:"
+  const colonPattern = /[.!?]\s*([A-Za-z\u00C0-\u024F\u0400-\u04FF\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FFF\uAC00-\uD7AF]{1,30}):\s*$/;
+  const colonMatch = narration.match(colonPattern);
+  if (colonMatch) {
+    return colonMatch[1].trim();
+  }
+  
+  // 2순위: [Speaker] 대괄호 패턴 (V520 Visual Narrative 형식)
+  // 예: "[Sue]", "[철수]", "[Me]"
+  const bracketPattern = /\[([^\]]{1,30})\]\s*$/;
+  const bracketMatch = narration.match(bracketPattern);
+  if (bracketMatch) {
+    return bracketMatch[1].trim();
+  }
+  
+  // 3순위: 한국어 패턴: "이름은", "이름이", "이름의", "이름도"
   const koreanPatterns = [
     /^([가-힣]{2,10})(?:은|는|이|가|의|도)\s/,
     /([가-힣]{2,10})(?:은|는|이|가).*(?:말했다|외쳤다|중얼거렸다|속삭였다|대답했다|소리쳤다|웃으며|울며)/,
@@ -910,6 +928,19 @@ const extractSpeakerFromNarration = (narration: string): string | null => {
       return match[1];
     }
   }
+  
+  // 4순위: 일본어 패턴
+  const japanesePatterns = [
+    /([\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FFF]{1,10})(?:は|が|の).*(?:言った|叫んだ|呟いた|囁いた)/,
+  ];
+  
+  for (const pattern of japanesePatterns) {
+    const match = narration.match(pattern);
+    if (match) {
+      return match[1];
+    }
+  }
+  
   return null;
 };
 
