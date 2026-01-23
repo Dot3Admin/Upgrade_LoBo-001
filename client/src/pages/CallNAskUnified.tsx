@@ -17401,7 +17401,7 @@ export default function CallNAskUnified({
       </Dialog>
       {/* 📖 V133.0: 시나리오 모드 루트 래퍼 - 다크 페이퍼 테마 (HOME 제외) */}
       <div
-        className={`h-[100dvh] grid grid-rows-[auto_1fr_auto] overflow-x-hidden ${selectedGenre && viewMode !== "HOME" ? "bg-[#0a1929]" : "bg-slate-950"}`}
+        className={`min-h-[100dvh] grid grid-rows-[auto_1fr_auto] overflow-x-hidden ${selectedGenre && viewMode !== "HOME" ? "bg-[#0a1929]" : "bg-slate-950"}`}
       >
         {/* 1. 상단 Hero 영역 - Terminal Style (고정: 스크롤 영향 없음) */}
         {/* 📖 V133.0: 시나리오 모드 헤더 - 다크 페이퍼 테마 적용 */}
