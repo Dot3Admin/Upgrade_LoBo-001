@@ -15128,6 +15128,19 @@ export default function CallNAskUnified({
               }
               // --- 🚀 GA4: 장르 확정 및 변경 추적 끝 ---
 
+              // --- 🚀 GA4: [첫 씬 생성 시작] 추적 시작 ---
+              try {
+                if ((window as any).gtag) {
+                  (window as any).gtag("event", "scene_generate_start", {
+                    "scene_index": 1,
+                    "content_id": autoTitleForNext || "new_story",
+                    "location": "scene_1_setting_screen"
+                  });
+                  console.log("✅ GA4: 첫 씬 생성 확정 로그 전송!");
+                }
+              } catch (e) { console.error(e); }
+              // --- 🚀 GA4: [첫 씬 생성 시작] 추적 끝 ---
+
               // V557: title은 저장 시 자동 생성 - NEXT 클릭 시 설정하지 않음
               submitQuestion(topic, false, characterInputChips[0]);
             }}
