@@ -9403,6 +9403,21 @@ export default function CallNAskUnified({
         description: savedMsg + watchModeNote,
       });
 
+      // --- 🚀 GA4: 유저 편집 내용 [저장] 완료 추적 시작 ---
+      try {
+        if ((window as any).gtag) {
+          (window as any).gtag("event", "scene_manual_edit", {
+            "content_id": scenarioFields.title || "temp_id", // 소설 ID
+            "field_id": "main_scene_editor",           // 편집 발생 위치
+            "is_ai_used": "false",                      // 유저 직접 수정이므로 false
+            "edit_context": "user_initiated_edit"      // 유저가 직접 수정한 맥락임을 명시
+          });
+          console.log("✅ GA4: 편집 저장 성공(scene_manual_edit) 로그 전송 완료!");
+        }
+      } catch (e) {
+        console.error("GA4 Save Edit Error:", e);
+      }
+      // --- 🚀 GA4: 편집 내용 [저장] 완료 추적 끝 ---
 
       setDirectorEditedMessages({});
       setIsDirectorMode(false);
