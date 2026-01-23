@@ -6411,7 +6411,6 @@ export default function CallNAskUnified({
       }
 
 
-
       // 🎬 V563.4: 재생성 직후 플래그 설정 - 다음 query에서 Step 126 필터링 건너뛰기
       regenerationJustCompletedRef.current = true;
       regenerationStartIndexRef.current = null;
@@ -6821,21 +6820,6 @@ export default function CallNAskUnified({
       }
     }
 
-    // --- 🚀 GA4: 장르 확정 및 변경 추적 시작 (이어쓰기) ---
-    try {
-      if ((window as any).gtag) {
-        (window as any).gtag("event", "ai_direction_select", {
-          "selection_value": selectedGenre || activeScenarioGenreRef.current, // 확정된 장르명
-          "context": "mid_story", // 이어쓰기창
-          "is_ai_used": "false", // 장르는 유저가 직접 선택하므로 false 고정
-          "content_id": scenarioFields.title || "temp_id"
-        });
-        console.log("✅ GA4: 장르 확정/변경 전송 완료! 값:", selectedGenre || activeScenarioGenreRef.current);
-      }
-    } catch (e) {
-      console.error("GA4 Genre Select Error:", e);
-    }
-    // --- 🚀 GA4: 장르 확정 및 변경 추적 끝 ---
 
     // 🎬 Step 3: 새 Scene 생성 시 이전 Scene과 핵심 상황 중복 체크
     if (
@@ -9403,21 +9387,6 @@ export default function CallNAskUnified({
         description: savedMsg + watchModeNote,
       });
 
-      // --- 🚀 GA4: 유저 편집 내용 [저장] 완료 추적 시작 ---
-      try {
-        if ((window as any).gtag) {
-          (window as any).gtag("event", "scene_manual_edit", {
-            "content_id": scenarioFields.title || "temp_id", // 소설 ID
-            "field_id": "main_scene_editor",           // 편집 발생 위치
-            "is_ai_used": "false",                      // 유저 직접 수정이므로 false
-            "edit_context": "user_initiated_edit"      // 유저가 직접 수정한 맥락임을 명시
-          });
-          console.log("✅ GA4: 편집 저장 성공(scene_manual_edit) 로그 전송 완료!");
-        }
-      } catch (e) {
-        console.error("GA4 Save Edit Error:", e);
-      }
-      // --- 🚀 GA4: 편집 내용 [저장] 완료 추적 끝 ---
 
       setDirectorEditedMessages({});
       setIsDirectorMode(false);
@@ -15112,34 +15081,6 @@ export default function CallNAskUnified({
                 },
               );
 
-              // --- 🚀 GA4: 장르 확정 및 변경 추적 시작 (Initial Entry) ---
-              try {
-                if ((window as any).gtag) {
-                  (window as any).gtag("event", "ai_direction_select", {
-                    "selection_value": selectedGenre, // 확정된 장르명
-                    "context": "first_scene", // 초기설정
-                    "is_ai_used": "false", // 장르는 유저가 직접 선택하므로 false 고정
-                    "content_id": scenarioFields.title || "temp_id"
-                  });
-                  console.log("✅ GA4: 장르 확정/변경 전송 완료! 값:", selectedGenre);
-                }
-              } catch (e) {
-                console.error("GA4 Genre Select Error:", e);
-              }
-              // --- 🚀 GA4: 장르 확정 및 변경 추적 끝 ---
-
-              // --- 🚀 GA4: [첫 씬 생성 시작] 추적 시작 ---
-              try {
-                if ((window as any).gtag) {
-                  (window as any).gtag("event", "scene_generate_start", {
-                    "scene_index": 1,
-                    "content_id": autoTitleForNext || "new_story",
-                    "location": "scene_1_setting_screen"
-                  });
-                  console.log("✅ GA4: 첫 씬 생성 확정 로그 전송!");
-                }
-              } catch (e) { console.error(e); }
-              // --- 🚀 GA4: [첫 씬 생성 시작] 추적 끝 ---
 
               // V557: title은 저장 시 자동 생성 - NEXT 클릭 시 설정하지 않음
               submitQuestion(topic, false, characterInputChips[0]);
