@@ -833,6 +833,56 @@ const DIALOGUE_SPEAKER_COLORS = [
 ];
 
 // V520.0: 화자별 HSLA 색상 캐시 (성능 최적화)
+
+// 🎨 V520.30: 화자 간 색상 충돌 방지 시스템
+// HSL 문자열에서 Hue 값 추출
+const extractHueFromHSL = (hslString: string): number => {
+  const match = hslString.match(/hsl\((\d+)/);
+  return match ? parseInt(match[1], 10) : 0;
+};
+
+// 기존 화자들의 Hue 값과 최소 거리 계산 (색상환은 360도 순환)
+const getMinHueDistance = (newHue: number, existingHues: number[]): number => {
+  if (existingHues.length === 0) return 360;
+  
+  let minDistance = 360;
+  for (const hue of existingHues) {
+    const distance = Math.min(
+      Math.abs(newHue - hue),
+      360 - Math.abs(newHue - hue)
+    );
+    if (distance < minDistance) {
+      minDistance = distance;
+    }
+  }
+  return minDistance;
+};
+
+// 충돌 시 조정된 Hue로 새 색상 생성
+const generateAdjustedColor = (baseHue: number, existingHues: number[], saturation: number, lightness: number): string => {
+  const MIN_HUE_DISTANCE = 40;
+  
+  if (existingHues.length === 0) {
+    return `hsl(${baseHue}, ${saturation}%, ${lightness}%)`;
+  }
+  
+  if (getMinHueDistance(baseHue, existingHues) >= MIN_HUE_DISTANCE) {
+    return `hsl(${baseHue}, ${saturation}%, ${lightness}%)`;
+  }
+  
+  let bestHue = baseHue;
+  let bestDistance = 0;
+  
+  for (let candidate = 0; candidate < 360; candidate += 10) {
+    const distance = getMinHueDistance(candidate, existingHues);
+    if (distance > bestDistance) {
+      bestDistance = distance;
+      bestHue = candidate;
+    }
+  }
+  
+  return `hsl(${bestHue}, ${saturation}%, ${lightness}%)`;
+};
 const dialogueSpeakerColorCache: Record<string, string> = {};
 let dialogueSpeakerColorIndex = 0;
 
@@ -946,6 +996,7 @@ const extractSpeakerFromNarration = (narration: string): string | null => {
 
 // V520.0: 화자별 HSLA 해시 기반 고유 색상 반환
 // 🛡️ V520.21: 정규화된 이름으로 색상 캐싱 - 다국어 변형 동일 색상 보장
+// 🎨 V520.30: 충돌 방지 - 기존 화자 색상과 최소 40도 Hue 거리 보장
 const getDialogueSpeakerColor = (speakerName: string): string => {
   // V520.21: 이름 정규화 - 한글/영어 변형을 같은 색상에 매핑
   const normalizedName = normalizeSpeakerName(speakerName);
@@ -953,8 +1004,25 @@ const getDialogueSpeakerColor = (speakerName: string): string => {
   if (dialogueSpeakerColorCache[normalizedName]) {
     return dialogueSpeakerColorCache[normalizedName];
   }
-  // V520.0: HSLA 해시 사용 - 정규화된 이름 기반 고유 색상
-  const color = generateHSLAColorFromName(normalizedName);
+  
+  // V520.30: 기존 화자들의 Hue 값 수집
+  const existingHues: number[] = [];
+  for (const cachedColor of Object.values(dialogueSpeakerColorCache)) {
+    existingHues.push(extractHueFromHSL(cachedColor));
+  }
+  
+  // V520.0: 기본 해시 기반 색상 계산
+  let hash = 0;
+  for (let i = 0; i < normalizedName.length; i++) {
+    hash = normalizedName.charCodeAt(i) + ((hash << 5) - hash);
+    hash = hash & hash;
+  }
+  const baseHue = Math.abs(hash) % 360;
+  const saturation = 65 + (Math.abs(hash >> 8) % 20);
+  const lightness = 55 + (Math.abs(hash >> 16) % 15);
+  
+  // V520.30: 충돌 방지 적용 - 기존 색상과 거리 확보
+  const color = generateAdjustedColor(baseHue, existingHues, saturation, lightness);
   dialogueSpeakerColorCache[normalizedName] = color;
   return color;
 };
