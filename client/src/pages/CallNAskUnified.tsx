@@ -9915,13 +9915,12 @@ export default function CallNAskUnified({
           topic: currentTopic,
           genre: selectedGenre,
           embedCode,
-          // 🌐 V545: 스토리 언어 우선 사용 - 보관함에서 로드한 팬픽의 원본 언어 유지
-          // 🌐 V565: UI 언어를 국가 설정보다 우선 적용 (새 팬픽 언어 버그 수정)
+          // 🌐 V586: HOME 화면에서는 UI 언어 우선, CHAT 모드에서는 스토리 언어 유지
+          // HOME에서는 새 팬픽이므로 현재 UI 언어 사용, CHAT에서는 기존 스토리 언어 유지
           languageCode:
-            storyLanguage ||
-            i18n.language ||
-            countryConfig.languageCode ||
-            "ko",
+            viewMode === "HOME"
+              ? (i18n.language || countryConfig.languageCode || "ko")
+              : (storyLanguage || i18n.language || countryConfig.languageCode || "ko"),
           // V128.0: 사용자가 이미 입력한 필드 전달 (덮어쓰기 방지)
           existingFields: {
             coreSituation: scenarioFields.coreSituation?.trim() || null,
@@ -13993,7 +13992,7 @@ export default function CallNAskUnified({
         isFollowUp: isFollowUpQuestion,
         isFromSpeakerChip: isFromSpeakerChip,
         sourceUrl: sourceUrl,
-        // 🌐 V545: 스토리 언어 우선 사용 - 보관함에서 로드한 팬픽의 원본 언어 유지
+        // 🌐 V586: HOME 화면에서는 UI 언어 우선, CHAT 모드에서는 스토리 언어 우선
         languageCode: effectiveLanguage,
         selectedCountry: selectedCountry, // 🌍 V530.1: Server-side language derivation
         displayTopic: displayTopic,
