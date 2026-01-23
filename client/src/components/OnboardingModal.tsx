@@ -505,9 +505,9 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
           <div className="space-y-4 text-sm text-slate-300">
             {disclaimerContent.sections.map((section, idx) => (
               <div key={idx}>
-                <h3 className="font-semibold text-white mb-2">{section.h}</h3>
+                <h3 className="font-semibold text-white mb-2" dangerouslySetInnerHTML={{ __html: section.h }} />
                 {section.p.map((paragraph, pIdx) => (
-                  <p key={pIdx} className="mb-2 leading-relaxed">{paragraph}</p>
+                  <p key={pIdx} className="mb-2 leading-relaxed" dangerouslySetInnerHTML={{ __html: paragraph }} />
                 ))}
               </div>
             ))}
