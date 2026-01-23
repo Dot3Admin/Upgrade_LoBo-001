@@ -24630,14 +24630,6 @@ export default function CallNAskUnified({
 
                 {/* 진행률 표시 */}
                 <div className="flex flex-col items-center gap-2">
-                  <div className="flex items-center gap-2 text-sm text-slate-400">
-                    <span className="text-purple-400 font-medium">
-                      {generationProgress.current}
-                    </span>
-                    <span>/</span>
-                    <span>{generationProgress.total}</span>
-                    <span>{t("callnask:director.turns")}</span>
-                  </div>
                   <div className="w-48 h-2 bg-slate-700 rounded-full overflow-hidden">
                     <div
                       className="h-full bg-gradient-to-r from-purple-500 to-cyan-500 rounded-full transition-all duration-300 ease-out"
