@@ -6597,19 +6597,7 @@ export default function CallNAskUnified({
   // 🎬 V325: Director's Note - AI 추천 (One-Click Flow: 모드 선택 즉시 실행)
   const handleDirectorsNoteAIRecommend = useCallback(
     async (mode?: "deepen" | "progress" | "relocate" | "timeskip" | "event" | "perspective" | "conclude" | "finale") => {
-
-      // 🚀 GA4: 장면 전개 프리셋 선택 추적
-      if (window.gtag && mode) {
-        window.gtag('event', 'select_scene_preset', {
-          'preset_type': mode,
-          'scene_number': currentSceneNumber,
-          'selected_genre': selectedGenre || 'none'
-        });
-
-        console.log(`✅ GA4: select_scene_preset (${mode}) sent!`);
-      }
-      // 🚀 GA4: 추적 끝
-      
+     
       // 드롭다운 닫기 (메인 버튼 클릭 또는 모드 선택 시)
       setShowAIRecommendOptions(false);
 
@@ -7081,23 +7069,6 @@ export default function CallNAskUnified({
       console.log(
         `[🎬 V115.2] Director's Note: Scene change detected - creating Scene ${currentSceneNumber + 1}`,
       );
-
-      // --- 🚀 GA4: 새로운 장면 생성 완료(ai_new) 추적 추가 ---
-      try {
-        if (window.gtag) {
-          window.gtag('event', 'click_scene_generate', {
-            'current_scene_edit_type': 'ai_new',
-            'scene_number': currentSceneNumber + 1, // 새로 생성될 씬 번호
-            'preset_type': sceneDevelopmentMode,   // 선택된 전개 방식 (deepen, event 등)
-            'selected_genre': selectedGenre || 'none'
-          });
-
-          console.log(`✅ GA4: click_scene_generate (Scene ${currentSceneNumber + 1}) 전송 성공!`);
-        }
-      } catch (e) {
-        console.error("❌ GA4 Scene Generate 오류:", e);
-      }
-      // --------------------🚀 GA4 추적 끝
 
       // 현재 Scene 요약 생성 후 다음 Scene 시작
       if (displayedMessages.length > 0) {
@@ -7952,23 +7923,7 @@ export default function CallNAskUnified({
 
       return;
     }
-
-    // --- 🚀 GA4: 직접 문장 수정(manual) 진입 추적 추가 ---
-    try {
-      if (window.gtag) {
-        window.gtag('event', 'click_manual_edit', {
-          'current_scene_edit_type': 'manual', // 수동 편집 모드
-          'scene_number': currentSceneNumber,  // 현재 도달한 씬 번호
-          'selected_genre': selectedGenre || 'none'
-        });
-
-        console.log("✅ GA4: click_manual_edit (manual) 전송 성공!");
-      }
-    } catch (e) {
-      console.error("❌ GA4 Manual Edit 추적 오류:", e);
-    }
-    // ------------------------------------------------
-
+ 
     // 🎬 V133.7: 진입 전 모든 메시지 버블의 높이 캡처
     const heights: Record<number, number> = {};
 
@@ -14926,20 +14881,7 @@ export default function CallNAskUnified({
           <button
             type="button"
             onClick={() => {
-              // --- 🚀 GA4 하단 유도 버튼 추적 ---
-              try {
-                if (window.gtag) {
-                  window.gtag("event", "click_ai_autofill_footer", {
-                    event_category: "engagement",
-                    location: "footer_sticky_bar",
-                    selected_genre: selectedGenre || "none",
-                  });
-
-                  console.log("✅ GA4: 하단 보라색 버튼 클릭 전송!");
-                }
-              } catch (e) {
-                console.error("GA4 Error:", e);
-              }
+            
               // 기존 기능 실행
               requestScenarioAutoRecommend();
             }}
@@ -14972,23 +14914,7 @@ export default function CallNAskUnified({
             type="button"
             disabled={!hasMinChars || !hasGenre}
             onClick={() => {
-              // --- 🚀 GA4 최종 전환(NEXT) 추적 시작 ---
-              try {
-                if (window.gtag) {
-                  window.gtag("event", "click_next_step", {
-                    event_category: "conversion",
-                    step: "complete_story_setup",
-                    is_ai_used: !!fanficOptions.aiSuggested, // AI를 썼는지 여부
-                    selected_genre: selectedGenre || "none", // 선택된 장르
-                    character_count: characterInputChips.length, // 캐릭터 수
-                  });
 
-                  console.log("✅ GA4: click_next_step 이벤트 전송 성공!");
-                }
-              } catch (e) {
-                console.error("❌ GA4 전환 추적 오류:", e);
-              }
-              // --- 🚀 GA4 추적 끝 ---
               // 🌍 V530.3: Multi-language genre labels based on selectedCountry
               const genreLabelsByLang: Record<
                 string,
@@ -15525,58 +15451,6 @@ export default function CallNAskUnified({
               <button
                 type="button"
                 onClick={() => {
-                  // --- 🚀 GA4 상세 추적 코드 시작 ---
-                  try {
-                    const autoFilledList = [];
-                    if (
-                      !(
-                        fanficOptions.tone &&
-                        (Array.isArray(fanficOptions.tone)
-                          ? fanficOptions.tone.length > 0
-                          : true)
-                      )
-                    )
-                      autoFilledList.push("tone");
-                    if (
-                      !(
-                        fanficOptions.style &&
-                        (Array.isArray(fanficOptions.style)
-                          ? fanficOptions.style.length > 0
-                          : true)
-                      )
-                    )
-                      autoFilledList.push("style");
-                    if (
-                      !(
-                        fanficOptions.plot &&
-                        (Array.isArray(fanficOptions.plot)
-                          ? fanficOptions.plot.length > 0
-                          : true)
-                      )
-                    )
-                      autoFilledList.push("plot");
-                    if (
-                      !(
-                        fanficOptions.trope &&
-                        (Array.isArray(fanficOptions.trope)
-                          ? fanficOptions.trope.length > 0
-                          : true)
-                      )
-                    )
-                      autoFilledList.push("trope");
-
-                    window.gtag("event", "click_ai_autofill", {
-                      event_category: "engagement",
-                      selected_genre: selectedGenre, // 장르 (로맨스, 판타지 등)
-                      filled_fields_list: autoFilledList.join(","), // 채워진 필드 목록 (예: "tone,plot")
-                      filled_count: autoFilledList.length, // 몇 개나 채웠는지
-                      is_fully_automated: autoFilledList.length === 4, // 4개 다 비어있었는지 여부
-                    });
-
-                  } catch (e) {
-                    console.error("GA4 Error:", e);
-                  }
-                  // --- 🚀 GA4 상세 추적 코드 끝 ---
 
                   // 빈 필드가 있는지 확인
                   const hasTone =

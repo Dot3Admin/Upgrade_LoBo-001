@@ -255,16 +255,7 @@ export function ReportModal({ isOpen, onClose, sharedPageId, snapshot, language 
     onSuccess: async (response) => {
       const data = await response.json();
       
-      // GA4 이벤트 발생
-      if (typeof window !== 'undefined' && (window as any).gtag) {
-        (window as any).gtag('event', 'report_submitted', {
-          report_id: data.reportId,
-          reason: selectedReason,
-          shared_page_id: sharedPageId,
-        });
-      }
-
-      toast({
+        toast({
         title: '✓',
         description: t.successMessage,
         duration: 5000,
