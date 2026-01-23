@@ -6821,6 +6821,22 @@ export default function CallNAskUnified({
       }
     }
 
+    // --- 🚀 GA4: 장르 확정 및 변경 추적 시작 (이어쓰기) ---
+    try {
+      if ((window as any).gtag) {
+        (window as any).gtag("event", "ai_direction_select", {
+          "selection_value": selectedGenre || activeScenarioGenreRef.current, // 확정된 장르명
+          "context": "mid_story", // 이어쓰기창
+          "is_ai_used": "false", // 장르는 유저가 직접 선택하므로 false 고정
+          "content_id": scenarioFields.title || "temp_id"
+        });
+        console.log("✅ GA4: 장르 확정/변경 전송 완료! 값:", selectedGenre || activeScenarioGenreRef.current);
+      }
+    } catch (e) {
+      console.error("GA4 Genre Select Error:", e);
+    }
+    // --- 🚀 GA4: 장르 확정 및 변경 추적 끝 ---
+
     // 🎬 Step 3: 새 Scene 생성 시 이전 Scene과 핵심 상황 중복 체크
     if (
       focusedSceneIndex === null &&
@@ -15080,6 +15096,23 @@ export default function CallNAskUnified({
                   topic,
                 },
               );
+
+              // --- 🚀 GA4: 장르 확정 및 변경 추적 시작 (Initial Entry) ---
+              try {
+                if ((window as any).gtag) {
+                  (window as any).gtag("event", "ai_direction_select", {
+                    "selection_value": selectedGenre, // 확정된 장르명
+                    "context": "first_scene", // 초기설정
+                    "is_ai_used": "false", // 장르는 유저가 직접 선택하므로 false 고정
+                    "content_id": scenarioFields.title || "temp_id"
+                  });
+                  console.log("✅ GA4: 장르 확정/변경 전송 완료! 값:", selectedGenre);
+                }
+              } catch (e) {
+                console.error("GA4 Genre Select Error:", e);
+              }
+              // --- 🚀 GA4: 장르 확정 및 변경 추적 끝 ---
+
               // V557: title은 저장 시 자동 생성 - NEXT 클릭 시 설정하지 않음
               submitQuestion(topic, false, characterInputChips[0]);
             }}
