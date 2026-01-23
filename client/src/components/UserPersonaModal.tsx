@@ -225,6 +225,22 @@ export function UserPersonaModal({ open, onOpenChange }: UserPersonaModalProps) 
       description: description.trim(),
     });
 
+    // --- 🚀 GA4: 내 프로필 설정 저장 완료 추적 시작 ---
+    try {
+      if ((window as any).gtag) {
+        (window as any).gtag("event", "profile_setup", {
+          "char_count": 1,              // '나'에 대한 설정이므로 기본값 1 전송
+          "content_id": "user_profile", // 프로필 설정임을 구분하기 위한 고유값
+          "field_id": "profile_popup",  // 발생 위치 (프로필 설정 팝업)
+          "is_ai_used": "false"         // 현재 UI상 직접 입력이므로 false 고정
+        });
+        console.log("✅ GA4: 내 프로필 설정(profile_setup) 전송 성공!");
+      }
+    } catch (e) {
+      console.error("GA4 Profile Setup Error:", e);
+    }
+    // --- 🚀 GA4: 내 프로필 설정 저장 완료 추적 끝 ---
+
     toast({
       title: t.profileSaved,
       description: `"${alias.trim()}" ${t.profileSavedDesc}`,
