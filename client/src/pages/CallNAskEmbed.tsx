@@ -224,8 +224,9 @@ export default function CallNAskEmbed() {
     );
   }
 
+  // 🚀 V585.3: 매끄러운 전환 - 배경 없이 페이드인만 적용
   return (
-    <div className="animate-fade-in" style={{ backgroundColor: '#0B0E14' }}>
+    <div className="animate-fade-in">
       <CallNAskUnified
         embedCode={embedCode!}
         guestToken={guestToken}
