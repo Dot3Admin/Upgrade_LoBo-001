@@ -99,12 +99,12 @@
     "turns": "turnos",
     "authorWriting": "O autor está escrevendo a Cena {{scene}}...",
     "loadingMessages": {
-      "early1": "Sua cena está sendo criada...",
-      "early2": "Tecendo sua história...",
-      "mid1": "A cena está ganhando vida...",
-      "mid2": "Os personagens começam a se mover...",
-      "late1": "A cena está respirando agora...",
-      "late2": "Os personagens estão entrando em cena..."
+      "early1": "Sua cena está tomando forma…",
+      "early2": "A história começa a se revelar…",
+      "mid1": "A cena ganha vida…",
+      "mid2": "Os personagens começam a se mover…",
+      "late1": "A cena começa a respirar…",
+      "late2": "Os personagens entram em cena…"
     },
     "directSceneContext": "Contexto Direto de Cena"
   },
