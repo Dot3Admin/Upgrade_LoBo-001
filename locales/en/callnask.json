@@ -103,12 +103,12 @@
     "turns": "turns",
     "authorWriting": "The author is writing Scene {{scene}}...",
     "loadingMessages": {
-      "early1": "Your scene is being crafted...",
-      "early2": "Weaving your story...",
-      "mid1": "The scene is coming alive...",
-      "mid2": "Characters are starting to move...",
-      "late1": "The scene is breathing now...",
-      "late2": "Characters are entering the frame..."
+      "early1": "Your scene is taking shape…",
+      "early2": "Opening the story…",
+      "mid1": "The scene is coming to life…",
+      "mid2": "Characters are starting to move…",
+      "late1": "The scene begins to breathe…",
+      "late2": "Characters step into the frame…"
     },
     "directSceneContext": "Direct Scene Context"
   },
