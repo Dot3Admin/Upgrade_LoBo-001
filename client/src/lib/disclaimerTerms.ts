@@ -1,3 +1,5 @@
+import { CountryCode } from "@/lib/countryConfig";
+
 export type DisclaimerSection = {
   h: string;
   p: string[];
@@ -1284,9 +1286,8 @@ export const DISCLAIMER_TERMS: Record<DisclaimerLanguage, DisclaimerContent> = {
         ],
       },
     ],
-  };
-
-import { CountryCode } from "@/lib/countryConfig";
+  },
+};
 
 const COUNTRY_TO_DISCLAIMER_LANG: Partial<
   Record<CountryCode, DisclaimerLanguage>
