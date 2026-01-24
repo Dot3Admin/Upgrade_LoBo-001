@@ -10768,8 +10768,8 @@ export default function CallNAskUnified({
       // 1초 타이머 대신 화면에 메시지가 표시된 후에만 리셋
       if (regenerationJustCompletedRef.current) {
         // displayedMessages가 비어있으면 새 컨텐츠 표시를 위해 즉시 리셋
-        if (displayedMessages.length > 0) {
-          console.log(`[🎬 V592.1] displayedMessages 확인됨 - regeneration flag 안전 리셋`);
+        if (displayedMessages.length > 0 || baseMessages.length > 0) {
+          console.log(`[🎬 V592.1] displayedMessages 또는 baseMessages 확인됨 - regeneration flag 안전 리셋`);
           regenerationJustCompletedRef.current = false;
         } else if (baseMessages.length === 0 && !isLoading) {
           // 🛡️ V592.7: 서버가 빈 히스토리를 확인하고 로딩 완료되면 fail-safe 리셋
