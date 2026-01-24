@@ -7048,6 +7048,7 @@ export default function CallNAskUnified({
       sceneHistoryLength: sceneHistory.length,
     });
 
+    console.log("[TEMP_LANGUAGE_TRACE] handleDirectorsNoteSubmit - selectedCountry:", selectedCountry);
     // 🚀 GA4: next_scene_confirm 추적 - 다음 씬 생성 버튼 클릭
     const isEdited = directorsNoteMode === "edit";
     trackNextSceneConfirm(sceneHistory.length + 1, aiSuggestUsedRef.current, isEdited);
@@ -11773,6 +11774,7 @@ export default function CallNAskUnified({
   // 🌍 국가/언어 변경 핸들러 - i18next 연동
   const handleCountryChange = (country: CountryCode) => {
     setSelectedCountry(country);
+    console.log("[TEMP_LANGUAGE_TRACE] handleCountryChange - BEFORE:", { prevCountry: selectedCountry, newCountry: country });
     localStorage.setItem("summon_country", country);
 
     // 🌐 i18next 언어 변경 (localStorage 자동 저장)
@@ -14400,6 +14402,7 @@ export default function CallNAskUnified({
         }
       }
 
+      console.log("[TEMP_LANGUAGE_TRACE] scenarioMutation.mutate (submitQuestion) - PAYLOAD:", { selectedCountry, effectiveLanguage, storyLanguage });
       scenarioMutation.mutate({
         question: input,
         mainCharacter: extractedMainCharacter,
@@ -14598,6 +14601,7 @@ export default function CallNAskUnified({
     }
 
 
+    console.log("[TEMP_LANGUAGE_TRACE] scenarioMutation.mutate (hotTopic) - PAYLOAD:", { selectedCountry, storyLanguage, i18nLanguage: i18n.language });
     scenarioMutation.mutate({
       question: fullQuestion,
       mainCharacter: characterName,
