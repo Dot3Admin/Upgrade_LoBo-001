@@ -10759,9 +10759,15 @@ export default function CallNAskUnified({
       });
 
       // 🎬 V563.4: 재생성 직후 플래그 리셋 - 다음 query부터 정상 필터링 재개
+      // 🐛 V590.5: 즉시 리셋하지 않고 1초 후 리셋 - Step 204 세션 정리(500ms)보다 나중에 실행되도록
       if (regenerationJustCompletedRef.current) {
-        console.log("[🎬 V563.4] Regeneration just completed flag reset");
-        regenerationJustCompletedRef.current = false;
+        console.log("[🎬 V563.4] Regeneration just completed - scheduling delayed flag reset (1s)");
+        setTimeout(() => {
+          if (regenerationJustCompletedRef.current) {
+            console.log("[🎬 V563.4] Regeneration flag reset after 1s delay");
+            regenerationJustCompletedRef.current = false;
+          }
+        }, 1000);
       }
 
       // 🔍 Debug: Check sources in messages (주석 처리 - 과도한 로그 출력 방지)
@@ -15007,6 +15013,13 @@ export default function CallNAskUnified({
         // 🎬 V569.1: 재생성 직후에는 세션 클리어 스킵 (서버 메시지 수신 대기)
         if (regenerationJustCompletedRef.current) {
           console.log(`[🎯 Step 204] Session cleanup skipped: regeneration just completed`);
+          return;
+        }
+
+        // 🐛 V590.5: 크리에이티브 장르에서는 세션 정리 스킵 - 팬픽 모드에서 메시지 유지
+        const isCreativeModeForCleanup = isCreativeGenreFE(selectedGenre) || isCreativeGenreFE(activeScenarioGenreRef.current);
+        if (isCreativeModeForCleanup) {
+          console.log(`[🎯 Step 204] Session cleanup skipped: creative mode active`);
           return;
         }
 
