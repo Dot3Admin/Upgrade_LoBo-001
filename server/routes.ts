@@ -8437,22 +8437,67 @@ ${jsonKeys.map((k: string) => `  "${k}": "..."`).join(',\n')}
       res.json(scenarioData);
     } catch (error: any) {
       console.error("[🎬 V126.0] Scenario suggest error:", error);
-      // 에러 시 fallback 값 반환 (V521.3: 드롭다운 포함)
-      const { emptyFields, emptyDropdowns } = req.body;
+      // 🌍 V597: 에러 시 languageCode 기반 다국어 fallback 반환
+      const { emptyFields, emptyDropdowns, languageCode } = req.body;
+      const lang = languageCode || 'ko';
+      
+      // V597: 다국어 fallback 맵
+      const fallbackI18n: Record<string, Record<string, string>> = {
+        ko: {
+          coreSituation: '두 인물이 처음으로 본심을 드러내는 긴장된 순간',
+          time: '현재 시점', location: '대화의 장',
+          worldview: '다양한 입장이 충돌하는 상황',
+          plot: '각자의 관점에서 주장을 펼치며 대화가 시작된다',
+          relationshipCustom: '운명적인 만남', locationCustom: '비밀스러운 장소',
+          timeCustom: '현재', hookCustom: '우연한 계기',
+          tropeCustom: '운명의 만남', toneCustom: '감성적인', styleCustom: '서정적'
+        },
+        en: {
+          coreSituation: 'A tense moment when two characters reveal their true feelings for the first time',
+          time: 'Present day', location: 'A place for dialogue',
+          worldview: 'A situation where different perspectives collide',
+          plot: 'A conversation begins as each expresses their point of view',
+          relationshipCustom: 'A fateful encounter', locationCustom: 'A mysterious place',
+          timeCustom: 'Now', hookCustom: 'A chance occurrence',
+          tropeCustom: 'Destined meeting', toneCustom: 'Emotional', styleCustom: 'Lyrical'
+        },
+        jp: {
+          coreSituation: '二人の人物が初めて本心を明かす緊張の瞬間',
+          time: '現在', location: '対話の場',
+          worldview: '様々な立場が衝突する状況',
+          plot: 'それぞれの視点から主張を展開し、会話が始まる',
+          relationshipCustom: '運命的な出会い', locationCustom: '秘密の場所',
+          timeCustom: '現在', hookCustom: '偶然のきっかけ',
+          tropeCustom: '運命の出会い', toneCustom: '感情的な', styleCustom: '叙情的'
+        },
+        zh: {
+          coreSituation: '两人首次展露真心的紧张时刻',
+          time: '现在', location: '对话之地',
+          worldview: '各种立场相互碰撞的情况',
+          plot: '各自从自己的角度阐述观点,对话开始了',
+          relationshipCustom: '命运般的相遇', locationCustom: '神秘的地方',
+          timeCustom: '现在', hookCustom: '偶然的契机',
+          tropeCustom: '命中注定', toneCustom: '感性的', styleCustom: '抒情的'
+        }
+      };
+      // V597.1: 언어 코드 정규화 (ja ↔ jp 호환성)
+      const normalizedLang = lang === 'ja' ? 'jp' : lang;
+      
+      const fb = fallbackI18n[normalizedLang] || fallbackI18n.en || fallbackI18n.ko;
       const fallback: Record<string, string> = {};
-      if (emptyFields?.includes('coreSituation')) fallback.coreSituation = '두 인물이 처음으로 본심을 드러내는 긴장된 순간';
-      if (emptyFields?.includes('time')) fallback.time = '현재 시점';
-      if (emptyFields?.includes('location')) fallback.location = '대화의 장';
-      if (emptyFields?.includes('worldview')) fallback.worldview = '다양한 입장이 충돌하는 상황';
-      if (emptyFields?.includes('plot')) fallback.plot = '각자의 관점에서 주장을 펼치며 대화가 시작된다';
+      if (emptyFields?.includes('coreSituation')) fallback.coreSituation = fb.coreSituation;
+      if (emptyFields?.includes('time')) fallback.time = fb.time;
+      if (emptyFields?.includes('location')) fallback.location = fb.location;
+      if (emptyFields?.includes('worldview')) fallback.worldview = fb.worldview;
+      if (emptyFields?.includes('plot')) fallback.plot = fb.plot;
       // V521.3: 드롭다운 fallback
-      if (emptyDropdowns?.includes('relationship')) fallback.relationshipCustom = '운명적인 만남';
-      if (emptyDropdowns?.includes('location')) fallback.locationCustom = '비밀스러운 장소';
-      if (emptyDropdowns?.includes('time')) fallback.timeCustom = '현재';
-      if (emptyDropdowns?.includes('hook')) fallback.hookCustom = '우연한 계기';
-      if (emptyDropdowns?.includes('trope')) fallback.tropeCustom = '운명의 만남';
-      if (emptyDropdowns?.includes('tone')) fallback.toneCustom = '감성적인';
-      if (emptyDropdowns?.includes('style')) fallback.styleCustom = '서정적';
+      if (emptyDropdowns?.includes('relationship')) fallback.relationshipCustom = fb.relationshipCustom;
+      if (emptyDropdowns?.includes('location')) fallback.locationCustom = fb.locationCustom;
+      if (emptyDropdowns?.includes('time')) fallback.timeCustom = fb.timeCustom;
+      if (emptyDropdowns?.includes('hook')) fallback.hookCustom = fb.hookCustom;
+      if (emptyDropdowns?.includes('trope')) fallback.tropeCustom = fb.tropeCustom;
+      if (emptyDropdowns?.includes('tone')) fallback.toneCustom = fb.toneCustom;
+      if (emptyDropdowns?.includes('style')) fallback.styleCustom = fb.styleCustom;
       res.json(fallback);
     }
   });
