@@ -9607,19 +9607,19 @@ export default function CallNAskUnified({
           ? ` (Watch Mode ${watchModeEditCount.skipped}개는 세션 내에서만 유지)`
           : "";
 
-
-      // 🚀 GA4: 편집 저장 완료 추적
-      if (editStartTimeRef.current > 0) {
-        // 편집된 전체 내용의 단어 수 계산
-        const allContent = Object.values(directorEditedMessages)
-          .map((edit: any) => edit.content || '')
-          .join(' ');
-        const finalWordCount = allContent.split(/\s+/).filter((w: string) => w.length > 0).length;
+      // 🚀 GA4: Save 버튼 클릭 시 항상 추적 (편집 여부 무관)
+      {
         const sceneIndex = displayedMessages.length > 0 ? displayedMessages.length : 1;
-        const editDuration = Math.floor((Date.now() - editStartTimeRef.current) / 1000);
-        const charCount = allContent.length;
+        const hasEdits = editStartTimeRef.current > 0;
+        const editDuration = hasEdits ? Math.floor((Date.now() - editStartTimeRef.current) / 1000) : 0;
+        const allContent = hasEdits
+          ? Object.values(directorEditedMessages)
+              .map((edit: any) => edit.content || '')
+              .join(' ')
+          : '';
+        const charCount = hasEdits ? allContent.length : 0;
         trackSceneSaveEdit(editingFanficId || 'unknown', sceneIndex, editDuration, charCount);
-        editStartTimeRef.current = 0; // 중복 추적 방지
+        editStartTimeRef.current = 0;
       }
 
       toast({
