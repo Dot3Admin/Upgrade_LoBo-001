@@ -79,6 +79,28 @@ function Router() {
     }
   }, [isSummonDomain, location, setLocation]);
   
+  // 🚀 GA4: Viral tracking - 공유 링크로 접속한 사용자 추적
+  useEffect(() => {
+    const urlParams = new URLSearchParams(window.location.search);
+    const referrerId = urlParams.get('ref');
+    const utmSource = urlParams.get('utm_source');
+    
+    // ref 파라미터가 있으면 공유 링크로 접속한 것
+    if (referrerId && (window as any).gtag) {
+      // 콘텐츠 ID 추출 (예: /share/abc123 → abc123)
+      const pathParts = window.location.pathname.split('/');
+      const contentId = pathParts[pathParts.length - 1] || 'unknown';
+      
+      (window as any).gtag('event', 'shared_link_open', {
+        'summon_visitor_id': localStorage.getItem('summon_visitor_id'),
+        'referrer_id': referrerId,
+        'content_id': contentId,
+        'utm_source': utmSource || 'direct'
+      });
+      console.log(`✅ [GA4] shared_link_open 추적: referrer=${referrerId}, content=${contentId}`);
+    }
+  }, []); // 최초 로드시 1회만 실행
+  
   // 운영자 권한 확인
   const isAdmin = user?.role === 'master_admin' || user?.role === 'operation_admin' || user?.role === 'agent_admin';
   
