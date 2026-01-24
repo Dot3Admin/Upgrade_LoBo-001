@@ -10694,11 +10694,15 @@ export default function CallNAskUnified({
   >({
     queryKey: messagesQueryKey,
     // 🔥 Step 125: HOME 모드에서는 쿼리 비활성화 - refetch로 인한 메시지 중첩 방지
-    enabled: !!guestToken && viewMode === "CHAT",
+    // 🛡️ V593.2: viewMode 조건 제거 - 순환 의존성 해결 (HOME에서도 초기 fetch 허용)
+    // 🛡️ V593.3: HOME에서도 첫 fetch 허용하되, Step 123이 CHAT 전환 처리
+    // viewMode가 HOME이고 초기화되지 않았으면 첫 fetch 허용, 이후에는 CHAT에서만 refetch
+    enabled: !!guestToken && (viewMode === "CHAT" || !hasInitializedViewModeRef.current),
     refetchInterval: viewMode === "CHAT" ? 3000 : false,
     // 🛡️ Step 126: 캐시된 빈 배열을 3초간 신선하게 유지
     // handleGoHome에서 setQueryData로 빈 배열 설정 후 DELETE 완료 전까지 서버 요청 방지
-    staleTime: 3000,
+    // 🛡️ V593.1: staleTime을 0으로 변경 - 메시지 동기화 시 캐시 문제 방지
+    staleTime: 0,
     queryFn: async () => {
       const response = await fetch(`/api/embed/${embedCode}/messages`, {
         headers: {
@@ -11728,7 +11732,9 @@ export default function CallNAskUnified({
 
   const { data: trendingTopics = [] } = useQuery<TrendingTopic[]>({
     queryKey: [`/api/embed/${embedCode}/trending`],
-    enabled: !!guestToken,
+    // 🛡️ V593.3: HOME에서도 첫 fetch 허용하되, Step 123이 CHAT 전환 처리
+    // viewMode가 HOME이고 초기화되지 않았으면 첫 fetch 허용, 이후에는 CHAT에서만 refetch
+    enabled: !!guestToken && (viewMode === "CHAT" || !hasInitializedViewModeRef.current),
     queryFn: async () => {
       const response = await fetch(`/api/embed/${embedCode}/trending`, {
         headers: {
@@ -11952,7 +11958,8 @@ export default function CallNAskUnified({
         );
 
         // 메시지 캐시 무효화
-        queryClient.invalidateQueries({
+        // 🛡️ V593.0: refetchQueries로 변경 - invalidateQueries는 즉시 refetch를 보장하지 않음
+      queryClient.refetchQueries({
           queryKey: ["embed", embedCode, "messages"],
         });
 
@@ -12570,7 +12577,8 @@ export default function CallNAskUnified({
         }
       }
 
-      await queryClient.invalidateQueries({
+      await // 🛡️ V593.0: refetchQueries로 변경 - invalidateQueries는 즉시 refetch를 보장하지 않음
+      queryClient.refetchQueries({
         queryKey: [`/api/embed/${embedCode}/agents`],
       });
 
@@ -12707,7 +12715,8 @@ export default function CallNAskUnified({
         return;
       }
       setMessageInput("");
-      queryClient.invalidateQueries({
+      // 🛡️ V593.0: refetchQueries로 변경 - invalidateQueries는 즉시 refetch를 보장하지 않음
+      queryClient.refetchQueries({
         queryKey: ["embed", embedCode, "messages", chatSessionIdRef.current],
       });
 
@@ -12896,7 +12905,8 @@ export default function CallNAskUnified({
           `[🎯 Step 59] Character "${data.declinedCharacter}" declined - no verified statement`,
         );
         // 메시지 새로고침 (거부 메시지가 브로드캐스트되었을 수 있음)
-        queryClient.invalidateQueries({
+        // 🛡️ V593.0: refetchQueries로 변경 - invalidateQueries는 즉시 refetch를 보장하지 않음
+      queryClient.refetchQueries({
           queryKey: ["embed", embedCode, "messages", chatSessionIdRef.current],
         });
 
@@ -12939,7 +12949,8 @@ export default function CallNAskUnified({
       }
 
       // 🔧 Fix: 로딩은 mutation 호출 전에 설정됨 (여기서 제거)
-      queryClient.invalidateQueries({
+      // 🛡️ V593.0: refetchQueries로 변경 - invalidateQueries는 즉시 refetch를 보장하지 않음
+      queryClient.refetchQueries({
         queryKey: ["embed", embedCode, "messages", chatSessionIdRef.current],
       });
 
@@ -13149,7 +13160,8 @@ export default function CallNAskUnified({
         return;
       }
 
-      queryClient.invalidateQueries({
+      // 🛡️ V593.0: refetchQueries로 변경 - invalidateQueries는 즉시 refetch를 보장하지 않음
+      queryClient.refetchQueries({
         queryKey: ["embed", embedCode, "messages", chatSessionIdRef.current],
       });
 
@@ -14587,7 +14599,8 @@ export default function CallNAskUnified({
       setSelectedAgentId(agentId);
       setShowManageModal(false);
 
-      await queryClient.invalidateQueries({
+      await // 🛡️ V593.0: refetchQueries로 변경 - invalidateQueries는 즉시 refetch를 보장하지 않음
+      queryClient.refetchQueries({
         queryKey: [`/api/embed/${embedCode}/agents`],
       });
 
