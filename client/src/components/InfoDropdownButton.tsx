@@ -111,7 +111,6 @@ export function InfoDropdownButton({
               >
                 <item.icon size={18} className="text-purple-500 shrink-0" />
                 <span className="text-sm font-medium flex-1">{item.label}</span>
-                <ChevronRight size={14} className="text-slate-400" />
               </button>
             ))}
           </div>
