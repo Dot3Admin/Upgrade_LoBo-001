@@ -66,6 +66,14 @@ export function InfoDropdownButton({
       label: isKorean ? '오류 제보 및 제안하기' : 'Report Bugs & Suggest',
       onClick: () => {
         setShowDropdown(false);
+        // 🚀 GA4: bug_report_click 추적
+        if (typeof window !== 'undefined' && (window as any).gtag) {
+          (window as any).gtag('event', 'bug_report_click', {
+            'summon_visitor_id': localStorage.getItem('summon_visitor_id'),
+            'from_location': 'info_dropdown'
+          });
+          console.log('✅ [GA4] bug_report_click: from info_dropdown');
+        }
         window.location.href = 'mailto:dev@dot3company.com?subject=[myDelu Feedback]';
       }
     }

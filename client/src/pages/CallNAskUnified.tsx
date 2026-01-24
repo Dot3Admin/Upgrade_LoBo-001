@@ -2386,23 +2386,38 @@ const trackFirstSceneSuccess = (startTime: number, wordCount: number): void => {
 };
 
 /**
- * 🚀 GA4: 씬 수동 편집 및 저장 추적
- * [EVENT] scene_manual_edit: 유저가 직접 내용을 수정하고 저장을 완료함
+ * 🚀 GA4: 스토리 관리 및 유틸리티 추적
+ * [EVENT] scene_save_edit: 유저가 씬 내용을 직접 수정/작성 후 [Save] 클릭
+ * [EVENT] pen_name_setup: 필명(펜네임) 설정 및 저장 완료 시
  */
-const trackSceneManualEditSave = (index: number, editStartTime: number, finalWordCount: number): void => {
+
+// 1. 유저가 직접 쓴 글을 저장할 때
+const trackSceneSaveEdit = (storyId: string, sceneIdx: number, editDuration: number, charCount: number): void => {
   if (typeof window === 'undefined' || !(window as any).gtag) return;
 
-  // 편집 시작(Edit 클릭)부터 저장 완료까지 걸린 시간 계산 (초 단위)
-  const editDuration = Math.floor((Date.now() - editStartTime) / 1000);
-
-  (window as any).gtag('event', 'scene_manual_edit', {
+  (window as any).gtag('event', 'scene_save_edit', {
     'summon_visitor_id': localStorage.getItem('summon_visitor_id'),
-    'scene_index': index,
-    'word_count': finalWordCount,
-    'edit_duration': editDuration
+    'content_id': storyId,
+    'scene_index': sceneIdx,
+    'edit_duration': editDuration,
+    'edit_char_count': charCount,
+    'save_location': 'editor_main'
   });
+  console.log(`💾 [GA4] scene_save_edit: Scene ${sceneIdx}, ${editDuration}초, ${charCount} chars`);
+};
 
-  console.log(`✅ [GA4] scene_manual_edit 추적: Scene ${index}, ${editDuration}초, ${finalWordCount} words`);
+// 2. 필명(펜네임) 설정 및 저장 완료 시
+const trackPenNameSetup = (startTime: number, isUpdate: boolean): void => {
+  if (typeof window === 'undefined' || !(window as any).gtag) return;
+  
+  const duration = Math.floor((Date.now() - startTime) / 1000);
+  
+  (window as any).gtag('event', 'pen_name_setup', {
+    'summon_visitor_id': localStorage.getItem('summon_visitor_id'),
+    'pen_name_setup_time': duration,
+    'is_update': isUpdate ? 'true' : 'false'
+  });
+  console.log(`✅ [GA4] pen_name_setup: ${duration}초, isUpdate=${isUpdate}`);
 };
 
 /**
@@ -2549,6 +2564,7 @@ export default function CallNAskUnified({
   const [nicknameAvailable, setNicknameAvailable] = useState<boolean | null>(
     null,
   );
+  const nicknameModalOpenTimeRef = useRef<number>(0); // 🚀 GA4: pen_name_setup timing
 
   // 📜 V530: Disclaimer Modal
   const [showDisclaimerModal, setShowDisclaimerModal] = useState(false);
@@ -9600,7 +9616,9 @@ export default function CallNAskUnified({
           .join(' ');
         const finalWordCount = allContent.split(/\s+/).filter((w: string) => w.length > 0).length;
         const sceneIndex = displayedMessages.length > 0 ? displayedMessages.length : 1;
-        trackSceneManualEditSave(sceneIndex, editStartTimeRef.current, finalWordCount);
+        const editDuration = Math.floor((Date.now() - editStartTimeRef.current) / 1000);
+        const charCount = allContent.length;
+        trackSceneSaveEdit(editingFanficId || 'unknown', sceneIndex, editDuration, charCount);
         editStartTimeRef.current = 0; // 중복 추적 방지
       }
 
@@ -17350,6 +17368,8 @@ export default function CallNAskUnified({
                       description: `"${nicknameInput}"(으)로 설정되었습니다.`,
                     });
 
+                    const isUpdate = nickname !== nicknameInput && nickname !== null && nickname !== "";
+                    trackPenNameSetup(nicknameModalOpenTimeRef.current, isUpdate);
                     setShowNicknameModal(false);
                   } else {
                     setNicknameError(result.error || "설정에 실패했습니다.");
@@ -17655,6 +17675,7 @@ export default function CallNAskUnified({
                             setNicknameInput(nickname || "");
                             setNicknameError(null);
                             setNicknameAvailable(null);
+                            nicknameModalOpenTimeRef.current = Date.now();
                             setShowNicknameModal(true);
                           }}
                           className="flex items-center gap-2 cursor-pointer text-purple-700 focus:bg-purple-200 focus:text-purple-800"
