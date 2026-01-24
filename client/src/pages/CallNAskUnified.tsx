@@ -2386,27 +2386,28 @@ const trackFirstSceneSuccess = (startTime: number, wordCount: number): void => {
 };
 
 /**
- * 🚀 GA4: 스토리 관리 및 유틸리티 추적
- * [EVENT] scene_save_edit: 유저가 씬 내용을 직접 수정/작성 후 [Save] 클릭
- * [EVENT] pen_name_setup: 필명(펜네임) 설정 및 저장 완료 시
+ * 🚀 GA4: 스토리 관리 최종 통합 코드
+ * [EVENT] scene_save_edit: 씬 저장 (편집 여부 상관없이 클릭 시 발생)
+ * [EVENT] pen_name_setup: 필명 저장 (is_pen_name_update 사용)
+ * [EVENT] story_complete_save: 소설 완결
  */
 
-// 1. 유저가 직접 쓴 글을 저장할 때
-const trackSceneSaveEdit = (storyId: string, sceneIdx: number, editDuration: number, charCount: number): void => {
+// 1. 유저가 씬에서 [Save] 버튼을 누를 때 (편집 여부 무관)
+const trackSceneSaveEdit = (storyId: string, sceneIdx: number, isUpdate: boolean, charCount: number = 0): void => {
   if (typeof window === 'undefined' || !(window as any).gtag) return;
 
   (window as any).gtag('event', 'scene_save_edit', {
     'summon_visitor_id': localStorage.getItem('summon_visitor_id'),
     'content_id': storyId,
     'scene_index': sceneIdx,
-    'edit_duration': editDuration,
+    'is_update': isUpdate ? 'true' : 'false',
     'edit_char_count': charCount,
     'save_location': 'editor_main'
   });
-  console.log(`💾 [GA4] scene_save_edit: Scene ${sceneIdx}, ${editDuration}초, ${charCount} chars`);
+  console.log(`💾 [GA4] scene_save_edit: Scene ${sceneIdx}, isUpdate=${isUpdate}, ${charCount} chars`);
 };
 
-// 2. 필명(펜네임) 설정 및 저장 완료 시
+// 2. 필명(펜네임) 설정 완료 시
 const trackPenNameSetup = (startTime: number, isUpdate: boolean): void => {
   if (typeof window === 'undefined' || !(window as any).gtag) return;
   
@@ -2415,9 +2416,22 @@ const trackPenNameSetup = (startTime: number, isUpdate: boolean): void => {
   (window as any).gtag('event', 'pen_name_setup', {
     'summon_visitor_id': localStorage.getItem('summon_visitor_id'),
     'pen_name_setup_time': duration,
-    'is_update': isUpdate ? 'true' : 'false'
+    'is_pen_name_update': isUpdate ? 'true' : 'false'
   });
-  console.log(`✅ [GA4] pen_name_setup: ${duration}초, isUpdate=${isUpdate}`);
+  console.log(`✅ [GA4] pen_name_setup: ${duration}초, isPenNameUpdate=${isUpdate}`);
+};
+
+// 3. 소설 완결 버튼 클릭 시
+const trackStoryComplete = (storyId: string, totalWords: number, totalScenes: number): void => {
+  if (typeof window === 'undefined' || !(window as any).gtag) return;
+
+  (window as any).gtag('event', 'story_complete_save', {
+    'summon_visitor_id': localStorage.getItem('summon_visitor_id'),
+    'content_id': storyId,
+    'total_word_count': totalWords,
+    'total_scenes': totalScenes
+  });
+  console.log(`🏁 [GA4] story_complete_save: ${storyId}, ${totalWords} words, ${totalScenes} scenes`);
 };
 
 /**
@@ -9611,15 +9625,14 @@ export default function CallNAskUnified({
       {
         const sceneIndex = displayedMessages.length > 0 ? displayedMessages.length : 1;
         const hasEdits = editStartTimeRef.current > 0;
-        const editDuration = hasEdits ? Math.floor((Date.now() - editStartTimeRef.current) / 1000) : 0;
         const allContent = hasEdits
           ? Object.values(directorEditedMessages)
               .map((edit: any) => edit.content || '')
               .join(' ')
           : '';
         const charCount = hasEdits ? allContent.length : 0;
-        trackSceneSaveEdit(editingFanficId || 'unknown', sceneIndex, editDuration, charCount);
-        editStartTimeRef.current = 0;
+        const isUpdate = sceneIndex > 1; // 2번째 씬부터는 업데이트
+        trackSceneSaveEdit(editingFanficId || 'unknown', sceneIndex, isUpdate, charCount);
       }
 
       toast({

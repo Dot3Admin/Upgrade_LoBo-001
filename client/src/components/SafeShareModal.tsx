@@ -30,6 +30,19 @@ const trackShareLinkCopy = (contentId: string, shareUrl: string): void => {
   });
   console.log(`✅ [GA4] share_link_copy 추적: ${contentId}`);
 };
+// 🚀 GA4: story_complete_save - 소설 완결 (공유 시 발생)
+const trackStoryComplete = (contentId: string, totalWordCount: number, totalScenes: number): void => {
+  if (typeof window === 'undefined' || !(window as any).gtag) return;
+  
+  (window as any).gtag('event', 'story_complete_save', {
+    'summon_visitor_id': localStorage.getItem('summon_visitor_id'),
+    'content_id': contentId,
+    'total_word_count': totalWordCount,
+    'total_scenes': totalScenes
+  });
+  console.log(`🏁 [GA4] story_complete_save: ${contentId}, ${totalWordCount} words, ${totalScenes} scenes`);
+};
+
 
 type MainStep = 1 | 2 | 3 | 4;
 
@@ -276,6 +289,16 @@ export function SafeShareModal({
       
       // 🚀 GA4: share_link_copy 추적
       trackShareLinkCopy(currentShareId || '', fullUrl);
+      
+      // 🚀 GA4: story_complete_save 추적 (fanfic 정보 사용)
+      if (fanfic) {
+        const totalWordCount = fanfic.turns?.reduce((sum, turn) => {
+          const content = turn.content || turn.rawContent || '';
+          return sum + content.split(/\s+/).filter((w: string) => w.length > 0).length;
+        }, 0) || 0;
+        const totalScenes = fanfic.sceneCount || 1;
+        trackStoryComplete(currentShareId || fanfic.id, totalWordCount, totalScenes);
+      }
       
       setIsCopied(true);
       setTimeout(() => setIsCopied(false), 2000);
