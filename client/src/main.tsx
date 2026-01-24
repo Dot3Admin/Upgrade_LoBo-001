@@ -16,6 +16,43 @@ if (import.meta.env.DEV) {
 }
 // --- DEBUG CODE END ---
 
+/**
+ * 🚀 GA4: 사이트 첫 방문 및 유입 경로 추적 시작
+ * [EVENT 01] anonymous_session_start
+ * 트리거: 사용자가 처음 사이트 방문 시 (Landing)
+ */
+// ------------------------------------------------------------
+// TypeScript 전역 선언: index.html에 정의된 gtag 사용
+declare global {
+  interface Window {
+    gtag: (command: string, eventName: string, eventParams?: Record<string, any>) => void;
+  }
+}
+
+const trackEntryAndSession = (): void => {
+  if (typeof window === 'undefined' || !window.gtag) return;
+
+  const urlParams = new URLSearchParams(window.location.search);
+  const refId = urlParams.get('ref') || 'none';
+  const utmSource = urlParams.get('utm_source') || 'organic';
+
+  window.gtag('event', 'anonymous_session_start', {
+    'source': utmSource,
+    'referrer_id': refId,
+    'medium': urlParams.get('utm_medium') || 'direct',
+    'is_viral': refId !== 'none' ? 'true' : 'false',
+    'country': navigator.language,
+    'platform_name': 'myDelu_web',
+    'entry_url': window.location.pathname
+  });
+
+  console.log("✅ [GA4] 첫 방문 유입 추적 활성화:", { utmSource, refId });
+};
+
+trackEntryAndSession();
+// ------------------------------------------------------------
+// 🚀 GA4: 사이트 첫 방문 및 유입 경로 추적 종료
+
 import { createRoot } from "react-dom/client";
 import App from "./App";
 import "./index.css";
