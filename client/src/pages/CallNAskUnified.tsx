@@ -11103,13 +11103,24 @@ export default function CallNAskUnified({
       return;
     }
 
+    // 🔧 V591.0: 서버 메시지가 있으면 activeScenarioGenreRef 복구
+    // handleGoHome 등으로 ref가 null이 되어도 메시지 메타데이터에서 장르 복구
+    if (messages.length > 0 && !activeScenarioGenreRef.current) {
+      const firstMsgGenre = (messages[0] as any)?.metadata?.sceneGenre;
+      if (firstMsgGenre && isCreativeGenreFE(firstMsgGenre)) {
+        activeScenarioGenreRef.current = firstMsgGenre;
+        console.log("[🔧 V591.0] activeScenarioGenreRef recovered from message metadata:", firstMsgGenre);
+      }
+    }
+
     // 🛡️ Step 126: 현재 세션 시작 시간 이후의 메시지만 처리
-    // 🐛 V590.4: 크리에이티브 장르에서는 세션 필터 건너뛰기
+    // 🐛 V591.1: 서버 메시지가 있으면 세션 필터 건너뛰기 - 장르와 무관하게 서버 데이터 신뢰
+    const hasServerMessages = messages.length > 0;
     const isCreativeModeForEffect = isCreativeGenreFE(selectedGenre) || isCreativeGenreFE(activeScenarioGenreRef.current);
-    // (queryFn에서도 필터링하지만, 여기서 이중 체크)
     const currentSessionStart = sessionStartTimeRef.current;
-    const sessionFilteredMessages = isCreativeModeForEffect ? messages : messages.filter((msg) => {
-      if (!msg.createdAt) return true; // createdAt이 없으면 새 메시지로 간주
+    // 서버에서 메시지가 반환되면 세션 필터 건너뛰기 (장르 무관)
+    const sessionFilteredMessages = hasServerMessages ? messages : messages.filter((msg) => {
+      if (!msg.createdAt) return true;
       const msgTime = new Date(msg.createdAt).getTime();
       return isNaN(msgTime) || msgTime >= currentSessionStart - 1000;
     });
@@ -11123,28 +11134,38 @@ export default function CallNAskUnified({
 
     // 메시지가 비어있으면 UI 클리어
     // 🎬 V160.9: 단, 불러온 팬픽이 있으면 클리어하지 않음
-    // loadedDisplayedMessagesLengthRef > 0 이면 라이브러리에서 불러온 콘텐츠가 있는 상태
     // 🎬 V569.2: Scene 재생성 중에도 클리어 방지
+    // 🔧 V591.2: 서버에서 메시지가 반환되면 절대 클리어하지 않음 - 서버 데이터 신뢰
     if (!sessionFilteredMessages || sessionFilteredMessages.length === 0) {
       const isLibraryLoaded = loadedDisplayedMessagesLengthRef.current > 0;
-      // 🎬 V569.2: 재생성 중일 때도 클리어 건너뛰기
       const isRegeneration = regenerationJustCompletedRef.current || regenerationStartIndexRef.current !== null;
+      // 🔧 V591.2: 서버에서 메시지가 반환되면 클리어하지 않음 (hasServerMessages 체크)
+      const serverReturnedMessages = messages.length > 0;
       if (
         (displayedMessages.length > 0 || messageQueueRef.current.length > 0) &&
         !isLibraryLoaded &&
-        !isRegeneration
+        !isRegeneration &&
+        !serverReturnedMessages
       ) {
         console.log(
-          `[🎬 Step 44] 메시지 클리어 감지 (session filtered), UI 리셋`,
+          `[🎬 Step 44] 메시지 클리어 감지 (session filtered + no server messages), UI 리셋`,
         );
         setDisplayedMessages([]);
         messageQueueRef.current = [];
         queuedIdsRef.current.clear();
         isProcessingQueueRef.current = false;
         lastDisplayedIdRef.current = 0;
+      } else if (serverReturnedMessages && sessionFilteredMessages.length === 0) {
+        // 🔧 V591.2: 서버 메시지가 있지만 필터링되었으면 필터 없이 직접 표시
+        console.log(
+          `[🔧 V591.2] Server returned  messages but filtered to 0 - forcing display`,
+        );
+        // sessionFilteredMessages 대신 messages를 직접 사용하도록 아래 로직에서 처리
       }
-      lastMessageIdsRef.current = "";
-      return;
+      if (!serverReturnedMessages) {
+        lastMessageIdsRef.current = "";
+        return;
+      }
     }
 
     // 🔧 Fix3: 메시지가 삭제되거나 방이 바뀌면 displayedMessages를 서버 상태와 동기화
