@@ -10758,19 +10758,21 @@ export default function CallNAskUnified({
         return isAfterSessionStart;
       });
 
-      // 🎬 V592.1: regeneration flag 리셋 - displayedMessages 기반
+      // 🎬 V592.1 FIX: regeneration flag 리셋 로직 반전
+      // displayedMessages가 비어있으면 → 새 컨텐츠 표시를 위해 즉시 리셋
+      // displayedMessages가 있으면 → 기존 컨텐츠 보호를 위해 유지
       // 1초 타이머 대신 화면에 메시지가 표시된 후에만 리셋
       if (regenerationJustCompletedRef.current) {
-        // displayedMessages가 1개 이상 존재하면 안전하게 리셋
-        if (displayedMessages.length > 0) {
-          console.log(`[🎬 V592.1] displayedMessages 확인됨 (${displayedMessages.length}개) - regeneration flag 안전 리셋`);
+        // displayedMessages가 비어있으면 새 컨텐츠 표시를 위해 즉시 리셋
+        if (displayedMessages.length === 0) {
+          console.log(`[🎬 V592.1 FIX] displayedMessages 없음 - 새 컨텐츠 표시를 위해 flag 즉시 리셋`);
           regenerationJustCompletedRef.current = false;
         } else if (baseMessages.length === 0 && !isLoading) {
           // 🛡️ V592.7: 서버가 빈 히스토리를 확인하고 로딩 완료되면 fail-safe 리셋
           console.log(`[🛡️ V592.7] 서버 빈 히스토리 확인 + 로딩 완료 - regeneration flag fail-safe 리셋`);
           regenerationJustCompletedRef.current = false;
         } else {
-          console.log(`[🎬 V592.1] displayedMessages 없음 - regeneration flag 유지 (화면 보호)`);
+          console.log(`[🎬 V592.1 FIX] displayedMessages 존재 - 기존 컨텐츠 보호를 위해 flag 유지`);
         }
       }
 
