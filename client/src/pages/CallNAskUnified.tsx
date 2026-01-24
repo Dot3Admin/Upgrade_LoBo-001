@@ -2358,6 +2358,27 @@ const trackAddMeToStory = (currentGenre: string): void => {
   });
 
   console.log("✅ [GA4] 본인 캐릭터 투입 이벤트 추적됨");
+
+/**
+ * 🚀 GA4: 보관함 방문 추적
+ * [EVENT] my_library_visit
+ * 분석 포인트: 보관함 진입 빈도 및 저장된 스토리 수
+ */
+const trackLibraryVisit = (storedStoriesCount: number): void => {
+  if (typeof window === 'undefined' || !(window as any).gtag) return;
+
+  // visit_count 증가 및 저장
+  const currentVisitCount = parseInt(localStorage.getItem('library_visit_count') || '0', 10) + 1;
+  localStorage.setItem('library_visit_count', currentVisitCount.toString());
+
+  (window as any).gtag('event', 'my_library_visit', {
+    'summon_visitor_id': localStorage.getItem('summon_visitor_id'),
+    'stored_stories_count': storedStoriesCount,
+    'visit_count': currentVisitCount
+  });
+
+  console.log("✅ [GA4] 보관함 방문 추적:", { storedStoriesCount, visitCount: currentVisitCount });
+};
 };
 
 
@@ -15386,7 +15407,7 @@ export default function CallNAskUnified({
         {/* 왼쪽: 내 보관함 버튼 */}
         <button
           type="button"
-          onClick={() => setShowFanficLibrary(true)}
+          onClick={() => { trackLibraryVisit(savedFanficsList.length); setShowFanficLibrary(true); }}
           className="flex items-center justify-center gap-2 px-4 py-3 rounded-lg font-medium transition-all bg-white/80 border border-pink-400 text-pink-600 hover:bg-white hover:border-pink-500 flex-shrink-0"
           data-testid="button-fanfic-library-footer"
         >
@@ -18120,7 +18141,7 @@ export default function CallNAskUnified({
                       isCreativeGenreFE(selectedGenre) &&
                       savedFanficsList.length > 0 && (
                         <button
-                          onClick={() => setShowFanficLibrary(true)}
+                          onClick={() => { trackLibraryVisit(savedFanficsList.length); setShowFanficLibrary(true); }}
                           className="flex-shrink-0 flex items-center gap-1 px-2 sm:px-3 py-2 text-sm font-medium text-purple-700 bg-white border border-purple-300 rounded-lg hover:bg-purple-100 hover:border-purple-400 transition-colors"
                           data-testid="button-fanfic-library"
                         >
