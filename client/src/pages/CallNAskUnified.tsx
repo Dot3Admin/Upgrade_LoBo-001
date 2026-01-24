@@ -2329,6 +2329,44 @@ const trackAddMeToStory = (currentGenre: string): void => {
 };
 
 
+/**
+ * 🚀 GA4: 스토리 설정 및 AI 생성 단계 추적
+ * [EVENT] setup_ai_autofill: 'AI Auto-fill' 버튼 클릭 시 즉시 발생
+ * [EVENT] first_scene_confirm: 설정 완료 후 '다음' 버튼 클릭 시 발생
+ * [EVENT] first_scene_abandoned: AI 생성 로딩 화면에서 기다리다 나갈 때만 발생
+ */
+const trackSetupAiAutofill = (genre: string): void => {
+  if (typeof window === 'undefined' || !(window as any).gtag) return;
+  (window as any).gtag('event', 'setup_ai_autofill', {
+    'summon_visitor_id': localStorage.getItem('summon_visitor_id'),
+    'selection_value': genre,
+    'context': 'first_scene'
+  });
+  console.log("✅ [GA4] setup_ai_autofill 추적");
+};
+
+const trackFirstSceneConfirm = (isAiUsed: boolean, genre: string, setupTime: number): void => {
+  if (typeof window === 'undefined' || !(window as any).gtag) return;
+  (window as any).gtag('event', 'first_scene_confirm', {
+    'summon_visitor_id': localStorage.getItem('summon_visitor_id'),
+    'is_ai_used': isAiUsed ? 'true' : 'false',
+    'selection_value': genre,
+    'setup_time': setupTime
+  });
+  console.log("✅ [GA4] first_scene_confirm 추적");
+};
+
+const trackFirstSceneAbandoned = (waitedSeconds: number): void => {
+  if (typeof window === 'undefined' || !(window as any).gtag) return;
+  (window as any).gtag('event', 'first_scene_abandoned', {
+    'summon_visitor_id': localStorage.getItem('summon_visitor_id'),
+    'waited_seconds': waitedSeconds,
+    'loading_stage': 'generating'
+  });
+  console.log("✅ [GA4] first_scene_abandoned 추적:", waitedSeconds, "초");
+};
+
+
 // Core analytics tracking function
 const trackAnalyticsEvent = async (
   eventType: string,
@@ -4555,6 +4593,10 @@ export default function CallNAskUnified({
   });
   const [isScenarioFieldsLoading, setIsScenarioFieldsLoading] = useState(false);
 
+  // 🚀 GA4: Story Setup tracking refs
+  const aiUsedForSetupRef = useRef<boolean>(false);
+  const setupStartTimeRef = useRef<number>(Date.now());
+  const loadingStartTimeRef = useRef<number>(0);
   // 🎬 V524-L.2 Improved: Narrative State Updater - 실제 캐릭터명 기반 상태 추출
   const updateNarrativeStateFromScene = useCallback((sceneContent: string, sceneNumber: number, characterNames?: string[]) => {
     setScenarioFields(prev => {
@@ -12606,6 +12648,22 @@ export default function CallNAskUnified({
       if (isResettingRef.current) return; // 🛑 Step 122
 
       setIsWaitingForResponse(false);
+
+  // 🚀 GA4: Track abandonment if user leaves during first scene generation
+  useEffect(() => {
+    if (!scenarioMutation.isPending) return;
+    
+    const handleBeforeUnload = () => {
+      if (loadingStartTimeRef.current > 0) {
+        const waitedSeconds = Math.floor((Date.now() - loadingStartTimeRef.current) / 1000);
+        trackFirstSceneAbandoned(waitedSeconds);
+      }
+    };
+    
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [scenarioMutation.isPending]);
+
       isWaitingForResponseRef.current = false;
       lastMessageIdWhenSent.current = -1; // Step 28: 에러 시 리셋 (-1 = 미설정)
 
@@ -14933,6 +14991,8 @@ export default function CallNAskUnified({
             onClick={() => {
             
               // 기존 기능 실행
+              trackSetupAiAutofill(selectedGenre || "unknown");
+              aiUsedForSetupRef.current = true;
               requestScenarioAutoRecommend();
             }}
             disabled={
@@ -15102,6 +15162,10 @@ export default function CallNAskUnified({
 
 
               // V557: title은 저장 시 자동 생성 - NEXT 클릭 시 설정하지 않음
+              // 🚀 GA4: Track first scene confirm and set loading time
+              const setupTime = Math.floor((Date.now() - setupStartTimeRef.current) / 1000);
+              trackFirstSceneConfirm(aiUsedForSetupRef.current, selectedGenre || "unknown", setupTime);
+              loadingStartTimeRef.current = Date.now();
               submitQuestion(topic, false, characterInputChips[0]);
             }}
             className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-lg font-medium transition-all ${
