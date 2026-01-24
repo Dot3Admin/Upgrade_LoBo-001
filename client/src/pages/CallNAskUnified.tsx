@@ -2390,7 +2390,7 @@ const trackFirstSceneAbandoned = (waitedSeconds: number): void => {
  * 🚀 GA4: 첫 번째 씬 생성 완료 추적
  * [EVENT] scene_generate_complete: 성공적으로 결과가 표시된 경우
  */
-const trackFirstSceneSuccess = (startTime: number, wordCount: number): void => {
+const trackSceneGenerateComplete = (startTime: number, wordCount: number, sceneIndex: number): void => {
   if (typeof window === 'undefined' || !(window as any).gtag) return;
 
   // Next 클릭 시점부터 현재(성공) 시점까지의 시간
@@ -2398,11 +2398,11 @@ const trackFirstSceneSuccess = (startTime: number, wordCount: number): void => {
 
   (window as any).gtag('event', 'scene_generate_complete', {
     'summon_visitor_id': localStorage.getItem('summon_visitor_id'),
-    'scene_index': 1,
+    'scene_index': sceneIndex,
     'word_count': wordCount,
     'generation_time': generationDuration
   });
-  console.log("✅ [GA4] scene_generate_complete 추적:", { generationDuration, wordCount });
+  console.log(`✅ [GA4] scene_generate_complete 추적: Scene ${sceneIndex}`, { generationDuration, wordCount });
 };
 
 /**
@@ -9664,7 +9664,7 @@ export default function CallNAskUnified({
 
       // 🚀 GA4: Save 버튼 클릭 시 항상 추적 (편집 여부 무관)
       {
-        const sceneIndex = displayedMessages.length > 0 ? displayedMessages.length : 1;
+        const sceneIndex = sceneHistory.length > 0 ? sceneHistory.length : 1;
         const hasEdits = editStartTimeRef.current > 0;
         const allContent = hasEdits
           ? Object.values(directorEditedMessages)
@@ -12993,14 +12993,14 @@ export default function CallNAskUnified({
         return;
       }
 
-      // 🚀 GA4: 첫 번째 씬 생성 완료 추적
+      // 🚀 GA4: 씬 생성 완료 추적 (모든 씬)
       if (loadingStartTimeRef.current > 0) {
-        // 첫 씬 생성인 경우에만 추적 (loadingStartTimeRef는 Next 버튼 클릭 시에만 설정됨)
+        // 씬 생성 완료 시 추적 (loadingStartTimeRef는 Next 버튼 클릭 시에만 설정됨)
         const contentText = data?.content || data?.response || data?.message || '';
         const wordCount = typeof contentText === 'string' 
           ? contentText.split(/\s+/).filter((w: string) => w.length > 0).length 
           : 0;
-        trackFirstSceneSuccess(loadingStartTimeRef.current, wordCount);
+        trackSceneGenerateComplete(loadingStartTimeRef.current, wordCount, sceneHistory.length + 1);
         loadingStartTimeRef.current = 0; // 중복 추적 방지
       }
 
