@@ -10721,13 +10721,14 @@ export default function CallNAskUnified({
       // DELETE가 완료되기 전에 서버가 이전 메시지를 반환해도 필터링됨
       // 🎬 V561: Scene 재생성 중일 때는 세션 필터링 건너뛰기 - 기존 메시지 보존
       // 🐛 V590.2: 크리에이티브 장르에서 Scene 2+ 진행 중일 때도 필터링 건너뛰기
-      const isCreativeContinuation = isCreativeGenreFE(selectedGenre) && sceneHistory.length > 0;
+      // 🐛 V590.3: 크리에이티브 장르에서는 Step 126 필터 완전 건너뛰기 (Scene 1 포함)
+      const isCreativeMode = isCreativeGenreFE(selectedGenre);
       const isSceneRegeneration = regenerationStartIndexRef.current !== null || regenerationJustCompletedRef.current;
       const currentSessionStart = sessionStartTimeRef.current;
       const baseMessages = rawMessages.filter((msg: Message) => {
         // 🎬 V561: Scene 재생성 중이면 모든 메시지 허용
-        // 🐛 V590.2: 크리에이티브 장르 Scene 2+ 진행 중이면 모든 메시지 허용
-        if (isCreativeContinuation) {
+        // 🐛 V590.3: 크리에이티브 장르에서는 모든 메시지 허용 (Scene 1 포함)
+        if (isCreativeMode) {
           return true;
         }
         if (isSceneRegeneration) {
