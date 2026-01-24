@@ -916,7 +916,27 @@ const extractSpeakerFromNarration = (narration: string): string | null => {
     return bracketMatch[1].trim();
   }
   
-  // 3순위: 한국어 패턴: "이름은", "이름이", "이름의", "이름도"
+  // 3순위: 영어 소설 스타일 패턴 (V599)
+  // 예: "Soo chuckled softly", "Joon's heart skipped", "A laugh escaped Joon"
+  const englishPatterns = [
+    // "Name said/asked/replied/chuckled/whispered/murmured..."
+    /^([A-Z][a-z]{1,15})\s+(?:said|asked|replied|answered|whispered|murmured|muttered|chuckled|laughed|giggled|sighed|smiled|grinned|nodded|shook|turned|looked|glanced|gazed|stared|watched|noticed|felt|thought|wondered|realized|remembered|hesitated|paused|continued|added|admitted|agreed|announced|argued|began|called|cried|declared|demanded|exclaimed|explained|groaned|growled|hissed|insisted|interrupted|joked|moaned|mumbled|offered|ordered|pleaded|promised|protested|questioned|remarked|repeated|responded|roared|screamed|shouted|snapped|sobbed|stammered|started|stated|suggested|teased|urged|warned|yelled)\b/i,
+    // "Name's heart/eyes/voice/face/hands..."
+    /^([A-Z][a-z]{1,15})'s\s+(?:heart|eyes|voice|face|hands|mind|head|body|lips|breath|gaze|expression|thoughts?|words?|tone|smile|laugh|sigh)\b/i,
+    // "A laugh/sigh/smile escaped Name"
+    /(?:A\s+)?(?:laugh|sigh|smile|chuckle|giggle|gasp|groan|moan|sob|cry|tear|shiver|shudder|tremor|wave|flash|flicker|hint|trace|shadow|look|glance|gaze)\s+(?:escaped|crossed|spread|touched|lit|flickered|passed|flashed|played|tugged|pulled|drew|caught)\s+([A-Z][a-z]{1,15})(?:'s|\b)/i,
+    // "...said Name" / "...asked Name" (dialogue attribution at end)
+    /(?:said|asked|replied|whispered|murmured|muttered)\s+([A-Z][a-z]{1,15})(?:\.|,|$)/i,
+  ];
+
+  for (const pattern of englishPatterns) {
+    const match = narration.match(pattern);
+    if (match) {
+      return match[1];
+    }
+  }
+  
+  // 4순위: 한국어 패턴: "이름은", "이름이", "이름의", "이름도"
   const koreanPatterns = [
     /^([가-힣]{2,10})(?:은|는|이|가|의|도)\s/,
     /([가-힣]{2,10})(?:은|는|이|가).*(?:말했다|외쳤다|중얼거렸다|속삭였다|대답했다|소리쳤다|웃으며|울며)/,
@@ -929,7 +949,7 @@ const extractSpeakerFromNarration = (narration: string): string | null => {
     }
   }
   
-  // 4순위: 일본어 패턴
+  // 5순위: 일본어 패턴
   const japanesePatterns = [
     /([\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FFF]{1,10})(?:は|が|の).*(?:言った|叫んだ|呟いた|囁いた)/,
   ];
