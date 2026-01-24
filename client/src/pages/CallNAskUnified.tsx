@@ -2385,6 +2385,27 @@ const trackFirstSceneSuccess = (startTime: number, wordCount: number): void => {
   console.log("✅ [GA4] scene_generate_complete 추적:", { generationDuration, wordCount });
 };
 
+/**
+ * 🚀 GA4: 씬 수동 편집 및 저장 추적
+ * [EVENT] scene_manual_edit: 유저가 직접 내용을 수정하고 저장을 완료함
+ */
+const trackSceneManualEditSave = (index: number, editStartTime: number, finalWordCount: number): void => {
+  if (typeof window === 'undefined' || !(window as any).gtag) return;
+
+  // 편집 시작(Edit 클릭)부터 저장 완료까지 걸린 시간 계산 (초 단위)
+  const editDuration = Math.floor((Date.now() - editStartTime) / 1000);
+
+  (window as any).gtag('event', 'scene_manual_edit', {
+    'summon_visitor_id': localStorage.getItem('summon_visitor_id'),
+    'scene_index': index,
+    'word_count': finalWordCount,
+    'edit_duration': editDuration
+  });
+
+  console.log(`✅ [GA4] scene_manual_edit 추적: Scene ${index}, ${editDuration}초, ${finalWordCount} words`);
+};
+
+
 // Core analytics tracking function
 // Core analytics tracking function
 const trackAnalyticsEvent = async (
@@ -4616,6 +4637,7 @@ export default function CallNAskUnified({
   const aiUsedForSetupRef = useRef<boolean>(false);
   const setupStartTimeRef = useRef<number>(Date.now());
   const loadingStartTimeRef = useRef<number>(0);
+  const editStartTimeRef = useRef<number>(0); // 🚀 GA4: 편집 모드 시작 시간 추적
   // 🎬 V524-L.2 Improved: Narrative State Updater - 실제 캐릭터명 기반 상태 추출
   const updateNarrativeStateFromScene = useCallback((sceneContent: string, sceneNumber: number, characterNames?: string[]) => {
     setScenarioFields(prev => {
@@ -8069,6 +8091,7 @@ export default function CallNAskUnified({
     // V132.1: Watch Mode 턴도 스냅샷 저장 (취소 시 복원용)
     setOriginalWatchTurnsSnapshot([...watchModeTurns]);
     setDirectorEditedMessages({});
+    editStartTimeRef.current = Date.now(); // 🚀 GA4: 편집 시작 시간 추적
     setIsDirectorMode(true);
     console.log(
       "[🎬 V132.1] Director Mode: Entered (displayedMessages=%d, watchModeTurns=%d)",
@@ -9461,6 +9484,19 @@ export default function CallNAskUnified({
         watchModeEditCount.skipped > 0
           ? ` (Watch Mode ${watchModeEditCount.skipped}개는 세션 내에서만 유지)`
           : "";
+
+
+      // 🚀 GA4: 편집 저장 완료 추적
+      if (editStartTimeRef.current > 0) {
+        // 편집된 전체 내용의 단어 수 계산
+        const allContent = Object.values(directorEditedMessages)
+          .map((edit: any) => edit.content || '')
+          .join(' ');
+        const finalWordCount = allContent.split(/\s+/).filter((w: string) => w.length > 0).length;
+        const sceneIndex = displayedMessages.length > 0 ? displayedMessages.length : 1;
+        trackSceneManualEditSave(sceneIndex, editStartTimeRef.current, finalWordCount);
+        editStartTimeRef.current = 0; // 중복 추적 방지
+      }
 
       toast({
         title: "저장 완료",
