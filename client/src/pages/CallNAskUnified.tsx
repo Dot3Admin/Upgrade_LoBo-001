@@ -2366,7 +2366,26 @@ const trackFirstSceneAbandoned = (waitedSeconds: number): void => {
   console.log("✅ [GA4] first_scene_abandoned 추적:", waitedSeconds, "초");
 };
 
+/**
+ * 🚀 GA4: 첫 번째 씬 생성 완료 추적
+ * [EVENT] scene_generate_complete: 성공적으로 결과가 표시된 경우
+ */
+const trackFirstSceneSuccess = (startTime: number, wordCount: number): void => {
+  if (typeof window === 'undefined' || !(window as any).gtag) return;
 
+  // Next 클릭 시점부터 현재(성공) 시점까지의 시간
+  const generationDuration = Math.floor((Date.now() - startTime) / 1000);
+
+  (window as any).gtag('event', 'scene_generate_complete', {
+    'summon_visitor_id': localStorage.getItem('summon_visitor_id'),
+    'scene_index': 1,
+    'word_count': wordCount,
+    'generation_time': generationDuration
+  });
+  console.log("✅ [GA4] scene_generate_complete 추적:", { generationDuration, wordCount });
+};
+
+// Core analytics tracking function
 // Core analytics tracking function
 const trackAnalyticsEvent = async (
   eventType: string,
@@ -12628,6 +12647,17 @@ export default function CallNAskUnified({
           "[🎭 Step 58] No perspectives found - immersive message shown",
         );
         return;
+      }
+
+      // 🚀 GA4: 첫 번째 씬 생성 완료 추적
+      if (loadingStartTimeRef.current > 0) {
+        // 첫 씬 생성인 경우에만 추적 (loadingStartTimeRef는 Next 버튼 클릭 시에만 설정됨)
+        const contentText = data?.content || data?.response || data?.message || '';
+        const wordCount = typeof contentText === 'string' 
+          ? contentText.split(/\s+/).filter((w: string) => w.length > 0).length 
+          : 0;
+        trackFirstSceneSuccess(loadingStartTimeRef.current, wordCount);
+        loadingStartTimeRef.current = 0; // 중복 추적 방지
       }
 
       // 🔧 Fix: 로딩은 mutation 호출 전에 설정됨 (여기서 제거)
