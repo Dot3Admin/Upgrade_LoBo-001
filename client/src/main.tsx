@@ -53,6 +53,37 @@ trackEntryAndSession();
 // ------------------------------------------------------------
 // 🚀 GA4: 사이트 첫 방문 및 유입 경로 추적 종료
 
+/**
+ * 🚀 GA4: 기존 사용자 재방문 추적 시작
+ * [EVENT] return_session
+ * 트리거: 기존 방문 기록이 있는 사용자가 사이트 재방문 시
+ */
+// ------------------------------------------------------------
+const trackReturnSession = (
+  daysSinceLast: number, 
+  totalSessions: number, 
+  storyCount: number
+): void => {
+  if (typeof window === 'undefined' || !window.gtag) return;
+
+  window.gtag('event', 'return_session', {
+    'days_since_last_visit': daysSinceLast,
+    'total_previous_sessions': totalSessions,
+    'previous_story_count': storyCount,
+    'last_active_scene': 0,
+    'platform_name': 'myDelu_web'
+  });
+
+  console.log("✅ [GA4] 재방문 유저 추적 활성화:", { daysSinceLast, storyCount });
+};
+
+if (typeof window !== 'undefined') {
+  // 예시: 기존 데이터가 있는 경우에만 실행
+  // trackReturnSession(lastVisitData, totalCount, savedStories);
+}
+// ------------------------------------------------------------
+// 🚀 GA4: 기존 사용자 재방문 추적 종료
+
 import { createRoot } from "react-dom/client";
 import App from "./App";
 import "./index.css";
