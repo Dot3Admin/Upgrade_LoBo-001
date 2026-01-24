@@ -1,4 +1,15 @@
-import {
+// 🛡️ Step 126: 현재 세션 시작 시간 이후의 메시지만 처리
+    // (queryFn에서도 필터링하지만, 여기서 이중 체크)
+    // 🐛 V590.4: 크리에이티브 장르에서는 세션 필터 건너뛰기
+    const isCreativeModeForEffect = isCreativeGenreFE(selectedGenre) || isCreativeGenreFE(activeScenarioGenreRef.current);
+    const currentSessionStart = sessionStartTimeRef.current;
+    const sessionFilteredMessages = isCreativeModeForEffect 
+      ? messages // 크리에이티브 장르는 필터링 없이 모든 메시지 허용
+      : messages.filter((msg) => {
+          if (!msg.createdAt) return true; // createdAt이 없으면 새 메시지로 간주
+          const msgTime = new Date(msg.createdAt).getTime();
+          return isNaN(msgTime) || msgTime >= currentSessionStart - 1000;
+        });import {
   useState,
   useEffect,
   useRef,
@@ -10722,7 +10733,8 @@ export default function CallNAskUnified({
       // 🎬 V561: Scene 재생성 중일 때는 세션 필터링 건너뛰기 - 기존 메시지 보존
       // 🐛 V590.2: 크리에이티브 장르에서 Scene 2+ 진행 중일 때도 필터링 건너뛰기
       // 🐛 V590.3: 크리에이티브 장르에서는 Step 126 필터 완전 건너뛰기 (Scene 1 포함)
-      const isCreativeMode = isCreativeGenreFE(selectedGenre);
+      // 🐛 V590.4: selectedGenre가 null일 수 있으므로 activeScenarioGenreRef.current도 체크
+      const isCreativeMode = isCreativeGenreFE(selectedGenre) || isCreativeGenreFE(activeScenarioGenreRef.current);
       const isSceneRegeneration = regenerationStartIndexRef.current !== null || regenerationJustCompletedRef.current;
       const currentSessionStart = sessionStartTimeRef.current;
       const baseMessages = rawMessages.filter((msg: Message) => {
