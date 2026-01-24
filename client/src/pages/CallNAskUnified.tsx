@@ -11773,6 +11773,7 @@ export default function CallNAskUnified({
   // 🌍 국가/언어 변경 핸들러 - i18next 연동
   const handleCountryChange = (country: CountryCode) => {
     setSelectedCountry(country);
+    setStoryLanguage(null); // 🌐 V597: 언어 변경 시 storyLanguage 리셋
     localStorage.setItem("summon_country", country);
 
     // 🌐 i18next 언어 변경 (localStorage 자동 저장)
