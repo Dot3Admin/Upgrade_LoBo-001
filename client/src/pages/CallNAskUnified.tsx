@@ -14244,8 +14244,10 @@ export default function CallNAskUnified({
       // 이미 진행 중인 세션에서는 기존 메시지를 보존하기 위해 업데이트하지 않음
       // 🎬 V573: 재생성 중일 때는 sessionStartTimeRef 업데이트 건너뛰기
       // regeneratingSceneIndex !== null이면 V572에서 이미 설정한 값을 유지해야 함
+      // 🐛 V590: sceneHistory.length도 체크하여 이어쓰기 중인지 확인 (Scene 2+ 생성 시 잘못된 세션 리셋 방지)
       const isRegeneration = regeneratingSceneIndex !== null;
-      const isFirstScene = displayedMessages.length === 0 && watchModeTurns.length === 0 && !isRegeneration;
+      const hasExistingScenes = sceneHistory.length > 0;
+      const isFirstScene = displayedMessages.length === 0 && watchModeTurns.length === 0 && !isRegeneration && !hasExistingScenes;
       if (isFirstScene) {
         const newSessionStart = Date.now() - 2000; // 2초 버퍼 (서버 시간 동기화 오차 보정)
         sessionStartTimeRef.current = newSessionStart;
@@ -14441,8 +14443,10 @@ export default function CallNAskUnified({
     // 🎬 V563.1: 첫 Scene 생성 시에만 sessionStartTimeRef 업데이트
     // 🎬 V573: 재생성 중일 때는 sessionStartTimeRef 업데이트 건너뛰기
       // regeneratingSceneIndex !== null이면 V572에서 이미 설정한 값을 유지해야 함
+      // 🐛 V590: sceneHistory.length도 체크하여 이어쓰기 중인지 확인 (Scene 2+ 생성 시 잘못된 세션 리셋 방지)
       const isRegeneration = regeneratingSceneIndex !== null;
-      const isFirstScene = displayedMessages.length === 0 && watchModeTurns.length === 0 && !isRegeneration;
+      const hasExistingScenes = sceneHistory.length > 0;
+      const isFirstScene = displayedMessages.length === 0 && watchModeTurns.length === 0 && !isRegeneration && !hasExistingScenes;
     if (isFirstScene) {
       const newSessionStart = Date.now() - 2000;
       sessionStartTimeRef.current = newSessionStart;
