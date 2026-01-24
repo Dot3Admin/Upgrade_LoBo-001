@@ -10758,16 +10758,20 @@ export default function CallNAskUnified({
         return isAfterSessionStart;
       });
 
-      // 🎬 V563.4: 재생성 직후 플래그 리셋 - 다음 query부터 정상 필터링 재개
-      // 🐛 V590.5: 즉시 리셋하지 않고 1초 후 리셋 - Step 204 세션 정리(500ms)보다 나중에 실행되도록
+      // 🎬 V592.1: regeneration flag 리셋 - displayedMessages 기반
+      // 1초 타이머 대신 화면에 메시지가 표시된 후에만 리셋
       if (regenerationJustCompletedRef.current) {
-        console.log("[🎬 V563.4] Regeneration just completed - scheduling delayed flag reset (1s)");
-        setTimeout(() => {
-          if (regenerationJustCompletedRef.current) {
-            console.log("[🎬 V563.4] Regeneration flag reset after 1s delay");
-            regenerationJustCompletedRef.current = false;
-          }
-        }, 1000);
+        // displayedMessages가 1개 이상 존재하면 안전하게 리셋
+        if (displayedMessages.length > 0) {
+          console.log(`[🎬 V592.1] displayedMessages 확인됨 (${displayedMessages.length}개) - regeneration flag 안전 리셋`);
+          regenerationJustCompletedRef.current = false;
+        } else if (baseMessages.length === 0 && !isLoading) {
+          // 🛡️ V592.7: 서버가 빈 히스토리를 확인하고 로딩 완료되면 fail-safe 리셋
+          console.log(`[🛡️ V592.7] 서버 빈 히스토리 확인 + 로딩 완료 - regeneration flag fail-safe 리셋`);
+          regenerationJustCompletedRef.current = false;
+        } else {
+          console.log(`[🎬 V592.1] displayedMessages 없음 - regeneration flag 유지 (화면 보호)`);
+        }
       }
 
       // 🔍 Debug: Check sources in messages (주석 처리 - 과도한 로그 출력 방지)
@@ -11093,6 +11097,13 @@ export default function CallNAskUnified({
       return;
     }
 
+    // 🛡️ V592.8: 최상위 중앙 보호 - displayedMessages가 있고 서버 메시지가 없으면 모든 로직 건너뜀
+    // 이 보호는 모든 삭제/동기화/방전환 로직보다 우선함
+    if (displayedMessages.length > 0 && (!messages || messages.length === 0)) {
+      console.log(`[🛡️ V592.8] 최상위 보호 활성화 - displayedMessages (${displayedMessages.length}개) 보존, 서버 데이터 없음`);
+      return;
+    }
+
     // 🎬 V119.2: Scene 재생성 중에는 서버 메시지 동기화 차단
     // regenerationStartIndexRef가 설정되어 있으면 재생성 진행 중
     // 이 상태에서 useQuery refetch가 발생해도 삭제된 메시지가 다시 표시되지 않음
@@ -11132,46 +11143,62 @@ export default function CallNAskUnified({
       .join(",");
     const prevIdsSignature = lastMessageIdsRef.current;
 
-    // 메시지가 비어있으면 UI 클리어
-    // 🎬 V160.9: 단, 불러온 팬픽이 있으면 클리어하지 않음
-    // 🎬 V569.2: Scene 재생성 중에도 클리어 방지
-    // 🔧 V591.2: 서버에서 메시지가 반환되면 절대 클리어하지 않음 - 서버 데이터 신뢰
-    if (!sessionFilteredMessages || sessionFilteredMessages.length === 0) {
+    // 🛡️ V592.0: displayedMessages가 있으면 절대 클리어하지 않음 - 화면 데이터 보존 최우선
+    if (displayedMessages.length > 0) {
+      console.log(`[🛡️ V592.0] displayedMessages 보호 활성화 (count: ${displayedMessages.length}) - 클리어 로직 건너뜀`);
+      // V592.2: 조기 return 제거 - 메시지 표시 프로세스 계속 진행
+    } else if (!sessionFilteredMessages || sessionFilteredMessages.length === 0) {
+      // displayedMessages가 비어있고 sessionFilteredMessages도 없는 경우
       const isLibraryLoaded = loadedDisplayedMessagesLengthRef.current > 0;
       const isRegeneration = regenerationJustCompletedRef.current || regenerationStartIndexRef.current !== null;
-      // 🔧 V591.2: 서버에서 메시지가 반환되면 클리어하지 않음 (hasServerMessages 체크)
       const serverReturnedMessages = messages.length > 0;
-      if (
-        (displayedMessages.length > 0 || messageQueueRef.current.length > 0) &&
-        !isLibraryLoaded &&
-        !isRegeneration &&
-        !serverReturnedMessages
-      ) {
-        console.log(
-          `[🎬 Step 44] 메시지 클리어 감지 (session filtered + no server messages), UI 리셋`,
-        );
-        setDisplayedMessages([]);
-        messageQueueRef.current = [];
-        queuedIdsRef.current.clear();
-        isProcessingQueueRef.current = false;
-        lastDisplayedIdRef.current = 0;
-      } else if (serverReturnedMessages && sessionFilteredMessages.length === 0) {
-        // 🔧 V591.2: 서버 메시지가 있지만 필터링되었으면 필터 없이 직접 표시
-        console.log(
-          `[🔧 V591.2] Server returned  messages but filtered to 0 - forcing display`,
-        );
-        // sessionFilteredMessages 대신 messages를 직접 사용하도록 아래 로직에서 처리
-      }
-      if (!serverReturnedMessages) {
+      
+      if (isLibraryLoaded || isRegeneration || serverReturnedMessages || messageQueueRef.current.length > 0) {
+        console.log(`[🛡️ V592.0] 클리어 방지 - library:${isLibraryLoaded}, regen:${isRegeneration}, server:${serverReturnedMessages}, queue:${messageQueueRef.current.length}`);
+        // 🛡️ V592.5: 서버 메시지가 있지만 필터링되었으면 messages를 직접 표시
+        if (serverReturnedMessages && displayedMessages.length === 0) {
+          console.log(`[🛡️ V592.5] Server returned ${messages.length} messages but filtered to 0 - forcing display`);
+          setDisplayedMessages(messages);
+          lastMessageIdsRef.current = messages.map((m: any) => m.id).join(",");
+          lastDisplayedIdRef.current = messages[messages.length - 1]?.id || 0;
+          return;
+        }
+        // V592.2: 조기 return 제거 - 아래 로직 계속 진행
+      } else {
+        // 정말로 비어있는 경우에만 시그니처 리셋 (클리어는 하지 않음)
+        console.log(`[🎬 Step 44] 빈 상태 감지 - 시그니처만 리셋`);
         lastMessageIdsRef.current = "";
-        return;
+        // V592.2: return 제거 - 아래 로직 계속 진행
       }
     }
 
+    // 🛡️ V592.6: displayedMessages가 있는데 sessionFilteredMessages가 비어있으면
+    // Fix3 삭제/동기화 로직 전체 건너뛰기 - 화면 데이터 보존 최우선
+    if (displayedMessages.length > 0 && (!sessionFilteredMessages || sessionFilteredMessages.length === 0)) {
+      console.log(`[🛡️ V592.6] displayedMessages (${displayedMessages.length}개) 보호 - Fix3 삭제 로직 전체 건너뜀`);
+      return; // 삭제 로직 진입 방지
+    }
+
     // 🔧 Fix3: 메시지가 삭제되거나 방이 바뀌면 displayedMessages를 서버 상태와 동기화
-    // 시그니처가 변경되고, 새 메시지 중 displayedMessages에 없는 것이 없으면 = 삭제 발생
     const serverIds = new Set(sessionFilteredMessages.map((m) => m.id));
     const displayedIds = new Set(displayedMessages.map((m) => m.id));
+
+    // 🛡️ V592.9: sessionFilteredMessages가 displayedMessages의 ID를 하나도 포함하지 않으면 보존
+    // (서버 메시지가 있지만 UI 데이터와 완전히 다른 경우 - 빈 화면 방지)
+    const hasIntersection = displayedMessages.some((m) => serverIds.has(m.id) || m.senderId === "user-selection" || m.id < 0);
+    if (displayedMessages.length > 0 && sessionFilteredMessages.length > 0 && !hasIntersection) {
+      console.log(`[🛡️ V592.9] displayedMessages (${displayedMessages.length}개)와 sessionFilteredMessages (${sessionFilteredMessages.length}개) 교집합 없음 - UI 보존`);
+      // 새 메시지를 기존 UI에 추가하되 기존 것 보존
+      const newMessages = sessionFilteredMessages.filter((m) => !displayedIds.has(m.id));
+      if (newMessages.length > 0) {
+        console.log(`[🛡️ V592.9] ${newMessages.length}개 새 메시지를 기존 UI에 추가`);
+        setDisplayedMessages((prev) => [...prev, ...newMessages]);
+        lastMessageIdsRef.current = [...displayedMessages, ...newMessages].map((m) => m.id).join(",");
+      }
+      return;
+    }
+
+    // 시그니처가 변경되고, 새 메시지 중 displayedMessages에 없는 것이 없으면 = 삭제 발생
 
     // displayedMessages에 있지만 서버에 없는 메시지 = 삭제됨
     // 🎯 V81.7: 사용자 선택 메시지(senderId='user-selection')는 보존
@@ -11256,20 +11283,34 @@ export default function CallNAskUnified({
       );
       return;
     } else if (isRoomSwitch && !isLibraryLoaded && !hasNegativeIdMessages) {
+      // 🛡️ V592.3: 방 전환 시에도 displayedMessages 보호
+      // sessionFilteredMessages가 비어있으면 기존 UI 데이터 보존
+      if (sessionFilteredMessages.length === 0 && displayedMessages.length > 0) {
+        console.log(
+          `[🛡️ V592.3] 방 전환 시 빈 데이터 방지 - displayedMessages (${displayedMessages.length}개) 보존`,
+        );
+        // 🛡️ V592.4: 방 전환 시 regeneration flag fail-safe 리셋
+        if (regenerationJustCompletedRef.current) {
+          console.log(`[🛡️ V592.4] 방 전환 시 regeneration flag fail-safe 리셋`);
+          regenerationJustCompletedRef.current = false;
+        }
+        return;
+      }
       console.log(
         `[🎬 Step 44] 방 전환 감지: ${displayedFirstId} → ${currentFirstId}, 완전 리셋`,
       );
-      // 🎬 V161.4: 방 전환 시 새 메시지를 동기적으로 즉시 표시
-      // setTimeout 없이 바로 setDisplayedMessages 호출 (세션 가드 불필요)
       messageQueueRef.current = [];
       queuedIdsRef.current.clear();
       isProcessingQueueRef.current = false;
       lastDisplayedIdRef.current =
         sessionFilteredMessages[sessionFilteredMessages.length - 1]?.id || 0;
       lastMessageIdsRef.current = currentIdsSignature;
-      // 🎬 V160.9: 방 전환 시 라이브러리 로드 상태 클리어
       loadedDisplayedMessagesLengthRef.current = 0;
-      // 🎬 V161.4: 새 채팅방의 메시지를 동기적으로 표시
+      // 🛡️ V592.4: 방 전환 완료 시 regeneration flag 리셋
+      if (regenerationJustCompletedRef.current) {
+        console.log(`[🛡️ V592.4] 방 전환 완료 - regeneration flag 리셋`);
+        regenerationJustCompletedRef.current = false;
+      }
       console.log(
         `[🎬 V161.4] 방 전환 후 새 메시지 ${sessionFilteredMessages.length}개 즉시 표시`,
       );
