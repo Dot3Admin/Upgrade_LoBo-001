@@ -10697,7 +10697,7 @@ export default function CallNAskUnified({
     // 🛡️ V593.2: viewMode 조건 제거 - 순환 의존성 해결 (HOME에서도 초기 fetch 허용)
     // 🛡️ V593.3: HOME에서도 첫 fetch 허용하되, Step 123이 CHAT 전환 처리
     // viewMode가 HOME이고 초기화되지 않았으면 첫 fetch 허용, 이후에는 CHAT에서만 refetch
-    enabled: !!guestToken && (viewMode === "CHAT" || !hasInitializedViewModeRef.current),
+    enabled: !!guestToken,
     refetchInterval: viewMode === "CHAT" ? 3000 : false,
     // 🛡️ Step 126: 캐시된 빈 배열을 3초간 신선하게 유지
     // handleGoHome에서 setQueryData로 빈 배열 설정 후 DELETE 완료 전까지 서버 요청 방지
@@ -11734,7 +11734,7 @@ export default function CallNAskUnified({
     queryKey: [`/api/embed/${embedCode}/trending`],
     // 🛡️ V593.3: HOME에서도 첫 fetch 허용하되, Step 123이 CHAT 전환 처리
     // viewMode가 HOME이고 초기화되지 않았으면 첫 fetch 허용, 이후에는 CHAT에서만 refetch
-    enabled: !!guestToken && (viewMode === "CHAT" || !hasInitializedViewModeRef.current),
+    enabled: !!guestToken,
     queryFn: async () => {
       const response = await fetch(`/api/embed/${embedCode}/trending`, {
         headers: {
