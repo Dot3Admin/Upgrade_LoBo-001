@@ -668,8 +668,29 @@ export default function SharePage() {
     document.documentElement.classList.remove('callnask-scroll-lock');
   }, []);
   
-  // 🚀 GA4: reader_finished_story 스크롤 추적
+  // 🚀 GA4: reader_finished_story 스크롤 + IntersectionObserver 추적 (모바일 robust)
+  const storyEndRef = useRef<HTMLDivElement>(null);
+  
+  const fireReaderFinishedEvent = (scrollDepth: number, trigger: 'scroll' | 'intersection') => {
+    if (storyFinishedRef.current) return;
+    storyFinishedRef.current = true;
+    
+    if ((window as any).gtag) {
+      const timeToFinish = Math.round((Date.now() - pageOpenTimeRef.current) / 1000);
+      (window as any).gtag('event', 'reader_finished_story', {
+        'summon_visitor_id': localStorage.getItem('summon_visitor_id'),
+        'story_id': shareId || 'unknown',
+        'referrer_id': referrerIdRef.current,
+        'time_to_finish': timeToFinish,
+        'scroll_depth': scrollDepth,
+        'trigger': trigger
+      });
+      console.log(`✅ [GA4] reader_finished_story: ${timeToFinish}s, depth=${scrollDepth}%, trigger=${trigger}`);
+    }
+  };
+  
   useEffect(() => {
+    // 방법 1: 스크롤 백분율 기반
     const handleScroll = () => {
       if (storyFinishedRef.current) return;
       
@@ -678,26 +699,36 @@ export default function SharePage() {
       const clientHeight = window.innerHeight;
       const scrollDepth = Math.round((scrollTop + clientHeight) / scrollHeight * 100);
       
-      // 스크롤이 90% 이상이면 스토리 완독으로 간주
       if (scrollDepth >= 90) {
-        storyFinishedRef.current = true;
-        
-        if ((window as any).gtag) {
-          const timeToFinish = Math.round((Date.now() - pageOpenTimeRef.current) / 1000);
-          (window as any).gtag('event', 'reader_finished_story', {
-            'summon_visitor_id': localStorage.getItem('summon_visitor_id'),
-            'story_id': shareId || 'unknown',
-            'referrer_id': referrerIdRef.current,
-            'time_to_finish': timeToFinish,
-            'scroll_depth': scrollDepth
-          });
-          console.log(`✅ [GA4] reader_finished_story: ${timeToFinish}s, depth=${scrollDepth}%`);
-        }
+        fireReaderFinishedEvent(scrollDepth, 'scroll');
       }
     };
     
+    // 방법 2: IntersectionObserver로 마지막 요소가 화면에 보이면 트리거 (모바일 robust)
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting && !storyFinishedRef.current) {
+            const scrollHeight = document.documentElement.scrollHeight;
+            const scrollTop = window.scrollY;
+            const clientHeight = window.innerHeight;
+            const scrollDepth = Math.round((scrollTop + clientHeight) / scrollHeight * 100);
+            fireReaderFinishedEvent(scrollDepth, 'intersection');
+          }
+        });
+      },
+      { threshold: 0.5 }
+    );
+    
+    if (storyEndRef.current) {
+      observer.observe(storyEndRef.current);
+    }
+    
     window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
+    return () => {
+      window.removeEventListener('scroll', handleScroll);
+      observer.disconnect();
+    };
   }, [shareId]);
   
   // ❤️ V2.0: sharedData에서 초기 값 동기화
@@ -929,14 +960,14 @@ export default function SharePage() {
   const handleStartNew = () => {
     // 🚀 GA4: reader_started_new_story 추적
     if ((window as any).gtag) {
-      const minutesFromOpen = Math.round((Date.now() - pageOpenTimeRef.current) / 60000);
+      const secondsFromOpen = Math.round((Date.now() - pageOpenTimeRef.current) / 1000);
       (window as any).gtag('event', 'reader_started_new_story', {
         'summon_visitor_id': localStorage.getItem('summon_visitor_id'),
         'story_id': shareId || 'unknown',
         'referrer_id': referrerIdRef.current,
-        'time_from_link_open': minutesFromOpen
+        'time_from_link_open': secondsFromOpen
       });
-      console.log(`✅ [GA4] reader_started_new_story: ${minutesFromOpen}min from link open`);
+      console.log(`✅ [GA4] reader_started_new_story: ${secondsFromOpen}s from link open`);
     }
     window.location.href = '/callnask';
   };
@@ -1278,6 +1309,9 @@ export default function SharePage() {
           );
           });
         })()}
+        
+        {/* 🚀 GA4: Story end marker for IntersectionObserver */}
+        <div ref={storyEndRef} aria-hidden="true" />
         
         {/* 📜 V536.4: Legal Disclaimer - 접근성 개선: 폰트 크기 12px, 터치 영역 확대, 신고 버튼 강조 */}
         <div className="mt-8 pt-6 border-t border-slate-700/50 text-center" data-testid="legal-disclaimer-share">
