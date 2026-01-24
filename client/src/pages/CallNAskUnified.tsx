@@ -2366,13 +2366,14 @@ const trackSetupAiAutofill = (genre: string, filledFields: string[] = []): void 
   console.log("✅ [GA4] setup_ai_autofill 추적");
 };
 
-const trackFirstSceneConfirm = (isAiUsed: boolean, genre: string, setupTime: number): void => {
+const trackFirstSceneConfirm = (isAiUsed: boolean, genre: string, setupTime: number, charCount: number = 0): void => {
   if (typeof window === 'undefined' || !(window as any).gtag) return;
   (window as any).gtag('event', 'first_scene_confirm', {
     'summon_visitor_id': localStorage.getItem('summon_visitor_id'),
     'is_ai_used': isAiUsed ? 'true' : 'false',
     'selection_value': genre,
-    'setup_time': setupTime
+    'setup_time': setupTime,
+    'char_count': charCount
   });
   console.log("✅ [GA4] first_scene_confirm 추적");
 };
@@ -2401,7 +2402,8 @@ const trackSceneGenerateComplete = (startTime: number, wordCount: number, sceneI
     'summon_visitor_id': localStorage.getItem('summon_visitor_id'),
     'scene_index': sceneIndex,
     'word_count': wordCount,
-    'generation_time': generationDuration
+    'generation_time': sceneIndex === 1 ? generationDuration : undefined,
+    'generation_time_step2': sceneIndex >= 2 ? generationDuration : undefined
   });
   console.log(`✅ [GA4] scene_generate_complete 추적: Scene ${sceneIndex}`, { generationDuration, wordCount });
 };
@@ -2414,7 +2416,7 @@ const trackSceneGenerateComplete = (startTime: number, wordCount: number, sceneI
  */
 
 // 1. 유저가 씬에서 [Save] 버튼을 누를 때 (편집 여부 무관)
-const trackSceneSaveEdit = (storyId: string, sceneIdx: number, isUpdate: boolean, charCount: number = 0, editType: string = 'unknown'): void => {
+const trackSceneSaveEdit = (storyId: string, sceneIdx: number, isUpdate: boolean, charCount: number = 0, editType: string = 'unknown', editDuration: number = 0): void => {
   if (typeof window === 'undefined' || !(window as any).gtag) return;
 
   (window as any).gtag('event', 'scene_save_edit', {
@@ -2424,7 +2426,8 @@ const trackSceneSaveEdit = (storyId: string, sceneIdx: number, isUpdate: boolean
     'is_update': isUpdate ? 'true' : 'false',
     'edit_char_count': charCount,
     'save_location': 'editor_main',
-    'current_scene_edit_type': editType
+    'current_scene_edit_type': editType,
+    'edit_duration': editDuration
   });
   console.log(`💾 [GA4] scene_save_edit: Scene ${sceneIdx}, isUpdate=${isUpdate}, ${charCount} chars`);
 };
@@ -9679,7 +9682,8 @@ export default function CallNAskUnified({
         const isUpdate = sceneIndex > 1; // 2번째 씬부터는 업데이트
         // 🎯 V600: editType 결정 - user_add_only(AI 미사용+편집), user_edit_ai(AI 사용+편집), ai_only(AI 사용+미편집)
         const editType = !aiUsedForSetupRef.current ? 'user_add_only' : (hasEdits ? 'user_edit_ai' : 'ai_only');
-        trackSceneSaveEdit(editingFanficId || 'unknown', sceneIndex, isUpdate, charCount, editType);
+        const editDuration = editStartTimeRef.current > 0 ? Math.round((Date.now() - editStartTimeRef.current) / 1000) : 0;
+        trackSceneSaveEdit(editingFanficId || 'unknown', sceneIndex, isUpdate, charCount, editType, editDuration);
       }
 
       toast({
@@ -15561,7 +15565,7 @@ export default function CallNAskUnified({
               // V557: title은 저장 시 자동 생성 - NEXT 클릭 시 설정하지 않음
               // 🚀 GA4: Track first scene confirm and set loading time
               const setupTime = Math.floor((Date.now() - setupStartTimeRef.current) / 1000);
-              trackFirstSceneConfirm(aiUsedForSetupRef.current, selectedGenre || "unknown", setupTime);
+              trackFirstSceneConfirm(aiUsedForSetupRef.current, selectedGenre || "unknown", setupTime, characterInputChips.length);
               loadingStartTimeRef.current = Date.now();
 
               submitQuestion(topic, false, characterInputChips[0]);

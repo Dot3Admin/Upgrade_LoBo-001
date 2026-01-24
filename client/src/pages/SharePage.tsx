@@ -683,7 +683,8 @@ export default function SharePage() {
         'referrer_id': referrerIdRef.current,
         'time_to_finish': timeToFinish,
         'scroll_depth': scrollDepth,
-        'trigger': trigger
+        'trigger': trigger,
+        'total_scenes_read': (sharedData?.messages?.length || 0)
       });
       console.log(`✅ [GA4] reader_finished_story: ${timeToFinish}s, depth=${scrollDepth}%, trigger=${trigger}`);
     }
@@ -965,7 +966,8 @@ export default function SharePage() {
         'summon_visitor_id': localStorage.getItem('summon_visitor_id'),
         'story_id': shareId || 'unknown',
         'referrer_id': referrerIdRef.current,
-        'time_from_link_open': secondsFromOpen
+        'time_from_link_open': secondsFromOpen,
+        'time_to_convert': secondsFromOpen
       });
       console.log(`✅ [GA4] reader_started_new_story: ${secondsFromOpen}s from link open`);
     }
