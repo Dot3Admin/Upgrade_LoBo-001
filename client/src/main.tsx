@@ -17,17 +17,21 @@ if (import.meta.env.DEV) {
 // --- DEBUG CODE END ---
 
 /**
- * 🚀 GA4: 사이트 첫 방문 및 유입 경로 추적 시작
- * [EVENT 01] anonymous_session_start
- * 트리거: 사용자가 처음 사이트 방문 시 (Landing)
+ * 🚀 GA4: 방문자 추적 시스템
+ * - anonymous_session_start: 첫 방문자
+ * - return_session: 재방문자
  */
 // ------------------------------------------------------------
-// TypeScript 전역 선언: index.html에 정의된 gtag 사용
 declare global {
   interface Window {
     gtag: (command: string, eventName: string, eventParams?: Record<string, any>) => void;
   }
 }
+
+const VISITOR_ID_KEY = 'summon_visitor_id';
+const LAST_VISIT_KEY = 'summon_last_visit';
+const SESSION_COUNT_KEY = 'summon_session_count';
+const SAVED_FANFICS_KEY = 'saved_fanfics';
 
 const trackEntryAndSession = (): void => {
   if (typeof window === 'undefined' || !window.gtag) return;
@@ -49,16 +53,6 @@ const trackEntryAndSession = (): void => {
   console.log("✅ [GA4] 첫 방문 유입 추적 활성화:", { utmSource, refId });
 };
 
-trackEntryAndSession();
-// ------------------------------------------------------------
-// 🚀 GA4: 사이트 첫 방문 및 유입 경로 추적 종료
-
-/**
- * 🚀 GA4: 기존 사용자 재방문 추적 시작
- * [EVENT] return_session
- * 트리거: 기존 방문 기록이 있는 사용자가 사이트 재방문 시
- */
-// ------------------------------------------------------------
 const trackReturnSession = (
   daysSinceLast: number, 
   totalSessions: number, 
@@ -77,12 +71,45 @@ const trackReturnSession = (
   console.log("✅ [GA4] 재방문 유저 추적 활성화:", { daysSinceLast, storyCount });
 };
 
-if (typeof window !== 'undefined') {
-  // 예시: 기존 데이터가 있는 경우에만 실행
-  // trackReturnSession(lastVisitData, totalCount, savedStories);
-}
+const initGA4Tracking = (): void => {
+  if (typeof window === 'undefined') return;
+
+  const visitorId = localStorage.getItem(VISITOR_ID_KEY);
+  const lastVisit = localStorage.getItem(LAST_VISIT_KEY);
+  const sessionCount = parseInt(localStorage.getItem(SESSION_COUNT_KEY) || '0', 10);
+
+  if (visitorId && lastVisit) {
+    const lastVisitDate = new Date(lastVisit);
+    const now = new Date();
+    const daysSinceLast = Math.floor((now.getTime() - lastVisitDate.getTime()) / (1000 * 60 * 60 * 24));
+
+    let storyCount = 0;
+    try {
+      const savedFanfics = JSON.parse(localStorage.getItem(SAVED_FANFICS_KEY) || '[]');
+      storyCount = Array.isArray(savedFanfics) ? savedFanfics.length : 0;
+    } catch (e) {
+      storyCount = 0;
+    }
+
+    trackReturnSession(daysSinceLast, sessionCount, storyCount);
+
+    localStorage.setItem(SESSION_COUNT_KEY, String(sessionCount + 1));
+  } else {
+    trackEntryAndSession();
+
+    if (!visitorId) {
+      const newVisitorId = `visitor_${Date.now()}_${Math.random().toString(36).substring(2, 9)}`;
+      localStorage.setItem(VISITOR_ID_KEY, newVisitorId);
+    }
+    localStorage.setItem(SESSION_COUNT_KEY, '1');
+  }
+
+  localStorage.setItem(LAST_VISIT_KEY, new Date().toISOString());
+};
+
+initGA4Tracking();
 // ------------------------------------------------------------
-// 🚀 GA4: 기존 사용자 재방문 추적 종료
+// 🚀 GA4: 방문자 추적 시스템 종료
 
 import { createRoot } from "react-dom/client";
 import App from "./App";
