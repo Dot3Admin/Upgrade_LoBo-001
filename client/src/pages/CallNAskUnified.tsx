@@ -2404,7 +2404,8 @@ const trackSceneManualEditSave = (index: number, editStartTime: number, finalWor
 
   console.log(`✅ [GA4] scene_manual_edit 추적: Scene ${index}, ${editDuration}초, ${finalWordCount} words`);
 };
-
+// ------------------------------------------------------------
+// 🚀 GA4: 추적 종료
 
 // Core analytics tracking function
 // Core analytics tracking function
