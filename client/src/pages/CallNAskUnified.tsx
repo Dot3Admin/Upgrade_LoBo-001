@@ -12885,6 +12885,14 @@ export default function CallNAskUnified({
     retry: false,
     onSuccess: (data) => {
       if (!isComponentMountedRef.current) return; // 🛑 Step 86: 마운트 체크
+      // 🔓 V596: 렌더링 보호막 해제 - 빈 화면 버그 수정
+      // 원자적으로 두 가지 조건을 동시에 해제
+      const prevViewMode = viewModeRef.current;
+      const prevRegeneration = regenerationStartIndexRef.current;
+      setViewMode("CHAT");
+      viewModeRef.current = "CHAT";
+      regenerationStartIndexRef.current = null;
+      console.log(`[✅ V596] All guards cleared: viewMode=${prevViewMode}→CHAT, regeneration=${prevRegeneration}→null`);
       // 🛑 Step 122: "홈으로" 버튼 클릭 후에는 캐시 업데이트 차단
       if (isResettingRef.current) {
         console.log(
