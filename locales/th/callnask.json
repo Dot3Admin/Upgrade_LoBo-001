@@ -95,6 +95,8 @@
     "reset": "รีเซ็ต",
     "cancel": "ยกเลิก",
     "continueGenerate": "ดำเนินการต่อ",
+    "sceneGenerate": "สร้างฉาก",
+    "sceneTransitionBtn": "AI ลำดับเรื่อง",
     "scene": "ฉาก",
     "turns": "เทิร์น",
     "authorWriting": "นักเขียนกำลังเขียนฉาก {{scene}}...",
