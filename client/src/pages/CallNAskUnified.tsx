@@ -6634,12 +6634,12 @@ export default function CallNAskUnified({
       }, Infinity);
       // 메시지가 있으면 가장 오래된 시간 기준, 없으면 기존값 유지
       if (oldestMsgTime !== Infinity) {
-        sessionStartTimeRef.current = oldestMsgTime - 5000; // 5초 버퍼
+        sessionStartTimeRef.current = oldestMsgTime - 5000; console.log("[🔍 V590.1 DEBUG] Session set by V563.3 (regeneration complete):", sessionStartTimeRef.current); // 5초 버퍼
         console.log(`[🎬 V563.3] Regeneration complete - sessionStartTimeRef set to oldest msg - 5s: ${sessionStartTimeRef.current}`);
       } else {
         // 🎬 V571: displayedMessages가 비어있을 때 sessionStartTimeRef를 현재 시간으로 리셋
         // 이렇게 해야 새 AI 메시지가 Step 126 필터링을 통과함
-        sessionStartTimeRef.current = Date.now() - 10000; // 10초 전으로 설정
+        sessionStartTimeRef.current = Date.now() - 10000; console.log("[🔍 V590.1 DEBUG] Session set by V571 (regeneration no msgs):", sessionStartTimeRef.current);
         console.log(`[🎬 V571] Regeneration complete - no messages, reset sessionStartTimeRef to now-10s: ${sessionStartTimeRef.current}`);
       }
 
@@ -10720,10 +10720,16 @@ export default function CallNAskUnified({
       // 🛡️ Step 126: 세션 시작 시간 이후의 메시지만 표시
       // DELETE가 완료되기 전에 서버가 이전 메시지를 반환해도 필터링됨
       // 🎬 V561: Scene 재생성 중일 때는 세션 필터링 건너뛰기 - 기존 메시지 보존
+      // 🐛 V590.2: 크리에이티브 장르에서 Scene 2+ 진행 중일 때도 필터링 건너뛰기
+      const isCreativeContinuation = isCreativeGenreFE(selectedGenre) && sceneHistory.length > 0;
       const isSceneRegeneration = regenerationStartIndexRef.current !== null || regenerationJustCompletedRef.current;
       const currentSessionStart = sessionStartTimeRef.current;
       const baseMessages = rawMessages.filter((msg: Message) => {
         // 🎬 V561: Scene 재생성 중이면 모든 메시지 허용
+        // 🐛 V590.2: 크리에이티브 장르 Scene 2+ 진행 중이면 모든 메시지 허용
+        if (isCreativeContinuation) {
+          return true;
+        }
         if (isSceneRegeneration) {
           return true;
         }
