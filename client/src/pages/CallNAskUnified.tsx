@@ -2355,12 +2355,13 @@ const trackAddMeToStory = (currentGenre: string): void => {
  * [EVENT] first_scene_confirm: 설정 완료 후 '다음' 버튼 클릭 시 발생
  * [EVENT] first_scene_abandoned: AI 생성 로딩 화면에서 기다리다 나갈 때만 발생
  */
-const trackSetupAiAutofill = (genre: string): void => {
+const trackSetupAiAutofill = (genre: string, filledFields: string[] = []): void => {
   if (typeof window === 'undefined' || !(window as any).gtag) return;
   (window as any).gtag('event', 'setup_ai_autofill', {
     'summon_visitor_id': localStorage.getItem('summon_visitor_id'),
     'selection_value': genre,
-    'context': 'first_scene'
+    'context': 'first_scene',
+    'field_id': filledFields.join(',')
   });
   console.log("✅ [GA4] setup_ai_autofill 추적");
 };
@@ -2413,7 +2414,7 @@ const trackSceneGenerateComplete = (startTime: number, wordCount: number, sceneI
  */
 
 // 1. 유저가 씬에서 [Save] 버튼을 누를 때 (편집 여부 무관)
-const trackSceneSaveEdit = (storyId: string, sceneIdx: number, isUpdate: boolean, charCount: number = 0): void => {
+const trackSceneSaveEdit = (storyId: string, sceneIdx: number, isUpdate: boolean, charCount: number = 0, editType: string = 'unknown'): void => {
   if (typeof window === 'undefined' || !(window as any).gtag) return;
 
   (window as any).gtag('event', 'scene_save_edit', {
@@ -2422,7 +2423,8 @@ const trackSceneSaveEdit = (storyId: string, sceneIdx: number, isUpdate: boolean
     'scene_index': sceneIdx,
     'is_update': isUpdate ? 'true' : 'false',
     'edit_char_count': charCount,
-    'save_location': 'editor_main'
+    'save_location': 'editor_main',
+    'current_scene_edit_type': editType
   });
   console.log(`💾 [GA4] scene_save_edit: Scene ${sceneIdx}, isUpdate=${isUpdate}, ${charCount} chars`);
 };
@@ -2475,14 +2477,16 @@ const trackContinueClick = (currentSceneIndex: number, timeOnScene: number): voi
 };
 
 // 2. 이어쓰기 화면에서 AI 스토리 흐름 제안 클릭 시
-const trackContinueAiAutofill = (flowType: string, sceneIndex: number): void => {
+const trackContinueAiAutofill = (flowType: string, sceneIndex: number, filledFields: string[] = []): void => {
   if (typeof window === 'undefined' || !(window as any).gtag) return;
 
   (window as any).gtag('event', 'continue_ai_autofill', {
     'summon_visitor_id': localStorage.getItem('summon_visitor_id'),
     'flow_type': flowType,
     'scene_index': sceneIndex,
-    'ai_used': 'true'
+    'ai_used': 'true',
+    'context': 'mid_story',
+    'field_id': filledFields.join(',')
   });
   console.log(`✅ [GA4] continue_ai_autofill 추적: ${flowType}, Scene ${sceneIndex}`);
 };
@@ -9673,7 +9677,9 @@ export default function CallNAskUnified({
           : '';
         const charCount = hasEdits ? allContent.length : 0;
         const isUpdate = sceneIndex > 1; // 2번째 씬부터는 업데이트
-        trackSceneSaveEdit(editingFanficId || 'unknown', sceneIndex, isUpdate, charCount);
+        // 🎯 V600: editType 결정 - user_add_only(AI 미사용+편집), user_edit_ai(AI 사용+편집), ai_only(AI 사용+미편집)
+        const editType = !aiUsedForSetupRef.current ? 'user_add_only' : (hasEdits ? 'user_edit_ai' : 'ai_only');
+        trackSceneSaveEdit(editingFanficId || 'unknown', sceneIndex, isUpdate, charCount, editType);
       }
 
       toast({
@@ -10270,6 +10276,10 @@ export default function CallNAskUnified({
       setScenarioAutoRecommendCooldown(shortCooldown);
 
       const totalFilled = fieldsToFill.length + emptyDropdowns.length;
+      
+      // 🎯 V600: GA4 field_id tracking - AI가 채운 필드 목록
+      const filledFieldsList = [...fieldsToFill, ...emptyDropdowns];
+      trackSetupAiAutofill(selectedGenre || "unknown", filledFieldsList);
       toast({
         title: t("callnask:toast.aiRecommendComplete"),
         description: t("callnask:toast.fieldsFilledDescription", {
@@ -15379,7 +15389,6 @@ export default function CallNAskUnified({
             onClick={() => {
             
               // 기존 기능 실행
-              trackSetupAiAutofill(selectedGenre || "unknown");
               aiUsedForSetupRef.current = true;
               requestScenarioAutoRecommend();
             }}
@@ -23643,7 +23652,7 @@ export default function CallNAskUnified({
                             <button
                               onClick={() => {
                                 setSelectedDevelopmentMode("deepen");
-                                trackContinueAiAutofill("deepen", sceneHistory.length);
+                                trackContinueAiAutofill("deepen", sceneHistory.length, ["deepen"]);
                                 handleDirectorsNoteAIRecommend("deepen");
                                 setShowAIRecommendOptions(false);
                               }}
@@ -23670,7 +23679,7 @@ export default function CallNAskUnified({
                             <button
                               onClick={() => {
                                 setSelectedDevelopmentMode("progress");
-                                trackContinueAiAutofill("progress", sceneHistory.length);
+                                trackContinueAiAutofill("progress", sceneHistory.length, ["progress"]);
                                 handleDirectorsNoteAIRecommend("progress");
                                 setShowAIRecommendOptions(false);
                               }}
@@ -23697,7 +23706,7 @@ export default function CallNAskUnified({
                             <button
                               onClick={() => {
                                 setSelectedDevelopmentMode("relocate");
-                                trackContinueAiAutofill("relocate", sceneHistory.length);
+                                trackContinueAiAutofill("relocate", sceneHistory.length, ["relocate"]);
                                 handleDirectorsNoteAIRecommend("relocate");
                                 setShowAIRecommendOptions(false);
                               }}
@@ -23725,7 +23734,7 @@ export default function CallNAskUnified({
                             <button
                               onClick={() => {
                                 setSelectedDevelopmentMode("timeskip");
-                                trackContinueAiAutofill("timeskip", sceneHistory.length);
+                                trackContinueAiAutofill("timeskip", sceneHistory.length, ["timeskip"]);
                                 handleDirectorsNoteAIRecommend("timeskip");
                                 setShowAIRecommendOptions(false);
                               }}
@@ -23753,7 +23762,7 @@ export default function CallNAskUnified({
                             <button
                               onClick={() => {
                                 setSelectedDevelopmentMode("event");
-                                trackContinueAiAutofill("event", sceneHistory.length);
+                                trackContinueAiAutofill("event", sceneHistory.length, ["event"]);
                                 handleDirectorsNoteAIRecommend("event");
                                 setShowAIRecommendOptions(false);
                               }}
@@ -23780,7 +23789,7 @@ export default function CallNAskUnified({
                             <button
                               onClick={() => {
                                 setSelectedDevelopmentMode("perspective");
-                                trackContinueAiAutofill("perspective", sceneHistory.length);
+                                trackContinueAiAutofill("perspective", sceneHistory.length, ["perspective"]);
                                 handleDirectorsNoteAIRecommend("perspective");
                                 setShowAIRecommendOptions(false);
                               }}
@@ -23808,7 +23817,7 @@ export default function CallNAskUnified({
                             <button
                               onClick={() => {
                                 setSelectedDevelopmentMode("conclude");
-                                trackContinueAiAutofill("conclude", sceneHistory.length);
+                                trackContinueAiAutofill("conclude", sceneHistory.length, ["conclude"]);
                                 handleDirectorsNoteAIRecommend("conclude");
                                 setShowAIRecommendOptions(false);
                               }}
@@ -23835,7 +23844,7 @@ export default function CallNAskUnified({
                             <button
                               onClick={() => {
                                 setSelectedDevelopmentMode("finale");
-                                trackContinueAiAutofill("finale", sceneHistory.length);
+                                trackContinueAiAutofill("finale", sceneHistory.length, ["finale"]);
                                 handleDirectorsNoteAIRecommend("finale");
                                 setShowAIRecommendOptions(false);
                               }}

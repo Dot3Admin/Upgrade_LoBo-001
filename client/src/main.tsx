@@ -47,7 +47,9 @@ const trackEntryAndSession = (): void => {
     'is_viral': refId !== 'none' ? 'true' : 'false',
     'country': navigator.language,
     'platform_name': 'myDelu_web',
-    'entry_url': window.location.pathname
+    'entry_url': window.location.pathname,
+    'session_type': 'first',
+    'is_returning': 'false'
   });
 
   console.log("✅ [GA4] 첫 방문 유입 추적 활성화:", { utmSource, refId });
@@ -65,7 +67,9 @@ const trackReturnSession = (
     'total_previous_sessions': totalSessions,
     'previous_story_count': storyCount,
     'last_active_scene': 0,
-    'platform_name': 'myDelu_web'
+    'platform_name': 'myDelu_web',
+    'session_type': 'return',
+    'is_returning': 'true'
   });
 
   console.log("✅ [GA4] 재방문 유저 추적 활성화:", { daysSinceLast, storyCount });
