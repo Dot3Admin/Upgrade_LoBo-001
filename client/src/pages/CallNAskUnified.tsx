@@ -11773,7 +11773,6 @@ export default function CallNAskUnified({
   // 🌍 국가/언어 변경 핸들러 - i18next 연동
   const handleCountryChange = (country: CountryCode) => {
     setSelectedCountry(country);
-    setStoryLanguage(null); // 🌐 V597: 언어 변경 시 storyLanguage 리셋
     localStorage.setItem("summon_country", country);
 
     // 🌐 i18next 언어 변경 (localStorage 자동 저장)
@@ -12999,6 +12998,21 @@ export default function CallNAskUnified({
 
       setIsWaitingForResponse(false);
 
+  // 🚀 GA4: Track abandonment if user leaves during first scene generation
+  useEffect(() => {
+    if (!scenarioMutation.isPending) return;
+    
+    const handleBeforeUnload = () => {
+      if (loadingStartTimeRef.current > 0) {
+        const waitedSeconds = Math.floor((Date.now() - loadingStartTimeRef.current) / 1000);
+        trackFirstSceneAbandoned(waitedSeconds);
+      }
+    };
+    
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [scenarioMutation.isPending]);
+
       isWaitingForResponseRef.current = false;
       lastMessageIdWhenSent.current = -1; // Step 28: 에러 시 리셋 (-1 = 미설정)
 
@@ -13035,21 +13049,6 @@ export default function CallNAskUnified({
 
     },
   });
-
-  // 🚀 GA4: Track abandonment if user leaves during first scene generation
-  useEffect(() => {
-    if (!scenarioMutation.isPending) return;
-    
-    const handleBeforeUnload = () => {
-      if (loadingStartTimeRef.current > 0) {
-        const waitedSeconds = Math.floor((Date.now() - loadingStartTimeRef.current) / 1000);
-        trackFirstSceneAbandoned(waitedSeconds);
-      }
-    };
-    
-    window.addEventListener("beforeunload", handleBeforeUnload);
-    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
-  }, [scenarioMutation.isPending]);
 
   // 🎯 V81.6: 자동 티키타카 시스템 상수 및 refs (expandSpeakerMutation보다 먼저 선언)
   const autoDialogueActiveRef = useRef<boolean>(false);
