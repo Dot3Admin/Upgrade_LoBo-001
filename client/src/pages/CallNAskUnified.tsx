@@ -6046,10 +6046,17 @@ export default function CallNAskUnified({
   ]);
 
   // 홈으로 가기 전 저장 확인
+  // 🐛 V589: hasContent가 있으면 hasUnsavedChanges와 관계없이 확인 다이얼로그 표시
+  // 이전: hasUnsavedChanges && hasContent 둘 다 필요 → 씬 생성 후 hasUnsavedChanges=false면 바로 리셋되는 버그
   const handleGoHomeWithCheck = useCallback(() => {
     const hasContent =
       watchModeTurns.length >= 1 || displayedMessages.length >= 1;
-    if (hasUnsavedChanges && hasContent && isCreativeGenreFE(selectedGenre)) {
+    console.log(`[🐛 V589 DEBUG] handleGoHomeWithCheck: hasContent=${hasContent}, hasUnsavedChanges=${hasUnsavedChanges}, selectedGenre=${selectedGenre}, sceneHistory.length=${sceneHistory.length}`);
+    
+    // 🐛 V589 FIX: 크리에이티브 장르에서 컨텐츠가 있으면 무조건 확인 다이얼로그 표시
+    // hasUnsavedChanges 여부와 관계없이 보호
+    if (hasContent && isCreativeGenreFE(selectedGenre)) {
+      console.log(`[🐛 V589] Showing save confirm dialog - hasContent=${hasContent}, genre=${selectedGenre}`);
       setShowSaveConfirmDialog(true);
     } else {
       // 저장할 변경 사항 없으면 바로 홈으로
@@ -6060,6 +6067,7 @@ export default function CallNAskUnified({
     watchModeTurns.length,
     displayedMessages.length,
     selectedGenre,
+    sceneHistory.length,
   ]);
 
   // 📖 V133.0: 웹소설 전용 UI 플래그 - 시나리오 모드 + CHAT/Watch/Director 뷰에서 활성화
@@ -7990,9 +7998,10 @@ export default function CallNAskUnified({
     resetEditingId?: boolean;
   }) => {
     const { preserveGenre = false, resetEditingId = true } = options || {};
-    console.log(
-      `[🏠 Step 123+V144.0] handleGoHome called - switching to HOME mode (preserveGenre=${preserveGenre})`,
-    );
+    // 🐛 V589: 디버깅 - handleGoHome 호출 추적
+    console.log(`[🏠 Step 123+V144.0] handleGoHome called - switching to HOME mode (preserveGenre=${preserveGenre})`);
+    console.log(`[🐛 V589 DEBUG] handleGoHome caller stack:`, new Error().stack);
+    console.log(`[🐛 V589 DEBUG] Current state: displayedMessages.length=${displayedMessages.length}, sceneHistory.length=${sceneHistory.length}`);
     // 0. 🔐 V60.6: Watch Mode 정리 + 서버 취소 (대화방 격리 강화)
     // 이전 groupChatId 저장 후 서버에 취소 요청
     const oldGroupChatId = groupChatIdRef.current;
