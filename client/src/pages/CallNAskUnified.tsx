@@ -2310,6 +2310,25 @@ const registerSessionEndListener = () => {
 // Register immediately at module load
 registerSessionEndListener();
 
+/**
+ * 🚀 GA4: 본인 캐릭터 소설 투입 추적
+ * [EVENT] profile_setup_save
+ * 분석 포인트: 유저가 본인을 등장인물로 실제 투입(Add Me)한 비율 측정
+ */
+const trackAddMeToStory = (currentGenre: string): void => {
+  if (typeof window === 'undefined' || !(window as any).gtag) return;
+
+  (window as any).gtag('event', 'profile_setup_save', {
+    'summon_visitor_id': localStorage.getItem('summon_visitor_id'),
+    'selection_value': 'add_self_to_story',
+    'context': currentGenre,
+    'is_profile_completed': 'true'
+  });
+
+  console.log("✅ [GA4] 본인 캐릭터 투입 이벤트 추적됨");
+};
+
+
 // Core analytics tracking function
 const trackAnalyticsEvent = async (
   eventType: string,
@@ -15204,6 +15223,7 @@ export default function CallNAskUnified({
                     )
                   ) {
                     setCharacterInputChips((prev) => [...prev, meLabel]);
+                    trackAddMeToStory(selectedGenre || "unknown");
                   }
                 }}
                 className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium transition-all ${
@@ -16303,6 +16323,7 @@ export default function CallNAskUnified({
                   )
                 ) {
                   setCharacterInputChips((prev) => [...prev, meLabel]);
+                  trackAddMeToStory(selectedGenre || "unknown");
                 }
               }}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium transition-all ${
