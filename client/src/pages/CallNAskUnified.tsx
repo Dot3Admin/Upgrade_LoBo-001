@@ -9274,6 +9274,9 @@ export default function CallNAskUnified({
       selectedCountry,
       toast,
       i18n.language,
+    selectedCountry,
+    viewMode,
+    storyLanguage,
     ],
   );
 
@@ -10176,8 +10179,8 @@ export default function CallNAskUnified({
           // HOME에서는 새 팬픽이므로 현재 UI 언어 사용, CHAT에서는 기존 스토리 언어 유지
           languageCode:
             viewMode === "HOME"
-              ? (i18n.language || countryConfig.languageCode || "ko")
-              : (storyLanguage || i18n.language || countryConfig.languageCode || "ko"),
+              ? (i18n.language || selectedCountry || "ko")
+              : (storyLanguage || i18n.language || selectedCountry || "ko"),
           // V128.0: 사용자가 이미 입력한 필드 전달 (덮어쓰기 방지)
           existingFields: {
             coreSituation: scenarioFields.coreSituation?.trim() || null,
@@ -10278,6 +10281,9 @@ export default function CallNAskUnified({
     scenarioFields,
     scenarioOptionsV2,
     i18n.language,
+    selectedCountry,
+    viewMode,
+    storyLanguage,
   ]);
 
   // 🎬 V98.7: 쿨다운 시간 포맷
