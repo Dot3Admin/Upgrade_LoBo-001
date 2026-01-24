@@ -2404,6 +2404,65 @@ const trackSceneManualEditSave = (index: number, editStartTime: number, finalWor
 
   console.log(`✅ [GA4] scene_manual_edit 추적: Scene ${index}, ${editDuration}초, ${finalWordCount} words`);
 };
+
+/**
+ * 🚀 GA4: Authoring Loop 추적
+ * [EVENT] continue_click: 본문 하단 [이어쓰기] 버튼 클릭
+ * [EVENT] continue_ai_autofill: AI 스토리 흐름 제안 버튼 클릭
+ * [EVENT] next_scene_confirm: 최종 [다음 씬 생성] 버튼 클릭
+ * [EVENT] write_next_chain: 연속적인 이어쓰기 발생 (세션 내 체인 추적)
+ */
+
+// 1. 본문 하단 [Write Next] 버튼 클릭 시
+const trackContinueClick = (currentSceneIndex: number, timeOnScene: number): void => {
+  if (typeof window === 'undefined' || !(window as any).gtag) return;
+
+  (window as any).gtag('event', 'continue_click', {
+    'summon_visitor_id': localStorage.getItem('summon_visitor_id'),
+    'current_scene_index': currentSceneIndex,
+    'time_on_current_scene': timeOnScene
+  });
+  console.log(`✅ [GA4] continue_click 추적: Scene ${currentSceneIndex}, ${timeOnScene}초`);
+};
+
+// 2. 이어쓰기 화면에서 AI 스토리 흐름 제안 클릭 시
+const trackContinueAiAutofill = (flowType: string, sceneIndex: number): void => {
+  if (typeof window === 'undefined' || !(window as any).gtag) return;
+
+  (window as any).gtag('event', 'continue_ai_autofill', {
+    'summon_visitor_id': localStorage.getItem('summon_visitor_id'),
+    'flow_type': flowType,
+    'scene_index': sceneIndex,
+    'ai_used': 'true'
+  });
+  console.log(`✅ [GA4] continue_ai_autofill 추적: ${flowType}, Scene ${sceneIndex}`);
+};
+
+// 3. 최종 [다음 씬 생성] 버튼 클릭 시
+const trackNextSceneConfirm = (index: number, isAiSuggested: boolean, isEdited: boolean): void => {
+  if (typeof window === 'undefined' || !(window as any).gtag) return;
+
+  (window as any).gtag('event', 'next_scene_confirm', {
+    'summon_visitor_id': localStorage.getItem('summon_visitor_id'),
+    'scene_index': index,
+    'ai_suggest_used': isAiSuggested ? 'true' : 'false',
+    'edit_existing': isEdited ? 'true' : 'false'
+  });
+  console.log(`✅ [GA4] next_scene_confirm 추적: Scene ${index}, AI=${isAiSuggested}, Edit=${isEdited}`);
+};
+
+// 4. 연속 클릭 추적 (연속해서 몇 개의 씬을 뽑아내는지)
+const trackWriteNextChain = (chainLength: number, avgTime: number): void => {
+  if (typeof window === 'undefined' || !(window as any).gtag) return;
+
+  (window as any).gtag('event', 'write_next_chain', {
+    'summon_visitor_id': localStorage.getItem('summon_visitor_id'),
+    'chain_length': chainLength,
+    'avg_time_between_scenes': avgTime
+  });
+  console.log(`✅ [GA4] write_next_chain 추적: chain=${chainLength}, avgTime=${avgTime}초`);
+};
+
 // ------------------------------------------------------------
 // 🚀 GA4: 추적 종료
 
@@ -4639,6 +4698,37 @@ export default function CallNAskUnified({
   const setupStartTimeRef = useRef<number>(Date.now());
   const loadingStartTimeRef = useRef<number>(0);
   const editStartTimeRef = useRef<number>(0); // 🚀 GA4: 편집 모드 시작 시간 추적
+  const sceneViewStartTimeRef = useRef<number>(Date.now()); // 🚀 GA4: 현재 씬 시작 시간
+  const chainLengthRef = useRef<number>(0); // 🚀 GA4: 연속 이어쓰기 횟수
+  const chainTimesRef = useRef<number[]>([]); // 🚀 GA4: 씬 간 시간 기록
+  const aiSuggestUsedRef = useRef<boolean>(false); // 🚀 GA4: AI 제안 사용 여부
+
+  // 🚀 GA4: write_next_chain - 페이지 이탈 시 체인 추적
+  useEffect(() => {
+    const handleVisibilityChange = () => {
+      if (document.visibilityState === 'hidden' && chainLengthRef.current > 1) {
+        const avgTime = chainTimesRef.current.length > 0 
+          ? Math.floor(chainTimesRef.current.reduce((a, b) => a + b, 0) / chainTimesRef.current.length)
+          : 0;
+        trackWriteNextChain(chainLengthRef.current, avgTime);
+        // 체인 리셋
+        chainLengthRef.current = 0;
+        chainTimesRef.current = [];
+      }
+    };
+    
+    document.addEventListener('visibilitychange', handleVisibilityChange);
+    return () => {
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
+      // 컴포넌트 언마운트 시에도 체인 추적
+      if (chainLengthRef.current > 1) {
+        const avgTime = chainTimesRef.current.length > 0 
+          ? Math.floor(chainTimesRef.current.reduce((a, b) => a + b, 0) / chainTimesRef.current.length)
+          : 0;
+        trackWriteNextChain(chainLengthRef.current, avgTime);
+      }
+    };
+  }, []);
   // 🎬 V524-L.2 Improved: Narrative State Updater - 실제 캐릭터명 기반 상태 추출
   const updateNarrativeStateFromScene = useCallback((sceneContent: string, sceneNumber: number, characterNames?: string[]) => {
     setScenarioFields(prev => {
@@ -5976,6 +6066,7 @@ export default function CallNAskUnified({
       };
 
       setSceneHistory([scene1Entry]);
+      sceneViewStartTimeRef.current = Date.now(); // 🚀 GA4: 씬 시작 시간 리셋
       console.log("[🎬 V119.0] Scene 1 auto-indexed:", scene1Entry);
     }
   }, [
@@ -6072,6 +6163,7 @@ export default function CallNAskUnified({
 
       if (newScenes.length > 0) {
         setSceneHistory((prev) => [...prev, ...newScenes]);
+        sceneViewStartTimeRef.current = Date.now(); // 🚀 GA4: 새 씬 시작 시간
         console.log(
           `[🎬 V162.9] Added ${newScenes.length} scene(s) from break markers`,
         );
@@ -6909,6 +7001,12 @@ export default function CallNAskUnified({
       sceneHistoryLength: sceneHistory.length,
     });
 
+    // 🚀 GA4: next_scene_confirm 추적 - 다음 씬 생성 버튼 클릭
+    const isEdited = directorsNoteMode === "edit";
+    trackNextSceneConfirm(sceneHistory.length + 1, aiSuggestUsedRef.current, isEdited);
+    loadingStartTimeRef.current = Date.now(); // 🚀 GA4: 씬 생성 시간 측정 시작
+    chainLengthRef.current += 1; // 체인 카운터 증가
+
 
     // 📖 V520.24: Director's Note 생성 시 activeScenarioGenreRef 동기화
     // 이렇게 해야 submitQuestion에서 생성되는 턴에 올바른 sceneGenre가 할당되고
@@ -7450,6 +7548,12 @@ export default function CallNAskUnified({
     console.log(
       "[🎬 V161.6] Director's Note opened - isWaitingForResponse cleared (state + ref)",
     );
+
+    // 🚀 GA4: continue_click 추적 - Write Next 버튼 클릭
+    const currentSceneIndex = sceneHistory.length > 0 ? sceneHistory.length : 1;
+    const timeOnScene = Math.floor((Date.now() - sceneViewStartTimeRef.current) / 1000);
+    trackContinueClick(currentSceneIndex, timeOnScene);
+    aiSuggestUsedRef.current = false; // AI 제안 사용 여부 초기화
 
     if (focusedSceneIndex !== null && sceneHistory[focusedSceneIndex]) {
       // 🎬 V117.0: 기존 Scene 수정 모드
@@ -8682,6 +8786,7 @@ export default function CallNAskUnified({
           messageEndIndex: restoredTurns.length,
         };
         setSceneHistory([scene1Entry]);
+      sceneViewStartTimeRef.current = Date.now(); // 🚀 GA4: 씬 시작 시간 리셋
         setCurrentSceneNumber(1);
         // 🎬 V162.8: 단일 Scene이면 break marker 없음
         setSceneBreakMarkers([]);
@@ -15233,6 +15338,7 @@ export default function CallNAskUnified({
               const setupTime = Math.floor((Date.now() - setupStartTimeRef.current) / 1000);
               trackFirstSceneConfirm(aiUsedForSetupRef.current, selectedGenre || "unknown", setupTime);
               loadingStartTimeRef.current = Date.now();
+
               submitQuestion(topic, false, characterInputChips[0]);
             }}
             className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-lg font-medium transition-all ${
@@ -23318,6 +23424,7 @@ export default function CallNAskUnified({
                             <button
                               onClick={() => {
                                 setSelectedDevelopmentMode("deepen");
+                                trackContinueAiAutofill("deepen", sceneHistory.length);
                                 handleDirectorsNoteAIRecommend("deepen");
                                 setShowAIRecommendOptions(false);
                               }}
@@ -23344,6 +23451,7 @@ export default function CallNAskUnified({
                             <button
                               onClick={() => {
                                 setSelectedDevelopmentMode("progress");
+                                trackContinueAiAutofill("progress", sceneHistory.length);
                                 handleDirectorsNoteAIRecommend("progress");
                                 setShowAIRecommendOptions(false);
                               }}
@@ -23370,6 +23478,7 @@ export default function CallNAskUnified({
                             <button
                               onClick={() => {
                                 setSelectedDevelopmentMode("relocate");
+                                trackContinueAiAutofill("relocate", sceneHistory.length);
                                 handleDirectorsNoteAIRecommend("relocate");
                                 setShowAIRecommendOptions(false);
                               }}
@@ -23397,6 +23506,7 @@ export default function CallNAskUnified({
                             <button
                               onClick={() => {
                                 setSelectedDevelopmentMode("timeskip");
+                                trackContinueAiAutofill("timeskip", sceneHistory.length);
                                 handleDirectorsNoteAIRecommend("timeskip");
                                 setShowAIRecommendOptions(false);
                               }}
@@ -23424,6 +23534,7 @@ export default function CallNAskUnified({
                             <button
                               onClick={() => {
                                 setSelectedDevelopmentMode("event");
+                                trackContinueAiAutofill("event", sceneHistory.length);
                                 handleDirectorsNoteAIRecommend("event");
                                 setShowAIRecommendOptions(false);
                               }}
@@ -23450,6 +23561,7 @@ export default function CallNAskUnified({
                             <button
                               onClick={() => {
                                 setSelectedDevelopmentMode("perspective");
+                                trackContinueAiAutofill("perspective", sceneHistory.length);
                                 handleDirectorsNoteAIRecommend("perspective");
                                 setShowAIRecommendOptions(false);
                               }}
@@ -23477,6 +23589,7 @@ export default function CallNAskUnified({
                             <button
                               onClick={() => {
                                 setSelectedDevelopmentMode("conclude");
+                                trackContinueAiAutofill("conclude", sceneHistory.length);
                                 handleDirectorsNoteAIRecommend("conclude");
                                 setShowAIRecommendOptions(false);
                               }}
@@ -23503,6 +23616,7 @@ export default function CallNAskUnified({
                             <button
                               onClick={() => {
                                 setSelectedDevelopmentMode("finale");
+                                trackContinueAiAutofill("finale", sceneHistory.length);
                                 handleDirectorsNoteAIRecommend("finale");
                                 setShowAIRecommendOptions(false);
                               }}
