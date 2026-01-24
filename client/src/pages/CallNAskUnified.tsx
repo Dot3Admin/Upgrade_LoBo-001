@@ -11113,127 +11113,6 @@ export default function CallNAskUnified({
       guestToken: guestToken ? 'exists' : 'null'
     });
     */
-    */
-    /* V594 DEBUG disabled
-    console.log('[🔍 V594.1] useEffect 진입', {
-      queryKey: messagesQueryKey,
-      messagesLength: messages?.length ?? 'undefined',
-      messagesRaw: messages,
-      displayedMessagesLength: displayedMessages.length,
-      viewMode: viewModeRef.current,
-      dataUpdatedAt,
-      chatSessionId,
-      guestToken: guestToken ? 'exists' : 'null'
-    });
-    */
-    /* V594 DEBUG disabled
-    console.log('[🔍 V594.1] useEffect 진입', {
-      queryKey: messagesQueryKey,
-      messagesLength: messages?.length ?? 'undefined',
-      messagesRaw: messages,
-      displayedMessagesLength: displayedMessages.length,
-      viewMode: viewModeRef.current,
-      dataUpdatedAt,
-      chatSessionId,
-      guestToken: guestToken ? 'exists' : 'null'
-    });
-    */
-    /* V594 DEBUG disabled
-    console.log('[🔍 V594.1] useEffect 진입', {
-      queryKey: messagesQueryKey,
-      messagesLength: messages?.length ?? 'undefined',
-      messagesRaw: messages,
-      displayedMessagesLength: displayedMessages.length,
-      viewMode: viewModeRef.current,
-      dataUpdatedAt,
-      chatSessionId,
-      guestToken: guestToken ? 'exists' : 'null'
-    });
-    */
-    /* V594 DEBUG disabled
-    console.log('[🔍 V594.1] useEffect 진입', {
-      queryKey: messagesQueryKey,
-      messagesLength: messages?.length ?? 'undefined',
-      messagesRaw: messages,
-      displayedMessagesLength: displayedMessages.length,
-      viewMode: viewModeRef.current,
-      dataUpdatedAt,
-      chatSessionId,
-      guestToken: guestToken ? 'exists' : 'null'
-    });
-    */
-    /* V594 DEBUG disabled
-    console.log('[🔍 V594.1] useEffect 진입', {
-      queryKey: messagesQueryKey,
-      messagesLength: messages?.length ?? 'undefined',
-      messagesRaw: messages,
-      displayedMessagesLength: displayedMessages.length,
-      viewMode: viewModeRef.current,
-      dataUpdatedAt,
-      chatSessionId,
-      guestToken: guestToken ? 'exists' : 'null'
-    });
-    */
-    /* V594 DEBUG disabled
-    console.log('[🔍 V594.1] useEffect 진입', {
-      queryKey: messagesQueryKey,
-      messagesLength: messages?.length ?? 'undefined',
-      messagesRaw: messages,
-      displayedMessagesLength: displayedMessages.length,
-      viewMode: viewModeRef.current,
-      dataUpdatedAt,
-      chatSessionId,
-      guestToken: guestToken ? 'exists' : 'null'
-    });
-    */
-    /* V594 DEBUG disabled
-    console.log('[🔍 V594.1] useEffect 진입', {
-      queryKey: messagesQueryKey,
-      messagesLength: messages?.length ?? 'undefined',
-      messagesRaw: messages,
-      displayedMessagesLength: displayedMessages.length,
-      viewMode: viewModeRef.current,
-      dataUpdatedAt,
-      chatSessionId,
-      guestToken: guestToken ? 'exists' : 'null'
-    });
-    */
-    /* V594 DEBUG disabled
-    console.log('[🔍 V594.1] useEffect 진입', {
-      queryKey: messagesQueryKey,
-      messagesLength: messages?.length ?? 'undefined',
-      messagesRaw: messages,
-      displayedMessagesLength: displayedMessages.length,
-      viewMode: viewModeRef.current,
-      dataUpdatedAt,
-      chatSessionId,
-      guestToken: guestToken ? 'exists' : 'null'
-    });
-    */
-    /* V594 DEBUG disabled
-    console.log('[🔍 V594.1] useEffect 진입', {
-      queryKey: messagesQueryKey,
-      messagesLength: messages?.length ?? 'undefined',
-      messagesRaw: messages,
-      displayedMessagesLength: displayedMessages.length,
-      viewMode: viewModeRef.current,
-      dataUpdatedAt,
-      chatSessionId,
-      guestToken: guestToken ? 'exists' : 'null'
-    });
-    */
-    /* V594 DEBUG disabled
-    console.log('[🔍 V594.1] useEffect 진입', {
-      queryKey: messagesQueryKey,
-      messagesLength: messages?.length ?? 'undefined',
-      messagesRaw: messages,
-      displayedMessagesLength: displayedMessages.length,
-      viewMode: viewModeRef.current,
-      dataUpdatedAt,
-      chatSessionId,
-      guestToken: guestToken ? 'exists' : 'null'
-    });
-    */
     // 🏠 Step 123: HOME 모드일 때는 displayedMessages 업데이트 차단
     // 백그라운드에서 메시지가 들어와도 UI가 변경되지 않음
     if (viewModeRef.current === "HOME") {
@@ -11281,14 +11160,15 @@ export default function CallNAskUnified({
     });
 
     // 🔍 V594 DEBUG: 필터링 단계 추적
-    // console.log('[🔍 V594.5] 필터링 단계', {
+    /* V594 DEBUG: disabled
+    console.log('[🔍 V594.5] 필터링 단계', {
       hasServerMessages,
       messagesLength: messages.length,
       sessionFilteredLength: sessionFilteredMessages.length,
       currentSessionStart,
       isCreativeMode: isCreativeModeForEffect
     });
-
+    */
     // 🔧 Fix3: 메시지 ID 시그니처로 변경 감지 (방 전환, 삭제, 클리어 모두 처리)
     const currentIdsSignature = sessionFilteredMessages
       .map((m) => m.id)
