@@ -11176,6 +11176,13 @@ export default function CallNAskUnified({
         lastMessageIdsRef.current = "";
         // V592.2: return 제거 - 아래 로직 계속 진행
       }
+    } else {
+      // 🛡️ V592.10: displayedMessages=0이고 sessionFilteredMessages>0인 경우 즉시 표시
+      console.log(`[🛡️ V592.10] displayedMessages 없음, sessionFilteredMessages ${sessionFilteredMessages.length}개 즉시 표시`);
+      setDisplayedMessages(sessionFilteredMessages);
+      lastMessageIdsRef.current = sessionFilteredMessages.map((m) => m.id).join(",");
+      lastDisplayedIdRef.current = sessionFilteredMessages[sessionFilteredMessages.length - 1]?.id || 0;
+      return;
     }
 
     // 🛡️ V592.6: displayedMessages가 있는데 sessionFilteredMessages가 비어있으면
