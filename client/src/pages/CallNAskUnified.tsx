@@ -10689,7 +10689,7 @@ export default function CallNAskUnified({
     chatSessionId,
   ] as const;
 
-  const { data: messages = [], isLoading: isMessagesLoading } = useQuery<
+  const { data: messages = [], isLoading: isMessagesLoading, dataUpdatedAt } = useQuery<
     Message[]
   >({
     queryKey: messagesQueryKey,
@@ -11100,17 +11100,29 @@ export default function CallNAskUnified({
   const lastMessageIdsRef = useRef<string>(""); // 🔧 Fix3: 전체 메시지 ID 시그니처 추적
 
   useEffect(() => {
+    // 🔍 V594 DEBUG: useQuery 원본 추적
+    console.log('[🔍 V594.1] useEffect 진입', {
+      queryKey: messagesQueryKey,
+      messagesLength: messages?.length ?? 'undefined',
+      messagesRaw: messages,
+      displayedMessagesLength: displayedMessages.length,
+      viewMode: viewModeRef.current,
+      dataUpdatedAt,
+      chatSessionId,
+      guestToken: guestToken ? 'exists' : 'null'
+    });
+    
     // 🏠 Step 123: HOME 모드일 때는 displayedMessages 업데이트 차단
     // 백그라운드에서 메시지가 들어와도 UI가 변경되지 않음
     if (viewModeRef.current === "HOME") {
-      // console.log('[🏠 Step 123] viewMode=HOME, skipping message display update');
+      console.log('[🔍 V594.2] EARLY RETURN #1: viewMode=HOME');
       return;
     }
 
     // 🛡️ V592.8: 최상위 중앙 보호 - displayedMessages가 있고 서버 메시지가 없으면 모든 로직 건너뜀
     // 이 보호는 모든 삭제/동기화/방전환 로직보다 우선함
     if (displayedMessages.length > 0 && (!messages || messages.length === 0)) {
-      console.log(`[🛡️ V592.8] 최상위 보호 활성화 - displayedMessages (${displayedMessages.length}개) 보존, 서버 데이터 없음`);
+      console.log('[🔍 V594.3] EARLY RETURN #2: displayedMessages 보호', { displayed: displayedMessages.length, server: messages?.length });
       return;
     }
 
@@ -11119,7 +11131,7 @@ export default function CallNAskUnified({
     // 이 상태에서 useQuery refetch가 발생해도 삭제된 메시지가 다시 표시되지 않음
     if (regenerationStartIndexRef.current !== null) {
       console.log(
-        "[🎬 V119.2] Scene regeneration in progress, skipping server message sync",
+        "[🔍 V594.4] EARLY RETURN #3: Scene regeneration in progress",
       );
       return;
     }
@@ -11146,6 +11158,14 @@ export default function CallNAskUnified({
       return isNaN(msgTime) || msgTime >= currentSessionStart - 1000;
     });
 
+    // 🔍 V594 DEBUG: 필터링 단계 추적
+    console.log('[🔍 V594.5] 필터링 단계', {
+      hasServerMessages,
+      messagesLength: messages.length,
+      sessionFilteredLength: sessionFilteredMessages.length,
+      currentSessionStart,
+      isCreativeMode: isCreativeModeForEffect
+    });
 
     // 🔧 Fix3: 메시지 ID 시그니처로 변경 감지 (방 전환, 삭제, 클리어 모두 처리)
     const currentIdsSignature = sessionFilteredMessages
@@ -11155,7 +11175,7 @@ export default function CallNAskUnified({
 
     // 🛡️ V592.0: displayedMessages가 있으면 절대 클리어하지 않음 - 화면 데이터 보존 최우선
     if (displayedMessages.length > 0) {
-      console.log(`[🛡️ V592.0] displayedMessages 보호 활성화 (count: ${displayedMessages.length}) - 클리어 로직 건너뜀`);
+      console.log(`[🔍 V594.8 V592.0] displayedMessages 보호 활성화 (count: ${displayedMessages.length}) - 클리어 로직 건너뜀`);
       // V592.2: 조기 return 제거 - 메시지 표시 프로세스 계속 진행
     } else if (!sessionFilteredMessages || sessionFilteredMessages.length === 0) {
       // displayedMessages가 비어있고 sessionFilteredMessages도 없는 경우
@@ -11167,7 +11187,7 @@ export default function CallNAskUnified({
         console.log(`[🛡️ V592.0] 클리어 방지 - library:${isLibraryLoaded}, regen:${isRegeneration}, server:${serverReturnedMessages}, queue:${messageQueueRef.current.length}`);
         // 🛡️ V592.5: 서버 메시지가 있지만 필터링되었으면 messages를 직접 표시
         if (serverReturnedMessages && displayedMessages.length === 0) {
-          console.log(`[🛡️ V592.5] Server returned ${messages.length} messages but filtered to 0 - forcing display`);
+          console.log(`[🔍 V594.9 V592.5] Server returned ${messages.length} messages but filtered to 0 - forcing display`);
           setDisplayedMessages(messages);
           lastMessageIdsRef.current = messages.map((m: any) => m.id).join(",");
           lastDisplayedIdRef.current = messages[messages.length - 1]?.id || 0;
@@ -11182,7 +11202,7 @@ export default function CallNAskUnified({
       }
     } else {
       // 🛡️ V592.10: displayedMessages=0이고 sessionFilteredMessages>0인 경우 즉시 표시
-      console.log(`[🛡️ V592.10] displayedMessages 없음, sessionFilteredMessages ${sessionFilteredMessages.length}개 즉시 표시`);
+      console.log(`[🔍 V594.6 V592.10] displayedMessages 없음, sessionFilteredMessages ${sessionFilteredMessages.length}개 즉시 표시`);
       setDisplayedMessages(sessionFilteredMessages);
       lastMessageIdsRef.current = sessionFilteredMessages.map((m) => m.id).join(",");
       lastDisplayedIdRef.current = sessionFilteredMessages[sessionFilteredMessages.length - 1]?.id || 0;
@@ -11192,7 +11212,7 @@ export default function CallNAskUnified({
     // 🛡️ V592.6: displayedMessages가 있는데 sessionFilteredMessages가 비어있으면
     // Fix3 삭제/동기화 로직 전체 건너뛰기 - 화면 데이터 보존 최우선
     if (displayedMessages.length > 0 && (!sessionFilteredMessages || sessionFilteredMessages.length === 0)) {
-      console.log(`[🛡️ V592.6] displayedMessages (${displayedMessages.length}개) 보호 - Fix3 삭제 로직 전체 건너뜀`);
+      console.log(`[🔍 V594.7 V592.6] displayedMessages (${displayedMessages.length}개) 보호 - Fix3 삭제 로직 전체 건너뜀`);
       return; // 삭제 로직 진입 방지
     }
 
