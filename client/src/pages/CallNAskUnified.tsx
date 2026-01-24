@@ -1,15 +1,4 @@
-// 🛡️ Step 126: 현재 세션 시작 시간 이후의 메시지만 처리
-    // (queryFn에서도 필터링하지만, 여기서 이중 체크)
-    // 🐛 V590.4: 크리에이티브 장르에서는 세션 필터 건너뛰기
-    const isCreativeModeForEffect = isCreativeGenreFE(selectedGenre) || isCreativeGenreFE(activeScenarioGenreRef.current);
-    const currentSessionStart = sessionStartTimeRef.current;
-    const sessionFilteredMessages = isCreativeModeForEffect 
-      ? messages // 크리에이티브 장르는 필터링 없이 모든 메시지 허용
-      : messages.filter((msg) => {
-          if (!msg.createdAt) return true; // createdAt이 없으면 새 메시지로 간주
-          const msgTime = new Date(msg.createdAt).getTime();
-          return isNaN(msgTime) || msgTime >= currentSessionStart - 1000;
-        });import {
+import {
   useState,
   useEffect,
   useRef,
@@ -5854,7 +5843,8 @@ export default function CallNAskUnified({
 
   // 변경 사항 감지: watchModeTurns 또는 displayedMessages 길이가 변경되면 unsaved로 표시
   useEffect(() => {
-    if (!selectedGenre || !isCreativeGenreFE(selectedGenre)) return;
+    // 🐛 V590.4: activeScenarioGenreRef.current 폴백 추가
+    if ((!selectedGenre || !isCreativeGenreFE(selectedGenre)) && !isCreativeGenreFE(activeScenarioGenreRef.current)) return;
     const currentContentCount =
       watchModeTurns.length > 0
         ? watchModeTurns.length
@@ -6571,6 +6561,8 @@ export default function CallNAskUnified({
         regenerationJustCompletedRef.current = true;
         regenerationStartIndexRef.current = null;
         
+        // 🐛 V590.4: 즉시 refetch 트리거 - 3초 폴링 대기 없이 메시지 표시
+        queryClient.invalidateQueries({ queryKey: messagesQueryKey });
         // 🎬 V574: 인디케이터 타이밍 동기화
         requestAnimationFrame(() => {
           setRegeneratingSceneIndex(null);
@@ -6658,6 +6650,8 @@ export default function CallNAskUnified({
       // 🎬 V563.4: 재생성 직후 플래그 설정 - 다음 query에서 Step 126 필터링 건너뛰기
       regenerationJustCompletedRef.current = true;
       regenerationStartIndexRef.current = null;
+      // 🐛 V590.4: 즉시 refetch 트리거 - 3초 폴링 대기 없이 메시지 표시
+      queryClient.invalidateQueries({ queryKey: messagesQueryKey });
       
       // 🎬 V574: 인디케이터 타이밍 동기화 - displayedMessages 렌더링 후 인디케이터 off
       // requestAnimationFrame을 사용하여 콘텐츠가 화면에 렌더링된 후 인디케이터를 끔
@@ -8276,7 +8270,7 @@ export default function CallNAskUnified({
   // showToast 옵션: true면 저장 완료 토스트 표시, false면 조용히 저장 (공유 시 자동 저장용)
   const doSaveAndGetId = useCallback(
     (showToast: boolean = true): string | null => {
-      if (!selectedGenre || !isCreativeGenreFE(selectedGenre)) {
+      if ((!selectedGenre || !isCreativeGenreFE(selectedGenre)) && !isCreativeGenreFE(activeScenarioGenreRef.current)) { // 🐛 V590.4
         if (showToast) {
           toast({
             title: t("toast.creativeGenreOnly"),
@@ -11104,9 +11098,11 @@ export default function CallNAskUnified({
     }
 
     // 🛡️ Step 126: 현재 세션 시작 시간 이후의 메시지만 처리
+    // 🐛 V590.4: 크리에이티브 장르에서는 세션 필터 건너뛰기
+    const isCreativeModeForEffect = isCreativeGenreFE(selectedGenre) || isCreativeGenreFE(activeScenarioGenreRef.current);
     // (queryFn에서도 필터링하지만, 여기서 이중 체크)
     const currentSessionStart = sessionStartTimeRef.current;
-    const sessionFilteredMessages = messages.filter((msg) => {
+    const sessionFilteredMessages = isCreativeModeForEffect ? messages : messages.filter((msg) => {
       if (!msg.createdAt) return true; // createdAt이 없으면 새 메시지로 간주
       const msgTime = new Date(msg.createdAt).getTime();
       return isNaN(msgTime) || msgTime >= currentSessionStart - 1000;
