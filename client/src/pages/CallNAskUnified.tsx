@@ -206,7 +206,7 @@ import {
 import type { CharacterMetadata } from "@shared/schema";
 import { detectNarrativeLoop, generateAntiLoopHint } from "@/lib/narrativeLoopDetector";
 
-// 🎭 V310.0: Character Trait Parsing - "이름(설정)" → displayName + characterTrait
+// 🎭 V310.0: Character Trait Parsing - "이름(설정)" -> displayName + characterTrait
 function parseCharacterDisplayName(input: string): string {
   const trimmed = input.trim();
   // 정규식: "이름(설정)" 형식 감지 - 괄호 안 내용 제거
@@ -605,7 +605,7 @@ const cleanNewsTitle = (title: string): string => {
   return cleaned.trim();
 };
 
-// 🎨 CSS 색상 이름 → rgba 변환 함수
+// 🎨 CSS 색상 이름 -> rgba 변환 함수
 const getColorWithOpacity = (color: string, opacity: number): string => {
   const colorMap: Record<string, string> = {
     red: "220, 38, 38",
@@ -1115,7 +1115,7 @@ const WebNovelContent = ({
   let cleanedContent = stripRoleLabelAndMetadata(content);
 
   // V136.5: 전체를 감싸는 바깥 따옴표 제거 (LLM이 전체 텍스트를 따옴표로 감싸는 경우)
-  // 예: "지문... "대사"" → 지문... "대사"
+  // 예: "지문... "대사"" -> 지문... "대사"
   if (
     (cleanedContent.startsWith('"') && cleanedContent.endsWith('"')) ||
     (cleanedContent.startsWith('"') && cleanedContent.endsWith('"'))
@@ -1393,7 +1393,7 @@ const WebNovelContent = ({
   // 일반 모드 렌더링
   // 📖 V136.14: 지문에도 색상 적용
   // 📖 V155.0: 화자별 대사 색상 차별화 - 이중 전략
-  // 전략 1: 서술문에서 화자 감지 → 해당 화자 색상 적용
+  // 전략 1: 서술문에서 화자 감지 -> 해당 화자 색상 적용
   // 전략 2: 화자 감지 실패 시 대사 인덱스 기반 색상 순환 (각 대사마다 다른 색상)
   const currentNarrationColor = narrationColor || "#cbd5e1"; // 기본값: slate-300
 
@@ -1495,9 +1495,9 @@ const getCharacterColor = (characterName: string) => {
 };
 
 // 🎭 캐릭터 이름 파싱: 아바타 표시용 이름과 역할 추출
-// 예: "쿠팡 관계자 (관계자)" → { displayName: "쿠팡", role: "관계자" }
-// 예: "박상혁 (더불어민주당 의원)" → { displayName: "박상혁", role: "더불어민주당 의원" }
-// 예: "Jester" → { displayName: "Jester", role: "" }
+// 예: "쿠팡 관계자 (관계자)" -> { displayName: "쿠팡", role: "관계자" }
+// 예: "박상혁 (더불어민주당 의원)" -> { displayName: "박상혁", role: "더불어민주당 의원" }
+// 예: "Jester" -> { displayName: "Jester", role: "" }
 const parseCharacterForAvatar = (
   fullName: string,
 ): { displayName: string; role: string } => {
@@ -1518,12 +1518,12 @@ const parseCharacterForAvatar = (
 
   // 🎯 V80.6: 관점 목록과 말풍선 이름 완전 일치
   // 모든 이름(한글/영문)을 자르지 않고 전체 표시
-  // "표트르 톨스토이" → "표트르 톨스토이", "안나레나 배어복" → "안나레나 배어복"
+  // "표트르 톨스토이" -> "표트르 톨스토이", "안나레나 배어복" -> "안나레나 배어복"
   return { displayName: nameWithoutRole, role };
 };
 
 // 📚 Perplexity 스타일 인라인 인용 컴포넌트
-// URL에서 도메인 이름 추출 (예: https://www.hani.co.kr/... → 한겨레)
+// URL에서 도메인 이름 추출 (예: https://www.hani.co.kr/... -> 한겨레)
 const extractDomainName = (url: string): string => {
   try {
     const hostname = new URL(url).hostname.replace("www.", "");
@@ -2158,7 +2158,7 @@ const CitationContent = ({
     };
   }, [fullCatalog, sourcesList]);
 
-  // 🎬 V128.0 → V154.0: 시나리오 모드에서도 괄호 내용은 일반 텍스트와 동일하게 표시
+  // 🎬 V128.0 -> V154.0: 시나리오 모드에서도 괄호 내용은 일반 텍스트와 동일하게 표시
   // 📖 V520.18: 중앙 정수기 적용 - 모든 메시지 콘텐츠에 stripRoleLabelAndMetadata 필터 강제
   const processedContent = stripRoleLabelAndMetadata(content);
 
@@ -2625,7 +2625,7 @@ export default function CallNAskUnified({
         currentSuggestedQuestions.length > 0
       ) {
         console.log(
-          `[🎯 Step 160] groupChatId changed: ${prevGroupChatIdRef.current} → ${groupChatId}, BUT skipping reset (questions received ${timeSinceReceived}ms ago)`,
+          `[🎯 Step 160] groupChatId changed: ${prevGroupChatIdRef.current} -> ${groupChatId}, BUT skipping reset (questions received ${timeSinceReceived}ms ago)`,
         );
         prevGroupChatIdRef.current = groupChatId;
         // 질문 보존, sessionStorage도 새 groupChatId로 업데이트
@@ -2643,7 +2643,7 @@ export default function CallNAskUnified({
         }
       } else {
         console.log(
-          `[🎯 FINAL] groupChatId changed: ${prevGroupChatIdRef.current} → ${groupChatId}, resetting suggested questions`,
+          `[🎯 FINAL] groupChatId changed: ${prevGroupChatIdRef.current} -> ${groupChatId}, resetting suggested questions`,
         );
         prevGroupChatIdRef.current = groupChatId;
         setSuggestedQuestion(null);
@@ -3102,7 +3102,7 @@ export default function CallNAskUnified({
   // 🎯 Step 204 v13: 메시지 ID 기반 응답 세션 관리
   // - active: 세션 활성 여부
   // - lastSeenMessageId: 질문 전송 시점의 마지막 메시지 ID
-  // - 새 메시지(id > lastSeenMessageId) + AI 메시지 → 스크롤 후 래치
+  // - 새 메시지(id > lastSeenMessageId) + AI 메시지 -> 스크롤 후 래치
   const responseSessionRef = useRef<{
     active: boolean;
     lastSeenMessageId: number;
@@ -3622,13 +3622,13 @@ export default function CallNAskUnified({
       // 🎯 V60.8: 이전 대화방 Watch 정리 - stopWatchLoop 헬퍼 사용
       if (oldGroupChatId) {
         console.log(
-          `[🎯 V60.8] embedCode changed: ${oldEmbedCode} → ${embedCode}, calling stopWatchLoop for oldGroupChatId=${oldGroupChatId}`,
+          `[🎯 V60.8] embedCode changed: ${oldEmbedCode} -> ${embedCode}, calling stopWatchLoop for oldGroupChatId=${oldGroupChatId}`,
         );
         stopWatchLoop({ groupChatIdToCancel: oldGroupChatId });
       }
 
       console.log(
-        `[🎯 Step 16] embedCode changed: ${oldEmbedCode} → ${embedCode}, resetting teaser and suggested questions`,
+        `[🎯 Step 16] embedCode changed: ${oldEmbedCode} -> ${embedCode}, resetting teaser and suggested questions`,
       );
 
       // 🎯 V60.8: 이전 embedCode로 sessionStorage 정리 (ref 업데이트 전)
@@ -4090,7 +4090,7 @@ export default function CallNAskUnified({
           `[📋 Step 225] Received ${personas.length} personas for bottom list`,
         );
 
-        // 🎯 Step 225: role → stance 매핑
+        // 🎯 Step 225: role -> stance 매핑
         const roleToStance = (
           role: string,
         ): "support" | "oppose" | "neutral" | "authority" => {
@@ -4352,7 +4352,7 @@ export default function CallNAskUnified({
 
   }, [displayedMessages.length]);
 
-  // 🏠 Step 123: 명시적 ViewMode 상태 (데이터 기반 → 상태 기반 렌더링)
+  // 🏠 Step 123: 명시적 ViewMode 상태 (데이터 기반 -> 상태 기반 렌더링)
   // 'HOME': 뉴스 카드 목록 (Empty State)
   // 'CHAT': 대화 화면
   const [viewMode, setViewMode] = useState<"HOME" | "CHAT">("HOME");
@@ -4369,7 +4369,7 @@ export default function CallNAskUnified({
     const prevMode = prevViewModeForHierarchicalRef.current;
     prevViewModeForHierarchicalRef.current = viewMode;
 
-    // HOME → CHAT 전환 시에만 확인
+    // HOME -> CHAT 전환 시에만 확인
     if (prevMode === "HOME" && viewMode === "CHAT") {
       try {
         const hierarchicalData = sessionStorage.getItem(
@@ -4406,7 +4406,7 @@ export default function CallNAskUnified({
       hierarchicalQuestionsActiveRef.current = false;
     }
 
-    // CHAT → HOME 전환 시 hierarchical questions 데이터 정리
+    // CHAT -> HOME 전환 시 hierarchical questions 데이터 정리
     // 🎬 V534.2: editingFanficId는 여기서 초기화하지 않음 (handleGoHome에서만 초기화)
     // viewMode useEffect는 보관함 불러오기 등 다른 경로로도 트리거될 수 있어서 너무 공격적
     if (prevMode === "CHAT" && viewMode === "HOME") {
@@ -5014,7 +5014,7 @@ export default function CallNAskUnified({
 
   // 🎬 V162.8: Scene Break 마커 (watchModeTurns 인덱스 기준)
   // 각 값은 해당 Scene이 끝나는 watchModeTurns 인덱스 (exclusive end)
-  // 예: [10, 25] → Scene 1: turns 0-9, Scene 2: turns 10-24, Scene 3: turns 25+
+  // 예: [10, 25] -> Scene 1: turns 0-9, Scene 2: turns 10-24, Scene 3: turns 25+
   const [sceneBreakMarkers, setSceneBreakMarkers] = useState<number[]>([]);
 
   // 🎬 V117.0: Scene Focus & Navigation
@@ -5290,7 +5290,7 @@ export default function CallNAskUnified({
     "other",
   ];
 
-  // V521.2: GenreValue → ScenarioGenre 매핑 (V1 레거시 호환)
+  // V521.2: GenreValue -> ScenarioGenre 매핑 (V1 레거시 호환)
   // V2에서 선택된 장르를 V1에서도 사용할 수 있도록 매핑
   const normalizeGenreFE = (
     genre: string | null | undefined,
@@ -5328,12 +5328,12 @@ export default function CallNAskUnified({
     return genreMap[normalized] ?? null;
   };
 
-  // 🎬 V535.0: V1 레거시용 장르 정규화 (possession→regression, other는 유지)
+  // 🎬 V535.0: V1 레거시용 장르 정규화 (possession->regression, other는 유지)
   const normalizeGenreForV1 = (
     genre: string | null | undefined,
   ): ScenarioGenre | null => {
     const normalized = normalizeGenreFE(genre);
-    if (normalized === "possession") return "regression"; // 빙의물 → 빙의/회귀로 그룹화
+    if (normalized === "possession") return "regression"; // 빙의물 -> 빙의/회귀로 그룹화
     // V535.0: 기타(other)도 V520 Visual Narrative 지원
     return normalized;
   };
@@ -5464,7 +5464,7 @@ export default function CallNAskUnified({
     getDefaultScenarioOptionsV2(),
   );
 
-  // 🎬 V521.1: HOME V2 - 장르 동기화 (V2 → selectedGenre)
+  // 🎬 V521.1: HOME V2 - 장르 동기화 (V2 -> selectedGenre)
   useEffect(() => {
     if (isHomeV2Enabled() && scenarioOptionsV2.genre && !selectedGenre) {
       setSelectedGenre(scenarioOptionsV2.genre as ScenarioGenre);
@@ -5869,7 +5869,7 @@ export default function CallNAskUnified({
       `[🎬 V162.2] Save source decision: watchModeTurns=${watchModeTurns.length}, displayedMessages=${displayedMessages.length}, hasPositiveId=${hasPositiveIdMessages}, useDisplayed=${shouldUseDisplayedMessages}`,
     );
 
-    // 🎬 V160.14: 저장 시 렌더링 색상 항상 보존 (원본 화자 이름으로 캐시 조회 → 이름 변경 시에도 색상 유지)
+    // 🎬 V160.14: 저장 시 렌더링 색상 항상 보존 (원본 화자 이름으로 캐시 조회 -> 이름 변경 시에도 색상 유지)
     // 🎬 V162.2: displayedMessages에 양수 ID가 있거나 더 길면 displayedMessages 사용
     const turnsToSave: SavedFanficTurn[] =
       watchModeTurns.length > 0 && !shouldUseDisplayedMessages
@@ -5877,7 +5877,7 @@ export default function CallNAskUnified({
             const watchMessageId = -(idx + 1000);
             const edited = directorEditedMessages[watchMessageId];
             const speakerLabel = edited?.senderName ?? t.speakerLabel;
-            // 🎬 V160.14: 원본 화자 이름(t.speakerLabel)로 먼저 캐시 조회 → 이름 변경 시에도 원래 색상 유지
+            // 🎬 V160.14: 원본 화자 이름(t.speakerLabel)로 먼저 캐시 조회 -> 이름 변경 시에도 원래 색상 유지
             const originalCachedColor =
               scenarioPastelColorCache[t.speakerLabel];
             const renamedCachedColor = scenarioPastelColorCache[speakerLabel];
@@ -6048,7 +6048,7 @@ export default function CallNAskUnified({
 
   // 홈으로 가기 전 저장 확인
   // 🐛 V589: hasContent가 있으면 hasUnsavedChanges와 관계없이 확인 다이얼로그 표시
-  // 이전: hasUnsavedChanges && hasContent 둘 다 필요 → 씬 생성 후 hasUnsavedChanges=false면 바로 리셋되는 버그
+  // 이전: hasUnsavedChanges && hasContent 둘 다 필요 -> 씬 생성 후 hasUnsavedChanges=false면 바로 리셋되는 버그
   const handleGoHomeWithCheck = useCallback(() => {
     const hasContent =
       watchModeTurns.length >= 1 || displayedMessages.length >= 1;
@@ -6441,7 +6441,7 @@ export default function CallNAskUnified({
   // 프론트엔드 상수 - server/provokerConfig.ts의 HAND_ICON_QUESTION_COUNT와 동기화 필요
   const HAND_ICON_QUESTION_LIMIT = 30;
 
-  // ✋ Shadow Provoker v2: Suggested Question 계산 (perspectives → provoker → fallback)
+  // ✋ Shadow Provoker v2: Suggested Question 계산 (perspectives -> provoker -> fallback)
   // 이 effect는 displayedMessages가 변경될 때마다 실행됨
   useEffect(() => {
     if (viewMode !== "CHAT") {
@@ -6757,7 +6757,7 @@ export default function CallNAskUnified({
     // State 업데이트
     setSceneHistory(updatedHistory);
 
-    // 🎬 V108.0 → V520.25: Context Carry-over API 비활성화
+    // 🎬 V108.0 -> V520.25: Context Carry-over API 비활성화
     // 사용자 요청: 새 씬 생성 시 요약글이 나오지 않도록 함
     // contextBridge가 worldview에 저장되면 AI가 요약문을 출력하는 문제 발생
     // 기존 코드는 주석 처리하여 필요 시 복원 가능
@@ -7338,7 +7338,7 @@ export default function CallNAskUnified({
       coreSituation: directorsNoteFields.coreSituation || prev.coreSituation,
     }));
 
-    // Case A: 설정 변경 → 새로운 Scene 생성
+    // Case A: 설정 변경 -> 새로운 Scene 생성
     if (
       isSettingChanged ||
       (displayedMessages.length > 0 &&
@@ -7452,7 +7452,7 @@ export default function CallNAskUnified({
         }
       }
     } else {
-      // Case B: 설정 유지 → 대화 이어가기
+      // Case B: 설정 유지 -> 대화 이어가기
       console.log(
         `[🎬 V115.2] Director's Note: No setting change - continuing current scene`,
       );
@@ -7711,7 +7711,7 @@ export default function CallNAskUnified({
     activeTab,
   ]);
 
-  // ✋ Shadow Provoker v2: Insert 핸들러 → 🎯 Step 16v2: 질문 목록 팝업으로 변경
+  // ✋ Shadow Provoker v2: Insert 핸들러 -> 🎯 Step 16v2: 질문 목록 팝업으로 변경
   const handleProvokerInsert = useCallback(() => {
     setIsHandAnimating(true);
     setTimeout(() => setIsHandAnimating(false), 300);
@@ -8121,7 +8121,7 @@ export default function CallNAskUnified({
     lastSnapshotRestoredRef.current = null;
 
     // 6. 🔥 Step 126: 이전 세션 쿼리 취소 + 캐시 삭제
-    // cancelQueries로 진행 중인 요청 취소 → removeQueries로 캐시 삭제
+    // cancelQueries로 진행 중인 요청 취소 -> removeQueries로 캐시 삭제
     queryClient.cancelQueries({
       queryKey: [`/api/embed/${embedCode}/messages`],
     });
@@ -8286,14 +8286,14 @@ export default function CallNAskUnified({
         return null;
       }
 
-      // 🎬 V160.14: 저장 시 렌더링 색상 항상 보존 (원본 화자 이름으로 캐시 조회 → 이름 변경 시에도 색상 유지)
+      // 🎬 V160.14: 저장 시 렌더링 색상 항상 보존 (원본 화자 이름으로 캐시 조회 -> 이름 변경 시에도 색상 유지)
       const turnsToSave: SavedFanficTurn[] =
         watchModeTurns.length > 0
           ? watchModeTurns.map((t, idx) => {
               const watchMessageId = -(idx + 1000);
               const edited = directorEditedMessages[watchMessageId];
               const speakerLabel = edited?.senderName ?? t.speakerLabel;
-              // 🎬 V160.14: 원본 화자 이름(t.speakerLabel)로 먼저 캐시 조회 → 이름 변경 시에도 원래 색상 유지
+              // 🎬 V160.14: 원본 화자 이름(t.speakerLabel)로 먼저 캐시 조회 -> 이름 변경 시에도 원래 색상 유지
               const originalCachedColor =
                 scenarioPastelColorCache[t.speakerLabel];
               const renamedCachedColor = scenarioPastelColorCache[speakerLabel];
@@ -8965,7 +8965,7 @@ export default function CallNAskUnified({
           localStorage.getItem("summon_author_uuid") ||
           ensureAuthorUuid();
 
-        // 메시지 형식 변환 (turns → messages)
+        // 메시지 형식 변환 (turns -> messages)
         // 🛡️ V520.22: rawContent 우선 사용 (V520 패턴 [이름] "대사" 보존)
         const messages = fanfic.turns.map((turn, idx) => ({
           id: idx,
@@ -9277,7 +9277,7 @@ export default function CallNAskUnified({
     ],
   );
 
-  // 🛡️ V537 + V542 + V541: 익명화 애니메이션 완료 핸들러 → SafeShareModal 열기
+  // 🛡️ V537 + V542 + V541: 익명화 애니메이션 완료 핸들러 -> SafeShareModal 열기
   const handleAnonymizationComplete = useCallback(async () => {
     setShowAnonymizationAnimation(false);
     
@@ -9691,7 +9691,7 @@ export default function CallNAskUnified({
   }, []);
 
   // 🎬 V134.5: Director Mode - 텍스트를 안전한 HTML로 변환 (이스케이프 + 줄바꿈 처리)
-  // 핵심 변경: <p> 래퍼 제거 → 브라우저가 블록 요소로 처리하지 않음
+  // 핵심 변경: <p> 래퍼 제거 -> 브라우저가 블록 요소로 처리하지 않음
   // 단순히 줄바꿈  � <br>로 변환하여 인라인 렌더링 유지
   const textToSafeHtml = useCallback(
     (text: string): string => {
@@ -9718,12 +9718,12 @@ export default function CallNAskUnified({
       if (!html) return "";
 
       // 1. 먼저 경계에 있는 브라우저 삽입 <br> 제거 (텍스트 끝의 <br>)
-      // 예: "텍스트<br>" → "텍스트"
+      // 예: "텍스트<br>" -> "텍스트"
       html = html.replace(/<br\s*\/?>\s*$/gi, "");
       html = html.replace(/^\s*<br\s*\/?>/gi, "");
 
       // 2. 단일 <div> 래퍼 제거 (브라우저가 전체를 감싼 경우)
-      // 예: "<div>텍스트</div>" → "텍스트"
+      // 예: "<div>텍스트</div>" -> "텍스트"
       const singleDivMatch = html.match(/^<div[^>]*>([\s\S]*)<\/div>$/i);
       if (singleDivMatch && !singleDivMatch[1].includes("<div")) {
         html = singleDivMatch[1];
@@ -10424,16 +10424,16 @@ export default function CallNAskUnified({
     },
     onSuccess: (data) => {
       // 🎯 Step 127+128: 서버에서 새 groupChatId가 반환됨
-      // 로컬 상태 업데이트 → useEffect가 트리거되어 speakerChips 자동 초기화
+      // 로컬 상태 업데이트 -> useEffect가 트리거되어 speakerChips 자동 초기화
       // 🎬 V562: Scene 재생성 중일 때는 groupChatId 변경 무시 - 기존 메시지 보존
       if (data?.newGroupChatId) {
         if (regenerationStartIndexRef.current !== null) {
           console.log(
-            `[🎬 V562] Scene regeneration in progress - SKIPPING groupChatId update: ${localGroupChatId} → ${data.newGroupChatId} (blocked)`,
+            `[🎬 V562] Scene regeneration in progress - SKIPPING groupChatId update: ${localGroupChatId} -> ${data.newGroupChatId} (blocked)`,
           );
         } else {
           console.log(
-            `[🎯 Step 128+154] Updating localGroupChatId: ${localGroupChatId} → ${data.newGroupChatId}`,
+            `[🎯 Step 128+154] Updating localGroupChatId: ${localGroupChatId} -> ${data.newGroupChatId}`,
           );
           setLocalGroupChatId(data.newGroupChatId);
           // 🎯 Step 154: ref도 동기적으로 업데이트 (SSE 이벤트 필터링용)
@@ -10767,8 +10767,8 @@ export default function CallNAskUnified({
       });
 
       // 🎬 V592.1 FIX: regeneration flag 리셋 로직 반전
-      // displayedMessages가 비어있으면 → 새 컨텐츠 표시를 위해 즉시 리셋
-      // displayedMessages가 있으면 → 기존 컨텐츠 보호를 위해 유지
+      // displayedMessages가 비어있으면 -> 새 컨텐츠 표시를 위해 즉시 리셋
+      // displayedMessages가 있으면 -> 기존 컨텐츠 보호를 위해 유지
       // 1초 타이머 대신 화면에 메시지가 표시된 후에만 리셋
       if (regenerationJustCompletedRef.current) {
         // displayedMessages가 비어있으면 새 컨텐츠 표시를 위해 즉시 리셋
@@ -10885,14 +10885,14 @@ export default function CallNAskUnified({
       }
 
       // deepDiveQuestions 복원 (snapshot에 저장된 경우)
-      // Legacy 형식: { analystType, icon?, ... } → 현재 형식: { id, nickname, icon, question }
+      // Legacy 형식: { analystType, icon?, ... } -> 현재 형식: { id, nickname, icon, question }
       const snapshotAny = snapshot as any;
       if (
         snapshotAny.deepDiveQuestions &&
         Array.isArray(snapshotAny.deepDiveQuestions) &&
         snapshotAny.deepDiveQuestions.length > 0
       ) {
-        // 🔄 Normalization: legacy 형식 → 현재 형식 변환
+        // 🔄 Normalization: legacy 형식 -> 현재 형식 변환
         const normalizedQuestions = snapshotAny.deepDiveQuestions
           .map((q: any, idx: number) => {
             // 이미 정규화된 형태인지 확인
@@ -11081,7 +11081,7 @@ export default function CallNAskUnified({
     // 이미 CHAT 모드면 스킵
     if (viewMode === "CHAT") return;
 
-    // 메시지가 있으면 기존 세션 → CHAT 모드로 초기화
+    // 메시지가 있으면 기존 세션 -> CHAT 모드로 초기화
     if (messages && messages.length > 0) {
       console.log(
         "[🏠 Step 123] Existing session detected, switching to CHAT mode",
@@ -11336,7 +11336,7 @@ export default function CallNAskUnified({
         return;
       }
       console.log(
-        `[🎬 Step 44] 방 전환 감지: ${displayedFirstId} → ${currentFirstId}, 완전 리셋`,
+        `[🎬 Step 44] 방 전환 감지: ${displayedFirstId} -> ${currentFirstId}, 완전 리셋`,
       );
       messageQueueRef.current = [];
       queuedIdsRef.current.clear();
@@ -12303,7 +12303,7 @@ export default function CallNAskUnified({
     categoryName: string; // DB column name is category_name
     categoryId: string;
     headline: string;
-    summary: string | null; // 🔧 Step 206: hookLine → summary (DB 필드명과 일치)
+    summary: string | null; // 🔧 Step 206: hookLine -> summary (DB 필드명과 일치)
     proHeadline: string | null;
     proDescription: string | null;
     conHeadline: string | null;
@@ -12354,7 +12354,7 @@ export default function CallNAskUnified({
       link: card.sources?.[0]?.url || "",
       pubDate: card.createdAt,
       source: card.sources?.[0]?.name || "Internal", // Use 'name' not 'title'
-      description: card.summary || "", // 🔧 Step 206: hookLine → summary (News_Summary 필드 사용)
+      description: card.summary || "", // 🔧 Step 206: hookLine -> summary (News_Summary 필드 사용)
       section: card.categoryName, // Use categoryName from DB
       category: card.categoryName, // Use categoryName from DB
       categoryId: card.categoryId,
@@ -12894,7 +12894,7 @@ export default function CallNAskUnified({
       setViewMode("CHAT");
       viewModeRef.current = "CHAT";
       regenerationStartIndexRef.current = null;
-      console.log(`[✅ V596] All guards cleared: viewMode=${prevViewMode}→CHAT, regeneration=${prevRegeneration}→null`);
+      console.log(`[✅ V596] All guards cleared: viewMode=${prevViewMode}->CHAT, regeneration=${prevRegeneration}->null`);
       // 🛑 Step 122: "홈으로" 버튼 클릭 후에는 캐시 업데이트 차단
       if (isResettingRef.current) {
         console.log(
@@ -13386,7 +13386,7 @@ export default function CallNAskUnified({
             return convertedSpeakers;
           }
           if (newChips.length > 0) {
-            // 🆕 Step 113: 새로운 speaker에 isNew 플래그 설정 → NEW 뱃지 표시용
+            // 🆕 Step 113: 새로운 speaker에 isNew 플래그 설정 -> NEW 뱃지 표시용
             const newChipsWithFlag = newChips.map((chip) => ({
               ...chip,
               isNew: true,
@@ -13404,7 +13404,7 @@ export default function CallNAskUnified({
     }
 
     // Fallback: suggestionChips가 없는 경우 기존 API 호출 (backwards compatibility)
-    // 🎯 Step 100c Fix: 마지막 사용자 질문 이후 AI 메시지가 2개 이상이면 토론 완료로 판단 (기존 4개 → 2개로 완화)
+    // 🎯 Step 100c Fix: 마지막 사용자 질문 이후 AI 메시지가 2개 이상이면 토론 완료로 판단 (기존 4개 -> 2개로 완화)
     const lastMessage = messages[messages.length - 1];
     const isDebateComplete =
       aiMessagesAfterQuestion.length >= 2 &&
@@ -13557,7 +13557,7 @@ export default function CallNAskUnified({
         const result = await response.json();
 
         if (result.hasData) {
-          // 자료 발견 → 활성화 + 답변
+          // 자료 발견 -> 활성화 + 답변
           console.log(
             `[🎯 Step 210] Data found for ${speaker.name}, activating and responding`,
           );
@@ -13581,7 +13581,7 @@ export default function CallNAskUnified({
           });
 
         } else {
-          // 자료 없음 → 가상 캐릭터가 AI 추론 뱃지와 함께 대리 답변
+          // 자료 없음 -> 가상 캐릭터가 AI 추론 뱃지와 함께 대리 답변
           console.log(
             `[🎯 Step 210] No data found for ${speaker.name}, proxy response with AI inference badge`,
           );
@@ -13865,7 +13865,7 @@ export default function CallNAskUnified({
         sectionToCategory[newsCardSnapshot.section.toLowerCase()] || "ECONOMY";
       setCurrentNewsCategory(mappedCategory);
       console.log(
-        `[🎯 Step 13] News category updated: ${newsCardSnapshot.section} → ${mappedCategory}`,
+        `[🎯 Step 13] News category updated: ${newsCardSnapshot.section} -> ${mappedCategory}`,
       );
     }
 
@@ -14332,7 +14332,7 @@ export default function CallNAskUnified({
           .filter((s) => s.trim().length > 5);
         recentContext = sentences.slice(-15).join(" ");
         console.log(
-          `[🎬 V550.1] recentContext generated: ${sentences.length} sentences → ${recentContext?.length || 0} chars`,
+          `[🎬 V550.1] recentContext generated: ${sentences.length} sentences -> ${recentContext?.length || 0} chars`,
         );
       } else {
         console.log(
@@ -15108,7 +15108,7 @@ export default function CallNAskUnified({
   }, [isWaitingForResponse, safeScrollToBottom]);
 
   // 🎯 Step 204 v13: 로딩 종료 시 세션 정리 (에러/타임아웃 등)
-  // 조건: 로딩 종료 + 래치 미설정 + 메시지 큐 비어있음 → 에러/타임아웃 케이스
+  // 조건: 로딩 종료 + 래치 미설정 + 메시지 큐 비어있음 -> 에러/타임아웃 케이스
   // 순차 표시 중에는 큐에 메시지가 있으므로 정리되지 않음
   const prevIsWaitingRef = useRef(isWaitingForResponse);
   const sessionCleanupTimerRef = useRef<ReturnType<typeof setTimeout> | null>(
@@ -15121,7 +15121,7 @@ export default function CallNAskUnified({
       sessionCleanupTimerRef.current = null;
     }
 
-    // isWaitingForResponse가 true → false로 변경됨
+    // isWaitingForResponse가 true -> false로 변경됨
     if (prevIsWaitingRef.current && !isWaitingForResponse) {
       // 지연된 정리: 순차 표시 완료 후 정리 (500ms 후 큐 확인)
       sessionCleanupTimerRef.current = setTimeout(() => {
@@ -15558,7 +15558,7 @@ export default function CallNAskUnified({
       data-testid="chat-form"
       className="flex flex-col gap-3 p-3 bg-slate-900 rounded-lg border border-slate-700"
     >
-      {/* 🎬 V521.1: HOME V2 - 새 폼 UI (Feature Flag) - 순서: 인물 → +19 → 장르 → 드롭다운 */}
+      {/* 🎬 V521.1: HOME V2 - 새 폼 UI (Feature Flag) - 순서: 인물 -> +19 -> 장르 -> 드롭다운 */}
       {!isFollowUp && isHomeV2Enabled() && (
         <>
           {/* 1. Characters (인물) - 맨 위 */}
@@ -16538,7 +16538,7 @@ export default function CallNAskUnified({
                   },
                   {
                     id: "enemies_to_lovers" as FanficTropeValue,
-                    label: "원수→연인",
+                    label: "원수->연인",
                     icon: "⚔️💕",
                   },
                   {
@@ -16797,7 +16797,7 @@ export default function CallNAskUnified({
       {/* 🎯 Step 208-FIX: Reply Context Bar 완전 제거 - ReplyOverlay가 대체함 */}
       {/* [REPLY_BAR] rendered=false (overlay handles reply UI) */}
       <div className="flex gap-3">
-        {/* ✋ Shadow Provoker v2: 손 아이콘 → 🎯 Step 16v2: 질문 목록 팝업 */}
+        {/* ✋ Shadow Provoker v2: 손 아이콘 -> 🎯 Step 16v2: 질문 목록 팝업 */}
         {/* 🎯 Step 153: 검색 결과 없으면 비활성화 */}
         {/* 🔧 AI 응답 중 비활성화 */}
         {/* 🔧 추천 질문이 아직 없으면 비활성화 */}
@@ -16867,8 +16867,8 @@ export default function CallNAskUnified({
                     {(() => {
                       // 🛡️ Fallback Guard: 토론 진행 중일 때는 뉴스 카드 질문 사용 안 함
                       // 🎯 Ghost Data Fix v3: 직접 입력 모드 감지
-                      // currentNewsForBetting이 null이면 직접 입력 플로우 → 뉴스 폴백 완전 차단
-                      // currentNewsForBetting이 있으면 뉴스 카드 플로우 → 폴백 허용 (즉시 표시)
+                      // currentNewsForBetting이 null이면 직접 입력 플로우 -> 뉴스 폴백 완전 차단
+                      // currentNewsForBetting이 있으면 뉴스 카드 플로우 -> 폴백 허용 (즉시 표시)
                       const isDirectInputMode = !currentNewsForBetting;
                       const isDirectInputAwaitingSSE =
                         isAwaitingSuggestedQuestions && isDirectInputMode;
@@ -18063,7 +18063,7 @@ export default function CallNAskUnified({
                     {/* 🎬 V531: 중앙 스페이서 - 버튼들을 우측으로 밀기 */}
                     <div className="flex-1" />
 
-                    {/* 🎬 V531: 우측 버튼 그룹 - 좋아요 → 보관함 → 저장 → 편집 → 공유 순서 */}
+                    {/* 🎬 V531: 우측 버튼 그룹 - 좋아요 -> 보관함 -> 저장 -> 편집 -> 공유 순서 */}
                     {/* 🎬 V534: 보관함 버튼 (Folder 아이콘으로 변경) */}
                     {selectedGenre &&
                       isCreativeGenreFE(selectedGenre) &&
@@ -19452,7 +19452,7 @@ export default function CallNAskUnified({
                         );
                       };
 
-                      // 🎯 Step 16v2 Final: 사용자 질문 → 앵커 티저 교체 로직
+                      // 🎯 Step 16v2 Final: 사용자 질문 -> 앵커 티저 교체 로직
                       // 다음 메시지가 앵커 티저라면 현재 사용자 질문은 숨김 (교체 효과)
                       const nextMessage = displayedMessages[msgIndex + 1];
                       const nextIsAnchorTeaser =
@@ -20895,7 +20895,7 @@ export default function CallNAskUnified({
                                                   r.persona === persona.name,
                                               );
 
-                                            // 📊 카테고리별 데이터 가용성 확인 (이름에서 키워드 추출 → 카테고리 매핑)
+                                            // 📊 카테고리별 데이터 가용성 확인 (이름에서 키워드 추출 -> 카테고리 매핑)
                                             // persona.role은 시스템 역할(jester, protagonist 등)이므로 persona.name에서 직업/분야 키워드를 찾음
                                             const availability =
                                               perspectiveAvailabilityByMessage[
@@ -21479,7 +21479,7 @@ export default function CallNAskUnified({
                               sceneBoxContentPreCheck,
                             );
 
-                          // 📖 V520.22 + V520.23: Visual Narrative 패턴이 있으면 isSceneIntro를 false로 → WebNovelContent로 렌더링
+                          // 📖 V520.22 + V520.23: Visual Narrative 패턴이 있으면 isSceneIntro를 false로 -> WebNovelContent로 렌더링
                           // raw turn.text 또는 sanitized sceneBoxContent 중 하나에서라도 패턴이 있으면 WebNovelContent 적용
                           const isSceneIntro =
                             isScenarioMode &&
