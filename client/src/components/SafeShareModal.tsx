@@ -8,6 +8,29 @@ import { useToast } from '@/hooks/use-toast';
 import { useTranslation } from 'react-i18next';
 import type { CharacterMetadata } from '@shared/schema';
 
+// 🚀 GA4: content_share_click - 공유 버튼 클릭 (모달 열림)
+const trackContentShareClick = (contentId: string): void => {
+  if (typeof window === 'undefined' || !(window as any).gtag) return;
+  
+  (window as any).gtag('event', 'content_share_click', {
+    'summon_visitor_id': localStorage.getItem('summon_visitor_id'),
+    'content_id': contentId
+  });
+  console.log(`✅ [GA4] content_share_click 추적: ${contentId}`);
+};
+
+// 🚀 GA4: share_link_copy - 공유 링크 복사 성공
+const trackShareLinkCopy = (contentId: string, shareUrl: string): void => {
+  if (typeof window === 'undefined' || !(window as any).gtag) return;
+  
+  (window as any).gtag('event', 'share_link_copy', {
+    'summon_visitor_id': localStorage.getItem('summon_visitor_id'),
+    'content_id': contentId,
+    'share_url': shareUrl
+  });
+  console.log(`✅ [GA4] share_link_copy 추적: ${contentId}`);
+};
+
 type MainStep = 1 | 2 | 3 | 4;
 
 // V561: SafeShareModal용 최소 fanfic 타입
@@ -114,6 +137,10 @@ export function SafeShareModal({
       setIsCopied(false);
       setPreviewOpened(false);
       setShareError(false);
+      
+      // 🚀 GA4: content_share_click 추적 - 공유 모달 열림
+      const contentId = fanfic?.id || shareId || 'unknown';
+      trackContentShareClick(contentId);
       
       console.log('[SafeShareModal] Modal opened, fanfic:', fanfic ? 'exists' : 'null', 'shareId:', shareId);
       
@@ -240,8 +267,15 @@ export function SafeShareModal({
     if (!canCopy) return;
     
     try {
-      const fullUrl = `${window.location.origin}/share/${currentShareId}`;
+      // 🚀 GA4: Viral tracking - ref (referrer) + utm_source 추가
+      const visitorId = localStorage.getItem('summon_visitor_id') || '';
+      const baseUrl = `${window.location.origin}/share/${currentShareId}`;
+      const fullUrl = `${baseUrl}?ref=${encodeURIComponent(visitorId)}&utm_source=link_copy`;
+      
       await navigator.clipboard.writeText(fullUrl);
+      
+      // 🚀 GA4: share_link_copy 추적
+      trackShareLinkCopy(currentShareId || '', fullUrl);
       
       setIsCopied(true);
       setTimeout(() => setIsCopied(false), 2000);
