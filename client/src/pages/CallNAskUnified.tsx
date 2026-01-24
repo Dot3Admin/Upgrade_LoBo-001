@@ -2331,6 +2331,18 @@ const registerSessionEndListener = () => {
 registerSessionEndListener();
 
 /**
+/**
+ * 🚀 GA4 Custom Metrics - 미구현, 추후 적용 예정
+ * 
+ * 아래 metrics는 해당 기능의 이벤트가 아직 없어 미구현 상태입니다:
+ * - name_input_time: 독자 이름 입력 시간 (SharePage에 해당 기능 없음)
+ * - total_archived_count: 보관함 저장 수 (보관함 저장 이벤트 필요)
+ * - summon_session_count: 세션 누적 수 (GA4 기본 세션 메트릭 사용 권장)
+ * - custom_name_count: 캐스팅 변경 수 (캐스팅 완료 이벤트 필요)
+ * - profile_completion_time: 프로필 설정 완료 시간 (프로필 완료 이벤트 필요)
+ */
+
+/**
  * 🚀 GA4: 본인 캐릭터 소설 투입 추적
  * [EVENT] profile_setup_save
  * 분석 포인트: 유저가 본인을 등장인물로 실제 투입(Add Me)한 비율 측정
