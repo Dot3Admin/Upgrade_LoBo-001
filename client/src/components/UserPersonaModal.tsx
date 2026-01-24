@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -8,6 +8,38 @@ import { User, Save, Trash2 } from 'lucide-react';
 import { useUserPersona } from '@/hooks/useUserPersona';
 import { useToast } from '@/hooks/use-toast';
 import { useTranslation } from 'react-i18next';
+
+/**
+ * 🚀 GA4: 프로필 설정 여정 추적
+ */
+const trackProfileStarted = (): void => {
+  if (typeof window === 'undefined' || !(window as any).gtag) return;
+  (window as any).gtag('event', 'profile_started', {
+    'summon_visitor_id': localStorage.getItem('summon_visitor_id'),
+    'platform_name': 'myDelu_web'
+  });
+  console.log("✅ [GA4] 프로필 설정 시작 추적");
+};
+
+const trackProfileSetupSave = (isCustomName: boolean): void => {
+  if (typeof window === 'undefined' || !(window as any).gtag) return;
+  (window as any).gtag('event', 'profile_setup_save', {
+    'summon_visitor_id': localStorage.getItem('summon_visitor_id'),
+    'pen_name_status': isCustomName ? 'custom' : 'default',
+    'is_profile_completed': 'true'
+  });
+  console.log("✅ [GA4] 프로필 설정 저장 추적");
+};
+
+const trackProfileAbandoned = (timeSpentSeconds: number): void => {
+  if (typeof window === 'undefined' || !(window as any).gtag) return;
+  (window as any).gtag('event', 'profile_abandoned', {
+    'summon_visitor_id': localStorage.getItem('summon_visitor_id'),
+    'time_spent': timeSpentSeconds,
+    'drop_off_reason': 'inactivity_or_exit'
+  });
+  console.log("✅ [GA4] 프로필 설정 이탈 추적:", timeSpentSeconds, "초");
+};
 
 interface UserPersonaModalProps {
   open: boolean;
@@ -200,6 +232,9 @@ export function UserPersonaModal({ open, onOpenChange }: UserPersonaModalProps) 
   const [alias, setAlias] = useState('');
   const [description, setDescription] = useState('');
 
+  const openTimeRef = useRef<number>(0);
+  const savedRef = useRef<boolean>(false);
+
   const currentLang = i18n.language?.substring(0, 2) || 'en';
   const t = translations[currentLang] || translations.en;
 
@@ -207,6 +242,16 @@ export function UserPersonaModal({ open, onOpenChange }: UserPersonaModalProps) 
     if (open) {
       setAlias(persona.alias);
       setDescription(persona.description);
+      openTimeRef.current = Date.now();
+      savedRef.current = false;
+      trackProfileStarted();
+    } else {
+      if (openTimeRef.current > 0 && !savedRef.current) {
+        const timeSpent = Math.floor((Date.now() - openTimeRef.current) / 1000);
+        if (timeSpent > 0) {
+          trackProfileAbandoned(timeSpent);
+        }
+      }
     }
   }, [open, persona]);
 
@@ -225,6 +270,9 @@ export function UserPersonaModal({ open, onOpenChange }: UserPersonaModalProps) 
       description: description.trim(),
     });
 
+    savedRef.current = true;
+    const isCustomName = alias.trim() !== persona.alias;
+    trackProfileSetupSave(isCustomName);
   
     toast({
       title: t.profileSaved,
