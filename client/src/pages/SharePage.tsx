@@ -545,6 +545,17 @@ export default function SharePage() {
   const viewTrackedRef = useRef(false);
   const queryClient = useQueryClient();
   
+  // 🚀 GA4: Reader Journey 추적용 refs
+  const pageOpenTimeRef = useRef<number>(Date.now());
+  const storyFinishedRef = useRef(false);
+  const referrerIdRef = useRef<string | null>(null);
+  
+  // 🚀 GA4: 페이지 로드시 referrer_id 추출
+  useEffect(() => {
+    const urlParams = new URLSearchParams(window.location.search);
+    referrerIdRef.current = urlParams.get('ref');
+  }, []);
+  
   // V165.1: 화자별 색상 매핑 (ref 사용으로 React 규칙 준수)
   const speakerColorMapRef = useRef<Record<string, string>>({});
   const colorIndexRef = useRef(0);
@@ -656,6 +667,38 @@ export default function SharePage() {
     // SharePage에서는 callnask-scroll-lock 클래스가 없어야 함
     document.documentElement.classList.remove('callnask-scroll-lock');
   }, []);
+  
+  // 🚀 GA4: reader_finished_story 스크롤 추적
+  useEffect(() => {
+    const handleScroll = () => {
+      if (storyFinishedRef.current) return;
+      
+      const scrollHeight = document.documentElement.scrollHeight;
+      const scrollTop = window.scrollY;
+      const clientHeight = window.innerHeight;
+      const scrollDepth = Math.round((scrollTop + clientHeight) / scrollHeight * 100);
+      
+      // 스크롤이 90% 이상이면 스토리 완독으로 간주
+      if (scrollDepth >= 90) {
+        storyFinishedRef.current = true;
+        
+        if ((window as any).gtag) {
+          const timeToFinish = Math.round((Date.now() - pageOpenTimeRef.current) / 1000);
+          (window as any).gtag('event', 'reader_finished_story', {
+            'summon_visitor_id': localStorage.getItem('summon_visitor_id'),
+            'story_id': shareId || 'unknown',
+            'referrer_id': referrerIdRef.current,
+            'time_to_finish': timeToFinish,
+            'scroll_depth': scrollDepth
+          });
+          console.log(`✅ [GA4] reader_finished_story: ${timeToFinish}s, depth=${scrollDepth}%`);
+        }
+      }
+    };
+    
+    window.addEventListener('scroll', handleScroll, { passive: true });
+    return () => window.removeEventListener('scroll', handleScroll);
+  }, [shareId]);
   
   // ❤️ V2.0: sharedData에서 초기 값 동기화
   useEffect(() => {
@@ -884,6 +927,17 @@ export default function SharePage() {
   };
 
   const handleStartNew = () => {
+    // 🚀 GA4: reader_started_new_story 추적
+    if ((window as any).gtag) {
+      const minutesFromOpen = Math.round((Date.now() - pageOpenTimeRef.current) / 60000);
+      (window as any).gtag('event', 'reader_started_new_story', {
+        'summon_visitor_id': localStorage.getItem('summon_visitor_id'),
+        'story_id': shareId || 'unknown',
+        'referrer_id': referrerIdRef.current,
+        'time_from_link_open': minutesFromOpen
+      });
+      console.log(`✅ [GA4] reader_started_new_story: ${minutesFromOpen}min from link open`);
+    }
     window.location.href = '/callnask';
   };
 
@@ -956,6 +1010,8 @@ export default function SharePage() {
         language={langKey}
         authorName={sharedData.authorNickname || undefined}
         storyTitle={undefined}
+        storyId={shareId}
+        referrerId={referrerIdRef.current}
       />
     );
   }

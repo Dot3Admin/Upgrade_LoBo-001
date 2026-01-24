@@ -11,6 +11,8 @@ interface SummonBridgeProps {
   language?: string;
   authorName?: string;
   storyTitle?: string;
+  storyId?: string;
+  referrerId?: string | null;
 }
 
 // V539.2: 역할별 무작위 질문 배열 (톤 차등화)
@@ -449,7 +451,7 @@ function getCharacterDescription(char: CharacterMetadata, lang: string): string 
   return parts.join(' ').trim() || '';
 }
 
-export function SummonBridge({ characterMetadata, onSummon, language = 'ko', authorName, storyTitle }: SummonBridgeProps) {
+export function SummonBridge({ characterMetadata, onSummon, language = 'ko', authorName, storyTitle, storyId, referrerId }: SummonBridgeProps) {
   const [nameInputs, setNameInputs] = useState<Record<string, string>>({});
   const [showError, setShowError] = useState(false);
   const [isHovering, setIsHovering] = useState(false);
@@ -457,6 +459,9 @@ export function SummonBridge({ characterMetadata, onSummon, language = 'ko', aut
   // V564: 엔터키로 다음 필드 이동을 위한 refs
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
   const submitButtonRef = useRef<HTMLButtonElement | null>(null);
+  
+  // 🚀 GA4: 이름 입력 시작 시간 추적
+  const inputStartTimeRef = useRef<number>(Date.now());
   
   const t = useMemo(() => TRANSLATIONS[language] || TRANSLATIONS['ko'], [language]);
   
@@ -496,6 +501,20 @@ export function SummonBridge({ characterMetadata, onSummon, language = 'ko', aut
       setShowError(true);
       return;
     }
+    
+    // 🚀 GA4: character_name_entered 추적
+    if ((window as any).gtag) {
+      const inputTimeSeconds = Math.round((Date.now() - inputStartTimeRef.current) / 1000);
+      (window as any).gtag('event', 'character_name_entered', {
+        'summon_visitor_id': localStorage.getItem('summon_visitor_id'),
+        'story_id': storyId || 'unknown',
+        'referrer_id': referrerId || null,
+        'name_input_time': inputTimeSeconds,
+        'character_count': characterMetadata.length
+      });
+      console.log(`✅ [GA4] character_name_entered: ${inputTimeSeconds}s, ${characterMetadata.length} characters`);
+    }
+    
     onSummon(nameInputs);
   };
   
