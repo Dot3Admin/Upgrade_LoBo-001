@@ -6787,7 +6787,7 @@ export default function CallNAskUnified({
         ...scenarioFields,
         coreSituation:
           scenarioFields.coreSituation ||
-          overrideSettings?.coreSituation || directorsNoteFields.coreSituation ||
+          directorsNoteFields.coreSituation ||
           "", // 🎬 V117.0
       },
       characters: [...characterInputChips], // 🎬 V117.0: 해당 Scene의 캐릭터
@@ -7204,7 +7204,7 @@ export default function CallNAskUnified({
           worldview: directorsNoteFields.worldview || scene.settings.worldview, // V119.0: 독립 필드
           plot: directorsNoteFields.plot || scene.settings.plot,
           coreSituation:
-            overrideSettings?.coreSituation || directorsNoteFields.coreSituation || scene.settings.coreSituation, // V119.0: 독립 필드
+            directorsNoteFields.coreSituation || scene.settings.coreSituation, // V119.0: 독립 필드
         },
         characters: [...characterInputChips],
       };
