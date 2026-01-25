@@ -8978,8 +8978,29 @@ ${Object.entries(characterStates || {}).map(([pair, relation]) => `- ${pair}: ${
       };
       const bridgeInstructionEn = sceneBridgeInstructionsEn[developmentMode || 'deepen'] || sceneBridgeInstructionsEn.deepen;
 
+      // V606: 세계관 우선 지시사항 - 실제 세계 정보 삽입 금지
+      const worldviewPriorityInstructionEn = `[⚠️ WORLDVIEW PRIORITY - ABSOLUTE RULE]
+The 'Worldview' field content is the ABSOLUTE TRUTH of this story.
+
+1. Even if character names match real celebrities, the 'Worldview' settings take absolute precedence over real-world knowledge.
+2. Including real-world proper nouns NOT specified in the worldview (Netflix, KBS, drama titles, award records, actual TV shows, companies, platforms) is STRICTLY FORBIDDEN as "worldview collapse."
+3. Character relationships and history should ONLY be generated within the intersection of 'Plot' and 'Worldview.'
+4. NEVER reference any actual TV shows, movies, dramas, or media platforms unless explicitly mentioned in the worldview.
+5. Treat all characters as FICTIONAL, even if their names resemble real people.`;
+
+      const worldviewPriorityInstructionKo = `[⚠️ 세계관 우선 - 절대 규칙]
+'세계관(Worldview)' 필드에 입력된 내용은 이 이야기의 절대적 진리입니다.
+
+1. 인물의 이름이 실제 유명인과 같더라도, '세계관'에 기술된 설정이 실제 세계의 지식보다 우선합니다.
+2. 세계관에 명시되지 않은 현실 세계의 고유 명사(넷플릭스, KBS, 드라마 제목, 수상 기록 등)를 서사에 포함하는 행위는 '세계관 붕괴'로 간주하여 엄격히 금지합니다.
+3. 인물 간의 관계와 과거사는 오직 '플롯'과 '세계관'의 교집합 내에서만 생성하세요.
+4. 세계관에 명시되지 않은 실제 TV 프로그램, 영화, 드라마, 미디어 플랫폼을 절대 언급하지 마세요.
+5. 이름이 실존 인물과 유사하더라도 모든 캐릭터를 허구의 인물로 취급하세요.`;
+
       const prompt = useEnglishPrompt 
         ? `You are a drama/scenario directing expert.
+
+${worldviewPriorityInstructionEn}
 
 [⚠️ CRITICAL LANGUAGE REQUIREMENT - READ FIRST]
 You MUST write ALL content in ${outputLanguage} language ONLY.
@@ -9032,6 +9053,8 @@ Write ALL content in ${outputLanguage}:
 ⚠️ Do not repeat content from previous scenes - present new developments.
 ⚠️ REMINDER: ALL fields must be written in ${outputLanguage}, NOT Korean.`
         : `당신은 드라마/시나리오 연출 전문가입니다.
+
+${worldviewPriorityInstructionKo}
 
 새로운 Scene을 위한 설정을 추천해주세요. 이전 씬과 자연스럽게 이어지는 "Scene Bridge"를 만들어야 합니다.
 
