@@ -7026,7 +7026,7 @@ export default function CallNAskUnified({
             ...(guestToken ? { Authorization: `Bearer ${guestToken}` } : {}),
           },
           body: JSON.stringify({
-            coreSituation: overrideSettings?.coreSituation || directorsNoteFields.coreSituation || "",
+            coreSituation: directorsNoteFields.coreSituation || "",
             characters: characterInputChips,
             genre: selectedGenre,
             currentContext: originalTopic,
