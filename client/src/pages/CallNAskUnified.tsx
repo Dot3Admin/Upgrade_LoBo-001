@@ -2358,14 +2358,25 @@ const trackAddMeToStory = (currentGenre: string): void => {
   });
 
   console.log("✅ [GA4] 본인 캐릭터 투입 이벤트 추적됨");
+};
 
 /**
  * 🚀 GA4: 보관함 방문 추적
  * [EVENT] my_library_visit
- * 분석 포인트: 보관함 진입 빈도 및 저장된 스토리 수
+ * 분석 포인트: 보관함 진입 빈도, 저장된 스토리 수, 총 씬 수, 평균 씬 수
  */
-const trackLibraryVisit = (storedStoriesCount: number): void => {
+const trackLibraryVisit = (fanficsList: Array<{ sceneCount?: number }>): void => {
   if (typeof window === 'undefined' || !(window as any).gtag) return;
+
+  const storedStoriesCount = fanficsList.length;
+  
+  // 총 씬 수 계산 (모든 소설의 씬 수 합계)
+  const totalScenesAll = fanficsList.reduce((sum, f) => sum + (f.sceneCount || 1), 0);
+  
+  // 평균 씬 수 계산 (소설당 평균)
+  const avgScenesPerStory = storedStoriesCount > 0 
+    ? Math.round((totalScenesAll / storedStoriesCount) * 10) / 10 
+    : 0;
 
   // visit_count 증가 및 저장
   const currentVisitCount = parseInt(localStorage.getItem('library_visit_count') || '0', 10) + 1;
@@ -2374,13 +2385,18 @@ const trackLibraryVisit = (storedStoriesCount: number): void => {
   (window as any).gtag('event', 'my_library_visit', {
     'summon_visitor_id': localStorage.getItem('summon_visitor_id'),
     'stored_stories_count': storedStoriesCount,
-    'visit_count': currentVisitCount
+    'visit_count': currentVisitCount,
+    'total_scenes_all': totalScenesAll,
+    'avg_scenes_per_story': avgScenesPerStory
   });
 
-  console.log("✅ [GA4] 보관함 방문 추적:", { storedStoriesCount, visitCount: currentVisitCount });
+  console.log("✅ [GA4] 보관함 방문 추적:", { 
+    storedStoriesCount, 
+    visitCount: currentVisitCount,
+    totalScenesAll,
+    avgScenesPerStory
+  });
 };
-};
-
 
 /**
  * 🚀 GA4: 스토리 설정 및 AI 생성 단계 추적
@@ -15407,7 +15423,7 @@ export default function CallNAskUnified({
         {/* 왼쪽: 내 보관함 버튼 */}
         <button
           type="button"
-          onClick={() => { trackLibraryVisit(savedFanficsList.length); setShowFanficLibrary(true); }}
+          onClick={() => { trackLibraryVisit(savedFanficsList); setShowFanficLibrary(true); }}
           className="flex items-center justify-center gap-2 px-4 py-3 rounded-lg font-medium transition-all bg-white/80 border border-pink-400 text-pink-600 hover:bg-white hover:border-pink-500 flex-shrink-0"
           data-testid="button-fanfic-library-footer"
         >
@@ -18141,7 +18157,7 @@ export default function CallNAskUnified({
                       isCreativeGenreFE(selectedGenre) &&
                       savedFanficsList.length > 0 && (
                         <button
-                          onClick={() => { trackLibraryVisit(savedFanficsList.length); setShowFanficLibrary(true); }}
+                          onClick={() => { trackLibraryVisit(savedFanficsList); setShowFanficLibrary(true); }}
                           className="flex-shrink-0 flex items-center gap-1 px-2 sm:px-3 py-2 text-sm font-medium text-purple-700 bg-white border border-purple-300 rounded-lg hover:bg-purple-100 hover:border-purple-400 transition-colors"
                           data-testid="button-fanfic-library"
                         >
