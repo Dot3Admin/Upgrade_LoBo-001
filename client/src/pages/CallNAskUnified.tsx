@@ -6957,6 +6957,13 @@ export default function CallNAskUnified({
       setShowAIRecommendOptions(false);
 
       // 🎬 V541: 전방위 씬 한계 가드레일
+      // 🎬 V599 DEBUG: AI 스토리 흐름 호출 시 편집 모드 상태 확인
+      console.log("[🎬 V599 DEBUG] handleDirectorsNoteAIRecommend called:", {
+        mode,
+        directorsNoteMode,
+        focusedSceneIndex,
+        sceneHistoryLength: sceneHistory.length,
+      });
       const currentSceneCount = sceneHistory.length;
       
       // 8씬 하드 제한: conclude/finale 외에는 진행 불가 + 모달 표시
