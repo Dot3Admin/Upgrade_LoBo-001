@@ -1078,9 +1078,9 @@ export default function SharePage() {
   }
 
   return (
-    <div className={NOVEL_STYLE.wrapper}>
-      {/* 📖 V529.2: 상단 프레임 - myDelu 로고(좌) + 좋아요/닉네임/공유(우) - V562: CallNAsk 테마 통일 */}
-      <div className="fixed top-0 left-0 right-0 z-50 border-b border-purple-300 bg-[#D8D0F0]/95 backdrop-blur-sm">
+    <div className="flex flex-col h-screen overflow-hidden bg-[#0a1929]">
+      {/* 📖 V605.3: 상단 헤더 - flex 레이아웃으로 고정 (fixed 대신) */}
+      <header className="shrink-0 border-b border-purple-300 bg-[#D8D0F0]/95 backdrop-blur-sm z-50">
         <div className="px-4 py-3 max-w-4xl mx-auto">
           <div className="flex items-center justify-between">
             {/* 왼쪽: myDelu 로고 - V533: /callnask로 이동 - V563: 새 로고 적용 (회전 별 + 텍스트) */}
@@ -1147,13 +1147,11 @@ export default function SharePage() {
             </div>
           </div>
         </div>
-      </div>
-      
-      {/* V562: 고정 헤더 높이만큼 상단 여백 추가 */}
-      <div className="h-16" />
+      </header>
 
-      {/* 🎬 V165.6: 메인 콘텐츠 */}
-      <div className={NOVEL_STYLE.container}>
+      {/* 🎬 V605.3: 메인 콘텐츠 - flex-1 overflow-y-auto로 본문만 스크롤 */}
+      <main className="flex-1 overflow-y-auto">
+        <div className={NOVEL_STYLE.container}>
           {/* V556: Scene 헤더 - 구분선만 (제목은 첫 메시지에서 표시) */}
           {isWebNovelFormat && (
             <div className={NOVEL_STYLE.sceneHeader}>
@@ -1400,7 +1398,8 @@ export default function SharePage() {
 
         {/* 하단 여백 */}
         <div className="h-20" />
-      </div>
+        </div>
+      </main>
     </div>
   );
 }
