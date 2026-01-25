@@ -1309,6 +1309,17 @@ const WebNovelContent = ({
             } else if (segment.speaker) {
               editDialogueColor = getDialogueSpeakerColor(segment.speaker);
             } else {
+            // 🎬 V600 Fix: 재생성 모드일 때 기존 씬 번호 유지
+            if (regenerationStartIndexRef.current !== null) {
+              const regeneratingScene = sceneHistory[regenerationStartIndexRef.current];
+              if (regeneratingScene) {
+                currentSceneLabel = `${regeneratingScene.sceneNumber}`;
+                console.log(`[🎬 V600] Scene regeneration: keeping scene ${currentSceneLabel}`);
+              } else {
+                currentSceneLabel = `${currentSceneNumber + 1}`;
+                console.log(`[🎬 Step 1] New scene (fallback): ${currentSceneLabel}`);
+              }
+            } else {
               editDialogueColor =
                 DIALOGUE_SPEAKER_COLORS[
                   segment.dialogueIdx % DIALOGUE_SPEAKER_COLORS.length
@@ -1358,10 +1369,6 @@ const WebNovelContent = ({
                 </div>
               </div>
             );
-          } else {
-            // 📖 V136.14: 지문 - 별도 색상 피커 + 독립 색상 관리
-            const currentNarrationColor = narrationColor || "#cbd5e1"; // 기본값: slate-300
-            return (
               <div key={idx} className="relative group">
                 {/* 지문 색상 피커 - 호버 시 표시 */}
                 <div className="absolute -top-7 left-0 hidden group-focus-within:flex gap-1 z-10 bg-slate-900/90 rounded-lg px-2 py-1 shadow-lg">
@@ -1457,6 +1464,17 @@ const WebNovelContent = ({
             // 🔥 V520.7: 화자 감지 성공 시 항상 해당 화자의 고유 HSLA 색상 사용
             dialogueColor = getDialogueSpeakerColor(segment.speaker);
           } else {
+            // 🎬 V600 Fix: 재생성 모드일 때 기존 씬 번호 유지
+            if (regenerationStartIndexRef.current !== null) {
+              const regeneratingScene = sceneHistory[regenerationStartIndexRef.current];
+              if (regeneratingScene) {
+                currentSceneLabel = `${regeneratingScene.sceneNumber}`;
+                console.log(`[🎬 V600] Scene regeneration: keeping scene ${currentSceneLabel}`);
+              } else {
+                currentSceneLabel = `${currentSceneNumber + 1}`;
+                console.log(`[🎬 Step 1] New scene (fallback): ${currentSceneLabel}`);
+              }
+            } else {
             // 화자 감지 실패: 대사 인덱스 기반 색상 순환
             dialogueColor =
               DIALOGUE_SPEAKER_COLORS[
@@ -1634,6 +1652,17 @@ const transformChildrenWithCitations = (
               />,
             );
           } else {
+            // 🎬 V600 Fix: 재생성 모드일 때 기존 씬 번호 유지
+            if (regenerationStartIndexRef.current !== null) {
+              const regeneratingScene = sceneHistory[regenerationStartIndexRef.current];
+              if (regeneratingScene) {
+                currentSceneLabel = `${regeneratingScene.sceneNumber}`;
+                console.log(`[🎬 V600] Scene regeneration: keeping scene ${currentSceneLabel}`);
+              } else {
+                currentSceneLabel = `${currentSceneNumber + 1}`;
+                console.log(`[🎬 Step 1] New scene (fallback): ${currentSceneLabel}`);
+              }
+            } else {
             // 🎯 V67.0: 검색 기반 폴백 - 구글 검색 링크로 동그라미 배지 생성
             console.warn(
               `[⚠️ V67.0] Citation [${citationNumber}] not found, using search fallback`,
@@ -2773,6 +2802,17 @@ export default function CallNAskUnified({
               new CustomEvent("groupChatStatus", { detail: { ...detail } }),
             );
           } else {
+            // 🎬 V600 Fix: 재생성 모드일 때 기존 씬 번호 유지
+            if (regenerationStartIndexRef.current !== null) {
+              const regeneratingScene = sceneHistory[regenerationStartIndexRef.current];
+              if (regeneratingScene) {
+                currentSceneLabel = `${regeneratingScene.sceneNumber}`;
+                console.log(`[🎬 V600] Scene regeneration: keeping scene ${currentSceneLabel}`);
+              } else {
+                currentSceneLabel = `${currentSceneNumber + 1}`;
+                console.log(`[🎬 Step 1] New scene (fallback): ${currentSceneLabel}`);
+              }
+            } else {
             console.log(
               `[🎯 V60.5 QUEUE] Discarding queued event (ID mismatch): ${eventGroupChatId} !== ${groupChatId}`,
             );
@@ -3658,6 +3698,17 @@ export default function CallNAskUnified({
                 `[WATCH_CANCEL_BEACON] ${sent ? "Success" : "Failed"}: groupChatId=${targetGroupChatId}`,
               );
             } else {
+            // 🎬 V600 Fix: 재생성 모드일 때 기존 씬 번호 유지
+            if (regenerationStartIndexRef.current !== null) {
+              const regeneratingScene = sceneHistory[regenerationStartIndexRef.current];
+              if (regeneratingScene) {
+                currentSceneLabel = `${regeneratingScene.sceneNumber}`;
+                console.log(`[🎬 V600] Scene regeneration: keeping scene ${currentSceneLabel}`);
+              } else {
+                currentSceneLabel = `${currentSceneNumber + 1}`;
+                console.log(`[🎬 Step 1] New scene (fallback): ${currentSceneLabel}`);
+              }
+            } else {
               // sendBeacon 미지원 시 fetch keepalive 사용
               fetch("/api/watch/cancel", {
                 method: "POST",
@@ -3670,6 +3721,17 @@ export default function CallNAskUnified({
               );
             }
           } else {
+            // 🎬 V600 Fix: 재생성 모드일 때 기존 씬 번호 유지
+            if (regenerationStartIndexRef.current !== null) {
+              const regeneratingScene = sceneHistory[regenerationStartIndexRef.current];
+              if (regeneratingScene) {
+                currentSceneLabel = `${regeneratingScene.sceneNumber}`;
+                console.log(`[🎬 V600] Scene regeneration: keeping scene ${currentSceneLabel}`);
+              } else {
+                currentSceneLabel = `${currentSceneNumber + 1}`;
+                console.log(`[🎬 Step 1] New scene (fallback): ${currentSceneLabel}`);
+              }
+            } else {
             // 🎯 V60.8: 인증된 사용자 - fetch keepalive 사용 (credentials 필요)
             fetch("/api/watch/cancel", {
               method: "POST",
@@ -7253,6 +7315,17 @@ export default function CallNAskUnified({
             endIdx = marker;
             console.log(`[🎬 V567.1] endIdx from sceneBreakMarker: ${endIdx}`);
           } else {
+            // 🎬 V600 Fix: 재생성 모드일 때 기존 씬 번호 유지
+            if (regenerationStartIndexRef.current !== null) {
+              const regeneratingScene = sceneHistory[regenerationStartIndexRef.current];
+              if (regeneratingScene) {
+                currentSceneLabel = `${regeneratingScene.sceneNumber}`;
+                console.log(`[🎬 V600] Scene regeneration: keeping scene ${currentSceneLabel}`);
+              } else {
+                currentSceneLabel = `${currentSceneNumber + 1}`;
+                console.log(`[🎬 Step 1] New scene (fallback): ${currentSceneLabel}`);
+              }
+            } else {
             endIdx = displayedMessages.length;
             console.log(`[🎬 V567.1] endIdx fallback to displayedMessages.length: ${endIdx}`);
           }
@@ -7317,6 +7390,17 @@ export default function CallNAskUnified({
               `[🎬 V119.1] Successfully deleted ${result.deletedCount} messages from DB`,
             );
           } else {
+            // 🎬 V600 Fix: 재생성 모드일 때 기존 씬 번호 유지
+            if (regenerationStartIndexRef.current !== null) {
+              const regeneratingScene = sceneHistory[regenerationStartIndexRef.current];
+              if (regeneratingScene) {
+                currentSceneLabel = `${regeneratingScene.sceneNumber}`;
+                console.log(`[🎬 V600] Scene regeneration: keeping scene ${currentSceneLabel}`);
+              } else {
+                currentSceneLabel = `${currentSceneNumber + 1}`;
+                console.log(`[🎬 Step 1] New scene (fallback): ${currentSceneLabel}`);
+              }
+            } else {
             console.error(
               "[🎬 V119.1] Failed to delete messages from DB:",
               await response.text(),
@@ -8642,6 +8726,17 @@ export default function CallNAskUnified({
           if (v520PatternCheck) {
             console.log("[🛡️ V520.23] Legacy migration required for", fanfic.turns.length, "turns - V520 pattern found");
           } else {
+            // 🎬 V600 Fix: 재생성 모드일 때 기존 씬 번호 유지
+            if (regenerationStartIndexRef.current !== null) {
+              const regeneratingScene = sceneHistory[regenerationStartIndexRef.current];
+              if (regeneratingScene) {
+                currentSceneLabel = `${regeneratingScene.sceneNumber}`;
+                console.log(`[🎬 V600] Scene regeneration: keeping scene ${currentSceneLabel}`);
+              } else {
+                currentSceneLabel = `${currentSceneNumber + 1}`;
+                console.log(`[🎬 Step 1] New scene (fallback): ${currentSceneLabel}`);
+              }
+            } else {
             console.warn("[⚠️ V520.24] Legacy fanfic lacks V520 pattern - Visual Narrative styling unavailable. Re-save from current session to fix. Title:", fanfic.title);
           }
           // V557: localStorage 저장은 hydratedFanfic 업데이트에서 통합 처리
@@ -12259,6 +12354,17 @@ export default function CallNAskUnified({
               80 + Math.random() * 40,
             );
           } else {
+            // 🎬 V600 Fix: 재생성 모드일 때 기존 씬 번호 유지
+            if (regenerationStartIndexRef.current !== null) {
+              const regeneratingScene = sceneHistory[regenerationStartIndexRef.current];
+              if (regeneratingScene) {
+                currentSceneLabel = `${regeneratingScene.sceneNumber}`;
+                console.log(`[🎬 V600] Scene regeneration: keeping scene ${currentSceneLabel}`);
+              } else {
+                currentSceneLabel = `${currentSceneNumber + 1}`;
+                console.log(`[🎬 Step 1] New scene (fallback): ${currentSceneLabel}`);
+              }
+            } else {
             setAutoProvokerPhase("pausing");
           }
           break;
@@ -12275,6 +12381,17 @@ export default function CallNAskUnified({
               setAutoProvokerGhostText(autoProvokerGhostText.slice(0, -1));
             }, 40);
           } else {
+            // 🎬 V600 Fix: 재생성 모드일 때 기존 씬 번호 유지
+            if (regenerationStartIndexRef.current !== null) {
+              const regeneratingScene = sceneHistory[regenerationStartIndexRef.current];
+              if (regeneratingScene) {
+                currentSceneLabel = `${regeneratingScene.sceneNumber}`;
+                console.log(`[🎬 V600] Scene regeneration: keeping scene ${currentSceneLabel}`);
+              } else {
+                currentSceneLabel = `${currentSceneNumber + 1}`;
+                console.log(`[🎬 Step 1] New scene (fallback): ${currentSceneLabel}`);
+              }
+            } else {
             setAutoProvokerKeywordIndex(
               (prev) => (prev + 1) % hotKeywords.length,
             );
@@ -14311,6 +14428,17 @@ export default function CallNAskUnified({
             currentSceneLabel = `${baseSceneNumber}-${extensionCount + 1}`;
             console.log(`[🎬 Step 1] Scene extension: ${currentSceneLabel}`);
           } else {
+            // 🎬 V600 Fix: 재생성 모드일 때 기존 씬 번호 유지
+            if (regenerationStartIndexRef.current !== null) {
+              const regeneratingScene = sceneHistory[regenerationStartIndexRef.current];
+              if (regeneratingScene) {
+                currentSceneLabel = `${regeneratingScene.sceneNumber}`;
+                console.log(`[🎬 V600] Scene regeneration: keeping scene ${currentSceneLabel}`);
+              } else {
+                currentSceneLabel = `${currentSceneNumber + 1}`;
+                console.log(`[🎬 Step 1] New scene (fallback): ${currentSceneLabel}`);
+              }
+            } else {
             // 새 Scene: 다음 번호
             currentSceneLabel = `${currentSceneNumber + 1}`;
             console.log(`[🎬 Step 1] New scene: ${currentSceneLabel}`);
@@ -17312,6 +17440,17 @@ export default function CallNAskUnified({
                   // 🎯 입력이 비어지면 높이 초기화
                   e.target.style.height = "48px";
                 } else {
+            // 🎬 V600 Fix: 재생성 모드일 때 기존 씬 번호 유지
+            if (regenerationStartIndexRef.current !== null) {
+              const regeneratingScene = sceneHistory[regenerationStartIndexRef.current];
+              if (regeneratingScene) {
+                currentSceneLabel = `${regeneratingScene.sceneNumber}`;
+                console.log(`[🎬 V600] Scene regeneration: keeping scene ${currentSceneLabel}`);
+              } else {
+                currentSceneLabel = `${currentSceneNumber + 1}`;
+                console.log(`[🎬 Step 1] New scene (fallback): ${currentSceneLabel}`);
+              }
+            } else {
                   // 🎯 자동 높이 조절 - requestAnimationFrame으로 레이아웃 계산 보장
                   requestAnimationFrame(() => {
                     const textarea = e.target;
@@ -17623,6 +17762,17 @@ export default function CallNAskUnified({
                     if (value === nickname) {
                       setNicknameAvailable(true);
                     } else {
+            // 🎬 V600 Fix: 재생성 모드일 때 기존 씬 번호 유지
+            if (regenerationStartIndexRef.current !== null) {
+              const regeneratingScene = sceneHistory[regenerationStartIndexRef.current];
+              if (regeneratingScene) {
+                currentSceneLabel = `${regeneratingScene.sceneNumber}`;
+                console.log(`[🎬 V600] Scene regeneration: keeping scene ${currentSceneLabel}`);
+              } else {
+                currentSceneLabel = `${currentSceneNumber + 1}`;
+                console.log(`[🎬 Step 1] New scene (fallback): ${currentSceneLabel}`);
+              }
+            } else {
                       setIsCheckingAvailability(true);
                       const available = await checkNicknameAvailable(value);
                       setNicknameAvailable(available);
@@ -17686,6 +17836,17 @@ export default function CallNAskUnified({
                     trackPenNameSetup(nicknameModalOpenTimeRef.current, isUpdate);
                     setShowNicknameModal(false);
                   } else {
+            // 🎬 V600 Fix: 재생성 모드일 때 기존 씬 번호 유지
+            if (regenerationStartIndexRef.current !== null) {
+              const regeneratingScene = sceneHistory[regenerationStartIndexRef.current];
+              if (regeneratingScene) {
+                currentSceneLabel = `${regeneratingScene.sceneNumber}`;
+                console.log(`[🎬 V600] Scene regeneration: keeping scene ${currentSceneLabel}`);
+              } else {
+                currentSceneLabel = `${currentSceneNumber + 1}`;
+                console.log(`[🎬 Step 1] New scene (fallback): ${currentSceneLabel}`);
+              }
+            } else {
                     setNicknameError(result.error || "설정에 실패했습니다.");
                   }
                 }}
@@ -18036,6 +18197,17 @@ export default function CallNAskUnified({
                           window.location.href = "/callnask";
                         }
                       } else {
+            // 🎬 V600 Fix: 재생성 모드일 때 기존 씬 번호 유지
+            if (regenerationStartIndexRef.current !== null) {
+              const regeneratingScene = sceneHistory[regenerationStartIndexRef.current];
+              if (regeneratingScene) {
+                currentSceneLabel = `${regeneratingScene.sceneNumber}`;
+                console.log(`[🎬 V600] Scene regeneration: keeping scene ${currentSceneLabel}`);
+              } else {
+                currentSceneLabel = `${currentSceneNumber + 1}`;
+                console.log(`[🎬 Step 1] New scene (fallback): ${currentSceneLabel}`);
+              }
+            } else {
                         window.location.href = "/callnask";
                       }
                     }}
@@ -18643,6 +18815,17 @@ export default function CallNAskUnified({
                             setHierarchicalQuestionsActive(true);
                             hierarchicalQuestionsActiveRef.current = true;
                           } else {
+            // 🎬 V600 Fix: 재생성 모드일 때 기존 씬 번호 유지
+            if (regenerationStartIndexRef.current !== null) {
+              const regeneratingScene = sceneHistory[regenerationStartIndexRef.current];
+              if (regeneratingScene) {
+                currentSceneLabel = `${regeneratingScene.sceneNumber}`;
+                console.log(`[🎬 V600] Scene regeneration: keeping scene ${currentSceneLabel}`);
+              } else {
+                currentSceneLabel = `${currentSceneNumber + 1}`;
+                console.log(`[🎬 Step 1] New scene (fallback): ${currentSceneLabel}`);
+              }
+            } else {
                             sessionStorage.removeItem(
                               `summon_hierarchical_questions_${embedCode}`,
                             );
@@ -18726,6 +18909,17 @@ export default function CallNAskUnified({
                                         "",
                                       );
                                     } else {
+            // 🎬 V600 Fix: 재생성 모드일 때 기존 씬 번호 유지
+            if (regenerationStartIndexRef.current !== null) {
+              const regeneratingScene = sceneHistory[regenerationStartIndexRef.current];
+              if (regeneratingScene) {
+                currentSceneLabel = `${regeneratingScene.sceneNumber}`;
+                console.log(`[🎬 V600] Scene regeneration: keeping scene ${currentSceneLabel}`);
+              } else {
+                currentSceneLabel = `${currentSceneNumber + 1}`;
+                console.log(`[🎬 Step 1] New scene (fallback): ${currentSceneLabel}`);
+              }
+            } else {
                                       setMessageInput(stockSearchQuery);
                                       submitQuestion(stockSearchQuery, false);
                                     }
@@ -18929,6 +19123,17 @@ export default function CallNAskUnified({
                                           setHierarchicalQuestionsActive(true);
                                           hierarchicalQuestionsActiveRef.current = true;
                                         } else {
+            // 🎬 V600 Fix: 재생성 모드일 때 기존 씬 번호 유지
+            if (regenerationStartIndexRef.current !== null) {
+              const regeneratingScene = sceneHistory[regenerationStartIndexRef.current];
+              if (regeneratingScene) {
+                currentSceneLabel = `${regeneratingScene.sceneNumber}`;
+                console.log(`[🎬 V600] Scene regeneration: keeping scene ${currentSceneLabel}`);
+              } else {
+                currentSceneLabel = `${currentSceneNumber + 1}`;
+                console.log(`[🎬 Step 1] New scene (fallback): ${currentSceneLabel}`);
+              }
+            } else {
                                           sessionStorage.removeItem(
                                             `summon_hierarchical_questions_${embedCode}`,
                                           );
@@ -19162,6 +19367,17 @@ export default function CallNAskUnified({
                                       setHierarchicalQuestionsActive(true);
                                       hierarchicalQuestionsActiveRef.current = true;
                                     } else {
+            // 🎬 V600 Fix: 재생성 모드일 때 기존 씬 번호 유지
+            if (regenerationStartIndexRef.current !== null) {
+              const regeneratingScene = sceneHistory[regenerationStartIndexRef.current];
+              if (regeneratingScene) {
+                currentSceneLabel = `${regeneratingScene.sceneNumber}`;
+                console.log(`[🎬 V600] Scene regeneration: keeping scene ${currentSceneLabel}`);
+              } else {
+                currentSceneLabel = `${currentSceneNumber + 1}`;
+                console.log(`[🎬 Step 1] New scene (fallback): ${currentSceneLabel}`);
+              }
+            } else {
                                       sessionStorage.removeItem(
                                         `summon_hierarchical_questions_${embedCode}`,
                                       );
@@ -19920,6 +20136,17 @@ export default function CallNAskUnified({
                                     if (matchedCastName) {
                                       displayName = matchedCastName; // Casting 이름으로 치환
                                     } else {
+            // 🎬 V600 Fix: 재생성 모드일 때 기존 씬 번호 유지
+            if (regenerationStartIndexRef.current !== null) {
+              const regeneratingScene = sceneHistory[regenerationStartIndexRef.current];
+              if (regeneratingScene) {
+                currentSceneLabel = `${regeneratingScene.sceneNumber}`;
+                console.log(`[🎬 V600] Scene regeneration: keeping scene ${currentSceneLabel}`);
+              } else {
+                currentSceneLabel = `${currentSceneNumber + 1}`;
+                console.log(`[🎬 Step 1] New scene (fallback): ${currentSceneLabel}`);
+              }
+            } else {
                                       // 🎬 V118.0 Fix: 시스템 페르소나 명칭이면 role에서 힌트 찾기, 없으면 원본 유지
                                       const systemLabels = [
                                         "교수",
@@ -20184,6 +20411,17 @@ export default function CallNAskUnified({
                                         chunks[chunks.length - 1] +=
                                           " " + lastChunk;
                                       } else {
+            // 🎬 V600 Fix: 재생성 모드일 때 기존 씬 번호 유지
+            if (regenerationStartIndexRef.current !== null) {
+              const regeneratingScene = sceneHistory[regenerationStartIndexRef.current];
+              if (regeneratingScene) {
+                currentSceneLabel = `${regeneratingScene.sceneNumber}`;
+                console.log(`[🎬 V600] Scene regeneration: keeping scene ${currentSceneLabel}`);
+              } else {
+                currentSceneLabel = `${currentSceneNumber + 1}`;
+                console.log(`[🎬 Step 1] New scene (fallback): ${currentSceneLabel}`);
+              }
+            } else {
                                         chunks.push(lastChunk);
                                       }
                                     }
@@ -20680,6 +20918,17 @@ export default function CallNAskUnified({
                                                             "insertLineBreak",
                                                           );
                                                         } else {
+            // 🎬 V600 Fix: 재생성 모드일 때 기존 씬 번호 유지
+            if (regenerationStartIndexRef.current !== null) {
+              const regeneratingScene = sceneHistory[regenerationStartIndexRef.current];
+              if (regeneratingScene) {
+                currentSceneLabel = `${regeneratingScene.sceneNumber}`;
+                console.log(`[🎬 V600] Scene regeneration: keeping scene ${currentSceneLabel}`);
+              } else {
+                currentSceneLabel = `${currentSceneNumber + 1}`;
+                console.log(`[🎬 Step 1] New scene (fallback): ${currentSceneLabel}`);
+              }
+            } else {
                                                           e.preventDefault();
                                                           e.currentTarget.blur();
                                                         }
@@ -22266,6 +22515,17 @@ export default function CallNAskUnified({
                                                     "insertLineBreak",
                                                   );
                                                 } else {
+            // 🎬 V600 Fix: 재생성 모드일 때 기존 씬 번호 유지
+            if (regenerationStartIndexRef.current !== null) {
+              const regeneratingScene = sceneHistory[regenerationStartIndexRef.current];
+              if (regeneratingScene) {
+                currentSceneLabel = `${regeneratingScene.sceneNumber}`;
+                console.log(`[🎬 V600] Scene regeneration: keeping scene ${currentSceneLabel}`);
+              } else {
+                currentSceneLabel = `${currentSceneNumber + 1}`;
+                console.log(`[🎬 Step 1] New scene (fallback): ${currentSceneLabel}`);
+              }
+            } else {
                                                   e.preventDefault();
                                                   e.currentTarget.blur();
                                                 }
@@ -22867,6 +23127,17 @@ export default function CallNAskUnified({
                                   submitQuestion(question, false);
                                   setShowSuggestedQuestionsSheet(false);
                                 } else {
+            // 🎬 V600 Fix: 재생성 모드일 때 기존 씬 번호 유지
+            if (regenerationStartIndexRef.current !== null) {
+              const regeneratingScene = sceneHistory[regenerationStartIndexRef.current];
+              if (regeneratingScene) {
+                currentSceneLabel = `${regeneratingScene.sceneNumber}`;
+                console.log(`[🎬 V600] Scene regeneration: keeping scene ${currentSceneLabel}`);
+              } else {
+                currentSceneLabel = `${currentSceneNumber + 1}`;
+                console.log(`[🎬 Step 1] New scene (fallback): ${currentSceneLabel}`);
+              }
+            } else {
                                   console.log(
                                     `[🎯 Step 229] Blocked by guard condition`,
                                   );
@@ -24688,6 +24959,17 @@ export default function CallNAskUnified({
                     if (typeof fanfic.fanficOptions === "string") {
                       opts = JSON.parse(fanfic.fanficOptions);
                     } else {
+            // 🎬 V600 Fix: 재생성 모드일 때 기존 씬 번호 유지
+            if (regenerationStartIndexRef.current !== null) {
+              const regeneratingScene = sceneHistory[regenerationStartIndexRef.current];
+              if (regeneratingScene) {
+                currentSceneLabel = `${regeneratingScene.sceneNumber}`;
+                console.log(`[🎬 V600] Scene regeneration: keeping scene ${currentSceneLabel}`);
+              } else {
+                currentSceneLabel = `${currentSceneNumber + 1}`;
+                console.log(`[🎬 Step 1] New scene (fallback): ${currentSceneLabel}`);
+              }
+            } else {
                       opts = fanfic.fanficOptions as
                         | Record<string, any>
                         | undefined;
@@ -24767,6 +25049,17 @@ export default function CallNAskUnified({
                           setBlockedFanficModal({ open: true, fanfic });
                           setAppealText("");
                         } else {
+            // 🎬 V600 Fix: 재생성 모드일 때 기존 씬 번호 유지
+            if (regenerationStartIndexRef.current !== null) {
+              const regeneratingScene = sceneHistory[regenerationStartIndexRef.current];
+              if (regeneratingScene) {
+                currentSceneLabel = `${regeneratingScene.sceneNumber}`;
+                console.log(`[🎬 V600] Scene regeneration: keeping scene ${currentSceneLabel}`);
+              } else {
+                currentSceneLabel = `${currentSceneNumber + 1}`;
+                console.log(`[🎬 Step 1] New scene (fallback): ${currentSceneLabel}`);
+              }
+            } else {
                           handleLoadFanfic(fanfic);
                         }
                       }}
@@ -24777,6 +25070,17 @@ export default function CallNAskUnified({
                           setBlockedFanficModal({ open: true, fanfic });
                           setAppealText("");
                         } else {
+            // 🎬 V600 Fix: 재생성 모드일 때 기존 씬 번호 유지
+            if (regenerationStartIndexRef.current !== null) {
+              const regeneratingScene = sceneHistory[regenerationStartIndexRef.current];
+              if (regeneratingScene) {
+                currentSceneLabel = `${regeneratingScene.sceneNumber}`;
+                console.log(`[🎬 V600] Scene regeneration: keeping scene ${currentSceneLabel}`);
+              } else {
+                currentSceneLabel = `${currentSceneNumber + 1}`;
+                console.log(`[🎬 Step 1] New scene (fallback): ${currentSceneLabel}`);
+              }
+            } else {
                           handleLoadFanfic(fanfic);
                         }
                       }}
@@ -24789,6 +25093,17 @@ export default function CallNAskUnified({
                             setBlockedFanficModal({ open: true, fanfic });
                             setAppealText("");
                           } else {
+            // 🎬 V600 Fix: 재생성 모드일 때 기존 씬 번호 유지
+            if (regenerationStartIndexRef.current !== null) {
+              const regeneratingScene = sceneHistory[regenerationStartIndexRef.current];
+              if (regeneratingScene) {
+                currentSceneLabel = `${regeneratingScene.sceneNumber}`;
+                console.log(`[🎬 V600] Scene regeneration: keeping scene ${currentSceneLabel}`);
+              } else {
+                currentSceneLabel = `${currentSceneNumber + 1}`;
+                console.log(`[🎬 Step 1] New scene (fallback): ${currentSceneLabel}`);
+              }
+            } else {
                             handleLoadFanfic(fanfic);
                           }
                         }
@@ -25025,6 +25340,17 @@ export default function CallNAskUnified({
                           setSavedFanficsList(updatedFanfics);
                           setBlockedFanficModal({ open: false, fanfic: null });
                         } else {
+            // 🎬 V600 Fix: 재생성 모드일 때 기존 씬 번호 유지
+            if (regenerationStartIndexRef.current !== null) {
+              const regeneratingScene = sceneHistory[regenerationStartIndexRef.current];
+              if (regeneratingScene) {
+                currentSceneLabel = `${regeneratingScene.sceneNumber}`;
+                console.log(`[🎬 V600] Scene regeneration: keeping scene ${currentSceneLabel}`);
+              } else {
+                currentSceneLabel = `${currentSceneNumber + 1}`;
+                console.log(`[🎬 Step 1] New scene (fallback): ${currentSceneLabel}`);
+              }
+            } else {
                           const data = await res.json();
                           toast({
                             title: t("callnask:archive.appealError"),
