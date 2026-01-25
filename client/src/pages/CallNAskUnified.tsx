@@ -13381,6 +13381,7 @@ export default function CallNAskUnified({
     if (
       isWaitingForResponse ||
       sendMessageMutation.isPending ||
+                      isDirectorsNoteAILoading ||
       scenarioMutation.isPending
     ) {
       // 🎯 Step 69: 응답 대기 시 칩 삭제하지 않음 - 팔로업 시 기존 칩 보존
@@ -13411,6 +13412,7 @@ export default function CallNAskUnified({
     if (
       isWaitingForResponse ||
       sendMessageMutation.isPending ||
+                      isDirectorsNoteAILoading ||
       scenarioMutation.isPending
     ) {
       // console.log(`[🎭 Step 46] GUARD: waiting for response, skipping`);
@@ -13823,6 +13825,7 @@ export default function CallNAskUnified({
     // 🎯 Step 206 Fix: ref 기반 동기적 가드 (React 상태 업데이트 전 race condition 방지)
     if (
       sendMessageMutation.isPending ||
+                      isDirectorsNoteAILoading ||
       isWaitingForResponse ||
       isWaitingForResponseRef.current ||
       scenarioMutation.isPending ||
@@ -17294,6 +17297,7 @@ export default function CallNAskUnified({
               style={{ height: "48px", maxHeight: "120px", overflowY: "auto" }}
               disabled={
                 sendMessageMutation.isPending ||
+                      isDirectorsNoteAILoading ||
                 isWaitingForResponse ||
                 disambiguateMutation.isPending ||
                 confirmCharacterMutation.isPending
@@ -17335,6 +17339,7 @@ export default function CallNAskUnified({
             disabled={
               !messageInput.trim() ||
               sendMessageMutation.isPending ||
+                      isDirectorsNoteAILoading ||
               isWaitingForResponse ||
               disambiguateMutation.isPending ||
               confirmCharacterMutation.isPending
@@ -18690,6 +18695,7 @@ export default function CallNAskUnified({
                                 placeholder="종목명/티커 입력 (예: AAPL, 테슬라)"
                                 disabled={
                                   sendMessageMutation.isPending ||
+                      isDirectorsNoteAILoading ||
                                   isWaitingForResponse
                                 }
                                 className="h-10 pl-10 pr-3 text-sm bg-slate-900/50 border-slate-600 text-white placeholder:text-slate-500 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500/20"
@@ -18917,6 +18923,7 @@ export default function CallNAskUnified({
                                       data-testid={`news-item-${news.id}`}
                                       disabled={
                                         sendMessageMutation.isPending ||
+                      isDirectorsNoteAILoading ||
                                         isWaitingForResponse
                                       }
                                     >
@@ -19025,6 +19032,7 @@ export default function CallNAskUnified({
                                   data-testid={`recommended-betting-${recommendedNews.id}`}
                                   disabled={
                                     sendMessageMutation.isPending ||
+                      isDirectorsNoteAILoading ||
                                     isWaitingForResponse
                                   }
                                 >
@@ -19163,6 +19171,7 @@ export default function CallNAskUnified({
                                   data-testid={`news-item-${news.id}`}
                                   disabled={
                                     sendMessageMutation.isPending ||
+                      isDirectorsNoteAILoading ||
                                     isWaitingForResponse
                                   }
                                 >
@@ -19733,6 +19742,7 @@ export default function CallNAskUnified({
                                 }
                                 disabled={
                                   sendMessageMutation.isPending ||
+                      isDirectorsNoteAILoading ||
                                   isWaitingForResponse
                                 }
                                 rows={1}
@@ -19753,6 +19763,7 @@ export default function CallNAskUnified({
                               disabled={
                                 !messageInput.trim() ||
                                 sendMessageMutation.isPending ||
+                      isDirectorsNoteAILoading ||
                                 isWaitingForResponse
                               }
                               size="sm"
@@ -19760,6 +19771,7 @@ export default function CallNAskUnified({
                               data-testid="button-submit-inline-reply"
                             >
                               {sendMessageMutation.isPending ||
+                      isDirectorsNoteAILoading ||
                               isWaitingForResponse ? (
                                 <Loader2 className="w-4 h-4 animate-spin" />
                               ) : (
@@ -22639,7 +22651,8 @@ export default function CallNAskUnified({
                     <button
                       onClick={handleOpenDirectorsNote}
                       disabled={
-                        sendMessageMutation.isPending || isWaitingForResponse
+                        sendMessageMutation.isPending ||
+                      isDirectorsNoteAILoading || isWaitingForResponse
                       }
                       className="flex-1 py-3 bg-gradient-to-r from-purple-600 to-fuchsia-500 hover:from-purple-500 hover:to-fuchsia-400 rounded-xl text-white font-medium disabled:opacity-50 disabled:cursor-not-allowed transition-all text-sm flex items-center justify-center gap-2"
                       data-testid="button-directors-note"
@@ -22667,7 +22680,8 @@ export default function CallNAskUnified({
                         setCustomQuestionInput("");
                       }}
                       disabled={
-                        sendMessageMutation.isPending || isWaitingForResponse
+                        sendMessageMutation.isPending ||
+                      isDirectorsNoteAILoading || isWaitingForResponse
                       }
                       className="flex-1 py-3 bg-teal-600 hover:bg-teal-500 rounded-xl text-white font-medium disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-sm"
                       data-testid="button-ask"
@@ -22719,7 +22733,8 @@ export default function CallNAskUnified({
                         rows={4}
                         autoFocus
                         disabled={
-                          sendMessageMutation.isPending || isWaitingForResponse
+                          sendMessageMutation.isPending ||
+                      isDirectorsNoteAILoading || isWaitingForResponse
                         }
                       />
                       <div className="flex gap-3">
@@ -22751,6 +22766,7 @@ export default function CallNAskUnified({
                           disabled={
                             !customQuestionInput.trim() ||
                             sendMessageMutation.isPending ||
+                      isDirectorsNoteAILoading ||
                             isWaitingForResponse
                           }
                           className="flex-1 py-3 bg-teal-600 hover:bg-teal-500 disabled:bg-slate-700 disabled:text-slate-500 text-white rounded-xl transition-colors font-medium"
@@ -22819,6 +22835,7 @@ export default function CallNAskUnified({
                               }}
                               disabled={
                                 sendMessageMutation.isPending ||
+                      isDirectorsNoteAILoading ||
                                 isWaitingForResponse
                               }
                               className="w-full text-left p-4 bg-slate-800/50 hover:bg-slate-700 disabled:opacity-50 disabled:cursor-not-allowed border border-slate-700 rounded-xl transition-colors"
@@ -23943,6 +23960,7 @@ export default function CallNAskUnified({
                     onClick={handleDirectorsNoteSubmit}
                     disabled={
                       sendMessageMutation.isPending ||
+                      isDirectorsNoteAILoading ||
                       isWaitingForResponse ||
                       !directorsNoteFields.coreSituation.trim() ||
                       !directorsNoteFields.worldview.trim() ||
@@ -24108,6 +24126,7 @@ export default function CallNAskUnified({
                           }
                           disabled={
                             sendMessageMutation.isPending ||
+                      isDirectorsNoteAILoading ||
                             isWaitingForResponse
                           }
                           rows={1}
@@ -24128,12 +24147,14 @@ export default function CallNAskUnified({
                         disabled={
                           !messageInput.trim() ||
                           sendMessageMutation.isPending ||
+                      isDirectorsNoteAILoading ||
                           isWaitingForResponse
                         }
                         className="h-11 px-6 bg-cyan-600 hover:bg-cyan-500 flex-shrink-0"
                         data-testid="button-submit-drawer-reply"
                       >
                         {sendMessageMutation.isPending ||
+                      isDirectorsNoteAILoading ||
                         isWaitingForResponse ? (
                           <Loader2 className="w-5 h-5 animate-spin" />
                         ) : (
