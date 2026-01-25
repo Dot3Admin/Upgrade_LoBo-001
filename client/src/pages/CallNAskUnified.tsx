@@ -23641,7 +23641,7 @@ export default function CallNAskUnified({
                       onClick={() =>
                         setShowAIRecommendOptions(!showAIRecommendOptions)
                       }
-                      disabled={isDirectorsNoteAILoading}
+                      disabled={isDirectorsNoteAILoading || isScenarioFieldsLoading}
                       className={`w-full py-3 bg-purple-600 hover:bg-purple-500 disabled:bg-slate-700 text-white font-medium rounded-xl transition-all flex items-center justify-center gap-2 text-sm ${showAIRecommendOptions ? "ring-2 ring-purple-400" : ""}`}
                       data-testid="button-scene-transition"
                     >
