@@ -662,18 +662,24 @@ export default function SharePage() {
     return false;
   }, [activeMetadata, messages]);
 
-  // 🎬 V605: 스크롤 보장 강화 - CallNAsk에서 남아있을 수 있는 scroll-lock 완전 제거
+  // 🎬 V605.1: 스크롤 보장 강화 - CallNAsk에서 남아있을 수 있는 scroll-lock 완전 제거
   useEffect(() => {
     // SharePage에서는 스크롤이 정상 작동해야 함
     document.documentElement.classList.remove('callnask-scroll-lock');
-    // V605: body/html 인라인 스타일도 직접 리셋 (position: fixed 등 제거)
+    // V605.1: body/html/root 인라인 스타일도 직접 리셋 (position: fixed 등 제거)
     document.body.style.overflow = 'auto';
     document.body.style.position = 'static';
     document.body.style.width = '';
     document.body.style.height = '';
     document.documentElement.style.overflow = 'auto';
     document.documentElement.style.position = 'static';
-    console.log('[🎬 V605] SharePage scroll restored');
+    // V605.1: #root 요소도 overflow 리셋 (CSS에서 callnask-scroll-lock #root { overflow: hidden } 때문)
+    const rootEl = document.getElementById('root');
+    if (rootEl) {
+      rootEl.style.overflow = 'auto';
+      rootEl.style.height = 'auto';
+    }
+    console.log('[🎬 V605.1] SharePage scroll fully restored');
   }, []);
   
   // 🚀 GA4: reader_finished_story 스크롤 + IntersectionObserver 추적 (모바일 robust)
