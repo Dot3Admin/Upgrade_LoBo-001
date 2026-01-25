@@ -13107,31 +13107,25 @@ export default function CallNAskUnified({
       // 🎬 V601.0: refetchQueries 제거 - SSE가 이미 queryClient.setQueryData로 캐시를 직접 업데이트함
       // onSuccess 시점에 SSE 메시지가 아직 모두 도착하지 않았을 수 있어 race condition 발생
       // SSE hook (useSSE.ts)의 group_chat_message 핸들러가 캐시 업데이트를 담당
-
-      // 🔧 Fix: 로딩은 mutation 호출 전에 설정됨 (여기서 제거)
-      // 🎬 V601.0: refetchQueries 제거 - SSE가 이미 queryClient.setQueryData로 캐시를 직접 업데이트함
-      // onSuccess 시점에 SSE 메시지가 아직 모두 도착하지 않았을 수 있어 race condition 발생
-      // SSE hook (useSSE.ts)의 group_chat_message 핸들러가 캐시 업데이트를 담당
-
-      // 🔧 Fix: 로딩은 mutation 호출 전에 설정됨 (여기서 제거)
-      // 🎬 V601.0: refetchQueries 제거 - SSE가 이미 queryClient.setQueryData로 캐시를 직접 업데이트함
-      // onSuccess 시점에 SSE 메시지가 아직 모두 도착하지 않았을 수 있어 race condition 발생
-      // SSE hook (useSSE.ts)의 group_chat_message 핸들러가 캐시 업데이트를 담당
-
-      // 🔧 Fix: 로딩은 mutation 호출 전에 설정됨 (여기서 제거)
-      // 🎬 V601.0: refetchQueries 제거 - SSE가 이미 queryClient.setQueryData로 캐시를 직접 업데이트함
-      // onSuccess 시점에 SSE 메시지가 아직 모두 도착하지 않았을 수 있어 race condition 발생
-      // SSE hook (useSSE.ts)의 group_chat_message 핸들러가 캐시 업데이트를 담당
-
-      // 🔧 Fix: 로딩은 mutation 호출 전에 설정됨 (여기서 제거)
-      // 🎬 V601.0: refetchQueries 제거 - SSE가 이미 queryClient.setQueryData로 캐시를 직접 업데이트함
-      // onSuccess 시점에 SSE 메시지가 아직 모두 도착하지 않았을 수 있어 race condition 발생
-      // SSE hook (useSSE.ts)의 group_chat_message 핸들러가 캐시 업데이트를 담당
-
-      // 🔧 Fix: 로딩은 mutation 호출 전에 설정됨 (여기서 제거)
-      // 🎬 V601.0: refetchQueries 제거 - SSE가 이미 queryClient.setQueryData로 캐시를 직접 업데이트함
-      // onSuccess 시점에 SSE 메시지가 아직 모두 도착하지 않았을 수 있어 race condition 발생
-      // SSE hook (useSSE.ts)의 group_chat_message 핸들러가 캐시 업데이트를 담당
+      
+      // 🛡️ V601.1: SSE 실패 시 fallback - 15초 후 강제 refetch
+      // SSE 연결이 끊어지거나 지연되는 경우 안전하게 메시지 동기화
+      const lastMessageId = displayedMessages[displayedMessages.length - 1]?.id || 0;
+      setTimeout(() => {
+        if (!isComponentMountedRef.current) return;
+        if (isResettingRef.current) return;
+        // URL 기반 query key (실제 API 엔드포인트)
+        const urlKey = [`/api/embed/${embedCode}/messages`];
+        const cachedMessages = queryClient.getQueryData<any[]>(urlKey) || [];
+        const currentLastId = cachedMessages[cachedMessages.length - 1]?.id || 0;
+        // 마지막 메시지 ID가 변경되지 않았으면 SSE가 실패했을 가능성
+        if (currentLastId === lastMessageId) {
+          console.log(`[🛡️ V601.1] SSE fallback triggered - no new messages after 15s (lastId: ${lastMessageId})`);
+          // 두 가지 query key 패턴 모두 invalidate (UI 동기화 보장)
+          queryClient.invalidateQueries({ queryKey: urlKey });
+          queryClient.invalidateQueries({ queryKey: ['embed', embedCode, 'messages'] });
+        }
+      }, 15000);
 
     },
     onError: (error: any) => {
