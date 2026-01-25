@@ -7383,6 +7383,17 @@ export default function CallNAskUnified({
         directorsNoteFields.coreSituation.trim() ||
         directorsNoteFields.plot.trim() ||
         `Scene ${scene.sceneNumber} regenerate`;
+      // 🎬 V598: Edit 모드에서도 scenarioFields 동기화 (AI 프롬프트 생성 시 참조됨)
+      setScenarioFields((prev) => ({
+        ...prev,
+        time: directorsNoteFields.time || prev.time,
+        location: directorsNoteFields.location || prev.location,
+        plot: directorsNoteFields.plot || prev.plot,
+        worldview: directorsNoteFields.worldview || prev.worldview,
+        coreSituation: directorsNoteFields.coreSituation || prev.coreSituation,
+      }));
+
+
       toast({
         title: t("callnask:toast.sceneRegenerating", {
           number: scene.sceneNumber,
