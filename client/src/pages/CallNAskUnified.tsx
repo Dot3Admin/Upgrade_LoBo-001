@@ -11876,6 +11876,9 @@ export default function CallNAskUnified({
     i18n.changeLanguage(langCode);
     localStorage.setItem("i18nextLng", langCode);
 
+    // 🌐 V545.3: 언어 변경 시 storyLanguage 리셋 - 새 첫씬 생성 시 변경된 언어 적용
+    setStoryLanguage(null);
+
     // Invalidate all news queries to force refetch with new country
     queryClient.invalidateQueries({ queryKey: ["/api/news"] });
     queryClient.invalidateQueries({ queryKey: ["/api/news/category"] });
