@@ -2450,6 +2450,7 @@ const trackSceneGenerateComplete = (startTime: number, wordCount: number, sceneI
   (window as any).gtag('event', 'scene_generate_complete', {
     'summon_visitor_id': localStorage.getItem('summon_visitor_id'),
     'scene_index': sceneIndex,
+    'scene_node': sceneIndex,
     'word_count': wordCount,
     'generation_time': sceneIndex === 1 ? generationDuration : undefined,
     'generation_time_step2': sceneIndex >= 2 ? generationDuration : undefined
@@ -2472,6 +2473,7 @@ const trackSceneSaveEdit = (storyId: string, sceneIdx: number, isUpdate: boolean
     'summon_visitor_id': localStorage.getItem('summon_visitor_id'),
     'content_id': storyId,
     'scene_index': sceneIdx,
+    'scene_node': sceneIdx,
     'is_update': isUpdate ? 'true' : 'false',
     'edit_char_count': charCount,
     'save_location': 'editor_main',
@@ -2536,6 +2538,7 @@ const trackContinueAiAutofill = (flowType: string, sceneIndex: number, filledFie
     'summon_visitor_id': localStorage.getItem('summon_visitor_id'),
     'flow_type': flowType,
     'scene_index': sceneIndex,
+    'scene_node': sceneIndex,
     'ai_used': 'true',
     'context': 'mid_story',
     'field_id': filledFields.join(',')
@@ -2550,6 +2553,7 @@ const trackNextSceneConfirm = (index: number, isAiSuggested: boolean, isEdited: 
   (window as any).gtag('event', 'next_scene_confirm', {
     'summon_visitor_id': localStorage.getItem('summon_visitor_id'),
     'scene_index': index,
+    'scene_node': index,
     'ai_suggest_used': isAiSuggested ? 'true' : 'false',
     'edit_existing': isEdited ? 'true' : 'false'
   });
