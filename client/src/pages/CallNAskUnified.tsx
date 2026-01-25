@@ -13098,7 +13098,8 @@ export default function CallNAskUnified({
         const wordCount = typeof contentText === 'string' 
           ? contentText.split(/\s+/).filter((w: string) => w.length > 0).length 
           : 0;
-        const currentSceneIndex = sceneHistory.length + 1; const isAiUsedForThisScene = currentSceneIndex === 1 ? aiUsedForSetupRef.current : aiUsedForContinueRef.current; trackSceneGenerateComplete(loadingStartTimeRef.current, wordCount, currentSceneIndex, isAiUsedForThisScene); if (currentSceneIndex >= 2) aiUsedForContinueRef.current = false;
+        // 🎬 V600.1: sceneHistory의 실제 마지막 씬 번호 사용 (재생성 모드 지원)
+        const lastScene = sceneHistory[sceneHistory.length - 1]; const currentSceneIndex = lastScene?.sceneNumber ?? (sceneHistory.length + 1); const isAiUsedForThisScene = currentSceneIndex === 1 ? aiUsedForSetupRef.current : aiUsedForContinueRef.current; trackSceneGenerateComplete(loadingStartTimeRef.current, wordCount, currentSceneIndex, isAiUsedForThisScene); if (currentSceneIndex >= 2) aiUsedForContinueRef.current = false;
         loadingStartTimeRef.current = 0; // 중복 추적 방지
       }
 
