@@ -7274,6 +7274,9 @@ export default function CallNAskUnified({
       // 🎬 V603: 보관함 로드 보호 플래그 해제 - regeneration 후 새 메시지가 displayedMessages에 반영되도록
       loadedDisplayedMessagesLengthRef.current = 0;
       console.log("[🎬 V603] loadedDisplayedMessagesLengthRef reset to 0 for regeneration");
+      // 🎬 V604: watchModeTurns 초기화 - 화면에 기존 콘텐츠가 남지 않도록
+      setWatchModeTurns([]);
+      console.log("[🎬 V604] watchModeTurns cleared for regeneration");
       // 🎬 V572: 재생성 시작 시 sessionStartTimeRef를 10초 전으로 강제 리셋
       // 새 AI 메시지가 Step 126 세션 필터링을 확실히 통과하도록 함
       sessionStartTimeRef.current = Date.now() - 10000;
