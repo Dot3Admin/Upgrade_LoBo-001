@@ -11248,6 +11248,18 @@ export default function CallNAskUnified({
       return;
     }
 
+    // 🎬 V602.3: Regeneration 완료 직후에는 세션 필터링 우회하여 서버 메시지 즉시 표시
+    if (regenerationJustCompletedRef.current && messages.length > 0 && displayedMessages.length === 0) {
+      console.log(`[🎬 V602.3] Regeneration completed - forcing ${messages.length} messages to displayedMessages`);
+      setDisplayedMessages(messages);
+      lastMessageIdsRef.current = messages.map((m: any) => m.id).join(",");
+      lastDisplayedIdRef.current = messages[messages.length - 1]?.id || 0;
+      // 강제 표시 후 플래그 리셋
+      regenerationJustCompletedRef.current = false;
+      console.log("[🎬 V602.3] regenerationJustCompletedRef reset after force display");
+      return;
+    }
+
     // 🎬 V119.2: Scene 재생성 중에는 서버 메시지 동기화 차단
     // regenerationStartIndexRef가 설정되어 있으면 재생성 진행 중
     // 이 상태에서 useQuery refetch가 발생해도 삭제된 메시지가 다시 표시되지 않음
@@ -13017,6 +13029,15 @@ export default function CallNAskUnified({
       const prevRegeneration = regenerationStartIndexRef.current;
       setViewMode("CHAT");
       viewModeRef.current = "CHAT";
+      // 🎬 V602: regeneration 완료 시 즉시 동기화 플래그 설정 - displayedMessages 강제 갱신 트리거
+      if (prevRegeneration !== null) {
+        regenerationJustCompletedRef.current = true;
+        console.log("[🎬 V602] regenerationJustCompletedRef set to TRUE for message sync");
+        setTimeout(() => {
+          regenerationJustCompletedRef.current = false;
+          console.log("[🎬 V602.1] regenerationJustCompletedRef reset to FALSE after 2s");
+        }, 2000);
+      }
       regenerationStartIndexRef.current = null;
       console.log(`[✅ V596] All guards cleared: viewMode=${prevViewMode}->CHAT, regeneration=${prevRegeneration}->null`);
       // 🛑 Step 122: "홈으로" 버튼 클릭 후에는 캐시 업데이트 차단
@@ -13124,6 +13145,13 @@ export default function CallNAskUnified({
           // 두 가지 query key 패턴 모두 invalidate (UI 동기화 보장)
           queryClient.invalidateQueries({ queryKey: urlKey });
           queryClient.invalidateQueries({ queryKey: ['embed', embedCode, 'messages'] });
+          // 🎬 V602.2: regeneration 완료 후 캐시 데이터를 displayedMessages로 강제 동기화
+          if (regenerationJustCompletedRef.current && cachedMessages.length > 0) {
+            console.log(`[🎬 V602.2] Force sync displayedMessages from cache: ${cachedMessages.length} messages`);
+            setDisplayedMessages(cachedMessages);
+            lastMessageIdsRef.current = cachedMessages.map((m: any) => m.id).join(",");
+            lastDisplayedIdRef.current = cachedMessages[cachedMessages.length - 1]?.id || 0;
+          }
         }
       }, 15000);
 
