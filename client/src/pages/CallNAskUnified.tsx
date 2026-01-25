@@ -6787,7 +6787,7 @@ export default function CallNAskUnified({
         ...scenarioFields,
         coreSituation:
           scenarioFields.coreSituation ||
-          directorsNoteFields.coreSituation ||
+          overrideSettings?.coreSituation || directorsNoteFields.coreSituation ||
           "", // 🎬 V117.0
       },
       characters: [...characterInputChips], // 🎬 V117.0: 해당 Scene의 캐릭터
@@ -7026,7 +7026,7 @@ export default function CallNAskUnified({
             ...(guestToken ? { Authorization: `Bearer ${guestToken}` } : {}),
           },
           body: JSON.stringify({
-            coreSituation: directorsNoteFields.coreSituation || "",
+            coreSituation: overrideSettings?.coreSituation || directorsNoteFields.coreSituation || "",
             characters: characterInputChips,
             genre: selectedGenre,
             currentContext: originalTopic,
@@ -7204,7 +7204,7 @@ export default function CallNAskUnified({
           worldview: directorsNoteFields.worldview || scene.settings.worldview, // V119.0: 독립 필드
           plot: directorsNoteFields.plot || scene.settings.plot,
           coreSituation:
-            directorsNoteFields.coreSituation || scene.settings.coreSituation, // V119.0: 독립 필드
+            overrideSettings?.coreSituation || directorsNoteFields.coreSituation || scene.settings.coreSituation, // V119.0: 독립 필드
         },
         characters: [...characterInputChips],
       };
@@ -7403,7 +7403,13 @@ export default function CallNAskUnified({
 
       
       console.log(`[🎬 V568] Calling submitQuestion for scene regeneration: "${regeneratePrompt.substring(0, 50)}..."`);
-      submitQuestion(regeneratePrompt, true);
+      submitQuestion(regeneratePrompt, true, undefined, undefined, undefined, undefined, {
+        time: directorsNoteFields.time,
+        location: directorsNoteFields.location,
+        worldview: directorsNoteFields.worldview,
+        plot: directorsNoteFields.plot,
+        coreSituation: directorsNoteFields.coreSituation,
+      });
       return;
     }
 
@@ -13806,6 +13812,13 @@ export default function CallNAskUnified({
     displayTopic?: string,
     searchQuery?: string,
     newsCardSnapshot?: NewsItem,
+    overrideSettings?: {
+      time?: string;
+      location?: string;
+      worldview?: string;
+      plot?: string;
+      coreSituation?: string;
+    },
     replyToData?: {
       messageId: number;
       agentName: string;
@@ -14224,7 +14237,7 @@ export default function CallNAskUnified({
 
       // 🎬 V116.0: coreSituation 우선순위 - directorsNoteFields (최신) > scenarioFields (기존)
       const activeSituation =
-        directorsNoteFields.coreSituation ||
+        overrideSettings?.coreSituation || directorsNoteFields.coreSituation ||
         scenarioFields.coreSituation ||
         undefined;
 
@@ -14308,9 +14321,9 @@ export default function CallNAskUnified({
             ? lastScene.characters
             : undefined;
       const inheritedTime =
-        scenarioFields.time || lastScene?.settings?.time || undefined;
+        overrideSettings?.time || scenarioFields.time || lastScene?.settings?.time || undefined;
       const inheritedLocation =
-        scenarioFields.location || lastScene?.settings?.location || undefined;
+        overrideSettings?.location || scenarioFields.location || lastScene?.settings?.location || undefined;
 
       // 🎬 V520.10: 창작 장르 판별 - 무조건 fanficOptions 전송 (대소문자 정규화)
       const isCreativeGenre =
@@ -14456,8 +14469,8 @@ export default function CallNAskUnified({
       const scenarioContext = {
         time: inheritedTime,
         location: inheritedLocation,
-        worldview: scenarioFields.worldview || undefined,
-        plot: scenarioFields.plot || undefined,
+        worldview: overrideSettings?.worldview || scenarioFields.worldview || undefined,
+        plot: overrideSettings?.plot || scenarioFields.plot || undefined,
         characters: inheritedCharacters, // 🎬 V520.10: 이전 Scene에서 상속
         // 🌐 V545: activeScenarioGenreRef 우선 사용 - 보관함에서 로드한 팬픽의 장르 유지
         genre: activeScenarioGenreRef.current || selectedGenre || undefined,
