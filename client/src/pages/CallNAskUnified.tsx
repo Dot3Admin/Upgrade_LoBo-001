@@ -7185,6 +7185,14 @@ export default function CallNAskUnified({
     }
 
     // 🎬 V117.0: Edit 모드 - 기존 Scene 수정 및 재생성
+    // 🎬 V599 DEBUG: 편집 모드 조건 검사
+    console.log("[🎬 V599 DEBUG] Edit mode condition check:", {
+      directorsNoteMode,
+      focusedSceneIndex,
+      isEditMode: directorsNoteMode === "edit",
+      hasFocusedScene: focusedSceneIndex !== null,
+      willEnterEditBlock: directorsNoteMode === "edit" && focusedSceneIndex !== null,
+    });
     if (directorsNoteMode === "edit" && focusedSceneIndex !== null) {
       const scene = sceneHistory[focusedSceneIndex];
       if (!scene) {
