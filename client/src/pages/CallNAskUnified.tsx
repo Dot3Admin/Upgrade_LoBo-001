@@ -2441,7 +2441,7 @@ const trackFirstSceneAbandoned = (waitedSeconds: number): void => {
  * 🚀 GA4: 첫 번째 씬 생성 완료 추적
  * [EVENT] scene_generate_complete: 성공적으로 결과가 표시된 경우
  */
-const trackSceneGenerateComplete = (startTime: number, wordCount: number, sceneIndex: number): void => {
+const trackSceneGenerateComplete = (startTime: number, wordCount: number, sceneIndex: number, isAiUsed: boolean): void => {
   if (typeof window === 'undefined' || !(window as any).gtag) return;
 
   // Next 클릭 시점부터 현재(성공) 시점까지의 시간
@@ -2451,6 +2451,7 @@ const trackSceneGenerateComplete = (startTime: number, wordCount: number, sceneI
     'summon_visitor_id': localStorage.getItem('summon_visitor_id'),
     'scene_index': sceneIndex,
     'scene_node': sceneIndex,
+    'is_ai_used': isAiUsed ? 'true' : 'false',
     'word_count': wordCount,
     'generation_time': sceneIndex === 1 ? generationDuration : undefined,
     'generation_time_step2': sceneIndex >= 2 ? generationDuration : undefined
@@ -2539,6 +2540,7 @@ const trackContinueAiAutofill = (flowType: string, sceneIndex: number, filledFie
     'flow_type': flowType,
     'scene_index': sceneIndex,
     'scene_node': sceneIndex,
+    'is_ai_used': isAiUsed ? 'true' : 'false',
     'ai_used': 'true',
     'context': 'mid_story',
     'field_id': filledFields.join(',')
@@ -4805,6 +4807,7 @@ export default function CallNAskUnified({
 
   // 🚀 GA4: Story Setup tracking refs
   const aiUsedForSetupRef = useRef<boolean>(false);
+  const aiUsedForContinueRef = useRef<boolean>(false); // 🚀 GA4: 이어쓰기 AI 사용 여부 추적
   const setupStartTimeRef = useRef<number>(Date.now());
   const loadingStartTimeRef = useRef<number>(0);
   const editStartTimeRef = useRef<number>(0); // 🚀 GA4: 편집 모드 시작 시간 추적
@@ -13067,7 +13070,7 @@ export default function CallNAskUnified({
         const wordCount = typeof contentText === 'string' 
           ? contentText.split(/\s+/).filter((w: string) => w.length > 0).length 
           : 0;
-        trackSceneGenerateComplete(loadingStartTimeRef.current, wordCount, sceneHistory.length + 1);
+        const currentSceneIndex = sceneHistory.length + 1; const isAiUsedForThisScene = currentSceneIndex === 1 ? aiUsedForSetupRef.current : aiUsedForContinueRef.current; trackSceneGenerateComplete(loadingStartTimeRef.current, wordCount, currentSceneIndex, isAiUsedForThisScene); if (currentSceneIndex >= 2) aiUsedForContinueRef.current = false;
         loadingStartTimeRef.current = 0; // 중복 추적 방지
       }
 
@@ -23708,7 +23711,7 @@ export default function CallNAskUnified({
                             {/* 1. 장면 심화 */}
                             <button
                               onClick={() => {
-                                setSelectedDevelopmentMode("deepen");
+                                aiUsedForContinueRef.current = true; setSelectedDevelopmentMode("deepen");
                                 trackContinueAiAutofill("deepen", sceneHistory.length, ["deepen"]);
                                 handleDirectorsNoteAIRecommend("deepen");
                                 setShowAIRecommendOptions(false);
@@ -23735,7 +23738,7 @@ export default function CallNAskUnified({
                             {/* 2. 상황 진전 */}
                             <button
                               onClick={() => {
-                                setSelectedDevelopmentMode("progress");
+                                aiUsedForContinueRef.current = true; setSelectedDevelopmentMode("progress");
                                 trackContinueAiAutofill("progress", sceneHistory.length, ["progress"]);
                                 handleDirectorsNoteAIRecommend("progress");
                                 setShowAIRecommendOptions(false);
@@ -23762,7 +23765,7 @@ export default function CallNAskUnified({
                             {/* 3. 장소 이동 */}
                             <button
                               onClick={() => {
-                                setSelectedDevelopmentMode("relocate");
+                                aiUsedForContinueRef.current = true; setSelectedDevelopmentMode("relocate");
                                 trackContinueAiAutofill("relocate", sceneHistory.length, ["relocate"]);
                                 handleDirectorsNoteAIRecommend("relocate");
                                 setShowAIRecommendOptions(false);
@@ -23790,7 +23793,7 @@ export default function CallNAskUnified({
                             {/* 4. 시간 경과 */}
                             <button
                               onClick={() => {
-                                setSelectedDevelopmentMode("timeskip");
+                                aiUsedForContinueRef.current = true; setSelectedDevelopmentMode("timeskip");
                                 trackContinueAiAutofill("timeskip", sceneHistory.length, ["timeskip"]);
                                 handleDirectorsNoteAIRecommend("timeskip");
                                 setShowAIRecommendOptions(false);
@@ -23818,7 +23821,7 @@ export default function CallNAskUnified({
                             {/* 5. 사건 발생 */}
                             <button
                               onClick={() => {
-                                setSelectedDevelopmentMode("event");
+                                aiUsedForContinueRef.current = true; setSelectedDevelopmentMode("event");
                                 trackContinueAiAutofill("event", sceneHistory.length, ["event"]);
                                 handleDirectorsNoteAIRecommend("event");
                                 setShowAIRecommendOptions(false);
@@ -23845,7 +23848,7 @@ export default function CallNAskUnified({
                             {/* 6. 시점 변경 */}
                             <button
                               onClick={() => {
-                                setSelectedDevelopmentMode("perspective");
+                                aiUsedForContinueRef.current = true; setSelectedDevelopmentMode("perspective");
                                 trackContinueAiAutofill("perspective", sceneHistory.length, ["perspective"]);
                                 handleDirectorsNoteAIRecommend("perspective");
                                 setShowAIRecommendOptions(false);
@@ -23873,7 +23876,7 @@ export default function CallNAskUnified({
                             {/* 7. 장면 종결 */}
                             <button
                               onClick={() => {
-                                setSelectedDevelopmentMode("conclude");
+                                aiUsedForContinueRef.current = true; setSelectedDevelopmentMode("conclude");
                                 trackContinueAiAutofill("conclude", sceneHistory.length, ["conclude"]);
                                 handleDirectorsNoteAIRecommend("conclude");
                                 setShowAIRecommendOptions(false);
@@ -23900,7 +23903,7 @@ export default function CallNAskUnified({
                             {/* 8. 전체 완결 */}
                             <button
                               onClick={() => {
-                                setSelectedDevelopmentMode("finale");
+                                aiUsedForContinueRef.current = true; setSelectedDevelopmentMode("finale");
                                 trackContinueAiAutofill("finale", sceneHistory.length, ["finale"]);
                                 handleDirectorsNoteAIRecommend("finale");
                                 setShowAIRecommendOptions(false);
