@@ -13104,10 +13104,34 @@ export default function CallNAskUnified({
       }
 
       // 🔧 Fix: 로딩은 mutation 호출 전에 설정됨 (여기서 제거)
-      // 🛡️ V593.0: refetchQueries로 변경 - invalidateQueries는 즉시 refetch를 보장하지 않음
-      queryClient.refetchQueries({
-        queryKey: ["embed", embedCode, "messages", chatSessionIdRef.current],
-      });
+      // 🎬 V601.0: refetchQueries 제거 - SSE가 이미 queryClient.setQueryData로 캐시를 직접 업데이트함
+      // onSuccess 시점에 SSE 메시지가 아직 모두 도착하지 않았을 수 있어 race condition 발생
+      // SSE hook (useSSE.ts)의 group_chat_message 핸들러가 캐시 업데이트를 담당
+
+      // 🔧 Fix: 로딩은 mutation 호출 전에 설정됨 (여기서 제거)
+      // 🎬 V601.0: refetchQueries 제거 - SSE가 이미 queryClient.setQueryData로 캐시를 직접 업데이트함
+      // onSuccess 시점에 SSE 메시지가 아직 모두 도착하지 않았을 수 있어 race condition 발생
+      // SSE hook (useSSE.ts)의 group_chat_message 핸들러가 캐시 업데이트를 담당
+
+      // 🔧 Fix: 로딩은 mutation 호출 전에 설정됨 (여기서 제거)
+      // 🎬 V601.0: refetchQueries 제거 - SSE가 이미 queryClient.setQueryData로 캐시를 직접 업데이트함
+      // onSuccess 시점에 SSE 메시지가 아직 모두 도착하지 않았을 수 있어 race condition 발생
+      // SSE hook (useSSE.ts)의 group_chat_message 핸들러가 캐시 업데이트를 담당
+
+      // 🔧 Fix: 로딩은 mutation 호출 전에 설정됨 (여기서 제거)
+      // 🎬 V601.0: refetchQueries 제거 - SSE가 이미 queryClient.setQueryData로 캐시를 직접 업데이트함
+      // onSuccess 시점에 SSE 메시지가 아직 모두 도착하지 않았을 수 있어 race condition 발생
+      // SSE hook (useSSE.ts)의 group_chat_message 핸들러가 캐시 업데이트를 담당
+
+      // 🔧 Fix: 로딩은 mutation 호출 전에 설정됨 (여기서 제거)
+      // 🎬 V601.0: refetchQueries 제거 - SSE가 이미 queryClient.setQueryData로 캐시를 직접 업데이트함
+      // onSuccess 시점에 SSE 메시지가 아직 모두 도착하지 않았을 수 있어 race condition 발생
+      // SSE hook (useSSE.ts)의 group_chat_message 핸들러가 캐시 업데이트를 담당
+
+      // 🔧 Fix: 로딩은 mutation 호출 전에 설정됨 (여기서 제거)
+      // 🎬 V601.0: refetchQueries 제거 - SSE가 이미 queryClient.setQueryData로 캐시를 직접 업데이트함
+      // onSuccess 시점에 SSE 메시지가 아직 모두 도착하지 않았을 수 있어 race condition 발생
+      // SSE hook (useSSE.ts)의 group_chat_message 핸들러가 캐시 업데이트를 담당
 
     },
     onError: (error: any) => {
