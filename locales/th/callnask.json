@@ -248,8 +248,8 @@
     "fieldsFilledDescription": "{{count}} ฟิลด์ถูกกรอกแล้ว แก้ไขได้ตามสะดวก",
     "recommendFailed": "คำแนะนำล้มเหลว",
     "scenarioLoadError": "เกิดข้อผิดพลาดขณะโหลดการตั้งค่าสถานการณ์",
-    "characterInsufficient": "ตัวละครไม่เพียงพอ",
-    "characterInsufficientDesc": "กรุณาใส่ตัวละครอย่างน้อย 1 ตัว",
+    "characterInsufficient": "ต้องมีตัวละครก่อนถึงจะเริ่มเรื่องได้นะ",
+    "characterInsufficientDesc": "ใส่ชื่อตัวละครอย่างน้อยหนึ่งคน แล้วคุณจะสร้างฉากได้เลย!",
     "genreRequired": "กรุณาเลือกประเภท",
     "genreRequiredDesc": "AI จะแนะนำสถานการณ์ที่เหมาะกับประเภท"
   },
