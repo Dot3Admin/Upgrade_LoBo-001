@@ -2540,7 +2540,7 @@ const trackContinueAiAutofill = (flowType: string, sceneIndex: number, filledFie
     'flow_type': flowType,
     'scene_index': sceneIndex,
     'scene_node': sceneIndex,
-    'is_ai_used': isAiUsed ? 'true' : 'false',
+    'is_ai_used': 'true',
     'ai_used': 'true',
     'context': 'mid_story',
     'field_id': filledFields.join(',')
