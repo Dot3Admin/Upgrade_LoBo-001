@@ -9104,6 +9104,7 @@ export default function CallNAskUnified({
             },
             createdBy: "guest",
             authorId: authorUuid,
+            isAdultContent: fanfic.fanficOptions?.adultContent || false,  // V607: 성인 콘텐츠 여부
           }),
         });
 
@@ -9321,6 +9322,7 @@ export default function CallNAskUnified({
             isAnonymized,
             storyTemplate: storyTemplate || undefined,
             characterMetadata: characterMetadata || undefined,
+            isAdultContent: scenarioOptionsV2?.adultContent || fanficOptions?.adultContent || false,  // V607: 성인 콘텐츠 여부
           }),
         });
 

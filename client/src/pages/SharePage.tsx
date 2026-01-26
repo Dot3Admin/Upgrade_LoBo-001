@@ -9,7 +9,7 @@ import { useState, useRef, useMemo, useEffect } from "react";
 import { ensureAuthorUuid } from "@/hooks/useSummonAuthor";
 import { useTranslation } from 'react-i18next';
 import { ReportModal } from '@/components/ReportModal';
-import { CountryCode } from '@/lib/countryConfig';
+import { CountryCode, getAdultLabelByLanguage } from '@/lib/countryConfig';
 import { getDisclaimerContent } from '@/lib/disclaimerTerms';
 import { SummonBridge } from '@/components/SummonBridge';
 import { hydrateStoryTemplate } from '@shared/characterAnonymizer';
@@ -44,6 +44,7 @@ interface SnapshotData {
   isAnonymized?: boolean;
   storyTemplate?: string | null;
   characterMetadata?: any[] | null;
+  isAdultContent?: boolean;  // V607: 성인 콘텐츠 여부
 }
 
 // 📖 V165.6: CallNAskUnified와 동일한 NOVEL_STYLE 적용
@@ -574,6 +575,9 @@ export default function SharePage() {
   // 📜 V530: Disclaimer Modal
   const [showDisclaimerModal, setShowDisclaimerModal] = useState(false);
   
+  // 🔞 V607: 성인 콘텐츠 연령 확인 게이트
+  const [adultVerified, setAdultVerified] = useState(false);
+  
   // 🚨 Report Modal
   const [showReportModal, setShowReportModal] = useState(false);
   
@@ -1034,6 +1038,77 @@ export default function SharePage() {
           >
             {pageT.startNew}
           </Button>
+        </div>
+      </div>
+    );
+  }
+
+  // 🔞 V607: 성인 콘텐츠 연령 확인 게이트
+  const adultLabel = getAdultLabelByLanguage(langKey);
+  if (sharedData.isAdultContent && !adultVerified) {
+    return (
+      <div className={`${NOVEL_STYLE.wrapper} flex items-center justify-center min-h-screen`}>
+        <div className="text-center max-w-md mx-auto px-6 py-8 bg-slate-800/50 rounded-2xl border border-slate-700">
+          <div className="text-5xl mb-4">🔞</div>
+          <h1 className="text-2xl font-bold text-white mb-3">
+            {langKey === 'ko' ? `${adultLabel} 성인 콘텐츠` : 
+             langKey === 'jp' ? `${adultLabel} 成人向けコンテンツ` :
+             langKey === 'zh' ? `${adultLabel} 成人内容` :
+             langKey === 'es' ? `Contenido para adultos ${adultLabel}` :
+             langKey === 'pt' ? `Conteúdo adulto ${adultLabel}` :
+             langKey === 'th' ? `เนื้อหาสำหรับผู้ใหญ่ ${adultLabel}` :
+             langKey === 'hi' ? `${adultLabel} वयस्क सामग्री` :
+             langKey === 'ru' ? `Контент ${adultLabel}` :
+             langKey === 'ph' ? `${adultLabel} Adult Content` :
+             `${adultLabel} Adult Content`}
+          </h1>
+          <p className="text-slate-300 mb-6 text-sm leading-relaxed">
+            {langKey === 'ko' ? '이 콘텐츠는 성인 전용입니다. 계속하려면 본인이 만 19세 이상임을 확인해 주세요.' : 
+             langKey === 'jp' ? 'このコンテンツは成人向けです。続行するには、18歳以上であることを確認してください。' :
+             langKey === 'zh' ? '此内容仅限成人。请确认您已年满18岁才能继续。' :
+             langKey === 'es' ? 'Este contenido es solo para adultos. Confirme que tiene 18 años o más para continuar.' :
+             langKey === 'pt' ? 'Este conteúdo é apenas para adultos. Confirme que você tem 18 anos ou mais para continuar.' :
+             langKey === 'th' ? 'เนื้อหานี้สำหรับผู้ใหญ่เท่านั้น กรุณายืนยันว่าคุณมีอายุ 18 ปีขึ้นไปเพื่อดำเนินการต่อ' :
+             langKey === 'hi' ? 'यह सामग्री केवल वयस्कों के लिए है। जारी रखने के लिए कृपया पुष्टि करें कि आपकी आयु 18 वर्ष या उससे अधिक है।' :
+             langKey === 'ru' ? 'Этот контент только для взрослых. Подтвердите, что вам исполнилось 18 лет, чтобы продолжить.' :
+             langKey === 'ph' ? 'Ang content na ito ay para sa mga adulto lamang. Kumpirmahin na ikaw ay 18 taong gulang o higit pa upang magpatuloy.' :
+             'This content is for adults only. Please confirm that you are 18 years or older to continue.'}
+          </p>
+          <div className="flex flex-col gap-3">
+            <Button 
+              onClick={() => setAdultVerified(true)}
+              className="bg-rose-600 hover:bg-rose-500 text-white font-medium py-3"
+              data-testid="button-adult-verify"
+            >
+              {langKey === 'ko' ? `예, 저는 만 19세 이상입니다` : 
+               langKey === 'jp' ? 'はい、私は18歳以上です' :
+               langKey === 'zh' ? '是的，我已年满18岁' :
+               langKey === 'es' ? 'Sí, tengo 18 años o más' :
+               langKey === 'pt' ? 'Sim, tenho 18 anos ou mais' :
+               langKey === 'th' ? 'ใช่ ฉันอายุ 18 ปีขึ้นไป' :
+               langKey === 'hi' ? 'हाँ, मेरी आयु 18 वर्ष या उससे अधिक है' :
+               langKey === 'ru' ? 'Да, мне 18 лет или больше' :
+               langKey === 'ph' ? 'Oo, ako ay 18 taong gulang o higit pa' :
+               `Yes, I am ${adultLabel.replace('+', '')} or older`}
+            </Button>
+            <Button 
+              onClick={handleStartNew}
+              variant="outline"
+              className="border-slate-600 text-slate-300 hover:bg-slate-700"
+              data-testid="button-adult-decline"
+            >
+              {langKey === 'ko' ? '아니오, 돌아가기' : 
+               langKey === 'jp' ? 'いいえ、戻る' :
+               langKey === 'zh' ? '不，返回' :
+               langKey === 'es' ? 'No, volver' :
+               langKey === 'pt' ? 'Não, voltar' :
+               langKey === 'th' ? 'ไม่ ย้อนกลับ' :
+               langKey === 'hi' ? 'नहीं, वापस जाएं' :
+               langKey === 'ru' ? 'Нет, вернуться' :
+               langKey === 'ph' ? 'Hindi, bumalik' :
+               'No, go back'}
+            </Button>
+          </div>
         </div>
       </div>
     );
