@@ -8052,12 +8052,20 @@ BBC, NHK, KBS 스페셜급의 심층 다큐멘터리를 제작해온 경력 20�
       // 팬픽/코미디 장르에서는 팩트 가드 완전 비활성화
       
       // 🎬 V104.0: Smart Clean Filter 지침 (창작 장르용)
+      // 🚨 V606.2: 현실 지식 유출 완전 차단 (Knowledge Pool 검색 결과 필터링)
       const isCreativeGenre = isCreativeGenreNormalized(genre);
       const smartCleanDirective = isCreativeGenre ? `
 📝 Smart Clean (서사 정제):
 - 뉴스 출처 URL, 각주 [1][2], 공문서 표현은 모두 제거하세요.
 - 사실 정보는 "맥락"으로만 활용하고, 자연스러운 서사에 녹여내세요.
-- 딱딱한 정보 나열이 아닌 캐릭터의 말과 행동으로 표현하세요.` : '';
+- 딱딱한 정보 나열이 아닌 캐릭터의 말과 행동으로 표현하세요.
+
+🚨 [V606.2 현실 지식 유출 차단 - 절대 규칙]
+1. **메타데이터 차단**: 검색된 실제 드라마 제목, 제작사(Netflix, KBS, tvN 등), 흥행 성적, 배우의 실제 경력/수상 기록/출연작을 소설 본문에 절대 포함하지 마세요.
+2. **세계관 폐쇄**: 오직 사용자가 입력한 '세계관(Worldview)' 필드 내의 정보만 진실입니다. 검색 결과와 세계관이 충돌할 경우, 검색 결과는 무시하고 세계관을 1순위로 따르세요.
+3. **캐릭터명 보호**: 이름이 실제 연예인과 같더라도, 그 연예인이 출연한 작품의 캐릭터 이름(드라마 배역명, 영화 캐릭터명)을 절대 사용하지 마세요. 사용자가 지정한 이름만 사용하세요.
+4. **참고 범위 제한**: 검색 결과에서 '장소의 분위기'나 '일반적인 시대상' 정도만 참고하고, 특정 인물의 실제 활동/뉴스/작품 정보는 완전히 무시하세요.
+5. **창작 독립성**: 이 스토리는 100% 허구입니다. 현실 세계의 어떤 정보도 스토리에 주입하지 마세요.` : '';
       
       // 🎬 V104.0: Professional Finishing 요구사항
       // 📖 V134.0: Literary Content Engine - 웹소설 문학적 깊이 최적화
@@ -8168,6 +8176,7 @@ BBC, NHK, KBS 스페셜급의 심층 다큐멘터리를 제작해온 경력 20�
       const selectedDNA = creativeDNA[genre] || creativeDNA.default;
       
       const prompt = `${selectedPersona}
+${realityLeakGuardEn}
 
 ${selectedDNA}
 ${factGuardRule}
@@ -8367,7 +8376,19 @@ Respond in JSON format:
         ...(emptyDropdowns || []).map((d: string) => `${d}Custom`)
       ];
       
+      // 🚨 V606.2: Creative genre reality leak prevention (English)
+      const isCreativeGenreEn = isCreativeGenreNormalized(genre);
+      const realityLeakGuardEn = isCreativeGenreEn ? `
+
+🚨 [V606.2 REALITY LEAK PREVENTION - ABSOLUTE RULE]
+1. **Metadata Block**: NEVER include real drama titles, production companies (Netflix, KBS, tvN), box office records, or actors' real careers/awards/filmography in the story.
+2. **Worldview Closure**: ONLY information in the user-provided 'Worldview' field is truth. If search results conflict with worldview, IGNORE search results and follow worldview.
+3. **Character Name Protection**: Even if names match real celebrities, NEVER use character names from their actual filmography (drama roles, movie characters). Use ONLY user-specified names.
+4. **Reference Scope Limit**: From search results, ONLY reference 'atmosphere of places' or 'general era context'. Completely IGNORE specific person's real activities/news/works.
+5. **Creative Independence**: This story is 100% fiction. Do NOT inject any real-world information into the story.` : '';
+      
       const prompt = `${selectedPersona}
+${realityLeakGuardEn}
 
 [⚠️ CRITICAL LANGUAGE REQUIREMENT]
 You MUST write ALL responses in ${outputLanguage} language ONLY.
