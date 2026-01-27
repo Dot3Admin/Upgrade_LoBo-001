@@ -2448,6 +2448,7 @@ const trackSceneGenerateComplete = (startTime: number, wordCount: number, sceneI
   const generationDuration = Math.floor((Date.now() - startTime) / 1000);
 
   (window as any).gtag('event', 'scene_generate_complete', {
+    
     'summon_visitor_id': localStorage.getItem('summon_visitor_id'),
     'scene_index': sceneIndex,
     'scene_node': sceneIndex,
