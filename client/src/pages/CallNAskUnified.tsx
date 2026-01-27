@@ -155,6 +155,7 @@ import { MarketTickerBar } from "@/components/MarketTickerBar";
 import { UnifiedStockPredictionModal } from "@/components/UnifiedStockPredictionModal";
 import { PixelHand } from "@/components/ui/PixelHand";
 import { OnboardingModal } from "@/components/OnboardingModal";
+import { CharacterOnboardingModal } from "@/components/CharacterOnboardingModal";
 import type {
   SuggestedQuestion,
   ProvokerQueueItem,
@@ -17646,6 +17647,20 @@ export default function CallNAskUnified({
     <>
       {/* 🎭 Onboarding Modal - First-time visitor welcome */}
       <OnboardingModal />
+      {/* 🎭 V608: Character Onboarding Modal - 인물 입력 후 Auto-fill */}
+      <CharacterOnboardingModal
+        language={i18n.language || countryConfig.languageCode || "ko"}
+        onComplete={(chars) => {
+          if (chars.length > 0) {
+            setCharacterInputChips(chars);
+            // 인물 입력 후 자동으로 AI 추천 트리거
+            setTimeout(() => {
+              const autoFillBtn = document.querySelector('[data-testid="button-ai-autofill"]') as HTMLButtonElement;
+              if (autoFillBtn) { autoFillBtn.click(); } else { console.warn('[V608] Auto-fill button not found - user may need to click manually'); }
+            }, 300);
+          }
+        }}
+      />
       {/* 🎭 V500.0: Phase 5 - 유저 프로필(나) 설정 모달 */}
       <UserPersonaModal
         open={showUserPersonaModal}
