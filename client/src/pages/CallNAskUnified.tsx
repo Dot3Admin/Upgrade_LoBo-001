@@ -10135,7 +10135,7 @@ export default function CallNAskUnified({
   ]);
 
   // 🎬 V126.0 + V521.3: 시나리오 자동 추천 요청 - 빈 필드 + 드롭다운 custom 상태 채우기
-  const requestScenarioAutoRecommend = useCallback(async () => {
+  const requestScenarioAutoRecommend = useCallback(async (forceRefill: boolean = false) => {
     if (scenarioAutoRecommendCooldown > 0 || isScenarioFieldsLoading) return;
 
     // 🎬 V102.1: characterInputChips 사용 (최소 2명 필요)
@@ -10223,7 +10223,13 @@ export default function CallNAskUnified({
       }
     }
 
-    if (emptyFields.length === 0 && emptyDropdowns.length === 0) {
+    // 🎬 V599.6: forceRefill이면 3개 핵심 필드를 강제로 다시 채우기
+    if (forceRefill) {
+      if (!emptyFields.includes("coreSituation")) emptyFields.push("coreSituation");
+      if (!emptyFields.includes("worldview")) emptyFields.push("worldview");
+      if (!emptyFields.includes("plot")) emptyFields.push("plot");
+    }
+    if (emptyFields.length === 0 && emptyDropdowns.length === 0 && !forceRefill) {
       toast({
         title: "모든 필드가 입력되었습니다",
         description: "AI 추천이 필요한 빈 필드가 없습니다.",
@@ -13221,7 +13227,7 @@ export default function CallNAskUnified({
     console.log("[🎬 V599.5] Triggering AI autofill for detailed setup:", pendingDetailedSetupChars);
     // 상태 업데이트 후 약간의 지연으로 requestScenarioAutoRecommend 호출
     const timer = setTimeout(() => {
-      requestScenarioAutoRecommend();
+      requestScenarioAutoRecommend(true);
       setPendingDetailedSetupChars(null);
     }, 100);
     return () => clearTimeout(timer);
@@ -15669,7 +15675,7 @@ export default function CallNAskUnified({
             // 기존 기능 실행
             trackSetupAiAutofill(selectedGenre || "unknown");
             aiUsedForSetupRef.current = true;
-            requestScenarioAutoRecommend();
+            requestScenarioAutoRecommend(true);
           }}
           disabled={
             scenarioAutoRecommendCooldown > 0 || isScenarioFieldsLoading
