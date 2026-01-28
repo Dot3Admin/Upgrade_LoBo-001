@@ -13356,6 +13356,20 @@ export default function CallNAskUnified({
     const effectiveLanguage = i18n.language || countryConfig.languageCode || "ko";
     const langCode = effectiveLanguage.split("-")[0].toLowerCase();
     const characterNames = capturedChars.join(", ");
+    
+    // 🎬 V601.11: 장르 라벨 다국어 맵 (로컬 정의)
+    const genreLabelsByLang: Record<string, Record<string, string>> = {
+      ko: { romance: "로맨스", possession: "빙의", regression: "회귀", office: "오피스", school: "학원물", fantasy: "판타지", comedy: "코미디", fanfic: "팬픽" },
+      en: { romance: "Romance", possession: "Possession", regression: "Regression", office: "Office", school: "School", fantasy: "Fantasy", comedy: "Comedy", fanfic: "Fanfic" },
+      ja: { romance: "ロマンス", possession: "憑依", regression: "回帰", office: "オフィス", school: "学園", fantasy: "ファンタジー", comedy: "コメディ", fanfic: "二次創作" },
+      zh: { romance: "浪漫", possession: "附身", regression: "回归", office: "办公室", school: "校园", fantasy: "奇幻", comedy: "喜剧", fanfic: "同人" },
+      es: { romance: "Romance", possession: "Posesión", regression: "Regresión", office: "Oficina", school: "Escuela", fantasy: "Fantasía", comedy: "Comedia", fanfic: "Fanfic" },
+      fr: { romance: "Romance", possession: "Possession", regression: "Régression", office: "Bureau", school: "École", fantasy: "Fantasy", comedy: "Comédie", fanfic: "Fanfic" },
+      de: { romance: "Romantik", possession: "Besessenheit", regression: "Regression", office: "Büro", school: "Schule", fantasy: "Fantasy", comedy: "Komödie", fanfic: "Fanfic" },
+      vi: { romance: "Lãng mạn", possession: "Nhập xác", regression: "Hồi quy", office: "Văn phòng", school: "Học đường", fantasy: "Kỳ ảo", comedy: "Hài", fanfic: "Fanfic" },
+      th: { romance: "โรแมนติก", possession: "วิญญาณเข้าสิง", regression: "ย้อนเวลา", office: "ออฟฟิศ", school: "โรงเรียน", fantasy: "แฟนตาซี", comedy: "ตลก", fanfic: "แฟนฟิค" },
+      id: { romance: "Romansa", possession: "Kerasukan", regression: "Regresi", office: "Kantor", school: "Sekolah", fantasy: "Fantasi", comedy: "Komedi", fanfic: "Fanfic" },
+    };
     const genreLabels = genreLabelsByLang[langCode] || genreLabelsByLang.ko;
     
     // 🎬 V603: 기본 장르를 "romance"로 설정 - "fanfic"은 메타 픽션 유발
