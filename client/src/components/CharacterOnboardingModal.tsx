@@ -74,23 +74,13 @@ export function CharacterOnboardingModal({
     }
   };
 
-  const handleDetailedSetupClick = (e: React.MouseEvent) => {
-    e.preventDefault();
-    e.stopPropagation();
-    console.log("[V600.7 DEBUG] handleDetailedSetupClick called, hasMinCharacters:", hasMinCharacters, "onDetailedSetup:", !!onDetailedSetup);
-    
+  const handleDetailedSetupClick = () => {
     if (hasMinCharacters) {
       const preset = getRandomPreset();
-      console.log("[V600 Preset] Detailed setup selected preset:", preset.label, "genre:", preset.genre);
-      
+      console.log("[V600 Preset] Detailed setup selected preset:", preset.label);
       if (onDetailedSetup) {
-        console.log("[V600.7 DEBUG] Calling onDetailedSetup with characters:", characters);
         onDetailedSetup(characters, preset);
-      } else {
-        console.error("[V600.7 ERROR] onDetailedSetup is undefined!");
       }
-      
-      // onClose는 onDetailedSetup 완료 후 호출
       onClose();
     }
   };

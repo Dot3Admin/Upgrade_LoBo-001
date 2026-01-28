@@ -206,7 +206,7 @@ import {
 import type { CharacterMetadata } from "@shared/schema";
 import { detectNarrativeLoop, generateAntiLoopHint } from "@/lib/narrativeLoopDetector";
 import { CharacterOnboardingModal } from "@/components/CharacterOnboardingModal";
-import { type GenrePreset, mapPresetToDropdownValues } from "@/constants/genrePresets";
+import { type GenrePreset } from "@/constants/genrePresets";
 
 // 🎭 V310.0: Character Trait Parsing - "이름(설정)" -> displayName + characterTrait
 function parseCharacterDisplayName(input: string): string {
@@ -4368,73 +4368,14 @@ export default function CallNAskUnified({
   const [isFirstVisit, setIsFirstVisit] = useState(false);
 
 
-  // 🎬 V600.10: 단일 통로 초기화 로직 - 모달 표시 결정권을 한 곳에서 관리
-  // 경쟁 상태 제거: forceShowOnboarding 플래그가 있으면 무조건 모달 열림
-  // 플래그 없으면 pendingPreset 복원 로직 수행
+  // 🎬 V599: 첫 방문 체크 및 온보딩 모달 표시
   useEffect(() => {
-    const FORCE_FLAG_KEY = "mydelu_force_show_onboarding";
-    const PENDING_PRESET_KEY = "mydelu_pending_preset";
-    
-    // 1. forceShowOnboarding 플래그 확인 (handleGoHome에서 설정)
-    const forceShow = sessionStorage.getItem(FORCE_FLAG_KEY);
-    const pendingPresetRaw = localStorage.getItem(PENDING_PRESET_KEY);
-    console.log("[V600.10 SINGLE_PATH] Init check:", { forceShow, hasPendingPreset: !!pendingPresetRaw });
-    
-    if (forceShow === "true") {
-      // 2a. 플래그가 있으면: 무조건 모달 열고, 플래그 삭제
-      sessionStorage.removeItem(FORCE_FLAG_KEY);
-      setIsFirstVisit(false);
-      setShowCharacterOnboarding(true);
-      console.log("[V600.10 SINGLE_PATH] Force flag detected - showing modal, clearing flag");
-      return; // 여기서 종료 - pendingPreset 복원 안 함
-    }
-    
-    // 2b. 플래그 없으면: pendingPreset 복원 로직 수행
-    if (pendingPresetRaw) {
-      try {
-        const pendingPreset = JSON.parse(pendingPresetRaw);
-        console.log("[V600.10 SINGLE_PATH] Found pending preset:", pendingPreset.presetLabel);
-        
-        // 5분 이내의 데이터만 사용
-        const ageMs = Date.now() - (pendingPreset.timestamp || 0);
-        if (ageMs > 5 * 60 * 1000) {
-          console.log("[V600.10 SINGLE_PATH] Pending preset expired, showing modal");
-          localStorage.removeItem(PENDING_PRESET_KEY);
-          setIsFirstVisit(true);
-          setShowCharacterOnboarding(true);
-          return;
-        }
-        
-        // 프리셋 복원 - 모달 닫힘 상태 유지
-        localStorage.removeItem(PENDING_PRESET_KEY);
-        const mv = pendingPreset.mappedValues || {};
-        setCharacterInputChips(pendingPreset.characters || []);
-        setSelectedGenre(pendingPreset.genre || null);
-        setShowScenarioSettings(true);
-        setShowCharacterOnboarding(false); // 복원 시 모달 닫힘 유지
-        setScenarioTargetTokens(8000);
-        setFanficOptions({
-          genre: pendingPreset.genre || undefined,
-          relationship: mv.relationship || undefined,
-          location: mv.location || undefined,
-          time: mv.time || undefined,
-          hook: mv.hook || undefined,
-          trope: mv.trope || undefined,
-          tone: mv.tone || "dramatic",
-          style: mv.style || "descriptive",
-        });
-        console.log("[V600.10 SINGLE_PATH] Restored preset:", pendingPreset.presetLabel, "- modal closed");
-      } catch (e) {
-        console.error("[V600.10 SINGLE_PATH] Failed to parse pending preset:", e);
-        localStorage.removeItem(PENDING_PRESET_KEY);
-        setIsFirstVisit(true);
-        setShowCharacterOnboarding(true);
-      }
-    } else {
-      // 3. 둘 다 없으면: 기본 동작 - 모달 표시
+    const FIRST_VISIT_KEY = "mydelu_first_visit_completed";
+    const hasVisited = localStorage.getItem(FIRST_VISIT_KEY);
+    console.log("[V599 Onboarding] First visit check:", { hasVisited, FIRST_VISIT_KEY });
+    if (true) { // V599: 항상 온보딩 모달 표시
       setIsFirstVisit(true);
       setShowCharacterOnboarding(true);
-      console.log("[V600.10 SINGLE_PATH] No flags, no preset - showing modal (default)");
     }
   }, []);
 
@@ -5440,135 +5381,62 @@ export default function CallNAskUnified({
     null,
   );
 
-  // 🎬 V600.2: 온보딩 Auto-fill 핸들러 - scenarioMutation 직접 호출 (useEffect 우회)
+  // 🎬 V599: 온보딩 Auto-fill 핸들러
   const handleOnboardingAutofill = (characters: string[], firstVisit: boolean, preset: GenrePreset) => {
-    console.log("[V600.2 DIRECT] Starting story generation with preset:", preset.label, "genre:", preset.genre);
-    
-    // UI 상태 업데이트
     setCharacterInputChips(characters);
     setShowCharacterOnboarding(false);
-    setActivePreset(preset);
-    setSelectedGenre(preset.genre);
-    setViewMode("CHAT");
     localStorage.setItem("mydelu_first_visit_completed", "true");
+    // AI 자동 채우기 트리거
+    // V600: 프리셋 필드를 FanficOptions에 적용 (Hard-binding)
+    setFanficOptions(prev => ({
+      ...prev,
+      relationship: preset.relationship,
+      location: preset.location,
+      time: preset.era,
+      hook: preset.trigger,
+      trope: preset.trope as FanficTropeValue,
+      tone: preset.mood as FanficToneValue,
+      style: preset.style as FanficStyleValue,
+    }));
+    setActivePreset(preset);
+    setPendingDetailedSetupChars(characters);
     
-    // 🎬 V600.2: 프리셋에서 직접 값 추출 - 상태 업데이트 기다리지 않음
-    const effectiveGenre = preset.genre; // 프리셋에서 직접 가져옴
-    const characterNames = characters.join(", ");
-    const effectiveLanguage = i18n.language || countryConfig.languageCode || "ko";
-    const langCode = effectiveLanguage.split("-")[0].toLowerCase();
-    
-    // 장르 라벨 매핑
-    const genreLabelsByLang: Record<string, Record<string, string>> = {
-      ko: { romance: "로맨스", possession: "빙의", regression: "회귀", office: "오피스", school: "학원물", fantasy: "판타지", comedy: "코미디" },
-      en: { romance: "Romance", possession: "Possession", regression: "Regression", office: "Office", school: "School", fantasy: "Fantasy", comedy: "Comedy" },
-      ja: { romance: "ロマンス", possession: "憑依", regression: "回帰", office: "オフィス", school: "学園", fantasy: "ファンタジー", comedy: "コメディ" },
-      zh: { romance: "浪漫", possession: "附身", regression: "回归", office: "职场", school: "校园", fantasy: "奇幻", comedy: "喜剧" },
-    };
-    const genreLabels = genreLabelsByLang[langCode] || genreLabelsByLang.ko;
-    const genreLabel = genreLabels[effectiveGenre] || preset.label.split(" ")[0]; // fallback: 프리셋 라벨 첫 단어
-    
-    const officialTitle = `${characterNames}의 ${genreLabel}`;
-    
-    // 🎬 V600.2: 프리셋에서 직접 FanficOptions 구성
-    const directFanficOptions: FanficOptions = {
-      genre: effectiveGenre,
-      relationship: preset.relationship || undefined,
-      location: preset.location || undefined,
-      time: preset.era || undefined,
-      hook: preset.trigger || undefined,
-      trope: (preset.trope || undefined) as FanficTropeValue | undefined,
-      tone: (preset.mood || "dramatic") as FanficToneValue,
-      style: (preset.style || "descriptive") as FanficStyleValue,
-      adultContent: false,
-      adultIntensity: undefined,
-    };
-    
-    console.log("[V600.2 DIRECT] FanficOptions:", directFanficOptions);
-    
-    // UI 동기화
-    setFanficOptions(directFanficOptions);
-    setScenarioFields(prev => ({ ...prev, title: officialTitle, characters }));
-    
-    // 진행 상황 오버레이
-    const maxTokensForAutoGenerate = 8000;
-    const initialExpectedTurns = Math.max(1, Math.round(maxTokensForAutoGenerate / 400));
-    setGenerationProgress({ current: 0, total: initialExpectedTurns });
-    setGeneratingSceneNumber(1);
-    setScenarioTargetTokens(maxTokensForAutoGenerate);
-    setIsWaitingForResponse(true);
-    generationStartCountRef.current = displayedMessages.length;
-    indicatorHideTriggeredRef.current = false;
-    isWaitingForResponseRef.current = true;
-    
-    // 🎬 V600.2 CRITICAL: scenarioMutation 직접 호출 - useEffect 완전 우회
-    console.log("[V600.2 DIRECT] Calling scenarioMutation.mutate with genre:", effectiveGenre);
-    scenarioMutation.mutate({
-      question: officialTitle,
-      languageCode: effectiveLanguage,
-      selectedCountry: selectedCountry,
-      scenarioContext: {
-        characters: characters,
-        genre: effectiveGenre,
-        title: officialTitle,
-        forceMaxTokens: maxTokensForAutoGenerate,
-        fanficOptions: directFanficOptions,
-        visualNarrative: true,
-      },
-    });
+    if (firstVisit) {
+      // Path A: 첫 방문자 → 전체화면 소설 생성으로 바로 이동
+      console.log("[V599 Onboarding] Path A: First visitor, starting story generation with characters:", characters);
+      // 기본 장르를 "fanfic"으로 설정
+      setSelectedGenre("fanfic");
+      
+      // CHAT 모드로 전환하여 팬픽 생성 화면으로 이동
+      setViewMode("CHAT");
+      
+      // 🎬 V599.1: 첫 씬 자동 생성 트리거 - 캐릭터 설정 후 자동으로 첫 씬 생성
+      setPendingOnboardingChars(characters);
+    } else {
+      // Path B: 재방문자 → 홈에서 자동 설정 시연
+      console.log("[V599 Onboarding] Path B: Returning visitor, showing auto-fill demo");
+    }
   };
   // 🎬 V599.5: 상세 설정 버튼 핸들러 - 캐릭터를 홈 화면 설정 필드에 채움
-  // 🎬 V600.3: 상세 설정 버튼 핸들러 - 프리셋 값을 드롭다운 영어 키로 매핑
   const handleOnboardingDetailedSetup = (characters: string[], preset: GenrePreset) => {
-    console.log("[V600.5 Detailed Setup] Characters:", characters, "Preset:", preset.label, "genre:", preset.genre);
-    
-    // 🎬 V600.3: 프리셋 한국어 값 → 드롭다운 영어 키 매핑
-    const mappedValues = mapPresetToDropdownValues(preset);
-    console.log("[V600.5 Mapped Values]", mappedValues);
-    
-    // 🎬 V600.5: 페이지 리다이렉트 시에도 값이 유지되도록 localStorage에 임시 저장
-    // 새 채팅방 생성 후 리다이렉트되면 React 상태가 초기화되므로, localStorage 사용
-    const pendingPresetData = {
-      characters,
-      genre: preset.genre,
-      presetLabel: preset.label,
-      mappedValues: {
-        relationship: mappedValues.relationship || null,
-        location: mappedValues.location || null,
-        time: mappedValues.time || null,
-        hook: mappedValues.hook || null,
-        trope: mappedValues.trope || null,
-        tone: mappedValues.tone || "dramatic",
-        style: mappedValues.style || "descriptive",
-      },
-      showScenarioSettings: true,
-      timestamp: Date.now(),
-    };
-    localStorage.setItem("mydelu_pending_preset", JSON.stringify(pendingPresetData));
-    console.log("[V600.5] Saved pending preset to localStorage:", pendingPresetData);
-    
-    // UI 상태 업데이트 (리다이렉트 전에는 이 값들이 적용됨)
+    console.log("[V600 Detailed Setup] Characters:", characters, "Preset:", preset.label);
     setCharacterInputChips(characters);
-    setShowCharacterOnboarding(false);
     setShowScenarioSettings(true);
-    setSelectedGenre(preset.genre);
+    setSelectedGenre("fanfic");
     localStorage.setItem("mydelu_first_visit_completed", "true");
     setScenarioTargetTokens(8000);
     
-    // 🎬 V600.3: 매핑된 값으로 드롭다운 상태 설정
+    // V600: 프리셋 필드를 FanficOptions에 적용 (Hard-binding)
     setFanficOptions(prev => ({
       ...prev,
-      genre: preset.genre,
-      relationship: mappedValues.relationship || undefined,
-      location: mappedValues.location || undefined,
-      time: mappedValues.time || undefined,
-      hook: mappedValues.hook || undefined,
-      trope: mappedValues.trope as FanficTropeValue | undefined,
-      tone: (mappedValues.tone || "dramatic") as FanficToneValue,
-      style: (mappedValues.style || "descriptive") as FanficStyleValue,
+      relationship: preset.relationship,
+      location: preset.location,
+      time: preset.era,
+      hook: preset.trigger,
+      trope: preset.trope as FanficTropeValue,
+      tone: preset.mood as FanficToneValue,
+      style: preset.style as FanficStyleValue,
     }));
-    
-    console.log("[V600.5 Preset] Detailed setup applied preset:", preset.label, "genre:", preset.genre);
     
     // 프리셋 저장 (서버 전달용)
     setActivePreset(preset);
@@ -5599,8 +5467,6 @@ export default function CallNAskUnified({
   // 🎬 V510.0: Auto-fill - 인물 기반 장르 자동 추천
   // 🎬 V599.1: 온보딩 첫 씬 자동 생성용 pending 캐릭터
   const [pendingOnboardingChars, setPendingOnboardingChars] = useState<string[] | null>(null);
-  // 🎬 V600.1: 프리셋도 함께 저장 - React 상태 배치 처리 race condition 방지
-  const [pendingPreset, setPendingPreset] = useState<GenrePreset | null>(null);
   // 🎬 V599.5: 상세 설정 AI 자동 채우기용 pending 캐릭터
   const [pendingDetailedSetupChars, setPendingDetailedSetupChars] = useState<string[] | null>(null);
   // V600: 선택된 장르 프리셋 (Hard-binding용)
@@ -5696,10 +5562,6 @@ export default function CallNAskUnified({
     };
   }
   const [fanficOptions, setFanficOptions] = useState<FanficOptions>({});
-
-  // 🎬 V600.10: pendingPreset 복원 로직이 위의 단일 통로 useEffect로 통합됨
-  // 이전 V600.6 useEffect 삭제됨 - 경쟁 상태 제거
-
   // 🔒 V520.8: 스타일 잠금 - 옵션 변경 방지 및 AI 문체 일관성 유지
   const [styleLocked, setStyleLocked] = useState(false);
 
@@ -8312,17 +8174,8 @@ export default function CallNAskUnified({
       `[🏠 V126.1+V144.0+V534.2] Scenario settings reset - characters, input, fields, turns, fanficOptions (genre preserved=${preserveGenre}, resetEditingId=${resetEditingId})`,
     );
 
-    // 🎬 V600.10: 단일 통로 접근
-    // 같은 컴포넌트 내에서 화면 전환 시 직접 상태 설정 (useEffect 재실행 안 됨)
-    // 페이지 리로드 시에는 sessionStorage 플래그 사용
-    localStorage.removeItem("mydelu_pending_preset"); // pendingPreset 복원 방지
-    sessionStorage.setItem("mydelu_force_show_onboarding", "true"); // 리로드 시 사용
-    console.log("[🏠 V600.10] Set forceShowOnboarding=true in sessionStorage");
-    
-    // 1. 즉시 화면 전환 및 모달 표시 (같은 컴포넌트 내 직접 설정)
+    // 1. 즉시 화면 전환 (가장 먼저!)
     setViewMode("HOME");
-    setShowCharacterOnboarding(true); // 직접 설정 - useEffect 재실행 불필요
-    setIsFirstVisit(false); // 재방문이므로 false
     // 2. 진행 중인 요청 취소
     abortAllRequests();
     // 3. 리셋 플래그 설정
@@ -13435,44 +13288,31 @@ export default function CallNAskUnified({
     };
     const genreLabels = genreLabelsByLang[langCode] || genreLabelsByLang.ko;
     
-    // 🎬 V600.1 Critical: pendingPreset 장르 필수 - 상태 배치 처리 race condition 방지
-    if (!pendingPreset) {
-      console.error("[V600.1 GUARD] pendingPreset is null - cannot proceed without preset");
-      setPendingOnboardingChars(null);
-      return;
-    }
-    const effectiveGenre = pendingPreset.genre; // 직접 저장된 preset 사용 - No race condition
-    console.log("[V600.1] effectiveGenre:", effectiveGenre, "from pendingPreset:", pendingPreset.label);
+    // 🎬 V603: 기본 장르를 "romance"로 설정 - "fanfic"은 메타 픽션 유발
+    const effectiveGenre = (fanficOptions).genre || "romance";
     const genreLabel = genreLabels[effectiveGenre] || genreLabels["romance"] || "로맨스";
     
     // 🎬 V603: 정식 제목 형식 - "[인물]의 [장르]" (예: 준, 수의 로맨스)
     const officialTitle = `${characterNames}의 ${genreLabel}`;
     
-    // 🎬 V600.1: pendingPreset 직접 사용 - 상태 배치 처리 race condition 완전 제거
+    // 🎬 V603: 완전한 fanficOptions (정식 [다음] 버튼과 동일) + genre 포함
     const effectiveFanficOptions: FanficOptions = {
-      // V600.1: pendingPreset 필드 직접 사용 (relationship, location, time, hook, trope, tone, style)
-      relationship: pendingPreset.relationship || undefined,
-      location: pendingPreset.location || undefined,
-      time: pendingPreset.era || undefined,
-      hook: pendingPreset.trigger || undefined,
-      trope: (pendingPreset.trope || undefined) as FanficTropeValue | undefined,
-      tone: (pendingPreset.mood || "dramatic") as FanficToneValue,
-      style: (pendingPreset.style || "descriptive") as FanficStyleValue, 
+      tone: fanficOptions.tone || "dramatic",
+      style: fanficOptions.style || "descriptive", 
+      trope: fanficOptions.trope || "first_meeting",
       adultContent: fanficOptions.adultContent || false,
       adultIntensity: scenarioFields.adultIntensity || undefined,
       genre: effectiveGenre,
     };
-    
-    console.log("[🎬 V600.1] Preset-First FanficOptions:", { preset: pendingPreset.label, genre: effectiveGenre, effectiveFanficOptions });
     
     setScenarioFields(prev => ({ 
       ...prev, 
       title: officialTitle, 
       characters: pendingOnboardingChars 
     }));
-    // V600 Fix: effectiveFanficOptions로 동기화 (프리셋 값 포함)
     setFanficOptions(effectiveFanficOptions);
     setSelectedGenre(effectiveGenre);
+    console.log("[🎬 V603] Official title format:", officialTitle, "genre:", effectiveGenre, "fanficOptions:", effectiveFanficOptions);
 
 
     // 🎯 V602 + V609: 첫 씬 생성 진행 상황 오버레이 표시
@@ -13506,11 +13346,9 @@ export default function CallNAskUnified({
       },
     });
     
-    // V600.1: 사용 완료 후 정리
     setPendingOnboardingChars(null);
-    setPendingPreset(null);
     
-  }, [pendingOnboardingChars, pendingPreset, groupChatId, scenarioMutation.isPending, fanficOptions, scenarioTargetTokens, scenarioFields.adultIntensity]);
+  }, [pendingOnboardingChars, groupChatId, scenarioMutation.isPending, fanficOptions, scenarioTargetTokens, scenarioFields.adultIntensity]);
   // 🎯 V81.6: 자동 티키타카 시스템 상수 및 refs (expandSpeakerMutation보다 먼저 선언)
   const autoDialogueActiveRef = useRef<boolean>(false);
   const autoDialogueTurnCountRef = useRef<number>(0);
