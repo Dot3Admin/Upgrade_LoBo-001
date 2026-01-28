@@ -145,15 +145,20 @@ export function CharacterOnboardingModal({
           <button
             type="button"
             onClick={onClose}
-            className="w-full flex items-center gap-3 px-4 py-3 bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded-xl transition-colors text-left"
+            disabled={!hasMinCharacters}
+            className={`w-full flex items-center gap-3 px-4 py-3 border rounded-xl transition-colors text-left ${
+              hasMinCharacters
+                ? "bg-slate-800 hover:bg-slate-700 border-slate-600"
+                : "bg-slate-800/50 border-slate-700 cursor-not-allowed opacity-60"
+            }`}
             data-testid="button-onboarding-close"
           >
             <span className="text-xl">✍️</span>
             <div className="flex flex-col">
-              <span className="text-base font-semibold text-white">
+              <span className={`text-base font-semibold ${hasMinCharacters ? "text-white" : "text-slate-400"}`}>
                 {t("callnask:onboarding.detailedSetup")}
               </span>
-              <span className="text-xs text-slate-400">
+              <span className={`text-xs ${hasMinCharacters ? "text-slate-400" : "text-slate-500"}`}>
                 {t("callnask:onboarding.detailedSetupDesc")}
               </span>
             </div>
