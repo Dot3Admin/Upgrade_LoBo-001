@@ -5388,8 +5388,10 @@ export default function CallNAskUnified({
     localStorage.setItem("mydelu_first_visit_completed", "true");
     // AI 자동 채우기 트리거
     // V600: 프리셋 필드를 FanficOptions에 적용 (Hard-binding)
+    // V600.1: genre 필드 추가 - 프리셋별 다양한 장르 지원
     setFanficOptions(prev => ({
       ...prev,
+      genre: preset.genre as any,
       relationship: preset.relationship,
       location: preset.location,
       time: preset.era,
@@ -5404,8 +5406,8 @@ export default function CallNAskUnified({
     if (firstVisit) {
       // Path A: 첫 방문자 → 전체화면 소설 생성으로 바로 이동
       console.log("[V599 Onboarding] Path A: First visitor, starting story generation with characters:", characters);
-      // 기본 장르를 "fanfic"으로 설정
-      setSelectedGenre("fanfic");
+      // V600.1: 프리셋 장르로 설정 (다양한 장르 지원)
+      setSelectedGenre(preset.genre as any);
       
       // CHAT 모드로 전환하여 팬픽 생성 화면으로 이동
       setViewMode("CHAT");
@@ -5422,13 +5424,16 @@ export default function CallNAskUnified({
     console.log("[V600 Detailed Setup] Characters:", characters, "Preset:", preset.label);
     setCharacterInputChips(characters);
     setShowScenarioSettings(true);
-    setSelectedGenre("fanfic");
+    // V600.1: 프리셋 장르로 설정 (다양한 장르 지원)
+    setSelectedGenre(preset.genre as any);
     localStorage.setItem("mydelu_first_visit_completed", "true");
     setScenarioTargetTokens(8000);
     
     // V600: 프리셋 필드를 FanficOptions에 적용 (Hard-binding)
+    // V600.1: genre 필드 추가 - 프리셋별 다양한 장르 지원
     setFanficOptions(prev => ({
       ...prev,
+      genre: preset.genre as any,
       relationship: preset.relationship,
       location: preset.location,
       time: preset.era,
