@@ -13335,25 +13335,23 @@ export default function CallNAskUnified({
 
   // 🎬 V599.1: 온보딩 완료 후 첫 씬 자동 생성
   // 🎬 V601: 프리셋 기반 AI 자동 채우기 후 콘텐츠 생성
+  // 🎬 V601.10: 무한 루프 수정 - 가드 직후 동기적으로 상태 초기화
   useEffect(() => {
     if (!pendingOnboardingChars || pendingOnboardingChars.length < 2) return;
     if (scenarioMutation.isPending) return;
     if (!groupChatId) return;
     
-    console.log("[🎬 V601] Auto-triggering first scene with characters:", pendingOnboardingChars, "preset:", activePreset?.label);
+    // 🎬 V601.10: 무한 루프 방지 - 가드 통과 직후 즉시 상태 초기화 (동기적)
+    const capturedChars = [...pendingOnboardingChars];
+    const capturedPreset = activePreset;
+    setPendingOnboardingChars(null);
+    
+    console.log("[🎬 V601.10] Auto-triggering first scene with characters:", capturedChars, "preset:", capturedPreset?.label);
     
     // V602: 다국어 설정
     const effectiveLanguage = i18n.language || countryConfig.languageCode || "ko";
     const langCode = effectiveLanguage.split("-")[0].toLowerCase();
-    const characterNames = pendingOnboardingChars.join(", ");
-    
-    // 🎬 V602: 장르 라벨 매핑 (제목용)
-    const genreLabelsByLang: Record<string, Record<string, string>> = {
-      ko: { romance: "로맨스", possession: "빙의", regression: "회귀", office: "오피스", school: "학원물", fantasy: "판타지", comedy: "코미디", fanfic: "팬픽" },
-      en: { romance: "Romance", possession: "Possession", regression: "Regression", office: "Office", school: "School", fantasy: "Fantasy", comedy: "Comedy", fanfic: "Fanfic" },
-      ja: { romance: "ロマンス", possession: "憑依", regression: "回帰", office: "オフィス", school: "学園", fantasy: "ファンタジー", comedy: "コメディ", fanfic: "二次創作" },
-      zh: { romance: "浪漫", possession: "附身", regression: "回归", office: "职场", school: "校园", fantasy: "奇幻", comedy: "喜剧", fanfic: "同人" },
-    };
+    const characterNames = capturedChars.join(", ");
     const genreLabels = genreLabelsByLang[langCode] || genreLabelsByLang.ko;
     
     // 🎬 V603: 기본 장르를 "romance"로 설정 - "fanfic"은 메타 픽션 유발
@@ -13376,7 +13374,7 @@ export default function CallNAskUnified({
     setScenarioFields(prev => ({ 
       ...prev, 
       title: officialTitle, 
-      characters: pendingOnboardingChars 
+      characters: capturedChars 
     }));
     setFanficOptions(effectiveFanficOptions);
     setSelectedGenre(effectiveGenre);
@@ -13399,11 +13397,6 @@ export default function CallNAskUnified({
     indicatorHideTriggeredRef.current = false;
     isWaitingForResponseRef.current = true;
     
-    // 🎬 V601: 프리셋 기반 AI 자동 채우기 - 3개 필드 (coreSituation, worldview, plot) 생성 후 콘텐츠 생성
-    // 🎬 V601.6: 로컬 변수로 캡처하여 비동기 흐름에서 안전하게 사용
-    const capturedChars = [...pendingOnboardingChars];
-    const capturedPreset = activePreset;
-    let isCancelled = false;
     
     const generateWithPreset = async () => {
       let aiGeneratedFields = { coreSituation: '', worldview: '', plot: '' };
@@ -13498,9 +13491,6 @@ export default function CallNAskUnified({
           hook: capturedPreset.trigger,
         } : {}),
       };
-      
-      // 🎬 V601.9: 경쟁 조건 수정 - mutation 호출 직전에 상태 초기화
-      setPendingOnboardingChars(null);
       
       scenarioMutation.mutate({
         question: officialTitle,
