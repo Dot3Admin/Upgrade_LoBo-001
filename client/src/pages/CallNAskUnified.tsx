@@ -206,6 +206,7 @@ import {
 import type { CharacterMetadata } from "@shared/schema";
 import { detectNarrativeLoop, generateAntiLoopHint } from "@/lib/narrativeLoopDetector";
 import { CharacterOnboardingModal } from "@/components/CharacterOnboardingModal";
+import { type GenrePreset } from "@/constants/genrePresets";
 
 // 🎭 V310.0: Character Trait Parsing - "이름(설정)" -> displayName + characterTrait
 function parseCharacterDisplayName(input: string): string {
@@ -5381,11 +5382,23 @@ export default function CallNAskUnified({
   );
 
   // 🎬 V599: 온보딩 Auto-fill 핸들러
-  const handleOnboardingAutofill = (characters: string[], firstVisit: boolean) => {
+  const handleOnboardingAutofill = (characters: string[], firstVisit: boolean, preset: GenrePreset) => {
     setCharacterInputChips(characters);
     setShowCharacterOnboarding(false);
     localStorage.setItem("mydelu_first_visit_completed", "true");
     // AI 자동 채우기 트리거
+    // V600: 프리셋 필드를 FanficOptions에 적용 (Hard-binding)
+    setFanficOptions(prev => ({
+      ...prev,
+      relationship: preset.relationship,
+      location: preset.location,
+      time: preset.era,
+      hook: preset.trigger,
+      trope: preset.trope as FanficTropeValue,
+      tone: preset.mood as FanficToneValue,
+      style: preset.style as FanficStyleValue,
+    }));
+    setActivePreset(preset);
     setPendingDetailedSetupChars(characters);
     
     if (firstVisit) {
@@ -5405,14 +5418,29 @@ export default function CallNAskUnified({
     }
   };
   // 🎬 V599.5: 상세 설정 버튼 핸들러 - 캐릭터를 홈 화면 설정 필드에 채움
-  const handleOnboardingDetailedSetup = (characters: string[]) => {
-    console.log("[V599.5 Detailed Setup] Characters passed to home:", characters);
+  const handleOnboardingDetailedSetup = (characters: string[], preset: GenrePreset) => {
+    console.log("[V600 Detailed Setup] Characters:", characters, "Preset:", preset.label);
     setCharacterInputChips(characters);
-    setShowScenarioSettings(true); // 상세 설정 아코디언 열기
-    setSelectedGenre("fanfic"); // 기본 장르 설정
+    setShowScenarioSettings(true);
+    setSelectedGenre("fanfic");
     localStorage.setItem("mydelu_first_visit_completed", "true");
-    // V599.7: 분량 슬라이더를 최대값(8000)으로 설정
     setScenarioTargetTokens(8000);
+    
+    // V600: 프리셋 필드를 FanficOptions에 적용 (Hard-binding)
+    setFanficOptions(prev => ({
+      ...prev,
+      relationship: preset.relationship,
+      location: preset.location,
+      time: preset.era,
+      hook: preset.trigger,
+      trope: preset.trope as FanficTropeValue,
+      tone: preset.mood as FanficToneValue,
+      style: preset.style as FanficStyleValue,
+    }));
+    
+    // 프리셋 저장 (서버 전달용)
+    setActivePreset(preset);
+    
     // AI 자동 채우기 트리거
     setPendingDetailedSetupChars(characters);
   };
@@ -5441,6 +5469,8 @@ export default function CallNAskUnified({
   const [pendingOnboardingChars, setPendingOnboardingChars] = useState<string[] | null>(null);
   // 🎬 V599.5: 상세 설정 AI 자동 채우기용 pending 캐릭터
   const [pendingDetailedSetupChars, setPendingDetailedSetupChars] = useState<string[] | null>(null);
+  // V600: 선택된 장르 프리셋 (Hard-binding용)
+  const [activePreset, setActivePreset] = useState<GenrePreset | null>(null);
 
   const [isAutoFilling, setIsAutoFilling] = useState(false);
   const [autoFillRecommendation, setAutoFillRecommendation] = useState<{

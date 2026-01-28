@@ -7,12 +7,13 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { getRandomPreset, type GenrePreset } from "@/constants/genrePresets";
 
 interface CharacterOnboardingModalProps {
-  onDetailedSetup?: (characters: string[]) => void;
+  onDetailedSetup?: (characters: string[], preset: GenrePreset) => void;
   isOpen: boolean;
   onClose: () => void;
-  onAutofill: (characters: string[], isFirstVisit: boolean) => void;
+  onAutofill: (characters: string[], isFirstVisit: boolean, preset: GenrePreset) => void;
   isFirstVisit: boolean;
 }
 
@@ -67,15 +68,18 @@ export function CharacterOnboardingModal({
 
   const handleAutofillClick = () => {
     if (hasMinCharacters) {
-      onAutofill(characters, isFirstVisit);
+      const preset = getRandomPreset();
+      console.log("[V600 Preset] Auto-generate selected preset:", preset.label);
+      onAutofill(characters, isFirstVisit, preset);
     }
   };
 
   const handleDetailedSetupClick = () => {
-    // V599.5: 상세 설정 클릭 시 캐릭터 정보 전달
     if (hasMinCharacters) {
+      const preset = getRandomPreset();
+      console.log("[V600 Preset] Detailed setup selected preset:", preset.label);
       if (onDetailedSetup) {
-        onDetailedSetup(characters);
+        onDetailedSetup(characters, preset);
       }
       onClose();
     }

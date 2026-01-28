@@ -8164,8 +8164,70 @@ BBC, NHK, KBS 스페셜급의 심층 다큐멘터리를 제작해온 경력 20�
 - 전(轉): 예상치 못한 반전이나 감정 폭발
 - 결(結): 갈등의 일시적 봉합 또는 새로운 국면 암시`;
       
+      // 🎬 V600: Preset Hard-Binding System - 프리셋 설정 강제 적용
+      const buildPresetHardBindingDirective = (fanficOpts: any, langCode: string) => {
+        if (!fanficOpts) return '';
+        
+        const hasPresetFields = fanficOpts.relationship || fanficOpts.location || 
+                                fanficOpts.time || fanficOpts.hook || 
+                                fanficOpts.trope || fanficOpts.tone || fanficOpts.style;
+        
+        if (!hasPresetFields) return '';
+        
+        const directInputInstruction = `
+[⚠️ DIRECT INPUT INTERPRETATION - 직접 입력 키워드 해석 (10개국어 지원)]
+If any field contains "[직접]" prefix (e.g., "[직접] 악역 영애", "[직접] Villainess"):
+- Interpret the keyword according to the genre clichés of the target language/culture.
+- User's language setting: ${langCode}
+
+LANGUAGE-SPECIFIC INTERPRETATION RULES:
+• ko (Korean): Apply Korean web novel sensibilities - 악역 영애, 회귀, 빙의, 가이드버스 등의 한국 웹소설 클리셰 적용
+• en (English): Apply Western romance/fantasy tropes - Villainess, isekai, enemies-to-lovers, slow burn conventions
+• ja (Japanese): Apply light novel/manga conventions - ラノベ/漫画的な表現, ヒロイン, 悪役令嬢 tropes
+• zh-CN/zh-TW (Chinese): Apply Chinese web novel conventions - 穿越, 重生, 霸道总裁 tropes
+• es (Spanish): Apply telenovela-inspired drama and passion conventions
+• fr (French): Apply sophisticated romance and literary drama sensibilities
+• de (German): Apply precise, dramatic storytelling conventions
+• vi (Vietnamese): Apply Vietnamese web novel and drama conventions
+• th (Thai): Apply Thai lakorn/drama storytelling patterns
+• id (Indonesian): Apply Indonesian novel and drama conventions
+
+The keyword represents a genre-specific concept - fully embody its associated tropes and emotional expectations for the user's cultural context.`;
+
+        const fields = [];
+        if (fanficOpts.relationship) fields.push(`• Relationship (관계): ${fanficOpts.relationship}`);
+        if (fanficOpts.location) fields.push(`• Location (장소): ${fanficOpts.location}`);
+        if (fanficOpts.time) fields.push(`• Era/Time (시대): ${fanficOpts.time}`);
+        if (fanficOpts.hook) fields.push(`• Trigger/Hook (계기): ${fanficOpts.hook}`);
+        if (fanficOpts.trope) fields.push(`• Trope (트로프): ${fanficOpts.trope}`);
+        if (fanficOpts.tone) fields.push(`• Mood (분위기): ${fanficOpts.tone}`);
+        if (fanficOpts.style) fields.push(`• Style (문체): ${fanficOpts.style}`);
+
+        return `
+═══════════════════════════════════════════════════════════════
+🔒 V600 PRESET HARD-BINDING SYSTEM (프리셋 설정 강제 적용)
+═══════════════════════════════════════════════════════════════
+
+[🚨 ABSOLUTE WORLD SETTINGS - DO NOT MODIFY]
+The following fields are LOCKED as the story's absolute foundation.
+You MUST generate all content strictly within these constraints.
+AI is STRICTLY FORBIDDEN from changing, ignoring, or deviating from these settings.
+
+${fields.join('\n')}
+${directInputInstruction}
+
+[HARD-BINDING RULES]
+1. Selection: These settings were chosen by the user at story creation.
+2. Locking: All fields are NOW PERMANENTLY FIXED in the story context.
+3. Generation: Create all dialogue and descriptions ONLY within this established worldview.
+4. PROHIBITION: AI must NEVER alter, ignore, or deviate from these preset values.
+═══════════════════════════════════════════════════════════════
+`;
+      };
+
       const selectedPersona = genrePersonas[genre] || genrePersonas.default;
       const selectedDNA = creativeDNA[genre] || creativeDNA.default;
+      const presetDirective = buildPresetHardBindingDirective(fanficOptions, languageCode || 'ko');
       
       const prompt = `${selectedPersona}
 
@@ -8173,6 +8235,7 @@ ${selectedDNA}
 ${factGuardRule}
 ${smartCleanDirective}
 ${professionalFinishing}
+${presetDirective}
 ${outputFormatGuide}
 
 ───────────────────────────────
