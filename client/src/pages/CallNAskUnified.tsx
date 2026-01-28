@@ -5660,6 +5660,7 @@ export default function CallNAskUnified({
         setCharacterInputChips(pendingPreset.characters || []);
         setSelectedGenre(pendingPreset.genre || null);
         setShowScenarioSettings(pendingPreset.showScenarioSettings || false);
+        setShowCharacterOnboarding(false); // V600.5: 온보딩 모달 닫힘 유지
         setScenarioTargetTokens(8000);
         
         // fanficOptions 복원
