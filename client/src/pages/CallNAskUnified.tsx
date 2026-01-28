@@ -10255,6 +10255,16 @@ export default function CallNAskUnified({
       }
     }
 
+
+    // V600: activePreset이 있으면 프리셋 필드를 emptyDropdowns에서 제외
+    // 프리셋 필드는 이미 설정되어 있으므로 AI가 덮어쓰지 않도록 함
+    if (activePreset) {
+      const presetFieldNames = ["relationship", "location", "time", "hook", "trope", "tone", "style"];
+      const originalDropdowns = [...emptyDropdowns];
+      emptyDropdowns.length = 0;
+      originalDropdowns.filter(d => !presetFieldNames.includes(d)).forEach(d => emptyDropdowns.push(d));
+      console.log("[V600] Preset active, excluding preset fields from emptyDropdowns:", originalDropdowns, "->", emptyDropdowns);
+    }
     // 🎬 V599.6: forceRefill이면 3개 핵심 필드를 강제로 다시 채우기
     if (forceRefill) {
       if (!emptyFields.includes("coreSituation")) emptyFields.push("coreSituation");
@@ -10293,6 +10303,16 @@ export default function CallNAskUnified({
               : (storyLanguage || i18n.language || countryConfig.languageCode || "ko"),
           // V128.0: 사용자가 이미 입력한 필드 전달 (덮어쓰기 방지)
           existingFields: {
+            // V600: 프리셋 필드 값 추가 (AI 참조용)
+            ...(activePreset ? {
+              relationship: activePreset.relationship,
+              location: activePreset.location,
+              era: activePreset.era,
+              trigger: activePreset.trigger,
+              trope: activePreset.trope,
+              mood: activePreset.mood,
+              style: activePreset.style,
+            } : {}),
             coreSituation: scenarioFields.coreSituation?.trim() || null,
             worldview: scenarioFields.worldview.trim() || null,
             plot: scenarioFields.plot.trim() || null,
