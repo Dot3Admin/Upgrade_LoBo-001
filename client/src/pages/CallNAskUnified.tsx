@@ -10695,6 +10695,27 @@ export default function CallNAskUnified({
     }
   }, [generationProgress, displayedMessages.length]);
   
+  // 🎯 V612: 정밀 진단 로그 + 무조건적 상태 해제
+  // displayedMessages.length > 0 즉시 isWaitingForResponse=false + 모든 타이머 clear
+  useEffect(() => {
+    console.log(`[V612_LOG] Status: waiting=${isWaitingForResponse}, msgCount=${displayedMessages.length}, generationProgress=${generationProgress ? 'set' : 'null'}`);
+    
+    // 무조건적 상태 해제: 메시지가 1개 이상이고 AI 메시지가 있으면 즉시 해제
+    if (displayedMessages.length > 0 && isWaitingForResponse) {
+      const hasAnyAIMessage = displayedMessages.some(msg => msg.role === 'assistant' && msg.content && msg.content.length > 0);
+      if (hasAnyAIMessage) {
+        console.log(`[V612_LOG] DIRECT FIX: AI message exists (count=${displayedMessages.length}) - forcing isWaitingForResponse=false`);
+        setIsWaitingForResponse(false);
+        isWaitingForResponseRef.current = false;
+        indicatorHideTriggeredRef.current = true;
+        setGenerationProgress(null);
+        setGeneratingSceneNumber(null);
+        hasShownTimeoutWarning.current = false;
+        generationStartCountRef.current = 0;
+      }
+    }
+  }, [displayedMessages.length, isWaitingForResponse]);
+
   // V614: AI 메시지 감지 및 isWaitingForResponse 해제 (generationProgress와 독립적)
   // V613.1 버그 수정: generationProgress가 null이어도 isWaitingForResponse 해제가 작동해야 함
   useEffect(() => {
