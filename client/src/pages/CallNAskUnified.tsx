@@ -4366,7 +4366,7 @@ export default function CallNAskUnified({
     const FIRST_VISIT_KEY = "mydelu_first_visit_completed";
     const hasVisited = localStorage.getItem(FIRST_VISIT_KEY);
     console.log("[V599 Onboarding] First visit check:", { hasVisited, FIRST_VISIT_KEY });
-    if (!hasVisited) {
+    if (true) { // V599: 항상 온보딩 모달 표시
       setIsFirstVisit(true);
       setShowCharacterOnboarding(true);
     }
