@@ -9215,6 +9215,13 @@ ${lastScene.cliffhanger}
       // 🚨 V146.0: fanficOptions 데이터 도착 확인 (최상단 로깅)
       console.log(`[🚨 DATA_CHECK] fanficOptions:`, scenarioContext?.fanficOptions);
       
+      // 🎬 V600.1: 프리셋 장르 검증 - "fanfic" 또는 "romance" 기본값이 아닌 실제 프리셋 장르 확인
+      const receivedGenre = scenarioContext?.genre || scenarioContext?.fanficOptions?.genre;
+      console.log(`[🎬 V600.1 PRESET CHECK] Received genre: "${receivedGenre}" - Expected: NOT "fanfic" or "romance" default`);
+      if (receivedGenre === "fanfic" || receivedGenre === "romance") {
+        console.warn(`[⚠️ V600.1 WARNING] Default genre detected! Preset may not be applied correctly.`);
+      }
+      
       // 🎬 V99.0 + V113.0 + V126.1 + V146.0: Dynamic Context Injection - 시나리오 컨텍스트 로깅
       if (scenarioContext) {
         console.log(`[🎬 V99.0 + V113.0 + V126.1 + V146.0] ScenarioContext received:`, {
