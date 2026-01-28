@@ -4368,15 +4368,73 @@ export default function CallNAskUnified({
   const [isFirstVisit, setIsFirstVisit] = useState(false);
 
 
-  // 🎬 V599: 첫 방문 체크 및 온보딩 모달 표시
+  // 🎬 V600.10: 단일 통로 초기화 로직 - 모달 표시 결정권을 한 곳에서 관리
+  // 경쟁 상태 제거: forceShowOnboarding 플래그가 있으면 무조건 모달 열림
+  // 플래그 없으면 pendingPreset 복원 로직 수행
   useEffect(() => {
-    const FIRST_VISIT_KEY = "mydelu_first_visit_completed";
-    const hasVisited = localStorage.getItem(FIRST_VISIT_KEY);
-    console.log("[V599 Onboarding] First visit check:", { hasVisited, FIRST_VISIT_KEY });
-    if (true) { // V599: 항상 온보딩 모달 표시
+    const FORCE_FLAG_KEY = "mydelu_force_show_onboarding";
+    const PENDING_PRESET_KEY = "mydelu_pending_preset";
+    
+    // 1. forceShowOnboarding 플래그 확인 (handleGoHome에서 설정)
+    const forceShow = sessionStorage.getItem(FORCE_FLAG_KEY);
+    const pendingPresetRaw = localStorage.getItem(PENDING_PRESET_KEY);
+    console.log("[V600.10 SINGLE_PATH] Init check:", { forceShow, hasPendingPreset: !!pendingPresetRaw });
+    
+    if (forceShow === "true") {
+      // 2a. 플래그가 있으면: 무조건 모달 열고, 플래그 삭제
+      sessionStorage.removeItem(FORCE_FLAG_KEY);
+      setIsFirstVisit(false);
+      setShowCharacterOnboarding(true);
+      console.log("[V600.10 SINGLE_PATH] Force flag detected - showing modal, clearing flag");
+      return; // 여기서 종료 - pendingPreset 복원 안 함
+    }
+    
+    // 2b. 플래그 없으면: pendingPreset 복원 로직 수행
+    if (pendingPresetRaw) {
+      try {
+        const pendingPreset = JSON.parse(pendingPresetRaw);
+        console.log("[V600.10 SINGLE_PATH] Found pending preset:", pendingPreset.presetLabel);
+        
+        // 5분 이내의 데이터만 사용
+        const ageMs = Date.now() - (pendingPreset.timestamp || 0);
+        if (ageMs > 5 * 60 * 1000) {
+          console.log("[V600.10 SINGLE_PATH] Pending preset expired, showing modal");
+          localStorage.removeItem(PENDING_PRESET_KEY);
+          setIsFirstVisit(true);
+          setShowCharacterOnboarding(true);
+          return;
+        }
+        
+        // 프리셋 복원 - 모달 닫힘 상태 유지
+        localStorage.removeItem(PENDING_PRESET_KEY);
+        const mv = pendingPreset.mappedValues || {};
+        setCharacterInputChips(pendingPreset.characters || []);
+        setSelectedGenre(pendingPreset.genre || null);
+        setShowScenarioSettings(true);
+        setShowCharacterOnboarding(false); // 복원 시 모달 닫힘 유지
+        setScenarioTargetTokens(8000);
+        setFanficOptions({
+          genre: pendingPreset.genre || undefined,
+          relationship: mv.relationship || undefined,
+          location: mv.location || undefined,
+          time: mv.time || undefined,
+          hook: mv.hook || undefined,
+          trope: mv.trope || undefined,
+          tone: mv.tone || "dramatic",
+          style: mv.style || "descriptive",
+        });
+        console.log("[V600.10 SINGLE_PATH] Restored preset:", pendingPreset.presetLabel, "- modal closed");
+      } catch (e) {
+        console.error("[V600.10 SINGLE_PATH] Failed to parse pending preset:", e);
+        localStorage.removeItem(PENDING_PRESET_KEY);
+        setIsFirstVisit(true);
+        setShowCharacterOnboarding(true);
+      }
+    } else {
+      // 3. 둘 다 없으면: 기본 동작 - 모달 표시
       setIsFirstVisit(true);
-      // 🎬 V600.10: setShowCharacterOnboarding은 단일 초기화 useEffect에서 처리
-    // setShowCharacterOnboarding(true); // REMOVED - handled by mount useEffect
+      setShowCharacterOnboarding(true);
+      console.log("[V600.10 SINGLE_PATH] No flags, no preset - showing modal (default)");
     }
   }, []);
 
@@ -5639,70 +5697,8 @@ export default function CallNAskUnified({
   }
   const [fanficOptions, setFanficOptions] = useState<FanficOptions>({});
 
-  // 🎬 V600.6: 컴포넌트 마운트 시 localStorage에서 대기 중인 프리셋 복원
-  // 상세 설정 버튼 클릭 후 페이지 리다이렉트로 인해 손실된 프리셋 값을 복원
-  // setTimeout으로 지연하여 다른 초기화 useEffect들이 완료된 후 실행
-  useEffect(() => {
-    const pendingPresetRaw = localStorage.getItem("mydelu_pending_preset");
-    if (pendingPresetRaw) {
-      // 다른 초기화 로직 완료 후 실행되도록 지연
-      const timeoutId = setTimeout(() => {
-        try {
-          // 다시 확인 (timeout 중에 삭제되었을 수 있음)
-          const rawData = localStorage.getItem("mydelu_pending_preset");
-          if (!rawData) return;
-          
-          const pendingPreset = JSON.parse(rawData);
-          console.log("[V600.6 RESTORE] Found pending preset in localStorage:", pendingPreset);
-          
-          // 5분 이내의 데이터만 사용 (오래된 데이터 무시)
-          const ageMs = Date.now() - (pendingPreset.timestamp || 0);
-          if (ageMs > 5 * 60 * 1000) {
-            console.log("[V600.6 RESTORE] Pending preset expired, removing");
-            localStorage.removeItem("mydelu_pending_preset");
-    sessionStorage.setItem("mydelu_force_show_onboarding", "true");
-    console.log("[🏠 V600.10] Set forceShowOnboarding flag in sessionStorage");
-            return;
-          }
-          
-          // 1회성 사용 - 먼저 삭제 (중복 실행 방지)
-          localStorage.removeItem("mydelu_pending_preset");
-    sessionStorage.setItem("mydelu_force_show_onboarding", "true");
-    console.log("[🏠 V600.10] Set forceShowOnboarding flag in sessionStorage");
-          console.log("[V600.6 RESTORE] Removed pending preset from localStorage");
-          
-          // 프리셋 값으로 상태 복원
-          const mv = pendingPreset.mappedValues || {};
-          setCharacterInputChips(pendingPreset.characters || []);
-          setSelectedGenre(pendingPreset.genre || null);
-          setShowScenarioSettings(true); // 시나리오 설정 패널 열기
-          setShowCharacterOnboarding(false); // V600.5: 온보딩 모달 닫힘 유지
-          setScenarioTargetTokens(8000);
-          
-          // fanficOptions 복원 - 모든 필드를 명시적으로 설정
-          setFanficOptions({
-            genre: pendingPreset.genre || undefined,
-            relationship: mv.relationship || undefined,
-            location: mv.location || undefined,
-            time: mv.time || undefined,
-            hook: mv.hook || undefined,
-            trope: mv.trope || undefined,
-            tone: mv.tone || "dramatic",
-            style: mv.style || "descriptive",
-          });
-          
-          console.log("[V600.6 RESTORE] Restored preset:", pendingPreset.presetLabel, "genre:", pendingPreset.genre, "fanficOptions:", mv);
-        } catch (e) {
-          console.error("[V600.6 RESTORE] Failed to parse pending preset:", e);
-          localStorage.removeItem("mydelu_pending_preset");
-    sessionStorage.setItem("mydelu_force_show_onboarding", "true");
-    console.log("[🏠 V600.10] Set forceShowOnboarding flag in sessionStorage");
-        }
-      }, 100); // 100ms 지연 - 다른 useEffect들 완료 후 실행
-      
-      return () => clearTimeout(timeoutId);
-    }
-  }, []); // 마운트 시 1회만 실행
+  // 🎬 V600.10: pendingPreset 복원 로직이 위의 단일 통로 useEffect로 통합됨
+  // 이전 V600.6 useEffect 삭제됨 - 경쟁 상태 제거
 
   // 🔒 V520.8: 스타일 잠금 - 옵션 변경 방지 및 AI 문체 일관성 유지
   const [styleLocked, setStyleLocked] = useState(false);
@@ -8316,19 +8312,15 @@ export default function CallNAskUnified({
       `[🏠 V126.1+V144.0+V534.2] Scenario settings reset - characters, input, fields, turns, fanficOptions (genre preserved=${preserveGenre}, resetEditingId=${resetEditingId})`,
     );
 
-    // 🎬 V600.10: 단일 통로 리팩토링 - pendingPreset 삭제 + forceShowOnboarding 플래그 설정
-    // sessionStorage를 사용하여 재마운트 시에도 확실한 신호 전달
-    localStorage.removeItem("mydelu_pending_preset");
+    // 🎬 V600.10: 단일 통로 - sessionStorage 플래그 설정
+    // 재마운트 시 단일 초기화 useEffect에서 이 플래그를 확인하고 모달 표시
+    localStorage.removeItem("mydelu_pending_preset"); // pendingPreset 복원 방지
     sessionStorage.setItem("mydelu_force_show_onboarding", "true");
-    console.log("[🏠 V600.10] Set forceShowOnboarding flag in sessionStorage");
+    console.log("[🏠 V600.10] Set forceShowOnboarding=true in sessionStorage");
     
-    // 1. 즉시 화면 전환 (가장 먼저!)
-    // 🎬 V600.8: 홈으로 돌아갈 때 캐릭터 온보딩 모달 다시 표시
+    // 1. 즉시 화면 전환
     setViewMode("HOME");
-    // 🎬 V600.10: setShowCharacterOnboarding은 단일 초기화 useEffect에서 처리
-    // setShowCharacterOnboarding(true); // REMOVED - handled by mount useEffect
     setIsFirstVisit(false); // 재방문이므로 false
-    console.log("[🏠 V600.8] Character onboarding modal shown on home return");
     // 2. 진행 중인 요청 취소
     abortAllRequests();
     // 3. 리셋 플래그 설정
