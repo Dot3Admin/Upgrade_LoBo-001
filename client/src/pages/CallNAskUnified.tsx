@@ -5513,6 +5513,8 @@ export default function CallNAskUnified({
   // 🎬 V599.1: 온보딩 첫 씬 자동 생성용 pending 캐릭터
   const [pendingOnboardingChars, setPendingOnboardingChars] = useState<string[] | null>(null);
   // 🎬 V599.5: 상세 설정 AI 자동 채우기용 pending 캐릭터
+  // 🎬 V601.11: 무한 루프 방지용 처리 플래그 ref
+  const onboardingProcessingRef = useRef<boolean>(false);
   const [pendingDetailedSetupChars, setPendingDetailedSetupChars] = useState<string[] | null>(null);
   // V600: 선택된 장르 프리셋 (Hard-binding용)
   const [activePreset, setActivePreset] = useState<GenrePreset | null>(null);
@@ -13338,13 +13340,69 @@ export default function CallNAskUnified({
   // 🎬 V601.10: 무한 루프 수정 - 가드 직후 동기적으로 상태 초기화
   useEffect(() => {
     if (!pendingOnboardingChars || pendingOnboardingChars.length < 2) return;
+    if (onboardingProcessingRef.current) return; // 🎬 V601.11: 이미 처리 중이면 무시
     if (scenarioMutation.isPending) return;
     if (!groupChatId) return;
     
-    // 🎬 V601.10: 무한 루프 방지 - 가드 통과 직후 즉시 상태 초기화 (동기적)
+    // 🎬 V601.11: 처리 시작 표시 (ref는 리렌더 트리거 안함)
+    onboardingProcessingRef.current = true;
     const capturedChars = [...pendingOnboardingChars];
-    const capturedPreset = activePreset;
-    setPendingOnboardingChars(null);
+    if (!pendingOnboardingChars || pendingOnboardingChars.length < 2) return;
+    if (onboardingProcessingRef.current) return; // 🎬 V601.11: 이미 처리 중이면 무시
+    if (scenarioMutation.isPending) return;
+    if (!groupChatId) return;
+    
+    // 🎬 V601.11: 처리 시작 표시 (ref는 리렌더 트리거 안함)
+    onboardingProcessingRef.current = true;
+    const capturedChars = [...pendingOnboardingChars];
+    if (!pendingOnboardingChars || pendingOnboardingChars.length < 2) return;
+    if (onboardingProcessingRef.current) return; // 🎬 V601.11: 이미 처리 중이면 무시
+    if (scenarioMutation.isPending) return;
+    if (!groupChatId) return;
+    
+    // 🎬 V601.11: 처리 시작 표시 (ref는 리렌더 트리거 안함)
+    onboardingProcessingRef.current = true;
+    const capturedChars = [...pendingOnboardingChars];
+    if (!pendingOnboardingChars || pendingOnboardingChars.length < 2) return;
+    if (onboardingProcessingRef.current) return; // 🎬 V601.11: 이미 처리 중이면 무시
+    if (scenarioMutation.isPending) return;
+    if (!groupChatId) return;
+    
+    // 🎬 V601.11: 처리 시작 표시 (ref는 리렌더 트리거 안함)
+    onboardingProcessingRef.current = true;
+    const capturedChars = [...pendingOnboardingChars];
+    if (!pendingOnboardingChars || pendingOnboardingChars.length < 2) return;
+    if (onboardingProcessingRef.current) return; // 🎬 V601.11: 이미 처리 중이면 무시
+    if (scenarioMutation.isPending) return;
+    if (!groupChatId) return;
+    
+    // 🎬 V601.11: 처리 시작 표시 (ref는 리렌더 트리거 안함)
+    onboardingProcessingRef.current = true;
+    const capturedChars = [...pendingOnboardingChars];
+    if (!pendingOnboardingChars || pendingOnboardingChars.length < 2) return;
+    if (onboardingProcessingRef.current) return; // 🎬 V601.11: 이미 처리 중이면 무시
+    if (scenarioMutation.isPending) return;
+    if (!groupChatId) return;
+    
+    // 🎬 V601.11: 처리 시작 표시 (ref는 리렌더 트리거 안함)
+    onboardingProcessingRef.current = true;
+    const capturedChars = [...pendingOnboardingChars];
+    if (!pendingOnboardingChars || pendingOnboardingChars.length < 2) return;
+    if (onboardingProcessingRef.current) return; // 🎬 V601.11: 이미 처리 중이면 무시
+    if (scenarioMutation.isPending) return;
+    if (!groupChatId) return;
+    
+    // 🎬 V601.11: 처리 시작 표시 (ref는 리렌더 트리거 안함)
+    onboardingProcessingRef.current = true;
+    const capturedChars = [...pendingOnboardingChars];
+    if (!pendingOnboardingChars || pendingOnboardingChars.length < 2) return;
+    if (onboardingProcessingRef.current) return; // 🎬 V601.11: 이미 처리 중이면 무시
+    if (scenarioMutation.isPending) return;
+    if (!groupChatId) return;
+    
+    // 🎬 V601.11: 처리 시작 표시 (ref는 리렌더 트리거 안함)
+    onboardingProcessingRef.current = true;
+    const capturedChars = [...pendingOnboardingChars];
     
     console.log("[🎬 V601.10] Auto-triggering first scene with characters:", capturedChars, "preset:", capturedPreset?.label);
     
