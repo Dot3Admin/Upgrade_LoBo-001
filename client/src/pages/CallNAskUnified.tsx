@@ -4379,8 +4379,12 @@ export default function CallNAskUnified({
     
     if (firstVisit) {
       // Path A: 첫 방문자 → 전체화면 소설 생성으로 바로 이동
-      console.log("[V599 Onboarding] Path A: First visitor, starting story generation");
-      // TODO: 전체화면 소설 생성 로직 구현
+      console.log("[V599 Onboarding] Path A: First visitor, starting story generation with characters:", characters);
+      // 기본 장르를 "fanfic"으로 설정
+      setSelectedGenre("fanfic");
+      
+      // CHAT 모드로 전환하여 팬픽 생성 화면으로 이동
+      setViewMode("CHAT");
     } else {
       // Path B: 재방문자 → 홈에서 자동 설정 시연
       console.log("[V599 Onboarding] Path B: Returning visitor, showing auto-fill demo");
