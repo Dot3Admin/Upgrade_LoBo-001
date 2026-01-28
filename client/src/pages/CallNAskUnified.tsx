@@ -206,7 +206,7 @@ import {
 import type { CharacterMetadata } from "@shared/schema";
 import { detectNarrativeLoop, generateAntiLoopHint } from "@/lib/narrativeLoopDetector";
 import { CharacterOnboardingModal } from "@/components/CharacterOnboardingModal";
-import { type GenrePreset } from "@/constants/genrePresets";
+import { type GenrePreset, mapPresetToDropdownValues } from "@/constants/genrePresets";
 
 // 🎭 V310.0: Character Trait Parsing - "이름(설정)" -> displayName + characterTrait
 function parseCharacterDisplayName(input: string): string {
@@ -5459,27 +5459,36 @@ export default function CallNAskUnified({
     });
   };
   // 🎬 V599.5: 상세 설정 버튼 핸들러 - 캐릭터를 홈 화면 설정 필드에 채움
+  // 🎬 V600.3: 상세 설정 버튼 핸들러 - 프리셋 값을 드롭다운 영어 키로 매핑
   const handleOnboardingDetailedSetup = (characters: string[], preset: GenrePreset) => {
-    console.log("[V600 Detailed Setup] Characters:", characters, "Preset:", preset.label);
+    console.log("[V600.3 Detailed Setup] Characters:", characters, "Preset:", preset.label, "genre:", preset.genre);
+    
+    // 🎬 V600.3: 프리셋 한국어 값 → 드롭다운 영어 키 매핑
+    const mappedValues = mapPresetToDropdownValues(preset);
+    console.log("[V600.3 Mapped Values]", mappedValues);
+    
+    // UI 상태 업데이트
     setCharacterInputChips(characters);
+    setShowCharacterOnboarding(false);
     setShowScenarioSettings(true);
-    setSelectedGenre(preset.genre); // V600.1: 프리셋 장르 사용 - fanfic 하드코딩 제거
+    setSelectedGenre(preset.genre);
     localStorage.setItem("mydelu_first_visit_completed", "true");
     setScenarioTargetTokens(8000);
     
-    // V600: 프리셋 필드를 FanficOptions에 적용 (Hard-binding) - genre 포함
+    // 🎬 V600.3: 매핑된 값으로 드롭다운 상태 설정
     setFanficOptions(prev => ({
       ...prev,
       genre: preset.genre,
-      relationship: preset.relationship,
-      location: preset.location,
-      time: preset.era,
-      hook: preset.trigger,
-      trope: preset.trope as FanficTropeValue,
-      tone: preset.mood as FanficToneValue,
-      style: preset.style as FanficStyleValue,
+      relationship: mappedValues.relationship || undefined,
+      location: mappedValues.location || undefined,
+      time: mappedValues.time || undefined,
+      hook: mappedValues.hook || undefined,
+      trope: mappedValues.trope as FanficTropeValue | undefined,
+      tone: (mappedValues.tone || "dramatic") as FanficToneValue,
+      style: (mappedValues.style || "descriptive") as FanficStyleValue,
     }));
-    console.log("[V600 Preset] Detailed setup applied preset:", preset.label, "genre:", preset.genre);
+    
+    console.log("[V600.3 Preset] Detailed setup applied preset:", preset.label, "genre:", preset.genre);
     
     // 프리셋 저장 (서버 전달용)
     setActivePreset(preset);
