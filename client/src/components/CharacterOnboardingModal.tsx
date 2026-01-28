@@ -9,6 +9,7 @@ import {
 } from "@/components/ui/dialog";
 
 interface CharacterOnboardingModalProps {
+  onDetailedSetup?: (characters: string[]) => void;
   isOpen: boolean;
   onClose: () => void;
   onAutofill: (characters: string[], isFirstVisit: boolean) => void;
@@ -16,6 +17,7 @@ interface CharacterOnboardingModalProps {
 }
 
 export function CharacterOnboardingModal({
+  onDetailedSetup,
   isOpen,
   onClose,
   onAutofill,
@@ -70,7 +72,11 @@ export function CharacterOnboardingModal({
   };
 
   const handleDetailedSetupClick = () => {
+    // V599.5: 상세 설정 클릭 시 캐릭터 정보 전달
     if (hasMinCharacters) {
+      if (onDetailedSetup) {
+        onDetailedSetup(characters);
+      }
       onClose();
     }
   };

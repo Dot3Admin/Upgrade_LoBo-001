@@ -5402,6 +5402,14 @@ export default function CallNAskUnified({
       console.log("[V599 Onboarding] Path B: Returning visitor, showing auto-fill demo");
     }
   };
+  // 🎬 V599.5: 상세 설정 버튼 핸들러 - 캐릭터를 홈 화면 설정 필드에 채움
+  const handleOnboardingDetailedSetup = (characters: string[]) => {
+    console.log("[V599.5 Detailed Setup] Characters passed to home:", characters);
+    setCharacterInputChips(characters);
+    setShowScenarioSettings(true); // 상세 설정 아코디언 열기
+    setSelectedGenre("fanfic"); // 기본 장르 설정
+    localStorage.setItem("mydelu_first_visit_completed", "true");
+  };
   // 🌐 V545: 스토리 언어 상태 - 팬픽이 생성된 언어를 추적 (씬 추가 시 동일 언어로 생성)
   const [storyLanguage, setStoryLanguage] = useState<string | null>(null);
   // 📖 V520.17: 시나리오 장르 ref - Scene 전환 시에도 유지되는 안정적인 장르 소스
@@ -25371,6 +25379,7 @@ export default function CallNAskUnified({
           onClose={handleOnboardingClose}
           onAutofill={handleOnboardingAutofill}
           isFirstVisit={isFirstVisit}
+          onDetailedSetup={handleOnboardingDetailedSetup}
         />
       </div>
     </>
