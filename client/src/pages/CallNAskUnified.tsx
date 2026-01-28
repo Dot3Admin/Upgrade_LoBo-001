@@ -206,7 +206,7 @@ import {
 import type { CharacterMetadata } from "@shared/schema";
 import { detectNarrativeLoop, generateAntiLoopHint } from "@/lib/narrativeLoopDetector";
 import { CharacterOnboardingModal } from "@/components/CharacterOnboardingModal";
-import { type GenrePreset } from "@/constants/genrePresets";
+import { type GenrePreset, extractDirectInputValue } from "@/constants/genrePresets";
 
 // 🎭 V310.0: Character Trait Parsing - "이름(설정)" -> displayName + characterTrait
 function parseCharacterDisplayName(input: string): string {
@@ -5439,17 +5439,49 @@ export default function CallNAskUnified({
     }));
     
     // V600: 드롭다운 UI에도 프리셋 값 반영 (scenarioOptionsV2가 실제 UI 상태)
+    // [직접] 접두사가 있으면 custom으로 설정하고 customText에 값 주입
+    const processField = (value: string): { selectValue: string; customValue?: string } => {
+      const { isDirect, keyword } = extractDirectInputValue(value);
+      if (isDirect) {
+        return { selectValue: 'custom', customValue: keyword };
+      }
+      return { selectValue: value };
+    };
+    
+    const relationshipField = processField(preset.relationship);
+    const locationField = processField(preset.location);
+    const timeField = processField(preset.era);
+    const hookField = processField(preset.trigger);
+    const tropeField = processField(preset.trope);
+    const toneField = processField(preset.mood);
+    const styleField = processField(preset.style);
+    
     setScenarioOptionsV2(prev => ({
       ...prev,
-      relationship: preset.relationship,
-      location: preset.location,
-      time: preset.era,
-      hook: preset.trigger,
-      trope: preset.trope,
-      tone: preset.mood,
-      style: preset.style,
+      relationship: relationshipField.selectValue as any,
+      relationshipCustom: relationshipField.customValue || prev.relationshipCustom,
+      location: locationField.selectValue as any,
+      locationCustom: locationField.customValue || prev.locationCustom,
+      time: timeField.selectValue as any,
+      timeCustom: timeField.customValue || prev.timeCustom,
+      hook: hookField.selectValue as any,
+      hookCustom: hookField.customValue || prev.hookCustom,
+      trope: tropeField.selectValue as any,
+      tropeCustom: tropeField.customValue || prev.tropeCustom,
+      tone: toneField.selectValue as any,
+      toneCustom: toneField.customValue || prev.toneCustom,
+      style: styleField.selectValue as any,
+      styleCustom: styleField.customValue || prev.styleCustom,
     }));
-    console.log("[V600] Preset applied to scenarioOptionsV2:", preset);
+    console.log("[V600] Preset applied to scenarioOptionsV2 with custom handling:", {
+      relationship: relationshipField,
+      location: locationField,
+      time: timeField,
+      hook: hookField,
+      trope: tropeField,
+      tone: toneField,
+      style: styleField,
+    });
     
     // 프리셋 저장 (서버 전달용)
     setActivePreset(preset);
