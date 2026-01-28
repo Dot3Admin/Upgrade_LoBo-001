@@ -4375,7 +4375,8 @@ export default function CallNAskUnified({
     console.log("[V599 Onboarding] First visit check:", { hasVisited, FIRST_VISIT_KEY });
     if (true) { // V599: 항상 온보딩 모달 표시
       setIsFirstVisit(true);
-      setShowCharacterOnboarding(true);
+      // 🎬 V600.10: setShowCharacterOnboarding은 단일 초기화 useEffect에서 처리
+    // setShowCharacterOnboarding(true); // REMOVED - handled by mount useEffect
     }
   }, []);
 
@@ -5659,11 +5660,15 @@ export default function CallNAskUnified({
           if (ageMs > 5 * 60 * 1000) {
             console.log("[V600.6 RESTORE] Pending preset expired, removing");
             localStorage.removeItem("mydelu_pending_preset");
+    sessionStorage.setItem("mydelu_force_show_onboarding", "true");
+    console.log("[🏠 V600.10] Set forceShowOnboarding flag in sessionStorage");
             return;
           }
           
           // 1회성 사용 - 먼저 삭제 (중복 실행 방지)
           localStorage.removeItem("mydelu_pending_preset");
+    sessionStorage.setItem("mydelu_force_show_onboarding", "true");
+    console.log("[🏠 V600.10] Set forceShowOnboarding flag in sessionStorage");
           console.log("[V600.6 RESTORE] Removed pending preset from localStorage");
           
           // 프리셋 값으로 상태 복원
@@ -5690,6 +5695,8 @@ export default function CallNAskUnified({
         } catch (e) {
           console.error("[V600.6 RESTORE] Failed to parse pending preset:", e);
           localStorage.removeItem("mydelu_pending_preset");
+    sessionStorage.setItem("mydelu_force_show_onboarding", "true");
+    console.log("[🏠 V600.10] Set forceShowOnboarding flag in sessionStorage");
         }
       }, 100); // 100ms 지연 - 다른 useEffect들 완료 후 실행
       
@@ -8309,13 +8316,17 @@ export default function CallNAskUnified({
       `[🏠 V126.1+V144.0+V534.2] Scenario settings reset - characters, input, fields, turns, fanficOptions (genre preserved=${preserveGenre}, resetEditingId=${resetEditingId})`,
     );
 
-    // 🎬 V600.9: pendingPreset 삭제 (복원 로직이 모달을 닫지 않도록)
+    // 🎬 V600.10: 단일 통로 리팩토링 - pendingPreset 삭제 + forceShowOnboarding 플래그 설정
+    // sessionStorage를 사용하여 재마운트 시에도 확실한 신호 전달
     localStorage.removeItem("mydelu_pending_preset");
+    sessionStorage.setItem("mydelu_force_show_onboarding", "true");
+    console.log("[🏠 V600.10] Set forceShowOnboarding flag in sessionStorage");
     
     // 1. 즉시 화면 전환 (가장 먼저!)
     // 🎬 V600.8: 홈으로 돌아갈 때 캐릭터 온보딩 모달 다시 표시
     setViewMode("HOME");
-    setShowCharacterOnboarding(true);
+    // 🎬 V600.10: setShowCharacterOnboarding은 단일 초기화 useEffect에서 처리
+    // setShowCharacterOnboarding(true); // REMOVED - handled by mount useEffect
     setIsFirstVisit(false); // 재방문이므로 false
     console.log("[🏠 V600.8] Character onboarding modal shown on home return");
     // 2. 진행 중인 요청 취소
