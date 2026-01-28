@@ -5388,6 +5388,9 @@ export default function CallNAskUnified({
       
       // CHAT 모드로 전환하여 팬픽 생성 화면으로 이동
       setViewMode("CHAT");
+      
+      // 🎬 V599.1: 첫 씬 자동 생성 트리거 - 캐릭터 설정 후 자동으로 첫 씬 생성
+      setPendingOnboardingChars(characters);
     } else {
       // Path B: 재방문자 → 홈에서 자동 설정 시연
       console.log("[V599 Onboarding] Path B: Returning visitor, showing auto-fill demo");
@@ -5414,6 +5417,9 @@ export default function CallNAskUnified({
   const [characterInputValue, setCharacterInputValue] = useState(""); // 현재 입력 중인 캐릭터
   const [showScenarioSettings, setShowScenarioSettings] = useState(false); // 상세 설정 아코디언 표시
   // 🎬 V510.0: Auto-fill - 인물 기반 장르 자동 추천
+  // 🎬 V599.1: 온보딩 첫 씬 자동 생성용 pending 캐릭터
+  const [pendingOnboardingChars, setPendingOnboardingChars] = useState<string[] | null>(null);
+
   const [isAutoFilling, setIsAutoFilling] = useState(false);
   const [autoFillRecommendation, setAutoFillRecommendation] = useState<{
     genre: string;
@@ -11133,6 +11139,8 @@ export default function CallNAskUnified({
         "[🏠 Step 123] Existing session detected, switching to CHAT mode",
       );
       setViewMode("CHAT");
+      
+      // 🎬 V599.1: 첫 씬 자동 생성 트리거 - 캐릭터 설정 후 자동으로 첫 씬 생성
       hasInitializedViewModeRef.current = true;
     } else {
       // 메시지가 없으면 HOME 모드 유지
@@ -12939,6 +12947,8 @@ export default function CallNAskUnified({
       const prevViewMode = viewModeRef.current;
       const prevRegeneration = regenerationStartIndexRef.current;
       setViewMode("CHAT");
+      
+      // 🎬 V599.1: 첫 씬 자동 생성 트리거 - 캐릭터 설정 후 자동으로 첫 씬 생성
       viewModeRef.current = "CHAT";
       regenerationStartIndexRef.current = null;
       console.log(`[✅ V596] All guards cleared: viewMode=${prevViewMode}->CHAT, regeneration=${prevRegeneration}->null`);
@@ -13059,6 +13069,39 @@ export default function CallNAskUnified({
     window.addEventListener("beforeunload", handleBeforeUnload);
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
   }, [scenarioMutation.isPending]);
+
+  // 🎬 V599.1: 온보딩 완료 후 첫 씬 자동 생성
+  useEffect(() => {
+    if (!pendingOnboardingChars || pendingOnboardingChars.length < 2) return;
+    if (scenarioMutation.isPending) return; // 이미 생성 중이면 건너뜀
+    if (!groupChatId) return; // groupChatId가 아직 없으면 대기
+    
+    console.log("[🎬 V599.1] Auto-triggering first scene with characters:", pendingOnboardingChars);
+    
+    // 첫 씬 생성을 위한 기본 질문 생성
+    const defaultPrompt = `${pendingOnboardingChars.join(", ")}의 이야기를 시작해줘`;
+    
+    // 로딩 상태 설정
+    setIsWaitingForResponse(true);
+    isWaitingForResponseRef.current = true;
+    
+    // 언어 설정
+    const effectiveLanguage = i18n.language || countryConfig.languageCode || "ko";
+    
+    // 첫 씬 생성 mutation 호출
+    scenarioMutation.mutate({
+      question: defaultPrompt,
+      languageCode: effectiveLanguage,
+      selectedCountry: selectedCountry,
+      scenarioContext: {
+        characters: pendingOnboardingChars,
+        genre: "fanfic",
+      },
+    });
+    
+    // pending 상태 리셋 (한 번만 실행되도록)
+    setPendingOnboardingChars(null);
+  }, [pendingOnboardingChars, groupChatId, scenarioMutation.isPending]);
 
       isWaitingForResponseRef.current = false;
       lastMessageIdWhenSent.current = -1; // Step 28: 에러 시 리셋 (-1 = 미설정)
@@ -13806,6 +13849,8 @@ export default function CallNAskUnified({
         "[🏠 Step 123] New question submitted, switching to CHAT mode",
       );
       setViewMode("CHAT");
+      
+      // 🎬 V599.1: 첫 씬 자동 생성 트리거 - 캐릭터 설정 후 자동으로 첫 씬 생성
       viewModeRef.current = "CHAT"; // 🎬 V161.5: 동기 업데이트 - race condition 방지
     }
 
@@ -14443,6 +14488,8 @@ export default function CallNAskUnified({
         if (viewMode === "HOME") {
           console.log("[🎬 V566] First scene - switching viewMode to CHAT");
           setViewMode("CHAT");
+      
+      // 🎬 V599.1: 첫 씬 자동 생성 트리거 - 캐릭터 설정 후 자동으로 첫 씬 생성
           viewModeRef.current = "CHAT";
         }
       }
@@ -14641,6 +14688,8 @@ export default function CallNAskUnified({
       if (viewMode === "HOME") {
         console.log("[🎬 V566] Hot topic first scene - switching viewMode to CHAT");
         setViewMode("CHAT");
+      
+      // 🎬 V599.1: 첫 씬 자동 생성 트리거 - 캐릭터 설정 후 자동으로 첫 씬 생성
         viewModeRef.current = "CHAT";
       }
     }
