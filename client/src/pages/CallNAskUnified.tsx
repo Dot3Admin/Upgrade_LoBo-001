@@ -156,6 +156,7 @@ import { UnifiedStockPredictionModal } from "@/components/UnifiedStockPrediction
 import { PixelHand } from "@/components/ui/PixelHand";
 import { OnboardingModal } from "@/components/OnboardingModal";
 import { CharacterOnboardingModal } from "@/components/CharacterOnboardingModal";
+import { FirstVisitStoryView } from "@/components/FirstVisitStoryView";
 import type {
   SuggestedQuestion,
   ProvokerQueueItem,
@@ -4439,8 +4440,12 @@ export default function CallNAskUnified({
   // 🏠 Step 123: 명시적 ViewMode 상태 (데이터 기반 -> 상태 기반 렌더링)
   // 'HOME': 뉴스 카드 목록 (Empty State)
   // 'CHAT': 대화 화면
-  const [viewMode, setViewMode] = useState<"HOME" | "CHAT">("HOME");
-  const viewModeRef = useRef<"HOME" | "CHAT">("HOME");
+  const [viewMode, setViewMode] = useState<"HOME" | "CHAT" | "FIRST_STORY">("HOME");
+  const viewModeRef = useRef<"HOME" | "CHAT" | "FIRST_STORY">("HOME");
+  
+  // V609: Dual-Path Onboarding 상태
+  const [autoFillDemoActive, setAutoFillDemoActive] = useState(false);
+  const [firstVisitCharacters, setFirstVisitCharacters] = useState<string[]>([]);
 
   // 🎯 계층형 질문 시스템: hierarchicalQuestionsActive ref 동기화
   useEffect(() => {
@@ -16151,10 +16156,6 @@ export default function CallNAskUnified({
                       ? fanficOptions.trope.length > 0
                       : true);
 
-                  // 모든 필드가 채워져 있으면 아무것도 하지 않음
-                  if (hasTone && hasStyle && hasPlot && hasTrope) {
-                    return;
-                  }
 
                   // AI 추천 - 빈 필드만 채움
                   const suggestions: FanficOptions["aiSuggested"] = {
@@ -16219,44 +16220,26 @@ export default function CallNAskUnified({
                   const preset = genrePresets[selectedGenre];
 
                   // 빈 필드만 채움
-                  if (!hasTone) {
-                    newOptions.tone = [preset.tone];
-                    suggestions.tone = [preset.tone];
-                  }
-                  if (!hasStyle) {
-                    newOptions.style = [preset.style];
-                    suggestions.style = [preset.style];
-                  }
-                  if (!hasPlot) {
-                    newOptions.plot = [preset.plot];
-                    suggestions.plot = [preset.plot];
-                  }
-                  if (!hasTrope) {
-                    newOptions.trope = [preset.trope];
-                    suggestions.trope = [preset.trope];
-                  }
+                  // V609: 무한 재생성 - 모든 필드 항상 새 값 설정
+                  newOptions.tone = [preset.tone];
+                  suggestions.tone = [preset.tone];
+                  // style
+                  newOptions.style = [preset.style];
+                  suggestions.style = [preset.style];
+
+                  // plot
+                  newOptions.plot = [preset.plot];
+                  suggestions.plot = [preset.plot];
+
+                  // trope
+                  newOptions.trope = [preset.trope];
+                  suggestions.trope = [preset.trope];
+
 
                   newOptions.aiSuggested = suggestions;
                   setFanficOptions(newOptions);
                 }}
-                disabled={
-                  fanficOptions.tone &&
-                  (Array.isArray(fanficOptions.tone)
-                    ? fanficOptions.tone.length > 0
-                    : true) &&
-                  fanficOptions.style &&
-                  (Array.isArray(fanficOptions.style)
-                    ? fanficOptions.style.length > 0
-                    : true) &&
-                  fanficOptions.plot &&
-                  (Array.isArray(fanficOptions.plot)
-                    ? fanficOptions.plot.length > 0
-                    : true) &&
-                  fanficOptions.trope &&
-                  (Array.isArray(fanficOptions.trope)
-                    ? fanficOptions.trope.length > 0
-                    : true)
-                }
+                disabled={false}
                 className={`px-2 py-1 text-xs rounded border transition-all ${
                   fanficOptions.tone &&
                   (Array.isArray(fanficOptions.tone)
@@ -17648,16 +17631,36 @@ export default function CallNAskUnified({
       {/* 🎭 Onboarding Modal - First-time visitor welcome */}
       <OnboardingModal />
       {/* 🎭 V608: Character Onboarding Modal - 인물 입력 후 Auto-fill */}
+      {/* 🎭 V609: First Visit Story View - 첫 방문자 전체 화면 소설 생성 */}
+      {viewMode === "FIRST_STORY" && (
+        <FirstVisitStoryView
+          characters={firstVisitCharacters}
+          language={i18n.language || countryConfig.languageCode || "ko"}
+          onGoHome={() => {
+            setViewMode("HOME");
+          }}
+        />
+      )}
       <CharacterOnboardingModal
         language={i18n.language || countryConfig.languageCode || "ko"}
-        onComplete={(chars) => {
+        onComplete={(chars, isFirstVisit) => {
           if (chars.length > 0) {
             setCharacterInputChips(chars);
-            // 인물 입력 후 자동으로 AI 추천 트리거
-            setTimeout(() => {
-              const autoFillBtn = document.querySelector('[data-testid="button-ai-autofill"]') as HTMLButtonElement;
-              if (autoFillBtn) { autoFillBtn.click(); } else { console.warn('[V608] Auto-fill button not found - user may need to click manually'); }
-            }, 300);
+            
+            if (isFirstVisit) {
+              // Path A: 첫 방문자 - 전체 화면 소설 생성 모드
+              setFirstVisitCharacters(chars);
+              setViewMode("FIRST_STORY");
+              console.log('[V609] Path A: First visit - entering full story mode');
+            } else {
+              // Path B: 재방문자 - 대시보드 자동 설정 시연
+              setAutoFillDemoActive(true);
+              setTimeout(() => {
+                const autoFillBtn = document.querySelector('[data-testid="button-ai-autofill"]') as HTMLButtonElement;
+                if (autoFillBtn) { autoFillBtn.click(); } else { console.warn('[V609] Auto-fill button not found'); }
+              }, 300);
+              console.log('[V609] Path B: Returning visitor - dashboard demo');
+            }
           }
         }}
       />

@@ -4,10 +4,11 @@ import { Sparkles, X, Plus, Users } from 'lucide-react';
 
 const STORAGE_KEY = 'mydelu_character_onboarding_completed';
 const ALPHA_STORAGE_KEY = 'mydelu_alpha_onboarding_completed';
+const STORY_CREATED_KEY = 'mydelu_story_created';
 
 interface CharacterOnboardingModalProps {
   language: string;
-  onComplete: (characters: string[]) => void;
+  onComplete: (characters: string[], isFirstVisit: boolean) => void;
 }
 
 type SupportedLanguage = 'ko' | 'en' | 'jp' | 'zh' | 'es' | 'pt' | 'th' | 'hi' | 'ru' | 'ph';
@@ -168,15 +169,17 @@ export function CharacterOnboardingModal({ language, onComplete }: CharacterOnbo
   };
 
   const handleAutofill = () => {
+    const isFirstVisit = !localStorage.getItem(STORY_CREATED_KEY);
     localStorage.setItem(STORAGE_KEY, 'true');
     setIsVisible(false);
-    onComplete(characters);
+    onComplete(characters, isFirstVisit);
   };
 
   const handleSkip = () => {
+    const isFirstVisit = !localStorage.getItem(STORY_CREATED_KEY);
     localStorage.setItem(STORAGE_KEY, 'true');
     setIsVisible(false);
-    onComplete([]);
+    onComplete([], isFirstVisit);
   };
 
   const canAutofill = characters.length >= 2;
