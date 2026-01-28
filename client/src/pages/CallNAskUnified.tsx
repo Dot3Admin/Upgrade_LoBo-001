@@ -5403,20 +5403,21 @@ export default function CallNAskUnified({
     setActivePreset(preset);
     setPendingDetailedSetupChars(characters);
     
+    // 🎬 V600: 통합 경로 - firstVisit 여부와 관계없이 프리셋 기반 자동 생성 실행
+    console.log("[V600 Unified Path] Starting story generation with preset:", preset.label, "genre:", preset.genre);
+    
+    // 프리셋 장르를 selectedGenre에 설정 (fanfic 기본값 대신)
+    setSelectedGenre(preset.genre);
+    
+    // CHAT 모드로 전환하여 팬픽 생성 화면으로 이동
+    setViewMode("CHAT");
+    
+    // 🎬 V600: 프리셋 적용된 첫 씬 자동 생성 트리거
+    setPendingOnboardingChars(characters);
+    
+    // 첫 방문 완료 표시 (한 번만)
     if (firstVisit) {
-      // Path A: 첫 방문자 → 전체화면 소설 생성으로 바로 이동
-      console.log("[V599 Onboarding] Path A: First visitor, starting story generation with characters:", characters);
-      // 기본 장르를 "fanfic"으로 설정
-      setSelectedGenre("fanfic");
-      
-      // CHAT 모드로 전환하여 팬픽 생성 화면으로 이동
-      setViewMode("CHAT");
-      
-      // 🎬 V599.1: 첫 씬 자동 생성 트리거 - 캐릭터 설정 후 자동으로 첫 씬 생성
-      setPendingOnboardingChars(characters);
-    } else {
-      // Path B: 재방문자 → 홈에서 자동 설정 시연
-      console.log("[V599 Onboarding] Path B: Returning visitor, showing auto-fill demo");
+      localStorage.setItem("mydelu_first_visit_completed", "true");
     }
   };
   // 🎬 V599.5: 상세 설정 버튼 핸들러 - 캐릭터를 홈 화면 설정 필드에 채움
@@ -13292,9 +13293,14 @@ export default function CallNAskUnified({
     };
     const genreLabels = genreLabelsByLang[langCode] || genreLabelsByLang.ko;
     
-    // 🎬 V603 + V600: 프리셋 장르 우선, fanficOptions 다음, fallback "romance"
-    const effectiveGenre = activePreset?.genre || (fanficOptions).genre || "romance";
-    console.log("[V600] effectiveGenre:", effectiveGenre, "from preset:", activePreset?.label);
+    // 🎬 V600 Critical: 프리셋 장르 필수 - fallback 없음
+    if (!activePreset) {
+      console.error("[V600 GUARD] activePreset is null - cannot proceed without preset");
+      setPendingOnboardingChars(null);
+      return;
+    }
+    const effectiveGenre = activePreset.genre; // No fallback - preset required
+    console.log("[V600] effectiveGenre:", effectiveGenre, "from preset:", activePreset.label);
     const genreLabel = genreLabels[effectiveGenre] || genreLabels["romance"] || "로맨스";
     
     // 🎬 V603: 정식 제목 형식 - "[인물]의 [장르]" (예: 준, 수의 로맨스)
