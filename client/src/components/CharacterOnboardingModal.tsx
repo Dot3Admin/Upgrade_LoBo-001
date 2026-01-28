@@ -69,6 +69,12 @@ export function CharacterOnboardingModal({
     }
   };
 
+  const handleDetailedSetupClick = () => {
+    if (hasMinCharacters) {
+      onClose();
+    }
+  };
+
   useEffect(() => {
     if (!isOpen) {
       setCharacters([]);
@@ -79,13 +85,13 @@ export function CharacterOnboardingModal({
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent 
-        className="sm:max-w-md bg-slate-900 border-slate-700 text-white"
+        className="sm:max-w-md bg-[#0f1729] border-slate-700/50 text-white"
         onInteractOutside={(e) => {
           e.preventDefault();
           onClose();
         }}
       >
-        <DialogHeader className="text-center">
+        <DialogHeader className="text-left">
           <DialogTitle 
             className="text-2xl font-bold bg-gradient-to-r from-purple-400 to-pink-400 bg-clip-text text-transparent"
             data-testid="text-onboarding-welcome"
@@ -94,8 +100,8 @@ export function CharacterOnboardingModal({
           </DialogTitle>
         </DialogHeader>
 
-        <div className="space-y-4 py-4">
-          <p className="text-slate-300 text-center" data-testid="text-onboarding-instruction">
+        <div className="space-y-4 py-2">
+          <p className="text-slate-300 text-sm leading-relaxed" data-testid="text-onboarding-instruction">
             {t("callnask:onboarding.instruction")}
           </p>
 
@@ -104,7 +110,7 @@ export function CharacterOnboardingModal({
               {characters.map((char, idx) => (
                 <div
                   key={`onboarding-char-${idx}`}
-                  className="flex items-center gap-1.5 px-3 py-1.5 bg-gradient-to-r from-purple-600/30 to-pink-600/30 border border-purple-500/50 rounded-full text-sm text-white"
+                  className="flex items-center gap-1.5 px-3 py-1.5 bg-gradient-to-r from-purple-600/40 to-pink-600/40 border border-purple-500/50 rounded-full text-sm text-white"
                   data-testid={`chip-onboarding-character-${idx}`}
                 >
                   <span>{char}</span>
@@ -124,14 +130,14 @@ export function CharacterOnboardingModal({
                 onChange={handleInputChange}
                 onKeyDown={handleInputKeyDown}
                 placeholder={t("callnask:characters.placeholder")}
-                className="flex-1 min-w-[200px] px-4 py-2 bg-slate-800 border border-slate-600 rounded-full text-sm text-white placeholder-slate-500 focus:border-purple-500 focus:outline-none"
+                className="flex-1 min-w-[200px] px-4 py-2 bg-transparent border border-slate-600 rounded-full text-sm text-white placeholder-slate-500 focus:border-purple-500 focus:outline-none"
                 data-testid="input-onboarding-character"
                 autoFocus
               />
             </div>
 
             <p 
-              className={`text-xs text-center transition-colors ${hasMinCharacters ? "text-green-400" : "text-slate-500"}`}
+              className={`text-xs text-center transition-colors ${hasMinCharacters ? "text-purple-400" : "text-slate-500"}`}
               data-testid="text-onboarding-min-characters"
             >
               {t("callnask:onboarding.minCharacters")}
@@ -139,17 +145,17 @@ export function CharacterOnboardingModal({
           </div>
         </div>
 
-        {/* V599.3: 버튼을 세로 배치로 변경 */}
+        {/* V599.4: 버튼 디자인 개선 */}
         <div className="flex flex-col gap-3 pt-2">
-          {/* 상세 설정 버튼 */}
+          {/* 상세 설정 버튼 - 네이비 배경 + 보라색 테두리 */}
           <button
             type="button"
-            onClick={onClose}
+            onClick={handleDetailedSetupClick}
             disabled={!hasMinCharacters}
-            className={`w-full flex items-center gap-3 px-4 py-3 border rounded-xl transition-colors text-left ${
+            className={`w-full flex items-center gap-3 px-4 py-3.5 rounded-xl transition-all text-left ${
               hasMinCharacters
-                ? "bg-slate-800 hover:bg-slate-700 border-slate-600"
-                : "bg-slate-800/50 border-slate-700 cursor-not-allowed opacity-60"
+                ? "bg-[#1a1f35] border border-purple-500/60 hover:border-purple-400 hover:bg-[#1e2440]"
+                : "bg-[#1a1f35]/50 border border-slate-700/50 cursor-not-allowed opacity-50"
             }`}
             data-testid="button-onboarding-close"
           >
@@ -158,21 +164,21 @@ export function CharacterOnboardingModal({
               <span className={`text-base font-semibold ${hasMinCharacters ? "text-white" : "text-slate-400"}`}>
                 {t("callnask:onboarding.detailedSetup")}
               </span>
-              <span className={`text-xs ${hasMinCharacters ? "text-slate-400" : "text-slate-500"}`}>
+              <span className={`text-xs mt-0.5 ${hasMinCharacters ? "text-slate-400" : "text-slate-500"}`}>
                 {t("callnask:onboarding.detailedSetupDesc")}
               </span>
             </div>
           </button>
 
-          {/* 자동 생성 버튼 */}
+          {/* 자동 생성 버튼 - 핑크-보라 네온 그라데이션 */}
           <button
             type="button"
             onClick={handleAutofillClick}
             disabled={!hasMinCharacters}
-            className={`w-full flex items-center gap-3 px-4 py-3 rounded-xl transition-all text-left ${
+            className={`w-full flex items-center gap-3 px-4 py-3.5 rounded-xl transition-all text-left ${
               hasMinCharacters
-                ? "bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 shadow-lg shadow-purple-500/25"
-                : "bg-slate-700 cursor-not-allowed opacity-60"
+                ? "bg-gradient-to-r from-pink-500 via-purple-500 to-violet-500 hover:from-pink-400 hover:via-purple-400 hover:to-violet-400 shadow-lg shadow-purple-500/30"
+                : "bg-gradient-to-r from-slate-600 to-slate-700 cursor-not-allowed opacity-50"
             }`}
             data-testid="button-onboarding-autofill"
           >
@@ -181,7 +187,7 @@ export function CharacterOnboardingModal({
               <span className={`text-base font-semibold ${hasMinCharacters ? "text-white" : "text-slate-400"}`}>
                 {t("callnask:onboarding.autoGenerate")}
               </span>
-              <span className={`text-xs ${hasMinCharacters ? "text-white/70" : "text-slate-500"}`}>
+              <span className={`text-xs mt-0.5 ${hasMinCharacters ? "text-white/70" : "text-slate-500"}`}>
                 {t("callnask:onboarding.autoGenerateDesc")}
               </span>
             </div>

@@ -1,7 +1,7 @@
 {
   "onboarding": {
     "welcome": "あなたの想像を現実に",
-    "instruction": "物語に登場するキャラクターの名前を入力してください。",
+    "instruction": "好きな主人公を呼んでください。AIがあなただけの特別な物語を準備します。",
     "minCharacters": "2人以上入力すると始められます。",
     "autofill": "AIで始める",
     "close": "あとで",

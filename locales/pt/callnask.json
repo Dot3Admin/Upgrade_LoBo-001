@@ -1,7 +1,7 @@
 {
   "onboarding": {
-    "welcome": "Transforme sua imaginação em realidade",
-    "instruction": "Digite os nomes dos personagens da sua história.",
+    "welcome": "O momento em que sua imaginação se torna um romance",
+    "instruction": "Chame seus protagonistas favoritos. A IA preparará uma história especial só para você.",
     "minCharacters": "Digite 2 ou mais personagens para começar.",
     "autofill": "Começar com IA",
     "close": "Talvez depois",
