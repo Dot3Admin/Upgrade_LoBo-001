@@ -8384,7 +8384,9 @@ export async function generateDebateScenario(
   // 🎬 V521 Phase 3: HOME V2 드롭다운 옵션들은 fanficOptions에 포함되어 전달됨
   // scenarioContext.fanficOptions 안에 tone, style, trope, relationship, hook, location, time, adultContent 모두 포함
   const fanficOptions: FanficOptions = options?.scenarioContext?.fanficOptions || {};
-  const dynamicFanficPrompt = isCreativeGenreGlobal ? buildFanficPrompt(fanficOptions) : '';
+  // 🌐 V600: 세션 언어를 buildFanficPrompt에 전달하여 문화적 서사 스타일 적용
+  const sessionLanguage = options?.languageCode || 'ko';
+  const dynamicFanficPrompt = isCreativeGenreGlobal ? buildFanficPrompt(fanficOptions, sessionLanguage) : '';
   
   // 🎬 V510.0: Genre 2.0 - 장르별 프롬프트 스니펫 (LLM 문법 지침)
   const genrePromptSnippets: Record<string, string> = {

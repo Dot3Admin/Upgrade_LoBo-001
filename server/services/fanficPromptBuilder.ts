@@ -393,10 +393,274 @@ const TROPE_DIRECTIVES: Record<FanficTrope, string> = {
 };
 
 // ═══════════════════════════════════════════════════════════════════════════
+// 🌐 V600 Cultural Narrative Style Directives (언어별 문화적 서사 스타일)
+// ═══════════════════════════════════════════════════════════════════════════
+
+const CULTURAL_STYLE_DIRECTIVES: Record<string, string> = {
+  ko: `【🌐 V600 문화적 서사 스타일: 한국 (Korean)】
+═══════════════════════════════════════════════════════════════════════════════
+🇰🇷 **한국 팬덤이 열광하는 웹소설 문체 & 서사 패턴**
+
+📖 **문체 특성:**
+- 감정선의 섬세한 묘사와 독백 중심 서술
+- "심쿵", "설렘", "애틋함" 등 감정 키워드를 자연스럽게 활용
+- 운율감 있는 한국어 산문, 짧은 문장과 긴 문장의 리듬감
+- 독자와의 공감대 형성을 위한 내면 독백 강조
+
+🔥 **인기 클리셰 & 트로프:**
+- 재벌/연예인 로맨스, 오피스물, 학원물
+- 빙의/회귀/환생 판타지
+- 밀당의 긴장감, 오해-화해 구조
+- "달달함" 속 "피폐함" 밸런스
+
+💬 **대사 스타일:**
+- 자연스러운 반말/존댓말 믹스
+- 감정이 폭발하는 순간의 날것의 대사
+- ㅋㅋ, ㅎㅎ 등 감탄사의 적절한 사용 (과용 금지)
+═══════════════════════════════════════════════════════════════════════════════`,
+
+  en: `【🌐 V600 Cultural Narrative Style: English】
+═══════════════════════════════════════════════════════════════════════════════
+🇺🇸🇬🇧 **Western Fanfiction Style & Narrative Patterns**
+
+📖 **Writing Style:**
+- Show, don't tell - immersive sensory descriptions
+- Third-person limited or first-person POV for intimacy
+- Snappy dialogue with distinct character voices
+- Internal conflict driving external action
+
+🔥 **Popular Tropes & Themes:**
+- Enemies-to-lovers, slow burn romance
+- Found family, hurt/comfort dynamics
+- "Only one bed", fake dating, forced proximity
+- Redemption arcs, morally grey characters
+
+💬 **Dialogue Style:**
+- Witty banter and sharp comebacks
+- Subtext and unspoken tension
+- Emotional vulnerability in key moments
+- Natural contractions and casual speech
+═══════════════════════════════════════════════════════════════════════════════`,
+
+  ja: `【🌐 V600 Cultural Narrative Style: Japanese (日本語)】
+═══════════════════════════════════════════════════════════════════════════════
+🇯🇵 **日本のファンが熱狂する文体 & 物語パターン**
+
+📖 **文体特性:**
+- 繊細な心理描写と情景描写の美学
+- 「キュンキュン」「胸キュン」「切ない」などの感情表現
+- ライトノベル風の軽快な文体も可
+- モノローグと地の文のバランス
+
+🔥 **人気のクリシェ & トロープ:**
+- 学園もの、異世界転生、悪役令嬢
+- ツンデレ、ヤンデレ、素直になれない恋
+- 「推し」への愛情表現
+- 運命の出会い、赤い糸
+
+💬 **台詞スタイル:**
+- キャラクター性を反映した独特の話し方
+- 敬語と砕けた言葉のコントラスト
+- 「……」で表す言葉にならない感情
+- 感嘆詞「えっ」「あ…」の効果的使用
+═══════════════════════════════════════════════════════════════════════════════`,
+
+  zh: `【🌐 V600 Cultural Narrative Style: Chinese (中文)】
+═══════════════════════════════════════════════════════════════════════════════
+🇨🇳🇹🇼 **华语圈粉丝热爱的文风 & 叙事模式**
+
+📖 **文风特点:**
+- 古风/现代言情的优美辞藻
+- 细腻的心理刻画与情感铺垫
+- 短句长句交替的节奏感
+- 意境营造与留白艺术
+
+🔥 **热门梗 & 套路:**
+- 霸道总裁、甜宠文、虐恋情深
+- 穿书、重生、修仙玄幻
+- 强强联手、相爱相杀
+- "甜中带虐"、"先婚后爱"
+
+💬 **对话风格:**
+- 角色个性化的语言特征
+- 含蓄与直白的情感表达
+- "……"表达欲言又止
+- 适当使用网络流行语
+═══════════════════════════════════════════════════════════════════════════════`,
+
+  es: `【🌐 V600 Cultural Narrative Style: Spanish (Español)】
+═══════════════════════════════════════════════════════════════════════════════
+🇪🇸🇲🇽 **Estilo Narrativo para Fans Hispanohablantes**
+
+📖 **Características del Estilo:**
+- Descripciones apasionadas y emotivas
+- Ritmo musical en la prosa
+- Monólogos internos intensos
+- Balance entre drama y romance
+
+🔥 **Tropos Populares:**
+- Amores prohibidos, pasión ardiente
+- Segundas oportunidades, reencuentros
+- Rivales a amantes, tensión no resuelta
+- Familias complicadas, secretos del pasado
+
+💬 **Estilo de Diálogo:**
+- Expresiones emocionales directas
+- Uso de diminutivos cariñosos
+- Sarcasmo y humor en momentos tensos
+- Declaraciones de amor intensas
+═══════════════════════════════════════════════════════════════════════════════`,
+
+  pt: `【🌐 V600 Cultural Narrative Style: Portuguese (Português)】
+═══════════════════════════════════════════════════════════════════════════════
+🇧🇷🇵🇹 **Estilo Narrativo para Fãs Lusófonos**
+
+📖 **Características do Estilo:**
+- Prosa fluida com sensibilidade emocional
+- Descrições sensoriais e atmosféricas
+- Introspecção profunda dos personagens
+- Humor brasileiro/português autêntico
+
+🔥 **Tropos Populares:**
+- Inimigos para amantes, romance proibido
+- Reencontros, segundas chances
+- Drama familiar, segredos revelados
+- Slow burn com tensão crescente
+
+💬 **Estilo de Diálogo:**
+- Gírias e expressões regionais naturais
+- Emoções expressas com intensidade
+- Humor e ironia nos momentos certos
+- Intimidade através da linguagem
+═══════════════════════════════════════════════════════════════════════════════`,
+
+  th: `【🌐 V600 Cultural Narrative Style: Thai (ไทย)】
+═══════════════════════════════════════════════════════════════════════════════
+🇹🇭 **สไตล์การเขียนที่แฟนคลับไทยชื่นชอบ**
+
+📖 **ลักษณะการเขียน:**
+- การบรรยายอารมณ์และความรู้สึกอย่างละเอียด
+- ภาษาที่ไพเราะ สละสลวย
+- การใช้คำอุทานที่แสดงอารมณ์
+- ความสมดุลระหว่างโรแมนติกและดราม่า
+
+🔥 **คลิเช่ยอดนิยม:**
+- นิยายวาย (BL), นิยายยูริ (GL)
+- รักต่างชนชั้น, รักซ่อนเร้น
+- เศร้าปนเศร้า, รักหวานแหวว
+- ผีพ่อแผน, ย้อนเวลา
+
+💬 **สไตล์บทสนทนา:**
+- การใช้ภาษาที่เหมาะสมกับตัวละคร
+- อารมณ์ที่แสดงออกอย่างเข้มข้น
+- มุกตลกและความน่ารัก
+═══════════════════════════════════════════════════════════════════════════════`,
+
+  vi: `【🌐 V600 Cultural Narrative Style: Vietnamese (Tiếng Việt)】
+═══════════════════════════════════════════════════════════════════════════════
+🇻🇳 **Phong Cách Viết Thu Hút Fan Việt Nam**
+
+📖 **Đặc Điểm Văn Phong:**
+- Miêu tả cảm xúc tinh tế, sâu sắc
+- Ngôn ngữ đời thường tự nhiên
+- Độc thoại nội tâm phong phú
+- Cân bằng giữa ngọt ngào và drama
+
+🔥 **Các Trope Phổ Biến:**
+- Tổng tài bá đạo, ngôn tình hiện đại
+- Xuyên không, trọng sinh
+- Từ thù thành yêu, tình yêu cấm kỵ
+- Ngược luyến ngược thân, sủng ngọt
+
+💬 **Phong Cách Đối Thoại:**
+- Lời thoại tự nhiên, gần gũi
+- Cảm xúc được thể hiện mãnh liệt
+- Sử dụng tiếng lóng phù hợp
+- Tình cảm thể hiện qua ngôn ngữ
+═══════════════════════════════════════════════════════════════════════════════`,
+
+  id: `【🌐 V600 Cultural Narrative Style: Indonesian (Bahasa Indonesia)】
+═══════════════════════════════════════════════════════════════════════════════
+🇮🇩 **Gaya Naratif yang Disukai Fans Indonesia**
+
+📖 **Karakteristik Gaya:**
+- Deskripsi emosional yang mendalam
+- Bahasa yang mengalir natural
+- Monolog internal yang kaya
+- Keseimbangan antara romantis dan dramatis
+
+🔥 **Trope Populer:**
+- CEO romance, office romance
+- Isekai, reinkarnasi
+- Dari musuh jadi cinta
+- Manis tapi menyiksa
+
+💬 **Gaya Dialog:**
+- Percakapan natural dan relatable
+- Ekspresi emosi yang intens
+- Humor dan kehangatan
+- Penggunaan bahasa gaul yang tepat
+═══════════════════════════════════════════════════════════════════════════════`,
+
+  de: `【🌐 V600 Cultural Narrative Style: German (Deutsch)】
+═══════════════════════════════════════════════════════════════════════════════
+🇩🇪 **Erzählstil für deutschsprachige Fans**
+
+📖 **Stilmerkmale:**
+- Präzise und atmosphärische Beschreibungen
+- Tiefgründige Charakterentwicklung
+- Balance zwischen Emotion und Handlung
+- Literarische Qualität mit Unterhaltungswert
+
+🔥 **Beliebte Tropes:**
+- Feinde zu Liebenden, langsamer Aufbau
+- Zweite Chancen, Wiedersehen
+- Verbotene Liebe, komplizierte Beziehungen
+- Emotionale Tiefe und Spannung
+
+💬 **Dialogstil:**
+- Natürliche, charaktertreue Sprache
+- Subtile emotionale Ausdrücke
+- Witz und Sarkasmus bei Bedarf
+- Authentische Umgangssprache
+═══════════════════════════════════════════════════════════════════════════════`,
+
+  fr: `【🌐 V600 Cultural Narrative Style: French (Français)】
+═══════════════════════════════════════════════════════════════════════════════
+🇫🇷 **Style Narratif pour les Fans Francophones**
+
+📖 **Caractéristiques du Style:**
+- Descriptions élégantes et sensorielles
+- Prose poétique et rythmée
+- Introspection psychologique profonde
+- Tension romantique subtile
+
+🔥 **Tropes Populaires:**
+- Amour interdit, passion dévorante
+- Ennemis devenant amants
+- Retrouvailles, seconde chance
+- Drame familial, secrets révélés
+
+💬 **Style de Dialogue:**
+- Répliques spirituelles et nuancées
+- Expressions émotionnelles raffinées
+- Sous-entendus et non-dits
+- Authenticité dans le langage courant
+═══════════════════════════════════════════════════════════════════════════════`
+};
+
+// 🌐 V600: 기본 언어 폴백 (지원하지 않는 언어코드는 영어로)
+function getCulturalStyleDirective(languageCode: string): string {
+  // 언어 코드 정규화 (en-US → en, zh-TW → zh)
+  const normalizedLang = languageCode?.split('-')[0]?.toLowerCase() || 'en';
+  return CULTURAL_STYLE_DIRECTIVES[normalizedLang] || CULTURAL_STYLE_DIRECTIVES['en'];
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
 // 🔧 Dynamic Prompt Builder
 // ═══════════════════════════════════════════════════════════════════════════
 
-export function buildFanficPrompt(options: FanficOptions): string {
+export function buildFanficPrompt(options: FanficOptions, languageCode: string = 'ko'): string {
   const sections: string[] = [];
   
   // 헤더
@@ -481,6 +745,10 @@ Tears rolled down her cheeks. Her shoulders trembled.
 
 🎯 **목표**: 네이버 시리즈, 카카오페이지 상위권 웹소설 수준의 문장력
 `);
+
+  // 🌐 V600: 세션 언어에 맞는 문화적 서사 스타일 주입
+  const culturalStyleDirective = getCulturalStyleDirective(languageCode);
+  sections.push(culturalStyleDirective);
 
   // 🎯 V151.0: 복수 선택 지원 - 배열/단일값 모두 처리
   const toArray = <T,>(val: T | T[] | undefined): T[] => {
