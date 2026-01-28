@@ -13499,6 +13499,9 @@ export default function CallNAskUnified({
         } : {}),
       };
       
+      // 🎬 V601.9: 경쟁 조건 수정 - mutation 호출 직전에 상태 초기화
+      setPendingOnboardingChars(null);
+      
       scenarioMutation.mutate({
         question: officialTitle,
         languageCode: effectiveLanguage,
@@ -13519,7 +13522,6 @@ export default function CallNAskUnified({
     };
     
     generateWithPreset();
-    setPendingOnboardingChars(null);
     
     // 🎬 V601.6: 클린업 함수 - 컴포넌트 언마운트 또는 의존성 변경 시 취소
     return () => {
