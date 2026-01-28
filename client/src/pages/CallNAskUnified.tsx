@@ -3694,6 +3694,12 @@ export default function CallNAskUnified({
 
       // watch_script_ready: 전체 스크립트 수신 + 프론트 스케줄링 시작
       if (e.detail.status === "watch_script_ready" && e.detail.watchScript) {
+        // 🎬 V600: myDelu 팬픽 모드에서 Watch Mode 완전 차단
+        if (selectedGenre || activeScenarioGenreRef.current) {
+          console.log("[🚫 V600] Watch Mode blocked - fanfic/scenario mode active, genre:", selectedGenre || activeScenarioGenreRef.current);
+          return;
+        }
+
         const script = e.detail.watchScript;
         const cadence = script.cadence || { baseMs: 12000, jitterMs: 3000 };
 
@@ -11509,6 +11515,7 @@ export default function CallNAskUnified({
       console.log(
         `[🎬 Step 44] 초기 로드: ${newMessages.length}개 메시지 - 3초 인디케이터 표시 후 로드`,
       );
+
       // 🎯 V599.2: 첫 씬 생성 진행 상황 오버레이 표시
     const initialExpectedTurns = Math.max(1, Math.round(scenarioTargetTokens / 400));
     setGenerationProgress({ current: 0, total: initialExpectedTurns });
@@ -12697,6 +12704,7 @@ export default function CallNAskUnified({
           );
 
           // 🔧 Fix: mutation 호출 전에 로딩 상태 설정
+
           // 🎯 V599.2: 첫 씬 생성 진행 상황 오버레이 표시
     const initialExpectedTurns = Math.max(1, Math.round(scenarioTargetTokens / 400));
     setGenerationProgress({ current: 0, total: initialExpectedTurns });
@@ -13149,6 +13157,13 @@ export default function CallNAskUnified({
     const langCode = effectiveLanguage.split("-")[0].toLowerCase();
     const defaultPrompt = promptTemplates[langCode] || promptTemplates.en;
     
+    // 🎬 V600: 자동 제목 생성 - 시나리오 생성 시점에 제목 설정
+    const existingTitles = savedFanficsList.map(f => f.title);
+    const autoTitle = generateAutoTitle(existingTitles);
+    setScenarioFields(prev => ({ ...prev, title: autoTitle, characters: pendingOnboardingChars }));
+    setSelectedGenre("fanfic");
+    console.log("[🎬 V600] Auto-generated title:", autoTitle);
+
     // 🎯 V599.2: 첫 씬 생성 진행 상황 오버레이 표시
     const initialExpectedTurns = Math.max(1, Math.round(scenarioTargetTokens / 400));
     setGenerationProgress({ current: 0, total: initialExpectedTurns });
@@ -13168,7 +13183,7 @@ export default function CallNAskUnified({
     });
     
     setPendingOnboardingChars(null);
-  }, [pendingOnboardingChars, groupChatId, scenarioMutation.isPending]);
+  }, [pendingOnboardingChars, groupChatId, scenarioMutation.isPending, savedFanficsList, generateAutoTitle]);
   // 🎯 V81.6: 자동 티키타카 시스템 상수 및 refs (expandSpeakerMutation보다 먼저 선언)
   const autoDialogueActiveRef = useRef<boolean>(false);
   const autoDialogueTurnCountRef = useRef<number>(0);
@@ -13609,6 +13624,7 @@ export default function CallNAskUnified({
       // 🎯 V81.5: 사용자 선택 메시지 추가 (오른쪽 말풍선)
       addUserSelectionMessage(speaker.name, speaker.title, false);
 
+
       // 🎯 V599.2: 첫 씬 생성 진행 상황 오버레이 표시
     const initialExpectedTurns = Math.max(1, Math.round(scenarioTargetTokens / 400));
     setGenerationProgress({ current: 0, total: initialExpectedTurns });
@@ -13638,6 +13654,7 @@ export default function CallNAskUnified({
       );
       // 🎯 V81.5: 사용자 선택 메시지 추가 (오른쪽 말풍선)
       addUserSelectionMessage(speaker.name, speaker.title, false);
+
 
       // 🎯 V599.2: 첫 씬 생성 진행 상황 오버레이 표시
     const initialExpectedTurns = Math.max(1, Math.round(scenarioTargetTokens / 400));
@@ -13691,6 +13708,7 @@ export default function CallNAskUnified({
             `[🎯 Step 210] Data found for ${speaker.name}, activating and responding`,
           );
           setActivatedSpeakers((prev) => new Set([...prev, speaker.name]));
+
           // 🎯 V599.2: 첫 씬 생성 진행 상황 오버레이 표시
     const initialExpectedTurns = Math.max(1, Math.round(scenarioTargetTokens / 400));
     setGenerationProgress({ current: 0, total: initialExpectedTurns });
@@ -13719,6 +13737,7 @@ export default function CallNAskUnified({
           console.log(
             `[🎯 Step 210] No data found for ${speaker.name}, proxy response with AI inference badge`,
           );
+
           // 🎯 V599.2: 첫 씬 생성 진행 상황 오버레이 표시
     const initialExpectedTurns = Math.max(1, Math.round(scenarioTargetTokens / 400));
     setGenerationProgress({ current: 0, total: initialExpectedTurns });
@@ -13742,6 +13761,7 @@ export default function CallNAskUnified({
       } catch (error) {
         console.error(`[🎯 Step 210] Speaker search failed:`, error);
         // 에러 시에도 프록시 모드로 폴백
+
         // 🎯 V599.2: 첫 씬 생성 진행 상황 오버레이 표시
     const initialExpectedTurns = Math.max(1, Math.round(scenarioTargetTokens / 400));
     setGenerationProgress({ current: 0, total: initialExpectedTurns });
@@ -13802,6 +13822,7 @@ export default function CallNAskUnified({
     await new Promise((resolve) => setTimeout(resolve, 800));
 
     // 로딩 상태 설정
+
     // 🎯 V599.2: 첫 씬 생성 진행 상황 오버레이 표시
     const initialExpectedTurns = Math.max(1, Math.round(scenarioTargetTokens / 400));
     setGenerationProgress({ current: 0, total: initialExpectedTurns });
@@ -14039,6 +14060,7 @@ export default function CallNAskUnified({
     speakersLoadedRef.current = false;
 
     // 🔧 Fix: mutation 호출 전에 로딩 상태 설정 (onSuccess에서 제거)
+
     // 🎯 V599.2: 첫 씬 생성 진행 상황 오버레이 표시
     const initialExpectedTurns = Math.max(1, Math.round(scenarioTargetTokens / 400));
     setGenerationProgress({ current: 0, total: initialExpectedTurns });
@@ -14710,6 +14732,7 @@ export default function CallNAskUnified({
     );
 
     // 🔧 Fix: mutation 호출 전에 로딩 상태 설정
+
     // 🎯 V599.2: 첫 씬 생성 진행 상황 오버레이 표시
     const initialExpectedTurns = Math.max(1, Math.round(scenarioTargetTokens / 400));
     setGenerationProgress({ current: 0, total: initialExpectedTurns });
