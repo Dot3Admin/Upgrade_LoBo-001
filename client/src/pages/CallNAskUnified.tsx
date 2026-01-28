@@ -13400,85 +13400,115 @@ export default function CallNAskUnified({
     isWaitingForResponseRef.current = true;
     
     // 🎬 V601: 프리셋 기반 AI 자동 채우기 - 3개 필드 (coreSituation, worldview, plot) 생성 후 콘텐츠 생성
+    // 🎬 V601.6: 로컬 변수로 캡처하여 비동기 흐름에서 안전하게 사용
+    const capturedChars = [...pendingOnboardingChars];
+    const capturedPreset = activePreset;
+    let isCancelled = false;
+    
     const generateWithPreset = async () => {
       let aiGeneratedFields = { coreSituation: '', worldview: '', plot: '' };
       
-      // 🎬 V601.1: 프리셋이 있으면 AI에게 3개 필드 자동 생성 요청
-      if (activePreset) {
-        try {
-          console.log("[🎬 V601.1] Fetching AI auto-fill for 3 fields with preset:", activePreset.label);
-          const suggestResponse = await fetch("/api/scenario/suggest", {
-            method: "POST",
-            headers: {
-              "Content-Type": "application/json",
-              ...(guestToken ? { Authorization: `Bearer ${guestToken}` } : {}),
-            },
-            body: JSON.stringify({
-              characters: pendingOnboardingChars,
-              topic: "",
-              genre: effectiveGenre,
-              embedCode,
-              languageCode: effectiveLanguage,
-              existingFields: {
-                relationship: activePreset.relationship,
-                location: activePreset.location,
-                era: activePreset.era,
-                trigger: activePreset.trigger,
-                trope: activePreset.trope,
-                mood: activePreset.mood,
-                style: activePreset.style,
-              },
-              emptyFields: ["coreSituation", "worldview", "plot"],
-              emptyDropdowns: [],
-              adultContent: fanficOptions.adultContent || false,
-              adultIntensity: scenarioFields.adultIntensity || undefined,
-            }),
-          });
+      // 🎬 V601.1: 항상 AI에게 3개 필드 자동 생성 요청 (프리셋 유무 관계없이)
+      try {
+        // 🎬 V601.7: 프리셋 필드 준비 - 프리셋이 없으면 기본값 또는 fanficOptions 사용
+        const presetFields = capturedPreset ? {
+          relationship: capturedPreset.relationship,
+          location: capturedPreset.location,
+          era: capturedPreset.era,
+          trigger: capturedPreset.trigger,
+          trope: capturedPreset.trope,
+          mood: capturedPreset.mood,
+          style: capturedPreset.style,
+        } : {
+          relationship: fanficOptions.relationship || undefined,
+          location: fanficOptions.location || undefined,
+          era: fanficOptions.time || undefined,
+          trigger: fanficOptions.hook || undefined,
+          trope: fanficOptions.trope || undefined,
+          mood: fanficOptions.tone || undefined,
+          style: fanficOptions.style || undefined,
+        };
+        
+        console.log("[🎬 V601.1] Fetching AI auto-fill for 3 fields with preset:", capturedPreset?.label || 'none', presetFields);
+        const suggestResponse = await fetch("/api/scenario/suggest", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            ...(guestToken ? { Authorization: `Bearer ${guestToken}` } : {}),
+          },
+          body: JSON.stringify({
+            characters: capturedChars,
+            topic: "",
+            genre: effectiveGenre,
+            embedCode,
+            languageCode: effectiveLanguage,
+            existingFields: presetFields,
+            emptyFields: ["coreSituation", "worldview", "plot"],
+            emptyDropdowns: [],
+            adultContent: fanficOptions.adultContent || false,
+            adultIntensity: scenarioFields.adultIntensity || undefined,
+          }),
+        });
+        
+        // 🎬 V601.6: 취소 체크
+        if (isCancelled) {
+          console.log("[🎬 V601.6] Request cancelled, aborting");
+          return;
+        }
+        
+        if (suggestResponse.ok) {
+          const suggestData = await suggestResponse.json();
+          aiGeneratedFields = {
+            coreSituation: suggestData.coreSituation || '',
+            worldview: suggestData.worldview || '',
+            plot: suggestData.plot || '',
+          };
+          console.log("[🎬 V601.2] AI generated fields:", aiGeneratedFields);
           
-          if (suggestResponse.ok) {
-            const suggestData = await suggestResponse.json();
-            aiGeneratedFields = {
-              coreSituation: suggestData.coreSituation || '',
-              worldview: suggestData.worldview || '',
-              plot: suggestData.plot || '',
-            };
-            console.log("[🎬 V601.2] AI generated fields:", aiGeneratedFields);
-            
-            // UI 업데이트 - 생성된 필드 표시 (옵션)
+          // UI 업데이트 - 생성된 필드 표시
+          if (!isCancelled) {
             setScenarioFields(prev => ({
               ...prev,
               coreSituation: aiGeneratedFields.coreSituation,
               worldview: aiGeneratedFields.worldview,
               plot: aiGeneratedFields.plot,
             }));
-          } else {
-            console.warn("[🎬 V601.2] AI suggest failed, proceeding without pre-filled fields");
           }
-        } catch (error) {
-          console.error("[🎬 V601.2] AI suggest error:", error);
+        } else {
+          console.warn("[🎬 V601.2] AI suggest failed, proceeding without pre-filled fields");
         }
+      } catch (error) {
+        console.error("[🎬 V601.2] AI suggest error:", error);
+      }
+      
+      // 🎬 V601.6: 취소 체크
+      if (isCancelled) {
+        console.log("[🎬 V601.6] Request cancelled before mutation, aborting");
+        return;
       }
       
       // 🎬 V601.3: 콘텐츠 생성 실행 (AI 생성 필드 + 프리셋 값 포함)
+      // 🎬 V601.8: 프리셋 필드를 fanficOptions에 병합
+      const mergedFanficOptions = {
+        ...effectiveFanficOptions,
+        ...(capturedPreset ? {
+          relationship: capturedPreset.relationship,
+          location: capturedPreset.location,
+          time: capturedPreset.era,
+          hook: capturedPreset.trigger,
+        } : {}),
+      };
+      
       scenarioMutation.mutate({
         question: officialTitle,
         languageCode: effectiveLanguage,
         selectedCountry: selectedCountry,
         scenarioContext: {
-          characters: pendingOnboardingChars,
+          characters: capturedChars,
           genre: effectiveGenre,
           title: officialTitle,
           forceMaxTokens: maxTokensForAutoGenerate,
-          fanficOptions: {
-            ...effectiveFanficOptions,
-            // 🎬 V601.4: 프리셋 필드 추가 (관계/장소/시대/트리거)
-            ...(activePreset ? {
-              relationship: activePreset.relationship,
-              location: activePreset.location,
-              time: activePreset.era,
-              hook: activePreset.trigger,
-            } : {}),
-          },
+          fanficOptions: mergedFanficOptions,
           visualNarrative: true,
           // 🎬 V601.5: AI 생성 필드 포함
           coreSituation: aiGeneratedFields.coreSituation,
@@ -13491,6 +13521,10 @@ export default function CallNAskUnified({
     generateWithPreset();
     setPendingOnboardingChars(null);
     
+    // 🎬 V601.6: 클린업 함수 - 컴포넌트 언마운트 또는 의존성 변경 시 취소
+    return () => {
+      isCancelled = true;
+    };
   }, [pendingOnboardingChars, groupChatId, scenarioMutation.isPending, fanficOptions, scenarioTargetTokens, scenarioFields.adultIntensity, activePreset, guestToken, embedCode]);
   // 🎯 V81.6: 자동 티키타카 시스템 상수 및 refs (expandSpeakerMutation보다 먼저 선언)
   const autoDialogueActiveRef = useRef<boolean>(false);
