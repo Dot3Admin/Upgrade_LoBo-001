@@ -9381,6 +9381,7 @@ export default function CallNAskUnified({
       selectedCountry,
       toast,
       i18n.language,
+    activePreset, // V600: 프리셋 필드 제외를 위해 추가
     ],
   );
 
@@ -10412,6 +10413,7 @@ export default function CallNAskUnified({
     scenarioFields,
     scenarioOptionsV2,
     i18n.language,
+    activePreset, // V600: 프리셋 필드 제외를 위해 추가
   ]);
 
   // 🎬 V98.7: 쿨다운 시간 포맷
