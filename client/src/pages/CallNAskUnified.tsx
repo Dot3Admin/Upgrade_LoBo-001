@@ -5637,6 +5637,56 @@ export default function CallNAskUnified({
     };
   }
   const [fanficOptions, setFanficOptions] = useState<FanficOptions>({});
+
+  // 🎬 V600.5: 컴포넌트 마운트 시 localStorage에서 대기 중인 프리셋 복원
+  // 상세 설정 버튼 클릭 후 페이지 리다이렉트로 인해 손실된 프리셋 값을 복원
+  useEffect(() => {
+    const pendingPresetRaw = localStorage.getItem("mydelu_pending_preset");
+    if (pendingPresetRaw) {
+      try {
+        const pendingPreset = JSON.parse(pendingPresetRaw);
+        console.log("[V600.5 RESTORE] Found pending preset in localStorage:", pendingPreset);
+        
+        // 5분 이내의 데이터만 사용 (오래된 데이터 무시)
+        const ageMs = Date.now() - (pendingPreset.timestamp || 0);
+        if (ageMs > 5 * 60 * 1000) {
+          console.log("[V600.5 RESTORE] Pending preset expired, removing");
+          localStorage.removeItem("mydelu_pending_preset");
+          return;
+        }
+        
+        // 프리셋 값으로 상태 복원
+        const mv = pendingPreset.mappedValues || {};
+        setCharacterInputChips(pendingPreset.characters || []);
+        setSelectedGenre(pendingPreset.genre || null);
+        setShowScenarioSettings(pendingPreset.showScenarioSettings || false);
+        setScenarioTargetTokens(8000);
+        
+        // fanficOptions 복원
+        setFanficOptions(prev => ({
+          ...prev,
+          genre: pendingPreset.genre || undefined,
+          relationship: mv.relationship || undefined,
+          location: mv.location || undefined,
+          time: mv.time || undefined,
+          hook: mv.hook || undefined,
+          trope: mv.trope || undefined,
+          tone: mv.tone || "dramatic",
+          style: mv.style || "descriptive",
+        }));
+        
+        console.log("[V600.5 RESTORE] Restored preset:", pendingPreset.presetLabel, "genre:", pendingPreset.genre);
+        
+        // 1회성 사용 후 삭제
+        localStorage.removeItem("mydelu_pending_preset");
+        console.log("[V600.5 RESTORE] Removed pending preset from localStorage after restoration");
+      } catch (e) {
+        console.error("[V600.5 RESTORE] Failed to parse pending preset:", e);
+        localStorage.removeItem("mydelu_pending_preset");
+      }
+    }
+  }, []); // 마운트 시 1회만 실행
+
   // 🔒 V520.8: 스타일 잠금 - 옵션 변경 방지 및 AI 문체 일관성 유지
   const [styleLocked, setStyleLocked] = useState(false);
 
