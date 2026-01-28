@@ -13243,6 +13243,9 @@ export default function CallNAskUnified({
     setScenarioTargetTokens(maxTokensForAutoGenerate);
     
     setIsWaitingForResponse(true);
+    // 🎯 V615: AI 메시지 감지를 위한 baseline 설정 (V614 로직용)
+    generationStartCountRef.current = displayedMessages.length;
+    indicatorHideTriggeredRef.current = false;
     isWaitingForResponseRef.current = true;
     
     // 🎬 V602: scenarioContext만 사용 - question 하드코딩 삭제
