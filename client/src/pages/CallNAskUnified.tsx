@@ -13229,10 +13229,15 @@ export default function CallNAskUnified({
     console.log("[🎬 V603] Official title format:", officialTitle, "genre:", effectiveGenre, "fanficOptions:", effectiveFanficOptions);
 
 
-    // 🎯 V602: 첫 씬 생성 진행 상황 오버레이 표시
-    const initialExpectedTurns = Math.max(1, Math.round(scenarioTargetTokens / 400));
+    // 🎯 V602 + V609: 첫 씬 생성 진행 상황 오버레이 표시
+    // V609: 자동 생성 시 최대 분량(8000 토큰) 사용 - 슬라이더 최대값과 동일
+    const maxTokensForAutoGenerate = 8000;
+    const initialExpectedTurns = Math.max(1, Math.round(maxTokensForAutoGenerate / 400));
     setGenerationProgress({ current: 0, total: initialExpectedTurns });
     setGeneratingSceneNumber(1);
+    
+    // V609: 분량 슬라이더도 최대값으로 설정 (UI 동기화)
+    setScenarioTargetTokens(maxTokensForAutoGenerate);
     
     setIsWaitingForResponse(true);
     isWaitingForResponseRef.current = true;
@@ -13246,7 +13251,7 @@ export default function CallNAskUnified({
         characters: pendingOnboardingChars,
         genre: effectiveGenre,
         title: officialTitle,
-        targetTokens: scenarioTargetTokens,
+        targetTokens: maxTokensForAutoGenerate, // V609: 최대 분량 사용
         fanficOptions: effectiveFanficOptions,
         visualNarrative: true,
       },
