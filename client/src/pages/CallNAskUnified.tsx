@@ -10804,7 +10804,8 @@ export default function CallNAskUnified({
     // 🛡️ V593.3: HOME에서도 첫 fetch 허용하되, Step 123이 CHAT 전환 처리
     // viewMode가 HOME이고 초기화되지 않았으면 첫 fetch 허용, 이후에는 CHAT에서만 refetch
     enabled: !!guestToken,
-    refetchInterval: viewMode === "CHAT" ? 3000 : false,
+    // 🎬 V612.3: Zero Latency UX - 응답 대기 중 폴링 0.5초로 단축
+    refetchInterval: viewMode === "CHAT" ? (isWaitingForResponse ? 500 : 3000) : false,
     // 🛡️ Step 126: 캐시된 빈 배열을 3초간 신선하게 유지
     // handleGoHome에서 setQueryData로 빈 배열 설정 후 DELETE 완료 전까지 서버 요청 방지
     // 🛡️ V593.1: staleTime을 0으로 변경 - 메시지 동기화 시 캐시 문제 방지
