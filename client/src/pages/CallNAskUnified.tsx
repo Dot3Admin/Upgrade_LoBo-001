@@ -15981,7 +15981,7 @@ export default function CallNAskUnified({
           </span>
         </button>
 
-        {/* 중간: 필드 AI 채우기 버튼 */}
+        {/* 중간: 필드 AI 채우기 버튼 - V600.6: 등장인물 없으면 비활성화 */}
         <button
           type="button"
           onClick={() => {
@@ -15991,10 +15991,10 @@ export default function CallNAskUnified({
             requestScenarioAutoRecommend(true);
           }}
           disabled={
-            isScenarioFieldsLoading
+            isScenarioFieldsLoading || characterInputChips.length === 0
           }
           className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-lg font-medium transition-all ${
-            isScenarioFieldsLoading
+            isScenarioFieldsLoading || characterInputChips.length === 0
               ? "bg-slate-700 text-slate-500 cursor-not-allowed"
               : "bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white shadow-lg"
           }`}
