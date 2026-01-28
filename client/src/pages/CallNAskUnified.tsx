@@ -4371,25 +4371,6 @@ export default function CallNAskUnified({
     }
   }, []);
 
-  // 🎬 V599: 온보딩 Auto-fill 핸들러
-  const handleOnboardingAutofill = (characters: string[], firstVisit: boolean) => {
-    setCharacterInputChips(characters);
-    setShowCharacterOnboarding(false);
-    localStorage.setItem("mydelu_first_visit_completed", "true");
-    
-    if (firstVisit) {
-      // Path A: 첫 방문자 → 전체화면 소설 생성으로 바로 이동
-      console.log("[V599 Onboarding] Path A: First visitor, starting story generation with characters:", characters);
-      // 기본 장르를 "fanfic"으로 설정
-      setSelectedGenre("fanfic");
-      
-      // CHAT 모드로 전환하여 팬픽 생성 화면으로 이동
-      setViewMode("CHAT");
-    } else {
-      // Path B: 재방문자 → 홈에서 자동 설정 시연
-      console.log("[V599 Onboarding] Path B: Returning visitor, showing auto-fill demo");
-    }
-  };
 
   // 🎬 V599: 온보딩 닫기 핸들러
   const handleOnboardingClose = () => {
@@ -5389,6 +5370,26 @@ export default function CallNAskUnified({
   const [selectedGenre, setSelectedGenre] = useState<ScenarioGenre | null>(
     null,
   );
+
+  // 🎬 V599: 온보딩 Auto-fill 핸들러
+  const handleOnboardingAutofill = (characters: string[], firstVisit: boolean) => {
+    setCharacterInputChips(characters);
+    setShowCharacterOnboarding(false);
+    localStorage.setItem("mydelu_first_visit_completed", "true");
+    
+    if (firstVisit) {
+      // Path A: 첫 방문자 → 전체화면 소설 생성으로 바로 이동
+      console.log("[V599 Onboarding] Path A: First visitor, starting story generation with characters:", characters);
+      // 기본 장르를 "fanfic"으로 설정
+      setSelectedGenre("fanfic");
+      
+      // CHAT 모드로 전환하여 팬픽 생성 화면으로 이동
+      setViewMode("CHAT");
+    } else {
+      // Path B: 재방문자 → 홈에서 자동 설정 시연
+      console.log("[V599 Onboarding] Path B: Returning visitor, showing auto-fill demo");
+    }
+  };
   // 🌐 V545: 스토리 언어 상태 - 팬픽이 생성된 언어를 추적 (씬 추가 시 동일 언어로 생성)
   const [storyLanguage, setStoryLanguage] = useState<string | null>(null);
   // 📖 V520.17: 시나리오 장르 ref - Scene 전환 시에도 유지되는 안정적인 장르 소스
