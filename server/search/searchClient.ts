@@ -8652,7 +8652,11 @@ export async function generateDebateScenario(
   const MAX_CITATION_SOURCES = 10; // 🎯 V57.0: 8 → 10 확장 (GCS API 최대치)
   let rawSearchResults: any[] = [];
   
-  if (isV103Simulation && searchQueries.length > 0) {
+  // 🎬 V605.0: 창작 장르 웹 검색 완전 차단 - AI 내부 지식만 사용
+  if (isCreativeGenreGlobal) {
+    console.log(`[🎬 V605.0] 창작 장르 웹 검색 완전 스킵 - 외부 API 지연 원천 차단 (genre=${scenarioGenre})`);
+    rawSearchResults = [];
+  } else if (isV103Simulation && searchQueries.length > 0) {
     // 시뮬레이션: 인물 철학/가치관 검색 (병렬 실행)
     const searchPromises = searchQueries.slice(0, 3).map(q => executeCustomSearch(q, 3));
     const allResults = await Promise.all(searchPromises);
@@ -10915,7 +10919,8 @@ ${isSummonScenario ? `
       .update(question) // 전체 원본 쿼리 사용 (축약하지 않음)
       .digest('hex')
       .substring(0, 12);
-    const modeString = `${options?.watchMode ? 'W' : 'N'}${options?.isInitialDebate ? 'I' : 'C'}`;
+    // 🎬 V605.1: watchMode 제거 - 더 이상 사용하지 않음
+    const modeString = `N${options?.isInitialDebate ? 'I' : 'C'}`;
     const cacheKey = `verdict-${queryHash}-${userLanguage}-${modeString}-${evidencePackHash.replace('SHA256:', '').substring(0, 8)}`;
     
     // V60.3: 캐시 유효성 검증용 메타데이터
@@ -10935,7 +10940,7 @@ ${isSummonScenario ? `
     console.log(`\n═══════════════════════════════════════════════════════════════════`);
     console.log(`[📊 V60.1 PRE-CASTING LOG] trace_id: ${traceId}`);
     console.log(`[📊 V60.1] normalized_query: "${question.substring(0, 80)}..."`);
-    console.log(`[📊 V60.1] mode_flags: { watchMode: ${options?.watchMode || false}, isInitialDebate: ${options?.isInitialDebate || false}, language: ${userLanguage} }`);
+    console.log(`[📊 V60.1] mode_flags: { isInitialDebate: ${options?.isInitialDebate || false}, language: ${userLanguage} }`);
     console.log(`[📊 V60.1] evidencePack_hash: ${evidencePackHash}`);
     console.log(`[📊 V60.1] evidencePack_count: ${customSearchResults.length}`);
     console.log(`[📊 V60.1] first3_evidence_titles: ${JSON.stringify(first3EvidenceTitles)}`);
