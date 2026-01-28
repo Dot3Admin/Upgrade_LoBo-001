@@ -4365,6 +4365,7 @@ export default function CallNAskUnified({
   useEffect(() => {
     const FIRST_VISIT_KEY = "mydelu_first_visit_completed";
     const hasVisited = localStorage.getItem(FIRST_VISIT_KEY);
+    console.log("[V599 Onboarding] First visit check:", { hasVisited, FIRST_VISIT_KEY });
     if (!hasVisited) {
       setIsFirstVisit(true);
       setShowCharacterOnboarding(true);
@@ -4373,12 +4374,14 @@ export default function CallNAskUnified({
 
 
   // 🎬 V599: 온보딩 닫기 핸들러
+  const [viewMode, setViewMode] = useState<"HOME" | "CHAT">("HOME");
+  const viewModeRef = useRef<"HOME" | "CHAT">("HOME");
+
+  // 🎬 V599: 온보딩 닫기 핸들러
   const handleOnboardingClose = () => {
     setShowCharacterOnboarding(false);
     setViewMode("HOME");
   };
-  const [viewMode, setViewMode] = useState<"HOME" | "CHAT">("HOME");
-  const viewModeRef = useRef<"HOME" | "CHAT">("HOME");
 
   // 🎯 계층형 질문 시스템: hierarchicalQuestionsActive ref 동기화
   useEffect(() => {
