@@ -5438,6 +5438,19 @@ export default function CallNAskUnified({
       style: preset.style as FanficStyleValue,
     }));
     
+    // V600: 드롭다운 UI에도 프리셋 값 반영 (scenarioOptionsV2가 실제 UI 상태)
+    setScenarioOptionsV2(prev => ({
+      ...prev,
+      relationship: preset.relationship,
+      location: preset.location,
+      time: preset.era,
+      hook: preset.trigger,
+      trope: preset.trope,
+      tone: preset.mood,
+      style: preset.style,
+    }));
+    console.log("[V600] Preset applied to scenarioOptionsV2:", preset);
+    
     // 프리셋 저장 (서버 전달용)
     setActivePreset(preset);
     
