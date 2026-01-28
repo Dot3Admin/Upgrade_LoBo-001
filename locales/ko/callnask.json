@@ -12,7 +12,7 @@
   },
   "characters": {
     "title": "이야기를 시작하려면 등장인물을 한 명 이상 입력하세요.",
-    "placeholder": "등장인물의 이름을 입력하세요(예: 민지, Alex, 실장님).)",
+    "placeholder": "등장인물의 이름을 입력하세요(예: 민지, Alex, 실장님).",
     "addMore": "추가 인물...",
     "addMe": "나 추가",
     "setProfile": "내 프로필 설정",
