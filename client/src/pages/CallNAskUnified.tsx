@@ -13415,6 +13415,8 @@ export default function CallNAskUnified({
     indicatorHideTriggeredRef.current = false;
     isWaitingForResponseRef.current = true;
     
+    // 🎬 V601.11: 취소 플래그 (cleanup에서 사용)
+    let isCancelled = false;
     
     const generateWithPreset = async () => {
       let aiGeneratedFields = { coreSituation: '', worldview: '', plot: '' };
