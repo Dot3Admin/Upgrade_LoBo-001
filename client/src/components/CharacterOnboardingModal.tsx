@@ -140,7 +140,8 @@ export function CharacterOnboardingModal({ language, onComplete }: CharacterOnbo
     const alphaCompleted = localStorage.getItem(ALPHA_STORAGE_KEY);
     const characterOnboardingCompleted = localStorage.getItem(STORAGE_KEY);
     
-    if (alphaCompleted && !characterOnboardingCompleted) {
+    // V609: Alpha 온보딩 의존성 제거 - 첫 방문자 바로 표시
+    if (!characterOnboardingCompleted) {
       const timer = setTimeout(() => {
         setIsVisible(true);
       }, 500);
