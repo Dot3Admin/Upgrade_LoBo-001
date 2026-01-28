@@ -246,8 +246,8 @@
     "fieldsFilledDescription": "已填充{{count}}个字段。请随意编辑。",
     "recommendFailed": "推荐失败",
     "scenarioLoadError": "加载场景设置时发生错误。",
-    "characterInsufficient": "开始故事需要角色哦",
-    "characterInsufficientDesc": "输入至少一位角色的名字，就能创作场景啦！",
+    "characterInsufficient": "角色不足",
+    "characterInsufficientDesc": "请输入至少1个角色。",
     "genreRequired": "请选择类型",
     "genreRequiredDesc": "AI将推荐适合该类型的场景。"
   },

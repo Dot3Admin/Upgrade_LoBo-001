@@ -71,13 +71,6 @@ export default function CallNAskPage() {
 
   // 🚀 V584: 로딩 중 빈 화면 - 배경색만 유지
   return (
-    <div className="h-screen" style={{ backgroundColor: '#0B0E14' }}>
-      <h1 className="sr-only">
-        myDelu — AI Storytelling Platform for Fanfiction & Web Novels
-      </h1>
-      <p className="sr-only">
-        myDelu is an AI-powered storytelling platform where anyone can create, continue, and share fanfiction and web novels — faster and more creatively with AI.
-      </p>
-    </div>
+    <div className="h-screen" style={{ backgroundColor: '#0B0E14' }} />
   );
 }

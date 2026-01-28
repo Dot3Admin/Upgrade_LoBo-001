@@ -246,8 +246,8 @@
     "fieldsFilledDescription": "{{count}} fields ang napunan. Malayang mag-edit.",
     "recommendFailed": "Nabigo ang Rekomendasyon",
     "scenarioLoadError": "May error na naganap habang nilo-load ang scenario settings.",
-    "characterInsufficient": "Kailangan ng tauhan para makapagsimula ng kuwento",
-    "characterInsufficientDesc": "Ilagay ang pangalan ng kahit isang tauhan para makagawa ka na ng eksena!",
+    "characterInsufficient": "Hindi sapat ang mga karakter",
+    "characterInsufficientDesc": "Mag-input ng kahit 1 karakter.",
     "genreRequired": "Pumili ng genre",
     "genreRequiredDesc": "Magrerekomenda ang AI ng scenario na angkop sa genre."
   },

@@ -246,8 +246,8 @@
     "fieldsFilledDescription": "{{count}} campos foram preenchidos. Sinta-se à vontade para editar.",
     "recommendFailed": "Recomendação Falhou",
     "scenarioLoadError": "Ocorreu um erro ao carregar as configurações do cenário.",
-    "characterInsufficient": "Sua história precisa de um personagem",
-    "characterInsufficientDesc": "Digite pelo menos um nome de personagem para dar vida à sua cena.",
+    "characterInsufficient": "Personagens insuficientes",
+    "characterInsufficientDesc": "Por favor, insira pelo menos 1 personagem.",
     "genreRequired": "Selecione um gênero",
     "genreRequiredDesc": "A IA recomendará um cenário adequado ao gênero."
   },

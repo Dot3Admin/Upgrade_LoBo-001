@@ -246,8 +246,8 @@
     "fieldsFilledDescription": "{{count}}件のフィールドが入力されました。自由に編集してください。",
     "recommendFailed": "レコメンド失敗",
     "scenarioLoadError": "シナリオ設定の取得中にエラーが発生しました。",
-    "characterInsufficient": "物語を始めるにはキャラクターが必要です",
-    "characterInsufficientDesc": "キャラクターの名前を1人以上入力すると、シーンを作成できますよ！",
+    "characterInsufficient": "キャラクターが不足しています",
+    "characterInsufficientDesc": "1人以上のキャラクターを入力してください。",
     "genreRequired": "ジャンルを選択してください",
     "genreRequiredDesc": "AIがジャンルに合ったシナリオをおすすめします。"
   },

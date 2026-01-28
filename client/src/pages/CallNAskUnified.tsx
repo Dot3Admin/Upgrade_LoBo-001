@@ -155,8 +155,6 @@ import { MarketTickerBar } from "@/components/MarketTickerBar";
 import { UnifiedStockPredictionModal } from "@/components/UnifiedStockPredictionModal";
 import { PixelHand } from "@/components/ui/PixelHand";
 import { OnboardingModal } from "@/components/OnboardingModal";
-import { CharacterOnboardingModal } from "@/components/CharacterOnboardingModal";
-import { FirstVisitStoryView } from "@/components/FirstVisitStoryView";
 import type {
   SuggestedQuestion,
   ProvokerQueueItem,
@@ -918,27 +916,7 @@ const extractSpeakerFromNarration = (narration: string): string | null => {
     return bracketMatch[1].trim();
   }
   
-  // 3순위: 영어 소설 스타일 패턴 (V599)
-  // 예: "Soo chuckled softly", "Joon's heart skipped", "A laugh escaped Joon"
-  const englishPatterns = [
-    // "Name said/asked/replied/chuckled/whispered/murmured..."
-    /^([A-Z][a-z]{1,15})\s+(?:said|asked|replied|answered|whispered|murmured|muttered|chuckled|laughed|giggled|sighed|smiled|grinned|nodded|shook|turned|looked|glanced|gazed|stared|watched|noticed|felt|thought|wondered|realized|remembered|hesitated|paused|continued|added|admitted|agreed|announced|argued|began|called|cried|declared|demanded|exclaimed|explained|groaned|growled|hissed|insisted|interrupted|joked|moaned|mumbled|offered|ordered|pleaded|promised|protested|questioned|remarked|repeated|responded|roared|screamed|shouted|snapped|sobbed|stammered|started|stated|suggested|teased|urged|warned|yelled)\b/i,
-    // "Name's heart/eyes/voice/face/hands..."
-    /^([A-Z][a-z]{1,15})'s\s+(?:heart|eyes|voice|face|hands|mind|head|body|lips|breath|gaze|expression|thoughts?|words?|tone|smile|laugh|sigh)\b/i,
-    // "A laugh/sigh/smile escaped Name"
-    /(?:A\s+)?(?:laugh|sigh|smile|chuckle|giggle|gasp|groan|moan|sob|cry|tear|shiver|shudder|tremor|wave|flash|flicker|hint|trace|shadow|look|glance|gaze)\s+(?:escaped|crossed|spread|touched|lit|flickered|passed|flashed|played|tugged|pulled|drew|caught)\s+([A-Z][a-z]{1,15})(?:'s|\b)/i,
-    // "...said Name" / "...asked Name" (dialogue attribution at end)
-    /(?:said|asked|replied|whispered|murmured|muttered)\s+([A-Z][a-z]{1,15})(?:\.|,|$)/i,
-  ];
-
-  for (const pattern of englishPatterns) {
-    const match = narration.match(pattern);
-    if (match) {
-      return match[1];
-    }
-  }
-  
-  // 4순위: 한국어 패턴: "이름은", "이름이", "이름의", "이름도"
+  // 3순위: 한국어 패턴: "이름은", "이름이", "이름의", "이름도"
   const koreanPatterns = [
     /^([가-힣]{2,10})(?:은|는|이|가|의|도)\s/,
     /([가-힣]{2,10})(?:은|는|이|가).*(?:말했다|외쳤다|중얼거렸다|속삭였다|대답했다|소리쳤다|웃으며|울며)/,
@@ -951,7 +929,7 @@ const extractSpeakerFromNarration = (narration: string): string | null => {
     }
   }
   
-  // 5순위: 일본어 패턴
+  // 4순위: 일본어 패턴
   const japanesePatterns = [
     /([\u3040-\u309F\u30A0-\u30FF\u4E00-\u9FFF]{1,10})(?:は|が|の).*(?:言った|叫んだ|呟いた|囁いた)/,
   ];
@@ -2333,18 +2311,6 @@ const registerSessionEndListener = () => {
 registerSessionEndListener();
 
 /**
-/**
- * 🚀 GA4 Custom Metrics - 미구현, 추후 적용 예정
- * 
- * 아래 metrics는 해당 기능의 이벤트가 아직 없어 미구현 상태입니다:
- * - name_input_time: 독자 이름 입력 시간 (SharePage에 해당 기능 없음)
- * - total_archived_count: 보관함 저장 수 (보관함 저장 이벤트 필요)
- * - summon_session_count: 세션 누적 수 (GA4 기본 세션 메트릭 사용 권장)
- * - custom_name_count: 캐스팅 변경 수 (캐스팅 완료 이벤트 필요)
- * - profile_completion_time: 프로필 설정 완료 시간 (프로필 완료 이벤트 필요)
- */
-
-/**
  * 🚀 GA4: 본인 캐릭터 소설 투입 추적
  * [EVENT] profile_setup_save
  * 분석 포인트: 유저가 본인을 등장인물로 실제 투입(Add Me)한 비율 측정
@@ -2362,43 +2328,6 @@ const trackAddMeToStory = (currentGenre: string): void => {
   console.log("✅ [GA4] 본인 캐릭터 투입 이벤트 추적됨");
 };
 
-/**
- * 🚀 GA4: 보관함 방문 추적
- * [EVENT] my_library_visit
- * 분석 포인트: 보관함 진입 빈도, 저장된 스토리 수, 총 씬 수, 평균 씬 수
- */
-const trackLibraryVisit = (fanficsList: Array<{ sceneCount?: number }>): void => {
-  if (typeof window === 'undefined' || !(window as any).gtag) return;
-
-  const storedStoriesCount = fanficsList.length;
-  
-  // 총 씬 수 계산 (모든 소설의 씬 수 합계)
-  const totalScenesAll = fanficsList.reduce((sum, f) => sum + (f.sceneCount || 1), 0);
-  
-  // 평균 씬 수 계산 (소설당 평균)
-  const avgScenesPerStory = storedStoriesCount > 0 
-    ? Math.round((totalScenesAll / storedStoriesCount) * 10) / 10 
-    : 0;
-
-  // visit_count 증가 및 저장
-  const currentVisitCount = parseInt(localStorage.getItem('library_visit_count') || '0', 10) + 1;
-  localStorage.setItem('library_visit_count', currentVisitCount.toString());
-
-  (window as any).gtag('event', 'my_library_visit', {
-    'summon_visitor_id': localStorage.getItem('summon_visitor_id'),
-    'stored_stories_count': storedStoriesCount,
-    'visit_count': currentVisitCount,
-    'total_scenes_all': totalScenesAll,
-    'avg_scenes_per_story': avgScenesPerStory
-  });
-
-  console.log("✅ [GA4] 보관함 방문 추적:", { 
-    storedStoriesCount, 
-    visitCount: currentVisitCount,
-    totalScenesAll,
-    avgScenesPerStory
-  });
-};
 
 /**
  * 🚀 GA4: 스토리 설정 및 AI 생성 단계 추적
@@ -2406,25 +2335,23 @@ const trackLibraryVisit = (fanficsList: Array<{ sceneCount?: number }>): void =>
  * [EVENT] first_scene_confirm: 설정 완료 후 '다음' 버튼 클릭 시 발생
  * [EVENT] first_scene_abandoned: AI 생성 로딩 화면에서 기다리다 나갈 때만 발생
  */
-const trackSetupAiAutofill = (genre: string, filledFields: string[] = []): void => {
+const trackSetupAiAutofill = (genre: string): void => {
   if (typeof window === 'undefined' || !(window as any).gtag) return;
   (window as any).gtag('event', 'setup_ai_autofill', {
     'summon_visitor_id': localStorage.getItem('summon_visitor_id'),
     'selection_value': genre,
-    'context': 'first_scene',
-    'field_id': filledFields.join(',')
+    'context': 'first_scene'
   });
   console.log("✅ [GA4] setup_ai_autofill 추적");
 };
 
-const trackFirstSceneConfirm = (isAiUsed: boolean, genre: string, setupTime: number, charCount: number = 0): void => {
+const trackFirstSceneConfirm = (isAiUsed: boolean, genre: string, setupTime: number): void => {
   if (typeof window === 'undefined' || !(window as any).gtag) return;
   (window as any).gtag('event', 'first_scene_confirm', {
     'summon_visitor_id': localStorage.getItem('summon_visitor_id'),
     'is_ai_used': isAiUsed ? 'true' : 'false',
     'selection_value': genre,
-    'setup_time': setupTime,
-    'char_count': charCount
+    'setup_time': setupTime
   });
   console.log("✅ [GA4] first_scene_confirm 추적");
 };
@@ -2443,23 +2370,19 @@ const trackFirstSceneAbandoned = (waitedSeconds: number): void => {
  * 🚀 GA4: 첫 번째 씬 생성 완료 추적
  * [EVENT] scene_generate_complete: 성공적으로 결과가 표시된 경우
  */
-const trackSceneGenerateComplete = (startTime: number, wordCount: number, sceneIndex: number, isAiUsed: boolean): void => {
+const trackFirstSceneSuccess = (startTime: number, wordCount: number): void => {
   if (typeof window === 'undefined' || !(window as any).gtag) return;
 
   // Next 클릭 시점부터 현재(성공) 시점까지의 시간
   const generationDuration = Math.floor((Date.now() - startTime) / 1000);
 
   (window as any).gtag('event', 'scene_generate_complete', {
-    
     'summon_visitor_id': localStorage.getItem('summon_visitor_id'),
-    'scene_index': sceneIndex,
-    'scene_node': sceneIndex,
-    'is_ai_used': isAiUsed ? 'true' : 'false',
+    'scene_index': 1,
     'word_count': wordCount,
-    'generation_time': sceneIndex === 1 ? generationDuration : undefined,
-    'generation_time_step2': sceneIndex >= 2 ? generationDuration : undefined
+    'generation_time': generationDuration
   });
-  console.log(`✅ [GA4] scene_generate_complete 추적: Scene ${sceneIndex}`, { generationDuration, wordCount });
+  console.log("✅ [GA4] scene_generate_complete 추적:", { generationDuration, wordCount });
 };
 
 /**
@@ -2470,19 +2393,16 @@ const trackSceneGenerateComplete = (startTime: number, wordCount: number, sceneI
  */
 
 // 1. 유저가 씬에서 [Save] 버튼을 누를 때 (편집 여부 무관)
-const trackSceneSaveEdit = (storyId: string, sceneIdx: number, isUpdate: boolean, charCount: number = 0, editType: string = 'unknown', editDuration: number = 0): void => {
+const trackSceneSaveEdit = (storyId: string, sceneIdx: number, isUpdate: boolean, charCount: number = 0): void => {
   if (typeof window === 'undefined' || !(window as any).gtag) return;
 
   (window as any).gtag('event', 'scene_save_edit', {
     'summon_visitor_id': localStorage.getItem('summon_visitor_id'),
     'content_id': storyId,
     'scene_index': sceneIdx,
-    'scene_node': sceneIdx,
     'is_update': isUpdate ? 'true' : 'false',
     'edit_char_count': charCount,
-    'save_location': 'editor_main',
-    'current_scene_edit_type': editType,
-    'edit_duration': editDuration
+    'save_location': 'editor_main'
   });
   console.log(`💾 [GA4] scene_save_edit: Scene ${sceneIdx}, isUpdate=${isUpdate}, ${charCount} chars`);
 };
@@ -2535,18 +2455,14 @@ const trackContinueClick = (currentSceneIndex: number, timeOnScene: number): voi
 };
 
 // 2. 이어쓰기 화면에서 AI 스토리 흐름 제안 클릭 시
-const trackContinueAiAutofill = (flowType: string, sceneIndex: number, filledFields: string[] = []): void => {
+const trackContinueAiAutofill = (flowType: string, sceneIndex: number): void => {
   if (typeof window === 'undefined' || !(window as any).gtag) return;
 
   (window as any).gtag('event', 'continue_ai_autofill', {
     'summon_visitor_id': localStorage.getItem('summon_visitor_id'),
     'flow_type': flowType,
     'scene_index': sceneIndex,
-    'scene_node': sceneIndex,
-    'is_ai_used': 'true',
-    'ai_used': 'true',
-    'context': 'mid_story',
-    'field_id': filledFields.join(',')
+    'ai_used': 'true'
   });
   console.log(`✅ [GA4] continue_ai_autofill 추적: ${flowType}, Scene ${sceneIndex}`);
 };
@@ -2558,7 +2474,6 @@ const trackNextSceneConfirm = (index: number, isAiSuggested: boolean, isEdited: 
   (window as any).gtag('event', 'next_scene_confirm', {
     'summon_visitor_id': localStorage.getItem('summon_visitor_id'),
     'scene_index': index,
-    'scene_node': index,
     'ai_suggest_used': isAiSuggested ? 'true' : 'false',
     'edit_existing': isEdited ? 'true' : 'false'
   });
@@ -4440,12 +4355,8 @@ export default function CallNAskUnified({
   // 🏠 Step 123: 명시적 ViewMode 상태 (데이터 기반 -> 상태 기반 렌더링)
   // 'HOME': 뉴스 카드 목록 (Empty State)
   // 'CHAT': 대화 화면
-  const [viewMode, setViewMode] = useState<"HOME" | "CHAT" | "FIRST_STORY">("HOME");
-  const viewModeRef = useRef<"HOME" | "CHAT" | "FIRST_STORY">("HOME");
-  
-  // V609: Dual-Path Onboarding 상태
-  const [autoFillDemoActive, setAutoFillDemoActive] = useState(false);
-  const [firstVisitCharacters, setFirstVisitCharacters] = useState<string[]>([]);
+  const [viewMode, setViewMode] = useState<"HOME" | "CHAT">("HOME");
+  const viewModeRef = useRef<"HOME" | "CHAT">("HOME");
 
   // 🎯 계층형 질문 시스템: hierarchicalQuestionsActive ref 동기화
   useEffect(() => {
@@ -4814,7 +4725,6 @@ export default function CallNAskUnified({
 
   // 🚀 GA4: Story Setup tracking refs
   const aiUsedForSetupRef = useRef<boolean>(false);
-  const aiUsedForContinueRef = useRef<boolean>(false); // 🚀 GA4: 이어쓰기 AI 사용 여부 추적
   const setupStartTimeRef = useRef<number>(Date.now());
   const loadingStartTimeRef = useRef<number>(0);
   const editStartTimeRef = useRef<number>(0); // 🚀 GA4: 편집 모드 시작 시간 추적
@@ -7192,14 +7102,6 @@ export default function CallNAskUnified({
     }
 
     // 🎬 V117.0: Edit 모드 - 기존 Scene 수정 및 재생성
-    // 🎬 V599 DEBUG: 편집 모드 조건 검사
-    console.log("[🎬 V599 DEBUG] Edit mode condition check:", {
-      directorsNoteMode,
-      focusedSceneIndex,
-      isEditMode: directorsNoteMode === "edit",
-      hasFocusedScene: focusedSceneIndex !== null,
-      willEnterEditBlock: directorsNoteMode === "edit" && focusedSceneIndex !== null,
-    });
     if (directorsNoteMode === "edit" && focusedSceneIndex !== null) {
       const scene = sceneHistory[focusedSceneIndex];
       if (!scene) {
@@ -7278,12 +7180,6 @@ export default function CallNAskUnified({
       // 🎬 V119.2 FIX: 재생성 가드를 DB 삭제 **전에** 설정
       // 이렇게 해야 DB 삭제 중 useQuery refetch가 발생해도 메시지 동기화가 차단됨
       regenerationStartIndexRef.current = startIdx;
-      // 🎬 V603: 보관함 로드 보호 플래그 해제 - regeneration 후 새 메시지가 displayedMessages에 반영되도록
-      loadedDisplayedMessagesLengthRef.current = 0;
-      console.log("[🎬 V603] loadedDisplayedMessagesLengthRef reset to 0 for regeneration");
-      // 🎬 V604: watchModeTurns 초기화 - 화면에 기존 콘텐츠가 남지 않도록
-      setWatchModeTurns([]);
-      console.log("[🎬 V604] watchModeTurns cleared for regeneration");
       // 🎬 V572: 재생성 시작 시 sessionStartTimeRef를 10초 전으로 강제 리셋
       // 새 AI 메시지가 Step 126 세션 필터링을 확실히 통과하도록 함
       sessionStartTimeRef.current = Date.now() - 10000;
@@ -7404,17 +7300,6 @@ export default function CallNAskUnified({
         directorsNoteFields.coreSituation.trim() ||
         directorsNoteFields.plot.trim() ||
         `Scene ${scene.sceneNumber} regenerate`;
-      // 🎬 V598: Edit 모드에서도 scenarioFields 동기화 (AI 프롬프트 생성 시 참조됨)
-      setScenarioFields((prev) => ({
-        ...prev,
-        time: directorsNoteFields.time || prev.time,
-        location: directorsNoteFields.location || prev.location,
-        plot: directorsNoteFields.plot || prev.plot,
-        worldview: directorsNoteFields.worldview || prev.worldview,
-        coreSituation: directorsNoteFields.coreSituation || prev.coreSituation,
-      }));
-
-
       toast({
         title: t("callnask:toast.sceneRegenerating", {
           number: scene.sceneNumber,
@@ -7424,13 +7309,7 @@ export default function CallNAskUnified({
 
       
       console.log(`[🎬 V568] Calling submitQuestion for scene regeneration: "${regeneratePrompt.substring(0, 50)}..."`);
-      submitQuestion(regeneratePrompt, true, undefined, undefined, undefined, undefined, {
-        time: directorsNoteFields.time,
-        location: directorsNoteFields.location,
-        worldview: directorsNoteFields.worldview,
-        plot: directorsNoteFields.plot,
-        coreSituation: directorsNoteFields.coreSituation,
-      });
+      submitQuestion(regeneratePrompt, true);
       return;
     }
 
@@ -9111,7 +8990,6 @@ export default function CallNAskUnified({
             },
             createdBy: "guest",
             authorId: authorUuid,
-            isAdultContent: fanfic.fanficOptions?.adultContent || false,  // V607: 성인 콘텐츠 여부
           }),
         });
 
@@ -9329,7 +9207,6 @@ export default function CallNAskUnified({
             isAnonymized,
             storyTemplate: storyTemplate || undefined,
             characterMetadata: characterMetadata || undefined,
-            isAdultContent: scenarioOptionsV2?.adultContent || fanficOptions?.adultContent || false,  // V607: 성인 콘텐츠 여부
           }),
         });
 
@@ -9397,9 +9274,6 @@ export default function CallNAskUnified({
       selectedCountry,
       toast,
       i18n.language,
-    selectedCountry,
-    viewMode,
-    storyLanguage,
     ],
   );
 
@@ -9767,7 +9641,7 @@ export default function CallNAskUnified({
 
       // 🚀 GA4: Save 버튼 클릭 시 항상 추적 (편집 여부 무관)
       {
-        const sceneIndex = sceneHistory.length > 0 ? sceneHistory.length : 1;
+        const sceneIndex = displayedMessages.length > 0 ? displayedMessages.length : 1;
         const hasEdits = editStartTimeRef.current > 0;
         const allContent = hasEdits
           ? Object.values(directorEditedMessages)
@@ -9776,10 +9650,7 @@ export default function CallNAskUnified({
           : '';
         const charCount = hasEdits ? allContent.length : 0;
         const isUpdate = sceneIndex > 1; // 2번째 씬부터는 업데이트
-        // 🎯 V600: editType 결정 - user_add_only(AI 미사용+편집), user_edit_ai(AI 사용+편집), ai_only(AI 사용+미편집)
-        const editType = !aiUsedForSetupRef.current ? 'user_add_only' : (hasEdits ? 'user_edit_ai' : 'ai_only');
-        const editDuration = editStartTimeRef.current > 0 ? Math.round((Date.now() - editStartTimeRef.current) / 1000) : 0;
-        trackSceneSaveEdit(editingFanficId || 'unknown', sceneIndex, isUpdate, charCount, editType, editDuration);
+        trackSceneSaveEdit(editingFanficId || 'unknown', sceneIndex, isUpdate, charCount);
       }
 
       toast({
@@ -10305,8 +10176,8 @@ export default function CallNAskUnified({
           // HOME에서는 새 팬픽이므로 현재 UI 언어 사용, CHAT에서는 기존 스토리 언어 유지
           languageCode:
             viewMode === "HOME"
-              ? (i18n.language || selectedCountry || "ko")
-              : (storyLanguage || i18n.language || selectedCountry || "ko"),
+              ? (i18n.language || countryConfig.languageCode || "ko")
+              : (storyLanguage || i18n.language || countryConfig.languageCode || "ko"),
           // V128.0: 사용자가 이미 입력한 필드 전달 (덮어쓰기 방지)
           existingFields: {
             coreSituation: scenarioFields.coreSituation?.trim() || null,
@@ -10376,10 +10247,6 @@ export default function CallNAskUnified({
       setScenarioAutoRecommendCooldown(shortCooldown);
 
       const totalFilled = fieldsToFill.length + emptyDropdowns.length;
-      
-      // 🎯 V600: GA4 field_id tracking - AI가 채운 필드 목록
-      const filledFieldsList = [...fieldsToFill, ...emptyDropdowns];
-      trackSetupAiAutofill(selectedGenre || "unknown", filledFieldsList);
       toast({
         title: t("callnask:toast.aiRecommendComplete"),
         description: t("callnask:toast.fieldsFilledDescription", {
@@ -10411,9 +10278,6 @@ export default function CallNAskUnified({
     scenarioFields,
     scenarioOptionsV2,
     i18n.language,
-    selectedCountry,
-    viewMode,
-    storyLanguage,
   ]);
 
   // 🎬 V98.7: 쿨다운 시간 포맷
@@ -11263,18 +11127,6 @@ export default function CallNAskUnified({
       return;
     }
 
-    // 🎬 V602.3: Regeneration 완료 직후에는 세션 필터링 우회하여 서버 메시지 즉시 표시
-    if (regenerationJustCompletedRef.current && messages.length > 0 && displayedMessages.length === 0) {
-      console.log(`[🎬 V602.3] Regeneration completed - forcing ${messages.length} messages to displayedMessages`);
-      setDisplayedMessages(messages);
-      lastMessageIdsRef.current = messages.map((m: any) => m.id).join(",");
-      lastDisplayedIdRef.current = messages[messages.length - 1]?.id || 0;
-      // 강제 표시 후 플래그 리셋
-      regenerationJustCompletedRef.current = false;
-      console.log("[🎬 V602.3] regenerationJustCompletedRef reset after force display");
-      return;
-    }
-
     // 🎬 V119.2: Scene 재생성 중에는 서버 메시지 동기화 차단
     // regenerationStartIndexRef가 설정되어 있으면 재생성 진행 중
     // 이 상태에서 useQuery refetch가 발생해도 삭제된 메시지가 다시 표시되지 않음
@@ -11927,9 +11779,6 @@ export default function CallNAskUnified({
     const langCode = COUNTRY_CONFIGS[country].languageCode;
     i18n.changeLanguage(langCode);
     localStorage.setItem("i18nextLng", langCode);
-
-    // 🌐 V545.3: 언어 변경 시 storyLanguage 리셋 - 새 첫씬 생성 시 변경된 언어 적용
-    setStoryLanguage(null);
 
     // Invalidate all news queries to force refetch with new country
     queryClient.invalidateQueries({ queryKey: ["/api/news"] });
@@ -13044,15 +12893,6 @@ export default function CallNAskUnified({
       const prevRegeneration = regenerationStartIndexRef.current;
       setViewMode("CHAT");
       viewModeRef.current = "CHAT";
-      // 🎬 V602: regeneration 완료 시 즉시 동기화 플래그 설정 - displayedMessages 강제 갱신 트리거
-      if (prevRegeneration !== null) {
-        regenerationJustCompletedRef.current = true;
-        console.log("[🎬 V602] regenerationJustCompletedRef set to TRUE for message sync");
-        setTimeout(() => {
-          regenerationJustCompletedRef.current = false;
-          console.log("[🎬 V602.1] regenerationJustCompletedRef reset to FALSE after 2s");
-        }, 2000);
-      }
       regenerationStartIndexRef.current = null;
       console.log(`[✅ V596] All guards cleared: viewMode=${prevViewMode}->CHAT, regeneration=${prevRegeneration}->null`);
       // 🛑 Step 122: "홈으로" 버튼 클릭 후에는 캐시 업데이트 차단
@@ -13127,48 +12967,22 @@ export default function CallNAskUnified({
         return;
       }
 
-      // 🚀 GA4: 씬 생성 완료 추적 (모든 씬)
+      // 🚀 GA4: 첫 번째 씬 생성 완료 추적
       if (loadingStartTimeRef.current > 0) {
-        // 씬 생성 완료 시 추적 (loadingStartTimeRef는 Next 버튼 클릭 시에만 설정됨)
+        // 첫 씬 생성인 경우에만 추적 (loadingStartTimeRef는 Next 버튼 클릭 시에만 설정됨)
         const contentText = data?.content || data?.response || data?.message || '';
         const wordCount = typeof contentText === 'string' 
           ? contentText.split(/\s+/).filter((w: string) => w.length > 0).length 
           : 0;
-        // 🎬 V600.1: sceneHistory의 실제 마지막 씬 번호 사용 (재생성 모드 지원)
-        const lastScene = sceneHistory[sceneHistory.length - 1]; const currentSceneIndex = lastScene?.sceneNumber ?? (sceneHistory.length + 1); const isAiUsedForThisScene = currentSceneIndex === 1 ? aiUsedForSetupRef.current : aiUsedForContinueRef.current; trackSceneGenerateComplete(loadingStartTimeRef.current, wordCount, currentSceneIndex, isAiUsedForThisScene); if (currentSceneIndex >= 2) aiUsedForContinueRef.current = false;
+        trackFirstSceneSuccess(loadingStartTimeRef.current, wordCount);
         loadingStartTimeRef.current = 0; // 중복 추적 방지
       }
 
       // 🔧 Fix: 로딩은 mutation 호출 전에 설정됨 (여기서 제거)
-      // 🎬 V601.0: refetchQueries 제거 - SSE가 이미 queryClient.setQueryData로 캐시를 직접 업데이트함
-      // onSuccess 시점에 SSE 메시지가 아직 모두 도착하지 않았을 수 있어 race condition 발생
-      // SSE hook (useSSE.ts)의 group_chat_message 핸들러가 캐시 업데이트를 담당
-      
-      // 🛡️ V601.1: SSE 실패 시 fallback - 15초 후 강제 refetch
-      // SSE 연결이 끊어지거나 지연되는 경우 안전하게 메시지 동기화
-      const lastMessageId = displayedMessages[displayedMessages.length - 1]?.id || 0;
-      setTimeout(() => {
-        if (!isComponentMountedRef.current) return;
-        if (isResettingRef.current) return;
-        // URL 기반 query key (실제 API 엔드포인트)
-        const urlKey = [`/api/embed/${embedCode}/messages`];
-        const cachedMessages = queryClient.getQueryData<any[]>(urlKey) || [];
-        const currentLastId = cachedMessages[cachedMessages.length - 1]?.id || 0;
-        // 마지막 메시지 ID가 변경되지 않았으면 SSE가 실패했을 가능성
-        if (currentLastId === lastMessageId) {
-          console.log(`[🛡️ V601.1] SSE fallback triggered - no new messages after 15s (lastId: ${lastMessageId})`);
-          // 두 가지 query key 패턴 모두 invalidate (UI 동기화 보장)
-          queryClient.invalidateQueries({ queryKey: urlKey });
-          queryClient.invalidateQueries({ queryKey: ['embed', embedCode, 'messages'] });
-          // 🎬 V602.2: regeneration 완료 후 캐시 데이터를 displayedMessages로 강제 동기화
-          if (regenerationJustCompletedRef.current && cachedMessages.length > 0) {
-            console.log(`[🎬 V602.2] Force sync displayedMessages from cache: ${cachedMessages.length} messages`);
-            setDisplayedMessages(cachedMessages);
-            lastMessageIdsRef.current = cachedMessages.map((m: any) => m.id).join(",");
-            lastDisplayedIdRef.current = cachedMessages[cachedMessages.length - 1]?.id || 0;
-          }
-        }
-      }, 15000);
+      // 🛡️ V593.0: refetchQueries로 변경 - invalidateQueries는 즉시 refetch를 보장하지 않음
+      queryClient.refetchQueries({
+        queryKey: ["embed", embedCode, "messages", chatSessionIdRef.current],
+      });
 
     },
     onError: (error: any) => {
@@ -13468,7 +13282,6 @@ export default function CallNAskUnified({
     if (
       isWaitingForResponse ||
       sendMessageMutation.isPending ||
-                      isDirectorsNoteAILoading ||
       scenarioMutation.isPending
     ) {
       // 🎯 Step 69: 응답 대기 시 칩 삭제하지 않음 - 팔로업 시 기존 칩 보존
@@ -13499,7 +13312,6 @@ export default function CallNAskUnified({
     if (
       isWaitingForResponse ||
       sendMessageMutation.isPending ||
-                      isDirectorsNoteAILoading ||
       scenarioMutation.isPending
     ) {
       // console.log(`[🎭 Step 46] GUARD: waiting for response, skipping`);
@@ -13882,13 +13694,6 @@ export default function CallNAskUnified({
     displayTopic?: string,
     searchQuery?: string,
     newsCardSnapshot?: NewsItem,
-    overrideSettings?: {
-      time?: string;
-      location?: string;
-      worldview?: string;
-      plot?: string;
-      coreSituation?: string;
-    },
     replyToData?: {
       messageId: number;
       agentName: string;
@@ -13919,7 +13724,6 @@ export default function CallNAskUnified({
     // 🎯 Step 206 Fix: ref 기반 동기적 가드 (React 상태 업데이트 전 race condition 방지)
     if (
       sendMessageMutation.isPending ||
-                      isDirectorsNoteAILoading ||
       isWaitingForResponse ||
       isWaitingForResponseRef.current ||
       scenarioMutation.isPending ||
@@ -14307,7 +14111,7 @@ export default function CallNAskUnified({
 
       // 🎬 V116.0: coreSituation 우선순위 - directorsNoteFields (최신) > scenarioFields (기존)
       const activeSituation =
-        overrideSettings?.coreSituation || directorsNoteFields.coreSituation ||
+        directorsNoteFields.coreSituation ||
         scenarioFields.coreSituation ||
         undefined;
 
@@ -14366,16 +14170,9 @@ export default function CallNAskUnified({
             currentSceneLabel = `${baseSceneNumber}-${extensionCount + 1}`;
             console.log(`[🎬 Step 1] Scene extension: ${currentSceneLabel}`);
           } else {
-            // 🎬 V600 Fix: 재생성 모드일 때 기존 씬 번호 유지
-            if (regenerationStartIndexRef.current !== null && sceneHistory[regenerationStartIndexRef.current]) {
-              const regeneratingScene = sceneHistory[regenerationStartIndexRef.current];
-              currentSceneLabel = `${regeneratingScene.sceneNumber}`;
-              console.log(`[🎬 V600] Scene regeneration: keeping scene ${currentSceneLabel}`);
-            } else {
-              // 새 Scene: 다음 번호
-              currentSceneLabel = `${currentSceneNumber + 1}`;
-              console.log(`[🎬 Step 1] New scene: ${currentSceneLabel}`);
-            }
+            // 새 Scene: 다음 번호
+            currentSceneLabel = `${currentSceneNumber + 1}`;
+            console.log(`[🎬 Step 1] New scene: ${currentSceneLabel}`);
           }
         }
       }
@@ -14398,9 +14195,9 @@ export default function CallNAskUnified({
             ? lastScene.characters
             : undefined;
       const inheritedTime =
-        overrideSettings?.time || scenarioFields.time || lastScene?.settings?.time || undefined;
+        scenarioFields.time || lastScene?.settings?.time || undefined;
       const inheritedLocation =
-        overrideSettings?.location || scenarioFields.location || lastScene?.settings?.location || undefined;
+        scenarioFields.location || lastScene?.settings?.location || undefined;
 
       // 🎬 V520.10: 창작 장르 판별 - 무조건 fanficOptions 전송 (대소문자 정규화)
       const isCreativeGenre =
@@ -14546,8 +14343,8 @@ export default function CallNAskUnified({
       const scenarioContext = {
         time: inheritedTime,
         location: inheritedLocation,
-        worldview: overrideSettings?.worldview || scenarioFields.worldview || undefined,
-        plot: overrideSettings?.plot || scenarioFields.plot || undefined,
+        worldview: scenarioFields.worldview || undefined,
+        plot: scenarioFields.plot || undefined,
         characters: inheritedCharacters, // 🎬 V520.10: 이전 Scene에서 상속
         // 🌐 V545: activeScenarioGenreRef 우선 사용 - 보관함에서 로드한 팬픽의 장르 유지
         genre: activeScenarioGenreRef.current || selectedGenre || undefined,
@@ -15537,7 +15334,7 @@ export default function CallNAskUnified({
         {/* 왼쪽: 내 보관함 버튼 */}
         <button
           type="button"
-          onClick={() => { trackLibraryVisit(savedFanficsList); setShowFanficLibrary(true); }}
+          onClick={() => setShowFanficLibrary(true)}
           className="flex items-center justify-center gap-2 px-4 py-3 rounded-lg font-medium transition-all bg-white/80 border border-pink-400 text-pink-600 hover:bg-white hover:border-pink-500 flex-shrink-0"
           data-testid="button-fanfic-library-footer"
         >
@@ -15556,6 +15353,7 @@ export default function CallNAskUnified({
             onClick={() => {
             
               // 기존 기능 실행
+              trackSetupAiAutofill(selectedGenre || "unknown");
               aiUsedForSetupRef.current = true;
               requestScenarioAutoRecommend();
             }}
@@ -15728,7 +15526,7 @@ export default function CallNAskUnified({
               // V557: title은 저장 시 자동 생성 - NEXT 클릭 시 설정하지 않음
               // 🚀 GA4: Track first scene confirm and set loading time
               const setupTime = Math.floor((Date.now() - setupStartTimeRef.current) / 1000);
-              trackFirstSceneConfirm(aiUsedForSetupRef.current, selectedGenre || "unknown", setupTime, characterInputChips.length);
+              trackFirstSceneConfirm(aiUsedForSetupRef.current, selectedGenre || "unknown", setupTime);
               loadingStartTimeRef.current = Date.now();
 
               submitQuestion(topic, false, characterInputChips[0]);
@@ -16156,6 +15954,10 @@ export default function CallNAskUnified({
                       ? fanficOptions.trope.length > 0
                       : true);
 
+                  // 모든 필드가 채워져 있으면 아무것도 하지 않음
+                  if (hasTone && hasStyle && hasPlot && hasTrope) {
+                    return;
+                  }
 
                   // AI 추천 - 빈 필드만 채움
                   const suggestions: FanficOptions["aiSuggested"] = {
@@ -16220,26 +16022,44 @@ export default function CallNAskUnified({
                   const preset = genrePresets[selectedGenre];
 
                   // 빈 필드만 채움
-                  // V609: 무한 재생성 - 모든 필드 항상 새 값 설정
-                  newOptions.tone = [preset.tone];
-                  suggestions.tone = [preset.tone];
-                  // style
-                  newOptions.style = [preset.style];
-                  suggestions.style = [preset.style];
-
-                  // plot
-                  newOptions.plot = [preset.plot];
-                  suggestions.plot = [preset.plot];
-
-                  // trope
-                  newOptions.trope = [preset.trope];
-                  suggestions.trope = [preset.trope];
-
+                  if (!hasTone) {
+                    newOptions.tone = [preset.tone];
+                    suggestions.tone = [preset.tone];
+                  }
+                  if (!hasStyle) {
+                    newOptions.style = [preset.style];
+                    suggestions.style = [preset.style];
+                  }
+                  if (!hasPlot) {
+                    newOptions.plot = [preset.plot];
+                    suggestions.plot = [preset.plot];
+                  }
+                  if (!hasTrope) {
+                    newOptions.trope = [preset.trope];
+                    suggestions.trope = [preset.trope];
+                  }
 
                   newOptions.aiSuggested = suggestions;
                   setFanficOptions(newOptions);
                 }}
-                disabled={false}
+                disabled={
+                  fanficOptions.tone &&
+                  (Array.isArray(fanficOptions.tone)
+                    ? fanficOptions.tone.length > 0
+                    : true) &&
+                  fanficOptions.style &&
+                  (Array.isArray(fanficOptions.style)
+                    ? fanficOptions.style.length > 0
+                    : true) &&
+                  fanficOptions.plot &&
+                  (Array.isArray(fanficOptions.plot)
+                    ? fanficOptions.plot.length > 0
+                    : true) &&
+                  fanficOptions.trope &&
+                  (Array.isArray(fanficOptions.trope)
+                    ? fanficOptions.trope.length > 0
+                    : true)
+                }
                 className={`px-2 py-1 text-xs rounded border transition-all ${
                   fanficOptions.tone &&
                   (Array.isArray(fanficOptions.tone)
@@ -17376,7 +17196,6 @@ export default function CallNAskUnified({
               style={{ height: "48px", maxHeight: "120px", overflowY: "auto" }}
               disabled={
                 sendMessageMutation.isPending ||
-                      isDirectorsNoteAILoading ||
                 isWaitingForResponse ||
                 disambiguateMutation.isPending ||
                 confirmCharacterMutation.isPending
@@ -17418,7 +17237,6 @@ export default function CallNAskUnified({
             disabled={
               !messageInput.trim() ||
               sendMessageMutation.isPending ||
-                      isDirectorsNoteAILoading ||
               isWaitingForResponse ||
               disambiguateMutation.isPending ||
               confirmCharacterMutation.isPending
@@ -17630,40 +17448,6 @@ export default function CallNAskUnified({
     <>
       {/* 🎭 Onboarding Modal - First-time visitor welcome */}
       <OnboardingModal />
-      {/* 🎭 V608: Character Onboarding Modal - 인물 입력 후 Auto-fill */}
-      {/* 🎭 V609: First Visit Story View - 첫 방문자 전체 화면 소설 생성 */}
-      {viewMode === "FIRST_STORY" && (
-        <FirstVisitStoryView
-          characters={firstVisitCharacters}
-          language={i18n.language || countryConfig.languageCode || "ko"}
-          onGoHome={() => {
-            setViewMode("HOME");
-          }}
-        />
-      )}
-      <CharacterOnboardingModal
-        language={i18n.language || countryConfig.languageCode || "ko"}
-        onComplete={(chars, isFirstVisit) => {
-          if (chars.length > 0) {
-            setCharacterInputChips(chars);
-            
-            if (isFirstVisit) {
-              // Path A: 첫 방문자 - 전체 화면 소설 생성 모드
-              setFirstVisitCharacters(chars);
-              setViewMode("FIRST_STORY");
-              console.log('[V609] Path A: First visit - entering full story mode');
-            } else {
-              // Path B: 재방문자 - 대시보드 자동 설정 시연
-              setAutoFillDemoActive(true);
-              setTimeout(() => {
-                const autoFillBtn = document.querySelector('[data-testid="button-ai-autofill"]') as HTMLButtonElement;
-                if (autoFillBtn) { autoFillBtn.click(); } else { console.warn('[V609] Auto-fill button not found'); }
-              }, 300);
-              console.log('[V609] Path B: Returning visitor - dashboard demo');
-            }
-          }
-        }}
-      />
       {/* 🎭 V500.0: Phase 5 - 유저 프로필(나) 설정 모달 */}
       <UserPersonaModal
         open={showUserPersonaModal}
@@ -18285,7 +18069,7 @@ export default function CallNAskUnified({
                       isCreativeGenreFE(selectedGenre) &&
                       savedFanficsList.length > 0 && (
                         <button
-                          onClick={() => { trackLibraryVisit(savedFanficsList); setShowFanficLibrary(true); }}
+                          onClick={() => setShowFanficLibrary(true)}
                           className="flex-shrink-0 flex items-center gap-1 px-2 sm:px-3 py-2 text-sm font-medium text-purple-700 bg-white border border-purple-300 rounded-lg hover:bg-purple-100 hover:border-purple-400 transition-colors"
                           data-testid="button-fanfic-library"
                         >
@@ -18808,7 +18592,6 @@ export default function CallNAskUnified({
                                 placeholder="종목명/티커 입력 (예: AAPL, 테슬라)"
                                 disabled={
                                   sendMessageMutation.isPending ||
-                      isDirectorsNoteAILoading ||
                                   isWaitingForResponse
                                 }
                                 className="h-10 pl-10 pr-3 text-sm bg-slate-900/50 border-slate-600 text-white placeholder:text-slate-500 focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500/20"
@@ -19036,7 +18819,6 @@ export default function CallNAskUnified({
                                       data-testid={`news-item-${news.id}`}
                                       disabled={
                                         sendMessageMutation.isPending ||
-                      isDirectorsNoteAILoading ||
                                         isWaitingForResponse
                                       }
                                     >
@@ -19145,7 +18927,6 @@ export default function CallNAskUnified({
                                   data-testid={`recommended-betting-${recommendedNews.id}`}
                                   disabled={
                                     sendMessageMutation.isPending ||
-                      isDirectorsNoteAILoading ||
                                     isWaitingForResponse
                                   }
                                 >
@@ -19284,7 +19065,6 @@ export default function CallNAskUnified({
                                   data-testid={`news-item-${news.id}`}
                                   disabled={
                                     sendMessageMutation.isPending ||
-                      isDirectorsNoteAILoading ||
                                     isWaitingForResponse
                                   }
                                 >
@@ -19855,7 +19635,6 @@ export default function CallNAskUnified({
                                 }
                                 disabled={
                                   sendMessageMutation.isPending ||
-                      isDirectorsNoteAILoading ||
                                   isWaitingForResponse
                                 }
                                 rows={1}
@@ -19876,7 +19655,6 @@ export default function CallNAskUnified({
                               disabled={
                                 !messageInput.trim() ||
                                 sendMessageMutation.isPending ||
-                      isDirectorsNoteAILoading ||
                                 isWaitingForResponse
                               }
                               size="sm"
@@ -19884,7 +19662,6 @@ export default function CallNAskUnified({
                               data-testid="button-submit-inline-reply"
                             >
                               {sendMessageMutation.isPending ||
-                      isDirectorsNoteAILoading ||
                               isWaitingForResponse ? (
                                 <Loader2 className="w-4 h-4 animate-spin" />
                               ) : (
@@ -22764,8 +22541,7 @@ export default function CallNAskUnified({
                     <button
                       onClick={handleOpenDirectorsNote}
                       disabled={
-                        sendMessageMutation.isPending ||
-                      isDirectorsNoteAILoading || isWaitingForResponse
+                        sendMessageMutation.isPending || isWaitingForResponse
                       }
                       className="flex-1 py-3 bg-gradient-to-r from-purple-600 to-fuchsia-500 hover:from-purple-500 hover:to-fuchsia-400 rounded-xl text-white font-medium disabled:opacity-50 disabled:cursor-not-allowed transition-all text-sm flex items-center justify-center gap-2"
                       data-testid="button-directors-note"
@@ -22793,8 +22569,7 @@ export default function CallNAskUnified({
                         setCustomQuestionInput("");
                       }}
                       disabled={
-                        sendMessageMutation.isPending ||
-                      isDirectorsNoteAILoading || isWaitingForResponse
+                        sendMessageMutation.isPending || isWaitingForResponse
                       }
                       className="flex-1 py-3 bg-teal-600 hover:bg-teal-500 rounded-xl text-white font-medium disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-sm"
                       data-testid="button-ask"
@@ -22846,8 +22621,7 @@ export default function CallNAskUnified({
                         rows={4}
                         autoFocus
                         disabled={
-                          sendMessageMutation.isPending ||
-                      isDirectorsNoteAILoading || isWaitingForResponse
+                          sendMessageMutation.isPending || isWaitingForResponse
                         }
                       />
                       <div className="flex gap-3">
@@ -22879,7 +22653,6 @@ export default function CallNAskUnified({
                           disabled={
                             !customQuestionInput.trim() ||
                             sendMessageMutation.isPending ||
-                      isDirectorsNoteAILoading ||
                             isWaitingForResponse
                           }
                           className="flex-1 py-3 bg-teal-600 hover:bg-teal-500 disabled:bg-slate-700 disabled:text-slate-500 text-white rounded-xl transition-colors font-medium"
@@ -22948,7 +22721,6 @@ export default function CallNAskUnified({
                               }}
                               disabled={
                                 sendMessageMutation.isPending ||
-                      isDirectorsNoteAILoading ||
                                 isWaitingForResponse
                               }
                               className="w-full text-left p-4 bg-slate-800/50 hover:bg-slate-700 disabled:opacity-50 disabled:cursor-not-allowed border border-slate-700 rounded-xl transition-colors"
@@ -23771,7 +23543,7 @@ export default function CallNAskUnified({
                       onClick={() =>
                         setShowAIRecommendOptions(!showAIRecommendOptions)
                       }
-                      disabled={isDirectorsNoteAILoading || isScenarioFieldsLoading}
+                      disabled={isDirectorsNoteAILoading}
                       className={`w-full py-3 bg-purple-600 hover:bg-purple-500 disabled:bg-slate-700 text-white font-medium rounded-xl transition-all flex items-center justify-center gap-2 text-sm ${showAIRecommendOptions ? "ring-2 ring-purple-400" : ""}`}
                       data-testid="button-scene-transition"
                     >
@@ -23844,8 +23616,8 @@ export default function CallNAskUnified({
                             {/* 1. 장면 심화 */}
                             <button
                               onClick={() => {
-                                aiUsedForContinueRef.current = true; setSelectedDevelopmentMode("deepen");
-                                trackContinueAiAutofill("deepen", sceneHistory.length, ["deepen"]);
+                                setSelectedDevelopmentMode("deepen");
+                                trackContinueAiAutofill("deepen", sceneHistory.length);
                                 handleDirectorsNoteAIRecommend("deepen");
                                 setShowAIRecommendOptions(false);
                               }}
@@ -23871,8 +23643,8 @@ export default function CallNAskUnified({
                             {/* 2. 상황 진전 */}
                             <button
                               onClick={() => {
-                                aiUsedForContinueRef.current = true; setSelectedDevelopmentMode("progress");
-                                trackContinueAiAutofill("progress", sceneHistory.length, ["progress"]);
+                                setSelectedDevelopmentMode("progress");
+                                trackContinueAiAutofill("progress", sceneHistory.length);
                                 handleDirectorsNoteAIRecommend("progress");
                                 setShowAIRecommendOptions(false);
                               }}
@@ -23898,8 +23670,8 @@ export default function CallNAskUnified({
                             {/* 3. 장소 이동 */}
                             <button
                               onClick={() => {
-                                aiUsedForContinueRef.current = true; setSelectedDevelopmentMode("relocate");
-                                trackContinueAiAutofill("relocate", sceneHistory.length, ["relocate"]);
+                                setSelectedDevelopmentMode("relocate");
+                                trackContinueAiAutofill("relocate", sceneHistory.length);
                                 handleDirectorsNoteAIRecommend("relocate");
                                 setShowAIRecommendOptions(false);
                               }}
@@ -23926,8 +23698,8 @@ export default function CallNAskUnified({
                             {/* 4. 시간 경과 */}
                             <button
                               onClick={() => {
-                                aiUsedForContinueRef.current = true; setSelectedDevelopmentMode("timeskip");
-                                trackContinueAiAutofill("timeskip", sceneHistory.length, ["timeskip"]);
+                                setSelectedDevelopmentMode("timeskip");
+                                trackContinueAiAutofill("timeskip", sceneHistory.length);
                                 handleDirectorsNoteAIRecommend("timeskip");
                                 setShowAIRecommendOptions(false);
                               }}
@@ -23954,8 +23726,8 @@ export default function CallNAskUnified({
                             {/* 5. 사건 발생 */}
                             <button
                               onClick={() => {
-                                aiUsedForContinueRef.current = true; setSelectedDevelopmentMode("event");
-                                trackContinueAiAutofill("event", sceneHistory.length, ["event"]);
+                                setSelectedDevelopmentMode("event");
+                                trackContinueAiAutofill("event", sceneHistory.length);
                                 handleDirectorsNoteAIRecommend("event");
                                 setShowAIRecommendOptions(false);
                               }}
@@ -23981,8 +23753,8 @@ export default function CallNAskUnified({
                             {/* 6. 시점 변경 */}
                             <button
                               onClick={() => {
-                                aiUsedForContinueRef.current = true; setSelectedDevelopmentMode("perspective");
-                                trackContinueAiAutofill("perspective", sceneHistory.length, ["perspective"]);
+                                setSelectedDevelopmentMode("perspective");
+                                trackContinueAiAutofill("perspective", sceneHistory.length);
                                 handleDirectorsNoteAIRecommend("perspective");
                                 setShowAIRecommendOptions(false);
                               }}
@@ -24009,8 +23781,8 @@ export default function CallNAskUnified({
                             {/* 7. 장면 종결 */}
                             <button
                               onClick={() => {
-                                aiUsedForContinueRef.current = true; setSelectedDevelopmentMode("conclude");
-                                trackContinueAiAutofill("conclude", sceneHistory.length, ["conclude"]);
+                                setSelectedDevelopmentMode("conclude");
+                                trackContinueAiAutofill("conclude", sceneHistory.length);
                                 handleDirectorsNoteAIRecommend("conclude");
                                 setShowAIRecommendOptions(false);
                               }}
@@ -24036,8 +23808,8 @@ export default function CallNAskUnified({
                             {/* 8. 전체 완결 */}
                             <button
                               onClick={() => {
-                                aiUsedForContinueRef.current = true; setSelectedDevelopmentMode("finale");
-                                trackContinueAiAutofill("finale", sceneHistory.length, ["finale"]);
+                                setSelectedDevelopmentMode("finale");
+                                trackContinueAiAutofill("finale", sceneHistory.length);
                                 handleDirectorsNoteAIRecommend("finale");
                                 setShowAIRecommendOptions(false);
                               }}
@@ -24073,7 +23845,6 @@ export default function CallNAskUnified({
                     onClick={handleDirectorsNoteSubmit}
                     disabled={
                       sendMessageMutation.isPending ||
-                      isDirectorsNoteAILoading ||
                       isWaitingForResponse ||
                       !directorsNoteFields.coreSituation.trim() ||
                       !directorsNoteFields.worldview.trim() ||
@@ -24239,7 +24010,6 @@ export default function CallNAskUnified({
                           }
                           disabled={
                             sendMessageMutation.isPending ||
-                      isDirectorsNoteAILoading ||
                             isWaitingForResponse
                           }
                           rows={1}
@@ -24260,14 +24030,12 @@ export default function CallNAskUnified({
                         disabled={
                           !messageInput.trim() ||
                           sendMessageMutation.isPending ||
-                      isDirectorsNoteAILoading ||
                           isWaitingForResponse
                         }
                         className="h-11 px-6 bg-cyan-600 hover:bg-cyan-500 flex-shrink-0"
                         data-testid="button-submit-drawer-reply"
                       >
                         {sendMessageMutation.isPending ||
-                      isDirectorsNoteAILoading ||
                         isWaitingForResponse ? (
                           <Loader2 className="w-5 h-5 animate-spin" />
                         ) : (

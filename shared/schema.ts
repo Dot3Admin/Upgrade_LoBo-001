@@ -3848,7 +3848,6 @@ export const shareSnapshots = pgTable("share_snapshots", {
   storyTemplate: text("story_template"), // 이름이 {{CHAR_N}}으로 치환된 템플릿 텍스트
   characterMetadata: jsonb("character_metadata"), // CharacterMetadata[] - 캐릭터 속성 정보
   isAnonymized: boolean("is_anonymized").default(false), // 익명화 적용 여부
-  isAdultContent: boolean("is_adult_content").default(false), // V607: 성인 콘텐츠 여부
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   expiresAt: timestamp("expires_at", { withTimezone: true }), // 선택적 만료 시간
 }, (table) => ({

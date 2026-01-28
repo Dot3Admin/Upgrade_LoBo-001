@@ -8052,20 +8052,12 @@ BBC, NHK, KBS 스페셜급의 심층 다큐멘터리를 제작해온 경력 20�
       // 팬픽/코미디 장르에서는 팩트 가드 완전 비활성화
       
       // 🎬 V104.0: Smart Clean Filter 지침 (창작 장르용)
-      // 🚨 V606.2: 현실 지식 유출 완전 차단 (Knowledge Pool 검색 결과 필터링)
       const isCreativeGenre = isCreativeGenreNormalized(genre);
       const smartCleanDirective = isCreativeGenre ? `
 📝 Smart Clean (서사 정제):
 - 뉴스 출처 URL, 각주 [1][2], 공문서 표현은 모두 제거하세요.
 - 사실 정보는 "맥락"으로만 활용하고, 자연스러운 서사에 녹여내세요.
-- 딱딱한 정보 나열이 아닌 캐릭터의 말과 행동으로 표현하세요.
-
-🚨 [V606.2 현실 지식 유출 차단 - 절대 규칙]
-1. **메타데이터 차단**: 검색된 실제 드라마 제목, 제작사(Netflix, KBS, tvN 등), 흥행 성적, 배우의 실제 경력/수상 기록/출연작을 소설 본문에 절대 포함하지 마세요.
-2. **세계관 폐쇄**: 오직 사용자가 입력한 '세계관(Worldview)' 필드 내의 정보만 진실입니다. 검색 결과와 세계관이 충돌할 경우, 검색 결과는 무시하고 세계관을 1순위로 따르세요.
-3. **캐릭터명 보호**: 이름이 실제 연예인과 같더라도, 그 연예인이 출연한 작품의 캐릭터 이름(드라마 배역명, 영화 캐릭터명)을 절대 사용하지 마세요. 사용자가 지정한 이름만 사용하세요.
-4. **참고 범위 제한**: 검색 결과에서 '장소의 분위기'나 '일반적인 시대상' 정도만 참고하고, 특정 인물의 실제 활동/뉴스/작품 정보는 완전히 무시하세요.
-5. **창작 독립성**: 이 스토리는 100% 허구입니다. 현실 세계의 어떤 정보도 스토리에 주입하지 마세요.` : '';
+- 딱딱한 정보 나열이 아닌 캐릭터의 말과 행동으로 표현하세요.` : '';
       
       // 🎬 V104.0: Professional Finishing 요구사항
       // 📖 V134.0: Literary Content Engine - 웹소설 문학적 깊이 최적화
@@ -8176,7 +8168,6 @@ BBC, NHK, KBS 스페셜급의 심층 다큐멘터리를 제작해온 경력 20�
       const selectedDNA = creativeDNA[genre] || creativeDNA.default;
       
       const prompt = `${selectedPersona}
-${realityLeakGuardEn}
 
 ${selectedDNA}
 ${factGuardRule}
@@ -8376,19 +8367,7 @@ Respond in JSON format:
         ...(emptyDropdowns || []).map((d: string) => `${d}Custom`)
       ];
       
-      // 🚨 V606.2: Creative genre reality leak prevention (English)
-      const isCreativeGenreEn = isCreativeGenreNormalized(genre);
-      const realityLeakGuardEn = isCreativeGenreEn ? `
-
-🚨 [V606.2 REALITY LEAK PREVENTION - ABSOLUTE RULE]
-1. **Metadata Block**: NEVER include real drama titles, production companies (Netflix, KBS, tvN), box office records, or actors' real careers/awards/filmography in the story.
-2. **Worldview Closure**: ONLY information in the user-provided 'Worldview' field is truth. If search results conflict with worldview, IGNORE search results and follow worldview.
-3. **Character Name Protection**: Even if names match real celebrities, NEVER use character names from their actual filmography (drama roles, movie characters). Use ONLY user-specified names.
-4. **Reference Scope Limit**: From search results, ONLY reference 'atmosphere of places' or 'general era context'. Completely IGNORE specific person's real activities/news/works.
-5. **Creative Independence**: This story is 100% fiction. Do NOT inject any real-world information into the story.` : '';
-      
       const prompt = `${selectedPersona}
-${realityLeakGuardEn}
 
 [⚠️ CRITICAL LANGUAGE REQUIREMENT]
 You MUST write ALL responses in ${outputLanguage} language ONLY.
@@ -8458,67 +8437,22 @@ ${jsonKeys.map((k: string) => `  "${k}": "..."`).join(',\n')}
       res.json(scenarioData);
     } catch (error: any) {
       console.error("[🎬 V126.0] Scenario suggest error:", error);
-      // 🌍 V597: 에러 시 languageCode 기반 다국어 fallback 반환
-      const { emptyFields, emptyDropdowns, languageCode } = req.body;
-      const lang = languageCode || 'ko';
-      
-      // V597: 다국어 fallback 맵
-      const fallbackI18n: Record<string, Record<string, string>> = {
-        ko: {
-          coreSituation: '두 인물이 처음으로 본심을 드러내는 긴장된 순간',
-          time: '현재 시점', location: '대화의 장',
-          worldview: '다양한 입장이 충돌하는 상황',
-          plot: '각자의 관점에서 주장을 펼치며 대화가 시작된다',
-          relationshipCustom: '운명적인 만남', locationCustom: '비밀스러운 장소',
-          timeCustom: '현재', hookCustom: '우연한 계기',
-          tropeCustom: '운명의 만남', toneCustom: '감성적인', styleCustom: '서정적'
-        },
-        en: {
-          coreSituation: 'A tense moment when two characters reveal their true feelings for the first time',
-          time: 'Present day', location: 'A place for dialogue',
-          worldview: 'A situation where different perspectives collide',
-          plot: 'A conversation begins as each expresses their point of view',
-          relationshipCustom: 'A fateful encounter', locationCustom: 'A mysterious place',
-          timeCustom: 'Now', hookCustom: 'A chance occurrence',
-          tropeCustom: 'Destined meeting', toneCustom: 'Emotional', styleCustom: 'Lyrical'
-        },
-        jp: {
-          coreSituation: '二人の人物が初めて本心を明かす緊張の瞬間',
-          time: '現在', location: '対話の場',
-          worldview: '様々な立場が衝突する状況',
-          plot: 'それぞれの視点から主張を展開し、会話が始まる',
-          relationshipCustom: '運命的な出会い', locationCustom: '秘密の場所',
-          timeCustom: '現在', hookCustom: '偶然のきっかけ',
-          tropeCustom: '運命の出会い', toneCustom: '感情的な', styleCustom: '叙情的'
-        },
-        zh: {
-          coreSituation: '两人首次展露真心的紧张时刻',
-          time: '现在', location: '对话之地',
-          worldview: '各种立场相互碰撞的情况',
-          plot: '各自从自己的角度阐述观点,对话开始了',
-          relationshipCustom: '命运般的相遇', locationCustom: '神秘的地方',
-          timeCustom: '现在', hookCustom: '偶然的契机',
-          tropeCustom: '命中注定', toneCustom: '感性的', styleCustom: '抒情的'
-        }
-      };
-      // V597.1: 언어 코드 정규화 (ja ↔ jp 호환성)
-      const normalizedLang = lang === 'ja' ? 'jp' : lang;
-      
-      const fb = fallbackI18n[normalizedLang] || fallbackI18n.en || fallbackI18n.ko;
+      // 에러 시 fallback 값 반환 (V521.3: 드롭다운 포함)
+      const { emptyFields, emptyDropdowns } = req.body;
       const fallback: Record<string, string> = {};
-      if (emptyFields?.includes('coreSituation')) fallback.coreSituation = fb.coreSituation;
-      if (emptyFields?.includes('time')) fallback.time = fb.time;
-      if (emptyFields?.includes('location')) fallback.location = fb.location;
-      if (emptyFields?.includes('worldview')) fallback.worldview = fb.worldview;
-      if (emptyFields?.includes('plot')) fallback.plot = fb.plot;
+      if (emptyFields?.includes('coreSituation')) fallback.coreSituation = '두 인물이 처음으로 본심을 드러내는 긴장된 순간';
+      if (emptyFields?.includes('time')) fallback.time = '현재 시점';
+      if (emptyFields?.includes('location')) fallback.location = '대화의 장';
+      if (emptyFields?.includes('worldview')) fallback.worldview = '다양한 입장이 충돌하는 상황';
+      if (emptyFields?.includes('plot')) fallback.plot = '각자의 관점에서 주장을 펼치며 대화가 시작된다';
       // V521.3: 드롭다운 fallback
-      if (emptyDropdowns?.includes('relationship')) fallback.relationshipCustom = fb.relationshipCustom;
-      if (emptyDropdowns?.includes('location')) fallback.locationCustom = fb.locationCustom;
-      if (emptyDropdowns?.includes('time')) fallback.timeCustom = fb.timeCustom;
-      if (emptyDropdowns?.includes('hook')) fallback.hookCustom = fb.hookCustom;
-      if (emptyDropdowns?.includes('trope')) fallback.tropeCustom = fb.tropeCustom;
-      if (emptyDropdowns?.includes('tone')) fallback.toneCustom = fb.toneCustom;
-      if (emptyDropdowns?.includes('style')) fallback.styleCustom = fb.styleCustom;
+      if (emptyDropdowns?.includes('relationship')) fallback.relationshipCustom = '운명적인 만남';
+      if (emptyDropdowns?.includes('location')) fallback.locationCustom = '비밀스러운 장소';
+      if (emptyDropdowns?.includes('time')) fallback.timeCustom = '현재';
+      if (emptyDropdowns?.includes('hook')) fallback.hookCustom = '우연한 계기';
+      if (emptyDropdowns?.includes('trope')) fallback.tropeCustom = '운명의 만남';
+      if (emptyDropdowns?.includes('tone')) fallback.toneCustom = '감성적인';
+      if (emptyDropdowns?.includes('style')) fallback.styleCustom = '서정적';
       res.json(fallback);
     }
   });
@@ -8999,31 +8933,8 @@ ${Object.entries(characterStates || {}).map(([pair, relation]) => `- ${pair}: ${
       };
       const bridgeInstructionEn = sceneBridgeInstructionsEn[developmentMode || 'deepen'] || sceneBridgeInstructionsEn.deepen;
 
-      // V606: 세계관 우선 지시사항 - 실제 세계 정보 삽입 금지
-      const worldviewPriorityInstructionEn = `[⚠️ WORLDVIEW PRIORITY - ABSOLUTE RULE]
-The 'Worldview' field content is the ABSOLUTE TRUTH of this story.
-
-1. Even if character names match real celebrities, the 'Worldview' settings take absolute precedence over real-world knowledge.
-2. Including real-world proper nouns NOT specified in the worldview (Netflix, KBS, drama titles, award records, actual TV shows, companies, platforms) is STRICTLY FORBIDDEN as "worldview collapse."
-3. Character relationships and history should ONLY be generated within the intersection of 'Plot' and 'Worldview.'
-4. NEVER reference any actual TV shows, movies, dramas, or media platforms unless explicitly mentioned in the worldview.
-5. Treat all characters as FICTIONAL, even if their names resemble real people.
-6. NEVER use character names from real celebrities' filmography (drama roles, movie characters, stage names from their actual works). Use ONLY the exact names specified by the user.`;
-
-      const worldviewPriorityInstructionKo = `[⚠️ 세계관 우선 - 절대 규칙]
-'세계관(Worldview)' 필드에 입력된 내용은 이 이야기의 절대적 진리입니다.
-
-1. 인물의 이름이 실제 유명인과 같더라도, '세계관'에 기술된 설정이 실제 세계의 지식보다 우선합니다.
-2. 세계관에 명시되지 않은 현실 세계의 고유 명사(넷플릭스, KBS, 드라마 제목, 수상 기록 등)를 서사에 포함하는 행위는 '세계관 붕괴'로 간주하여 엄격히 금지합니다.
-3. 인물 간의 관계와 과거사는 오직 '플롯'과 '세계관'의 교집합 내에서만 생성하세요.
-4. 세계관에 명시되지 않은 실제 TV 프로그램, 영화, 드라마, 미디어 플랫폼을 절대 언급하지 마세요.
-5. 이름이 실존 인물과 유사하더라도 모든 캐릭터를 허구의 인물로 취급하세요.
-6. 실제 유명인의 출연작에서 연기한 캐릭터 이름(드라마 배역명, 영화 캐릭터명 등)을 절대 사용하지 마세요. 사용자가 지정한 이름만 정확히 사용하세요.`;
-
       const prompt = useEnglishPrompt 
         ? `You are a drama/scenario directing expert.
-
-${worldviewPriorityInstructionEn}
 
 [⚠️ CRITICAL LANGUAGE REQUIREMENT - READ FIRST]
 You MUST write ALL content in ${outputLanguage} language ONLY.
@@ -9076,8 +8987,6 @@ Write ALL content in ${outputLanguage}:
 ⚠️ Do not repeat content from previous scenes - present new developments.
 ⚠️ REMINDER: ALL fields must be written in ${outputLanguage}, NOT Korean.`
         : `당신은 드라마/시나리오 연출 전문가입니다.
-
-${worldviewPriorityInstructionKo}
 
 새로운 Scene을 위한 설정을 추천해주세요. 이전 씬과 자연스럽게 이어지는 "Scene Bridge"를 만들어야 합니다.
 
@@ -18779,7 +18688,7 @@ Respond in JSON format:
   // V2.0 개선: 같은 embedCode+authorId면 기존 스냅샷 업데이트 (중복 방지)
   app.post('/api/share', async (req, res) => {
     try {
-      const { embedCode, groupChatId, title, messages, speakerChips, metadata, createdBy, authorId, characterMetadata, isAdultContent } = req.body;
+      const { embedCode, groupChatId, title, messages, speakerChips, metadata, createdBy, authorId, characterMetadata } = req.body;
       
       console.log('[🎬 SHARE] 스냅샷 저장 요청:', { 
         embedCode, 
@@ -18969,7 +18878,6 @@ Respond in JSON format:
             characterMetadata: processedCharacterMetadata,
             storyTemplate: storyTemplate,  // 익명화된 템플릿 (리캐스팅용)
             isAnonymized: processedCharacterMetadata !== null && storyTemplate !== null,
-            isAdultContent: isAdultContent || false,  // V607: 성인 콘텐츠 여부
           })
           .where(eq(shareSnapshots.id, existingSnapshot.id));
         console.log('[🔄 SHARE] 기존 스냅샷 업데이트:', { shareId, id: existingSnapshot.id });
@@ -18995,7 +18903,6 @@ Respond in JSON format:
           isAnonymized: processedCharacterMetadata !== null && storyTemplate !== null,
           createdBy: createdBy || 'anonymous',
           authorId: validAuthorId,
-          isAdultContent: isAdultContent || false,  // V607: 성인 콘텐츠 여부
         }).returning();
         
         console.log('[✅ SHARE] 새 스냅샷 저장 완료:', { shareId, id: snapshot.id });
@@ -19134,7 +19041,6 @@ Respond in JSON format:
         isAnonymized: snapshot.isAnonymized || false,
         storyTemplate: snapshot.storyTemplate || null,
         characterMetadata: snapshot.characterMetadata || null,
-        isAdultContent: snapshot.isAdultContent || false,  // V607: 성인 콘텐츠 여부
       });
       
     } catch (error: any) {

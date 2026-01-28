@@ -9,7 +9,7 @@ import { useState, useRef, useMemo, useEffect } from "react";
 import { ensureAuthorUuid } from "@/hooks/useSummonAuthor";
 import { useTranslation } from 'react-i18next';
 import { ReportModal } from '@/components/ReportModal';
-import { CountryCode, getAdultLabelByLanguage } from '@/lib/countryConfig';
+import { CountryCode } from '@/lib/countryConfig';
 import { getDisclaimerContent } from '@/lib/disclaimerTerms';
 import { SummonBridge } from '@/components/SummonBridge';
 import { hydrateStoryTemplate } from '@shared/characterAnonymizer';
@@ -44,7 +44,6 @@ interface SnapshotData {
   isAnonymized?: boolean;
   storyTemplate?: string | null;
   characterMetadata?: any[] | null;
-  isAdultContent?: boolean;  // V607: 성인 콘텐츠 여부
 }
 
 // 📖 V165.6: CallNAskUnified와 동일한 NOVEL_STYLE 적용
@@ -575,9 +574,6 @@ export default function SharePage() {
   // 📜 V530: Disclaimer Modal
   const [showDisclaimerModal, setShowDisclaimerModal] = useState(false);
   
-  // 🔞 V607: 성인 콘텐츠 연령 확인 게이트
-  const [adultVerified, setAdultVerified] = useState(false);
-  
   // 🚨 Report Modal
   const [showReportModal, setShowReportModal] = useState(false);
   
@@ -666,24 +662,10 @@ export default function SharePage() {
     return false;
   }, [activeMetadata, messages]);
 
-  // 🎬 V605.1: 스크롤 보장 강화 - CallNAsk에서 남아있을 수 있는 scroll-lock 완전 제거
+  // 🎬 V165.7: 스크롤 보장 - CallNAsk에서 남아있을 수 있는 scroll-lock 클래스 제거
   useEffect(() => {
-    // SharePage에서는 스크롤이 정상 작동해야 함
+    // SharePage에서는 callnask-scroll-lock 클래스가 없어야 함
     document.documentElement.classList.remove('callnask-scroll-lock');
-    // V605.1: body/html/root 인라인 스타일도 직접 리셋 (position: fixed 등 제거)
-    document.body.style.overflow = 'auto';
-    document.body.style.position = 'static';
-    document.body.style.width = '';
-    document.body.style.height = '';
-    document.documentElement.style.overflow = 'auto';
-    document.documentElement.style.position = 'static';
-    // V605.1: #root 요소도 overflow 리셋 (CSS에서 callnask-scroll-lock #root { overflow: hidden } 때문)
-    const rootEl = document.getElementById('root');
-    if (rootEl) {
-      rootEl.style.overflow = 'auto';
-      rootEl.style.height = 'auto';
-    }
-    console.log('[🎬 V605.1] SharePage scroll fully restored');
   }, []);
   
   // 🚀 GA4: reader_finished_story 스크롤 + IntersectionObserver 추적 (모바일 robust)
@@ -701,8 +683,7 @@ export default function SharePage() {
         'referrer_id': referrerIdRef.current,
         'time_to_finish': timeToFinish,
         'scroll_depth': scrollDepth,
-        'trigger': trigger,
-        'total_scenes_read': (sharedData?.messages?.length || 0)
+        'trigger': trigger
       });
       console.log(`✅ [GA4] reader_finished_story: ${timeToFinish}s, depth=${scrollDepth}%, trigger=${trigger}`);
     }
@@ -984,8 +965,7 @@ export default function SharePage() {
         'summon_visitor_id': localStorage.getItem('summon_visitor_id'),
         'story_id': shareId || 'unknown',
         'referrer_id': referrerIdRef.current,
-        'time_from_link_open': secondsFromOpen,
-        'time_to_convert': secondsFromOpen
+        'time_from_link_open': secondsFromOpen
       });
       console.log(`✅ [GA4] reader_started_new_story: ${secondsFromOpen}s from link open`);
     }
@@ -1043,77 +1023,6 @@ export default function SharePage() {
     );
   }
 
-  // 🔞 V607: 성인 콘텐츠 연령 확인 게이트
-  const adultLabel = getAdultLabelByLanguage(langKey);
-  if (sharedData.isAdultContent && !adultVerified) {
-    return (
-      <div className={`${NOVEL_STYLE.wrapper} flex items-center justify-center min-h-screen`}>
-        <div className="text-center max-w-md mx-auto px-6 py-8 bg-slate-800/50 rounded-2xl border border-slate-700">
-          <div className="text-5xl mb-4">🔞</div>
-          <h1 className="text-2xl font-bold text-white mb-3">
-            {langKey === 'ko' ? `${adultLabel} 성인 콘텐츠` : 
-             langKey === 'jp' ? `${adultLabel} 成人向けコンテンツ` :
-             langKey === 'zh' ? `${adultLabel} 成人内容` :
-             langKey === 'es' ? `Contenido para adultos ${adultLabel}` :
-             langKey === 'pt' ? `Conteúdo adulto ${adultLabel}` :
-             langKey === 'th' ? `เนื้อหาสำหรับผู้ใหญ่ ${adultLabel}` :
-             langKey === 'hi' ? `${adultLabel} वयस्क सामग्री` :
-             langKey === 'ru' ? `Контент ${adultLabel}` :
-             langKey === 'ph' ? `${adultLabel} Adult Content` :
-             `${adultLabel} Adult Content`}
-          </h1>
-          <p className="text-slate-300 mb-6 text-sm leading-relaxed">
-            {langKey === 'ko' ? '이 콘텐츠는 성인 전용입니다. 계속하려면 본인이 만 19세 이상임을 확인해 주세요.' : 
-             langKey === 'jp' ? 'このコンテンツは成人向けです。続行するには、18歳以上であることを確認してください。' :
-             langKey === 'zh' ? '此内容仅限成人。请确认您已年满18岁才能继续。' :
-             langKey === 'es' ? 'Este contenido es solo para adultos. Confirme que tiene 18 años o más para continuar.' :
-             langKey === 'pt' ? 'Este conteúdo é apenas para adultos. Confirme que você tem 18 anos ou mais para continuar.' :
-             langKey === 'th' ? 'เนื้อหานี้สำหรับผู้ใหญ่เท่านั้น กรุณายืนยันว่าคุณมีอายุ 18 ปีขึ้นไปเพื่อดำเนินการต่อ' :
-             langKey === 'hi' ? 'यह सामग्री केवल वयस्कों के लिए है। जारी रखने के लिए कृपया पुष्टि करें कि आपकी आयु 18 वर्ष या उससे अधिक है।' :
-             langKey === 'ru' ? 'Этот контент только для взрослых. Подтвердите, что вам исполнилось 18 лет, чтобы продолжить.' :
-             langKey === 'ph' ? 'Ang content na ito ay para sa mga adulto lamang. Kumpirmahin na ikaw ay 18 taong gulang o higit pa upang magpatuloy.' :
-             'This content is for adults only. Please confirm that you are 18 years or older to continue.'}
-          </p>
-          <div className="flex flex-col gap-3">
-            <Button 
-              onClick={() => setAdultVerified(true)}
-              className="bg-rose-600 hover:bg-rose-500 text-white font-medium py-3"
-              data-testid="button-adult-verify"
-            >
-              {langKey === 'ko' ? `예, 저는 만 19세 이상입니다` : 
-               langKey === 'jp' ? 'はい、私は18歳以上です' :
-               langKey === 'zh' ? '是的，我已年满18岁' :
-               langKey === 'es' ? 'Sí, tengo 18 años o más' :
-               langKey === 'pt' ? 'Sim, tenho 18 anos ou mais' :
-               langKey === 'th' ? 'ใช่ ฉันอายุ 18 ปีขึ้นไป' :
-               langKey === 'hi' ? 'हाँ, मेरी आयु 18 वर्ष या उससे अधिक है' :
-               langKey === 'ru' ? 'Да, мне 18 лет или больше' :
-               langKey === 'ph' ? 'Oo, ako ay 18 taong gulang o higit pa' :
-               `Yes, I am ${adultLabel.replace('+', '')} or older`}
-            </Button>
-            <Button 
-              onClick={handleStartNew}
-              variant="outline"
-              className="border-slate-600 text-slate-300 hover:bg-slate-700"
-              data-testid="button-adult-decline"
-            >
-              {langKey === 'ko' ? '아니오, 돌아가기' : 
-               langKey === 'jp' ? 'いいえ、戻る' :
-               langKey === 'zh' ? '不，返回' :
-               langKey === 'es' ? 'No, volver' :
-               langKey === 'pt' ? 'Não, voltar' :
-               langKey === 'th' ? 'ไม่ ย้อนกลับ' :
-               langKey === 'hi' ? 'नहीं, वापस जाएं' :
-               langKey === 'ru' ? 'Нет, вернуться' :
-               langKey === 'ph' ? 'Hindi, bumalik' :
-               'No, go back'}
-            </Button>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
   // V555: 리캐스팅 시 hydratedTitle 사용, 없으면 원본 title을 직접 hydrate
   const effectiveMetadata = hydratedMetadata || sharedData.metadata;
   // 📖 V520.28: 원래 제목 (작가 작성) - 메시지 콘텐츠에서 필터링용
@@ -1153,9 +1062,9 @@ export default function SharePage() {
   }
 
   return (
-    <div className="flex flex-col h-screen overflow-hidden bg-[#0a1929]">
-      {/* 📖 V605.3: 상단 헤더 - flex 레이아웃으로 고정 (fixed 대신) */}
-      <header className="shrink-0 border-b border-purple-300 bg-[#D8D0F0]/95 backdrop-blur-sm z-50">
+    <div className={NOVEL_STYLE.wrapper}>
+      {/* 📖 V529.2: 상단 프레임 - myDelu 로고(좌) + 좋아요/닉네임/공유(우) - V562: CallNAsk 테마 통일 */}
+      <div className="fixed top-0 left-0 right-0 z-50 border-b border-purple-300 bg-[#D8D0F0]/95 backdrop-blur-sm">
         <div className="px-4 py-3 max-w-4xl mx-auto">
           <div className="flex items-center justify-between">
             {/* 왼쪽: myDelu 로고 - V533: /callnask로 이동 - V563: 새 로고 적용 (회전 별 + 텍스트) */}
@@ -1222,11 +1131,13 @@ export default function SharePage() {
             </div>
           </div>
         </div>
-      </header>
+      </div>
+      
+      {/* V562: 고정 헤더 높이만큼 상단 여백 추가 */}
+      <div className="h-16" />
 
-      {/* 🎬 V605.3: 메인 콘텐츠 - flex-1 overflow-y-auto로 본문만 스크롤 */}
-      <main className="flex-1 overflow-y-auto">
-        <div className={NOVEL_STYLE.container}>
+      {/* 🎬 V165.6: 메인 콘텐츠 */}
+      <div className={NOVEL_STYLE.container}>
           {/* V556: Scene 헤더 - 구분선만 (제목은 첫 메시지에서 표시) */}
           {isWebNovelFormat && (
             <div className={NOVEL_STYLE.sceneHeader}>
@@ -1473,8 +1384,7 @@ export default function SharePage() {
 
         {/* 하단 여백 */}
         <div className="h-20" />
-        </div>
-      </main>
+      </div>
     </div>
   );
 }
