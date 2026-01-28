@@ -5424,8 +5424,32 @@ export default function CallNAskUnified({
     console.log("[V600 Detailed Setup] Characters:", characters, "Preset:", preset.label);
     setCharacterInputChips(characters);
     setShowScenarioSettings(true);
+    
+    // V600.2: 프리셋 장르 → UI 장르 탭 매핑
+    // UI 장르 탭: romance, possession, regression, office, fantasy, comedy, fanfic, school, other
+    const genreToUIMap: Record<string, string> = {
+      romance: 'romance',
+      fantasy: 'fantasy',
+      comedy: 'comedy',
+      thriller: 'other',
+      scifi: 'other',
+      action: 'other',
+    };
+    
+    // 한국어 장르 이름 (기타 장르용)
+    const genreKoreanName: Record<string, string> = {
+      thriller: '스릴러',
+      scifi: 'SF',
+      action: '액션',
+    };
+    
+    const uiGenre = genreToUIMap[preset.genre] || 'other';
+    const customGenreName = genreKoreanName[preset.genre] || '';
+    
+    console.log("[V600.2] Genre mapping:", { presetGenre: preset.genre, uiGenre, customGenreName });
+    
     // V600.1: 프리셋 장르로 설정 (다양한 장르 지원)
-    setSelectedGenre(preset.genre as any);
+    setSelectedGenre(uiGenre as any);
     localStorage.setItem("mydelu_first_visit_completed", "true");
     setScenarioTargetTokens(8000);
     
@@ -5461,8 +5485,11 @@ export default function CallNAskUnified({
     const toneField = processField(preset.mood);
     const styleField = processField(preset.style);
     
+    // V600.2: 장르 탭에도 매핑된 값 적용 (기타 장르는 커스텀 이름 포함)
     setScenarioOptionsV2(prev => ({
       ...prev,
+      genre: uiGenre as any,
+      genreCustom: customGenreName || prev.genreCustom, // V600.2: 기타 장르 커스텀 이름
       relationship: relationshipField.selectValue as any,
       relationshipCustom: relationshipField.customValue || prev.relationshipCustom,
       location: locationField.selectValue as any,
@@ -16161,7 +16188,8 @@ export default function CallNAskUnified({
               { value: "school", label: t("callnask:genres.school") },
               { value: "fantasy", label: t("callnask:genres.fantasy") },
               { value: "comedy", label: t("callnask:genres.comedy") },
-              { value: "other", label: t("callnask:genres.other") },
+              // V600.2: 기타 장르에 커스텀 이름 표시 (예: "기타: 스릴러")
+              { value: "other", label: scenarioOptionsV2.genreCustom ? `${t("callnask:genres.other")}: ${scenarioOptionsV2.genreCustom}` : t("callnask:genres.other") },
             ].map((option) => (
               <button
                 key={option.value}

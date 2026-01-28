@@ -93,6 +93,7 @@ export type StyleValue = typeof STYLE_OPTIONS[number]['value'];
 
 export interface ScenarioOptionsV2 {
   genre: GenreValue;
+  genreCustom?: string; // V600.2: 기타 장르 커스텀 이름 (예: 스릴러, SF, 액션)
   adultContent: boolean;
   characters: string;
   relationship: RelationshipValue;
