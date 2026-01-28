@@ -11,8 +11,8 @@
     "comedyAlt": "Comedy/Sitcom"
   },
   "characters": {
-    "title": "Characters",
-    "placeholder": "e.g., Sherlock Holmes (detective), Romeo (separate with commas or line breaks)",
+    "title": "Enter at least one character to begin your story.",
+    "placeholder": "Type a character name (e.g., Minji, Alex, The CEO).",
     "addMore": "Add more characters...",
     "addMe": "Add Me",
     "setProfile": "Set My Profile",
@@ -31,11 +31,11 @@
     "adult": "Adult Mode (18+)"
   },
   "scenario": {
-    "keySituation": "Key scene",
+    "keySituation": "Describe the Key Situation.",
     "keySituationPlaceholder": "e.g., Two people who broke up 5 years ago reunite by chance on a rainy rooftop, revealing secrets they couldn't share before",
-    "worldview": "Worldview",
+    "worldview": "Describe the World.",
     "worldviewPlaceholder": "e.g., A world where international tensions are high due to climate crisis",
-    "plot": "Plot outline",
+    "plot": "Outline the Plot.",
     "plotPlaceholder": "e.g., Each leader announces their position and the debate intensifies"
   },
   "length": {
@@ -47,7 +47,7 @@
   },
   "actions": {
     "archive": "Archive",
-    "aiFill": "Auto-fill with AI",
+    "aiFill": "Fill the rest with AI",
     "next": "Next",
     "save": "Save",
     "share": "Share",

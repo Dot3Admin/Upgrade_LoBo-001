@@ -11,8 +11,8 @@
     "comedyAlt": "만담/코미디"
   },
   "characters": {
-    "title": "인물",
-    "placeholder": "예: 셜록 홈즈(탐정), 로미오 (쉼표나 엔터로 구분)",
+    "title": "이야기를 시작하려면 등장인물을 한 명 이상 입력하세요.",
+    "placeholder": "등장인물의 이름을 입력하세요(예: 민지, Alex, 실장님).)",
     "addMore": "추가 인물...",
     "addMe": "나 추가",
     "setProfile": "내 프로필 설정",
@@ -31,11 +31,11 @@
     "adult": "+19"
   },
   "scenario": {
-    "keySituation": "연출하고 싶은 핵심 상황",
+    "keySituation": "핵심 상황을 설명해 주세요.",
     "keySituationPlaceholder": "예: 5년 전 헤어진 두 사람이 쏟아지는 빗속 루프탑에서 우연히 재회하여, 당시 말하지 못했던 비밀을 털어놓는 감정적인 순간",
-    "worldview": "세계관",
+    "worldview": "세계관을 설정해 주세요.",
     "worldviewPlaceholder": "예: 기후 위기로 국제 긴장이 고조된 상황",
-    "plot": "플롯",
+    "plot": "이야기의 흐름을 간단히 정리해 주세요.",
     "plotPlaceholder": "예: 각 리더들이 자신의 입장을 발표하고 논쟁이 격화되는 상황"
   },
   "length": {
@@ -47,7 +47,7 @@
   },
   "actions": {
     "archive": "보관함",
-    "aiFill": "빈 필드 AI 채우기",
+    "aiFill": "나머지는 AI로 채우기",
     "next": "다음",
     "save": "저장",
     "share": "공유",
@@ -68,8 +68,8 @@
     "on": "ON"
   },
   "adult_mode": {
-    "label": "+19 모드",
-    "consent": "당신은 19세 이상입니까?",
+    "label": "성인 모드",
+    "consent": "당신은 18세 이상입니까?",
     "guide": "옵션을 조합해 더 과감한 묘사를 시도해 보세요! 정식 버전에서는 무삭제 엔진이 공개됩니다.",
     "tip": "🌶️ Tip: [가짜 연애] + [피폐한]",
     "confirm": "확인",
