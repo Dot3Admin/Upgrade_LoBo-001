@@ -472,5 +472,16 @@
     "disclaimer": "본 서비스는 기술적 보호 도구를 제공하며, 이용약관 제12조에 의거하여 배포 책임은 작성자에게 귀속됩니다.",
     "close": "닫기",
     "processing": "처리 중..."
+  },
+  "onboarding": {
+    "welcome": "상상을 현실로",
+    "instruction": "이야기에 등장할 캐릭터 이름을 입력하세요.",
+    "minCharacters": "2명 이상의 캐릭터를 입력하세요.",
+    "autofill": "AI로 시작하기",
+    "close": "나중에",
+    "legalTitle": "창작 콘텐츠 동의",
+    "legalConsent": "본 서비스에서 생성되는 모든 콘텐츠가 허구임을 이해하고 동의합니다.",
+    "legalRequired": "계속하려면 동의가 필요합니다.",
+    "guidance": "설정을 변경하고 [AI 채우기]를 다시 눌러 맞춤형 스토리 제안을 받으세요."
   }
 }

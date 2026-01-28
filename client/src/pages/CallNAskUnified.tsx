@@ -13070,39 +13070,6 @@ export default function CallNAskUnified({
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
   }, [scenarioMutation.isPending]);
 
-  // 🎬 V599.1: 온보딩 완료 후 첫 씬 자동 생성
-  useEffect(() => {
-    if (!pendingOnboardingChars || pendingOnboardingChars.length < 2) return;
-    if (scenarioMutation.isPending) return; // 이미 생성 중이면 건너뜀
-    if (!groupChatId) return; // groupChatId가 아직 없으면 대기
-    
-    console.log("[🎬 V599.1] Auto-triggering first scene with characters:", pendingOnboardingChars);
-    
-    // 첫 씬 생성을 위한 기본 질문 생성
-    const defaultPrompt = `${pendingOnboardingChars.join(", ")}의 이야기를 시작해줘`;
-    
-    // 로딩 상태 설정
-    setIsWaitingForResponse(true);
-    isWaitingForResponseRef.current = true;
-    
-    // 언어 설정
-    const effectiveLanguage = i18n.language || countryConfig.languageCode || "ko";
-    
-    // 첫 씬 생성 mutation 호출
-    scenarioMutation.mutate({
-      question: defaultPrompt,
-      languageCode: effectiveLanguage,
-      selectedCountry: selectedCountry,
-      scenarioContext: {
-        characters: pendingOnboardingChars,
-        genre: "fanfic",
-      },
-    });
-    
-    // pending 상태 리셋 (한 번만 실행되도록)
-    setPendingOnboardingChars(null);
-  }, [pendingOnboardingChars, groupChatId, scenarioMutation.isPending]);
-
       isWaitingForResponseRef.current = false;
       lastMessageIdWhenSent.current = -1; // Step 28: 에러 시 리셋 (-1 = 미설정)
 
@@ -13140,6 +13107,53 @@ export default function CallNAskUnified({
     },
   });
 
+
+  // 🎬 V599.1: 온보딩 완료 후 첫 씬 자동 생성
+  useEffect(() => {
+    if (!pendingOnboardingChars || pendingOnboardingChars.length < 2) return;
+    if (scenarioMutation.isPending) return;
+    if (!groupChatId) return;
+    
+    console.log("[🎬 V599.1] Auto-triggering first scene with characters:", pendingOnboardingChars);
+    
+    // V599.2: 다국어 기본 프롬프트
+    const effectiveLanguage = i18n.language || countryConfig.languageCode || "ko";
+    const characterNames = pendingOnboardingChars.join(", ");
+    
+    // 언어에 따른 기본 프롬프트 선택
+    const promptTemplates: Record<string, string> = {
+      ko: `${characterNames}의 이야기를 시작해줘`,
+      en: `Start a story about ${characterNames}`,
+      ja: `${characterNames}の物語を始めてください`,
+      jp: `${characterNames}の物語を始めてください`,
+      zh: `开始讲述${characterNames}的故事`,
+      es: `Comienza una historia sobre ${characterNames}`,
+      pt: `Comece uma história sobre ${characterNames}`,
+      tl: `Magsimula ng kuwento tungkol kay ${characterNames}`,
+      ph: `Magsimula ng kuwento tungkol kay ${characterNames}`,
+      th: `เริ่มเรื่องราวเกี่ยวกับ ${characterNames}`,
+      hi: `${characterNames} के बारे में एक कहानी शुरू करें`,
+      ru: `Начни историю о ${characterNames}`,
+    };
+    
+    const langCode = effectiveLanguage.split("-")[0].toLowerCase();
+    const defaultPrompt = promptTemplates[langCode] || promptTemplates.en;
+    
+    setIsWaitingForResponse(true);
+    isWaitingForResponseRef.current = true;
+    
+    scenarioMutation.mutate({
+      question: defaultPrompt,
+      languageCode: effectiveLanguage,
+      selectedCountry: selectedCountry,
+      scenarioContext: {
+        characters: pendingOnboardingChars,
+        genre: "fanfic",
+      },
+    });
+    
+    setPendingOnboardingChars(null);
+  }, [pendingOnboardingChars, groupChatId, scenarioMutation.isPending]);
   // 🎯 V81.6: 자동 티키타카 시스템 상수 및 refs (expandSpeakerMutation보다 먼저 선언)
   const autoDialogueActiveRef = useRef<boolean>(false);
   const autoDialogueTurnCountRef = useRef<number>(0);
