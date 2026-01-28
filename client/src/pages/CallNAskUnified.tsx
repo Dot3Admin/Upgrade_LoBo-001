@@ -13337,20 +13337,42 @@ export default function CallNAskUnified({
 
   // 🎬 V599.1: 온보딩 완료 후 첫 씬 자동 생성
   // 🎬 V601: 프리셋 기반 AI 자동 채우기 후 콘텐츠 생성
-  // 🎬 V601.11: 무한 루프 수정 - ref 기반 중복 실행 방지
+  // 🎬 V601.12: 무한 루프 수정 - ref 기반 중복 실행 방지 + 디버그 로그
   useEffect(() => {
-    if (!pendingOnboardingChars || pendingOnboardingChars.length < 2) return;
-    if (onboardingProcessingRef.current) return; // 🎬 V601.11: 이미 처리 중이면 무시
-    if (scenarioMutation.isPending) return;
-    if (!groupChatId) return;
+    // 🎬 V601.12: 디버그 로그 - 어떤 가드에서 막히는지 확인
+    console.log("[🎬 V601.12 DEBUG] useEffect triggered:", {
+      pendingOnboardingChars,
+      charCount: pendingOnboardingChars?.length,
+      onboardingProcessingRef: onboardingProcessingRef.current,
+      scenarioMutationPending: scenarioMutation.isPending,
+      groupChatId,
+      activePreset: activePreset?.label
+    });
     
-    // 🎬 V601.11: 처리 시작 표시 (ref는 리렌더 트리거 안함)
+    if (!pendingOnboardingChars || pendingOnboardingChars.length < 2) {
+      console.log("[🎬 V601.12 GUARD] No chars or < 2 chars");
+      return;
+    }
+    if (onboardingProcessingRef.current) {
+      console.log("[🎬 V601.12 GUARD] Already processing (ref=true)");
+      return;
+    }
+    if (scenarioMutation.isPending) {
+      console.log("[🎬 V601.12 GUARD] scenarioMutation.isPending");
+      return;
+    }
+    if (!groupChatId) {
+      console.log("[🎬 V601.12 GUARD] No groupChatId");
+      return;
+    }
+    
+    // 🎬 V601.12: 처리 시작 표시 (ref는 리렌더 트리거 안함)
     onboardingProcessingRef.current = true;
     const capturedChars = [...pendingOnboardingChars];
     const capturedPreset = activePreset;
     setPendingOnboardingChars(null);
     
-    console.log("[🎬 V601.10] Auto-triggering first scene with characters:", capturedChars, "preset:", capturedPreset?.label);
+    console.log("[🎬 V601.12] ✅ All guards passed! Auto-triggering first scene with characters:", capturedChars, "preset:", capturedPreset?.label);
     
     // V602: 다국어 설정
     const effectiveLanguage = i18n.language || countryConfig.languageCode || "ko";
@@ -13529,14 +13551,20 @@ export default function CallNAskUnified({
           plot: aiGeneratedFields.plot,
         },
       });
+      
+      // 🎬 V601.12: mutation 호출 후 ref 리셋 - 다음 시도 가능하도록
+      onboardingProcessingRef.current = false;
+      console.log("[🎬 V601.12] Mutation called, ref reset to false");
     };
     
     generateWithPreset();
     
-    // 🎬 V601.11: 클린업 함수 - 컴포넌트 언마운트 또는 의존성 변경 시 취소 및 ref 리셋
+    // 🎬 V601.12: 클린업 함수 - 언마운트 시에만 ref 리셋 (의존성 변경으로 인한 취소 방지)
+    // Note: isCancelled는 설정하지 않음 - setPendingOnboardingChars(null)이 의존성 변경을 트리거하여
+    // cleanup이 호출되면 진행 중인 API 호출이 취소되는 문제 방지
     return () => {
-      isCancelled = true;
-      onboardingProcessingRef.current = false;
+      // 🎬 V601.12: 언마운트 시에만 ref 리셋 - 다음 세션을 위해
+      // onboardingProcessingRef.current = false; // 제거: mutation 완료 시 처리
     };
   }, [pendingOnboardingChars, groupChatId, scenarioMutation.isPending, activePreset, guestToken, embedCode]);
   // 🎯 V81.6: 자동 티키타카 시스템 상수 및 refs (expandSpeakerMutation보다 먼저 선언)
