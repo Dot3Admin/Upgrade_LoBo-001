@@ -5385,6 +5385,8 @@ export default function CallNAskUnified({
     setCharacterInputChips(characters);
     setShowCharacterOnboarding(false);
     localStorage.setItem("mydelu_first_visit_completed", "true");
+    // AI 자동 채우기 트리거
+    setPendingDetailedSetupChars(characters);
     
     if (firstVisit) {
       // Path A: 첫 방문자 → 전체화면 소설 생성으로 바로 이동
@@ -5409,6 +5411,8 @@ export default function CallNAskUnified({
     setShowScenarioSettings(true); // 상세 설정 아코디언 열기
     setSelectedGenre("fanfic"); // 기본 장르 설정
     localStorage.setItem("mydelu_first_visit_completed", "true");
+    // AI 자동 채우기 트리거
+    setPendingDetailedSetupChars(characters);
   };
   // 🌐 V545: 스토리 언어 상태 - 팬픽이 생성된 언어를 추적 (씬 추가 시 동일 언어로 생성)
   const [storyLanguage, setStoryLanguage] = useState<string | null>(null);
@@ -5433,6 +5437,8 @@ export default function CallNAskUnified({
   // 🎬 V510.0: Auto-fill - 인물 기반 장르 자동 추천
   // 🎬 V599.1: 온보딩 첫 씬 자동 생성용 pending 캐릭터
   const [pendingOnboardingChars, setPendingOnboardingChars] = useState<string[] | null>(null);
+  // 🎬 V599.5: 상세 설정 AI 자동 채우기용 pending 캐릭터
+  const [pendingDetailedSetupChars, setPendingDetailedSetupChars] = useState<string[] | null>(null);
 
   const [isAutoFilling, setIsAutoFilling] = useState(false);
   const [autoFillRecommendation, setAutoFillRecommendation] = useState<{
@@ -13208,6 +13214,18 @@ export default function CallNAskUnified({
     },
   });
 
+
+  // 🎬 V599.5: 상세 설정 버튼 클릭 후 AI 자동 채우기 트리거
+  useEffect(() => {
+    if (!pendingDetailedSetupChars || pendingDetailedSetupChars.length < 2) return;
+    console.log("[🎬 V599.5] Triggering AI autofill for detailed setup:", pendingDetailedSetupChars);
+    // 상태 업데이트 후 약간의 지연으로 requestScenarioAutoRecommend 호출
+    const timer = setTimeout(() => {
+      requestScenarioAutoRecommend();
+      setPendingDetailedSetupChars(null);
+    }, 100);
+    return () => clearTimeout(timer);
+  }, [pendingDetailedSetupChars, requestScenarioAutoRecommend]);
 
   // 🎬 V599.1: 온보딩 완료 후 첫 씬 자동 생성
   useEffect(() => {
