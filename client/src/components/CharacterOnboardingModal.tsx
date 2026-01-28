@@ -67,19 +67,27 @@ export function CharacterOnboardingModal({
   };
 
   const handleAutofillClick = () => {
+    console.log("🔴🔴🔴 [V600 STEP1] handleAutofillClick ENTERED, hasMinCharacters:", hasMinCharacters);
     if (hasMinCharacters) {
+      console.log("🔴🔴🔴 [V600 STEP2] Calling getRandomPreset()");
       const preset = getRandomPreset();
-      console.log("[V600 Preset] Auto-generate selected preset:", preset.label);
+      console.log("🔴🔴🔴 [V600 STEP3] Got preset:", preset?.label, preset);
+      console.log("🔴🔴🔴 [V600 STEP4] Calling onAutofill callback");
       onAutofill(characters, isFirstVisit, preset);
+      console.log("🔴🔴🔴 [V600 STEP5] onAutofill callback completed");
     }
   };
 
   const handleDetailedSetupClick = () => {
+    console.log("🟢🟢🟢 [V600 STEP1] handleDetailedSetupClick ENTERED, hasMinCharacters:", hasMinCharacters);
     if (hasMinCharacters) {
+      console.log("🟢🟢🟢 [V600 STEP2] Calling getRandomPreset()");
       const preset = getRandomPreset();
-      console.log("[V600 Preset] Detailed setup selected preset:", preset.label);
+      console.log("🟢🟢🟢 [V600 STEP3] Got preset:", preset?.label, preset);
       if (onDetailedSetup) {
+        console.log("🟢🟢🟢 [V600 STEP4] Calling onDetailedSetup callback");
         onDetailedSetup(characters, preset);
+        console.log("🟢🟢🟢 [V600 STEP5] onDetailedSetup callback completed");
       }
       onClose();
     }
