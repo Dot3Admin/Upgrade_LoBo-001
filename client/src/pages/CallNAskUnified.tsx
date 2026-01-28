@@ -10695,24 +10695,21 @@ export default function CallNAskUnified({
     }
   }, [generationProgress, displayedMessages.length]);
   
-  // 🎯 V612: 정밀 진단 로그 + 무조건적 상태 해제
-  // displayedMessages.length > 0 즉시 isWaitingForResponse=false + 모든 타이머 clear
+  // 🎯 V612.1: 정밀 진단 로그 + 무조건적 상태 해제 (role 체크 제거)
+  // msgCount >= 2이면 무조건 해제 (첫 메시지=user, 두 번째=AI 응답)
   useEffect(() => {
     console.log(`[V612_LOG] Status: waiting=${isWaitingForResponse}, msgCount=${displayedMessages.length}, generationProgress=${generationProgress ? 'set' : 'null'}`);
     
-    // 무조건적 상태 해제: 메시지가 1개 이상이고 AI 메시지가 있으면 즉시 해제
-    if (displayedMessages.length > 0 && isWaitingForResponse) {
-      const hasAnyAIMessage = displayedMessages.some(msg => msg.role === 'assistant' && msg.content && msg.content.length > 0);
-      if (hasAnyAIMessage) {
-        console.log(`[V612_LOG] DIRECT FIX: AI message exists (count=${displayedMessages.length}) - forcing isWaitingForResponse=false`);
-        setIsWaitingForResponse(false);
-        isWaitingForResponseRef.current = false;
-        indicatorHideTriggeredRef.current = true;
-        setGenerationProgress(null);
-        setGeneratingSceneNumber(null);
-        hasShownTimeoutWarning.current = false;
-        generationStartCountRef.current = 0;
-      }
+    // V612.1: 메시지가 2개 이상이면 무조건 해제 (role 체크 불필요)
+    if (displayedMessages.length >= 2 && isWaitingForResponse) {
+      console.log(`[V612_LOG] DIRECT FIX: msgCount=${displayedMessages.length} >= 2 - forcing isWaitingForResponse=false`);
+      setIsWaitingForResponse(false);
+      isWaitingForResponseRef.current = false;
+      indicatorHideTriggeredRef.current = true;
+      setGenerationProgress(null);
+      setGeneratingSceneNumber(null);
+      hasShownTimeoutWarning.current = false;
+      generationStartCountRef.current = 0;
     }
   }, [displayedMessages.length, isWaitingForResponse]);
 
