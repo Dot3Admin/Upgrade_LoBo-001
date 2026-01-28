@@ -13132,56 +13132,45 @@ export default function CallNAskUnified({
     if (scenarioMutation.isPending) return;
     if (!groupChatId) return;
     
-    console.log("[🎬 V599.1] Auto-triggering first scene with characters:", pendingOnboardingChars);
+    console.log("[🎬 V602] Auto-triggering first scene with characters:", pendingOnboardingChars);
     
-    // V599.2: 다국어 기본 프롬프트
+    // V602: 다국어 설정
     const effectiveLanguage = i18n.language || countryConfig.languageCode || "ko";
-    const characterNames = pendingOnboardingChars.join(", ");
-    // 언어에 따른 기본 프롬프트 선택
-    const promptTemplates: Record<string, string> = {
-      ko: `${characterNames}의 이야기를 시작해줘`,
-      en: `Start a story about ${characterNames}`,
-      ja: `${characterNames}の物語を始めてください`,
-      jp: `${characterNames}の物語を始めてください`,
-      zh: `开始讲述${characterNames}的故事`,
-      es: `Comienza una historia sobre ${characterNames}`,
-      pt: `Comece uma história sobre ${characterNames}`,
-      tl: `Magsimula ng kuwento tungkol kay ${characterNames}`,
-      ph: `Magsimula ng kuwento tungkol kay ${characterNames}`,
-      th: `เริ่มเรื่องราวเกี่ยวกับ ${characterNames}`,
-      hi: `${characterNames} के बारे में एक कहानी शुरू करें`,
-      ru: `Начни историю о ${characterNames}`,
-    };
-    
     const langCode = effectiveLanguage.split("-")[0].toLowerCase();
-    const defaultPrompt = promptTemplates[langCode] || promptTemplates.en;
-    // 🎬 V601: 완전한 Payload 구성 - fanficOptions 포함
-    const existingTitles = savedFanficsList.map(f => f.title);
-    const autoTitle = generateAutoTitle(existingTitles);
-    // 🎬 V601: 기본 fanficOptions 설정 (자동 생성 모드)
-    const defaultFanficOptions: FanficOptions = {
-      tone: "dramatic",
-      style: "descriptive", 
-      trope: "first_meeting",
-      adultContent: false,
-    };
+    const characterNames = pendingOnboardingChars.join(", ");
     
-    // 현재 설정된 fanficOptions 사용, 없으면 기본값
-    const effectiveFanficOptions = {
-      ...defaultFanficOptions,
-      ...fanficOptions,
+    // 🎬 V602: 장르 라벨 매핑 (제목용)
+    const genreLabelsByLang: Record<string, Record<string, string>> = {
+      ko: { romance: "로맨스", possession: "빙의", regression: "회귀", office: "오피스", school: "학원물", fantasy: "판타지", comedy: "코미디", fanfic: "팬픽" },
+      en: { romance: "Romance", possession: "Possession", regression: "Regression", office: "Office", school: "School", fantasy: "Fantasy", comedy: "Comedy", fanfic: "Fanfic" },
+      ja: { romance: "ロマンス", possession: "憑依", regression: "回帰", office: "オフィス", school: "学園", fantasy: "ファンタジー", comedy: "コメディ", fanfic: "二次創作" },
+      zh: { romance: "浪漫", possession: "附身", regression: "回归", office: "职场", school: "校园", fantasy: "奇幻", comedy: "喜剧", fanfic: "同人" },
+    };
+    const genreLabels = genreLabelsByLang[langCode] || genreLabelsByLang.ko;
+    const genreLabel = genreLabels["fanfic"] || "팬픽";
+    
+    // 🎬 V602: 정식 제목 형식 - "[인물]의 [장르]"
+    const officialTitle = `${characterNames}의 ${genreLabel}`;
+    
+    // 🎬 V602: 완전한 fanficOptions (정식 [다음] 버튼과 동일)
+    const effectiveFanficOptions: FanficOptions = {
+      tone: fanficOptions.tone || "dramatic",
+      style: fanficOptions.style || "descriptive", 
+      trope: fanficOptions.trope || "first_meeting",
+      adultContent: fanficOptions.adultContent || false,
+      adultIntensity: scenarioFields.adultIntensity || undefined,
     };
     
     setScenarioFields(prev => ({ 
       ...prev, 
-      title: autoTitle, 
+      title: officialTitle, 
       characters: pendingOnboardingChars 
     }));
     setFanficOptions(effectiveFanficOptions);
     setSelectedGenre("fanfic");
-    console.log("[🎬 V601] Full payload prepared:", { autoTitle, characters: pendingOnboardingChars, fanficOptions: effectiveFanficOptions });
+    console.log("[🎬 V602] Official title format:", officialTitle, "fanficOptions:", effectiveFanficOptions);
 
-    // 🎯 V599.2: 첫 씬 생성 진행 상황 오버레이 표시
+    // 🎯 V602: 첫 씬 생성 진행 상황 오버레이 표시
     const initialExpectedTurns = Math.max(1, Math.round(scenarioTargetTokens / 400));
     setGenerationProgress({ current: 0, total: initialExpectedTurns });
     setGeneratingSceneNumber(1);
@@ -13189,14 +13178,15 @@ export default function CallNAskUnified({
     setIsWaitingForResponse(true);
     isWaitingForResponseRef.current = true;
     
-    // 🎬 V601: 완전한 scenarioContext 전달 (정석 로직)
+    // 🎬 V602: scenarioContext만 사용 - question 하드코딩 삭제
     scenarioMutation.mutate({
-      question: defaultPrompt,
+      question: officialTitle,
       languageCode: effectiveLanguage,
       selectedCountry: selectedCountry,
       scenarioContext: {
         characters: pendingOnboardingChars,
         genre: "fanfic",
+        title: officialTitle,
         targetTokens: scenarioTargetTokens,
         fanficOptions: effectiveFanficOptions,
         visualNarrative: true,
@@ -13205,7 +13195,7 @@ export default function CallNAskUnified({
     
     setPendingOnboardingChars(null);
     
-  }, [pendingOnboardingChars, groupChatId, scenarioMutation.isPending, savedFanficsList, generateAutoTitle, fanficOptions, scenarioTargetTokens]);
+  }, [pendingOnboardingChars, groupChatId, scenarioMutation.isPending, fanficOptions, scenarioTargetTokens, scenarioFields.adultIntensity]);
   // 🎯 V81.6: 자동 티키타카 시스템 상수 및 refs (expandSpeakerMutation보다 먼저 선언)
   const autoDialogueActiveRef = useRef<boolean>(false);
   const autoDialogueTurnCountRef = useRef<number>(0);
