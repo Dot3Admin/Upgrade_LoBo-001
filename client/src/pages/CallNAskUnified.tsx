@@ -5499,6 +5499,9 @@ export default function CallNAskUnified({
     plot?: FanficPlotValue | FanficPlotValue[]; // V151.0: 복수 선택 지원
     trope?: FanficTropeValue | FanficTropeValue[]; // V151.0: 복수 선택 지원
     adultContent?: boolean;
+    // 🎬 V603: genre와 adultIntensity 추가 (서버 타입과 동기화)
+    genre?: string; // 장르 (romance, office, school, etc.)
+    adultIntensity?: 'none' | 'soft' | 'medium' | 'v300'; // V300 고수위 모드
     // 🎬 V524: Director's Note 드롭다운 그리드 추가 속성
     relationship?: string; // 관계설정
     location?: string; // 장소
@@ -13147,18 +13150,22 @@ export default function CallNAskUnified({
       zh: { romance: "浪漫", possession: "附身", regression: "回归", office: "职场", school: "校园", fantasy: "奇幻", comedy: "喜剧", fanfic: "同人" },
     };
     const genreLabels = genreLabelsByLang[langCode] || genreLabelsByLang.ko;
-    const genreLabel = genreLabels["fanfic"] || "팬픽";
     
-    // 🎬 V602: 정식 제목 형식 - "[인물]의 [장르]"
+    // 🎬 V603: 기본 장르를 "romance"로 설정 - "fanfic"은 메타 픽션 유발
+    const effectiveGenre = (fanficOptions).genre || "romance";
+    const genreLabel = genreLabels[effectiveGenre] || genreLabels["romance"] || "로맨스";
+    
+    // 🎬 V603: 정식 제목 형식 - "[인물]의 [장르]" (예: 준, 수의 로맨스)
     const officialTitle = `${characterNames}의 ${genreLabel}`;
     
-    // 🎬 V602: 완전한 fanficOptions (정식 [다음] 버튼과 동일)
+    // 🎬 V603: 완전한 fanficOptions (정식 [다음] 버튼과 동일) + genre 포함
     const effectiveFanficOptions: FanficOptions = {
       tone: fanficOptions.tone || "dramatic",
       style: fanficOptions.style || "descriptive", 
       trope: fanficOptions.trope || "first_meeting",
       adultContent: fanficOptions.adultContent || false,
       adultIntensity: scenarioFields.adultIntensity || undefined,
+      genre: effectiveGenre,
     };
     
     setScenarioFields(prev => ({ 
@@ -13167,8 +13174,9 @@ export default function CallNAskUnified({
       characters: pendingOnboardingChars 
     }));
     setFanficOptions(effectiveFanficOptions);
-    setSelectedGenre("fanfic");
-    console.log("[🎬 V602] Official title format:", officialTitle, "fanficOptions:", effectiveFanficOptions);
+    setSelectedGenre(effectiveGenre);
+    console.log("[🎬 V603] Official title format:", officialTitle, "genre:", effectiveGenre, "fanficOptions:", effectiveFanficOptions);
+
 
     // 🎯 V602: 첫 씬 생성 진행 상황 오버레이 표시
     const initialExpectedTurns = Math.max(1, Math.round(scenarioTargetTokens / 400));
@@ -13185,7 +13193,7 @@ export default function CallNAskUnified({
       selectedCountry: selectedCountry,
       scenarioContext: {
         characters: pendingOnboardingChars,
-        genre: "fanfic",
+        genre: effectiveGenre,
         title: officialTitle,
         targetTokens: scenarioTargetTokens,
         fanficOptions: effectiveFanficOptions,
