@@ -10695,28 +10695,29 @@ export default function CallNAskUnified({
     }
   }, [generationProgress, displayedMessages.length]);
   
-  // V610: 새 메시지가 표시되면 인디케이터 숨김 (isWaitingForResponse 무관)
+  // V611.3: AI 메시지가 실제로 화면에 렌더링될 때까지 인디케이터 유지
   useEffect(() => {
     if (!generationProgress || indicatorHideTriggeredRef.current) return;
     
-    const currentCount = displayedMessages.length;
-    const hasNewMessages = currentCount > generationStartCountRef.current;
+    // V611.3: 단순 길이 비교 대신, AI 메시지(role==='assistant')가 실제로 추가되었는지 확인
+    const newMessages = displayedMessages.slice(generationStartCountRef.current);
+    const hasNewAIMessage = newMessages.some(msg => msg.role === 'assistant' && msg.content && msg.content.length > 0);
     
-    if (hasNewMessages) {
-      console.log(`[V610] New message detected: ${generationStartCountRef.current} → ${currentCount}`);
+    if (hasNewAIMessage) {
+      console.log(`[V611.3] AI message detected and rendered - hiding indicator`);
       indicatorHideTriggeredRef.current = true;
       
-      // 새 메시지 표시 후 1.5초 뒤에 인디케이터 숨김
+      // AI 메시지가 화면에 표시된 후 1초 뒤에 인디케이터 숨김
       const hideTimer = setTimeout(() => {
         setGenerationProgress(null);
         setGeneratingSceneNumber(null);
         // 상태 리셋
         generationStartCountRef.current = 0;
         indicatorHideTriggeredRef.current = false;
-      }, 1500);
+      }, 1000);
       return () => clearTimeout(hideTimer);
     }
-  }, [generationProgress, displayedMessages.length]);
+  }, [generationProgress, displayedMessages.length, displayedMessages]);
   
   // V610: 에러/취소 시 인디케이터 강제 숨김 (isWaitingForResponse가 false가 된 후 10초)
   useEffect(() => {
@@ -13251,7 +13252,7 @@ export default function CallNAskUnified({
         characters: pendingOnboardingChars,
         genre: effectiveGenre,
         title: officialTitle,
-        targetTokens: maxTokensForAutoGenerate, // V609: 최대 분량 사용
+        forceMaxTokens: maxTokensForAutoGenerate, // V611.1: 서버가 인식하는 키 이름으로 변경
         fanficOptions: effectiveFanficOptions,
         visualNarrative: true,
       },
