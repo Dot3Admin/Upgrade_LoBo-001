@@ -5411,6 +5411,8 @@ export default function CallNAskUnified({
     setShowScenarioSettings(true); // 상세 설정 아코디언 열기
     setSelectedGenre("fanfic"); // 기본 장르 설정
     localStorage.setItem("mydelu_first_visit_completed", "true");
+    // V599.7: 분량 슬라이더를 최대값(8000)으로 설정
+    setScenarioTargetTokens(8000);
     // AI 자동 채우기 트리거
     setPendingDetailedSetupChars(characters);
   };
