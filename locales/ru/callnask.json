@@ -62,6 +62,7 @@
   "actions": {
     "archive": "Архив",
     "aiFill": "ИИ Авто-заполнение Пустых Полей",
+    "fieldAiFill": "Field AI Fill",
     "next": "Далее",
     "save": "Сохранить",
     "share": "Поделиться",

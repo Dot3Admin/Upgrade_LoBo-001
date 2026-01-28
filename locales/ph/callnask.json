@@ -62,6 +62,7 @@
   "actions": {
     "archive": "Archive",
     "aiFill": "AI Auto-fill ng Blangkong Fields",
+    "fieldAiFill": "Field AI Fill",
     "next": "Susunod",
     "save": "I-save",
     "share": "I-share",

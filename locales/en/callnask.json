@@ -67,6 +67,7 @@
   "actions": {
     "archive": "Archive",
     "aiFill": "Fill the rest with AI",
+    "fieldAiFill": "Field AI Fill",
     "next": "Next",
     "save": "Save",
     "share": "Share",

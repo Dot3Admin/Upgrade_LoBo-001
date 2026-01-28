@@ -66,6 +66,7 @@
   "actions": {
     "archive": "คลังเก็บ",
     "aiFill": "AI เติมช่องว่างอัตโนมัติ",
+    "fieldAiFill": "Field AI Fill",
     "next": "ถัดไป",
     "save": "บันทึก",
     "share": "แชร์",

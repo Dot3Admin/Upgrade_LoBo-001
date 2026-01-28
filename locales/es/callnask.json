@@ -62,6 +62,7 @@
   "actions": {
     "archive": "Archivo",
     "aiFill": "Auto-llenar Campos Vacíos con IA",
+    "fieldAiFill": "Field AI Fill",
     "next": "Siguiente",
     "save": "Guardar",
     "share": "Compartir",

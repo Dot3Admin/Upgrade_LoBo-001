@@ -15662,202 +15662,81 @@ export default function CallNAskUnified({
           </span>
         </button>
 
-        {/* 오른쪽: AI 채우기 또는 NEXT 버튼 */}
-        {hasEmptyFields ? (
-          <button
-            type="button"
-            onClick={() => {
-            
-              // 기존 기능 실행
-              trackSetupAiAutofill(selectedGenre || "unknown");
-              aiUsedForSetupRef.current = true;
-              requestScenarioAutoRecommend();
-            }}
-            disabled={
-              scenarioAutoRecommendCooldown > 0 || isScenarioFieldsLoading
-            }
-            className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-lg font-medium transition-all ${
-              scenarioAutoRecommendCooldown > 0 || isScenarioFieldsLoading
-                ? "bg-slate-700 text-slate-500 cursor-not-allowed"
-                : "bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white shadow-lg"
-            }`}
-            data-testid="button-scenario-auto-recommend-footer"
-          >
-            {isScenarioFieldsLoading ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin" />
-                <span>...</span>
-              </>
-            ) : scenarioAutoRecommendCooldown > 0 ? (
-              <span>⏱️ {formatCooldown(scenarioAutoRecommendCooldown)}</span>
-            ) : (
-              <>
-                <Sparkles className="w-4 h-4" />
-                <span>{t("callnask:actions.aiFill")}</span>
-              </>
-            )}
-          </button>
-        ) : (
-          <button
-            type="button"
-            disabled={!hasMinChars || !hasGenre}
-            onClick={() => {
+        {/* 중간: 필드 AI 채우기 버튼 */}
+        <button
+          type="button"
+          onClick={() => {
+            // 기존 기능 실행
+            trackSetupAiAutofill(selectedGenre || "unknown");
+            aiUsedForSetupRef.current = true;
+            requestScenarioAutoRecommend();
+          }}
+          disabled={
+            scenarioAutoRecommendCooldown > 0 || isScenarioFieldsLoading
+          }
+          className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-lg font-medium transition-all ${
+            scenarioAutoRecommendCooldown > 0 || isScenarioFieldsLoading
+              ? "bg-slate-700 text-slate-500 cursor-not-allowed"
+              : "bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white shadow-lg"
+          }`}
+          data-testid="button-scenario-auto-recommend-footer"
+        >
+          {isScenarioFieldsLoading ? (
+            <>
+              <Loader2 className="w-4 h-4 animate-spin" />
+              <span>...</span>
+            </>
+          ) : scenarioAutoRecommendCooldown > 0 ? (
+            <span>⏱️ {formatCooldown(scenarioAutoRecommendCooldown)}</span>
+          ) : (
+            <>
+              <Sparkles className="w-4 h-4" />
+              <span>{t("callnask:actions.fieldAiFill")}</span>
+            </>
+          )}
+        </button>
 
-              // 🌍 V530.3: Multi-language genre labels based on selectedCountry
-              const genreLabelsByLang: Record<
-                string,
-                Record<string, string>
-              > = {
-                ko: {
-                  romance: "로맨스",
-                  possession: "빙의",
-                  regression: "회귀",
-                  office: "오피스",
-                  school: "학원물",
-                  fantasy: "판타지",
-                  comedy: "코미디",
-                  fanfic: "팬픽",
-                },
-                en: {
-                  romance: "Romance",
-                  possession: "Possession",
-                  regression: "Regression",
-                  office: "Office",
-                  school: "School",
-                  fantasy: "Fantasy",
-                  comedy: "Comedy",
-                  fanfic: "Fanfic",
-                },
-                ja: {
-                  romance: "ロマンス",
-                  possession: "憑依",
-                  regression: "回帰",
-                  office: "オフィス",
-                  school: "学園",
-                  fantasy: "ファンタジー",
-                  comedy: "コメディ",
-                  fanfic: "二次創作",
-                },
-                zh: {
-                  romance: "浪漫",
-                  possession: "附身",
-                  regression: "回归",
-                  office: "办公室",
-                  school: "校园",
-                  fantasy: "奇幻",
-                  comedy: "喜剧",
-                  fanfic: "同人",
-                },
-                es: {
-                  romance: "Romance",
-                  possession: "Posesión",
-                  regression: "Regresión",
-                  office: "Oficina",
-                  school: "Escuela",
-                  fantasy: "Fantasía",
-                  comedy: "Comedia",
-                  fanfic: "Fanfic",
-                },
-                pt: {
-                  romance: "Romance",
-                  possession: "Possessão",
-                  regression: "Regressão",
-                  office: "Escritório",
-                  school: "Escola",
-                  fantasy: "Fantasia",
-                  comedy: "Comédia",
-                  fanfic: "Fanfic",
-                },
-                th: {
-                  romance: "โรแมนติก",
-                  possession: "สิง",
-                  regression: "ย้อนเวลา",
-                  office: "ออฟฟิศ",
-                  school: "โรงเรียน",
-                  fantasy: "แฟนตาซี",
-                  comedy: "ตลก",
-                  fanfic: "แฟนฟิค",
-                },
-                hi: {
-                  romance: "रोमांस",
-                  possession: "कब्ज़ा",
-                  regression: "प्रतिगमन",
-                  office: "कार्यालय",
-                  school: "स्कूल",
-                  fantasy: "कल्पना",
-                  comedy: "कॉमेडी",
-                  fanfic: "फैनफिक",
-                },
-                ru: {
-                  romance: "Романтика",
-                  possession: "Одержимость",
-                  regression: "Регрессия",
-                  office: "Офис",
-                  school: "Школа",
-                  fantasy: "Фэнтези",
-                  comedy: "Комедия",
-                  fanfic: "Фанфик",
-                },
-              };
-              const countryToLang: Record<string, string> = {
-                kr: "ko",
-                us: "en",
-                jp: "ja",
-                cn: "zh",
-                tw: "zh",
-                es: "es",
-                mx: "es",
-                pt: "pt",
-                br: "pt",
-                th: "th",
-                in: "hi",
-                ru: "ru",
-                ph: "en",
-              };
-              const derivedLang =
-                countryToLang[selectedCountry?.toLowerCase() || ""] || "en";
-              const genreLabelMap =
-                genreLabelsByLang[derivedLang] || genreLabelsByLang["en"];
-              const genreLabel =
-                genreLabelMap[selectedGenre] ||
-                genreLabelMap["fanfic"] ||
-                "Fanfic";
-              // V558: topic uses characters + genre for AI, but title is auto-generated separately
-              const topic = messageInput.trim() || 
-                (characterInputChips.length > 0 ? characterInputChips.join(", ") + " " + genreLabel : genreLabel);
-              // V558: Auto-generate title immediately when starting scenario
-              const existingTitlesForNext = getSavedFanfics().map(f => f.title);
-              const autoTitleForNext = generateAutoTitle(existingTitlesForNext);
-              setScenarioFields(prev => ({ ...prev, title: autoTitleForNext }));
-              console.log(
-                "[V128.0] NEXT clicked - starting scenario directly:",
-                {
-                  characters: characterInputChips,
-                  genre: selectedGenre,
-                  topic,
-                },
-              );
-
-
-              // V557: title은 저장 시 자동 생성 - NEXT 클릭 시 설정하지 않음
-              // 🚀 GA4: Track first scene confirm and set loading time
-              const setupTime = Math.floor((Date.now() - setupStartTimeRef.current) / 1000);
-              trackFirstSceneConfirm(aiUsedForSetupRef.current, selectedGenre || "unknown", setupTime);
-              loadingStartTimeRef.current = Date.now();
-
-              submitQuestion(topic, false, characterInputChips[0]);
-            }}
-            className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-lg font-medium transition-all ${
-              !hasMinChars || !hasGenre
-                ? "bg-slate-700 text-slate-500 cursor-not-allowed"
-                : "bg-gradient-to-r from-purple-600 to-fuchsia-500 hover:from-purple-500 hover:to-fuchsia-400 text-white font-bold shadow-xl shadow-purple-500/40 ring-2 ring-white/50"
-            }`}
-            data-testid="button-next-to-chat-footer"
-          >
-            <span>{t("callnask:actions.next")}</span>
-            <ChevronRight className="w-4 h-4" />
-          </button>
-        )}
+        {/* 오른쪽: 다음 버튼 */}
+        <button
+          type="button"
+          disabled={!hasMinChars || !hasGenre || hasEmptyFields}
+          onClick={() => {
+            // 🌍 V530.3: Multi-language genre labels based on selectedCountry
+            const genreLabelsByLang: Record<string, Record<string, string>> = {
+              ko: { romance: "로맨스", possession: "빙의", regression: "회귀", office: "오피스", school: "학원물", fantasy: "판타지", comedy: "코미디", fanfic: "팬픽" },
+              en: { romance: "Romance", possession: "Possession", regression: "Regression", office: "Office", school: "School", fantasy: "Fantasy", comedy: "Comedy", fanfic: "Fanfic" },
+              ja: { romance: "ロマンス", possession: "憑依", regression: "回帰", office: "オフィス", school: "学園", fantasy: "ファンタジー", comedy: "コメディ", fanfic: "二次創作" },
+              zh: { romance: "浪漫", possession: "附身", regression: "回归", office: "办公室", school: "校园", fantasy: "奇幻", comedy: "喜剧", fanfic: "同人" },
+              es: { romance: "Romance", possession: "Posesión", regression: "Regresión", office: "Oficina", school: "Escuela", fantasy: "Fantasía", comedy: "Comedia", fanfic: "Fanfic" },
+              pt: { romance: "Romance", possession: "Possessão", regression: "Regressão", office: "Escritório", school: "Escola", fantasy: "Fantasia", comedy: "Comédia", fanfic: "Fanfic" },
+              th: { romance: "โรแมนติก", possession: "สิง", regression: "ย้อนเวลา", office: "ออฟฟิศ", school: "โรงเรียน", fantasy: "แฟนตาซี", comedy: "ตลก", fanfic: "แฟนฟิค" },
+              hi: { romance: "रोमांस", possession: "कब्ज़ा", regression: "प्रतिगमन", office: "कार्यालय", school: "स्कूल", fantasy: "कल्पना", comedy: "कॉमेडी", fanfic: "फैनफिक" },
+              ru: { romance: "Романтика", possession: "Одержимость", regression: "Регрессия", office: "Офис", school: "Школа", fantasy: "Фэнтези", comedy: "Комедия", fanfic: "Фанфик" },
+            };
+            const countryToLang: Record<string, string> = { kr: "ko", us: "en", jp: "ja", cn: "zh", tw: "zh", es: "es", mx: "es", pt: "pt", br: "pt", th: "th", in: "hi", ru: "ru", ph: "en" };
+            const derivedLang = countryToLang[selectedCountry?.toLowerCase() || ""] || "en";
+            const genreLabelMap = genreLabelsByLang[derivedLang] || genreLabelsByLang["en"];
+            const genreLabel = genreLabelMap[selectedGenre] || genreLabelMap["fanfic"] || "Fanfic";
+            const topic = messageInput.trim() || (characterInputChips.length > 0 ? characterInputChips.join(", ") + " " + genreLabel : genreLabel);
+            const existingTitlesForNext = getSavedFanfics().map(f => f.title);
+            const autoTitleForNext = generateAutoTitle(existingTitlesForNext);
+            setScenarioFields(prev => ({ ...prev, title: autoTitleForNext }));
+            console.log("[V128.0] NEXT clicked - starting scenario directly:", { characters: characterInputChips, genre: selectedGenre, topic });
+            const setupTime = Math.floor((Date.now() - setupStartTimeRef.current) / 1000);
+            trackFirstSceneConfirm(aiUsedForSetupRef.current, selectedGenre || "unknown", setupTime);
+            loadingStartTimeRef.current = Date.now();
+            submitQuestion(topic, false, characterInputChips[0]);
+          }}
+          className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-lg font-medium transition-all ${
+            !hasMinChars || !hasGenre || hasEmptyFields
+              ? "bg-slate-500 text-slate-300 cursor-not-allowed"
+              : "bg-gradient-to-r from-emerald-500 to-green-500 hover:from-emerald-400 hover:to-green-400 text-white font-bold shadow-xl shadow-green-500/40"
+          }`}
+          data-testid="button-next-to-chat-footer"
+        >
+          <span>{t("callnask:actions.next")}</span>
+          <ChevronRight className="w-4 h-4" />
+        </button>
       </div>
     );
   };

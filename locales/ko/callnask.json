@@ -52,6 +52,7 @@
   "actions": {
     "archive": "보관함",
     "aiFill": "나머지는 AI로 채우기",
+    "fieldAiFill": "필드 AI 채우기",
     "next": "다음",
     "save": "저장",
     "share": "공유",

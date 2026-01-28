@@ -61,7 +61,9 @@
   },
   "actions": {
     "archive": "アーカイブ",
-    "aiFill": "空欄をAI自動入力",
+    "aiFill": "AI自動入力",
+    "fieldAiFill": "フィールドAI入力",
+    "_old_aiFill": "空欄をAI自動入力",
     "next": "次へ",
     "save": "保存",
     "share": "共有",

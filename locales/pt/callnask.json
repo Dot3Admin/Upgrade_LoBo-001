@@ -62,6 +62,7 @@
   "actions": {
     "archive": "Arquivo",
     "aiFill": "Preencher Campos Vazios com IA",
+    "fieldAiFill": "Field AI Fill",
     "next": "Próximo",
     "save": "Salvar",
     "share": "Compartilhar",

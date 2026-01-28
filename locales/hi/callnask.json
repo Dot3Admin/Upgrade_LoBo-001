@@ -66,6 +66,7 @@
   "actions": {
     "archive": "संग्रह",
     "aiFill": "AI ऑटो-फिल खाली फील्ड",
+    "fieldAiFill": "Field AI Fill",
     "next": "अगला",
     "save": "सेव करें",
     "share": "शेयर करें",
