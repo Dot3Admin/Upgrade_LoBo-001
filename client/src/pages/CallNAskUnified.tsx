@@ -13056,6 +13056,13 @@ export default function CallNAskUnified({
         loadingStartTimeRef.current = 0; // 중복 추적 방지
       }
 
+      // 🎬 V606.0: 일반 성공 경로에서 로딩 상태 해제 - 프론트엔드 상태 관리 버그 수정
+      // 소설이 정상 생성되면 즉시 '응답 지연' 팝업이 닫히도록 함
+      setIsWaitingForResponse(false);
+      isWaitingForResponseRef.current = false;
+      lastMessageIdWhenSent.current = -1;
+      console.log("[✅ V606.0] setIsWaitingForResponse(false) called on success - loading state cleared");
+
       // 🔧 Fix: 로딩은 mutation 호출 전에 설정됨 (여기서 제거)
       // 🛡️ V593.0: refetchQueries로 변경 - invalidateQueries는 즉시 refetch를 보장하지 않음
       queryClient.refetchQueries({
