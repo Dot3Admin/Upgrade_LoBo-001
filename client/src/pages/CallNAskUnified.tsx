@@ -4388,6 +4388,9 @@ export default function CallNAskUnified({
   const handleOnboardingClose = () => {
     setShowCharacterOnboarding(false);
     setViewMode("HOME");
+    setShowCharacterOnboarding(true);
+    setIsFirstVisit(false); // 재방문이므로 false
+    console.log("[🏠 V600.8] Character onboarding modal shown on home return");
   };
 
   // 🎯 계층형 질문 시스템: hierarchicalQuestionsActive ref 동기화
@@ -8310,7 +8313,11 @@ export default function CallNAskUnified({
     );
 
     // 1. 즉시 화면 전환 (가장 먼저!)
+    // 🎬 V600.8: 홈으로 돌아갈 때 캐릭터 온보딩 모달 다시 표시
     setViewMode("HOME");
+    setShowCharacterOnboarding(true);
+    setIsFirstVisit(false); // 재방문이므로 false
+    console.log("[🏠 V600.8] Character onboarding modal shown on home return");
     // 2. 진행 중인 요청 취소
     abortAllRequests();
     // 3. 리셋 플래그 설정
