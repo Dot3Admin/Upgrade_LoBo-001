@@ -13295,24 +13295,32 @@ export default function CallNAskUnified({
     // 🎬 V603: 정식 제목 형식 - "[인물]의 [장르]" (예: 준, 수의 로맨스)
     const officialTitle = `${characterNames}의 ${genreLabel}`;
     
-    // 🎬 V603: 완전한 fanficOptions (정식 [다음] 버튼과 동일) + genre 포함
+    // 🎬 V603 + V600: 완전한 fanficOptions - activePreset 우선, 기존값 유지
+    // V600 Fix: Race Condition 방지 - activePreset이 있으면 프리셋 값을 우선 사용
     const effectiveFanficOptions: FanficOptions = {
-      tone: fanficOptions.tone || "dramatic",
-      style: fanficOptions.style || "descriptive", 
-      trope: fanficOptions.trope || "first_meeting",
+      // V600: 프리셋 필드 우선 적용 (relationship, location, time, hook, trope, tone, style)
+      relationship: activePreset?.relationship || fanficOptions.relationship || undefined,
+      location: activePreset?.location || fanficOptions.location || undefined,
+      time: activePreset?.era || fanficOptions.time || undefined,
+      hook: activePreset?.trigger || fanficOptions.hook || undefined,
+      trope: (activePreset?.trope || fanficOptions.trope || undefined) as FanficTropeValue | undefined,
+      tone: (activePreset?.mood || fanficOptions.tone || "dramatic") as FanficToneValue,
+      style: (activePreset?.style || fanficOptions.style || "descriptive") as FanficStyleValue, 
       adultContent: fanficOptions.adultContent || false,
       adultIntensity: scenarioFields.adultIntensity || undefined,
       genre: effectiveGenre,
     };
+    
+    console.log("[🎬 V600] Preset-First FanficOptions:", { activePreset: activePreset?.label, effectiveFanficOptions });
     
     setScenarioFields(prev => ({ 
       ...prev, 
       title: officialTitle, 
       characters: pendingOnboardingChars 
     }));
+    // V600 Fix: effectiveFanficOptions로 동기화 (프리셋 값 포함)
     setFanficOptions(effectiveFanficOptions);
     setSelectedGenre(effectiveGenre);
-    console.log("[🎬 V603] Official title format:", officialTitle, "genre:", effectiveGenre, "fanficOptions:", effectiveFanficOptions);
 
 
     // 🎯 V602 + V609: 첫 씬 생성 진행 상황 오버레이 표시
@@ -13348,7 +13356,7 @@ export default function CallNAskUnified({
     
     setPendingOnboardingChars(null);
     
-  }, [pendingOnboardingChars, groupChatId, scenarioMutation.isPending, fanficOptions, scenarioTargetTokens, scenarioFields.adultIntensity]);
+  }, [pendingOnboardingChars, groupChatId, scenarioMutation.isPending, fanficOptions, scenarioTargetTokens, scenarioFields.adultIntensity, activePreset]);
   // 🎯 V81.6: 자동 티키타카 시스템 상수 및 refs (expandSpeakerMutation보다 먼저 선언)
   const autoDialogueActiveRef = useRef<boolean>(false);
   const autoDialogueTurnCountRef = useRef<number>(0);
