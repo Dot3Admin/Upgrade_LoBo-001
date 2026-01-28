@@ -8309,6 +8309,9 @@ export default function CallNAskUnified({
       `[🏠 V126.1+V144.0+V534.2] Scenario settings reset - characters, input, fields, turns, fanficOptions (genre preserved=${preserveGenre}, resetEditingId=${resetEditingId})`,
     );
 
+    // 🎬 V600.9: pendingPreset 삭제 (복원 로직이 모달을 닫지 않도록)
+    localStorage.removeItem("mydelu_pending_preset");
+    
     // 1. 즉시 화면 전환 (가장 먼저!)
     // 🎬 V600.8: 홈으로 돌아갈 때 캐릭터 온보딩 모달 다시 표시
     setViewMode("HOME");
