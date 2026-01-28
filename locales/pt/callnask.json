@@ -1,4 +1,15 @@
 {
+  "onboarding": {
+    "welcome": "Transforme sua imaginação em realidade",
+    "instruction": "Digite os nomes dos personagens da sua história.",
+    "minCharacters": "Digite 2 ou mais personagens para começar.",
+    "autofill": "Começar com IA",
+    "close": "Talvez depois",
+    "legalTitle": "Acordo de Conteúdo Criativo",
+    "legalConsent": "Eu entendo e concordo que todo o conteúdo gerado por este serviço é fictício.",
+    "legalRequired": "É necessário concordar para continuar.",
+    "guidance": "Altere as configurações e pressione [Preencher com IA] novamente para obter sugestões personalizadas."
+  },
   "helper": {
     "genre": "Escolha um gênero.",
     "fields": "Você pode preencher estes três campos manualmente ou usar a IA para completá-los rapidamente."

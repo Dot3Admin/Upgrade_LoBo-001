@@ -1,4 +1,15 @@
 {
+  "onboarding": {
+    "welcome": "让你的想象成为现实",
+    "instruction": "请输入故事中登场角色的名字。",
+    "minCharacters": "输入2个以上角色即可开始。",
+    "autofill": "用AI开始",
+    "close": "稍后再说",
+    "legalTitle": "创作内容协议",
+    "legalConsent": "我理解并同意本服务生成的所有内容均为虚构作品。",
+    "legalRequired": "需要同意才能继续。",
+    "guidance": "更改设置后再次点击[AI填充]，即可获得个性化的故事建议。"
+  },
   "helper": {
     "genre": "请选择一个类型。",
     "fields": "以下三个字段可以自己填写，也可以借助AI快速完成。"

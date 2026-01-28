@@ -1,4 +1,15 @@
 {
+  "onboarding": {
+    "welcome": "Gawing Totoo ang Iyong Imahinasyon",
+    "instruction": "Ilagay ang mga pangalan ng mga karakter sa iyong kuwento.",
+    "minCharacters": "Maglagay ng 2 o higit pang karakter para magsimula.",
+    "autofill": "Magsimula gamit ang AI",
+    "close": "Mamaya na lang",
+    "legalTitle": "Kasunduan sa Creative Content",
+    "legalConsent": "Nauunawaan at sumasang-ayon ako na ang lahat ng content na ginawa ng serbisyong ito ay kathang-isip.",
+    "legalRequired": "Kinakailangan ang pagsang-ayon para magpatuloy.",
+    "guidance": "Baguhin ang mga setting at pindutin ang [AI Fill] muli para makakuha ng personalized na mga mungkahi."
+  },
   "helper": {
     "genre": "Pumili ng genre.",
     "fields": "Maaari mong punan ang tatlong field na ito nang mag-isa, o hayaang tulungan ka ng AI na matapos agad."
