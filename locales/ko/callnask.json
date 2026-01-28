@@ -1,15 +1,4 @@
 {
-  "onboarding": {
-    "welcome": "당신의 상상을 현실로",
-    "instruction": "이야기에 등장할 인물의 이름을 입력해 주세요.",
-    "minCharacters": "2명 이상 입력하면 시작할 수 있어요.",
-    "autofill": "AI로 시작하기",
-    "close": "나중에 할게요",
-    "legalTitle": "창작물 이용 동의",
-    "legalConsent": "이 서비스에서 생성되는 모든 콘텐츠는 허구의 창작물임을 이해하고 동의합니다.",
-    "legalRequired": "계속하려면 동의가 필요합니다.",
-    "guidance": "설정을 변경하고 다시 [필드 AI 채우기]를 누르면 맞춤형 서사가 제안됩니다."
-  },
   "helper": {
     "genre": "장르를 선택하세요.",
     "fields": "아래 필드들은 직접 입력하거나, AI로 채울 수 있습니다."

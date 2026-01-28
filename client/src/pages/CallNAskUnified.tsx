@@ -205,6 +205,7 @@ import {
 } from "@shared/characterAnonymizer";
 import type { CharacterMetadata } from "@shared/schema";
 import { detectNarrativeLoop, generateAntiLoopHint } from "@/lib/narrativeLoopDetector";
+import { CharacterOnboardingModal } from "@/components/CharacterOnboardingModal";
 
 // 🎭 V310.0: Character Trait Parsing - "이름(설정)" -> displayName + characterTrait
 function parseCharacterDisplayName(input: string): string {
@@ -4355,6 +4356,42 @@ export default function CallNAskUnified({
   // 🏠 Step 123: 명시적 ViewMode 상태 (데이터 기반 -> 상태 기반 렌더링)
   // 'HOME': 뉴스 카드 목록 (Empty State)
   // 'CHAT': 대화 화면
+  // 🎬 V599: 첫 방문 온보딩 시스템
+  const [showCharacterOnboarding, setShowCharacterOnboarding] = useState(false);
+  const [isFirstVisit, setIsFirstVisit] = useState(false);
+
+
+  // 🎬 V599: 첫 방문 체크 및 온보딩 모달 표시
+  useEffect(() => {
+    const FIRST_VISIT_KEY = "mydelu_first_visit_completed";
+    const hasVisited = localStorage.getItem(FIRST_VISIT_KEY);
+    if (!hasVisited) {
+      setIsFirstVisit(true);
+      setShowCharacterOnboarding(true);
+    }
+  }, []);
+
+  // 🎬 V599: 온보딩 Auto-fill 핸들러
+  const handleOnboardingAutofill = (characters: string[], firstVisit: boolean) => {
+    setCharacterInputChips(characters);
+    setShowCharacterOnboarding(false);
+    localStorage.setItem("mydelu_first_visit_completed", "true");
+    
+    if (firstVisit) {
+      // Path A: 첫 방문자 → 전체화면 소설 생성으로 바로 이동
+      console.log("[V599 Onboarding] Path A: First visitor, starting story generation");
+      // TODO: 전체화면 소설 생성 로직 구현
+    } else {
+      // Path B: 재방문자 → 홈에서 자동 설정 시연
+      console.log("[V599 Onboarding] Path B: Returning visitor, showing auto-fill demo");
+    }
+  };
+
+  // 🎬 V599: 온보딩 닫기 핸들러
+  const handleOnboardingClose = () => {
+    setShowCharacterOnboarding(false);
+    setViewMode("HOME");
+  };
   const [viewMode, setViewMode] = useState<"HOME" | "CHAT">("HOME");
   const viewModeRef = useRef<"HOME" | "CHAT">("HOME");
 
@@ -25078,6 +25115,14 @@ export default function CallNAskUnified({
             </div>
           </div>
         )}
+
+        {/* 🎬 V599: 첫 방문 온보딩 모달 */}
+        <CharacterOnboardingModal
+          isOpen={showCharacterOnboarding}
+          onClose={handleOnboardingClose}
+          onAutofill={handleOnboardingAutofill}
+          isFirstVisit={isFirstVisit}
+        />
       </div>
     </>
   );
