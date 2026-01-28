@@ -1,4 +1,8 @@
 {
+  "helper": {
+    "genre": "Pumili ng genre.",
+    "fields": "Maaari mong punan ang tatlong field na ito nang mag-isa, o hayaang tulungan ka ng AI na matapos agad."
+  },
   "genres": {
     "romance": "Romance",
     "possession": "Possession",

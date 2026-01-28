@@ -1,4 +1,8 @@
 {
+  "helper": {
+    "genre": "장르를 선택하세요.",
+    "fields": "아래 세 필드는 직접 입력하거나, AI의 도움을 받아 빠르게 완성할 수 있어요."
+  },
   "genres": {
     "romance": "로맨스",
     "possession": "빙의물",

@@ -1,4 +1,8 @@
 {
+  "helper": {
+    "genre": "请选择一个类型。",
+    "fields": "以下三个字段可以自己填写，也可以借助AI快速完成。"
+  },
   "genres": {
     "romance": "爱情",
     "possession": "附身",

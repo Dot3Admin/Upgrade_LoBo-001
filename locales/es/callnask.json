@@ -1,4 +1,8 @@
 {
+  "helper": {
+    "genre": "Elige un género.",
+    "fields": "Puedes completar estos tres campos tú mismo o dejar que la IA te ayude a terminarlos rápidamente."
+  },
   "genres": {
     "romance": "Romance",
     "possession": "Posesión",
