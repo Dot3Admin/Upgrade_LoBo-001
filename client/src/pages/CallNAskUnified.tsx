@@ -10695,34 +10695,35 @@ export default function CallNAskUnified({
     }
   }, [generationProgress, displayedMessages.length]);
   
-  // V611.3: AI 메시지가 실제로 화면에 렌더링될 때까지 인디케이터 유지
+  // V614: AI 메시지 감지 및 isWaitingForResponse 해제 (generationProgress와 독립적)
+  // V613.1 버그 수정: generationProgress가 null이어도 isWaitingForResponse 해제가 작동해야 함
   useEffect(() => {
-    if (!generationProgress || indicatorHideTriggeredRef.current) return;
+    // isWaitingForResponse가 false이고 generationProgress도 null이면 아무것도 할 필요 없음
+    if (!isWaitingForResponse && !generationProgress) return;
+    if (indicatorHideTriggeredRef.current) return;
     
-    // V611.3: 단순 길이 비교 대신, AI 메시지(role==='assistant')가 실제로 추가되었는지 확인
-    const newMessages = displayedMessages.slice(generationStartCountRef.current);
+    // V614: AI 메시지(role==='assistant')가 실제로 추가되었는지 확인
+    const startCount = generationStartCountRef.current || 0;
+    const newMessages = displayedMessages.slice(startCount);
     const hasNewAIMessage = newMessages.some(msg => msg.role === 'assistant' && msg.content && msg.content.length > 0);
     
     if (hasNewAIMessage) {
-      console.log(`[V613.1 + V611.3] AI message detected - isWaitingForResponse=false + hiding indicator`);
+      console.log(`[V614] AI message detected - isWaitingForResponse=false + hiding indicator (startCount=${startCount}, total=${displayedMessages.length})`);
       // 🎬 V613.1: AI 메시지 도착 시 isWaitingForResponse 해제 - 폴링 0.5초에서 3초로 복귀
       setIsWaitingForResponse(false);
       isWaitingForResponseRef.current = false;
       indicatorHideTriggeredRef.current = true;
       
-      // AI 메시지가 화면에 표시된 후 1초 뒤에 인디케이터 숨김
-      const hideTimer = setTimeout(() => {
-        setGenerationProgress(null);
-        setGeneratingSceneNumber(null);
-        // 상태 리셋
+      // AI 메시지가 화면에 표시된 후 즉시 인디케이터 숨김
+      setGenerationProgress(null);
+      setGeneratingSceneNumber(null);
+      // 상태 리셋 (약간의 지연 후)
+      setTimeout(() => {
         generationStartCountRef.current = 0;
         indicatorHideTriggeredRef.current = false;
-      }, 1000);
-      return () => clearTimeout(hideTimer);
+      }, 500);
     }
-  }, [generationProgress, displayedMessages.length, displayedMessages]);
-  
-  // V610: 에러/취소 시 인디케이터 강제 숨김 (isWaitingForResponse가 false가 된 후 10초)
+  }, [isWaitingForResponse, generationProgress, displayedMessages.length, displayedMessages]);
   useEffect(() => {
     if (!isWaitingForResponse && generationProgress && !indicatorHideTriggeredRef.current) {
       // isWaitingForResponse가 false가 되었지만 아직 메시지가 안 왔으면 10초 후 강제 숨김
