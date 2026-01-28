@@ -5638,53 +5638,62 @@ export default function CallNAskUnified({
   }
   const [fanficOptions, setFanficOptions] = useState<FanficOptions>({});
 
-  // 🎬 V600.5: 컴포넌트 마운트 시 localStorage에서 대기 중인 프리셋 복원
+  // 🎬 V600.6: 컴포넌트 마운트 시 localStorage에서 대기 중인 프리셋 복원
   // 상세 설정 버튼 클릭 후 페이지 리다이렉트로 인해 손실된 프리셋 값을 복원
+  // setTimeout으로 지연하여 다른 초기화 useEffect들이 완료된 후 실행
   useEffect(() => {
     const pendingPresetRaw = localStorage.getItem("mydelu_pending_preset");
     if (pendingPresetRaw) {
-      try {
-        const pendingPreset = JSON.parse(pendingPresetRaw);
-        console.log("[V600.5 RESTORE] Found pending preset in localStorage:", pendingPreset);
-        
-        // 5분 이내의 데이터만 사용 (오래된 데이터 무시)
-        const ageMs = Date.now() - (pendingPreset.timestamp || 0);
-        if (ageMs > 5 * 60 * 1000) {
-          console.log("[V600.5 RESTORE] Pending preset expired, removing");
+      // 다른 초기화 로직 완료 후 실행되도록 지연
+      const timeoutId = setTimeout(() => {
+        try {
+          // 다시 확인 (timeout 중에 삭제되었을 수 있음)
+          const rawData = localStorage.getItem("mydelu_pending_preset");
+          if (!rawData) return;
+          
+          const pendingPreset = JSON.parse(rawData);
+          console.log("[V600.6 RESTORE] Found pending preset in localStorage:", pendingPreset);
+          
+          // 5분 이내의 데이터만 사용 (오래된 데이터 무시)
+          const ageMs = Date.now() - (pendingPreset.timestamp || 0);
+          if (ageMs > 5 * 60 * 1000) {
+            console.log("[V600.6 RESTORE] Pending preset expired, removing");
+            localStorage.removeItem("mydelu_pending_preset");
+            return;
+          }
+          
+          // 1회성 사용 - 먼저 삭제 (중복 실행 방지)
           localStorage.removeItem("mydelu_pending_preset");
-          return;
+          console.log("[V600.6 RESTORE] Removed pending preset from localStorage");
+          
+          // 프리셋 값으로 상태 복원
+          const mv = pendingPreset.mappedValues || {};
+          setCharacterInputChips(pendingPreset.characters || []);
+          setSelectedGenre(pendingPreset.genre || null);
+          setShowScenarioSettings(true); // 시나리오 설정 패널 열기
+          setShowCharacterOnboarding(false); // V600.5: 온보딩 모달 닫힘 유지
+          setScenarioTargetTokens(8000);
+          
+          // fanficOptions 복원 - 모든 필드를 명시적으로 설정
+          setFanficOptions({
+            genre: pendingPreset.genre || undefined,
+            relationship: mv.relationship || undefined,
+            location: mv.location || undefined,
+            time: mv.time || undefined,
+            hook: mv.hook || undefined,
+            trope: mv.trope || undefined,
+            tone: mv.tone || "dramatic",
+            style: mv.style || "descriptive",
+          });
+          
+          console.log("[V600.6 RESTORE] Restored preset:", pendingPreset.presetLabel, "genre:", pendingPreset.genre, "fanficOptions:", mv);
+        } catch (e) {
+          console.error("[V600.6 RESTORE] Failed to parse pending preset:", e);
+          localStorage.removeItem("mydelu_pending_preset");
         }
-        
-        // 프리셋 값으로 상태 복원
-        const mv = pendingPreset.mappedValues || {};
-        setCharacterInputChips(pendingPreset.characters || []);
-        setSelectedGenre(pendingPreset.genre || null);
-        setShowScenarioSettings(pendingPreset.showScenarioSettings || false);
-        setShowCharacterOnboarding(false); // V600.5: 온보딩 모달 닫힘 유지
-        setScenarioTargetTokens(8000);
-        
-        // fanficOptions 복원
-        setFanficOptions(prev => ({
-          ...prev,
-          genre: pendingPreset.genre || undefined,
-          relationship: mv.relationship || undefined,
-          location: mv.location || undefined,
-          time: mv.time || undefined,
-          hook: mv.hook || undefined,
-          trope: mv.trope || undefined,
-          tone: mv.tone || "dramatic",
-          style: mv.style || "descriptive",
-        }));
-        
-        console.log("[V600.5 RESTORE] Restored preset:", pendingPreset.presetLabel, "genre:", pendingPreset.genre);
-        
-        // 1회성 사용 후 삭제
-        localStorage.removeItem("mydelu_pending_preset");
-        console.log("[V600.5 RESTORE] Removed pending preset from localStorage after restoration");
-      } catch (e) {
-        console.error("[V600.5 RESTORE] Failed to parse pending preset:", e);
-        localStorage.removeItem("mydelu_pending_preset");
-      }
+      }, 100); // 100ms 지연 - 다른 useEffect들 완료 후 실행
+      
+      return () => clearTimeout(timeoutId);
     }
   }, []); // 마운트 시 1회만 실행
 
