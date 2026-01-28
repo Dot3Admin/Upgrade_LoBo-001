@@ -5461,13 +5461,34 @@ export default function CallNAskUnified({
   // 🎬 V599.5: 상세 설정 버튼 핸들러 - 캐릭터를 홈 화면 설정 필드에 채움
   // 🎬 V600.3: 상세 설정 버튼 핸들러 - 프리셋 값을 드롭다운 영어 키로 매핑
   const handleOnboardingDetailedSetup = (characters: string[], preset: GenrePreset) => {
-    console.log("[V600.3 Detailed Setup] Characters:", characters, "Preset:", preset.label, "genre:", preset.genre);
+    console.log("[V600.5 Detailed Setup] Characters:", characters, "Preset:", preset.label, "genre:", preset.genre);
     
     // 🎬 V600.3: 프리셋 한국어 값 → 드롭다운 영어 키 매핑
     const mappedValues = mapPresetToDropdownValues(preset);
-    console.log("[V600.3 Mapped Values]", mappedValues);
+    console.log("[V600.5 Mapped Values]", mappedValues);
     
-    // UI 상태 업데이트
+    // 🎬 V600.5: 페이지 리다이렉트 시에도 값이 유지되도록 localStorage에 임시 저장
+    // 새 채팅방 생성 후 리다이렉트되면 React 상태가 초기화되므로, localStorage 사용
+    const pendingPresetData = {
+      characters,
+      genre: preset.genre,
+      presetLabel: preset.label,
+      mappedValues: {
+        relationship: mappedValues.relationship || null,
+        location: mappedValues.location || null,
+        time: mappedValues.time || null,
+        hook: mappedValues.hook || null,
+        trope: mappedValues.trope || null,
+        tone: mappedValues.tone || "dramatic",
+        style: mappedValues.style || "descriptive",
+      },
+      showScenarioSettings: true,
+      timestamp: Date.now(),
+    };
+    localStorage.setItem("mydelu_pending_preset", JSON.stringify(pendingPresetData));
+    console.log("[V600.5] Saved pending preset to localStorage:", pendingPresetData);
+    
+    // UI 상태 업데이트 (리다이렉트 전에는 이 값들이 적용됨)
     setCharacterInputChips(characters);
     setShowCharacterOnboarding(false);
     setShowScenarioSettings(true);
@@ -5488,7 +5509,7 @@ export default function CallNAskUnified({
       style: (mappedValues.style || "descriptive") as FanficStyleValue,
     }));
     
-    console.log("[V600.3 Preset] Detailed setup applied preset:", preset.label, "genre:", preset.genre);
+    console.log("[V600.5 Preset] Detailed setup applied preset:", preset.label, "genre:", preset.genre);
     
     // 프리셋 저장 (서버 전달용)
     setActivePreset(preset);
