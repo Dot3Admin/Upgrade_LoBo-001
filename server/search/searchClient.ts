@@ -6696,6 +6696,7 @@ export async function generateDebateScenarioStream(
   }
   
   // 🎯 Step 109: 검색 결과에서 인물 정보 추출 (직함 검증용 - 캐스팅 언어 사용)
+  // 참고: 이 함수(초기 토론)는 창작 장르가 아니므로 V604 캐릭터 보호 불필요
   const verifiedPersons = await extractVerifiedPersonInfo(customSearchResults, castingLanguage);
   console.log(`[🎯 Step 109] 검증된 인물 정보: ${verifiedPersons.length}명`);
   
@@ -8667,7 +8668,18 @@ export async function generateDebateScenario(
   console.log(`[✅ Step 95] Custom Search 완료: ${customSearchResults.length}개 결과 (${searchElapsed}ms, V10.0 Citation Limit: ${MAX_CITATION_SOURCES})`);
   
   // 🎯 Step 109: 검색 결과에서 인물 정보 추출 (직함 검증용 - 캐스팅 언어 사용)
-  const verifiedPersons = await extractVerifiedPersonInfo(customSearchResults, castingLanguage);
+  // 🎬 V604.2: 창작 장르 두 번째 함수에서도 사용자 캐릭터 보호
+  const hasUserCharactersB = isCreativeGenreGlobal && 
+    options?.scenarioContext?.characters && 
+    options.scenarioContext.characters.length > 0;
+  
+  const verifiedPersons = hasUserCharactersB 
+    ? [] // 🎬 V604.2: 사용자 캐릭터 오염 방지 - 웹 검색 인물 무시
+    : await extractVerifiedPersonInfo(customSearchResults, castingLanguage);
+  
+  if (hasUserCharactersB) {
+    console.log(`[🎬 V604.2] 창작 장르 캐릭터 보호 B - 웹 검색 인물 추출 스킵 (사용자 캐릭터: ${options?.scenarioContext?.characters?.join(', ')})`);
+  }
   console.log(`[🎯 Step 109] 검증된 인물 정보: ${verifiedPersons.length}명`);
   
   // 검색 결과를 컨텍스트로 변환
@@ -10709,6 +10721,42 @@ ${isCreativeGenreGlobal ? `
 ${dynamicFanficPrompt}
 
 ${literaryEnrichment}
+
+═══════════════════════════════════════════════════════════════════════════════
+## 🚨 V604 CHARACTER LOCKDOWN - 사용자 캐릭터 강제 사용 (최우선!)
+═══════════════════════════════════════════════════════════════════════════════
+
+${scenarioCharacters.length > 0 ? `
+🚨🚨🚨 **[CRITICAL] 반드시 아래 캐릭터만 사용하라!** 🚨🚨🚨
+
+**사용자가 지정한 캐릭터 (MANDATORY):**
+${scenarioCharacters.map((c: string) => `- ${c}`).join('\n')}
+
+❌ **절대 금지:**
+- 웹 검색에서 가져온 다른 인물 (손은빈, 이지온, 이개미 등) 사용 금지!
+- 위 목록에 없는 캐릭터 생성 금지!
+- "작가님", "이사장님", "감독님" 같은 메타 직함 금지!
+
+✅ **필수:**
+- 위 캐릭터(${scenarioCharacters.join(', ')})만 대사와 서술에 등장시켜라
+- 순수한 소설 서술만 생성! 메타픽션/작가 코멘트 금지!
+
+` : ''}
+
+═══════════════════════════════════════════════════════════════════════════════
+## 🚨 V604 ANTI-META FICTION - 메타픽션 완전 금지
+═══════════════════════════════════════════════════════════════════════════════
+
+❌ **절대 금지 (메타 표현):**
+- "팬픽", "로맨스 소설", "클리셰", "작가님", "이사장님" 등 메타 언급 금지!
+- "이 이야기", "우리의 사랑 이야기", "소설 같은" 등 자기 참조 금지!
+- 캐릭터가 자신이 소설 속 인물임을 인식하는 대사 금지!
+- "독자 여러분", "다음 장에서" 등 4th wall breaking 금지!
+
+✅ **필수:**
+- 캐릭터는 자신이 현실에 존재한다고 믿는다
+- 순수한 in-universe 서술만 생성
+- 소설 속 세계관에 완전히 몰입된 대사와 행동만 작성
 
 ═══════════════════════════════════════════════════════════════════════════════
 ## 📖 V140.0 WEB NOVEL FORMAT ENGINE - 베테랑 작가 출력
