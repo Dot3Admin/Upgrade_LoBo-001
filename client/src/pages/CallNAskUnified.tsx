@@ -8312,14 +8312,16 @@ export default function CallNAskUnified({
       `[🏠 V126.1+V144.0+V534.2] Scenario settings reset - characters, input, fields, turns, fanficOptions (genre preserved=${preserveGenre}, resetEditingId=${resetEditingId})`,
     );
 
-    // 🎬 V600.10: 단일 통로 - sessionStorage 플래그 설정
-    // 재마운트 시 단일 초기화 useEffect에서 이 플래그를 확인하고 모달 표시
+    // 🎬 V600.10: 단일 통로 접근
+    // 같은 컴포넌트 내에서 화면 전환 시 직접 상태 설정 (useEffect 재실행 안 됨)
+    // 페이지 리로드 시에는 sessionStorage 플래그 사용
     localStorage.removeItem("mydelu_pending_preset"); // pendingPreset 복원 방지
-    sessionStorage.setItem("mydelu_force_show_onboarding", "true");
+    sessionStorage.setItem("mydelu_force_show_onboarding", "true"); // 리로드 시 사용
     console.log("[🏠 V600.10] Set forceShowOnboarding=true in sessionStorage");
     
-    // 1. 즉시 화면 전환
+    // 1. 즉시 화면 전환 및 모달 표시 (같은 컴포넌트 내 직접 설정)
     setViewMode("HOME");
+    setShowCharacterOnboarding(true); // 직접 설정 - useEffect 재실행 불필요
     setIsFirstVisit(false); // 재방문이므로 false
     // 2. 진행 중인 요청 취소
     abortAllRequests();
