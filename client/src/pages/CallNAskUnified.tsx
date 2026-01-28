@@ -13137,7 +13137,6 @@ export default function CallNAskUnified({
     // V599.2: 다국어 기본 프롬프트
     const effectiveLanguage = i18n.language || countryConfig.languageCode || "ko";
     const characterNames = pendingOnboardingChars.join(", ");
-    
     // 언어에 따른 기본 프롬프트 선택
     const promptTemplates: Record<string, string> = {
       ko: `${characterNames}의 이야기를 시작해줘`,
@@ -13156,13 +13155,31 @@ export default function CallNAskUnified({
     
     const langCode = effectiveLanguage.split("-")[0].toLowerCase();
     const defaultPrompt = promptTemplates[langCode] || promptTemplates.en;
-    
-    // 🎬 V600: 자동 제목 생성 - 시나리오 생성 시점에 제목 설정
+    // 🎬 V601: 완전한 Payload 구성 - fanficOptions 포함
     const existingTitles = savedFanficsList.map(f => f.title);
     const autoTitle = generateAutoTitle(existingTitles);
-    setScenarioFields(prev => ({ ...prev, title: autoTitle, characters: pendingOnboardingChars }));
+    // 🎬 V601: 기본 fanficOptions 설정 (자동 생성 모드)
+    const defaultFanficOptions: FanficOptions = {
+      tone: "dramatic",
+      style: "descriptive", 
+      trope: "first_meeting",
+      adultContent: false,
+    };
+    
+    // 현재 설정된 fanficOptions 사용, 없으면 기본값
+    const effectiveFanficOptions = {
+      ...defaultFanficOptions,
+      ...fanficOptions,
+    };
+    
+    setScenarioFields(prev => ({ 
+      ...prev, 
+      title: autoTitle, 
+      characters: pendingOnboardingChars 
+    }));
+    setFanficOptions(effectiveFanficOptions);
     setSelectedGenre("fanfic");
-    console.log("[🎬 V600] Auto-generated title:", autoTitle);
+    console.log("[🎬 V601] Full payload prepared:", { autoTitle, characters: pendingOnboardingChars, fanficOptions: effectiveFanficOptions });
 
     // 🎯 V599.2: 첫 씬 생성 진행 상황 오버레이 표시
     const initialExpectedTurns = Math.max(1, Math.round(scenarioTargetTokens / 400));
@@ -13172,6 +13189,7 @@ export default function CallNAskUnified({
     setIsWaitingForResponse(true);
     isWaitingForResponseRef.current = true;
     
+    // 🎬 V601: 완전한 scenarioContext 전달 (정석 로직)
     scenarioMutation.mutate({
       question: defaultPrompt,
       languageCode: effectiveLanguage,
@@ -13179,11 +13197,15 @@ export default function CallNAskUnified({
       scenarioContext: {
         characters: pendingOnboardingChars,
         genre: "fanfic",
+        targetTokens: scenarioTargetTokens,
+        fanficOptions: effectiveFanficOptions,
+        visualNarrative: true,
       },
     });
     
     setPendingOnboardingChars(null);
-  }, [pendingOnboardingChars, groupChatId, scenarioMutation.isPending, savedFanficsList, generateAutoTitle]);
+    
+  }, [pendingOnboardingChars, groupChatId, scenarioMutation.isPending, savedFanficsList, generateAutoTitle, fanficOptions, scenarioTargetTokens]);
   // 🎯 V81.6: 자동 티키타카 시스템 상수 및 refs (expandSpeakerMutation보다 먼저 선언)
   const autoDialogueActiveRef = useRef<boolean>(false);
   const autoDialogueTurnCountRef = useRef<number>(0);
