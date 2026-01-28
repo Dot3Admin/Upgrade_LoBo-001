@@ -10679,61 +10679,61 @@ export default function CallNAskUnified({
     }
   }, [displayedMessages.length, generationProgress]);
 
-  // 🎬 V109.2 + V608: 로딩 종료 시 progress bar 숨김 - 메시지 표시 완료 기반
-  const prevDisplayedCountRef = useRef(0);
+  // 🎬 V109.2 + V610: 로딩 인디케이터 - messages 기반 근본 수정
+  // 핵심 원칙: 인디케이터는 "콘텐츠가 화면에 보일 때까지" 유지
+  const generationStartCountRef = useRef(0);
   const indicatorHideTriggeredRef = useRef(false);
-  const fallbackTimerRef = useRef<NodeJS.Timeout | null>(null);
+  
+  // V610: generationProgress 설정 시 시작 메시지 수 기록
   useEffect(() => {
-    // V608: 생성 시작 시 상태 초기화
-    if (isWaitingForResponse && generationProgress) {
-      prevDisplayedCountRef.current = displayedMessages.length;
-      indicatorHideTriggeredRef.current = false;
-      // 기존 fallback 타이머 정리
-      if (fallbackTimerRef.current) {
-        clearTimeout(fallbackTimerRef.current);
-        fallbackTimerRef.current = null;
+    if (generationProgress && !indicatorHideTriggeredRef.current) {
+      // 생성 시작 시점의 메시지 수 기록 (한 번만)
+      if (generationStartCountRef.current === 0 || displayedMessages.length < generationStartCountRef.current) {
+        generationStartCountRef.current = displayedMessages.length;
+        console.log(`[V610] Generation started - baseline: ${generationStartCountRef.current} messages`);
       }
-      return;
     }
+  }, [generationProgress, displayedMessages.length]);
+  
+  // V610: 새 메시지가 표시되면 인디케이터 숨김 (isWaitingForResponse 무관)
+  useEffect(() => {
+    if (!generationProgress || indicatorHideTriggeredRef.current) return;
     
-    // V608: 로딩 종료 후 메시지가 실제로 표시되었는지 확인
-    if (!isWaitingForResponse && generationProgress && !indicatorHideTriggeredRef.current) {
-      const currentCount = displayedMessages.length;
-      const hasNewMessages = currentCount > prevDisplayedCountRef.current;
+    const currentCount = displayedMessages.length;
+    const hasNewMessages = currentCount > generationStartCountRef.current;
+    
+    if (hasNewMessages) {
+      console.log(`[V610] New message detected: ${generationStartCountRef.current} → ${currentCount}`);
+      indicatorHideTriggeredRef.current = true;
       
-      if (hasNewMessages) {
-        // 새 메시지가 표시된 후 1.5초 뒤에 progress 숨김
-        indicatorHideTriggeredRef.current = true;
-        if (fallbackTimerRef.current) {
-          clearTimeout(fallbackTimerRef.current);
-          fallbackTimerRef.current = null;
-        }
-        const hideTimer = setTimeout(() => {
-          setGenerationProgress(null);
-          setGeneratingSceneNumber(null); // 🎬 V552: 생성 완료 시 Scene 번호 리셋
-        }, 1500);
-        return () => clearTimeout(hideTimer);
-      } else {
-        // V608.1: Fallback - 메시지 없이 5초 경과 시 강제 숨김 (에러/취소/빈응답 대응)
-        if (!fallbackTimerRef.current) {
-          fallbackTimerRef.current = setTimeout(() => {
-            console.log("[V608.1] Fallback timeout - hiding indicator without new messages");
-            indicatorHideTriggeredRef.current = true;
-            setGenerationProgress(null);
-            setGeneratingSceneNumber(null);
-            fallbackTimerRef.current = null;
-          }, 5000);
-        }
-      }
+      // 새 메시지 표시 후 1.5초 뒤에 인디케이터 숨김
+      const hideTimer = setTimeout(() => {
+        setGenerationProgress(null);
+        setGeneratingSceneNumber(null);
+        // 상태 리셋
+        generationStartCountRef.current = 0;
+        indicatorHideTriggeredRef.current = false;
+      }, 1500);
+      return () => clearTimeout(hideTimer);
     }
-    
-    return () => {
-      if (fallbackTimerRef.current) {
-        clearTimeout(fallbackTimerRef.current);
-        fallbackTimerRef.current = null;
-      }
-    };
-  }, [isWaitingForResponse, generationProgress, displayedMessages.length]);
+  }, [generationProgress, displayedMessages.length]);
+  
+  // V610: 에러/취소 시 인디케이터 강제 숨김 (isWaitingForResponse가 false가 된 후 10초)
+  useEffect(() => {
+    if (!isWaitingForResponse && generationProgress && !indicatorHideTriggeredRef.current) {
+      // isWaitingForResponse가 false가 되었지만 아직 메시지가 안 왔으면 10초 후 강제 숨김
+      const fallbackTimer = setTimeout(() => {
+        if (!indicatorHideTriggeredRef.current) {
+          console.log("[V610] Fallback timeout (10s) - hiding indicator");
+          indicatorHideTriggeredRef.current = true;
+          setGenerationProgress(null);
+          setGeneratingSceneNumber(null);
+          generationStartCountRef.current = 0;
+        }
+      }, 10000);
+      return () => clearTimeout(fallbackTimer);
+    }
+  }, [isWaitingForResponse, generationProgress]);
 
   // 🎬 V583: 시간대별 랜덤 로딩 메시지 시스템
   // 초반(0-10초): early1, early2 / 중반(5-15초): mid1, mid2 / 후반(10초+): late1, late2

@@ -6798,11 +6798,15 @@ If no specific persons in search results:
     : '';
 
   // 🏓 V49.0: Raw Text Streaming with Maximum Savagery
+  // 🎬 V610: targetTokens를 maxOutputTokens에 주입 - 사용자 설정 분량 반영
+  const effectiveMaxTokens = Math.max(targetTokens, 8000); // 최소 8000 토큰 보장
+  console.log(`[🎬 V610] maxOutputTokens 설정: targetTokens=${targetTokens} → effectiveMaxTokens=${effectiveMaxTokens}`);
+  
   const model = genAI.getGenerativeModel({
     model: modelName,
     generationConfig: {
       temperature: 1.0,  // 🏓 V49.0: Maximum creative savagery!
-      maxOutputTokens: 16384
+      maxOutputTokens: effectiveMaxTokens // 🎬 V610: 사용자 설정 분량 반영
     },
     safetySettings: [
       { category: HarmCategory.HARM_CATEGORY_HARASSMENT, threshold: HarmBlockThreshold.BLOCK_NONE },
@@ -10823,6 +10827,13 @@ ${scenarioCharacters.map((c: string) => `- ${c}`).join('\n')}
 ✅ 내적 독백은 반드시 작은따옴표('...')
 ✅ 배경은 감정의 거울 - 비, 바람, 빛을 감정에 연결
 ✅ 침묵과 여백의 힘을 활용
+
+🔴 **[V610 OUTPUT LENGTH - 분량 필수!]**
+- 모든 창작물은 사용자가 설정한 **최대 분량**에 맞춰 작성해라!
+- 요약하지 마라! 충분한 묘사와 대사를 포함하여 **길고 풍부하게** 작성!
+- 지문 3-5줄, 대사 2-3개 교차가 기본 리듬이다
+- 씬 하나에 최소 1500자 이상 작성해라!
+- 짧게 끝내면 실패! 독자가 빠져들 수 있도록 깊이 있게 전개하라!
 
 **[V156.0 성인용 웹소설 수준 - 서사 온도 끌어올리기]**
 
