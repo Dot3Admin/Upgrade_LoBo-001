@@ -10704,7 +10704,10 @@ export default function CallNAskUnified({
     const hasNewAIMessage = newMessages.some(msg => msg.role === 'assistant' && msg.content && msg.content.length > 0);
     
     if (hasNewAIMessage) {
-      console.log(`[V611.3] AI message detected and rendered - hiding indicator`);
+      console.log(`[V613.1 + V611.3] AI message detected - isWaitingForResponse=false + hiding indicator`);
+      // 🎬 V613.1: AI 메시지 도착 시 isWaitingForResponse 해제 - 폴링 0.5초에서 3초로 복귀
+      setIsWaitingForResponse(false);
+      isWaitingForResponseRef.current = false;
       indicatorHideTriggeredRef.current = true;
       
       // AI 메시지가 화면에 표시된 후 1초 뒤에 인디케이터 숨김
@@ -13102,12 +13105,9 @@ export default function CallNAskUnified({
         loadingStartTimeRef.current = 0; // 중복 추적 방지
       }
 
-      // 🎬 V606.0: 일반 성공 경로에서 로딩 상태 해제 - 프론트엔드 상태 관리 버그 수정
-      // 소설이 정상 생성되면 즉시 '응답 지연' 팝업이 닫히도록 함
-      setIsWaitingForResponse(false);
-      isWaitingForResponseRef.current = false;
+      // 🎬 V613.1: isWaitingForResponse 해제를 displayedMessages AI 메시지 도착까지 지연
       lastMessageIdWhenSent.current = -1;
-      console.log("[✅ V606.0] setIsWaitingForResponse(false) called on success - loading state cleared");
+      console.log("[🎬 V613.1] isWaitingForResponse 해제 지연 - displayedMessages에 AI 메시지 도착 시 해제됨");
 
       // 🔧 Fix: 로딩은 mutation 호출 전에 설정됨 (여기서 제거)
       // 🛡️ V593.0: refetchQueries로 변경 - invalidateQueries는 즉시 refetch를 보장하지 않음
