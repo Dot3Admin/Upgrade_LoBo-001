@@ -15700,6 +15700,7 @@ export default function CallNAskUnified({
           {/* V523: +19 토글이 ScenarioDropdowns 내부 드롭다운 그리드로 이동됨 */}
 
           {/* 2. Genre Buttons - 인물 다음 */}
+          <p className="text-xs text-slate-400 mb-1">{t("callnask:helper.genre")}</p>
           <div className="flex flex-wrap gap-2">
             {[
               { value: "romance", label: t("callnask:genres.romance") },
@@ -17262,6 +17263,8 @@ export default function CallNAskUnified({
       {/* 🎬 V128.0: Scenario Studio Dashboard - 시나리오 설정 (모바일: 1열) */}
       {!isFollowUp && (
         <div className="space-y-3 pt-2 border-t border-slate-700/50">
+          {/* 🎬 V598: AI 도움 안내 */}
+          <p className="text-xs text-slate-400 mb-2">{t("callnask:helper.fields")}</p>
           {/* 🎬 V128.0: 핵심 상황 (coreSituation) - 가장 중요한 필드 */}
           <div className="space-y-1">
             <label className="text-xs text-slate-500 uppercase tracking-wide flex items-center gap-1">
