@@ -10136,7 +10136,7 @@ export default function CallNAskUnified({
 
   // 🎬 V126.0 + V521.3: 시나리오 자동 추천 요청 - 빈 필드 + 드롭다운 custom 상태 채우기
   const requestScenarioAutoRecommend = useCallback(async (forceRefill: boolean = false) => {
-    if (scenarioAutoRecommendCooldown > 0 || isScenarioFieldsLoading) return;
+    if (isScenarioFieldsLoading) return;
 
     // 🎬 V102.1: characterInputChips 사용 (최소 2명 필요)
     const selectedCharacters =
@@ -10324,8 +10324,9 @@ export default function CallNAskUnified({
       // 쿨다운 시작 (10초로 단축 - 빈 필드만 채우므로)
       const shortCooldown = 10;
       const endTime = Date.now() + shortCooldown * 1000;
-      localStorage.setItem(SCENARIO_COOLDOWN_KEY, endTime.toString());
-      setScenarioAutoRecommendCooldown(shortCooldown);
+      // localStorage.setItem(SCENARIO_COOLDOWN_KEY, endTime.toString());
+      // V599.6: 쿨타임 제거
+      // setScenarioAutoRecommendCooldown(shortCooldown);
 
       const totalFilled = fieldsToFill.length + emptyDropdowns.length;
       toast({
@@ -15678,10 +15679,10 @@ export default function CallNAskUnified({
             requestScenarioAutoRecommend(true);
           }}
           disabled={
-            scenarioAutoRecommendCooldown > 0 || isScenarioFieldsLoading
+            isScenarioFieldsLoading
           }
           className={`flex-1 flex items-center justify-center gap-2 py-3 rounded-lg font-medium transition-all ${
-            scenarioAutoRecommendCooldown > 0 || isScenarioFieldsLoading
+            isScenarioFieldsLoading
               ? "bg-slate-700 text-slate-500 cursor-not-allowed"
               : "bg-gradient-to-r from-purple-600 to-pink-600 hover:from-purple-500 hover:to-pink-500 text-white shadow-lg"
           }`}
@@ -15692,8 +15693,6 @@ export default function CallNAskUnified({
               <Loader2 className="w-4 h-4 animate-spin" />
               <span>...</span>
             </>
-          ) : scenarioAutoRecommendCooldown > 0 ? (
-            <span>⏱️ {formatCooldown(scenarioAutoRecommendCooldown)}</span>
           ) : (
             <>
               <Sparkles className="w-4 h-4" />
