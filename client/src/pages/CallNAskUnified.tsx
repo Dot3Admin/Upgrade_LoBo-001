@@ -11509,7 +11509,12 @@ export default function CallNAskUnified({
       console.log(
         `[🎬 Step 44] 초기 로드: ${newMessages.length}개 메시지 - 3초 인디케이터 표시 후 로드`,
       );
-      setIsWaitingForResponse(true);
+      // 🎯 V599.2: 첫 씬 생성 진행 상황 오버레이 표시
+    const initialExpectedTurns = Math.max(1, Math.round(scenarioTargetTokens / 400));
+    setGenerationProgress({ current: 0, total: initialExpectedTurns });
+    setGeneratingSceneNumber(1);
+    
+    setIsWaitingForResponse(true);
       isWaitingForResponseRef.current = true;
       setTimeout(() => {
         setDisplayedMessages(sessionFilteredMessages);
@@ -12692,7 +12697,12 @@ export default function CallNAskUnified({
           );
 
           // 🔧 Fix: mutation 호출 전에 로딩 상태 설정
-          setIsWaitingForResponse(true);
+          // 🎯 V599.2: 첫 씬 생성 진행 상황 오버레이 표시
+    const initialExpectedTurns = Math.max(1, Math.round(scenarioTargetTokens / 400));
+    setGenerationProgress({ current: 0, total: initialExpectedTurns });
+    setGeneratingSceneNumber(1);
+    
+    setIsWaitingForResponse(true);
           isWaitingForResponseRef.current = true;
 
           // 🎯 Step 204 v13: 새 질문 전송 시 스크롤 상태 리셋
@@ -13138,6 +13148,11 @@ export default function CallNAskUnified({
     
     const langCode = effectiveLanguage.split("-")[0].toLowerCase();
     const defaultPrompt = promptTemplates[langCode] || promptTemplates.en;
+    
+    // 🎯 V599.2: 첫 씬 생성 진행 상황 오버레이 표시
+    const initialExpectedTurns = Math.max(1, Math.round(scenarioTargetTokens / 400));
+    setGenerationProgress({ current: 0, total: initialExpectedTurns });
+    setGeneratingSceneNumber(1);
     
     setIsWaitingForResponse(true);
     isWaitingForResponseRef.current = true;
@@ -13594,7 +13609,12 @@ export default function CallNAskUnified({
       // 🎯 V81.5: 사용자 선택 메시지 추가 (오른쪽 말풍선)
       addUserSelectionMessage(speaker.name, speaker.title, false);
 
-      setIsWaitingForResponse(true);
+      // 🎯 V599.2: 첫 씬 생성 진행 상황 오버레이 표시
+    const initialExpectedTurns = Math.max(1, Math.round(scenarioTargetTokens / 400));
+    setGenerationProgress({ current: 0, total: initialExpectedTurns });
+    setGeneratingSceneNumber(1);
+    
+    setIsWaitingForResponse(true);
       isWaitingForResponseRef.current = true;
       userHasScrolledUpRef.current = false;
       firstResponseReceivedRef.current = false;
@@ -13619,7 +13639,12 @@ export default function CallNAskUnified({
       // 🎯 V81.5: 사용자 선택 메시지 추가 (오른쪽 말풍선)
       addUserSelectionMessage(speaker.name, speaker.title, false);
 
-      setIsWaitingForResponse(true);
+      // 🎯 V599.2: 첫 씬 생성 진행 상황 오버레이 표시
+    const initialExpectedTurns = Math.max(1, Math.round(scenarioTargetTokens / 400));
+    setGenerationProgress({ current: 0, total: initialExpectedTurns });
+    setGeneratingSceneNumber(1);
+    
+    setIsWaitingForResponse(true);
       isWaitingForResponseRef.current = true;
       userHasScrolledUpRef.current = false;
       firstResponseReceivedRef.current = false;
@@ -13666,7 +13691,12 @@ export default function CallNAskUnified({
             `[🎯 Step 210] Data found for ${speaker.name}, activating and responding`,
           );
           setActivatedSpeakers((prev) => new Set([...prev, speaker.name]));
-          setIsWaitingForResponse(true);
+          // 🎯 V599.2: 첫 씬 생성 진행 상황 오버레이 표시
+    const initialExpectedTurns = Math.max(1, Math.round(scenarioTargetTokens / 400));
+    setGenerationProgress({ current: 0, total: initialExpectedTurns });
+    setGeneratingSceneNumber(1);
+    
+    setIsWaitingForResponse(true);
           isWaitingForResponseRef.current = true;
           userHasScrolledUpRef.current = false;
           firstResponseReceivedRef.current = false;
@@ -13689,7 +13719,12 @@ export default function CallNAskUnified({
           console.log(
             `[🎯 Step 210] No data found for ${speaker.name}, proxy response with AI inference badge`,
           );
-          setIsWaitingForResponse(true);
+          // 🎯 V599.2: 첫 씬 생성 진행 상황 오버레이 표시
+    const initialExpectedTurns = Math.max(1, Math.round(scenarioTargetTokens / 400));
+    setGenerationProgress({ current: 0, total: initialExpectedTurns });
+    setGeneratingSceneNumber(1);
+    
+    setIsWaitingForResponse(true);
           isWaitingForResponseRef.current = true;
           userHasScrolledUpRef.current = false;
           firstResponseReceivedRef.current = false;
@@ -13707,7 +13742,12 @@ export default function CallNAskUnified({
       } catch (error) {
         console.error(`[🎯 Step 210] Speaker search failed:`, error);
         // 에러 시에도 프록시 모드로 폴백
-        setIsWaitingForResponse(true);
+        // 🎯 V599.2: 첫 씬 생성 진행 상황 오버레이 표시
+    const initialExpectedTurns = Math.max(1, Math.round(scenarioTargetTokens / 400));
+    setGenerationProgress({ current: 0, total: initialExpectedTurns });
+    setGeneratingSceneNumber(1);
+    
+    setIsWaitingForResponse(true);
         isWaitingForResponseRef.current = true;
         setExpandingSpeaker(speaker.name);
         expandSpeakerMutation.mutate({ ...speaker, useProxyCharacter: true });
@@ -13762,6 +13802,11 @@ export default function CallNAskUnified({
     await new Promise((resolve) => setTimeout(resolve, 800));
 
     // 로딩 상태 설정
+    // 🎯 V599.2: 첫 씬 생성 진행 상황 오버레이 표시
+    const initialExpectedTurns = Math.max(1, Math.round(scenarioTargetTokens / 400));
+    setGenerationProgress({ current: 0, total: initialExpectedTurns });
+    setGeneratingSceneNumber(1);
+    
     setIsWaitingForResponse(true);
     isWaitingForResponseRef.current = true;
     setExpandingSpeaker(nextSpeaker.name);
@@ -13994,6 +14039,11 @@ export default function CallNAskUnified({
     speakersLoadedRef.current = false;
 
     // 🔧 Fix: mutation 호출 전에 로딩 상태 설정 (onSuccess에서 제거)
+    // 🎯 V599.2: 첫 씬 생성 진행 상황 오버레이 표시
+    const initialExpectedTurns = Math.max(1, Math.round(scenarioTargetTokens / 400));
+    setGenerationProgress({ current: 0, total: initialExpectedTurns });
+    setGeneratingSceneNumber(1);
+    
     setIsWaitingForResponse(true);
     isWaitingForResponseRef.current = true;
 
@@ -14011,7 +14061,7 @@ export default function CallNAskUnified({
     const expectedTurns = selectedGenre
       ? Math.max(1, Math.round(scenarioTargetTokens / 400))
       : 12;
-    setGenerationProgress({ current: 0, total: expectedTurns });
+    setGenerationProgress({ current: 0, total: initialExpectedTurns });
     // 🎬 V552.1: 재생성 중(edit 모드)일 때는 이미 설정된 Scene 번호 유지
     // regeneratingSceneIndex !== null이면 handleDirectorsNoteSubmit에서 이미 scene.sceneNumber로 설정됨
     if (regeneratingSceneIndex === null) {
@@ -14660,6 +14710,11 @@ export default function CallNAskUnified({
     );
 
     // 🔧 Fix: mutation 호출 전에 로딩 상태 설정
+    // 🎯 V599.2: 첫 씬 생성 진행 상황 오버레이 표시
+    const initialExpectedTurns = Math.max(1, Math.round(scenarioTargetTokens / 400));
+    setGenerationProgress({ current: 0, total: initialExpectedTurns });
+    setGeneratingSceneNumber(1);
+    
     setIsWaitingForResponse(true);
     isWaitingForResponseRef.current = true;
 
