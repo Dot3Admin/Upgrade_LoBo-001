@@ -10363,6 +10363,21 @@ export default function CallNAskUnified({
     setIsScenarioFieldsLoading(true);
 
     try {
+      // 🎬 V600.3: 인물 정보와 드롭다운 필드 전달 확인 로그
+      console.log("[🎬 V600.3] AI autofill request:", {
+        characters: selectedCharacters,
+        genre: selectedGenre,
+        dropdowns: {
+          relationship: scenarioOptionsV2.relationship,
+          location: scenarioOptionsV2.location,
+          time: scenarioOptionsV2.time,
+          hook: scenarioOptionsV2.hook,
+          trope: scenarioOptionsV2.trope,
+          tone: scenarioOptionsV2.tone,
+          style: scenarioOptionsV2.style,
+        }
+      });
+      
       // 🎬 V126.0 + V521.3: /api/scenario/suggest 엔드포인트 - 드롭다운 포함
       const response = await fetch("/api/scenario/suggest", {
         method: "POST",
@@ -10382,21 +10397,36 @@ export default function CallNAskUnified({
               ? (i18n.language || countryConfig.languageCode || "ko")
               : (storyLanguage || i18n.language || countryConfig.languageCode || "ko"),
           // V128.0: 사용자가 이미 입력한 필드 전달 (덮어쓰기 방지)
-          existingFields: {
-            // V600: 프리셋 필드 값 추가 (AI 참조용)
-            ...(activePreset ? {
-              relationship: activePreset.relationship,
-              location: activePreset.location,
-              era: activePreset.era,
-              trigger: activePreset.trigger,
-              trope: activePreset.trope,
-              mood: activePreset.mood,
-              style: activePreset.style,
-            } : {}),
-            coreSituation: scenarioFields.coreSituation?.trim() || null,
-            worldview: scenarioFields.worldview.trim() || null,
-            plot: scenarioFields.plot.trim() || null,
-          },
+          // V600.3: scenarioOptionsV2의 현재 드롭다운 값 사용 + activePreset 폴백
+          // V600.5: 빈 값일 때 activePreset 폴백 추가로 AI 컨텍스트 유지
+          existingFields: Object.fromEntries(
+            Object.entries({
+              relationship: (scenarioOptionsV2.relationship === 'custom' 
+                ? scenarioOptionsV2.relationshipCustom?.trim() 
+                : scenarioOptionsV2.relationship) || activePreset?.relationship || null,
+              location: (scenarioOptionsV2.location === 'custom' 
+                ? scenarioOptionsV2.locationCustom?.trim() 
+                : scenarioOptionsV2.location) || activePreset?.location || null,
+              era: (scenarioOptionsV2.time === 'custom' 
+                ? scenarioOptionsV2.timeCustom?.trim() 
+                : scenarioOptionsV2.time) || activePreset?.era || null,
+              trigger: (scenarioOptionsV2.hook === 'custom' 
+                ? scenarioOptionsV2.hookCustom?.trim() 
+                : scenarioOptionsV2.hook) || activePreset?.trigger || null,
+              trope: (scenarioOptionsV2.trope === 'custom' 
+                ? scenarioOptionsV2.tropeCustom?.trim() 
+                : scenarioOptionsV2.trope) || activePreset?.trope || null,
+              mood: (scenarioOptionsV2.tone === 'custom' 
+                ? scenarioOptionsV2.toneCustom?.trim() 
+                : scenarioOptionsV2.tone) || activePreset?.mood || null,
+              style: (scenarioOptionsV2.style === 'custom' 
+                ? scenarioOptionsV2.styleCustom?.trim() 
+                : scenarioOptionsV2.style) || activePreset?.style || null,
+              coreSituation: scenarioFields.coreSituation?.trim() || null,
+              worldview: scenarioFields.worldview.trim() || null,
+              plot: scenarioFields.plot.trim() || null,
+            }).filter(([_, v]) => v != null && v !== '')
+          ),
           emptyFields, // 채워야 할 하단 필드 목록
           emptyDropdowns, // V521.3: 채워야 할 드롭다운 목록
           // V300: 성인향 모드 상태 전달
