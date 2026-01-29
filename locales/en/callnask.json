@@ -1,7 +1,7 @@
 {
   "onboarding": {
     "welcome": "Watch Your Story Come to Life",
-    "instruction": "Bring your characters to life. Your story starts now.",
+    "instruction": "Enter your characters. Let your story unfold.",
     "minCharacters": "Enter at least 2 characters.",
     "autofill": "Start with AI",
     "close": "Maybe later",
