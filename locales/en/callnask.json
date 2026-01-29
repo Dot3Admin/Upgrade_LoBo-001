@@ -50,11 +50,11 @@
     "adult": "Adult Mode (18+)"
   },
   "scenario": {
-    "keySituation": "Opening Scene (What's happening as the story begins?)",
+    "keySituation": "Opening Scene",
     "keySituationPlaceholder": "e.g., Former lovers run into each other at a rainy rooftop café, five years after their breakup",
     "worldview": "Story World",
     "worldviewPlaceholder": "e.g., A city of vintage buildings and moody rooftop cafés, where it always seems to rain at night",
-    "plot": "OScene Direction (How should this scene play out?)",
+    "plot": "Scene Flow",
     "plotPlaceholder": "e.g., Awkward at first, but old feelings slowly bubble back up"
   },
   "length": {
