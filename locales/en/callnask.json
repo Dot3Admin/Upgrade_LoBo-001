@@ -30,7 +30,7 @@
     "comedyAlt": "Comedy/Sitcom"
   },
   "characters": {
-    "title": "Enter at least one character to begin your story.",
+    "title": "Enter at least two character to begin your story.",
     "placeholder": "Type a character name (e.g., Minji, Alex, The CEO).",
     "addMore": "Add more characters...",
     "addMe": "Add Me",
