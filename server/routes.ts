@@ -8499,23 +8499,200 @@ ${jsonKeys.map((k: string) => `  "${k}": "..."`).join(',\n')}
       
       res.json(scenarioData);
     } catch (error: any) {
-      console.error("[🎬 V126.0] Scenario suggest error:", error);
-      // 에러 시 fallback 값 반환 (V521.3: 드롭다운 포함)
-      const { emptyFields, emptyDropdowns } = req.body;
+      // 🔧 V620: Enhanced error logging for debugging Gemini API issues
+      console.error("[🎬 V126.0] Scenario suggest error:", {
+        message: error?.message || 'Unknown error',
+        name: error?.name || 'Unknown',
+        status: error?.status || error?.statusCode || 'N/A',
+        stack: error?.stack?.substring(0, 500) || 'No stack trace',
+        geminiApiKeyExists: !!process.env.GEMINI_API_KEY,
+        geminiApiKeyLength: process.env.GEMINI_API_KEY?.length || 0
+      });
+      
+      // 🌐 V620.1: Language-aware fallback values with normalization
+      const { emptyFields, emptyDropdowns, languageCode: rawLangCode } = req.body;
+      
+      // Normalize language code (e.g., 'ja-JP' -> 'ja', 'zh-CN' -> 'zh')
+      const normalizedLang = (rawLangCode || 'en').split('-')[0].toLowerCase();
+      // Map aliases (jp -> ja for consistency with i18n standards)
+      const langAliases: Record<string, string> = { jp: 'ja' };
+      const effectiveLang = langAliases[normalizedLang] || normalizedLang;
+      
+      const fallbackTexts: Record<string, Record<string, string>> = {
+        ko: {
+          coreSituation: '두 인물이 처음으로 본심을 드러내는 긴장된 순간',
+          time: '현재 시점',
+          location: '대화의 장',
+          worldview: '다양한 입장이 충돌하는 상황',
+          plot: '각자의 관점에서 주장을 펼치며 대화가 시작된다',
+          relationshipCustom: '운명적인 만남',
+          locationCustom: '비밀스러운 장소',
+          timeCustom: '현재',
+          hookCustom: '우연한 계기',
+          tropeCustom: '운명의 만남',
+          toneCustom: '감성적인',
+          styleCustom: '서정적'
+        },
+        en: {
+          coreSituation: 'A tense moment where two characters reveal their true feelings for the first time',
+          time: 'Present day',
+          location: 'A place for dialogue',
+          worldview: 'A situation where various perspectives clash',
+          plot: 'The conversation begins as each character expresses their point of view',
+          relationshipCustom: 'A fateful encounter',
+          locationCustom: 'A mysterious place',
+          timeCustom: 'Present',
+          hookCustom: 'An unexpected trigger',
+          tropeCustom: 'Destined meeting',
+          toneCustom: 'Emotional',
+          styleCustom: 'Lyrical'
+        },
+        ja: {
+          coreSituation: '二人が初めて本音を明かす緊張の瞬間',
+          time: '現在',
+          location: '対話の場',
+          worldview: '様々な立場が衝突する状況',
+          plot: 'それぞれの視点から主張を展開し、対話が始まる',
+          relationshipCustom: '運命的な出会い',
+          locationCustom: '秘密の場所',
+          timeCustom: '現在',
+          hookCustom: '偶然のきっかけ',
+          tropeCustom: '運命の出会い',
+          toneCustom: '感情的',
+          styleCustom: '叙情的'
+        },
+        zh: {
+          coreSituation: '两个人物首次袒露心声的紧张时刻',
+          time: '现在',
+          location: '对话的场所',
+          worldview: '各种立场发生冲突的情况',
+          plot: '对话开始，每个角色表达自己的观点',
+          relationshipCustom: '命运的相遇',
+          locationCustom: '神秘的地方',
+          timeCustom: '现在',
+          hookCustom: '意外的契机',
+          tropeCustom: '命中注定的相遇',
+          toneCustom: '感性的',
+          styleCustom: '抒情的'
+        },
+        es: {
+          coreSituation: 'Un momento tenso donde dos personajes revelan sus verdaderos sentimientos',
+          time: 'Presente',
+          location: 'Un lugar para el diálogo',
+          worldview: 'Una situación donde varias perspectivas chocan',
+          plot: 'La conversación comienza mientras cada personaje expresa su punto de vista',
+          relationshipCustom: 'Un encuentro del destino',
+          locationCustom: 'Un lugar misterioso',
+          timeCustom: 'Presente',
+          hookCustom: 'Un detonante inesperado',
+          tropeCustom: 'Encuentro destinado',
+          toneCustom: 'Emocional',
+          styleCustom: 'Lírico'
+        },
+        pt: {
+          coreSituation: 'Um momento tenso onde dois personagens revelam seus verdadeiros sentimentos pela primeira vez',
+          time: 'Presente',
+          location: 'Um lugar para o diálogo',
+          worldview: 'Uma situação onde várias perspectivas se chocam',
+          plot: 'A conversa começa enquanto cada personagem expressa seu ponto de vista',
+          relationshipCustom: 'Um encontro do destino',
+          locationCustom: 'Um lugar misterioso',
+          timeCustom: 'Presente',
+          hookCustom: 'Um gatilho inesperado',
+          tropeCustom: 'Encontro destinado',
+          toneCustom: 'Emocional',
+          styleCustom: 'Lírico'
+        },
+        th: {
+          coreSituation: 'ช่วงเวลาตึงเครียดที่ตัวละครสองตัวเปิดเผยความรู้สึกที่แท้จริงเป็นครั้งแรก',
+          time: 'ปัจจุบัน',
+          location: 'สถานที่สำหรับการสนทนา',
+          worldview: 'สถานการณ์ที่มุมมองต่างๆ ปะทะกัน',
+          plot: 'การสนทนาเริ่มต้นขณะที่ตัวละครแต่ละตัวแสดงมุมมองของตน',
+          relationshipCustom: 'การพบกันตามโชคชะตา',
+          locationCustom: 'สถานที่ลึกลับ',
+          timeCustom: 'ปัจจุบัน',
+          hookCustom: 'เหตุการณ์ที่ไม่คาดคิด',
+          tropeCustom: 'การพบกันที่ถูกกำหนด',
+          toneCustom: 'อารมณ์',
+          styleCustom: 'บทกวี'
+        },
+        id: {
+          coreSituation: 'Momen tegang di mana dua karakter mengungkapkan perasaan mereka yang sebenarnya untuk pertama kalinya',
+          time: 'Saat ini',
+          location: 'Tempat untuk berdialog',
+          worldview: 'Situasi di mana berbagai perspektif bertabrakan',
+          plot: 'Percakapan dimulai saat setiap karakter mengekspresikan sudut pandangnya',
+          relationshipCustom: 'Pertemuan takdir',
+          locationCustom: 'Tempat misterius',
+          timeCustom: 'Sekarang',
+          hookCustom: 'Pemicu tak terduga',
+          tropeCustom: 'Pertemuan yang ditakdirkan',
+          toneCustom: 'Emosional',
+          styleCustom: 'Liris'
+        },
+        vi: {
+          coreSituation: 'Khoảnh khắc căng thẳng khi hai nhân vật lần đầu bộc lộ cảm xúc thật',
+          time: 'Hiện tại',
+          location: 'Nơi để đối thoại',
+          worldview: 'Tình huống nơi các quan điểm khác nhau va chạm',
+          plot: 'Cuộc trò chuyện bắt đầu khi mỗi nhân vật bày tỏ quan điểm của mình',
+          relationshipCustom: 'Cuộc gặp định mệnh',
+          locationCustom: 'Nơi bí ẩn',
+          timeCustom: 'Hiện tại',
+          hookCustom: 'Sự kiện bất ngờ',
+          tropeCustom: 'Cuộc gặp gỡ định mệnh',
+          toneCustom: 'Cảm xúc',
+          styleCustom: 'Trữ tình'
+        },
+        de: {
+          coreSituation: 'Ein angespannter Moment, in dem zwei Charaktere zum ersten Mal ihre wahren Gefühle offenbaren',
+          time: 'Gegenwart',
+          location: 'Ein Ort für Dialog',
+          worldview: 'Eine Situation, in der verschiedene Perspektiven aufeinandertreffen',
+          plot: 'Das Gespräch beginnt, während jeder Charakter seinen Standpunkt ausdrückt',
+          relationshipCustom: 'Eine schicksalhafte Begegnung',
+          locationCustom: 'Ein geheimnisvoller Ort',
+          timeCustom: 'Gegenwart',
+          hookCustom: 'Ein unerwarteter Auslöser',
+          tropeCustom: 'Schicksalhafte Begegnung',
+          toneCustom: 'Emotional',
+          styleCustom: 'Lyrisch'
+        },
+        fr: {
+          coreSituation: 'Un moment tendu où deux personnages révèlent leurs vrais sentiments pour la première fois',
+          time: 'Présent',
+          location: 'Un lieu pour le dialogue',
+          worldview: 'Une situation où différentes perspectives s\'affrontent',
+          plot: 'La conversation commence alors que chaque personnage exprime son point de vue',
+          relationshipCustom: 'Une rencontre fatidique',
+          locationCustom: 'Un lieu mystérieux',
+          timeCustom: 'Présent',
+          hookCustom: 'Un déclencheur inattendu',
+          tropeCustom: 'Rencontre destinée',
+          toneCustom: 'Émotionnel',
+          styleCustom: 'Lyrique'
+        }
+      };
+      
+      const lang = fallbackTexts[effectiveLang] ? effectiveLang : 'en';
+      const texts = fallbackTexts[lang];
+      
       const fallback: Record<string, string> = {};
-      if (emptyFields?.includes('coreSituation')) fallback.coreSituation = '두 인물이 처음으로 본심을 드러내는 긴장된 순간';
-      if (emptyFields?.includes('time')) fallback.time = '현재 시점';
-      if (emptyFields?.includes('location')) fallback.location = '대화의 장';
-      if (emptyFields?.includes('worldview')) fallback.worldview = '다양한 입장이 충돌하는 상황';
-      if (emptyFields?.includes('plot')) fallback.plot = '각자의 관점에서 주장을 펼치며 대화가 시작된다';
-      // V521.3: 드롭다운 fallback
-      if (emptyDropdowns?.includes('relationship')) fallback.relationshipCustom = '운명적인 만남';
-      if (emptyDropdowns?.includes('location')) fallback.locationCustom = '비밀스러운 장소';
-      if (emptyDropdowns?.includes('time')) fallback.timeCustom = '현재';
-      if (emptyDropdowns?.includes('hook')) fallback.hookCustom = '우연한 계기';
-      if (emptyDropdowns?.includes('trope')) fallback.tropeCustom = '운명의 만남';
-      if (emptyDropdowns?.includes('tone')) fallback.toneCustom = '감성적인';
-      if (emptyDropdowns?.includes('style')) fallback.styleCustom = '서정적';
+      if (emptyFields?.includes('coreSituation')) fallback.coreSituation = texts.coreSituation;
+      if (emptyFields?.includes('time')) fallback.time = texts.time;
+      if (emptyFields?.includes('location')) fallback.location = texts.location;
+      if (emptyFields?.includes('worldview')) fallback.worldview = texts.worldview;
+      if (emptyFields?.includes('plot')) fallback.plot = texts.plot;
+      if (emptyDropdowns?.includes('relationship')) fallback.relationshipCustom = texts.relationshipCustom;
+      if (emptyDropdowns?.includes('location')) fallback.locationCustom = texts.locationCustom;
+      if (emptyDropdowns?.includes('time')) fallback.timeCustom = texts.timeCustom;
+      if (emptyDropdowns?.includes('hook')) fallback.hookCustom = texts.hookCustom;
+      if (emptyDropdowns?.includes('trope')) fallback.tropeCustom = texts.tropeCustom;
+      if (emptyDropdowns?.includes('tone')) fallback.toneCustom = texts.toneCustom;
+      if (emptyDropdowns?.includes('style')) fallback.styleCustom = texts.styleCustom;
+      
+      console.log(`[🎬 V620] Returning ${lang} fallback values:`, Object.keys(fallback));
       res.json(fallback);
     }
   });
