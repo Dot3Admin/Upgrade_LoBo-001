@@ -135,6 +135,21 @@ const isCreativeGenreNormalized = (genre: string | null | undefined): boolean =>
   return ['romance', 'possession', 'regression', 'office', 'fantasy', 'comedy', 'fanfic', 'school', 'other'].includes(normalized);
 };
 
+// 🔧 V621: Gemini API timeout helper - prevents infinite hangs
+const withTimeout = <T>(promise: Promise<T>, timeoutMs: number, operation: string): Promise<T> => {
+  return Promise.race([
+    promise,
+    new Promise<T>((_, reject) => {
+      setTimeout(() => {
+        reject(new Error(`[TIMEOUT] ${operation} timed out after ${timeoutMs}ms`));
+      }, timeoutMs);
+    })
+  ]);
+};
+
+// 🔧 V621: Default Gemini API timeout (30 seconds)
+const GEMINI_API_TIMEOUT = 30000;
+
 import { seedTranslations, getTranslations, getAllTranslations, upsertTranslation, deleteTranslation, clearTranslationCache } from './services/translationService';
 import { newsAnalysisService } from './services/newsAnalysisService';
 import { 
@@ -1516,6 +1531,74 @@ export async function registerRoutes(app: Express): Promise<Server> {
         environment: process.env.NODE_ENV || 'development',
         timestamp: new Date().toISOString(),
         hint: 'DATABASE_URL may not be configured correctly in production'
+      });
+    }
+  });
+
+  // 🔧 V621: Gemini API diagnostic test endpoint (admin-only for security)
+  app.post('/api/debug/gemini-test', isAdmin, async (req, res) => {
+    const startTime = Date.now();
+    const testId = Math.random().toString(36).substring(7);
+    
+    console.log(`[🔧 V621 DEBUG] Gemini test started - testId=${testId}`);
+    
+    try {
+      // Check API key
+      const apiKey = process.env.GEMINI_API_KEY;
+      if (!apiKey) {
+        console.error(`[🔧 V621 DEBUG] GEMINI_API_KEY not configured`);
+        return res.status(500).json({
+          success: false,
+          error: 'GEMINI_API_KEY not configured',
+          testId,
+          duration: Date.now() - startTime
+        });
+      }
+      
+      console.log(`[🔧 V621 DEBUG] API key present (length=${apiKey.length})`);
+      
+      // Initialize Gemini
+      const { GoogleGenerativeAI } = await import('@google/generative-ai');
+      const genAI = new GoogleGenerativeAI(apiKey);
+      const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash-lite' });
+      
+      // Simple test prompt
+      const testPrompt = 'Respond with exactly: {"status": "ok", "test": true}';
+      
+      console.log(`[🔧 V621 DEBUG] Calling Gemini API with timeout...`);
+      const result = await withTimeout(
+        model.generateContent(testPrompt),
+        GEMINI_API_TIMEOUT,
+        'debug/gemini-test'
+      );
+      
+      const responseText = result.response.text();
+      const duration = Date.now() - startTime;
+      
+      console.log(`[🔧 V621 DEBUG] Gemini test SUCCESS - duration=${duration}ms, response=${responseText.substring(0, 100)}`);
+      
+      res.json({
+        success: true,
+        message: 'Gemini API is working',
+        testId,
+        duration,
+        responsePreview: responseText.substring(0, 200),
+        apiKeyLength: apiKey.length
+      });
+    } catch (error: any) {
+      const duration = Date.now() - startTime;
+      
+      console.error(`[🔧 V621 DEBUG] Gemini test FAILED - testId=${testId}, duration=${duration}ms, error=${error.message}`);
+      
+      res.status(500).json({
+        success: false,
+        error: error.message || 'Unknown error',
+        errorType: error.name || 'Unknown',
+        testId,
+        duration,
+        isTimeout: error.message?.includes('TIMEOUT'),
+        apiKeyExists: !!process.env.GEMINI_API_KEY,
+        apiKeyLength: process.env.GEMINI_API_KEY?.length || 0
       });
     }
   });
@@ -8289,13 +8372,19 @@ Respond in JSON format:
   "plot": "..."
 }`;
 
-      // Gemini API 호출
+      // 🔧 V621: Gemini API 호출 with timeout
       const { GoogleGenerativeAI } = await import('@google/generative-ai');
       const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
       const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash-lite' });
       
-      const result = await model.generateContent(prompt);
+      console.log('[🔧 V621] Calling Gemini API for scenario suggest with 30s timeout');
+      const result = await withTimeout(
+        model.generateContent(prompt),
+        GEMINI_API_TIMEOUT,
+        'scenario/suggest generateContent'
+      );
       const responseText = result.response.text();
+      console.log('[🔧 V621] Gemini API response received successfully');
       
       // JSON 추출
       const jsonMatch = responseText.match(/\{[\s\S]*\}/);
@@ -8477,13 +8566,19 @@ Respond in JSON format:
 ${jsonKeys.map((k: string) => `  "${k}": "..."`).join(',\n')}
 }`;
 
-      // Gemini API 호출
+      // 🔧 V621: Gemini API 호출 with timeout
       const { GoogleGenerativeAI } = await import('@google/generative-ai');
       const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
       const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash-lite' });
       
-      const result = await model.generateContent(prompt);
+      console.log('[🔧 V621] Calling Gemini API with 30s timeout');
+      const result = await withTimeout(
+        model.generateContent(prompt),
+        GEMINI_API_TIMEOUT,
+        'generateContent'
+      );
       const responseText = result.response.text();
+      console.log('[🔧 V621] Gemini API response received successfully');
       
       // JSON 추출
       const jsonMatch = responseText.match(/\{[\s\S]*\}/);
@@ -8499,15 +8594,26 @@ ${jsonKeys.map((k: string) => `  "${k}": "..."`).join(',\n')}
       
       res.json(scenarioData);
     } catch (error: any) {
-      // 🔧 V620: Enhanced error logging for debugging Gemini API issues
+      // 🔧 V621: Enhanced error detection - quota limits, timeouts, etc.
+      const errorMsg = error?.message || 'Unknown error';
+      const isQuotaError = errorMsg.includes('429') || errorMsg.includes('quota') || errorMsg.includes('Too Many Requests');
+      const isTimeoutError = errorMsg.includes('TIMEOUT');
+      const errorType = isQuotaError ? 'QUOTA_EXCEEDED' : isTimeoutError ? 'TIMEOUT' : 'UNKNOWN';
+      
       console.error("[🎬 V126.0] Scenario suggest error:", {
-        message: error?.message || 'Unknown error',
+        message: errorMsg,
         name: error?.name || 'Unknown',
+        errorType,
         status: error?.status || error?.statusCode || 'N/A',
         stack: error?.stack?.substring(0, 500) || 'No stack trace',
         geminiApiKeyExists: !!process.env.GEMINI_API_KEY,
         geminiApiKeyLength: process.env.GEMINI_API_KEY?.length || 0
       });
+      
+      // 🔧 V621: Log clear user-friendly message for quota issues
+      if (isQuotaError) {
+        console.warn('[⚠️ V621] Gemini API quota exceeded - using fallback values. Consider upgrading API plan.');
+      }
       
       // 🌐 V620.1: Language-aware fallback values with normalization
       const { emptyFields, emptyDropdowns, languageCode: rawLangCode } = req.body;
@@ -8765,13 +8871,19 @@ Write the following items in JSON format:
 
 ⚠️ cliffhanger는 반드시 "..."로 끝나며, 독자가 다음 장면을 보고 싶어지도록 긴장감 있게 작성하세요.`;
 
-      // Gemini API 호출
+      // 🔧 V621: Gemini API 호출 with timeout
       const { GoogleGenerativeAI } = await import('@google/generative-ai');
       const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
       const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash-lite' });
       
-      const result = await model.generateContent(prompt);
+      console.log('[🔧 V621] Calling Gemini API with 30s timeout');
+      const result = await withTimeout(
+        model.generateContent(prompt),
+        GEMINI_API_TIMEOUT,
+        'generateContent'
+      );
       const responseText = result.response.text();
+      console.log('[🔧 V621] Gemini API response received successfully');
       
       // JSON 추출
       const jsonMatch = responseText.match(/\{[\s\S]*\}/);
