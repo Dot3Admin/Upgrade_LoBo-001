@@ -36,7 +36,8 @@
     "addMe": "मुझे जोड़ें",
     "setProfile": "मेरी प्रोफाइल सेट करें",
     "noParticipants": "कोई प्रतिभागी नहीं",
-    "me": "मैं"
+    "me": "मैं",
+    "editProfile": "Edit Profile"
   },
   "options": {
     "relationship": "संबंध",
@@ -126,7 +127,10 @@
       "late1": "दृश्य सांस ले रहा है अब...",
       "late2": "पात्र फ्रेम में आ रहे हैं..."
     },
-    "directSceneContext": "प्रत्यक्ष दृश्य संदर्भ"
+    "directSceneContext": "प्रत्यक्ष दृश्य संदर्भ",
+    "sceneGenerate": "Generate Scene",
+    "sceneTransitionBtn": "AI Story Flow",
+    "selectDevelopment": "Select Development"
   },
   "footer": {
     "platform_description": "myDelu एक AI-संचालित रचनात्मक लेखन प्लेटफ़ॉर्म है। सभी उत्पन्न पात्र और कहानियाँ काल्पनिक हैं और किसी भी वास्तविक व्यक्ति या संस्था के विचारों या पहचान का प्रतिनिधित्व नहीं करती हैं।",
@@ -269,7 +273,12 @@
     "characterInsufficient": "पात्र अपर्याप्त",
     "characterInsufficientDesc": "कृपया कम से कम 1 पात्र दर्ज करें।",
     "genreRequired": "कृपया शैली चुनें",
-    "genreRequiredDesc": "AI शैली के अनुसार परिदृश्य सुझाएगा।"
+    "genreRequiredDesc": "AI शैली के अनुसार परिदृश्य सुझाएगा।",
+    "shareSuccess": "Shared successfully",
+    "shareSuccessDesc": "Your work is now public",
+    "autoSaved": "Auto-saved",
+    "autoSavedBeforeShare": "Automatically saved to archive before sharing.",
+    "autoSaveBeforeShareFailed": "Auto-save before share failed."
   },
   "share": {
     "title": "शेयर करें",
@@ -302,7 +311,11 @@
     "empty": "कोई सहेजी गई रचना नहीं",
     "deleteConfirm": "इस रचना को हटाएं?",
     "load": "लोड करें",
-    "delete": "हटाएं"
+    "delete": "हटाएं",
+    "emptyTitle": "Archive is empty",
+    "emptyDesc": "Create a story and save it using the save button",
+    "tapToLoad": "Tap a saved story to load it",
+    "close": "Close"
   },
   "archive": {
     "blocked": "शेयरिंग प्रतिबंधित",
@@ -321,7 +334,10 @@
     "public": "सार्वजनिक",
     "private": "निजी",
     "copyUrl": "URL कॉपी",
-    "delete": "हटाएं"
+    "delete": "हटाएं",
+    "fileSize": "Size",
+    "lastModified": "Modified",
+    "other": "Other"
   },
   "genre": {
     "romance": "रोमांस",
@@ -329,7 +345,10 @@
     "office": "ऑफिस",
     "school": "स्कूल",
     "fantasy": "फैंटसी",
-    "comedy": "कॉमेडी"
+    "comedy": "कॉमेडी",
+    "other": "Other",
+    "possession": "Possession",
+    "fanfic": "Fanfic"
   },
   "directorNote": {
     "title": "निर्देशक का नोट",
@@ -374,14 +393,22 @@
     "items": "आइटम"
   },
   "developmentModes": {
-    "extend": "दृश्य विस्तार",
-    "extendDesc": "वर्तमान स्थान/समय बनाए रखें, भावनाओं को गहरा करें",
-    "transition": "दृश्य परिवर्तन",
-    "transitionDesc": "समय प्रवाह/स्थान परिवर्तन दर्शाएं",
     "event": "घटना घटित",
     "eventDesc": "नया संघर्ष/पात्र प्रकट",
     "perspective": "दृष्टिकोण बदलें",
-    "perspectiveDesc": "दूसरे पात्र के दृष्टिकोण से पुनर्व्याख्या"
+    "perspectiveDesc": "दूसरे पात्र के दृष्टिकोण से पुनर्व्याख्या",
+    "deepen": "Deepen Scene",
+    "deepenDesc": "Maintain time continuity, maximize sensory/psychological detail",
+    "progress": "Progress Action",
+    "progressDesc": "Maintain tension, guide next physical action",
+    "relocate": "Change Location",
+    "relocateDesc": "Reset background data, move to new space",
+    "timeskip": "Time Skip",
+    "timeskipDesc": "Time warp in same location (e.g. next day)",
+    "conclude": "Conclude Scene",
+    "concludeDesc": "Resolve current conflict, leave lingering impression",
+    "finale": "Complete Story",
+    "finaleDesc": "Resolve all foreshadowing, reach final ending"
   },
   "editMode": {
     "title": "संपादन मोड",
@@ -423,5 +450,43 @@
     "disclaimer": "यह सेवा तकनीकी सुरक्षा उपकरण प्रदान करती है।",
     "close": "बंद करें",
     "processing": "प्रोसेसिंग..."
+  },
+  "trope": {
+    "regression": "Regression",
+    "possession": "Possession",
+    "reincarnation": "Reincarnation",
+    "time_slip": "Time slip",
+    "isekai": "Isekai",
+    "superpower": "Superpower",
+    "overpowered": "Overpowered",
+    "disguise": "Disguise",
+    "terminal": "Terminal illness",
+    "amnesia": "Amnesia",
+    "prophecy": "Prophecy",
+    "alpha_omega": "ABO",
+    "guideverse": "Guideverse",
+    "nameverse": "Nameverse",
+    "love_triangle": "Love triangle",
+    "fake_dating": "Fake dating",
+    "contract": "Contract",
+    "office": "Office",
+    "school": "School",
+    "fantasy": "Fantasy realm",
+    "entertainment": "Entertainment"
+  },
+  "sceneWarning": {
+    "prepareConclusion": "Prepare for conclusion",
+    "prepareDesc": "5 scenes completed. Please prepare to wrap up from the next scene for memory optimization.",
+    "memoryWeakening": "AI memory may weaken as the story gets longer",
+    "memoryWeakeningDesc": "More than 6 scenes have been generated. AI may forget earlier content.",
+    "sceneLimit": "Scene limit reached",
+    "sceneLimitDesc": "Maximum 8 scenes allowed. Please select 'Conclude Scene' or 'Complete Story'.",
+    "recommendConclude": "Consider 'Conclude Scene' or 'Complete Story'",
+    "narrativeLimitReached": "Narrative limit reached",
+    "narrativeLimitDesc": "Complete your story via finale. 8 scenes ensures optimal AI quality.",
+    "inputBlocked": "Input blocked",
+    "inputBlockedDesc": "No additional input allowed after 8 scenes. Please select 'Complete Story' or 'Epilogue'.",
+    "completeStory": "Complete Story",
+    "epilogue": "Epilogue"
   }
 }

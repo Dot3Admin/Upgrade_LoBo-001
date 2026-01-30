@@ -36,7 +36,8 @@
     "addMe": "自分を追加",
     "setProfile": "マイプロフィール設定",
     "noParticipants": "参加者がいません",
-    "me": "私"
+    "me": "私",
+    "editProfile": "Edit Profile"
   },
   "options": {
     "relationship": "関係設定",
@@ -67,7 +68,6 @@
     "archive": "アーカイブ",
     "aiFill": "AI自動入力",
     "fieldAiFill": "AIで自動入力",
-    "_old_aiFill": "空欄をAI自動入力",
     "next": "次へ",
     "save": "保存",
     "share": "共有",
@@ -127,7 +127,10 @@
       "late1": "シーンが息づきはじめました…",
       "late2": "キャラクターが画面に登場します…"
     },
-    "directSceneContext": "直接Sceneコンテキスト"
+    "directSceneContext": "直接Sceneコンテキスト",
+    "sceneGenerate": "Generate Scene",
+    "sceneTransitionBtn": "AI Story Flow",
+    "selectDevelopment": "Select Development"
   },
   "footer": {
     "platform_description": "myDeluはAI搭載の創作ライティングプラットフォームです。生成されたすべてのキャラクターとストーリーはフィクションであり、実在の人物や団体の見解やアイデンティティを代表するものではありません。",
@@ -270,7 +273,12 @@
     "characterInsufficient": "キャラクターが不足しています",
     "characterInsufficientDesc": "1人以上のキャラクターを入力してください。",
     "genreRequired": "ジャンルを選択してください",
-    "genreRequiredDesc": "AIがジャンルに合ったシナリオをおすすめします。"
+    "genreRequiredDesc": "AIがジャンルに合ったシナリオをおすすめします。",
+    "shareSuccess": "Shared successfully",
+    "shareSuccessDesc": "Your work is now public",
+    "autoSaved": "Auto-saved",
+    "autoSavedBeforeShare": "Automatically saved to archive before sharing.",
+    "autoSaveBeforeShareFailed": "Auto-save before share failed."
   },
   "share": {
     "title": "共有",
@@ -303,7 +311,11 @@
     "empty": "保存された作品はありません",
     "deleteConfirm": "この作品を削除しますか？",
     "load": "読み込み",
-    "delete": "削除"
+    "delete": "削除",
+    "emptyTitle": "Archive is empty",
+    "emptyDesc": "Create a story and save it using the save button",
+    "tapToLoad": "Tap a saved story to load it",
+    "close": "Close"
   },
   "archive": {
     "blocked": "共有制限中",
@@ -322,7 +334,10 @@
     "public": "公開",
     "private": "非公開",
     "copyUrl": "URL コピー",
-    "delete": "削除"
+    "delete": "削除",
+    "fileSize": "Size",
+    "lastModified": "Modified",
+    "other": "Other"
   },
   "genre": {
     "romance": "ロマンス",
@@ -330,7 +345,10 @@
     "office": "オフィス",
     "school": "学園",
     "fantasy": "ファンタジー",
-    "comedy": "コメディ"
+    "comedy": "コメディ",
+    "other": "Other",
+    "possession": "Possession",
+    "fanfic": "Fanfic"
   },
   "directorNote": {
     "title": "ディレクターズノート",
@@ -375,14 +393,22 @@
     "items": "件"
   },
   "developmentModes": {
-    "extend": "シーン延長",
-    "extendDesc": "現在の場所/時間を維持、感情を深める",
-    "transition": "シーン転換",
-    "transitionDesc": "時間経過/場所移動を反映",
     "event": "イベント発生",
     "eventDesc": "新たな葛藤/人物の登場",
     "perspective": "視点変更",
-    "perspectiveDesc": "別のキャラクターの視点で再解釈"
+    "perspectiveDesc": "別のキャラクターの視点で再解釈",
+    "deepen": "Deepen Scene",
+    "deepenDesc": "Maintain time continuity, maximize sensory/psychological detail",
+    "progress": "Progress Action",
+    "progressDesc": "Maintain tension, guide next physical action",
+    "relocate": "Change Location",
+    "relocateDesc": "Reset background data, move to new space",
+    "timeskip": "Time Skip",
+    "timeskipDesc": "Time warp in same location (e.g. next day)",
+    "conclude": "Conclude Scene",
+    "concludeDesc": "Resolve current conflict, leave lingering impression",
+    "finale": "Complete Story",
+    "finaleDesc": "Resolve all foreshadowing, reach final ending"
   },
   "editMode": {
     "title": "編集モード",
@@ -424,5 +450,43 @@
     "disclaimer": "本サービスは技術的保護ツールを提供し、利用規約第12条に基づき配布責任は作成者に帰属します。",
     "close": "閉じる",
     "processing": "処理中..."
+  },
+  "trope": {
+    "regression": "Regression",
+    "possession": "Possession",
+    "reincarnation": "Reincarnation",
+    "time_slip": "Time slip",
+    "isekai": "Isekai",
+    "superpower": "Superpower",
+    "overpowered": "Overpowered",
+    "disguise": "Disguise",
+    "terminal": "Terminal illness",
+    "amnesia": "Amnesia",
+    "prophecy": "Prophecy",
+    "alpha_omega": "ABO",
+    "guideverse": "Guideverse",
+    "nameverse": "Nameverse",
+    "love_triangle": "Love triangle",
+    "fake_dating": "Fake dating",
+    "contract": "Contract",
+    "office": "Office",
+    "school": "School",
+    "fantasy": "Fantasy realm",
+    "entertainment": "Entertainment"
+  },
+  "sceneWarning": {
+    "prepareConclusion": "Prepare for conclusion",
+    "prepareDesc": "5 scenes completed. Please prepare to wrap up from the next scene for memory optimization.",
+    "memoryWeakening": "AI memory may weaken as the story gets longer",
+    "memoryWeakeningDesc": "More than 6 scenes have been generated. AI may forget earlier content.",
+    "sceneLimit": "Scene limit reached",
+    "sceneLimitDesc": "Maximum 8 scenes allowed. Please select 'Conclude Scene' or 'Complete Story'.",
+    "recommendConclude": "Consider 'Conclude Scene' or 'Complete Story'",
+    "narrativeLimitReached": "Narrative limit reached",
+    "narrativeLimitDesc": "Complete your story via finale. 8 scenes ensures optimal AI quality.",
+    "inputBlocked": "Input blocked",
+    "inputBlockedDesc": "No additional input allowed after 8 scenes. Please select 'Complete Story' or 'Epilogue'.",
+    "completeStory": "Complete Story",
+    "epilogue": "Epilogue"
   }
 }

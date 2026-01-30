@@ -36,7 +36,8 @@
     "addMe": "Добавить Меня",
     "setProfile": "Настроить Мой Профиль",
     "noParticipants": "Нет участников",
-    "me": "Я"
+    "me": "Я",
+    "editProfile": "Edit Profile"
   },
   "options": {
     "relationship": "Отношения",
@@ -126,7 +127,10 @@
       "late1": "Сцена начинает дышать…",
       "late2": "Персонажи входят в кадр…"
     },
-    "directSceneContext": "Прямой Контекст Сцены"
+    "directSceneContext": "Прямой Контекст Сцены",
+    "sceneGenerate": "Generate Scene",
+    "sceneTransitionBtn": "AI Story Flow",
+    "selectDevelopment": "Select Development"
   },
   "footer": {
     "platform_description": "myDelu — это платформа для творческого письма на основе ИИ. Все созданные персонажи и истории являются вымышленными и не отражают взгляды или личность какого-либо реального человека или организации.",
@@ -269,7 +273,12 @@
     "characterInsufficient": "Недостаточно персонажей",
     "characterInsufficientDesc": "Пожалуйста, введите как минимум 1 персонаж.",
     "genreRequired": "Выберите жанр",
-    "genreRequiredDesc": "ИИ порекомендует сценарий, подходящий для жанра."
+    "genreRequiredDesc": "ИИ порекомендует сценарий, подходящий для жанра.",
+    "shareSuccess": "Shared successfully",
+    "shareSuccessDesc": "Your work is now public",
+    "autoSaved": "Auto-saved",
+    "autoSavedBeforeShare": "Automatically saved to archive before sharing.",
+    "autoSaveBeforeShareFailed": "Auto-save before share failed."
   },
   "share": {
     "title": "Поделиться",
@@ -302,7 +311,11 @@
     "empty": "Нет сохранённых работ",
     "deleteConfirm": "Удалить эту работу?",
     "load": "Загрузить",
-    "delete": "Удалить"
+    "delete": "Удалить",
+    "emptyTitle": "Archive is empty",
+    "emptyDesc": "Create a story and save it using the save button",
+    "tapToLoad": "Tap a saved story to load it",
+    "close": "Close"
   },
   "archive": {
     "blocked": "Публикация ограничена",
@@ -321,7 +334,10 @@
     "public": "Публичный",
     "private": "Приватный",
     "copyUrl": "Копировать URL",
-    "delete": "Удалить"
+    "delete": "Удалить",
+    "fileSize": "Size",
+    "lastModified": "Modified",
+    "other": "Other"
   },
   "genre": {
     "romance": "Романтика",
@@ -329,7 +345,10 @@
     "office": "Офис",
     "school": "Школа",
     "fantasy": "Фэнтези",
-    "comedy": "Комедия"
+    "comedy": "Комедия",
+    "other": "Other",
+    "possession": "Possession",
+    "fanfic": "Fanfic"
   },
   "directorNote": {
     "title": "Заметка режиссёра",
@@ -374,14 +393,22 @@
     "items": "элементов"
   },
   "developmentModes": {
-    "extend": "Продлить сцену",
-    "extendDesc": "Сохранить текущее место/время, углубить эмоции",
-    "transition": "Переход сцены",
-    "transitionDesc": "Отразить течение времени/смену места",
     "event": "Событие происходит",
     "eventDesc": "Новый конфликт/персонаж появляется",
     "perspective": "Сменить POV",
-    "perspectiveDesc": "Переосмыслить с точки зрения другого персонажа"
+    "perspectiveDesc": "Переосмыслить с точки зрения другого персонажа",
+    "deepen": "Deepen Scene",
+    "deepenDesc": "Maintain time continuity, maximize sensory/psychological detail",
+    "progress": "Progress Action",
+    "progressDesc": "Maintain tension, guide next physical action",
+    "relocate": "Change Location",
+    "relocateDesc": "Reset background data, move to new space",
+    "timeskip": "Time Skip",
+    "timeskipDesc": "Time warp in same location (e.g. next day)",
+    "conclude": "Conclude Scene",
+    "concludeDesc": "Resolve current conflict, leave lingering impression",
+    "finale": "Complete Story",
+    "finaleDesc": "Resolve all foreshadowing, reach final ending"
   },
   "editMode": {
     "title": "Режим редактирования",
@@ -423,5 +450,43 @@
     "disclaimer": "Этот сервис предоставляет технические средства защиты.",
     "close": "Закрыть",
     "processing": "Обработка..."
+  },
+  "trope": {
+    "regression": "Regression",
+    "possession": "Possession",
+    "reincarnation": "Reincarnation",
+    "time_slip": "Time slip",
+    "isekai": "Isekai",
+    "superpower": "Superpower",
+    "overpowered": "Overpowered",
+    "disguise": "Disguise",
+    "terminal": "Terminal illness",
+    "amnesia": "Amnesia",
+    "prophecy": "Prophecy",
+    "alpha_omega": "ABO",
+    "guideverse": "Guideverse",
+    "nameverse": "Nameverse",
+    "love_triangle": "Love triangle",
+    "fake_dating": "Fake dating",
+    "contract": "Contract",
+    "office": "Office",
+    "school": "School",
+    "fantasy": "Fantasy realm",
+    "entertainment": "Entertainment"
+  },
+  "sceneWarning": {
+    "prepareConclusion": "Prepare for conclusion",
+    "prepareDesc": "5 scenes completed. Please prepare to wrap up from the next scene for memory optimization.",
+    "memoryWeakening": "AI memory may weaken as the story gets longer",
+    "memoryWeakeningDesc": "More than 6 scenes have been generated. AI may forget earlier content.",
+    "sceneLimit": "Scene limit reached",
+    "sceneLimitDesc": "Maximum 8 scenes allowed. Please select 'Conclude Scene' or 'Complete Story'.",
+    "recommendConclude": "Consider 'Conclude Scene' or 'Complete Story'",
+    "narrativeLimitReached": "Narrative limit reached",
+    "narrativeLimitDesc": "Complete your story via finale. 8 scenes ensures optimal AI quality.",
+    "inputBlocked": "Input blocked",
+    "inputBlockedDesc": "No additional input allowed after 8 scenes. Please select 'Complete Story' or 'Epilogue'.",
+    "completeStory": "Complete Story",
+    "epilogue": "Epilogue"
   }
 }

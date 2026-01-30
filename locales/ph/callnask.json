@@ -36,7 +36,8 @@
     "addMe": "Idagdag Ako",
     "setProfile": "I-set ang Aking Profile",
     "noParticipants": "Walang kalahok",
-    "me": "Ako"
+    "me": "Ako",
+    "editProfile": "Edit Profile"
   },
   "options": {
     "relationship": "Relasyon",
@@ -126,7 +127,10 @@
       "late1": "Humihinga na ang eksena…",
       "late2": "Papasok na ang mga karakter sa screen…"
     },
-    "directSceneContext": "Direktang Scene Context"
+    "directSceneContext": "Direktang Scene Context",
+    "sceneGenerate": "Generate Scene",
+    "sceneTransitionBtn": "AI Story Flow",
+    "selectDevelopment": "Select Development"
   },
   "footer": {
     "platform_description": "Ang myDelu ay isang AI-powered na creative writing platform. Lahat ng mga character at kuwento na nabuo ay kathang-isip at hindi kumakatawan sa mga pananaw o pagkakakilanlan ng sinumang tunay na tao o entidad.",
@@ -269,7 +273,12 @@
     "characterInsufficient": "Hindi sapat ang mga karakter",
     "characterInsufficientDesc": "Mag-input ng kahit 1 karakter.",
     "genreRequired": "Pumili ng genre",
-    "genreRequiredDesc": "Magrerekomenda ang AI ng scenario na angkop sa genre."
+    "genreRequiredDesc": "Magrerekomenda ang AI ng scenario na angkop sa genre.",
+    "shareSuccess": "Shared successfully",
+    "shareSuccessDesc": "Your work is now public",
+    "autoSaved": "Auto-saved",
+    "autoSavedBeforeShare": "Automatically saved to archive before sharing.",
+    "autoSaveBeforeShareFailed": "Auto-save before share failed."
   },
   "share": {
     "title": "Ibahagi",
@@ -302,7 +311,11 @@
     "empty": "Walang naka-save na akda",
     "deleteConfirm": "Burahin ang akdang ito?",
     "load": "I-load",
-    "delete": "Burahin"
+    "delete": "Burahin",
+    "emptyTitle": "Archive is empty",
+    "emptyDesc": "Create a story and save it using the save button",
+    "tapToLoad": "Tap a saved story to load it",
+    "close": "Close"
   },
   "archive": {
     "blocked": "Pinaghihigpitan ang Pagbabahagi",
@@ -321,7 +334,10 @@
     "public": "Pampubliko",
     "private": "Pribado",
     "copyUrl": "Kopyahin URL",
-    "delete": "Burahin"
+    "delete": "Burahin",
+    "fileSize": "Size",
+    "lastModified": "Modified",
+    "other": "Other"
   },
   "genre": {
     "romance": "Romance",
@@ -329,7 +345,10 @@
     "office": "Opisina",
     "school": "Paaralan",
     "fantasy": "Fantasy",
-    "comedy": "Comedy"
+    "comedy": "Comedy",
+    "other": "Other",
+    "possession": "Possession",
+    "fanfic": "Fanfic"
   },
   "directorNote": {
     "title": "Director's Note",
@@ -374,14 +393,22 @@
     "items": "mga item"
   },
   "developmentModes": {
-    "extend": "Palawigin ang Scene",
-    "extendDesc": "Panatilihin ang kasalukuyang lugar/oras, palalimin ang emosyon",
-    "transition": "Scene Transition",
-    "transitionDesc": "Ipakita ang pagdaan ng oras/pagbabago ng lugar",
     "event": "May Nangyari",
     "eventDesc": "Bagong konflikt/karakter lumitaw",
     "perspective": "Palitan ang POV",
-    "perspectiveDesc": "Muling bigyang-kahulugan mula sa pananaw ng ibang karakter"
+    "perspectiveDesc": "Muling bigyang-kahulugan mula sa pananaw ng ibang karakter",
+    "deepen": "Deepen Scene",
+    "deepenDesc": "Maintain time continuity, maximize sensory/psychological detail",
+    "progress": "Progress Action",
+    "progressDesc": "Maintain tension, guide next physical action",
+    "relocate": "Change Location",
+    "relocateDesc": "Reset background data, move to new space",
+    "timeskip": "Time Skip",
+    "timeskipDesc": "Time warp in same location (e.g. next day)",
+    "conclude": "Conclude Scene",
+    "concludeDesc": "Resolve current conflict, leave lingering impression",
+    "finale": "Complete Story",
+    "finaleDesc": "Resolve all foreshadowing, reach final ending"
   },
   "editMode": {
     "title": "Edit Mode",
@@ -423,5 +450,43 @@
     "disclaimer": "Ang serbisyong ito ay nagbibigay ng teknikal na protection tools.",
     "close": "Isara",
     "processing": "Nagpoproseso..."
+  },
+  "trope": {
+    "regression": "Regression",
+    "possession": "Possession",
+    "reincarnation": "Reincarnation",
+    "time_slip": "Time slip",
+    "isekai": "Isekai",
+    "superpower": "Superpower",
+    "overpowered": "Overpowered",
+    "disguise": "Disguise",
+    "terminal": "Terminal illness",
+    "amnesia": "Amnesia",
+    "prophecy": "Prophecy",
+    "alpha_omega": "ABO",
+    "guideverse": "Guideverse",
+    "nameverse": "Nameverse",
+    "love_triangle": "Love triangle",
+    "fake_dating": "Fake dating",
+    "contract": "Contract",
+    "office": "Office",
+    "school": "School",
+    "fantasy": "Fantasy realm",
+    "entertainment": "Entertainment"
+  },
+  "sceneWarning": {
+    "prepareConclusion": "Prepare for conclusion",
+    "prepareDesc": "5 scenes completed. Please prepare to wrap up from the next scene for memory optimization.",
+    "memoryWeakening": "AI memory may weaken as the story gets longer",
+    "memoryWeakeningDesc": "More than 6 scenes have been generated. AI may forget earlier content.",
+    "sceneLimit": "Scene limit reached",
+    "sceneLimitDesc": "Maximum 8 scenes allowed. Please select 'Conclude Scene' or 'Complete Story'.",
+    "recommendConclude": "Consider 'Conclude Scene' or 'Complete Story'",
+    "narrativeLimitReached": "Narrative limit reached",
+    "narrativeLimitDesc": "Complete your story via finale. 8 scenes ensures optimal AI quality.",
+    "inputBlocked": "Input blocked",
+    "inputBlockedDesc": "No additional input allowed after 8 scenes. Please select 'Complete Story' or 'Epilogue'.",
+    "completeStory": "Complete Story",
+    "epilogue": "Epilogue"
   }
 }

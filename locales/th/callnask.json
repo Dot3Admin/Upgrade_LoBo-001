@@ -36,7 +36,8 @@
     "addMe": "เพิ่มฉัน",
     "setProfile": "ตั้งค่าโปรไฟล์ของฉัน",
     "noParticipants": "ไม่มีผู้เข้าร่วม",
-    "me": "ฉัน"
+    "me": "ฉัน",
+    "editProfile": "Edit Profile"
   },
   "options": {
     "relationship": "ความสัมพันธ์",
@@ -126,7 +127,10 @@
       "late1": "ฉากเริ่มหายใจได���แล้ว...",
       "late2": "ตัวละครกำลังเข้าสู่หน้าจอ..."
     },
-    "directSceneContext": "บริบทฉากโดยตรง"
+    "directSceneContext": "บริบทฉากโดยตรง",
+    "sceneGenerate": "Generate Scene",
+    "sceneTransitionBtn": "AI Story Flow",
+    "selectDevelopment": "Select Development"
   },
   "footer": {
     "platform_description": "myDelu เป็นแพลตฟอร์มเขียนสร้างสรรค์ที่ขับเคลื่อนด้วย AI ตัวละครและเรื่องราวทั้งหมดที่สร้างขึ้นเป็นเรื่องแต่ง และไม่ได้แสดงถึงมุมมองหรือตัวตนของบุคคลหรือหน่วยงานใดๆ ที่มีอยู่จริง",
@@ -269,7 +273,12 @@
     "characterInsufficient": "ตัวละครไม่เพียงพอ",
     "characterInsufficientDesc": "กรุณาใส่ตัวละครอย่างน้อย 1 ตัว",
     "genreRequired": "กรุณาเลือกประเภท",
-    "genreRequiredDesc": "AI จะแนะนำสถานการณ์ที่เหมาะกับประเภท"
+    "genreRequiredDesc": "AI จะแนะนำสถานการณ์ที่เหมาะกับประเภท",
+    "shareSuccess": "Shared successfully",
+    "shareSuccessDesc": "Your work is now public",
+    "autoSaved": "Auto-saved",
+    "autoSavedBeforeShare": "Automatically saved to archive before sharing.",
+    "autoSaveBeforeShareFailed": "Auto-save before share failed."
   },
   "share": {
     "title": "แชร์",
@@ -302,7 +311,11 @@
     "empty": "ไม่มีผลงานที่บันทึกไว้",
     "deleteConfirm": "ลบผลงานนี้?",
     "load": "โหลด",
-    "delete": "ลบ"
+    "delete": "ลบ",
+    "emptyTitle": "Archive is empty",
+    "emptyDesc": "Create a story and save it using the save button",
+    "tapToLoad": "Tap a saved story to load it",
+    "close": "Close"
   },
   "archive": {
     "blocked": "การแชร์ถูกจำกัด",
@@ -321,7 +334,10 @@
     "public": "สาธารณะ",
     "private": "ส่วนตัว",
     "copyUrl": "คัดลอก URL",
-    "delete": "ลบ"
+    "delete": "ลบ",
+    "fileSize": "Size",
+    "lastModified": "Modified",
+    "other": "Other"
   },
   "genre": {
     "romance": "",
@@ -329,7 +345,10 @@
     "office": "ออฟฟิศ",
     "school": "โรงเรียน",
     "fantasy": "แฟนตาซี",
-    "comedy": "ตลก"
+    "comedy": "ตลก",
+    "other": "Other",
+    "possession": "Possession",
+    "fanfic": "Fanfic"
   },
   "directorNote": {
     "title": "โน้ตผู้กำกับ",
@@ -374,14 +393,22 @@
     "items": "รายการ"
   },
   "developmentModes": {
-    "extend": "ขยายฉาก",
-    "extendDesc": "คงสถานที่/เวลาปัจจุบัน ทำให้อารมณ์ลึกซึ้ง",
-    "transition": "เปลี่ยนฉาก",
-    "transitionDesc": "สะท้อนการผ่านไปของเวลา/การเปลี่ยนสถานที่",
     "event": "เกิดเหตุการณ์",
     "eventDesc": "ความขัดแย้งใหม่/ตัวละครปรากฏ",
     "perspective": "เปลี่ยนมุมมอง",
-    "perspectiveDesc": "ตีความใหม่จากมุมมองของตัวละครอื่น"
+    "perspectiveDesc": "ตีความใหม่จากมุมมองของตัวละครอื่น",
+    "deepen": "Deepen Scene",
+    "deepenDesc": "Maintain time continuity, maximize sensory/psychological detail",
+    "progress": "Progress Action",
+    "progressDesc": "Maintain tension, guide next physical action",
+    "relocate": "Change Location",
+    "relocateDesc": "Reset background data, move to new space",
+    "timeskip": "Time Skip",
+    "timeskipDesc": "Time warp in same location (e.g. next day)",
+    "conclude": "Conclude Scene",
+    "concludeDesc": "Resolve current conflict, leave lingering impression",
+    "finale": "Complete Story",
+    "finaleDesc": "Resolve all foreshadowing, reach final ending"
   },
   "editMode": {
     "title": "โหมดแก้ไข",
@@ -423,5 +450,43 @@
     "disclaimer": "บริการนี้ให้บริการเครื่องมือป้องกันทางเทคนิค",
     "close": "ปิด",
     "processing": "กำลังดำเนินการ..."
+  },
+  "trope": {
+    "regression": "Regression",
+    "possession": "Possession",
+    "reincarnation": "Reincarnation",
+    "time_slip": "Time slip",
+    "isekai": "Isekai",
+    "superpower": "Superpower",
+    "overpowered": "Overpowered",
+    "disguise": "Disguise",
+    "terminal": "Terminal illness",
+    "amnesia": "Amnesia",
+    "prophecy": "Prophecy",
+    "alpha_omega": "ABO",
+    "guideverse": "Guideverse",
+    "nameverse": "Nameverse",
+    "love_triangle": "Love triangle",
+    "fake_dating": "Fake dating",
+    "contract": "Contract",
+    "office": "Office",
+    "school": "School",
+    "fantasy": "Fantasy realm",
+    "entertainment": "Entertainment"
+  },
+  "sceneWarning": {
+    "prepareConclusion": "Prepare for conclusion",
+    "prepareDesc": "5 scenes completed. Please prepare to wrap up from the next scene for memory optimization.",
+    "memoryWeakening": "AI memory may weaken as the story gets longer",
+    "memoryWeakeningDesc": "More than 6 scenes have been generated. AI may forget earlier content.",
+    "sceneLimit": "Scene limit reached",
+    "sceneLimitDesc": "Maximum 8 scenes allowed. Please select 'Conclude Scene' or 'Complete Story'.",
+    "recommendConclude": "Consider 'Conclude Scene' or 'Complete Story'",
+    "narrativeLimitReached": "Narrative limit reached",
+    "narrativeLimitDesc": "Complete your story via finale. 8 scenes ensures optimal AI quality.",
+    "inputBlocked": "Input blocked",
+    "inputBlockedDesc": "No additional input allowed after 8 scenes. Please select 'Complete Story' or 'Epilogue'.",
+    "completeStory": "Complete Story",
+    "epilogue": "Epilogue"
   }
 }

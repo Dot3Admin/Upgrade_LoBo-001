@@ -36,7 +36,8 @@
     "addMe": "添加我",
     "setProfile": "设置我的资料",
     "noParticipants": "暂无参与者",
-    "me": "我"
+    "me": "我",
+    "editProfile": "Edit Profile"
   },
   "options": {
     "relationship": "关系设定",
@@ -126,7 +127,10 @@
       "late1": "场景已开始呼吸…",
       "late2": "人物正步入画面…"
     },
-    "directSceneContext": "直接场景上下文"
+    "directSceneContext": "直接场景上下文",
+    "sceneGenerate": "Generate Scene",
+    "sceneTransitionBtn": "AI Story Flow",
+    "selectDevelopment": "Select Development"
   },
   "footer": {
     "platform_description": "myDelu是一个AI驱动的创意写作平台。所有生成的角色和故事都是虚构的，不代表任何真实人物或实体的观点或身份。",
@@ -269,7 +273,12 @@
     "characterInsufficient": "角色不足",
     "characterInsufficientDesc": "请输入至少1个角色。",
     "genreRequired": "请选择类型",
-    "genreRequiredDesc": "AI将推荐适合该类型的场景。"
+    "genreRequiredDesc": "AI将推荐适合该类型的场景。",
+    "shareSuccess": "Shared successfully",
+    "shareSuccessDesc": "Your work is now public",
+    "autoSaved": "Auto-saved",
+    "autoSavedBeforeShare": "Automatically saved to archive before sharing.",
+    "autoSaveBeforeShareFailed": "Auto-save before share failed."
   },
   "share": {
     "title": "分享",
@@ -302,7 +311,11 @@
     "empty": "没有保存的作品",
     "deleteConfirm": "删除此作品？",
     "load": "加载",
-    "delete": "删除"
+    "delete": "删除",
+    "emptyTitle": "Archive is empty",
+    "emptyDesc": "Create a story and save it using the save button",
+    "tapToLoad": "Tap a saved story to load it",
+    "close": "Close"
   },
   "archive": {
     "blocked": "分享受限",
@@ -321,7 +334,10 @@
     "public": "公开",
     "private": "私密",
     "copyUrl": "复制链接",
-    "delete": "删除"
+    "delete": "删除",
+    "fileSize": "Size",
+    "lastModified": "Modified",
+    "other": "Other"
   },
   "genre": {
     "romance": "爱情",
@@ -329,7 +345,10 @@
     "office": "职场",
     "school": "校园",
     "fantasy": "奇幻",
-    "comedy": "喜剧"
+    "comedy": "喜剧",
+    "other": "Other",
+    "possession": "Possession",
+    "fanfic": "Fanfic"
   },
   "directorNote": {
     "title": "导演笔记",
@@ -374,14 +393,22 @@
     "items": "个"
   },
   "developmentModes": {
-    "extend": "场景延续",
-    "extendDesc": "保持当前地点/时间，深化情感",
-    "transition": "场景转换",
-    "transitionDesc": "反映时间流逝/地点变化",
     "event": "事件发生",
     "eventDesc": "新冲突/人物登场",
     "perspective": "视角变换",
-    "perspectiveDesc": "从另一个角色的视角重新诠释"
+    "perspectiveDesc": "从另一个角色的视角重新诠释",
+    "deepen": "Deepen Scene",
+    "deepenDesc": "Maintain time continuity, maximize sensory/psychological detail",
+    "progress": "Progress Action",
+    "progressDesc": "Maintain tension, guide next physical action",
+    "relocate": "Change Location",
+    "relocateDesc": "Reset background data, move to new space",
+    "timeskip": "Time Skip",
+    "timeskipDesc": "Time warp in same location (e.g. next day)",
+    "conclude": "Conclude Scene",
+    "concludeDesc": "Resolve current conflict, leave lingering impression",
+    "finale": "Complete Story",
+    "finaleDesc": "Resolve all foreshadowing, reach final ending"
   },
   "editMode": {
     "title": "编辑模式",
@@ -423,5 +450,43 @@
     "disclaimer": "本服务提供技术保护工具，根据服务条款第12条，分发责任归作者所有。",
     "close": "关闭",
     "processing": "处理中..."
+  },
+  "trope": {
+    "regression": "Regression",
+    "possession": "Possession",
+    "reincarnation": "Reincarnation",
+    "time_slip": "Time slip",
+    "isekai": "Isekai",
+    "superpower": "Superpower",
+    "overpowered": "Overpowered",
+    "disguise": "Disguise",
+    "terminal": "Terminal illness",
+    "amnesia": "Amnesia",
+    "prophecy": "Prophecy",
+    "alpha_omega": "ABO",
+    "guideverse": "Guideverse",
+    "nameverse": "Nameverse",
+    "love_triangle": "Love triangle",
+    "fake_dating": "Fake dating",
+    "contract": "Contract",
+    "office": "Office",
+    "school": "School",
+    "fantasy": "Fantasy realm",
+    "entertainment": "Entertainment"
+  },
+  "sceneWarning": {
+    "prepareConclusion": "Prepare for conclusion",
+    "prepareDesc": "5 scenes completed. Please prepare to wrap up from the next scene for memory optimization.",
+    "memoryWeakening": "AI memory may weaken as the story gets longer",
+    "memoryWeakeningDesc": "More than 6 scenes have been generated. AI may forget earlier content.",
+    "sceneLimit": "Scene limit reached",
+    "sceneLimitDesc": "Maximum 8 scenes allowed. Please select 'Conclude Scene' or 'Complete Story'.",
+    "recommendConclude": "Consider 'Conclude Scene' or 'Complete Story'",
+    "narrativeLimitReached": "Narrative limit reached",
+    "narrativeLimitDesc": "Complete your story via finale. 8 scenes ensures optimal AI quality.",
+    "inputBlocked": "Input blocked",
+    "inputBlockedDesc": "No additional input allowed after 8 scenes. Please select 'Complete Story' or 'Epilogue'.",
+    "completeStory": "Complete Story",
+    "epilogue": "Epilogue"
   }
 }
