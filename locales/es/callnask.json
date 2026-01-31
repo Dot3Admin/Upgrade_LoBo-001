@@ -31,7 +31,7 @@
   },
   "characters": {
     "title": "Nombres de los personajes (obligatorio, mínimo 2)",
-    "placeholder": "Personajes (ej.: Minji, Alex, CEO)",
+    "placeholder": "ej.: Minji, Alex, CEO",
     "addMore": "Agregar más personajes...",
     "addMe": "Agrégame",
     "setProfile": "Configurar mi perfil",

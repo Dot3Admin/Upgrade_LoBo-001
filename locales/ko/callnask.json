@@ -16,7 +16,7 @@
   },
   "characters": {
     "title": "등장인물 이름 입력 (필수, 2명 이상)",
-    "placeholder": "등장인물의 이름을 입력하세요(예: 민지, Alex, 실장님).",
+    "placeholder": "예: 민지, Alex, 실장님",
     "addMore": "추가 인물...",
     "addMe": "나 추가",
     "setProfile": "내 프로필 설정",
@@ -235,7 +235,7 @@
     "shareStatusFailed": "공유 상태 변경 실패",
     "shareStatusFailedDesc": "공유 상태 변경에 실패했습니다",
     "shareRequired": "공유 필요",
-    "shareRequiredDesc": "먼저 공유하기 버튼을 눌러 공유해주세요",
+    "shareRequiredDesc": "먼저 공유하기 버튼��� 눌러 공유해주세요",
     "sceneRegenerating": "Scene {{number}} 재생성 중...",
     "sceneRegeneratingDesc": "설정이 변경되어 대화를 다시 생성합니다",
     "deleteConfirm": "삭제하시겠습니까?",

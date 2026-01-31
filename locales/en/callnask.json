@@ -31,7 +31,7 @@
   },
   "characters": {
     "title": "Character Names (Required, at least 2)",
-    "placeholder": "Type character names (e.g., Minji, Alex, Boss).",
+    "placeholder": "e.g., Minji, Alex, Boss",
     "addMore": "Add more characters...",
     "addMe": "Add Me",
     "setProfile": "Set My Profile",
