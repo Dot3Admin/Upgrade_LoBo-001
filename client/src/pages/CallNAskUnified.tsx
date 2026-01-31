@@ -5538,6 +5538,20 @@ export default function CallNAskUnified({
     }
   }, [selectedGenre]);
 
+
+  // 🌐 V622: UI 언어 변경 시 storyLanguage 동기화
+  // 문제: 사용자가 태국어로 씬 생성 후 한국어로 변경해도 storyLanguage가 'th'로 유지되어
+  // 이어쓰기 시 태국어로 생성됨. UI 언어 변경 시 storyLanguage를 리셋하여 동기화.
+  useEffect(() => {
+    const currentUILanguage = i18n.language;
+    if (storyLanguage && storyLanguage !== currentUILanguage) {
+      console.log(
+        `[🌐 V622] UI language changed: ${storyLanguage} → ${currentUILanguage}, syncing storyLanguage`,
+      );
+      setStoryLanguage(currentUILanguage);
+    }
+
+  }, [i18n.language]);
   const [characterInputChips, setCharacterInputChips] = useState<string[]>([]); // 캐릭터 칩 목록
   const [characterInputValue, setCharacterInputValue] = useState(""); // 현재 입력 중인 캐릭터
   const [showScenarioSettings, setShowScenarioSettings] = useState(false); // 상세 설정 아코디언 표시
