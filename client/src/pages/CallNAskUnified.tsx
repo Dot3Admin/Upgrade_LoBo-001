@@ -7692,6 +7692,13 @@ export default function CallNAskUnified({
     isWaitingForResponseRef.current = true;
     console.log("[🎬 V624] Loading indicator activated for Director's Note generation");
 
+    // 🎬 V626: 기존 메시지 수 기록 - 새 AI 메시지 감지를 위해 필수
+    // V614 useEffect에서 displayedMessages.slice(startCount)로 새 메시지만 확인하므로
+    // 이 값이 설정되지 않으면 기존 AI 메시지가 감지되어 즉시 오버레이가 사라짐
+    generationStartCountRef.current = displayedMessages.length;
+    indicatorHideTriggeredRef.current = false;
+    console.log("[🎬 V626] generationStartCountRef set to:", displayedMessages.length);
+
     // 🎬 V625: Scene 2+ 생성 시 전체화면 로딩 오버레이 표시
     // Scene 1과 동일하게 "The author is writing Scene X..." 메시지 표시
     const initialExpectedTurns = Math.max(1, Math.round(scenarioTargetTokens / 400));
