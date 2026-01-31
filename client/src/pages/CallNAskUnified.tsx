@@ -7690,8 +7690,13 @@ export default function CallNAskUnified({
     // submitQuestion은 ref만 설정하므로 state도 명시적으로 설정해야 함
     setIsWaitingForResponse(true);
     isWaitingForResponseRef.current = true;
-    console.log("[🎬 V624] Loading indicator activated for Director's Note generation"
-    );
+    console.log("[🎬 V624] Loading indicator activated for Director's Note generation");
+
+    // 🎬 V625: Scene 2+ 생성 시 전체화면 로딩 오버레이 표시
+    // Scene 1과 동일하게 "The author is writing Scene X..." 메시지 표시
+    const initialExpectedTurns = Math.max(1, Math.round(scenarioTargetTokens / 400));
+    setGenerationProgress({ current: 0, total: initialExpectedTurns });
+    console.log("[🎬 V625] Full-screen loading overlay activated:", { initialExpectedTurns, scenarioTargetTokens });
 
     if (hasNewCoreSituation) {
       // 🎬 V546.1: coreSituation을 question으로 전달 (언어 감지용)
