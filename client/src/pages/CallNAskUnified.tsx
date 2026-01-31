@@ -7236,24 +7236,12 @@ export default function CallNAskUnified({
   // 🎬 V115.2 + V117.0: Director's Note - 진행 (모드별 분기)
   const handleDirectorsNoteSubmit = useCallback(async () => {
     // 🎬 V161.3 DEBUG: 함수 호출 확인 - 모든 관련 상태값 로깅
-
-    // 🎬 V623: 상태 변경 전에 값을 캡처하여 클로저 문제 방지
-    const capturedCoreSituation = directorsNoteFields.coreSituation.trim();
-    const capturedPlot = directorsNoteFields.plot.trim();
-    const capturedWorldview = directorsNoteFields.worldview.trim();
-    const capturedMessagesLength = displayedMessages.length;
-    console.log("[🎬 V623 DEBUG] Captured values at start:", {
-      capturedCoreSituation: capturedCoreSituation.slice(0, 50),
-      capturedPlot: capturedPlot.slice(0, 50),
-      capturedWorldview: capturedWorldview.slice(0, 50),
-      capturedMessagesLength,
-    });
     console.log("[🎬 V161.3 DEBUG] handleDirectorsNoteSubmit 호출됨:", {
       directorsNoteMode,
       focusedSceneIndex,
-      hasCoreSituation: !!capturedCoreSituation, // V623
+      hasCoreSituation: !!directorsNoteFields.coreSituation.trim(),
       coreSituationLength: directorsNoteFields.coreSituation.length,
-      hasPlot: !!capturedPlot, // V623
+      hasPlot: !!directorsNoteFields.plot.trim(),
       plotLength: directorsNoteFields.plot.length,
       displayedMessagesLength: displayedMessages.length,
       sceneHistoryLength: sceneHistory.length,
@@ -7675,7 +7663,7 @@ export default function CallNAskUnified({
 
     // 🎬 V161.2: 대화 생성 트리거 수정 - focusedSceneIndex === null로 새 Scene 모드 판단
     // directorsNoteMode 상태보다 focusedSceneIndex가 더 신뢰할 수 있는 기준
-    const hasNewCoreSituation = capturedCoreSituation; // 🎬 V623: 캡처된 값 사용
+    const hasNewCoreSituation = directorsNoteFields.coreSituation.trim();
     const isActuallyNewSceneMode = focusedSceneIndex === null; // 더 신뢰할 수 있는 기준
 
     // 🎬 V161.7: Director's Note 생성 시 라이브러리 보호 해제
@@ -7686,13 +7674,6 @@ export default function CallNAskUnified({
       "[🎬 V161.7] Director's Note generation started - library protection cleared",
     );
 
-    // 🎬 V624: Scene 2+ 생성 시 로딩 인디케이터 표시를 위해 state 설정
-    // submitQuestion은 ref만 설정하므로 state도 명시적으로 설정해야 함
-    setIsWaitingForResponse(true);
-    isWaitingForResponseRef.current = true;
-    console.log("[🎬 V624] Loading indicator activated for Director's Note generation"
-    );
-
     if (hasNewCoreSituation) {
       // 🎬 V546.1: coreSituation을 question으로 전달 (언어 감지용)
       // 중복 출력 방지는 서버 측 V545.3/V545.4 프롬프트로 처리
@@ -7700,15 +7681,15 @@ export default function CallNAskUnified({
         "[🎬 V546.1] Director's Note: Using coreSituation as prompt (echo prevention via V545.3)",
       );
       submitQuestion(
-        capturedCoreSituation, // V623
-        capturedMessagesLength > 0, // V623
+        directorsNoteFields.coreSituation.trim(),
+        displayedMessages.length > 0,
       );
-    } else if (capturedPlot) { // 🎬 V623
+    } else if (directorsNoteFields.plot.trim()) {
       // coreSituation 없고 plot만 있으면 plot으로 생성
       console.log("[🎬 V161.2] Director's Note: Using plot as prompt");
       submitQuestion(
-        capturedPlot, // V623
-        capturedMessagesLength > 0, // V623
+        directorsNoteFields.plot.trim(),
+        displayedMessages.length > 0,
       );
     } else if (isActuallyNewSceneMode) {
       // 새 Scene 모드인데 내용이 전혀 없으면 자동 프롬프트 생성
@@ -7717,7 +7698,7 @@ export default function CallNAskUnified({
         "[🎬 V161.2] Directors Note: Auto-generating scene prompt:",
         autoPrompt,
       );
-      submitQuestion(autoPrompt, capturedMessagesLength > 0); // 🎬 V623
+      submitQuestion(autoPrompt, displayedMessages.length > 0);
     } else {
       // Edit 모드에서 아무 내용도 없으면 아무것도 하지 않음
       console.log(
