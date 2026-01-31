@@ -7686,6 +7686,13 @@ export default function CallNAskUnified({
       "[🎬 V161.7] Director's Note generation started - library protection cleared",
     );
 
+    // 🎬 V624: Scene 2+ 생성 시 로딩 인디케이터 표시를 위해 state 설정
+    // submitQuestion은 ref만 설정하므로 state도 명시적으로 설정해야 함
+    setIsWaitingForResponse(true);
+    isWaitingForResponseRef.current = true;
+    console.log("[🎬 V624] Loading indicator activated for Director's Note generation"
+    );
+
     if (hasNewCoreSituation) {
       // 🎬 V546.1: coreSituation을 question으로 전달 (언어 감지용)
       // 중복 출력 방지는 서버 측 V545.3/V545.4 프롬프트로 처리
