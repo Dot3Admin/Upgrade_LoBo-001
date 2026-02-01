@@ -18953,9 +18953,10 @@ export default function CallNAskUnified({
                     setSelectedGenre(preset.genre);
                     setActivePreset(preset);
                   }
-                  // 소설 생성 시작
-                  const syntheticEvent = { preventDefault: () => {} } as React.FormEvent;
-                  handleSubmit(syntheticEvent);
+                  // V640: AI로 필드 채우고 소설 생성 시작
+                  trackSetupAiAutofill(preset?.genre || "unknown");
+                  aiUsedForSetupRef.current = true;
+                  requestScenarioAutoRecommend(true);
                 }}
                 onOpenStorage={() => setShowFanficLibrary(true)}
                 hasPersona={hasPersona}
