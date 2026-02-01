@@ -7254,9 +7254,10 @@ export default function CallNAskUnified({
     loadingStartTimeRef.current = Date.now(); // 🚀 GA4: 씬 생성 시간 측정 시작
     chainLengthRef.current += 1; // 체인 카운터 증가
 
-
-    // 🎬 V623: Scene 2+ 생성 시 로딩 오버레이 표시
+    // 🎬 V623.1: Scene 2+ 생성 시 로딩 오버레이 표시
     const initialExpectedTurns = 6;
+    generationStartCountRef.current = displayedMessages.length;
+    indicatorHideTriggeredRef.current = false;
     setGenerationProgress({ current: 0, total: initialExpectedTurns });
 
     // 📖 V520.24: Director's Note 생성 시 activeScenarioGenreRef 동기화
@@ -10898,15 +10899,18 @@ export default function CallNAskUnified({
   }, [generationProgress, displayedMessages.length]);
   
   // 🎯 V612.1: 정밀 진단 로그 + 무조건적 상태 해제 (role 체크 제거)
-  // msgCount >= 2이면 무조건 해제 (첫 메시지=user, 두 번째=AI 응답)
+  // 🎯 V612.2: Scene 2+ 지원 - generationStartCountRef 기준으로 새 메시지 감지
+  // V623.1 수정: displayedMessages.length >= 2 대신 새 AI 메시지 추가 여부로 판단
   useEffect(() => {
     console.log(`[V612_LOG] Status: waiting=${isWaitingForResponse}, msgCount=${displayedMessages.length}, generationProgress=${generationProgress ? 'set' : 'null'}`);
     
-    // V612.1: 메시지가 2개 이상이면 무조건 해제 (role 체크 불필요)
-    if (displayedMessages.length >= 2 && isWaitingForResponse) {
-      console.log(`[V612_LOG] DIRECT FIX: msgCount=${displayedMessages.length} >= 2 - forcing isWaitingForResponse=false`);
-      setIsWaitingForResponse(false);
+    // V612.2: 생성 시작 이후 새 메시지가 추가되었는지 확인
+    const startCount = generationStartCountRef.current || 0;
+    const hasNewMessages = displayedMessages.length > startCount && startCount > 0;
+    if (hasNewMessages && isWaitingForResponse) {
+      console.log(`[V612.2] NEW MSG DETECTED: startCount=${startCount}, current=${displayedMessages.length} - clearing loading`);
       isWaitingForResponseRef.current = false;
+      setIsWaitingForResponse(false);
       indicatorHideTriggeredRef.current = true;
       setGenerationProgress(null);
       setGeneratingSceneNumber(null);
