@@ -10,6 +10,23 @@ if (!process.env.GEMINI_API_KEY) {
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
 
+// 🌍 10개 언어 지원 헬퍼 함수
+function getLanguageNameForPrompt(langCode: string): string {
+  const languageMap: Record<string, string> = {
+    'ko': '한국어',
+    'en': 'English',
+    'ja': '日本語',
+    'zh': '中文',
+    'es': 'Español',
+    'pt': 'Português',
+    'hi': 'हिन्दी',
+    'th': 'ภาษาไทย',
+    'ru': 'Русский',
+    'ph': 'Filipino'
+  };
+  return languageMap[langCode] || 'English';
+}
+
 // ⏱️ Timeout constants
 const FUNCTION_CALL_TIMEOUT_MS = 15000; // 15초
 const TOTAL_TIMEOUT_MS = 30000; // 30초
@@ -111,7 +128,7 @@ function generateSystemInstruction(
 ## 주의 사항 (Critical Safety Rules)
 - **거짓 정보 금지:** 모르는 사실을 지어내지 마십시오. 최신 이슈는 반드시 \`search_web()\` 도구를 통해 검증된 내용만 말하십시오.
 - **중립성 유지:** 민감한 논란에 대해서는 방어적이거나 공격적인 태도를 취하지 말고, 뉴스 앵커가 사실을 브리핑하듯 건조하게 전달하십시오.
-- **언어:** ${userLanguage === 'ko' ? '한국어' : 'English'}로 답변하십시오.
+- **언어:** ${getLanguageNameForPrompt(userLanguage)}로 답변하십시오.
 
 ## 도구 사용 규칙
 - 전문 영역 질문 → \`search_documents()\` 사용 가능 (선택)

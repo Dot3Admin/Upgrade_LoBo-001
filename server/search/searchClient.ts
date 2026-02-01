@@ -5729,15 +5729,20 @@ ${evidenceSnippets!.slice(0, 10).map((s, i) => `[${i + 1}] ${s}`).join('\n')}
 4. 절대로 "흩어진", "해체된", "은퇴한" 같은 현재 상태 단정 금지!
 `;
 
-  // 🌍 Step 106: 언어 코드에 따른 응답 언어 설정
+  // 🌍 Step 106: 언어 코드에 따른 응답 언어 설정 (10개 언어 지원)
   const languageNames: Record<string, string> = {
     ko: 'Korean (한국어)',
     en: 'English',
     ja: 'Japanese (日本語)',
     zh: 'Chinese (中文)',
+    es: 'Spanish (Español)',
+    pt: 'Portuguese (Português)',
+    hi: 'Hindi (हिन्दी)',
+    th: 'Thai (ภาษาไทย)',
+    ru: 'Russian (Русский)',
+    ph: 'Filipino',
     de: 'German (Deutsch)',
-    fr: 'French (Français)',
-    es: 'Spanish (Español)'
+    fr: 'French (Français)'
   };
   const targetLanguageName = languageNames[languageCode] || languageCode;
   const isKorean = languageCode === 'ko';
@@ -6817,15 +6822,20 @@ If no specific persons in search results:
     ]
   });
 
-  // 🌍 Step 183: 응답 언어 설정 (responseLanguage 사용 - 사용자 언어로 대화)
+  // 🌍 Step 183: 응답 언어 설정 (responseLanguage 사용 - 사용자 언어로 대화, 10개 언어 지원)
   const languageNames: Record<string, string> = {
     ko: 'Korean (한국어)',
     en: 'English',
     ja: 'Japanese (日本語)',
     zh: 'Chinese (中文)',
+    es: 'Spanish (Español)',
+    pt: 'Portuguese (Português)',
+    hi: 'Hindi (हिन्दी)',
+    th: 'Thai (ภาษาไทย)',
+    ru: 'Russian (Русский)',
+    ph: 'Filipino',
     de: 'German (Deutsch)',
     fr: 'French (Français)',
-    es: 'Spanish (Español)',
     korean: 'Korean (한국어)',
     english: 'English'
   };
@@ -8730,15 +8740,20 @@ ${customSearchResults.map((r, i) => `[${i + 1}] ${r.title}
   });
 
   // 🎬 VERDICT v5.0: The Verdict Constitution - Unified Master Prompt
-  // 🌍 Step 183: 응답 언어 설정 (responseLanguage 사용 - 사용자 언어로 대화)
+  // 🌍 Step 183: 응답 언어 설정 (responseLanguage 사용 - 사용자 언어로 대화, 10개 언어 지원)
   const languageNames: Record<string, string> = {
     ko: 'Korean (한국어)',
     en: 'English',
     ja: 'Japanese (日本語)',
     zh: 'Chinese (中文)',
+    es: 'Spanish (Español)',
+    pt: 'Portuguese (Português)',
+    hi: 'Hindi (हिन्दी)',
+    th: 'Thai (ภาษาไทย)',
+    ru: 'Russian (Русский)',
+    ph: 'Filipino',
     de: 'German (Deutsch)',
     fr: 'French (Français)',
-    es: 'Spanish (Español)',
     korean: 'Korean (한국어)',
     english: 'English'
   };

@@ -5,6 +5,23 @@ import { logGeminiUsage, type LLMAnalyticsData } from "./utils/tokenLogger";
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || "");
 
+// 🌍 10개 언어 지원 헬퍼 함수
+function getLanguageNameForPrompt(langCode: string): string {
+  const languageMap: Record<string, string> = {
+    'ko': '한국어',
+    'en': 'English',
+    'ja': '日本語',
+    'zh': '中文',
+    'es': 'Español',
+    'pt': 'Português',
+    'hi': 'हिन्दी',
+    'th': 'ภาษาไทย',
+    'ru': 'Русский',
+    'ph': 'Filipino'
+  };
+  return languageMap[langCode] || 'English';
+}
+
 export interface GeminiChatMessage {
   role: "user" | "model";
   parts: string;
@@ -727,7 +744,7 @@ export async function generateNaturalRefusal(
 2. 전문 영역이 아니라는 점을 자연스럽게 전달
 3. 너무 형식적이지 않고, 캐릭터답게 표현
 4. 1-2문장으로 간결하게
-5. 언어: ${userLanguage === 'ko' ? '한국어' : 'English'}
+5. 언어: ${getLanguageNameForPrompt(userLanguage)}
 
 **좋은 예시:**
 - "그 부분은 제가 잘 모르는 영역이라서요. 저는 ${agentKnowledgeDomain}에 대해서만 제대로 이야기할 수 있어요."
@@ -919,7 +936,7 @@ question: "단순 운빨 vs 운영 문제, 뭐가 더 그럴듯함?"`
 - 사용자 질문 횟수: ${turnCount}회
 - 과열 지수(Heat): ${heatLevel}/100
 - 출처 신뢰도: ${sourceTier}
-- 언어: ${languageCode === 'ko' ? '한국어' : 'English'}
+- 언어: ${getLanguageNameForPrompt(languageCode)}
 ${safetyNote}
 
 **생성 규칙:**
