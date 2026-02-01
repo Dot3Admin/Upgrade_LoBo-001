@@ -151,6 +151,7 @@ const withTimeout = <T>(promise: Promise<T>, timeoutMs: number, operation: strin
 const GEMINI_API_TIMEOUT = 30000;
 
 import { seedTranslations, getTranslations, getAllTranslations, upsertTranslation, deleteTranslation, clearTranslationCache } from './services/translationService';
+import { seedCallNAskTemplates } from './templateSeeding';
 import { newsAnalysisService } from './services/newsAnalysisService';
 import { 
   generateDebateScript, 
@@ -1609,11 +1610,16 @@ export async function registerRoutes(app: Express): Promise<Server> {
   // });
   console.log('[GoogleNews] News feature DISABLED - cache initialization skipped');
 
+
   // Initialize translations (seed if empty)
   seedTranslations().catch(err => {
     console.error('[Translations] Failed to seed translations:', err);
   });
 
+  // Initialize CallNAsk templates (seed if empty)
+  seedCallNAskTemplates().catch(err => {
+    console.error('[CallNAsk] Failed to seed templates:', err);
+  });
   // 🌐 Translations API Routes (공개 - 인증 불필요)
   app.get('/api/translations/:languageCode', async (req, res) => {
     try {
