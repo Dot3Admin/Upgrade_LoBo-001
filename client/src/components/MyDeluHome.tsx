@@ -111,11 +111,7 @@ export function MyDeluHome({
   };
 
   return (
-    <div className="relative flex flex-col h-full overflow-hidden">
-      {/* 상단 배경 (라벤더) */}
-      <div className="absolute inset-x-0 top-0 h-[120px] bg-[#c5b8d4]" />
-      {/* 하단 배경 (다크) */}
-      <div className="absolute inset-x-0 bottom-0 top-[120px] bg-[#1a1625]" />
+    <div className="relative flex flex-col h-full overflow-hidden bg-[#7a6b8a]">
       
       {/* 스택 레이아웃 컨테이너 */}
       <div className="flex-1 relative overflow-hidden">
