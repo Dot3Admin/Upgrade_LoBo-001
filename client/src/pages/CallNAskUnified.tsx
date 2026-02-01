@@ -18957,7 +18957,7 @@ export default function CallNAskUnified({
                   const syntheticEvent = { preventDefault: () => {} } as React.FormEvent;
                   handleSubmit(syntheticEvent);
                 }}
-                onOpenStorage={() => window.location.href = "/callnask"}
+                onOpenStorage={() => setShowFanficLibrary(true)}
                 hasPersona={hasPersona}
                 userPersona={userPersona}
                 onOpenPersonaModal={() => setShowUserPersonaModal(true)}
