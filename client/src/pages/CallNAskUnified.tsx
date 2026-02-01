@@ -18953,10 +18953,11 @@ export default function CallNAskUnified({
                     setSelectedGenre(preset.genre);
                     setActivePreset(preset);
                   }
-                  // V640: AI로 필드 채우고 소설 생성 시작
+                  // V640: AI 추천 트래킹
                   trackSetupAiAutofill(preset?.genre || "unknown");
                   aiUsedForSetupRef.current = true;
-                  requestScenarioAutoRecommend(true);
+                  // V640: setPendingOnboardingChars로 V601.12 useEffect 트리거 - 자동 소설 생성
+                  setPendingOnboardingChars(chars);
                 }}
                 onOpenStorage={() => setShowFanficLibrary(true)}
                 hasPersona={hasPersona}
