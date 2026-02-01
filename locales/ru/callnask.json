@@ -64,7 +64,7 @@
     "normal": "Обычный"
   },
   "actions": {
-    "archive": "библиотека",
+    "archive": "Моя библиотека",
     "aiFill": "ИИ Авто-заполнение Пустых Полей",
     "fieldAiFill": "Доверить ИИ",
     "next": "Продолжить",
@@ -115,9 +115,9 @@
     "reset": "Сброс",
     "cancel": "Отмена",
     "continueGenerate": "Продолжить",
-    "sceneGenerate": "Создать сцену",
-    "sceneTransitionBtn": "Ход истории с ИИ",
-    "selectDevelopment": "Выбрать способ развития сюжета",
+    "sceneGenerate": "Generate Scene",
+    "sceneTransitionBtn": "AI Story Flow",
+    "selectDevelopment": "Select Development",
     "scene": "Сцена",
     "turns": "ходов",
     "authorWriting": "Автор пишет Сцену {{scene}}...",
