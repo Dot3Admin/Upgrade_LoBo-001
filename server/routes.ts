@@ -11190,18 +11190,35 @@ ${lastScene.cliffhanger}
             try {
               // 🛡️ V6.0 Sanitization: 무한 루프 감지 + 언어 오염 필터링
               // 짧은 유효 메시지("동의합니다.")는 보존, 오염된 메시지만 정화
+              // 🌐 V640: 세션 언어 확인 - 해당 언어의 문자는 제거하지 않음
+              const sessionLangKey = `verdict_lang_${groupChatId}`;
+              const sessionLang = sessionCache.get(sessionLangKey) as string | undefined;
+              
               const sanitizeMessage = (text: string): string => {
                 const originalLength = text.length;
                 
-                // 1. 언어 오염 필터링: 키릴 문자(러시아어), 몽골어 등 비허용 문자 제거
+                // 1. 언어 오염 필터링: 세션 언어에 따라 조건부 적용
+                // 🌐 V640: 러시아어(ru) 세션에서는 키릴 문자 보존
                 const cyrillicPattern = /[\u0400-\u04FF]/g;  // 러시아어/키릴 문자
                 const mongolianPattern = /[\u1800-\u18AF]/g; // 몽골어
                 const otherNonAllowed = /[\u0600-\u06FF\u0750-\u077F\u0590-\u05FF]/g; // 아랍어, 히브리어 등
                 
-                let cleaned = text
-                  .replace(cyrillicPattern, '')
-                  .replace(mongolianPattern, '')
-                  .replace(otherNonAllowed, '');
+                let cleaned = text;
+                
+                // 🌐 V640: 세션 언어가 러시아어가 아닐 때만 키릴 문자 제거
+                if (sessionLang !== 'ru') {
+                  cleaned = cleaned.replace(cyrillicPattern, '');
+                }
+                // 몽골어는 항상 필터링 (지원 언어 아님)
+                cleaned = cleaned.replace(mongolianPattern, '');
+                // 아랍어/히브리어/페르시아어 세션에서는 해당 문자 보존
+                if (!['ar', 'he', 'fa'].includes(sessionLang || '')) {
+                  cleaned = cleaned.replace(otherNonAllowed, '');
+                }
+                
+                if (sessionLang === 'ru') {
+                  console.log(`[🌐 V640] 러시아어 세션 - 키릴 문자 보존`);
+                }
                 
                 // 괄호 안 번역 패턴 제거 "(피로감)에 젖어" 등
                 cleaned = cleaned.replace(/\s*\([^)]*\)\s*에 젖어\s*/g, ' ');
@@ -11218,15 +11235,25 @@ ${lastScene.cliffhanger}
                 cleaned = cleaned.replace(/\s{2,}/g, ' ').trim();
                 
                 // 🛡️ 안전 장치: 정화 후 메시지가 너무 짧아졌다면
+                // 🌐 V640: 세션 언어의 문자가 제거된 경우 원본 반환
                 if (cleaned.length < 10 && originalLength > 50) {
+                  // 세션 언어의 문자가 합법적으로 사용된 경우 원본 유지
+                  if (sessionLang === 'ru' || sessionLang === 'ar' || sessionLang === 'he') {
+                    console.log(`[🌐 V640] 세션 언어(${sessionLang}) 콘텐츠 보존 - 안전 장치 스킵`);
+                    return text;  // 원본 그대로 반환
+                  }
                   // 오염된 부분 이전까지만 추출
                   const sentences = text.split(/[.!?。！？]/);
                   for (const sentence of sentences) {
-                    const cleanSentence = sentence
-                      .replace(cyrillicPattern, '')
-                      .replace(mongolianPattern, '')
-                      .replace(otherNonAllowed, '')
-                      .trim();
+                    let cleanSentence = sentence;
+                    if (sessionLang !== 'ru') {
+                      cleanSentence = cleanSentence.replace(cyrillicPattern, '');
+                    }
+                    cleanSentence = cleanSentence.replace(mongolianPattern, '');
+                    if (!['ar', 'he', 'fa'].includes(sessionLang || '')) {
+                      cleanSentence = cleanSentence.replace(otherNonAllowed, '');
+                    }
+                    cleanSentence = cleanSentence.trim();
                     if (cleanSentence.length >= 10) {
                       return cleanSentence + '.';
                     }
