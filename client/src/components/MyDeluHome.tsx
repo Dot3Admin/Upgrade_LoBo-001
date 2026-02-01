@@ -533,6 +533,7 @@ export function MyDeluHome({
                 <div 
                   ref={settingsScrollRef}
                   className="flex-1 overflow-y-auto bg-[#1a2030]"
+                  style={{ touchAction: 'pan-y', WebkitOverflowScrolling: 'touch' }}
                 >
                   {/* 세부 설정 드롭다운들 */}
                   <div className="p-4 space-y-4 pb-24">
@@ -631,7 +632,7 @@ export function MyDeluHome({
                   </div>
                 </div>
               ) : (
-                <div className="flex-1 overflow-y-auto">
+                <div className="flex-1 overflow-y-auto" style={{ touchAction: 'pan-y', WebkitOverflowScrolling: 'touch' }}>
                   {GENRE_PRESETS.map((preset) => (
                     <button
                       key={preset.id}
@@ -710,7 +711,7 @@ export function MyDeluHome({
             
             {/* 확장된 내용 */}
             {isPlotExpanded && (
-              <div className="flex-1 overflow-y-auto px-4 pt-3 pb-4" onClick={(e) => e.stopPropagation()}>
+              <div className="flex-1 overflow-y-auto px-4 pt-3 pb-4" style={{ touchAction: 'pan-y', WebkitOverflowScrolling: 'touch' }} onClick={(e) => e.stopPropagation()}>
                 {isAiGenerating ? (
                   /* AI 생성 중 상태 */
                   <div className="flex flex-col items-center justify-center py-8 space-y-4">
