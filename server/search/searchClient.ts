@@ -6798,9 +6798,10 @@ If no specific persons in search results:
     : '';
 
   // 🏓 V49.0: Raw Text Streaming with Maximum Savagery
-  // 🎬 V610: targetTokens를 maxOutputTokens에 주입 - 사용자 설정 분량 반영
-  const effectiveMaxTokens = Math.max(targetTokens, 8000); // 최소 8000 토큰 보장
-  console.log(`[🎬 V610] maxOutputTokens 설정: targetTokens=${targetTokens} → effectiveMaxTokens=${effectiveMaxTokens}`);
+  // 🎬 V620: 이어쓰기 제거 - 한 번에 긴 팬픽 생성 (최소 16384 토큰)
+  const targetTokensLocal = options?.forceMaxTokens || 16384;
+  const effectiveMaxTokens = Math.max(targetTokensLocal, 16384); // 최소 16384 토큰 보장 (8씬 분량)
+  console.log(`[🎬 V620] maxOutputTokens 설정: targetTokens=${targetTokensLocal} → effectiveMaxTokens=${effectiveMaxTokens}`);
   
   const model = genAI.getGenerativeModel({
     model: modelName,
@@ -8365,8 +8366,9 @@ export async function generateDebateScenario(
   // 🎬 V265.0: Token-based generation - 토큰 예산에서 예상 턴 수 계산
   const complexity = analyzeTopicComplexity(question);
   const isSummonScenario = !!(options?.scenarioContext);
-  // 🎬 V265.0: forceMaxTokens가 있으면 토큰 기반으로 예상 턴 수 계산
-  const targetTokens = options?.forceMaxTokens || 4000;
+  // 🎬 V620: 이어쓰기 제거 - 한 번에 긴 팬픽 생성 (8씬 분량)
+  // forceMaxTokens가 없으면 기본 16384 토큰으로 설정하여 긴 분량 생성
+  const targetTokens = options?.forceMaxTokens || 16384;
   const targetTurnCount = options?.forceMaxTokens 
     ? Math.floor(options.forceMaxTokens / 400)  // 약 400 토큰/턴
     : complexity.turnCount;

@@ -7071,38 +7071,38 @@ export default function CallNAskUnified({
      
       // 드롭다운 닫기 (메인 버튼 클릭 또는 모드 선택 시)
       setShowAIRecommendOptions(false);
-
-      // 🎬 V541: 전방위 씬 한계 가드레일
-      const currentSceneCount = sceneHistory.length;
-      
-      // 8씬 하드 제한: conclude/finale 외에는 진행 불가 + 모달 표시
-      if (currentSceneCount >= 8 && mode !== 'conclude' && mode !== 'finale') {
-        setShowSceneLimitModal(true);
-        return;
-      }
-      
-      // 6-7씬 경고: 경고만 표시하고 계속 진행
-      if (currentSceneCount >= 6 && currentSceneCount < 8) {
-        toast({
-          title: t('callnask:sceneWarning.memoryWeakening'),
-          description: t('callnask:sceneWarning.recommendConclude'),
-          variant: 'default',
-          duration: 4000,
-        });
-
-      }
-      
-      // 5씬 완료 시 첫 번째 경고 (중복 방지)
-      if (currentSceneCount === 5 && !sceneLimitWarningShownRef.current) {
-        sceneLimitWarningShownRef.current = true;
-        toast({
-          title: t('callnask:sceneWarning.prepareConclusion'),
-          description: t('callnask:sceneWarning.prepareDesc'),
-          variant: 'default',
-          duration: 5000,
-        });
-
-      }
+      // V620 DISABLED: 
+      // V620 DISABLED:       // 🎬 V541: 전방위 씬 한계 가드레일
+      // V620 DISABLED:       const currentSceneCount = sceneHistory.length;
+      // V620 DISABLED:       
+      // V620 DISABLED:       // 8씬 하드 제한: conclude/finale 외에는 진행 불가 + 모달 표시
+      // V620 DISABLED:       if (currentSceneCount >= 8 && mode !== 'conclude' && mode !== 'finale') {
+      // V620 DISABLED:         setShowSceneLimitModal(true);
+      // V620 DISABLED:         return;
+      // V620 DISABLED:       }
+      // V620 DISABLED:       
+      // V620 DISABLED:       // 6-7씬 경고: 경고만 표시하고 계속 진행
+      // V620 DISABLED:       if (currentSceneCount >= 6 && currentSceneCount < 8) {
+      // V620 DISABLED:         toast({
+      // V620 DISABLED:           title: t('callnask:sceneWarning.memoryWeakening'),
+      // V620 DISABLED:           description: t('callnask:sceneWarning.recommendConclude'),
+      // V620 DISABLED:           variant: 'default',
+      // V620 DISABLED:           duration: 4000,
+      // V620 DISABLED:         });
+      // V620 DISABLED: 
+      // V620 DISABLED:       }
+      // V620 DISABLED:       
+      // V620 DISABLED:       // 5씬 완료 시 첫 번째 경고 (중복 방지)
+      // V620 DISABLED:       if (currentSceneCount === 5 && !sceneLimitWarningShownRef.current) {
+      // V620 DISABLED:         sceneLimitWarningShownRef.current = true;
+      // V620 DISABLED:         toast({
+      // V620 DISABLED:           title: t('callnask:sceneWarning.prepareConclusion'),
+      // V620 DISABLED:           description: t('callnask:sceneWarning.prepareDesc'),
+      // V620 DISABLED:           variant: 'default',
+      // V620 DISABLED:           duration: 5000,
+      // V620 DISABLED:         });
+      // V620 DISABLED: 
+      // V620 DISABLED:       }
 
       // 모드가 전달되면 설정
       const targetMode = mode || sceneDevelopmentMode;
@@ -14339,25 +14339,25 @@ export default function CallNAskUnified({
     },
   ) => {
     // 🎬 V541: 전방위 입력 차단 및 경고
-    const currentSceneCount = sceneHistory.length;
-    
-    // 8씬 이후 차단
-    if (currentSceneCount >= 8) {
-      setShowSceneLimitModal(true);
-      return;
-    }
-    
-    // 6-7씬 경고 (토스트 표시 후 계속 진행)
-    if (currentSceneCount >= 6 && currentSceneCount < 8) {
-      toast({
-        title: t('callnask:sceneWarning.memoryWeakening'),
-        description: t('callnask:sceneWarning.recommendConclude'),
-        variant: 'default',
-        duration: 4000,
-      });
-
-    }
-    
+    // V620 DISABLED:     const currentSceneCount = sceneHistory.length;
+    // V620 DISABLED:     
+    // V620 DISABLED:     // 8씬 이후 차단
+    // V620 DISABLED:     if (currentSceneCount >= 8) {
+    // V620 DISABLED:       setShowSceneLimitModal(true);
+    // V620 DISABLED:       return;
+    // V620 DISABLED:     }
+    // V620 DISABLED:     
+    // V620 DISABLED:     // 6-7씬 경고 (토스트 표시 후 계속 진행)
+    // V620 DISABLED:     if (currentSceneCount >= 6 && currentSceneCount < 8) {
+    // V620 DISABLED:       toast({
+    // V620 DISABLED:         title: t('callnask:sceneWarning.memoryWeakening'),
+    // V620 DISABLED:         description: t('callnask:sceneWarning.recommendConclude'),
+    // V620 DISABLED:         variant: 'default',
+    // V620 DISABLED:         duration: 4000,
+    // V620 DISABLED:       });
+    // V620 DISABLED: 
+    // V620 DISABLED:     }
+    // V620 DISABLED:     
     // 🎯 Step 206 Fix: ref 기반 동기적 가드 (React 상태 업데이트 전 race condition 방지)
     if (
       sendMessageMutation.isPending ||
@@ -23369,9 +23369,9 @@ export default function CallNAskUnified({
                           setFanficOptions(lastScene.fanficOptions);
                         }
                       }}
-                      disabled={sceneHistory.length >= 8}
+                      disabled={false} // V620: 씬 제한 제거
                       className={`px-3 py-1.5 text-xs rounded-full transition-all ${
-                        sceneHistory.length >= 8
+                        false // V620: 씬 제한 제거
                           ? "bg-slate-800 text-slate-500 cursor-not-allowed opacity-50"
                           : directorsNoteMode === "new"
                           ? "bg-green-600 text-white"
