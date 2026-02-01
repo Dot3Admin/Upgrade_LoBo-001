@@ -185,7 +185,7 @@ import {
   getUserPersonaFromStorage,
 } from "@/hooks/useUserPersona";
 import { UserPersonaModal } from "@/components/UserPersonaModal";
-import { isHomeV2Enabled } from "@/lib/featureFlags";
+import { isHomeV2Enabled, isMyDeluHomeRenewalEnabled } from "@/lib/featureFlags";
 import {
   ScenarioDropdowns,
   getDefaultScenarioOptionsV2,
@@ -206,6 +206,8 @@ import {
 import type { CharacterMetadata } from "@shared/schema";
 import { detectNarrativeLoop, generateAntiLoopHint } from "@/lib/narrativeLoopDetector";
 import { CharacterOnboardingModal } from "@/components/CharacterOnboardingModal";
+import { MyDeluHomeCard } from "@/components/MyDeluHomeCard";
+import { MyDeluBottomButtons } from "@/components/MyDeluBottomButtons";
 import { type GenrePreset, extractDirectInputValue } from "@/constants/genrePresets";
 
 // 🎭 V310.0: Character Trait Parsing - "이름(설정)" -> displayName + characterTrait
@@ -4373,7 +4375,8 @@ export default function CallNAskUnified({
     const FIRST_VISIT_KEY = "mydelu_first_visit_completed";
     const hasVisited = localStorage.getItem(FIRST_VISIT_KEY);
     console.log("[V599 Onboarding] First visit check:", { hasVisited, FIRST_VISIT_KEY });
-    if (true) { // V599: 항상 온보딩 모달 표시
+    // 🎬 V640: myDelu 홈 리뉴얼 모드에서는 온보딩 모달 대신 새 UI 사용
+    if (!isMyDeluHomeRenewalEnabled()) {
       setIsFirstVisit(true);
       setShowCharacterOnboarding(true);
     }
@@ -16095,7 +16098,58 @@ export default function CallNAskUnified({
       {/* 🎬 V521.1: HOME V2 - 새 폼 UI (Feature Flag) - 순서: 인물 -> +19 -> 장르 -> 드롭다운 */}
       {!isFollowUp && isHomeV2Enabled() && (
         <>
-          {/* 1. Characters (인물) - 맨 위 */}
+          {/* 🎬 V640: myDelu 홈 리뉴얼 - 새 인물 카드 UI */}
+          {isMyDeluHomeRenewalEnabled() && (
+            <div className="space-y-3">
+              <MyDeluHomeCard
+                characters={characterInputChips}
+                onCharactersChange={setCharacterInputChips}
+                onAddMe={() => {
+                  if (!hasPersona) {
+                    setShowUserPersonaModal(true);
+                    return;
+                  }
+                  const meTranslation = t("callnask:characters.me");
+                  const meLabel = `${meTranslation}(${userPersona.alias})`;
+                  if (
+                    !characterInputChips.includes(meLabel) &&
+                    !characterInputChips.some((c) =>
+                      c.startsWith(`${meTranslation}(`),
+                    )
+                  ) {
+                    setCharacterInputChips((prev) => [...prev, meLabel]);
+                    trackAddMeToStory(selectedGenre || "unknown");
+                  }
+                }}
+                hasPersona={hasPersona}
+                meLabel={hasPersona ? `${t("callnask:characters.me")}(${userPersona.alias})` : ""}
+                parseDisplayName={parseCharacterDisplayName}
+              />
+              <MyDeluBottomButtons
+                hasCharacters={characterInputChips.length > 0}
+                onGenreClick={() => {
+                  // TODO: 장르 카드 확장 (2단계에서 구현)
+                  console.log("[myDelu] Genre card clicked");
+                }}
+                onPlotPreviewClick={() => {
+                  // TODO: 줄거리 미리보기 카드 확장 (3단계에서 구현)
+                  console.log("[myDelu] Plot preview clicked");
+                }}
+                onStorageClick={() => {
+                  // TODO: 보관함으로 이동
+                  console.log("[myDelu] Storage clicked");
+                }}
+                onCreateStoryClick={() => {
+                  if (characterInputChips.length >= 2) {
+                    handleAutofillAndGenerate();
+                  }
+                }}
+                isCreating={scenarioMutation.isPending}
+              />
+            </div>
+          )}
+          {/* 1. Characters (인물) - 맨 위 (V640 리뉴얼 비활성화 시에만) */}
+          {!isMyDeluHomeRenewalEnabled() && (
           <div className="space-y-2">
             <label className="text-sm text-slate-400 font-medium">
               🎭 {t("callnask:characters.title")}
@@ -16226,6 +16280,7 @@ export default function CallNAskUnified({
               )}
             </div>
           </div>
+          )}
 
           {/* V523: +19 토글이 ScenarioDropdowns 내부 드롭다운 그리드로 이동됨 */}
 
