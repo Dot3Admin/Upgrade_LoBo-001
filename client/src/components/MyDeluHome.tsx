@@ -111,13 +111,18 @@ export function MyDeluHome({
   };
 
   return (
-    <div className="relative flex flex-col h-full bg-[#1a1625] overflow-hidden">
+    <div className="relative flex flex-col h-full overflow-hidden">
+      {/* 상단 배경 (라벤더) */}
+      <div className="absolute inset-x-0 top-0 h-[120px] bg-[#c5b8d4]" />
+      {/* 하단 배경 (다크) */}
+      <div className="absolute inset-x-0 bottom-0 top-[120px] bg-[#1a1625]" />
+      
       {/* 스택 레이아웃 컨테이너 */}
       <div className="flex-1 relative overflow-hidden">
         {/* 인물 입력 카드 (가장 아래 레이어 - z-10) */}
         <div 
-          className="absolute inset-x-0 top-0 z-10 mx-4"
-          style={{ bottom: "180px" }}
+          className="absolute inset-x-0 z-10 mx-4"
+          style={{ top: "16px", bottom: "110px" }}
         >
           <div className="bg-[#e8a4b8] rounded-t-2xl h-full flex flex-col overflow-hidden shadow-lg">
             {/* 카드 헤더 */}
@@ -208,13 +213,13 @@ export function MyDeluHome({
         {/* 장르 선택 카드 (중간 레이어 - z-20) */}
         <div 
           className="absolute inset-x-0 z-20 mx-4"
-          style={{ bottom: "110px", height: "55px" }}
+          style={{ bottom: "55px", height: "55px" }}
         >
           <div 
-            className={`rounded-t-xl h-full flex items-center justify-center shadow-lg transition-all ${
+            className={`h-full flex items-center justify-center shadow-lg transition-all ${
               hasMinCharacters 
                 ? "bg-[#1a3a5a] cursor-pointer hover:bg-[#254a7a]" 
-                : "bg-[#4a5568] cursor-not-allowed"
+                : "bg-[#1a3a5a] cursor-not-allowed"
             }`}
           >
             <h2 className="text-lg font-bold text-white">
@@ -226,13 +231,13 @@ export function MyDeluHome({
         {/* 줄거리 미리보기 카드 (상단 레이어 - z-30) */}
         <div 
           className="absolute inset-x-0 z-30 mx-4"
-          style={{ bottom: "60px", height: "55px" }}
+          style={{ bottom: "0px", height: "55px" }}
         >
           <div 
-            className={`rounded-t-xl h-full flex items-center justify-center shadow-lg transition-all ${
+            className={`h-full flex items-center justify-center shadow-lg transition-all ${
               hasMinCharacters 
                 ? "bg-[#d4c494] cursor-pointer hover:bg-[#e4d4a4]" 
-                : "bg-[#e0d5c0] cursor-not-allowed"
+                : "bg-[#d4c494] cursor-not-allowed"
             }`}
           >
             <h2 className={`text-lg font-bold ${hasMinCharacters ? "text-[#3a3020]" : "text-[#5a5045]"}`}>
@@ -243,7 +248,7 @@ export function MyDeluHome({
       </div>
 
       {/* 하단 고정 프레임 (최상위 레이어 - z-40) */}
-      <div className="relative z-40 bg-[#2a2a2a] px-4 py-3 flex gap-3">
+      <div className="relative z-40 bg-[#1a1625] px-4 py-3 flex gap-3">
         {/* 보관함 버튼 */}
         <button
           type="button"
