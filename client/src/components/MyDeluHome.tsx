@@ -479,6 +479,30 @@ export function MyDeluHome({
               </div>
             )}
             
+            {/* 줄거리 미리보기 열렸을 때만 캐릭터 칩 영역 표시 */}
+            {isPlotExpanded && characters.length > 0 && (
+              <div className="bg-[#e8a4b8] px-4 py-2 flex items-center gap-2 flex-wrap">
+                {characters.map((char, idx) => (
+                  <div
+                    key={`genre-char-${idx}`}
+                    className="flex items-center gap-1.5 px-3 py-1 bg-[#7a2d5b]/80 rounded-full text-sm text-white"
+                  >
+                    <span>{char}</span>
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleRemoveCharacter(idx);
+                      }}
+                      className="w-4 h-4 flex items-center justify-center hover:bg-white/20 rounded-full transition-colors"
+                    >
+                      <X className="w-3 h-3" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+            
             {/* 하단 스크롤 영역: 세부 설정 또는 프리셋 목록 */}
             {isGenreExpanded && (
               isSettingsOpen ? (
