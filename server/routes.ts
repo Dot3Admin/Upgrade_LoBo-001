@@ -25068,4 +25068,84 @@ ${message || `Tell me about ${ticker}.`}
     }
   });
 
+
+  // 🎨 V640: MyDelu Home - AI 필드 자동 생성 API
+  app.post('/api/mydelu/ai-fields', async (req: any, res) => {
+    try {
+      const { characters, genre, relationship, location, era, trigger, trope, mood, style, languageCode } = req.body;
+      
+      console.log(`[🎨 MyDelu] AI Fields generation:`, {
+        characters: characters?.length,
+        genre,
+        relationship,
+        location,
+        era,
+        languageCode: languageCode || 'ko'
+      });
+      
+      const apiKey = process.env.GEMINI_API_KEY;
+      if (!apiKey) {
+        return res.status(500).json({ success: false, error: 'GEMINI_API_KEY not configured' });
+      }
+      
+      const genAI = new GoogleGenerativeAI(apiKey);
+      const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash-lite' });
+      
+      const characterList = characters?.length > 0 ? characters.join(', ') : '등장인물 미정';
+      const lang = languageCode === 'en' ? 'English' : languageCode === 'ja' ? 'Japanese' : 'Korean';
+      
+      const prompt = `You are a creative fiction writing assistant. Generate three fields for a story setup.
+
+## Context
+- Characters: ${characterList}
+- Genre: ${genre || 'romance'}
+- Relationship: ${relationship || 'first_love'}
+- Location: ${location || 'office'}
+- Era: ${era || 'modern'}
+- Trigger: ${trigger || 'amnesia'}
+- Trope: ${trope || 'fake_dating'}
+- Mood: ${mood || 'sweet'}
+- Style: ${style || 'dialogue'}
+
+## Output Requirements
+Generate exactly 3 fields in ${lang}. Be creative and original - do NOT copy any example patterns.
+
+1. **plotSummary**: A 1-2 sentence summary describing the starting situation and background of the story, combining the characters, genre, and location.
+
+2. **keyScene**: A vivid description of the most anticipated emotional/physical highlight moment. Include sensory details (visual, tactile descriptions).
+
+3. **tension**: Define the emotional temperature of the story - the dominant feeling and intensity level.
+
+## Response Format
+Return ONLY valid JSON with these exact keys:
+{
+  "plotSummary": "...",
+  "keyScene": "...",
+  "tension": "..."
+}`;
+
+      const result = await model.generateContent(prompt);
+      const text = result.response.text();
+      
+      // JSON 파싱
+      const jsonMatch = text.match(/\{[\s\S]*\}/);
+      if (jsonMatch) {
+        const parsed = JSON.parse(jsonMatch[0]);
+        console.log(`[🎨 MyDelu] AI Fields generated successfully`);
+        return res.json({
+          success: true,
+          plotSummary: parsed.plotSummary || '',
+          keyScene: parsed.keyScene || '',
+          tension: parsed.tension || ''
+        });
+      }
+      
+      res.status(500).json({ success: false, error: 'Failed to parse AI response' });
+    } catch (error: any) {
+      console.error('[🎨 MyDelu] AI Fields generation failed:', error);
+      res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
+
 }

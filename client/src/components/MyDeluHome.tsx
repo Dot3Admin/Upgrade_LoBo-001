@@ -73,6 +73,27 @@ export function MyDeluHome({
     style: "dialogue",
   });
 
+  // 3개 입력 필드 상태
+  const [plotFields, setPlotFields] = useState({
+    plotSummary: "",
+    keyScene: "",
+    tension: "",
+  });
+  
+  // AI 자동 생성 관련 상태
+  const [isAiGenerating, setIsAiGenerating] = useState(false);
+  const [lastGeneratedHash, setLastGeneratedHash] = useState<string | null>(null);
+  
+  // 현재 설정의 해시값 계산 (변경 감지용)
+  const getCurrentSettingsHash = () => {
+    const settingsData = {
+      characters: characters.sort().join(","),
+      preset: selectedPreset?.id || "random",
+      ...detailSettings,
+    };
+    return JSON.stringify(settingsData);
+  };
+
   const hasCharacters = characters.length >= 1;
   const hasMinCharacters = characters.length >= 2;
   const meLabel = hasPersona && userPersona ? `${t("callnask:characters.me")}(${userPersona.alias})` : "";
@@ -196,6 +217,51 @@ export function MyDeluHome({
     setIsSettingsOpen(false);
   };
 
+  // AI 필드 자동 생성
+  const generatePlotFields = async () => {
+    const currentHash = getCurrentSettingsHash();
+    
+    // 이미 같은 설정으로 생성했다면 스킵
+    if (lastGeneratedHash === currentHash && plotFields.plotSummary) {
+      return;
+    }
+    
+    setIsAiGenerating(true);
+    
+    try {
+      const response = await fetch("/api/mydelu/ai-fields", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          characters,
+          genre: selectedPreset?.genre || "romance",
+          relationship: detailSettings.relationship,
+          location: detailSettings.location,
+          era: detailSettings.era,
+          trigger: detailSettings.trigger,
+          trope: detailSettings.trope,
+          mood: detailSettings.mood,
+          style: detailSettings.style,
+          languageCode: i18n.language,
+        }),
+      });
+      
+      if (response.ok) {
+        const data = await response.json();
+        setPlotFields({
+          plotSummary: data.plotSummary || "",
+          keyScene: data.keyScene || "",
+          tension: data.tension || "",
+        });
+        setLastGeneratedHash(currentHash);
+      }
+    } catch (error) {
+      console.error("[MyDeluHome] AI field generation failed:", error);
+    } finally {
+      setIsAiGenerating(false);
+    }
+  };
+
   const handleSettingsConfirm = () => {
     setIsSettingsOpen(false);
   };
@@ -208,9 +274,16 @@ export function MyDeluHome({
 
   const handlePlotCardClick = () => {
     if (!hasMinCharacters) return;
+    
+    const wasExpanded = isPlotExpanded;
     setIsPlotExpanded(!isPlotExpanded);
     setIsGenreExpanded(false);
     setIsSettingsOpen(false);
+    
+    // 카드가 확장될 때만 AI 자동 생성
+    if (!wasExpanded) {
+      generatePlotFields();
+    }
   };
 
   const updateDetailSetting = (key: string, value: string) => {
@@ -570,10 +643,27 @@ export function MyDeluHome({
             
             {/* 확장된 내용 */}
             {isPlotExpanded && (
-              <div className="flex-1 overflow-y-auto p-4">
-                {isGenerating ? (
-                  /* 생성 중 상태 */
-                  <div className="flex flex-col items-center justify-center h-full space-y-4">
+              <div className="flex-1 overflow-y-auto p-4" onClick={(e) => e.stopPropagation()}>
+                {/* 헤더 영역: 새로고침 버튼 */}
+                <div className="flex justify-end mb-3">
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setLastGeneratedHash(null);
+                      generatePlotFields();
+                    }}
+                    disabled={isAiGenerating}
+                    className="p-2 rounded-full hover:bg-[#b4a474]/30 transition-colors"
+                    data-testid="button-refresh-fields"
+                  >
+                    <RefreshCw className={`w-5 h-5 text-[#5a5045] ${isAiGenerating ? "animate-spin" : ""}`} />
+                  </button>
+                </div>
+
+                {isAiGenerating ? (
+                  /* AI 생성 중 상태 */
+                  <div className="flex flex-col items-center justify-center py-8 space-y-4">
                     <div className="relative">
                       <div className="w-12 h-12 border-4 border-[#b4a474] border-t-[#7a6b5a] rounded-full animate-spin" />
                     </div>
@@ -583,29 +673,54 @@ export function MyDeluHome({
                         {characters.join(", ")}의 이야기를 만들고 있어요
                       </p>
                     </div>
-                    <div className="bg-[#e4d4a4] rounded-lg p-3 w-full max-w-xs">
-                      <p className="text-[#5a5045] text-xs text-center">
-                        {selectedPreset?.label || "랜덤"} 장르로 시작합니다
-                      </p>
-                    </div>
                   </div>
                 ) : (
-                  /* 기본 미리보기 내용 */
-                  <div className="text-[#3a3020] text-sm space-y-3">
-                    <div className="bg-[#e4d4a4] rounded-lg p-3">
-                      <p className="font-medium mb-1">선택된 장르</p>
-                      <p className="text-[#5a5045]">{selectedPreset?.label || "랜덤 선택"}</p>
-                    </div>
-                    <div className="bg-[#e4d4a4] rounded-lg p-3">
-                      <p className="font-medium mb-1">등장인물</p>
-                      <p className="text-[#5a5045]">{characters.join(", ") || "없음"}</p>
-                    </div>
-                    {selectedPreset && (
-                      <div className="bg-[#e4d4a4] rounded-lg p-3">
-                        <p className="font-medium mb-1">줄거리 개요</p>
-                        <p className="text-[#5a5045]">{getPresetDescription(selectedPreset)}</p>
+                  /* 3개 입력 필드 */
+                  <div className="text-[#3a3020] text-sm space-y-4">
+                    {/* 줄거리 필드 */}
+                    <div>
+                      <p className="font-bold text-[#3a3020] mb-2">줄거리</p>
+                      <div className="bg-[#6a6a4a] rounded-lg p-3">
+                        <textarea
+                          value={plotFields.plotSummary}
+                          onChange={(e) => setPlotFields(prev => ({ ...prev, plotSummary: e.target.value }))}
+                          placeholder="선택된 인물과 장르, 장소에 맞춰 소설의 시작점과 배경을 1~2문장으로 요약합니다."
+                          className="w-full bg-transparent text-white placeholder-[#9a9a7a] text-sm resize-none outline-none min-h-[60px]"
+                          rows={3}
+                          data-testid="input-plot-summary"
+                        />
                       </div>
-                    )}
+                    </div>
+
+                    {/* 꼭 보고 싶은 장면 필드 */}
+                    <div>
+                      <p className="font-bold text-[#3a3020] mb-2">꼭 보고 싶은 장면</p>
+                      <div className="bg-[#6a6a4a] rounded-lg p-3">
+                        <textarea
+                          value={plotFields.keyScene}
+                          onChange={(e) => setPlotFields(prev => ({ ...prev, keyScene: e.target.value }))}
+                          placeholder="가장 기대할 만한 감정적/신체적 하이라이트를 생생하게 묘사합니다. (스킨십, 눈맞춤, 갈등의 정점 등)"
+                          className="w-full bg-transparent text-white placeholder-[#9a9a7a] text-sm resize-none outline-none min-h-[60px]"
+                          rows={3}
+                          data-testid="input-key-scene"
+                        />
+                      </div>
+                    </div>
+
+                    {/* 텐션 필드 */}
+                    <div>
+                      <p className="font-bold text-[#3a3020] mb-2">텐션</p>
+                      <div className="bg-[#6a6a4a] rounded-lg p-3">
+                        <textarea
+                          value={plotFields.tension}
+                          onChange={(e) => setPlotFields(prev => ({ ...prev, tension: e.target.value }))}
+                          placeholder="이야기 전체를 지배하는 감정의 색깔과 수위를 정의합니다. (달콤함, 치명적임, 위태로움 등)"
+                          className="w-full bg-transparent text-white placeholder-[#9a9a7a] text-sm resize-none outline-none min-h-[40px]"
+                          rows={2}
+                          data-testid="input-tension"
+                        />
+                      </div>
+                    </div>
                   </div>
                 )}
               </div>
