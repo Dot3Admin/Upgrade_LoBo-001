@@ -18972,6 +18972,8 @@ export default function CallNAskUnified({
                 userPersona={userPersona}
                 onOpenPersonaModal={() => setShowUserPersonaModal(true)}
                 isGenerating={isWaitingForResponse}
+                isAdultOn={fanficOptions.adultContent || false}
+                onAdultToggle={handleAdultToggle}
               />
             ) : (
               /* 🎬 V520.22: 기존 3-프레임 레이아웃 - 시나리오 폼이 중앙 스크롤 영역에 배치 */

@@ -1,7 +1,8 @@
 import { useState, useEffect, type KeyboardEvent, type ChangeEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { X, User, Edit3, RefreshCw, Settings2 } from "lucide-react";
+import { X, User, Edit3, RefreshCw, Settings2, ChevronUp, ChevronDown } from "lucide-react";
 import { GENRE_PRESETS, getRandomPreset, type GenrePreset } from "@/constants/genrePresets";
+import { getAdultLabelByLanguage } from "@/lib/countryConfig";
 
 interface MyDeluHomeProps {
   onCreateNovel: (characters: string[], preset: GenrePreset, fields?: { coreSituation: string; storyDevelopment: string; worldview: string }) => void;
@@ -10,6 +11,8 @@ interface MyDeluHomeProps {
   userPersona: { alias: string } | null;
   onOpenPersonaModal: () => void;
   isGenerating?: boolean;
+  isAdultOn?: boolean;
+  onAdultToggle?: () => void;
 }
 
 type OnboardingMessage = {
@@ -37,16 +40,22 @@ export function MyDeluHome({
   userPersona,
   onOpenPersonaModal,
   isGenerating = false,
+  isAdultOn = false,
+  onAdultToggle,
 }: MyDeluHomeProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [characters, setCharacters] = useState<string[]>([]);
   const [inputValue, setInputValue] = useState("");
   const [inputFocused, setInputFocused] = useState(false);
+  const [isGenreExpanded, setIsGenreExpanded] = useState(false);
+  const [selectedPreset, setSelectedPreset] = useState<GenrePreset | null>(null);
 
   const hasCharacters = characters.length >= 1;
   const hasMinCharacters = characters.length >= 2;
   const meLabel = hasPersona && userPersona ? `${t("callnask:characters.me")}(${userPersona.alias})` : "";
   const hasMe = characters.some((c) => c.startsWith(`${t("callnask:characters.me")}(`));
+  
+  const adultLabel = getAdultLabelByLanguage(i18n.language);
 
   const getOnboardingMessage = () => {
     if (!hasCharacters) {
@@ -104,10 +113,26 @@ export function MyDeluHome({
     }
   };
 
+  const handleGenreCardClick = () => {
+    if (!hasMinCharacters) return;
+    setIsGenreExpanded(!isGenreExpanded);
+  };
+
+  const handlePresetSelect = (preset: GenrePreset) => {
+    setSelectedPreset(preset);
+  };
+
   const handleCreateNovel = () => {
     if (!hasMinCharacters) return;
-    const preset = getRandomPreset();
+    const preset = selectedPreset || getRandomPreset();
     onCreateNovel(characters, preset);
+  };
+
+  const handleAdultToggleClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (onAdultToggle) {
+      onAdultToggle();
+    }
   };
 
   return (
@@ -118,7 +143,11 @@ export function MyDeluHome({
         {/* 인물 입력 카드 (가장 아래 레이어 - z-10) */}
         <div 
           className="absolute inset-x-0 z-10 mx-4"
-          style={{ top: "16px", bottom: "110px" }}
+          style={{ 
+            top: "16px", 
+            bottom: isGenreExpanded ? "360px" : "110px",
+            transition: "bottom 0.3s ease-in-out"
+          }}
         >
           <div className="bg-[#e8a4b8] rounded-t-2xl h-full flex flex-col overflow-hidden shadow-lg">
             {/* 카드 헤더 */}
@@ -209,18 +238,87 @@ export function MyDeluHome({
         {/* 장르 선택 카드 (중간 레이어 - z-20) */}
         <div 
           className="absolute inset-x-0 z-20 mx-4"
-          style={{ bottom: "55px", height: "55px" }}
+          style={{ 
+            bottom: "55px", 
+            height: isGenreExpanded ? "305px" : "55px",
+            transition: "height 0.3s ease-in-out"
+          }}
         >
           <div 
-            className={`h-full flex items-center justify-center shadow-lg transition-all ${
+            className={`h-full flex flex-col shadow-lg transition-all overflow-hidden ${
               hasMinCharacters 
-                ? "bg-[#1a3a5a] cursor-pointer hover:bg-[#254a7a]" 
-                : "bg-[#1a3a5a] cursor-not-allowed"
+                ? "bg-[#1a3a5a]" 
+                : "bg-[#1a3a5a]/70"
             }`}
           >
-            <h2 className="text-lg font-bold text-white">
-              장르 선택
-            </h2>
+            {/* 상단 고정 헤더 */}
+            <div 
+              className={`flex items-center justify-between px-4 py-3 border-b border-white/10 ${
+                hasMinCharacters ? "cursor-pointer" : "cursor-not-allowed"
+              }`}
+              onClick={handleGenreCardClick}
+              data-testid="button-genre-header"
+            >
+              {/* 좌측: 세부 설정 아이콘 (다음 단계에서 기능 추가) */}
+              <button
+                type="button"
+                className="w-8 h-8 flex items-center justify-center rounded-lg text-white/60 hover:text-white hover:bg-white/10 transition-all"
+                onClick={(e) => e.stopPropagation()}
+                data-testid="button-genre-settings"
+              >
+                <Settings2 className="w-5 h-5" />
+              </button>
+              
+              {/* 중앙: 타이틀 */}
+              <div className="flex items-center gap-2">
+                <h2 className="text-lg font-bold text-white">
+                  {selectedPreset ? selectedPreset.label : "장르 선택"}
+                </h2>
+                {isGenreExpanded ? (
+                  <ChevronDown className="w-5 h-5 text-white/70" />
+                ) : (
+                  <ChevronUp className="w-5 h-5 text-white/70" />
+                )}
+              </div>
+              
+              {/* 우측: +18 토글 버튼 */}
+              <button
+                type="button"
+                onClick={handleAdultToggleClick}
+                className={`w-10 h-10 flex items-center justify-center rounded-full font-bold text-sm transition-all ${
+                  isAdultOn
+                    ? "bg-red-500 text-white"
+                    : "bg-white/20 text-white/60 hover:bg-white/30"
+                }`}
+                data-testid="button-adult-toggle"
+              >
+                {adultLabel}
+              </button>
+            </div>
+            
+            {/* 하단 스크롤 영역: 프리셋 목록 */}
+            {isGenreExpanded && (
+              <div className="flex-1 overflow-y-auto">
+                {GENRE_PRESETS.map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    onClick={() => handlePresetSelect(preset)}
+                    className={`w-full px-4 py-3 text-left border-b border-white/5 transition-all ${
+                      selectedPreset?.id === preset.id
+                        ? "bg-[#3a5a7a] text-white"
+                        : "bg-transparent text-white/90 hover:bg-white/10"
+                    }`}
+                    data-testid={`button-preset-${preset.id}`}
+                  >
+                    <div className="font-medium text-base">{preset.label}</div>
+                    <div className="text-sm text-white/60 mt-0.5">
+                      {getPresetDescription(preset)}
+                    </div>
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
         </div>
 
@@ -272,4 +370,59 @@ export function MyDeluHome({
       </div>
     </div>
   );
+}
+
+function getPresetDescription(preset: GenrePreset): string {
+  const parts: string[] = [];
+  
+  if (preset.relationship && !preset.relationship.startsWith("[직접]")) {
+    const relationshipMap: Record<string, string> = {
+      hatred: "서로 못 잡아먹어 안달인",
+      rivals: "경쟁 관계의",
+      first_love: "첫사랑의",
+      ex: "전 연인의",
+      unrequited: "짝사랑의",
+      lifesaver: "생명의 은인과",
+      arranged_marriage: "정략결혼의",
+      mentor_student: "스승과 제자의",
+    };
+    if (relationshipMap[preset.relationship]) {
+      parts.push(relationshipMap[preset.relationship]);
+    }
+  }
+  
+  if (preset.trigger && !preset.trigger.startsWith("[직접]")) {
+    const triggerMap: Record<string, string> = {
+      regression: "회귀로 시작되는",
+      possession: "빙의로 시작되는",
+      amnesia: "기억상실로 시작되는",
+      isekai: "이세계 전이로 시작되는",
+      time_slip: "타임슬립으로 시작되는",
+      reincarnation: "환생으로 시작되는",
+      terminal: "시한부 선고로 시작되는",
+      prophecy: "예언으로 시작되는",
+      superpower: "초능력 각성으로 시작되는",
+      disguise: "위장 잠입으로 시작되는",
+    };
+    if (triggerMap[preset.trigger]) {
+      parts.push(triggerMap[preset.trigger]);
+    }
+  }
+  
+  if (preset.trope && !preset.trope.startsWith("[직접]")) {
+    const tropeMap: Record<string, string> = {
+      fake_dating: "가짜 연애 트롭",
+      contract: "계약 관계 트롭",
+      love_triangle: "삼각관계 트롭",
+      alpha_omega: "오메가버스 트롭",
+      guideverse: "가이드버스 트롭",
+      nameverse: "네임버스 트롭",
+      overpowered: "먼치킨 트롭",
+    };
+    if (tropeMap[preset.trope]) {
+      parts.push(tropeMap[preset.trope]);
+    }
+  }
+  
+  return parts.length > 0 ? parts.join(" ") : preset.genre;
 }
