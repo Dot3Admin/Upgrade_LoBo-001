@@ -185,7 +185,8 @@ import {
   getUserPersonaFromStorage,
 } from "@/hooks/useUserPersona";
 import { UserPersonaModal } from "@/components/UserPersonaModal";
-import { isHomeV2Enabled } from "@/lib/featureFlags";
+import { isHomeV2Enabled, isMyDeluHomeEnabled } from "@/lib/featureFlags";
+import { MyDeluHome } from "@/components/MyDeluHome";
 import {
   ScenarioDropdowns,
   getDefaultScenarioOptionsV2,
@@ -17984,8 +17985,8 @@ export default function CallNAskUnified({
 
   return (
     <>
-      {/* 🎭 Onboarding Modal - First-time visitor welcome */}
-      <OnboardingModal />
+      {/* 🎭 Onboarding Modal - First-time visitor welcome (V640: HOME 모드에서 MyDeluHome이 활성화되면 숨김) */}
+      {!(viewMode === "HOME" && isMyDeluHomeEnabled()) && <OnboardingModal />}
       {/* 🎭 V500.0: Phase 5 - 유저 프로필(나) 설정 모달 */}
       <UserPersonaModal
         open={showUserPersonaModal}
@@ -18942,19 +18943,40 @@ export default function CallNAskUnified({
         >
           {/* 🏠 Step 123: viewMode 기반 렌더링 */}
           {viewMode === "HOME" ? (
-            /* 🎬 V520.22: 3-프레임 레이아웃 - 시나리오 폼이 중앙 스크롤 영역에 배치 */
-            <div className="flex flex-col flex-1 bg-gradient-to-b from-[#6B5B95] to-[#8B4B6B]">
-              <div className="flex-1 px-4 py-4">
-                <div className="max-w-2xl mx-auto">
-                  {/* 🎬 V520.22: 시나리오 설정 폼 (액션 바는 푸터로 분리) */}
-                  {renderSearchInputForm(false, true)}
+            /* 🎬 V640.0: MyDelu Home 리뉴얼 OR 기존 V520 레이아웃 */
+            isMyDeluHomeEnabled() ? (
+              <MyDeluHome
+                onCreateNovel={(chars, preset, fields) => {
+                  // V640: 캐릭터 설정 및 소설 생성 로직
+                  setCharacterInputChips(chars);
+                  if (preset) {
+                    setSelectedGenre(preset.genre);
+                    setActivePreset(preset);
+                  }
+                  // 소설 생성 시작
+                  const syntheticEvent = { preventDefault: () => {} } as React.FormEvent;
+                  handleSubmit(syntheticEvent);
+                }}
+                onOpenStorage={() => navigate("/callnask")}
+                hasPersona={hasPersona}
+                userPersona={userPersona}
+                onOpenPersonaModal={() => setShowUserPersonaModal(true)}
+                isGenerating={isWaitingForResponse}
+              />
+            ) : (
+              /* 🎬 V520.22: 기존 3-프레임 레이아웃 - 시나리오 폼이 중앙 스크롤 영역에 배치 */
+              <div className="flex flex-col flex-1 bg-gradient-to-b from-[#6B5B95] to-[#8B4B6B]">
+                <div className="flex-1 px-4 py-4">
+                  <div className="max-w-2xl mx-auto">
+                    {/* 🎬 V520.22: 시나리오 설정 폼 (액션 바는 푸터로 분리) */}
+                    {renderSearchInputForm(false, true)}
+                  </div>
                 </div>
-              </div>
-              {/* Legacy: 뉴스 그리드 영역 숨김 처리 */}
-              <div className="hidden flex-1 overflow-y-auto px-4 py-6 bg-slate-950">
-                <div className="max-w-6xl mx-auto">
-                  {/* 💸 MONEY TAB v3.5 - Stock Arena Layout */}
-                  {selectedNewsSection === "money" && (
+                {/* Legacy: 뉴스 그리드 영역 숨김 처리 */}
+                <div className="hidden flex-1 overflow-y-auto px-4 py-6 bg-slate-950">
+                  <div className="max-w-6xl mx-auto">
+                    {/* 💸 MONEY TAB v3.5 - Stock Arena Layout */}
+                    {selectedNewsSection === "money" && (
                     <div className="mb-6 space-y-6">
                       {/* [Level 3: Anchor] Global Market Ticker Bar - 최상단 얇은 띠 */}
                       <div className="-mx-4 -mt-6">
@@ -19640,6 +19662,7 @@ export default function CallNAskUnified({
                 </div>
               </div>
             </div>
+            )
           ) : (
             /* 대화 기록 - 🎬 Step 44: displayedMessages 사용 (순차 표시) */
             /* 🎯 Step 204: 스크롤 컨테이너 ref 추가 - 사용자 스크롤 감지용 */
@@ -25610,14 +25633,16 @@ export default function CallNAskUnified({
           </div>
         )}
 
-        {/* 🎬 V599: 첫 방문 온보딩 모달 */}
-        <CharacterOnboardingModal
-          isOpen={showCharacterOnboarding}
-          onClose={handleOnboardingClose}
-          onAutofill={handleOnboardingAutofill}
-          isFirstVisit={isFirstVisit}
-          onDetailedSetup={handleOnboardingDetailedSetup}
-        />
+        {/* 🎬 V599: 첫 방문 온보딩 모달 (V640: HOME 모드에서 MyDeluHome이 활성화되면 숨김) */}
+        {!(viewMode === "HOME" && isMyDeluHomeEnabled()) && (
+          <CharacterOnboardingModal
+            isOpen={showCharacterOnboarding}
+            onClose={handleOnboardingClose}
+            onAutofill={handleOnboardingAutofill}
+            isFirstVisit={isFirstVisit}
+            onDetailedSetup={handleOnboardingDetailedSetup}
+          />
+        )}
       </div>
     </>
   );
