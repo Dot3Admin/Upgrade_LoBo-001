@@ -651,8 +651,9 @@ export function MyDeluHome({
             onClick={handlePlotCardClick}
             data-testid="button-plot-card"
           >
-            {/* 헤더 */}
-            <div className="flex items-center justify-center px-4 py-3 border-b border-[#b4a474]/30">
+            {/* 헤더 - 새로고침 버튼 포함 */}
+            <div className="flex items-center justify-between px-4 py-3 border-b border-[#b4a474]/30">
+              <div className="w-10" /> {/* 좌측 여백 */}
               <div className="flex items-center gap-2">
                 <h2 className={`text-lg font-bold ${hasMinCharacters ? "text-[#3a3020]" : "text-[#5a5045]"}`}>
                   줄거리 미리보기
@@ -663,28 +664,29 @@ export function MyDeluHome({
                   <ChevronUp className="w-5 h-5 text-[#5a5045]" />
                 )}
               </div>
+              {/* 새로고침 버튼 - 타이틀 바 우측 */}
+              {isPlotExpanded ? (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setLastGeneratedHash(null);
+                    generatePlotFields();
+                  }}
+                  disabled={isAiGenerating}
+                  className="w-10 h-10 flex items-center justify-center rounded-full hover:bg-[#b4a474]/30 transition-colors"
+                  data-testid="button-refresh-fields"
+                >
+                  <RefreshCw className={`w-5 h-5 text-[#5a5045] ${isAiGenerating ? "animate-spin" : ""}`} />
+                </button>
+              ) : (
+                <div className="w-10" />
+              )}
             </div>
             
             {/* 확장된 내용 */}
             {isPlotExpanded && (
-              <div className="flex-1 overflow-y-auto p-4" onClick={(e) => e.stopPropagation()}>
-                {/* 헤더 영역: 새로고침 버튼 */}
-                <div className="flex justify-end mb-3">
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setLastGeneratedHash(null);
-                      generatePlotFields();
-                    }}
-                    disabled={isAiGenerating}
-                    className="p-2 rounded-full hover:bg-[#b4a474]/30 transition-colors"
-                    data-testid="button-refresh-fields"
-                  >
-                    <RefreshCw className={`w-5 h-5 text-[#5a5045] ${isAiGenerating ? "animate-spin" : ""}`} />
-                  </button>
-                </div>
-
+              <div className="flex-1 overflow-y-auto px-4 pt-3 pb-4" onClick={(e) => e.stopPropagation()}>
                 {isAiGenerating ? (
                   /* AI 생성 중 상태 */
                   <div className="flex flex-col items-center justify-center py-8 space-y-4">
