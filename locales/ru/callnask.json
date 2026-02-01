@@ -117,7 +117,7 @@
     "continueGenerate": "Продолжить",
     "sceneGenerate": "Создать сцену",
     "sceneTransitionBtn": "Ход истории с ИИ",
-    "selectDevelopment": "Выбрать направление сюжета",
+    "selectDevelopment": "Выбрать способ развития сюжета",
     "scene": "Сцена",
     "turns": "ходов",
     "authorWriting": "Автор пишет Сцену {{scene}}...",
