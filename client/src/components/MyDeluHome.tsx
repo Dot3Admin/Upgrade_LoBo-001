@@ -180,13 +180,12 @@ export function MyDeluHome({
       
       {/* 스택 레이아웃 컨테이너 */}
       <div className="flex-1 relative overflow-hidden">
-        {/* 인물 입력 카드 (가장 아래 레이어 - z-10) */}
+        {/* 인물 입력 카드 (가장 아래 레이어 - z-10) - 항상 전체 높이 유지 */}
         <div 
           className="absolute inset-x-0 z-10 mx-4"
           style={{ 
             top: "16px", 
-            bottom: isGenreExpanded ? "calc(100% - 72px)" : "110px",
-            transition: "bottom 0.3s ease-in-out"
+            bottom: "110px"
           }}
         >
           <div className="bg-[#e8a4b8] rounded-t-2xl h-full flex flex-col overflow-hidden shadow-lg">
@@ -277,11 +276,12 @@ export function MyDeluHome({
 
         {/* 장르 선택 카드 (중간 레이어 - z-20) */}
         <div 
-          className="absolute inset-x-0 z-20 mx-4"
+          className="absolute inset-x-0 z-20 mx-4 rounded-t-xl overflow-hidden"
           style={{ 
             bottom: "55px", 
-            height: isGenreExpanded ? "calc(100% - 185px)" : "55px",
-            transition: "height 0.3s ease-in-out"
+            top: isGenreExpanded ? "72px" : "auto",
+            height: isGenreExpanded ? "auto" : "55px",
+            transition: "all 0.3s ease-in-out"
           }}
         >
           <div 
