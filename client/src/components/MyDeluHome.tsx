@@ -320,7 +320,7 @@ export function MyDeluHome({
   }, []);
 
   return (
-    <div className="relative flex flex-col h-full overflow-hidden bg-[#7a6b8a]" style={{ overscrollBehavior: 'contain' }}>
+    <div className="absolute inset-0 flex flex-col overflow-hidden bg-[#7a6b8a]" style={{ overscrollBehavior: 'contain' }}>
       
       {/* 스택 레이아웃 컨테이너 */}
       <div className="flex-1 relative overflow-hidden">
@@ -782,7 +782,7 @@ export function MyDeluHome({
       </div>
 
       {/* 하단 고정 프레임 (최상위 레이어 - z-40) */}
-      <div className="relative z-40 flex-shrink-0 bg-[#1a1625] px-4 py-2 pb-[env(safe-area-inset-bottom,0px)] flex gap-3">
+      <div className="absolute bottom-0 left-0 right-0 z-40 bg-[#1a1625] px-4 py-2 pb-[env(safe-area-inset-bottom,0px)] flex gap-3">
         {/* 보관함 버튼 */}
         <button
           type="button"

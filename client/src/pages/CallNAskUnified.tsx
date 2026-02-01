@@ -18943,7 +18943,7 @@ export default function CallNAskUnified({
 
         {/* 2. 중앙 영역 (Empty State / 대화 내용) - 이 영역만 스크롤 (세로만) */}
         <div
-          className={`flex-1 min-h-0 h-full ${viewMode === "HOME" && isMyDeluHomeEnabled() ? "flex flex-col overflow-hidden" : "overflow-y-auto overflow-x-hidden"}`}
+          className={`h-full self-stretch min-h-0 ${viewMode === "HOME" && isMyDeluHomeEnabled() ? "relative flex flex-col overflow-hidden" : "overflow-y-auto overflow-x-hidden"}`}
           style={{
             overscrollBehaviorY: "contain",
             touchAction: "pan-y pinch-zoom",
