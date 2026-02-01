@@ -321,7 +321,7 @@ export function MyDeluHome({
   }, []);
 
   return (
-    <div className="relative flex flex-col h-full overflow-hidden bg-[#7a6b8a]" style={{ overscrollBehavior: 'contain' }}>
+    <div className="relative flex flex-col min-h-screen overflow-hidden bg-[#353739]" style={{ overscrollBehavior: 'contain' }}>
       
       {/* 스택 레이아웃 컨테이너 */}
       <div className="flex-1 relative overflow-hidden">
