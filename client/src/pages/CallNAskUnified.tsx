@@ -18943,7 +18943,7 @@ export default function CallNAskUnified({
 
         {/* 2. 중앙 영역 (Empty State / 대화 내용) - 이 영역만 스크롤 (세로만) */}
         <div
-          className="overflow-y-auto overflow-x-hidden min-h-0"
+          className="flex-1 overflow-y-auto overflow-x-hidden min-h-0"
           style={{
             overscrollBehaviorY: "contain",
             touchAction: "pan-y pinch-zoom",
