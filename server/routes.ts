@@ -10618,6 +10618,10 @@ ${lastScene.cliffhanger}
                   newsPubDate: newsCardSnapshot?.pubDate || undefined,
                   isInitialDebate,
                   scenarioContext: scenarioContext || undefined, // 🎬 V99.0: Dynamic Context Injection
+                  // 🎬 V620.2: 창작 모드 실시간 스트리밍 - 청크를 클라이언트에 즉시 전송
+                  onChunk: isCreativeGenreNormalized(scenarioContext?.genre) 
+                    ? (chunk: string) => broadcastStreamingChunk(groupChatId, chunk)
+                    : undefined,
                   forceMaxTokens: (() => {
                     // 🎬 V540-Final: 토큰 예산 동적 관리 - 누적 보너스 + 전개 모드 버퍼
                     // 원칙: 절대 최소값 + 보너스로 항상 충분한 신규 토큰 보장

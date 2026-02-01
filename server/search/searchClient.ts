@@ -8336,12 +8336,16 @@ export async function generateDebateScenario(
     isInitialDebate?: boolean; // 🎯 Step 225: 초기 대화 모드 (객관적 요약 + 2개 대립 페르소나)
     deepDiveNodeId?: string; // 🎯 Step 16v2: Single node deep analysis mode
     scenarioContext?: { time?: string; location?: string; worldview?: string; plot?: string; characters?: string[]; genre?: string; coreSituation?: string; fanficOptions?: FanficOptions; previousSceneLastContent?: string; currentSceneLabel?: string; userPersonaInfo?: string; storySoFar?: string; recentContext?: string; currentSceneNumber?: number; narrativeState?: { eventRegistry?: Record<string, string>; sceneAnchor?: { location?: string; time?: string; isLocked?: boolean }; characterStates?: Record<string, string>; lastUpdatedScene?: number } }; // 🎬 V99.0 + V113.0 + V116.0 + V140.0 + Step1 + V500.0: Dynamic Context Injection + Character Lockdown + Director's Situation Priority + 5-Tier Fanfic Options + Scene Continuation Context + Phase 5 User Persona
+    onChunk?: (chunk: string) => void; // 🎬 V620.2: 실시간 스트리밍 콜백 - 청크 수신 시 클라이언트에 SSE 전송
   }
 ): Promise<DebateScenario> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     throw new Error('GEMINI_API_KEY is required');
   }
+
+  // 🎬 V620.2: 실시간 스트리밍 콜백 - 창작 모드에서 클라이언트에 청크 전송
+  const onChunk = options?.onChunk || (() => {});
 
   // 🎯 V11.9: 직함 캐시 로드 (Context-Driven Update)
   await loadPublicFigureTitleCache();
