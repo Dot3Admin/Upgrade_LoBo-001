@@ -7491,14 +7491,8 @@ export default function CallNAskUnified({
 
       // 🎬 V568: 씬 재생성 전 가드 상태 초기화
       // submitQuestion 내부의 isWaitingForResponse 가드에 의해 차단되는 것을 방지
-      
-      // 🎬 V623: Scene 재생성 시 로딩 상태 설정 (로딩 애니메이션 표시)
-      const regenExpectedTurns = Math.max(1, Math.round(scenarioTargetTokens / 400));
-      setGenerationProgress({ current: 0, total: regenExpectedTurns });
-      setIsWaitingForResponse(true);
-      isWaitingForResponseRef.current = true;
-      generationStartCountRef.current = displayedMessages.length;
-      indicatorHideTriggeredRef.current = false;
+      setIsWaitingForResponse(false);
+      isWaitingForResponseRef.current = false;
       console.log(`[🎬 V568] Reset waiting guards before scene regeneration`);
 
       // Scene 재생성 트리거
@@ -7679,17 +7673,6 @@ export default function CallNAskUnified({
     console.log(
       "[🎬 V161.7] Director's Note generation started - library protection cleared",
     );
-
-    // 🎬 V623: Scene 2+ 생성 시 로딩 상태 설정 (로딩 애니메이션 표시)
-    const newSceneExpectedTurns = Math.max(1, Math.round(scenarioTargetTokens / 400));
-    const nextSceneNum = displayedMessages.length > 0 ? currentSceneNumber + 1 : 1;
-    setGenerationProgress({ current: 0, total: newSceneExpectedTurns });
-    setGeneratingSceneNumber(nextSceneNum);
-    setIsWaitingForResponse(true);
-    isWaitingForResponseRef.current = true;
-    generationStartCountRef.current = displayedMessages.length;
-    indicatorHideTriggeredRef.current = false;
-    console.log(`[🎬 V623] Scene ${nextSceneNum} generation loading state set`);
 
     if (hasNewCoreSituation) {
       // 🎬 V546.1: coreSituation을 question으로 전달 (언어 감지용)
@@ -8162,9 +8145,7 @@ export default function CallNAskUnified({
     isProcessingQueueRef.current = false;
     lastDisplayedIdRef.current = 0;
     setIsWaitingForResponse(false);
-    isWaitingForResponseRef.current = true;
-      generationStartCountRef.current = displayedMessages.length;
-      indicatorHideTriggeredRef.current = false;
+    isWaitingForResponseRef.current = false;
     setLoadingPerspectives(false);
     setExpandingSpeaker(null);
     setSpeakerChips([]);
@@ -8315,9 +8296,7 @@ export default function CallNAskUnified({
     isProcessingQueueRef.current = false;
     lastDisplayedIdRef.current = 0;
     setIsWaitingForResponse(false);
-    isWaitingForResponseRef.current = true;
-      generationStartCountRef.current = displayedMessages.length;
-      indicatorHideTriggeredRef.current = false;
+    isWaitingForResponseRef.current = false;
     setLoadingPerspectives(false);
     setExpandingSpeaker(null);
     setSpeakerChips([]);
@@ -10923,9 +10902,7 @@ export default function CallNAskUnified({
     if (displayedMessages.length >= 2 && isWaitingForResponse) {
       console.log(`[V612_LOG] DIRECT FIX: msgCount=${displayedMessages.length} >= 2 - forcing isWaitingForResponse=false`);
       setIsWaitingForResponse(false);
-      isWaitingForResponseRef.current = true;
-      generationStartCountRef.current = displayedMessages.length;
-      indicatorHideTriggeredRef.current = false;
+      isWaitingForResponseRef.current = false;
       indicatorHideTriggeredRef.current = true;
       setGenerationProgress(null);
       setGeneratingSceneNumber(null);
@@ -10950,9 +10927,7 @@ export default function CallNAskUnified({
       console.log(`[V614] AI message detected - isWaitingForResponse=false + hiding indicator (startCount=${startCount}, total=${displayedMessages.length})`);
       // 🎬 V613.1: AI 메시지 도착 시 isWaitingForResponse 해제 - 폴링 0.5초에서 3초로 복귀
       setIsWaitingForResponse(false);
-      isWaitingForResponseRef.current = true;
-      generationStartCountRef.current = displayedMessages.length;
-      indicatorHideTriggeredRef.current = false;
+      isWaitingForResponseRef.current = false;
       indicatorHideTriggeredRef.current = true;
       
       // AI 메시지가 화면에 표시된 후 즉시 인디케이터 숨김
@@ -11823,9 +11798,7 @@ export default function CallNAskUnified({
         newMessages.forEach((m) => queuedIdsRef.current.delete(m.id));
         isProcessingQueueRef.current = false;
         setIsWaitingForResponse(false);
-        isWaitingForResponseRef.current = true;
-      generationStartCountRef.current = displayedMessages.length;
-      indicatorHideTriggeredRef.current = false;
+        isWaitingForResponseRef.current = false;
         console.log(
           `[🎬 Step 44] 초기 로드 완료: ${sessionFilteredMessages.length}개 메시지 표시`,
         );
@@ -13123,9 +13096,7 @@ export default function CallNAskUnified({
       if (!isComponentMountedRef.current) return;
       if (isResettingRef.current) return; // 🛑 Step 122
       setIsWaitingForResponse(false);
-      isWaitingForResponseRef.current = true;
-      generationStartCountRef.current = displayedMessages.length;
-      indicatorHideTriggeredRef.current = false;
+      isWaitingForResponseRef.current = false;
       lastMessageIdWhenSent.current = -1;
       toast({
         title: "오류",
@@ -13295,9 +13266,7 @@ export default function CallNAskUnified({
       // 🎯 Step 59: 증거 없는 인물 요청 - 소환 거부 처리
       if (data?.declined === true && data?.declinedCharacter) {
         setIsWaitingForResponse(false);
-        isWaitingForResponseRef.current = true;
-      generationStartCountRef.current = displayedMessages.length;
-      indicatorHideTriggeredRef.current = false;
+        isWaitingForResponseRef.current = false;
         lastMessageIdWhenSent.current = -1;
         // 인물이 해당 주제에 대해 발언한 기록이 없음
         toast({
@@ -13324,9 +13293,7 @@ export default function CallNAskUnified({
         data?.errorCode === "NO_PERSPECTIVES_FOUND"
       ) {
         setIsWaitingForResponse(false);
-        isWaitingForResponseRef.current = true;
-      generationStartCountRef.current = displayedMessages.length;
-      indicatorHideTriggeredRef.current = false;
+        isWaitingForResponseRef.current = false;
         lastMessageIdWhenSent.current = -1;
         // 🎯 Step 58: 후속 질문 여부에 따라 다른 메시지
         const isFollowUpError = displayedMessages.length > 0;
@@ -13394,9 +13361,7 @@ export default function CallNAskUnified({
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
   }, [scenarioMutation.isPending]);
 
-      isWaitingForResponseRef.current = true;
-      generationStartCountRef.current = displayedMessages.length;
-      indicatorHideTriggeredRef.current = false;
+      isWaitingForResponseRef.current = false;
       lastMessageIdWhenSent.current = -1; // Step 28: 에러 시 리셋 (-1 = 미설정)
 
       // 🎭 Step 57 + Step 58: 몰입감 있는 에러 메시지
@@ -13789,9 +13754,7 @@ export default function CallNAskUnified({
     onSuccess: (data) => {
       if (!isComponentMountedRef.current) return; // 🛑 Step 86: 마운트 체크
       setIsWaitingForResponse(false);
-      isWaitingForResponseRef.current = true;
-      generationStartCountRef.current = displayedMessages.length;
-      indicatorHideTriggeredRef.current = false;
+      isWaitingForResponseRef.current = false;
       setExpandingSpeaker(null);
 
       // 🚫 Step 60 Strict Fact-Check: Handle SUMMON_FAILED
@@ -13857,9 +13820,7 @@ export default function CallNAskUnified({
       }
       if (!isComponentMountedRef.current) return;
       setIsWaitingForResponse(false);
-      isWaitingForResponseRef.current = true;
-      generationStartCountRef.current = displayedMessages.length;
-      indicatorHideTriggeredRef.current = false;
+      isWaitingForResponseRef.current = false;
       setExpandingSpeaker(null);
       toast({
         title: "발언 생성 실패",
@@ -15882,9 +15843,7 @@ export default function CallNAskUnified({
           `[🔄 LOADING END] Step 32: New AI message! (storedId: ${lastMessageIdWhenSent.current}, newId: ${lastMessage.id}, isScenario: ${isScenarioMessage})`,
         );
         setIsWaitingForResponse(false);
-        isWaitingForResponseRef.current = true;
-      generationStartCountRef.current = displayedMessages.length;
-      indicatorHideTriggeredRef.current = false;
+        isWaitingForResponseRef.current = false;
         lastMessageIdWhenSent.current = -1; // 리셋 (-1 = 미설정)
       } else if (
         isAnchorTeaser &&
@@ -15923,9 +15882,7 @@ export default function CallNAskUnified({
     // 120초 후 최종 타임아웃 (백엔드 처리 시간 고려)
     const timeoutId = setTimeout(() => {
       setIsWaitingForResponse(false);
-      isWaitingForResponseRef.current = true;
-      generationStartCountRef.current = displayedMessages.length;
-      indicatorHideTriggeredRef.current = false;
+      isWaitingForResponseRef.current = false;
       lastMessageIdWhenSent.current = -1; // Step 28: 타임아웃 시 리셋 (-1 = 미설정)
       hasShownTimeoutWarning.current = false;
       toast({
