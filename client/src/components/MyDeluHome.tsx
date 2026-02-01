@@ -214,10 +214,10 @@ export function MyDeluHome({
             className={`rounded-t-2xl h-full flex items-center justify-center shadow-lg transition-all ${
               hasMinCharacters 
                 ? "bg-[#1e3a5f] cursor-pointer hover:bg-[#254a7a]" 
-                : "bg-[#2a3a4a] cursor-not-allowed opacity-60"
+                : "bg-[#3a4a5a] cursor-not-allowed"
             }`}
           >
-            <h2 className={`text-lg font-bold ${hasMinCharacters ? "text-white" : "text-slate-400"}`}>
+            <h2 className={`text-lg font-bold ${hasMinCharacters ? "text-white" : "text-slate-500"}`}>
               장르 선택
             </h2>
           </div>
@@ -232,10 +232,10 @@ export function MyDeluHome({
             className={`rounded-t-2xl h-full flex items-center justify-center shadow-lg transition-all ${
               hasMinCharacters 
                 ? "bg-[#c9a857] cursor-pointer hover:bg-[#d9b867]" 
-                : "bg-[#4a4a3a] cursor-not-allowed opacity-60"
+                : "bg-[#5a5a4a] cursor-not-allowed"
             }`}
           >
-            <h2 className={`text-lg font-bold ${hasMinCharacters ? "text-[#3a3020]" : "text-slate-500"}`}>
+            <h2 className={`text-lg font-bold ${hasMinCharacters ? "text-[#3a3020]" : "text-slate-400"}`}>
               줄거리 미리보기
             </h2>
           </div>
