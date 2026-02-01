@@ -4374,7 +4374,8 @@ export default function CallNAskUnified({
     const FIRST_VISIT_KEY = "mydelu_first_visit_completed";
     const hasVisited = localStorage.getItem(FIRST_VISIT_KEY);
     console.log("[V599 Onboarding] First visit check:", { hasVisited, FIRST_VISIT_KEY });
-    if (true) { // V599: 항상 온보딩 모달 표시
+    // V640: MyDeluHome 활성화 시 기존 온보딩 모달 표시하지 않음
+    if (!isMyDeluHomeEnabled()) {
       setIsFirstVisit(true);
       setShowCharacterOnboarding(true);
     }
@@ -13458,6 +13459,13 @@ export default function CallNAskUnified({
     setPendingOnboardingChars(null);
     
     console.log("[🎬 V601.12] ✅ All guards passed! Auto-triggering first scene with characters:", capturedChars, "preset:", capturedPreset?.label);
+    
+    // 🎬 V640: MyDeluHome에서 트리거 시 viewMode를 CHAT으로 전환
+    if (isMyDeluHomeEnabled()) {
+      console.log("[🎬 V640] Switching viewMode to CHAT for MyDeluHome flow");
+      setViewMode("CHAT");
+      viewModeRef.current = "CHAT";
+    }
     
     // V602: 다국어 설정
     const effectiveLanguage = i18n.language || countryConfig.languageCode || "ko";
