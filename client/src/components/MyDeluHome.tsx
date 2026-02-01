@@ -290,32 +290,34 @@ export function MyDeluHome({
     setDetailSettings(prev => ({ ...prev, [key]: value }));
   };
 
-  // 모바일에서 전체 화면 스크롤 방지
+  // 모바일에서 전체 화면 스크롤 방지 (내부 스크롤은 허용)
   useEffect(() => {
     const originalOverflow = document.body.style.overflow;
-    const originalTouchAction = document.body.style.touchAction;
     const originalPosition = document.body.style.position;
     const originalHeight = document.body.style.height;
+    const originalWidth = document.body.style.width;
     const originalHtmlOverflow = document.documentElement.style.overflow;
+    const originalOverscrollBehavior = (document.body.style as any).overscrollBehavior;
     
     document.body.style.overflow = 'hidden';
-    document.body.style.touchAction = 'none';
     document.body.style.position = 'fixed';
     document.body.style.height = '100%';
     document.body.style.width = '100%';
     document.documentElement.style.overflow = 'hidden';
+    (document.body.style as any).overscrollBehavior = 'none';
     
     return () => {
       document.body.style.overflow = originalOverflow;
-      document.body.style.touchAction = originalTouchAction;
       document.body.style.position = originalPosition;
       document.body.style.height = originalHeight;
+      document.body.style.width = originalWidth;
       document.documentElement.style.overflow = originalHtmlOverflow;
+      (document.body.style as any).overscrollBehavior = originalOverscrollBehavior;
     };
   }, []);
 
   return (
-    <div className="relative flex flex-col h-full overflow-hidden bg-[#7a6b8a]" style={{ touchAction: 'none' }}>
+    <div className="relative flex flex-col h-full overflow-hidden bg-[#7a6b8a]" style={{ overscrollBehavior: 'contain' }}>
       
       {/* 스택 레이아웃 컨테이너 */}
       <div className="flex-1 relative overflow-hidden">
