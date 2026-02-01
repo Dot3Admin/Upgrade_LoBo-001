@@ -11102,8 +11102,7 @@ ${isSummonScenario ? `
 - 언어 혼용 절대 금지!
 
 ## 📏 필수 길이 요구사항 (NON-NEGOTIABLE!)
-- **목표: 12,000자** (12,000 characters target)
-- **최소 8,000자** 미만 = 실패!
+- 최소 12000자 이상의 장편 소설을 작성하세요 (매우 중요!)
 - 각 문단 200-400자, 총 30-50개 문단
 - **대화가 스토리의 60% 이상을 차지해야 함** (CRITICAL!)
 - 각 장면마다 10줄 이상의 대화 필수
@@ -11111,11 +11110,11 @@ ${isSummonScenario ? `
 
 당신은 **소설가**입니다. 토론자가 아닙니다. 짧은 대화가 아닌 **장편 소설**을 써야 합니다.
 
-## 📖 스토리 구조 (기승전결)
-1. **기 (도입 / 2000자)**: 배경 설정, 캐릭터 소개, 분위기 조성
-2. **승 (전개 / 3500자)**: 관계 발전, 갈등 암시, 긴장감 고조
-3. **전 (위기 / 3500자)**: 클라이맥스, 감정 폭발, 극적 전환
-4. **결 (결말 / 3000자)**: 해결, 여운, 만족스러운 마무리
+## 📖 스토리 구조 (기승전결) - 총 12000자 이상
+1. **기 (도입 2000자)**: 배경 설정, 캐릭터 소개, 분위기 조성
+2. **승 (전개 3500자)**: 관계 발전, 갈등 암시, 긴장감 고조
+3. **전 (위기 3500자)**: 클라이맥스, 감정 폭발, 극적 전환
+4. **결 (결말 3000자)**: 해결, 여운, 만족스러운 마무리
 
 ## ✅ 반드시 포함할 요소
 - 생생한 장면 묘사 (시각, 청각, 촉각, 후각)
@@ -11129,8 +11128,9 @@ ${isSummonScenario ? `
 - 턴 제한/턴 구조 금지
 - "To be continued" 또는 미완결 결말 금지
 - 줄거리 요약식 서술 금지
-- 8000자 미만의 짧은 글 금지
+- 12000자 미만의 짧은 글 금지!
 - **${targetLanguageName} 외 다른 언어 사용 금지!**
+- **글 마지막에 글자 수 언급 금지! "(총 N자)", "(약 N자)", "(N자)" 등 메타 정보 출력 절대 금지! 소설 본문만 작성!**
 
 ## 📚 캐릭터 및 설정
 ${dynamicFanficPrompt}
@@ -11139,7 +11139,7 @@ ${directorModeHeader}
 ${personaIsolationHeader}
 ${searchContext}
 
-지금 바로 ${targetLanguageName}로 12,000자 이상의 완결된 장편 소설을 작성하세요!
+지금 바로 ${targetLanguageName}로 12000자 이상의 완결된 장편 소설을 작성하세요! (글자 수는 절대 출력하지 마세요)
 `;
         
         const actualPromptForCreative = v620CreativePrompt;
@@ -11214,6 +11214,14 @@ ${searchContext}
         }
         
         creativeResponseText = creativeResponseText.trim();
+        
+        // 🧹 V620.3: AI가 출력한 글자 수 메타 정보 제거 (예: "(총 12,200자)", "(약 12000자)" 등)
+        const originalLength = creativeResponseText.length;
+        creativeResponseText = creativeResponseText.replace(/\s*\((?:총|약)\s*[\d,]+자\)\s*$/g, '').trim();
+        if (originalLength !== creativeResponseText.length) {
+          console.log(`[🧹 V620.3] 글자 수 메타 정보 제거됨: ${originalLength}자 → ${creativeResponseText.length}자`);
+        }
+        
         console.log(`[✅ V620.2] 창작 장르 스트리밍 응답 완료! 길이: ${creativeResponseText.length}자`);
         
         // 🎯 V620.2: 스트리밍 모드에서는 재시도 비활성화
