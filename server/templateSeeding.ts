@@ -300,6 +300,8 @@ export async function seedCallNAskTemplates() {
           chatbotType: "general-llm",
           speechStyle: "친절하고 정중한 말투로 대화합니다.",
           status: "active",
+          icon: "🤖",
+          backgroundColor: "#4A90D9",
         },
         {
           name: "전문가",
@@ -310,6 +312,8 @@ export async function seedCallNAskTemplates() {
           chatbotType: "general-llm",
           speechStyle: "전문적이고 논리적인 말투로 대화합니다.",
           status: "active",
+          icon: "🎓",
+          backgroundColor: "#7B68EE",
         },
         {
           name: "친구",
@@ -320,6 +324,8 @@ export async function seedCallNAskTemplates() {
           chatbotType: "general-llm",
           speechStyle: "친근하고 편안한 말투로 대화합니다.",
           status: "active",
+          icon: "😊",
+          backgroundColor: "#FF6B6B",
         },
       ];
       
