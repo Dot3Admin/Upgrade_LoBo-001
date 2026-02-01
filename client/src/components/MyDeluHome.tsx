@@ -173,6 +173,20 @@ export function MyDeluHome({
 
   const handleSettingsClick = (e: React.MouseEvent) => {
     e.stopPropagation();
+    
+    // 선택된 프리셋이 있으면 해당 프리셋의 세부 설정으로 초기화
+    if (selectedPreset) {
+      setDetailSettings({
+        relationship: selectedPreset.relationship,
+        location: selectedPreset.location,
+        era: selectedPreset.era,
+        trigger: selectedPreset.trigger,
+        trope: selectedPreset.trope,
+        mood: selectedPreset.mood,
+        style: selectedPreset.style,
+      });
+    }
+    
     setIsSettingsOpen(true);
     setIsGenreExpanded(true);
     setIsPlotExpanded(false);
