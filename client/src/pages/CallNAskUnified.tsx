@@ -16088,18 +16088,11 @@ export default function CallNAskUnified({
   const renderSearchInputForm = (
     isFollowUp: boolean,
     hideActionBar: boolean = false,
-  ) => (
-    <form
-      onSubmit={handleSubmit}
-      data-testid="chat-form"
-      className="flex flex-col gap-3 p-3 bg-slate-900 rounded-lg border border-slate-700"
-    >
-      {/* 🎬 V521.1: HOME V2 - 새 폼 UI (Feature Flag) - 순서: 인물 -> +19 -> 장르 -> 드롭다운 */}
-      {!isFollowUp && isHomeV2Enabled() && (
-        <>
-          {/* 🎬 V640: myDelu 홈 리뉴얼 - 카드 스택 UI */}
-          {isMyDeluHomeRenewalEnabled() && (
-            <MyDeluCardStack
+  ) => {
+    // 🎬 V640: myDelu 홈 리뉴얼 모드 - 전체 화면 카드 스택 UI
+    if (!isFollowUp && isHomeV2Enabled() && isMyDeluHomeRenewalEnabled()) {
+      return (
+        <MyDeluCardStack
               characters={characterInputChips}
               onCharactersChange={setCharacterInputChips}
               onAddMe={() => {
@@ -16138,9 +16131,20 @@ export default function CallNAskUnified({
               }}
               isCreating={scenarioMutation.isPending}
             />
-          )}
-          {/* 1. Characters (인물) - 맨 위 (V640 리뉴얼 비활성화 시에만) */}
-          {!isMyDeluHomeRenewalEnabled() && (
+      );
+    }
+    
+    // 기존 폼 렌더링 (V640 리뉴얼 비활성화 시)
+    return (
+      <form
+        onSubmit={handleSubmit}
+        data-testid="chat-form"
+        className="flex flex-col gap-3 p-3 bg-slate-900 rounded-lg border border-slate-700"
+      >
+        {/* 🎬 V521.1: HOME V2 - 새 폼 UI (Feature Flag) */}
+        {!isFollowUp && isHomeV2Enabled() && (
+          <>
+            {/* 1. Characters (인물) - 맨 위 */}
           <div className="space-y-2">
             <label className="text-sm text-slate-400 font-medium">
               🎭 {t("callnask:characters.title")}
@@ -18026,7 +18030,8 @@ export default function CallNAskUnified({
           </div>
         )}
     </form>
-  );
+    );
+  };
 
   return (
     <>

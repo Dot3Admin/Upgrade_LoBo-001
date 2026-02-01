@@ -115,41 +115,12 @@ export function MyDeluCardStack({
   };
 
   return (
-    <div className="flex flex-col h-full">
-      <div className="flex-1 relative px-4 pt-2 pb-4">
+    <div className="flex flex-col h-full relative" style={{ background: "#1a1625" }}>
+      <div className="flex-1 flex flex-col px-4 pt-2 pb-0 overflow-hidden">
         <div
-          className="absolute left-4 right-4 top-[180px] h-12 rounded-t-2xl"
-          style={{
-            background: "linear-gradient(135deg, #7c3aed 0%, #6d28d9 100%)",
-            zIndex: 1,
-          }}
-        >
-          <div className="flex items-center justify-center h-full">
-            <span className="text-white/60 text-sm font-medium">
-              {lang === "ko" ? "장르 선택" : "Select Genre"}
-            </span>
-          </div>
-        </div>
-
-        <div
-          className="absolute left-4 right-4 top-[220px] h-12 rounded-t-2xl"
-          style={{
-            background: "linear-gradient(135deg, #374151 0%, #1f2937 100%)",
-            zIndex: 0,
-          }}
-        >
-          <div className="flex items-center justify-center h-full">
-            <span className="text-white/40 text-sm font-medium">
-              {lang === "ko" ? "줄거리 미리보기" : "Plot Preview"}
-            </span>
-          </div>
-        </div>
-
-        <div
-          className="relative rounded-2xl p-4 space-y-4"
+          className="rounded-2xl p-4 space-y-4 flex-shrink-0"
           style={{
             background: "linear-gradient(135deg, #f8b4c4 0%, #e091a8 100%)",
-            zIndex: 10,
           }}
           data-testid="card-character-input"
         >
@@ -162,8 +133,8 @@ export function MyDeluCardStack({
               onClick={onAddMe}
               className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${
                 hasPersona && hasMe
-                  ? "bg-purple-700 text-white/60 cursor-not-allowed"
-                  : "bg-purple-700 text-white hover:bg-purple-600"
+                  ? "bg-purple-800 text-white/60 cursor-not-allowed"
+                  : "bg-purple-800 text-white hover:bg-purple-700"
               }`}
               disabled={hasPersona && hasMe}
               data-testid="button-add-me"
@@ -176,21 +147,21 @@ export function MyDeluCardStack({
           <div
             className="flex flex-wrap gap-2 items-center p-3 rounded-xl min-h-[48px]"
             style={{
-              background: "rgba(255, 255, 255, 0.3)",
+              background: "rgba(255, 255, 255, 0.4)",
               border: "1px solid rgba(139, 92, 246, 0.3)",
             }}
           >
             {characters.map((char, idx) => (
               <div
                 key={`char-chip-${idx}`}
-                className="flex items-center gap-1.5 px-3 py-1.5 bg-purple-700/80 rounded-full text-sm text-white"
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-purple-100 rounded-full text-sm text-purple-900 border border-purple-300"
                 data-testid={`chip-character-${idx}`}
               >
                 <span>{parseDisplayName(char)}</span>
                 <button
                   type="button"
                   onClick={() => handleRemoveCharacter(idx)}
-                  className="w-4 h-4 flex items-center justify-center hover:bg-white/20 rounded-full transition-colors"
+                  className="w-4 h-4 flex items-center justify-center hover:bg-purple-200 rounded-full transition-colors"
                   data-testid={`button-remove-character-${idx}`}
                 >
                   <X className="w-3 h-3" />
@@ -212,46 +183,62 @@ export function MyDeluCardStack({
             />
           </div>
 
-          <div className="text-slate-800/90 text-base leading-relaxed whitespace-pre-line px-1">
+          <div className="text-slate-800 text-base leading-relaxed whitespace-pre-line px-1 font-medium">
             {getOnboardingMessage()}
           </div>
         </div>
+
+        <div className="flex-1" />
       </div>
 
-      <div className="px-4 pb-4 space-y-2">
-        <button
-          type="button"
-          onClick={onGenreClick}
-          disabled={!hasCharacters}
-          className={`w-full py-3.5 rounded-xl text-base font-medium transition-all ${
-            hasCharacters
-              ? "bg-slate-700 text-white hover:bg-slate-600"
-              : "bg-slate-800/50 text-slate-500 cursor-not-allowed"
-          }`}
-          data-testid="button-genre-select"
+      <div className="relative">
+        <div
+          className="rounded-t-2xl py-4 px-6"
+          style={{
+            background: "#d4a574",
+          }}
+          data-testid="card-genre-select"
         >
-          {lang === "ko" ? "장르 선택" : "Select Genre"}
-        </button>
+          <button
+            type="button"
+            onClick={onGenreClick}
+            disabled={!hasCharacters}
+            className="w-full text-center text-xl font-bold text-slate-800"
+            data-testid="button-genre-select"
+          >
+            {lang === "ko" ? "장르 선택" : "Select Genre"}
+          </button>
+        </div>
 
-        <button
-          type="button"
-          onClick={onPlotPreviewClick}
-          disabled={!hasCharacters}
-          className={`w-full py-3.5 rounded-xl text-base font-medium transition-all ${
-            hasCharacters
-              ? "bg-slate-600 text-white hover:bg-slate-500"
-              : "bg-slate-800/50 text-slate-500 cursor-not-allowed"
-          }`}
-          data-testid="button-plot-preview"
+        <div
+          className="rounded-t-2xl py-4 px-6 -mt-2"
+          style={{
+            background: "#8fbc8f",
+          }}
+          data-testid="card-plot-preview"
         >
-          {lang === "ko" ? "줄거리 미리보기" : "Plot Preview"}
-        </button>
+          <button
+            type="button"
+            onClick={onPlotPreviewClick}
+            disabled={!hasCharacters}
+            className="w-full text-center text-xl font-bold text-slate-800"
+            data-testid="button-plot-preview"
+          >
+            {lang === "ko" ? "줄거리 미리보기" : "Plot Preview"}
+          </button>
+        </div>
 
-        <div className="flex gap-3">
+        <div
+          className="flex gap-3 px-4 py-4"
+          style={{
+            background: "#2d2d2d",
+          }}
+          data-testid="bottom-buttons-bar"
+        >
           <button
             type="button"
             onClick={onStorageClick}
-            className="flex-shrink-0 px-6 py-3.5 rounded-xl text-base font-medium bg-orange-500 text-white hover:bg-orange-400 transition-all"
+            className="flex-shrink-0 px-6 py-3.5 rounded-xl text-base font-bold bg-orange-500 text-white hover:bg-orange-400 transition-all"
             data-testid="button-storage"
           >
             {lang === "ko" ? "보관함" : "Storage"}
@@ -261,10 +248,10 @@ export function MyDeluCardStack({
             type="button"
             onClick={onCreateStoryClick}
             disabled={!hasCharacters || isCreating}
-            className={`flex-1 py-3.5 rounded-xl text-base font-medium transition-all ${
+            className={`flex-1 py-3.5 rounded-xl text-base font-bold transition-all ${
               hasCharacters && !isCreating
-                ? "bg-slate-800 text-white hover:bg-slate-700 border border-slate-600"
-                : "bg-slate-800/50 text-slate-500 cursor-not-allowed"
+                ? "bg-pink-600 text-white hover:bg-pink-500"
+                : "bg-slate-700 text-slate-400 cursor-not-allowed"
             }`}
             data-testid="button-create-story"
           >
