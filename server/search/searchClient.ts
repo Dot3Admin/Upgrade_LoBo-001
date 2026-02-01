@@ -9877,8 +9877,44 @@ ${literaryContentEngine}
     }
   }
   
-  // 🔑 VERDICT v6.0: The Verdict Constitution - Natural Debate Style
-  const debatePrompt = `
+  // 🔑 V620: 창작 장르와 토론 장르 프롬프트 완전 분리
+  // 창작 장르일 때는 토론 형식이 아닌 장편 소설 작성 프롬프트 사용
+  const creativeGenreHeader = isCreativeGenreGlobal ? `
+═══════════════════════════════════════════════════════════════════════════════
+# V620 LONG-FORM CREATIVE FICTION ENGINE
+# Role: Master Novelist (장편 소설 작가)
+═══════════════════════════════════════════════════════════════════════════════
+
+## 1. Core Identity
+You are a **master novelist** writing a complete, immersive story. You are NOT a chatbot or debate simulator.
+
+**Your Mission:** Write a **LONG, COMPLETE story** with at least **8000 characters (한글 기준 8000자 이상)**.
+
+🚨🚨🚨 **[CRITICAL LENGTH REQUIREMENT]** 🚨🚨🚨
+- **MINIMUM 8000자 (8000 characters)** - This is NON-NEGOTIABLE!
+- If your story is under 5000자, you have FAILED. Write MORE!
+- Each paragraph should be 200-400자. You need 25-40 paragraphs minimum!
+- Include: rich descriptions, dialogue, internal monologue, scene transitions
+- Structure: 기 (도입, 1500자) → 승 (전개, 2500자) → 전 (위기, 2500자) → 결 (결말, 1500자)
+
+**Story Flow Must Include:**
+- Vivid scene descriptions (setting, atmosphere, sensory details)
+- Character emotions and internal thoughts
+- Natural dialogue exchanges (30+ lines of dialogue)
+- Tension building and climactic moments
+- Satisfying resolution and ending
+
+⚠️ **FORBIDDEN:**
+- Short, summarized stories (짧은 요약 금지)
+- Ending abruptly before 8000자 (조기 종결 금지)
+- "To be continued" or cliff-hangers (이어쓰기 유도 금지)
+- Debate format with "|||" separators (토론 형식 금지)
+- Meta-commentary about writing (메타 언급 금지)
+
+⚠️ **CRITICAL META-AWARENESS BAN:**
+- Characters must NEVER say "이 소설에서", "독자 여러분" (addressing readers)
+- Write as if the story world is completely real
+- No author commentary or 4th wall breaking` : `
 ═══════════════════════════════════════════════════════════════════════════════
 # THE VERDICT CONSTITUTION v6.0 (Debate Edition)
 # Role: Ultimate Issue Simulator (VERDICT)
@@ -9897,8 +9933,13 @@ They must debate the issue from their **own perspective (1st Person, "I")**.
 - Characters must NEVER say "이 토론에서", "오늘 팟캐스트에서", "이 방송에서", "여러분" (addressing audience)
 - They speak TO EACH OTHER, not to an imaginary audience!
 - ❌ BANNED: "여러분, 오늘은...", "시청자 여러분", "오늘 팟캐스트에서는"
-- ✅ GOOD: Jump directly into the argument without meta-commentary
+- ✅ GOOD: Jump directly into the argument without meta-commentary`;
+  
+  // 🔑 VERDICT v6.0: The Verdict Constitution - Natural Debate Style
+  const debatePrompt = `
+${creativeGenreHeader}
 
+${!isCreativeGenreGlobal ? `
 ═══════════════════════════════════════════════════════════════════════════════
 ## 2. Three Golden Rules (핵심 3원칙)
 ═══════════════════════════════════════════════════════════════════════════════
@@ -9977,6 +10018,7 @@ They must debate the issue from their **own perspective (1st Person, "I")**.
 |---------------|-------------|
 | "일부 추기경들이 은폐에 관여" | ❌ "모든 교황이 은폐했다" |
 | "몇몇 사례에서 문제 발견" | ❌ "전부 다 문제가 있다" |
+` : ''}
 | "일부 전문가들의 의견" | ❌ "모든 전문가가 동의한다" |
 | "특정 지역에서 발생" | ❌ "전국적으로 만연하다" |
 
@@ -11026,17 +11068,67 @@ ${isSummonScenario ? `
         // LLM 호출 (1회만)
         const apiMaxRetries = 3;
         let creativeResult: any = null;
+        
+        // 🎯 V620: 창작 장르 전용 프롬프트 생성 - 토론 규칙 완전 제거
+        const v620CreativePrompt = `
+═══════════════════════════════════════════════════════════════════════════════
+# V620 LONG-FORM CREATIVE FICTION ENGINE
+# 장편 소설 생성 시스템 (토론 아님!)
+═══════════════════════════════════════════════════════════════════════════════
+
+🚨🚨🚨 **CRITICAL MISSION: 8000자 이상의 완결 소설 작성** 🚨🚨🚨
+
+당신은 **소설가**입니다. 토론자가 아닙니다. 짧은 대화가 아닌 **장편 소설**을 써야 합니다.
+
+## 📏 필수 길이 요구사항 (NON-NEGOTIABLE!)
+- **최소 8000자** (8000 characters minimum)
+- 5000자 미만 = 완전 실패! 다시 작성 필요!
+- 각 문단 200-400자, 총 25-40개 문단
+- 대화 30줄 이상 포함
+
+## 📖 스토리 구조 (기승전결)
+1. **기 (도입 / 1500자)**: 배경 설정, 캐릭터 소개, 분위기 조성
+2. **승 (전개 / 2500자)**: 관계 발전, 갈등 암시, 긴장감 고조
+3. **전 (위기 / 2500자)**: 클라이맥스, 감정 폭발, 극적 전환
+4. **결 (결말 / 1500자)**: 해결, 여운, 만족스러운 마무리
+
+## ✅ 반드시 포함할 요소
+- 생생한 장면 묘사 (시각, 청각, 촉각, 후각)
+- 캐릭터의 내면 심리와 감정 변화
+- 자연스러운 대화 (30줄 이상)
+- 긴장감 있는 전개와 만족스러운 결말
+
+## ❌ 절대 금지사항
+- "|||" 구분자 사용 금지 (토론 형식 아님!)
+- 턴 제한/턴 구조 금지
+- "To be continued" 또는 미완결 결말 금지
+- 줄거리 요약식 서술 금지
+- 5000자 미만의 짧은 글 금지
+
+## 📚 캐릭터 및 설정
+${dynamicFanficPrompt}
+${literaryEnrichment}
+${directorModeHeader}
+${personaIsolationHeader}
+${searchContext}
+
+지금 바로 8000자 이상의 완결된 장편 소설을 작성하세요!
+`;
+        
+        const actualPromptForCreative = v620CreativePrompt;
+        console.log(`[📝 V620] 창작 장르 전용 프롬프트 사용! 길이: ${actualPromptForCreative.length}자`);
+        
         for (let attempt = 1; attempt <= apiMaxRetries; attempt++) {
           try {
             console.log(`[🔄 V510.3] 창작 장르 API 호출 시도 ${attempt}/${apiMaxRetries}...`);
-            creativeResult = await model.generateContent(debatePrompt);
+            creativeResult = await model.generateContent(actualPromptForCreative);
             
             // V404: Gemini 사용량 로깅
             const usageMetadata = (creativeResult.response as any).usageMetadata;
             const responseTextLen = creativeResult.response.text().length;
             logGeminiUsage({
               model: 'gemini-2.0-flash',
-              promptTokens: usageMetadata?.promptTokenCount || Math.ceil(debatePrompt.length / 4),
+              promptTokens: usageMetadata?.promptTokenCount || Math.ceil(actualPromptForCreative.length / 4),
               completionTokens: usageMetadata?.candidatesTokenCount || Math.ceil(responseTextLen / 4),
               feature: 'creative_scenario',
             }).catch(err => console.error('[V404] Creative scenario logging failed:', err));
@@ -11052,8 +11144,73 @@ ${isSummonScenario ? `
           throw new Error('V510.3: Creative genre API call failed');
         }
         
-        const creativeResponseText = creativeResult.response.text().trim();
+        let creativeResponseText = creativeResult.response.text().trim();
         console.log(`[✅ V510.3] 창작 장르 응답 생성 완료! 길이: ${creativeResponseText.length}자`);
+        
+        // 🎯 V620: 창작 장르 응답 길이 검증 및 재시도 (최대 2회)
+        const MIN_CREATIVE_LENGTH = 8000; // 최소 8000자 - 목표 달성 기준
+        const ACCEPTABLE_LENGTH = 5000; // 5000자 이상이면 허용 (재시도 후에도 8000 미달 시)
+        const MAX_LENGTH_RETRIES = 2;
+        
+        for (let lengthRetry = 0; lengthRetry < MAX_LENGTH_RETRIES && creativeResponseText.length < MIN_CREATIVE_LENGTH; lengthRetry++) {
+          console.log(`[⚠️ V620] 응답이 짧음 (${creativeResponseText.length}자 < ${MIN_CREATIVE_LENGTH}자) - 재시도 ${lengthRetry + 1}/${MAX_LENGTH_RETRIES}...`);
+          
+          // 더 강력한 길이 요구 프롬프트로 재시도
+          const lengthEnforcementPrompt = `
+🚨🚨🚨 CRITICAL LENGTH FAILURE - RETRY ${lengthRetry + 1}/${MAX_LENGTH_RETRIES} 🚨🚨🚨
+
+Your previous response was only ${creativeResponseText.length} characters.
+This is FAR BELOW the minimum requirement of 8000 characters!
+
+MANDATORY: Write a MUCH LONGER story. You MUST reach at least 8000 characters.
+
+${lengthRetry === 0 ? `
+Rules for this retry:
+1. Add MORE detailed scene descriptions (200-400 chars per paragraph)
+2. Add MORE dialogue exchanges (at least 30+ lines)
+3. Add MORE character internal thoughts and emotions
+4. Add MORE sensory details (sight, sound, smell, touch, taste)
+5. Expand EVERY scene - no shortcuts or summaries!
+` : `
+⚠️⚠️⚠️ FINAL RETRY - MAXIMUM EFFORT REQUIRED ⚠️⚠️⚠️
+This is your LAST CHANCE. If you fail again, the story will be rejected.
+Write AT LEAST 10,000 characters to be safe. Include:
+- 40+ paragraphs with 200-400 chars each
+- 50+ lines of dialogue
+- Extensive internal monologue for every character
+- Detailed sensory descriptions in every scene
+`}
+
+${actualPromptForCreative}
+`;
+          
+          try {
+            const retryResult = await model.generateContent(lengthEnforcementPrompt);
+            const retryResponseText = retryResult.response.text().trim();
+            console.log(`[🔄 V620] 재시도 ${lengthRetry + 1} 응답 길이: ${retryResponseText.length}자`);
+            
+            // 재시도 응답이 더 길면 사용
+            if (retryResponseText.length > creativeResponseText.length) {
+              creativeResponseText = retryResponseText;
+              console.log(`[✅ V620] 재시도 성공! 새 응답 길이: ${creativeResponseText.length}자`);
+            } else {
+              console.log(`[⚠️ V620] 재시도 응답이 더 짧거나 같음 - 원래 응답 유지`);
+              break; // 더 짧아지면 추가 재시도 중단
+            }
+          } catch (retryError) {
+            console.error(`[❌ V620] 재시도 ${lengthRetry + 1} 실패:`, retryError);
+            break; // 에러 시 재시도 중단
+          }
+        }
+        
+        // 최종 길이 로깅
+        if (creativeResponseText.length >= MIN_CREATIVE_LENGTH) {
+          console.log(`[✅ V620] 길이 요구사항 충족! 최종 길이: ${creativeResponseText.length}자 (목표: ${MIN_CREATIVE_LENGTH}자)`);
+        } else if (creativeResponseText.length >= ACCEPTABLE_LENGTH) {
+          console.log(`[⚠️ V620] 목표 미달이지만 허용 범위 (${creativeResponseText.length}자 >= ${ACCEPTABLE_LENGTH}자)`);
+        } else {
+          console.log(`[❌ V620] 길이 요구사항 미달! 최종 길이: ${creativeResponseText.length}자 (최소: ${ACCEPTABLE_LENGTH}자)`);
+        }
         
         // PERSONAS 블록 분리
         let narrativeText = creativeResponseText;
@@ -12055,7 +12212,8 @@ Previous response FAILED turn count validation!
     
     // 🎯 V10.5: 2~3인 고정 헤더 (엑스트라 난입 차단 강화) - 🌐 V38.0: Multi-language
     // 🎬 V131.0: targetTurnCount 전달하여 동적 턴 수 프롬프트 생성
-    const stakeholderEnforcementHeader = extractedProtagonists.length > 0
+    // 🎯 V620: 창작 장르에서는 턴 제한 없이 장편 자유형 생성
+    const stakeholderEnforcementHeader = extractedProtagonists.length > 0 && !isCreativeGenreGlobal
       ? langTemplates.stakeholderHeader(extractedProtagonists.join(', '), conflictPartyA, conflictPartyB, targetTurnCount)
       : '';
     
@@ -12647,8 +12805,45 @@ MANDATORY TONE RULES FOR INFERENCE MODE:
 - Use phrases like: "저라면...", "만약 제가 말할 수 있다면...", "개인적인 생각으로는..."
 - NEVER present as fact: Do NOT say "저는 이렇게 말했습니다" - say "저라면 이렇게 말하고 싶어요"
 - Acknowledge uncertainty: "정확한 입장은 아직 밝히지 않았지만..."
+
+${isCreativeGenreGlobal ? `
+═══════════════════════════════════════════════════════════════════════════════
+🚨🚨🚨 V620 OVERRIDE: LONG-FORM CREATIVE FICTION MODE 🚨🚨🚨
+═══════════════════════════════════════════════════════════════════════════════
+
+**IGNORE ALL DEBATE RULES ABOVE!** This is NOT a debate. You are writing a NOVEL.
+
+## MANDATORY REQUIREMENTS:
+1. **MINIMUM 8000자** (8000 characters) - NON-NEGOTIABLE!
+2. Write a COMPLETE story with beginning, middle, and end
+3. NO "|||" separators - this is prose, not debate turns!
+4. NO turn limits - write as long as needed!
+5. Structure: 기승전결 (도입→전개→위기→결말)
+
+## MUST INCLUDE:
+- Rich scene descriptions (200-400자 per paragraph)
+- 30+ lines of natural dialogue
+- Internal character thoughts and emotions
+- Vivid sensory details (sight, sound, smell, touch)
+- Dramatic tension and satisfying resolution
+
+## ABSOLUTELY FORBIDDEN:
+- Stories under 5000자 (complete failure!)
+- Debate format or turn structure
+- "To be continued" endings
+- Abrupt endings without resolution
+- Summaries instead of detailed scenes
+
+📏 **LENGTH CHECK:**
+- Under 3000자 = FAILURE (rewrite!)
+- 3000-5000자 = INSUFFICIENT (expand!)
+- 5000-8000자 = ACCEPTABLE (but aim higher!)
+- 8000자+ = SUCCESS! ✓
+` : ''}
 `;
   }
+  
+  // 🎯 V620: 사용하지 않는 creativeOnlyPrompt 제거 - v620CreativePrompt가 창작 장르 분기에서 직접 사용됨
   
   if (isFirstAppearance) {
     // 대화 맥락이 없을 때: 자기소개 모드
