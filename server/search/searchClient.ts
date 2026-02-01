@@ -11176,6 +11176,7 @@ ${searchContext}
         
         const actualPromptForCreative = v620CreativePrompt;
         console.log(`[📝 V620] 창작 장르 전용 프롬프트 사용! 길이: ${actualPromptForCreative.length}자`);
+        console.log(`[🌐 V620.1 DEBUG] sessionLanguage=${sessionLanguage}, targetLanguageName=${targetLanguageName}, prompt contains target: ${actualPromptForCreative.includes(targetLanguageName)}`);
         
         // 🚀 V620.2: 스트리밍 모드로 변경 - 실시간 글 표시
         let creativeResponseText = '';
