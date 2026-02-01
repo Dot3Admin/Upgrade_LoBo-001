@@ -1,4 +1,4 @@
-import { useState, type KeyboardEvent, type ChangeEvent } from "react";
+import { useState, useEffect, type KeyboardEvent, type ChangeEvent } from "react";
 import { X, User, Globe } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { getRandomPreset, type GenrePreset } from "@/constants/genrePresets";
@@ -6,14 +6,27 @@ import { getRandomPreset, type GenrePreset } from "@/constants/genrePresets";
 interface MyDeluHomeProps {
   onCreateNovel: (characters: string[], preset: GenrePreset) => void;
   onOpenArchive?: () => void;
-  onAddMe?: () => void;
+  onRequestAddMe?: () => void;
+  addMeName?: string | null;
 }
 
-export function MyDeluHome({ onCreateNovel, onOpenArchive, onAddMe }: MyDeluHomeProps) {
+export function MyDeluHome({ 
+  onCreateNovel, 
+  onOpenArchive, 
+  onRequestAddMe,
+  addMeName 
+}: MyDeluHomeProps) {
   const [characters, setCharacters] = useState<string[]>([]);
   const [inputValue, setInputValue] = useState("");
 
   const hasCharacters = characters.length > 0;
+
+  // 외부에서 '나' 추가 시 캐릭터 목록에 반영
+  useEffect(() => {
+    if (addMeName && !characters.includes(addMeName)) {
+      setCharacters((prev) => [...prev, addMeName]);
+    }
+  }, [addMeName]);
 
   const handleAddCharacter = (name: string) => {
     const trimmed = name.trim();
@@ -59,7 +72,7 @@ export function MyDeluHome({ onCreateNovel, onOpenArchive, onAddMe }: MyDeluHome
   };
 
   const handleAddMeClick = () => {
-    onAddMe?.();
+    onRequestAddMe?.();
   };
 
   const handleArchiveClick = () => {
