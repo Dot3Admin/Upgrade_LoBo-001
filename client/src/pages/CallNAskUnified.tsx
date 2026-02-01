@@ -206,8 +206,7 @@ import {
 import type { CharacterMetadata } from "@shared/schema";
 import { detectNarrativeLoop, generateAntiLoopHint } from "@/lib/narrativeLoopDetector";
 import { CharacterOnboardingModal } from "@/components/CharacterOnboardingModal";
-import { MyDeluHomeCard } from "@/components/MyDeluHomeCard";
-import { MyDeluBottomButtons } from "@/components/MyDeluBottomButtons";
+import { MyDeluCardStack } from "@/components/MyDeluCardStack";
 import { type GenrePreset, extractDirectInputValue } from "@/constants/genrePresets";
 
 // 🎭 V310.0: Character Trait Parsing - "이름(설정)" -> displayName + characterTrait
@@ -16098,55 +16097,47 @@ export default function CallNAskUnified({
       {/* 🎬 V521.1: HOME V2 - 새 폼 UI (Feature Flag) - 순서: 인물 -> +19 -> 장르 -> 드롭다운 */}
       {!isFollowUp && isHomeV2Enabled() && (
         <>
-          {/* 🎬 V640: myDelu 홈 리뉴얼 - 새 인물 카드 UI */}
+          {/* 🎬 V640: myDelu 홈 리뉴얼 - 카드 스택 UI */}
           {isMyDeluHomeRenewalEnabled() && (
-            <div className="space-y-3">
-              <MyDeluHomeCard
-                characters={characterInputChips}
-                onCharactersChange={setCharacterInputChips}
-                onAddMe={() => {
-                  if (!hasPersona) {
-                    setShowUserPersonaModal(true);
-                    return;
-                  }
-                  const meTranslation = t("callnask:characters.me");
-                  const meLabel = `${meTranslation}(${userPersona.alias})`;
-                  if (
-                    !characterInputChips.includes(meLabel) &&
-                    !characterInputChips.some((c) =>
-                      c.startsWith(`${meTranslation}(`),
-                    )
-                  ) {
-                    setCharacterInputChips((prev) => [...prev, meLabel]);
-                    trackAddMeToStory(selectedGenre || "unknown");
-                  }
-                }}
-                hasPersona={hasPersona}
-                meLabel={hasPersona ? `${t("callnask:characters.me")}(${userPersona.alias})` : ""}
-                parseDisplayName={parseCharacterDisplayName}
-              />
-              <MyDeluBottomButtons
-                hasCharacters={characterInputChips.length > 0}
-                onGenreClick={() => {
-                  // TODO: 장르 카드 확장 (2단계에서 구현)
-                  console.log("[myDelu] Genre card clicked");
-                }}
-                onPlotPreviewClick={() => {
-                  // TODO: 줄거리 미리보기 카드 확장 (3단계에서 구현)
-                  console.log("[myDelu] Plot preview clicked");
-                }}
-                onStorageClick={() => {
-                  // TODO: 보관함으로 이동
-                  console.log("[myDelu] Storage clicked");
-                }}
-                onCreateStoryClick={() => {
-                  if (characterInputChips.length >= 2) {
-                    handleAutofillAndGenerate();
-                  }
-                }}
-                isCreating={scenarioMutation.isPending}
-              />
-            </div>
+            <MyDeluCardStack
+              characters={characterInputChips}
+              onCharactersChange={setCharacterInputChips}
+              onAddMe={() => {
+                if (!hasPersona) {
+                  setShowUserPersonaModal(true);
+                  return;
+                }
+                const meTranslation = t("callnask:characters.me");
+                const meLabel = `${meTranslation}(${userPersona.alias})`;
+                if (
+                  !characterInputChips.includes(meLabel) &&
+                  !characterInputChips.some((c) =>
+                    c.startsWith(`${meTranslation}(`),
+                  )
+                ) {
+                  setCharacterInputChips((prev) => [...prev, meLabel]);
+                  trackAddMeToStory(selectedGenre || "unknown");
+                }
+              }}
+              hasPersona={hasPersona}
+              meLabel={hasPersona ? `${t("callnask:characters.me")}(${userPersona.alias})` : ""}
+              parseDisplayName={parseCharacterDisplayName}
+              onGenreClick={() => {
+                console.log("[myDelu] Genre card clicked");
+              }}
+              onPlotPreviewClick={() => {
+                console.log("[myDelu] Plot preview clicked");
+              }}
+              onStorageClick={() => {
+                console.log("[myDelu] Storage clicked");
+              }}
+              onCreateStoryClick={() => {
+                if (characterInputChips.length >= 2) {
+                  handleAutofillAndGenerate();
+                }
+              }}
+              isCreating={scenarioMutation.isPending}
+            />
           )}
           {/* 1. Characters (인물) - 맨 위 (V640 리뉴얼 비활성화 시에만) */}
           {!isMyDeluHomeRenewalEnabled() && (
