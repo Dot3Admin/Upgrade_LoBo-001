@@ -13489,7 +13489,8 @@ export default function CallNAskUnified({
     
     // 🎬 V603: 기본 장르를 "romance"로 설정 - "fanfic"은 메타 픽션 유발
     const effectiveGenre = (fanficOptions).genre || "romance";
-    const genreLabel = genreLabels[effectiveGenre] || genreLabels["romance"] || "로맨스";
+    // V640: capturedPreset의 label을 우선 사용 (예: "혐관 오피스"), 없으면 genreLabels 폴백
+    const genreLabel = capturedPreset?.label || genreLabels[effectiveGenre] || genreLabels["romance"] || "로맨스";
     
     // 🎬 V603: 정식 제목 형식 - "[인물]의 [장르]" (예: 준, 수의 로맨스)
     const officialTitle = `${characterNames}의 ${genreLabel}`;
