@@ -4368,7 +4368,6 @@ export default function CallNAskUnified({
   const [showCharacterOnboarding, setShowCharacterOnboarding] = useState(false);
   const [isFirstVisit, setIsFirstVisit] = useState(false);
   const [showMyDeluHome, setShowMyDeluHome] = useState(true); // V650: 새 홈 화면
-  const [myDeluAddMeName, setMyDeluAddMeName] = useState<string | null>(null); // V650: 나 추가용
 
 
   // 🎬 V599: 첫 방문 체크 및 온보딩 모달 표시
@@ -18017,14 +18016,7 @@ export default function CallNAskUnified({
       {/* 🎭 V500.0: Phase 5 - 유저 프로필(나) 설정 모달 */}
       <UserPersonaModal
         open={showUserPersonaModal}
-        onOpenChange={(open) => {
-          setShowUserPersonaModal(open);
-          // V650: 프로필 모달이 닫힐 때, MyDeluHome에서 '나' 추가 요청한 경우 처리
-          if (!open && showMyDeluHome && userPersona?.alias && !myDeluAddMeName) {
-            const meLabel = `나(${userPersona.alias})`;
-            setMyDeluAddMeName(meLabel);
-          }
-        }}
+        onOpenChange={setShowUserPersonaModal}
       />
       {/* 🎭 V2.0: 필명(닉네임) 설정 모달 */}
       <Dialog open={showNicknameModal} onOpenChange={setShowNicknameModal}>
@@ -25652,21 +25644,12 @@ export default function CallNAskUnified({
               onCreateNovel={handleMyDeluCreateNovel}
               onOpenArchive={() => {
                 console.log("[V650] Archive button clicked");
-                setShowMyDeluHome(false);
-                setShowFanficLibrary(true);
+                // TODO: 보관함 기능 연결
               }}
-              onRequestAddMe={() => {
+              onAddMe={() => {
                 console.log("[V650] Add Me button clicked");
-                if (userPersona?.alias) {
-                  // 프로필이 설정되어 있으면 '나(별칭)' 추가
-                  const meLabel = `나(${userPersona.alias})`;
-                  setMyDeluAddMeName(meLabel);
-                } else {
-                  // 프로필이 없으면 프로필 설정 모달 열기
-                  setShowUserPersonaModal(true);
-                }
+                // TODO: 나 추가 기능 연결
               }}
-              addMeName={myDeluAddMeName}
             />
           </div>
         )}
