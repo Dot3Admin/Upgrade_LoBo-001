@@ -424,13 +424,13 @@ export function MyDeluHome({
           className="absolute inset-x-0 z-20 mx-4 rounded-t-xl overflow-hidden"
           style={{ 
             top: (isGenreExpanded || isPlotExpanded) ? "72px" : "auto",
-            bottom: (isGenreExpanded || isPlotExpanded) ? "auto" : "55px", 
+            bottom: isGenreExpanded ? "110px" : (isPlotExpanded ? "auto" : "55px"), 
             height: isGenreExpanded ? "auto" : "55px",
             transition: "all 0.15s ease-out"
           }}
         >
           <div 
-            className={`h-full flex flex-col shadow-lg transition-all overflow-hidden ${
+            className={`h-full flex flex-col shadow-lg transition-all ${
               hasMinCharacters 
                 ? "bg-[#1a3a5a]" 
                 : "bg-[#1a3a5a]/70"
