@@ -103,7 +103,7 @@
     "continueGenerate": "계속 생성",
     "sceneGenerate": "씬 생성",
     "sceneTransitionBtn": "AI 스토리 흐름",
-    "selectDevelopment": "전개 방식 선택",
+    "selectDevelopment": "스토리 전개 방식 선택",
     "scene": "Scene",
     "turns": "턴",
     "authorWriting": "작가가 Scene {{scene}}을 집필 중입니다...",
