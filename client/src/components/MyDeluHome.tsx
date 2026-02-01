@@ -326,7 +326,7 @@ export function MyDeluHome({
           className="absolute inset-x-0 z-10 mx-4"
           style={{ 
             top: "16px", 
-            bottom: "110px"
+            bottom: "95px"
           }}
         >
           <div className="bg-[#e8a4b8] rounded-t-2xl h-full flex flex-col overflow-hidden shadow-lg">
@@ -424,7 +424,7 @@ export function MyDeluHome({
           className="absolute inset-x-0 z-20 mx-4 rounded-t-xl overflow-hidden"
           style={{ 
             top: (isGenreExpanded || isPlotExpanded) ? "72px" : "auto",
-            bottom: isGenreExpanded ? "55px" : (isPlotExpanded ? "auto" : "55px"), 
+            bottom: isGenreExpanded ? "40px" : (isPlotExpanded ? "auto" : "40px"), 
             height: isGenreExpanded ? "auto" : "55px",
             transition: "all 0.15s ease-out"
           }}
