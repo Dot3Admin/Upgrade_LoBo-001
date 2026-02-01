@@ -7160,420 +7160,24 @@ export default function CallNAskUnified({
           }),
         });
 
+
         if (response.ok) {
           const { time, location, plot, worldview, coreSituation } =
             await response.json();
-          // 🎬 V623.1: AI 추천에서 plot/worldview가 없으면 이전 씬 값 사용
-          const lastScene = sceneHistory.length > 0 ? sceneHistory[sceneHistory.length - 1] : null;
-          const fallbackWorldview = lastScene?.settings?.worldview || scenarioFields.worldview || "";
-          const fallbackPlot = lastScene?.settings?.plot || "";
-          
           setDirectorsNoteFields((prev) => ({
             ...prev,
             coreSituation: coreSituation || prev.coreSituation,
             time: time || prev.time,
             location: location || prev.location,
-            plot: plot || prev.plot || fallbackPlot,
-            worldview: worldview || prev.worldview || fallbackWorldview,
+            plot: plot || prev.plot,
+            worldview: worldview || prev.worldview,
           }));
-          console.log(`[🎬 V623.1] AI Recommendation applied (${targetMode}):`, {
+          console.log(`[🎬 V325] AI Recommendation applied (${targetMode}):`, {
             coreSituation,
             time,
             location,
-            plot: plot || fallbackPlot,
-            worldview: worldview || fallbackWorldview,
-          });
-        if (response.ok) {
-          const { time, location, plot, worldview, coreSituation } =
-            await response.json();
-          // 🎬 V623.1: AI 추천에서 plot/worldview가 없으면 이전 씬 값 사용
-          const lastScene = sceneHistory.length > 0 ? sceneHistory[sceneHistory.length - 1] : null;
-          const fallbackWorldview = lastScene?.settings?.worldview || scenarioFields.worldview || "";
-          const fallbackPlot = lastScene?.settings?.plot || "";
-          
-          setDirectorsNoteFields((prev) => ({
-            ...prev,
-            coreSituation: coreSituation || prev.coreSituation,
-            time: time || prev.time,
-            location: location || prev.location,
-            plot: plot || prev.plot || fallbackPlot,
-            worldview: worldview || prev.worldview || fallbackWorldview,
-          }));
-          console.log(`[🎬 V623.1] AI Recommendation applied (${targetMode}):`, {
-            coreSituation,
-            time,
-            location,
-            plot: plot || fallbackPlot,
-            worldview: worldview || fallbackWorldview,
-          });
-        if (response.ok) {
-          const { time, location, plot, worldview, coreSituation } =
-            await response.json();
-          // 🎬 V623.1: AI 추천에서 plot/worldview가 없으면 이전 씬 값 사용
-          const lastScene = sceneHistory.length > 0 ? sceneHistory[sceneHistory.length - 1] : null;
-          const fallbackWorldview = lastScene?.settings?.worldview || scenarioFields.worldview || "";
-          const fallbackPlot = lastScene?.settings?.plot || "";
-          
-          setDirectorsNoteFields((prev) => ({
-            ...prev,
-            coreSituation: coreSituation || prev.coreSituation,
-            time: time || prev.time,
-            location: location || prev.location,
-            plot: plot || prev.plot || fallbackPlot,
-            worldview: worldview || prev.worldview || fallbackWorldview,
-          }));
-          console.log(`[🎬 V623.1] AI Recommendation applied (${targetMode}):`, {
-            coreSituation,
-            time,
-            location,
-            plot: plot || fallbackPlot,
-            worldview: worldview || fallbackWorldview,
-          });
-        if (response.ok) {
-          const { time, location, plot, worldview, coreSituation } =
-            await response.json();
-          // 🎬 V623.1: AI 추천에서 plot/worldview가 없으면 이전 씬 값 사용
-          const lastScene = sceneHistory.length > 0 ? sceneHistory[sceneHistory.length - 1] : null;
-          const fallbackWorldview = lastScene?.settings?.worldview || scenarioFields.worldview || "";
-          const fallbackPlot = lastScene?.settings?.plot || "";
-          
-          setDirectorsNoteFields((prev) => ({
-            ...prev,
-            coreSituation: coreSituation || prev.coreSituation,
-            time: time || prev.time,
-            location: location || prev.location,
-            plot: plot || prev.plot || fallbackPlot,
-            worldview: worldview || prev.worldview || fallbackWorldview,
-          }));
-          console.log(`[🎬 V623.1] AI Recommendation applied (${targetMode}):`, {
-            coreSituation,
-            time,
-            location,
-            plot: plot || fallbackPlot,
-            worldview: worldview || fallbackWorldview,
-          });
-        if (response.ok) {
-          const { time, location, plot, worldview, coreSituation } =
-            await response.json();
-          // 🎬 V623.1: AI 추천에서 plot/worldview가 없으면 이전 씬 값 사용
-          const lastScene = sceneHistory.length > 0 ? sceneHistory[sceneHistory.length - 1] : null;
-          const fallbackWorldview = lastScene?.settings?.worldview || scenarioFields.worldview || "";
-          const fallbackPlot = lastScene?.settings?.plot || "";
-          
-          setDirectorsNoteFields((prev) => ({
-            ...prev,
-            coreSituation: coreSituation || prev.coreSituation,
-            time: time || prev.time,
-            location: location || prev.location,
-            plot: plot || prev.plot || fallbackPlot,
-            worldview: worldview || prev.worldview || fallbackWorldview,
-          }));
-          console.log(`[🎬 V623.1] AI Recommendation applied (${targetMode}):`, {
-            coreSituation,
-            time,
-            location,
-            plot: plot || fallbackPlot,
-            worldview: worldview || fallbackWorldview,
-          });
-        if (response.ok) {
-          const { time, location, plot, worldview, coreSituation } =
-            await response.json();
-          // 🎬 V623.1: AI 추천에서 plot/worldview가 없으면 이전 씬 값 사용
-          const lastScene = sceneHistory.length > 0 ? sceneHistory[sceneHistory.length - 1] : null;
-          const fallbackWorldview = lastScene?.settings?.worldview || scenarioFields.worldview || "";
-          const fallbackPlot = lastScene?.settings?.plot || "";
-          
-          setDirectorsNoteFields((prev) => ({
-            ...prev,
-            coreSituation: coreSituation || prev.coreSituation,
-            time: time || prev.time,
-            location: location || prev.location,
-            plot: plot || prev.plot || fallbackPlot,
-            worldview: worldview || prev.worldview || fallbackWorldview,
-          }));
-          console.log(`[🎬 V623.1] AI Recommendation applied (${targetMode}):`, {
-            coreSituation,
-            time,
-            location,
-            plot: plot || fallbackPlot,
-            worldview: worldview || fallbackWorldview,
-          });
-        if (response.ok) {
-          const { time, location, plot, worldview, coreSituation } =
-            await response.json();
-          // 🎬 V623.1: AI 추천에서 plot/worldview가 없으면 이전 씬 값 사용
-          const lastScene = sceneHistory.length > 0 ? sceneHistory[sceneHistory.length - 1] : null;
-          const fallbackWorldview = lastScene?.settings?.worldview || scenarioFields.worldview || "";
-          const fallbackPlot = lastScene?.settings?.plot || "";
-          
-          setDirectorsNoteFields((prev) => ({
-            ...prev,
-            coreSituation: coreSituation || prev.coreSituation,
-            time: time || prev.time,
-            location: location || prev.location,
-            plot: plot || prev.plot || fallbackPlot,
-            worldview: worldview || prev.worldview || fallbackWorldview,
-          }));
-          console.log(`[🎬 V623.1] AI Recommendation applied (${targetMode}):`, {
-            coreSituation,
-            time,
-            location,
-            plot: plot || fallbackPlot,
-            worldview: worldview || fallbackWorldview,
-          });
-        if (response.ok) {
-          const { time, location, plot, worldview, coreSituation } =
-            await response.json();
-          // 🎬 V623.1: AI 추천에서 plot/worldview가 없으면 이전 씬 값 사용
-          const lastScene = sceneHistory.length > 0 ? sceneHistory[sceneHistory.length - 1] : null;
-          const fallbackWorldview = lastScene?.settings?.worldview || scenarioFields.worldview || "";
-          const fallbackPlot = lastScene?.settings?.plot || "";
-          
-          setDirectorsNoteFields((prev) => ({
-            ...prev,
-            coreSituation: coreSituation || prev.coreSituation,
-            time: time || prev.time,
-            location: location || prev.location,
-            plot: plot || prev.plot || fallbackPlot,
-            worldview: worldview || prev.worldview || fallbackWorldview,
-          }));
-          console.log(`[🎬 V623.1] AI Recommendation applied (${targetMode}):`, {
-            coreSituation,
-            time,
-            location,
-            plot: plot || fallbackPlot,
-            worldview: worldview || fallbackWorldview,
-          });
-        if (response.ok) {
-          const { time, location, plot, worldview, coreSituation } =
-            await response.json();
-          // 🎬 V623.1: AI 추천에서 plot/worldview가 없으면 이전 씬 값 사용
-          const lastScene = sceneHistory.length > 0 ? sceneHistory[sceneHistory.length - 1] : null;
-          const fallbackWorldview = lastScene?.settings?.worldview || scenarioFields.worldview || "";
-          const fallbackPlot = lastScene?.settings?.plot || "";
-          
-          setDirectorsNoteFields((prev) => ({
-            ...prev,
-            coreSituation: coreSituation || prev.coreSituation,
-            time: time || prev.time,
-            location: location || prev.location,
-            plot: plot || prev.plot || fallbackPlot,
-            worldview: worldview || prev.worldview || fallbackWorldview,
-          }));
-          console.log(`[🎬 V623.1] AI Recommendation applied (${targetMode}):`, {
-            coreSituation,
-            time,
-            location,
-            plot: plot || fallbackPlot,
-            worldview: worldview || fallbackWorldview,
-          });
-        if (response.ok) {
-          const { time, location, plot, worldview, coreSituation } =
-            await response.json();
-          // 🎬 V623.1: AI 추천에서 plot/worldview가 없으면 이전 씬 값 사용
-          const lastScene = sceneHistory.length > 0 ? sceneHistory[sceneHistory.length - 1] : null;
-          const fallbackWorldview = lastScene?.settings?.worldview || scenarioFields.worldview || "";
-          const fallbackPlot = lastScene?.settings?.plot || "";
-          
-          setDirectorsNoteFields((prev) => ({
-            ...prev,
-            coreSituation: coreSituation || prev.coreSituation,
-            time: time || prev.time,
-            location: location || prev.location,
-            plot: plot || prev.plot || fallbackPlot,
-            worldview: worldview || prev.worldview || fallbackWorldview,
-          }));
-          console.log(`[🎬 V623.1] AI Recommendation applied (${targetMode}):`, {
-            coreSituation,
-            time,
-            location,
-            plot: plot || fallbackPlot,
-            worldview: worldview || fallbackWorldview,
-          });
-        if (response.ok) {
-          const { time, location, plot, worldview, coreSituation } =
-            await response.json();
-          // 🎬 V623.1: AI 추천에서 plot/worldview가 없으면 이전 씬 값 사용
-          const lastScene = sceneHistory.length > 0 ? sceneHistory[sceneHistory.length - 1] : null;
-          const fallbackWorldview = lastScene?.settings?.worldview || scenarioFields.worldview || "";
-          const fallbackPlot = lastScene?.settings?.plot || "";
-          
-          setDirectorsNoteFields((prev) => ({
-            ...prev,
-            coreSituation: coreSituation || prev.coreSituation,
-            time: time || prev.time,
-            location: location || prev.location,
-            plot: plot || prev.plot || fallbackPlot,
-            worldview: worldview || prev.worldview || fallbackWorldview,
-          }));
-          console.log(`[🎬 V623.1] AI Recommendation applied (${targetMode}):`, {
-            coreSituation,
-            time,
-            location,
-            plot: plot || fallbackPlot,
-            worldview: worldview || fallbackWorldview,
-          });
-        if (response.ok) {
-          const { time, location, plot, worldview, coreSituation } =
-            await response.json();
-          // 🎬 V623.1: AI 추천에서 plot/worldview가 없으면 이전 씬 값 사용
-          const lastScene = sceneHistory.length > 0 ? sceneHistory[sceneHistory.length - 1] : null;
-          const fallbackWorldview = lastScene?.settings?.worldview || scenarioFields.worldview || "";
-          const fallbackPlot = lastScene?.settings?.plot || "";
-          
-          setDirectorsNoteFields((prev) => ({
-            ...prev,
-            coreSituation: coreSituation || prev.coreSituation,
-            time: time || prev.time,
-            location: location || prev.location,
-            plot: plot || prev.plot || fallbackPlot,
-            worldview: worldview || prev.worldview || fallbackWorldview,
-          }));
-          console.log(`[🎬 V623.1] AI Recommendation applied (${targetMode}):`, {
-            coreSituation,
-            time,
-            location,
-            plot: plot || fallbackPlot,
-            worldview: worldview || fallbackWorldview,
-          });
-        if (response.ok) {
-          const { time, location, plot, worldview, coreSituation } =
-            await response.json();
-          // 🎬 V623.1: AI 추천에서 plot/worldview가 없으면 이전 씬 값 사용
-          const lastScene = sceneHistory.length > 0 ? sceneHistory[sceneHistory.length - 1] : null;
-          const fallbackWorldview = lastScene?.settings?.worldview || scenarioFields.worldview || "";
-          const fallbackPlot = lastScene?.settings?.plot || "";
-          
-          setDirectorsNoteFields((prev) => ({
-            ...prev,
-            coreSituation: coreSituation || prev.coreSituation,
-            time: time || prev.time,
-            location: location || prev.location,
-            plot: plot || prev.plot || fallbackPlot,
-            worldview: worldview || prev.worldview || fallbackWorldview,
-          }));
-          console.log(`[🎬 V623.1] AI Recommendation applied (${targetMode}):`, {
-            coreSituation,
-            time,
-            location,
-            plot: plot || fallbackPlot,
-            worldview: worldview || fallbackWorldview,
-          });
-        if (response.ok) {
-          const { time, location, plot, worldview, coreSituation } =
-            await response.json();
-          // 🎬 V623.1: AI 추천에서 plot/worldview가 없으면 이전 씬 값 사용
-          const lastScene = sceneHistory.length > 0 ? sceneHistory[sceneHistory.length - 1] : null;
-          const fallbackWorldview = lastScene?.settings?.worldview || scenarioFields.worldview || "";
-          const fallbackPlot = lastScene?.settings?.plot || "";
-          
-          setDirectorsNoteFields((prev) => ({
-            ...prev,
-            coreSituation: coreSituation || prev.coreSituation,
-            time: time || prev.time,
-            location: location || prev.location,
-            plot: plot || prev.plot || fallbackPlot,
-            worldview: worldview || prev.worldview || fallbackWorldview,
-          }));
-          console.log(`[🎬 V623.1] AI Recommendation applied (${targetMode}):`, {
-            coreSituation,
-            time,
-            location,
-            plot: plot || fallbackPlot,
-            worldview: worldview || fallbackWorldview,
-          });
-        if (response.ok) {
-          const { time, location, plot, worldview, coreSituation } =
-            await response.json();
-          // 🎬 V623.1: AI 추천에서 plot/worldview가 없으면 이전 씬 값 사용
-          const lastScene = sceneHistory.length > 0 ? sceneHistory[sceneHistory.length - 1] : null;
-          const fallbackWorldview = lastScene?.settings?.worldview || scenarioFields.worldview || "";
-          const fallbackPlot = lastScene?.settings?.plot || "";
-          
-          setDirectorsNoteFields((prev) => ({
-            ...prev,
-            coreSituation: coreSituation || prev.coreSituation,
-            time: time || prev.time,
-            location: location || prev.location,
-            plot: plot || prev.plot || fallbackPlot,
-            worldview: worldview || prev.worldview || fallbackWorldview,
-          }));
-          console.log(`[🎬 V623.1] AI Recommendation applied (${targetMode}):`, {
-            coreSituation,
-            time,
-            location,
-            plot: plot || fallbackPlot,
-            worldview: worldview || fallbackWorldview,
-          });
-        if (response.ok) {
-          const { time, location, plot, worldview, coreSituation } =
-            await response.json();
-          // 🎬 V623.1: AI 추천에서 plot/worldview가 없으면 이전 씬 값 사용
-          const lastScene = sceneHistory.length > 0 ? sceneHistory[sceneHistory.length - 1] : null;
-          const fallbackWorldview = lastScene?.settings?.worldview || scenarioFields.worldview || "";
-          const fallbackPlot = lastScene?.settings?.plot || "";
-          
-          setDirectorsNoteFields((prev) => ({
-            ...prev,
-            coreSituation: coreSituation || prev.coreSituation,
-            time: time || prev.time,
-            location: location || prev.location,
-            plot: plot || prev.plot || fallbackPlot,
-            worldview: worldview || prev.worldview || fallbackWorldview,
-          }));
-          console.log(`[🎬 V623.1] AI Recommendation applied (${targetMode}):`, {
-            coreSituation,
-            time,
-            location,
-            plot: plot || fallbackPlot,
-            worldview: worldview || fallbackWorldview,
-          });
-        if (response.ok) {
-          const { time, location, plot, worldview, coreSituation } =
-            await response.json();
-          // 🎬 V623.1: AI 추천에서 plot/worldview가 없으면 이전 씬 값 사용
-          const lastScene = sceneHistory.length > 0 ? sceneHistory[sceneHistory.length - 1] : null;
-          const fallbackWorldview = lastScene?.settings?.worldview || scenarioFields.worldview || "";
-          const fallbackPlot = lastScene?.settings?.plot || "";
-          
-          setDirectorsNoteFields((prev) => ({
-            ...prev,
-            coreSituation: coreSituation || prev.coreSituation,
-            time: time || prev.time,
-            location: location || prev.location,
-            plot: plot || prev.plot || fallbackPlot,
-            worldview: worldview || prev.worldview || fallbackWorldview,
-          }));
-          console.log(`[🎬 V623.1] AI Recommendation applied (${targetMode}):`, {
-            coreSituation,
-            time,
-            location,
-            plot: plot || fallbackPlot,
-            worldview: worldview || fallbackWorldview,
-          });
-        if (response.ok) {
-          const { time, location, plot, worldview, coreSituation } =
-            await response.json();
-          // 🎬 V623.1: AI 추천에서 plot/worldview가 없으면 이전 씬 값 사용
-          const lastScene = sceneHistory.length > 0 ? sceneHistory[sceneHistory.length - 1] : null;
-          const fallbackWorldview = lastScene?.settings?.worldview || scenarioFields.worldview || "";
-          const fallbackPlot = lastScene?.settings?.plot || "";
-          
-          setDirectorsNoteFields((prev) => ({
-            ...prev,
-            coreSituation: coreSituation || prev.coreSituation,
-            time: time || prev.time,
-            location: location || prev.location,
-            plot: plot || prev.plot || fallbackPlot,
-            worldview: worldview || prev.worldview || fallbackWorldview,
-          }));
-          console.log(`[🎬 V623.1] AI Recommendation applied (${targetMode}):`, {
-            coreSituation,
-            time,
-            location,
-            plot: plot || fallbackPlot,
-            worldview: worldview || fallbackWorldview,
-          });
+            plot,
+            worldview,
           });
 
 
@@ -8558,7 +8162,9 @@ export default function CallNAskUnified({
     isProcessingQueueRef.current = false;
     lastDisplayedIdRef.current = 0;
     setIsWaitingForResponse(false);
-    isWaitingForResponseRef.current = false;
+    isWaitingForResponseRef.current = true;
+      generationStartCountRef.current = displayedMessages.length;
+      indicatorHideTriggeredRef.current = false;
     setLoadingPerspectives(false);
     setExpandingSpeaker(null);
     setSpeakerChips([]);
@@ -8709,7 +8315,9 @@ export default function CallNAskUnified({
     isProcessingQueueRef.current = false;
     lastDisplayedIdRef.current = 0;
     setIsWaitingForResponse(false);
-    isWaitingForResponseRef.current = false;
+    isWaitingForResponseRef.current = true;
+      generationStartCountRef.current = displayedMessages.length;
+      indicatorHideTriggeredRef.current = false;
     setLoadingPerspectives(false);
     setExpandingSpeaker(null);
     setSpeakerChips([]);
@@ -11315,7 +10923,10 @@ export default function CallNAskUnified({
     if (displayedMessages.length >= 2 && isWaitingForResponse) {
       console.log(`[V612_LOG] DIRECT FIX: msgCount=${displayedMessages.length} >= 2 - forcing isWaitingForResponse=false`);
       setIsWaitingForResponse(false);
-      isWaitingForResponseRef.current = false;
+      isWaitingForResponseRef.current = true;
+      generationStartCountRef.current = displayedMessages.length;
+      indicatorHideTriggeredRef.current = false;
+      indicatorHideTriggeredRef.current = true;
       setGenerationProgress(null);
       setGeneratingSceneNumber(null);
       hasShownTimeoutWarning.current = false;
@@ -11339,8 +10950,11 @@ export default function CallNAskUnified({
       console.log(`[V614] AI message detected - isWaitingForResponse=false + hiding indicator (startCount=${startCount}, total=${displayedMessages.length})`);
       // 🎬 V613.1: AI 메시지 도착 시 isWaitingForResponse 해제 - 폴링 0.5초에서 3초로 복귀
       setIsWaitingForResponse(false);
-      isWaitingForResponseRef.current = false;
+      isWaitingForResponseRef.current = true;
+      generationStartCountRef.current = displayedMessages.length;
+      indicatorHideTriggeredRef.current = false;
       indicatorHideTriggeredRef.current = true;
+      
       // AI 메시지가 화면에 표시된 후 즉시 인디케이터 숨김
       setGenerationProgress(null);
       setGeneratingSceneNumber(null);
@@ -12209,7 +11823,9 @@ export default function CallNAskUnified({
         newMessages.forEach((m) => queuedIdsRef.current.delete(m.id));
         isProcessingQueueRef.current = false;
         setIsWaitingForResponse(false);
-    isWaitingForResponseRef.current = false;
+        isWaitingForResponseRef.current = true;
+      generationStartCountRef.current = displayedMessages.length;
+      indicatorHideTriggeredRef.current = false;
         console.log(
           `[🎬 Step 44] 초기 로드 완료: ${sessionFilteredMessages.length}개 메시지 표시`,
         );
@@ -13507,7 +13123,9 @@ export default function CallNAskUnified({
       if (!isComponentMountedRef.current) return;
       if (isResettingRef.current) return; // 🛑 Step 122
       setIsWaitingForResponse(false);
-    isWaitingForResponseRef.current = false;
+      isWaitingForResponseRef.current = true;
+      generationStartCountRef.current = displayedMessages.length;
+      indicatorHideTriggeredRef.current = false;
       lastMessageIdWhenSent.current = -1;
       toast({
         title: "오류",
@@ -13677,7 +13295,9 @@ export default function CallNAskUnified({
       // 🎯 Step 59: 증거 없는 인물 요청 - 소환 거부 처리
       if (data?.declined === true && data?.declinedCharacter) {
         setIsWaitingForResponse(false);
-    isWaitingForResponseRef.current = false;
+        isWaitingForResponseRef.current = true;
+      generationStartCountRef.current = displayedMessages.length;
+      indicatorHideTriggeredRef.current = false;
         lastMessageIdWhenSent.current = -1;
         // 인물이 해당 주제에 대해 발언한 기록이 없음
         toast({
@@ -13704,7 +13324,9 @@ export default function CallNAskUnified({
         data?.errorCode === "NO_PERSPECTIVES_FOUND"
       ) {
         setIsWaitingForResponse(false);
-    isWaitingForResponseRef.current = false;
+        isWaitingForResponseRef.current = true;
+      generationStartCountRef.current = displayedMessages.length;
+      indicatorHideTriggeredRef.current = false;
         lastMessageIdWhenSent.current = -1;
         // 🎯 Step 58: 후속 질문 여부에 따라 다른 메시지
         const isFollowUpError = displayedMessages.length > 0;
@@ -13772,6 +13394,10 @@ export default function CallNAskUnified({
     return () => window.removeEventListener("beforeunload", handleBeforeUnload);
   }, [scenarioMutation.isPending]);
 
+      isWaitingForResponseRef.current = true;
+      generationStartCountRef.current = displayedMessages.length;
+      indicatorHideTriggeredRef.current = false;
+      lastMessageIdWhenSent.current = -1; // Step 28: 에러 시 리셋 (-1 = 미설정)
 
       // 🎭 Step 57 + Step 58: 몰입감 있는 에러 메시지
       const errorMessage =
@@ -14163,7 +13789,9 @@ export default function CallNAskUnified({
     onSuccess: (data) => {
       if (!isComponentMountedRef.current) return; // 🛑 Step 86: 마운트 체크
       setIsWaitingForResponse(false);
-    isWaitingForResponseRef.current = false;
+      isWaitingForResponseRef.current = true;
+      generationStartCountRef.current = displayedMessages.length;
+      indicatorHideTriggeredRef.current = false;
       setExpandingSpeaker(null);
 
       // 🚫 Step 60 Strict Fact-Check: Handle SUMMON_FAILED
@@ -14229,7 +13857,9 @@ export default function CallNAskUnified({
       }
       if (!isComponentMountedRef.current) return;
       setIsWaitingForResponse(false);
-    isWaitingForResponseRef.current = false;
+      isWaitingForResponseRef.current = true;
+      generationStartCountRef.current = displayedMessages.length;
+      indicatorHideTriggeredRef.current = false;
       setExpandingSpeaker(null);
       toast({
         title: "발언 생성 실패",
@@ -16252,7 +15882,9 @@ export default function CallNAskUnified({
           `[🔄 LOADING END] Step 32: New AI message! (storedId: ${lastMessageIdWhenSent.current}, newId: ${lastMessage.id}, isScenario: ${isScenarioMessage})`,
         );
         setIsWaitingForResponse(false);
-    isWaitingForResponseRef.current = false;
+        isWaitingForResponseRef.current = true;
+      generationStartCountRef.current = displayedMessages.length;
+      indicatorHideTriggeredRef.current = false;
         lastMessageIdWhenSent.current = -1; // 리셋 (-1 = 미설정)
       } else if (
         isAnchorTeaser &&
@@ -16291,7 +15923,9 @@ export default function CallNAskUnified({
     // 120초 후 최종 타임아웃 (백엔드 처리 시간 고려)
     const timeoutId = setTimeout(() => {
       setIsWaitingForResponse(false);
-    isWaitingForResponseRef.current = false;
+      isWaitingForResponseRef.current = true;
+      generationStartCountRef.current = displayedMessages.length;
+      indicatorHideTriggeredRef.current = false;
       lastMessageIdWhenSent.current = -1; // Step 28: 타임아웃 시 리셋 (-1 = 미설정)
       hasShownTimeoutWarning.current = false;
       toast({
