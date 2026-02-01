@@ -185,7 +185,7 @@ export function MyDeluHome({
           className="absolute inset-x-0 z-10 mx-4"
           style={{ 
             top: "16px", 
-            bottom: isGenreExpanded ? "calc(100% - 130px)" : "110px",
+            bottom: isGenreExpanded ? "calc(100% - 72px)" : "110px",
             transition: "bottom 0.3s ease-in-out"
           }}
         >
