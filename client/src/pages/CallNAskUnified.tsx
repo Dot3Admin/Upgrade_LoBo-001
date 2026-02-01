@@ -18957,7 +18957,7 @@ export default function CallNAskUnified({
                   const syntheticEvent = { preventDefault: () => {} } as React.FormEvent;
                   handleSubmit(syntheticEvent);
                 }}
-                onOpenStorage={() => navigate("/callnask")}
+                onOpenStorage={() => window.location.href = "/callnask"}
                 hasPersona={hasPersona}
                 userPersona={userPersona}
                 onOpenPersonaModal={() => setShowUserPersonaModal(true)}
