@@ -206,6 +206,7 @@ import {
 import type { CharacterMetadata } from "@shared/schema";
 import { detectNarrativeLoop, generateAntiLoopHint } from "@/lib/narrativeLoopDetector";
 import { CharacterOnboardingModal } from "@/components/CharacterOnboardingModal";
+import { MyDeluHome } from "@/components/MyDeluHome";
 import { type GenrePreset, extractDirectInputValue } from "@/constants/genrePresets";
 
 // 🎭 V310.0: Character Trait Parsing - "이름(설정)" -> displayName + characterTrait
@@ -4366,6 +4367,7 @@ export default function CallNAskUnified({
   // 🎬 V599: 첫 방문 온보딩 시스템
   const [showCharacterOnboarding, setShowCharacterOnboarding] = useState(false);
   const [isFirstVisit, setIsFirstVisit] = useState(false);
+  const [showMyDeluHome, setShowMyDeluHome] = useState(true); // V650: 새 홈 화면
 
 
   // 🎬 V599: 첫 방문 체크 및 온보딩 모달 표시
@@ -5420,6 +5422,31 @@ export default function CallNAskUnified({
     }
   };
   // 🎬 V599.5: 상세 설정 버튼 핸들러 - 캐릭터를 홈 화면 설정 필드에 채움
+  // 🏠 V650: MyDeluHome에서 소설 만들기 버튼 클릭 핸들러
+  const handleMyDeluCreateNovel = (characters: string[], preset: GenrePreset) => {
+    console.log("[V650 MyDeluHome] Creating novel with characters:", characters, "preset:", preset.label);
+    setCharacterInputChips(characters);
+    setShowMyDeluHome(false);
+    localStorage.setItem("mydelu_first_visit_completed", "true");
+    
+    // 프리셋 필드를 FanficOptions에 적용
+    setFanficOptions(prev => ({
+      ...prev,
+      genre: preset.genre as any,
+      relationship: preset.relationship,
+      location: preset.location,
+      time: preset.era,
+      hook: preset.trigger,
+      trope: preset.trope as FanficTropeValue,
+      tone: preset.mood as FanficToneValue,
+      style: preset.style as FanficStyleValue,
+    }));
+    setActivePreset(preset);
+    setSelectedGenre(preset.genre as any);
+    setViewMode("CHAT");
+    setPendingOnboardingChars(characters);
+  };
+
   const handleOnboardingDetailedSetup = (characters: string[], preset: GenrePreset) => {
     console.log("[V600 Detailed Setup] Characters:", characters, "Preset:", preset.label);
     setCharacterInputChips(characters);
@@ -17985,7 +18012,7 @@ export default function CallNAskUnified({
   return (
     <>
       {/* 🎭 Onboarding Modal - First-time visitor welcome */}
-      <OnboardingModal />
+      {!showMyDeluHome && <OnboardingModal />}
       {/* 🎭 V500.0: Phase 5 - 유저 프로필(나) 설정 모달 */}
       <UserPersonaModal
         open={showUserPersonaModal}
@@ -25610,9 +25637,26 @@ export default function CallNAskUnified({
           </div>
         )}
 
+        {/* 🏠 V650: 새 myDelu 홈 화면 */}
+        {showMyDeluHome && (
+          <div className="fixed inset-0 z-[100]">
+            <MyDeluHome
+              onCreateNovel={handleMyDeluCreateNovel}
+              onOpenArchive={() => {
+                console.log("[V650] Archive button clicked");
+                // TODO: 보관함 기능 연결
+              }}
+              onAddMe={() => {
+                console.log("[V650] Add Me button clicked");
+                // TODO: 나 추가 기능 연결
+              }}
+            />
+          </div>
+        )}
+
         {/* 🎬 V599: 첫 방문 온보딩 모달 */}
         <CharacterOnboardingModal
-          isOpen={showCharacterOnboarding}
+          isOpen={showCharacterOnboarding && !showMyDeluHome}
           onClose={handleOnboardingClose}
           onAutofill={handleOnboardingAutofill}
           isFirstVisit={isFirstVisit}
