@@ -165,6 +165,9 @@ export function MyDeluHome({
 
   const handlePresetSelect = (preset: GenrePreset) => {
     setSelectedPreset(preset);
+    // UX 흐름 개선: 장르 선택 시 자동으로 줄거리 미리보기로 전환
+    setIsGenreExpanded(false);
+    setIsPlotExpanded(true);
   };
 
   const handleCreateNovel = () => {
@@ -779,7 +782,7 @@ export function MyDeluHome({
       </div>
 
       {/* 하단 고정 프레임 (최상위 레이어 - z-40) */}
-      <div className="relative z-40 bg-[#1a1625] px-4 py-2 pb-0 flex gap-3">
+      <div className="relative z-40 flex-shrink-0 bg-[#1a1625] px-4 py-2 pb-[env(safe-area-inset-bottom,0px)] flex gap-3">
         {/* 보관함 버튼 */}
         <button
           type="button"
