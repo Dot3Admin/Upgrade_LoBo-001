@@ -425,16 +425,12 @@ export function MyDeluHome({
           style={{ 
             top: (isGenreExpanded || isPlotExpanded) ? "72px" : "auto",
             bottom: "0px", 
-            height: (isGenreExpanded || isPlotExpanded) ? "auto" : "55px",
+            height: (isGenreExpanded || isPlotExpanded) ? "auto" : "110px",
             transition: "all 0.15s ease-out"
           }}
         >
           <div 
-            className={`h-full flex flex-col shadow-lg transition-all ${
-              hasMinCharacters 
-                ? "bg-[#1a3a5a]" 
-                : "bg-[#1a3a5a]/70"
-            }`}
+            className="h-full flex flex-col shadow-lg transition-all bg-[#1a3a5a]"
           >
             {/* 상단 고정 헤더 - 세부 설정 모드 또는 장르 선택 모드 */}
             {isSettingsOpen ? (
