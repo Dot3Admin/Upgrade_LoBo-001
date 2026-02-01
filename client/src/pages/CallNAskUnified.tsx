@@ -22998,8 +22998,8 @@ export default function CallNAskUnified({
           className={`border-t overflow-x-hidden ${selectedGenre && viewMode !== "HOME" ? "border-purple-200 bg-[#D8D0F0]/95" : "border-purple-200 bg-[#D8D0F0]"}`}
         >
           <div className="max-w-6xl mx-auto space-y-3 p-4">
-            {/* 🎬 V520.22: HOME 뷰 - 고정 액션 바 (보관함 + AI 채우기/Next) */}
-            {viewMode === "HOME" && (
+            {/* 🎬 V520.22: HOME 뷰 - 고정 액션 바 (보관함 + AI 채우기/Next) - V640: MyDeluHome 활성화시 숨김 */}
+            {viewMode === "HOME" && !isMyDeluHomeEnabled() && (
               <div className="max-w-2xl mx-auto">
                 {renderScenarioActionBar()}
               </div>
