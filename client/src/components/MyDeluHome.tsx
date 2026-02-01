@@ -149,6 +149,18 @@ export function MyDeluHome({
   const handleCreateNovel = () => {
     if (!hasMinCharacters) return;
     const preset = selectedPreset || getRandomPreset();
+    
+    // 줄거리 미리보기 카드 확장하고 장르 카드 닫기
+    setIsPlotExpanded(true);
+    setIsGenreExpanded(false);
+    setIsSettingsOpen(false);
+    
+    // 선택된 프리셋 저장 (랜덤 선택된 경우도 포함)
+    if (!selectedPreset) {
+      setSelectedPreset(preset);
+    }
+    
+    // 소설 생성 시작
     onCreateNovel(characters, preset);
   };
 
@@ -545,22 +557,43 @@ export function MyDeluHome({
             {/* 확장된 내용 */}
             {isPlotExpanded && (
               <div className="flex-1 overflow-y-auto p-4">
-                <div className="text-[#3a3020] text-sm space-y-3">
-                  <div className="bg-[#e4d4a4] rounded-lg p-3">
-                    <p className="font-medium mb-1">선택된 장르</p>
-                    <p className="text-[#5a5045]">{selectedPreset?.label || "랜덤 선택"}</p>
-                  </div>
-                  <div className="bg-[#e4d4a4] rounded-lg p-3">
-                    <p className="font-medium mb-1">등장인물</p>
-                    <p className="text-[#5a5045]">{characters.join(", ") || "없음"}</p>
-                  </div>
-                  {selectedPreset && (
-                    <div className="bg-[#e4d4a4] rounded-lg p-3">
-                      <p className="font-medium mb-1">줄거리 개요</p>
-                      <p className="text-[#5a5045]">{getPresetDescription(selectedPreset)}</p>
+                {isGenerating ? (
+                  /* 생성 중 상태 */
+                  <div className="flex flex-col items-center justify-center h-full space-y-4">
+                    <div className="relative">
+                      <div className="w-12 h-12 border-4 border-[#b4a474] border-t-[#7a6b5a] rounded-full animate-spin" />
                     </div>
-                  )}
-                </div>
+                    <div className="text-center">
+                      <p className="text-[#3a3020] font-bold text-lg">줄거리 생성 중...</p>
+                      <p className="text-[#5a5045] text-sm mt-1">
+                        {characters.join(", ")}의 이야기를 만들고 있어요
+                      </p>
+                    </div>
+                    <div className="bg-[#e4d4a4] rounded-lg p-3 w-full max-w-xs">
+                      <p className="text-[#5a5045] text-xs text-center">
+                        {selectedPreset?.label || "랜덤"} 장르로 시작합니다
+                      </p>
+                    </div>
+                  </div>
+                ) : (
+                  /* 기본 미리보기 내용 */
+                  <div className="text-[#3a3020] text-sm space-y-3">
+                    <div className="bg-[#e4d4a4] rounded-lg p-3">
+                      <p className="font-medium mb-1">선택된 장르</p>
+                      <p className="text-[#5a5045]">{selectedPreset?.label || "랜덤 선택"}</p>
+                    </div>
+                    <div className="bg-[#e4d4a4] rounded-lg p-3">
+                      <p className="font-medium mb-1">등장인물</p>
+                      <p className="text-[#5a5045]">{characters.join(", ") || "없음"}</p>
+                    </div>
+                    {selectedPreset && (
+                      <div className="bg-[#e4d4a4] rounded-lg p-3">
+                        <p className="font-medium mb-1">줄거리 개요</p>
+                        <p className="text-[#5a5045]">{getPresetDescription(selectedPreset)}</p>
+                      </div>
+                    )}
+                  </div>
+                )}
               </div>
             )}
           </div>
