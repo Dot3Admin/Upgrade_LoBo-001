@@ -378,14 +378,22 @@
     "items": "件"
   },
   "developmentModes": {
-    "extend": "シーン延長",
-    "extendDesc": "現在の場所/時間を維持、感情を深める",
-    "transition": "シーン転換",
-    "transitionDesc": "時間経過/場所移動を反映",
+    "deepen": "シーン深化",
+    "deepenDesc": "感覚や心理の描写を深める",
+    "progress": "展開を進める",
+    "progressDesc": "緊張感を保ち、物語を前に進める",
+    "relocate": "場所変更",
+    "relocateDesc": "舞台を新しい場所へ移す",
+    "timeskip": "時間経過",
+    "timeskipDesc": "時間を進める（例：翌日）",
     "event": "イベント発生",
-    "eventDesc": "新たな葛藤/人物の登場",
+    "eventDesc": "新たな出来事や人物を登場させる",
     "perspective": "視点変更",
-    "perspectiveDesc": "別のキャラクターの視点で再解釈"
+    "perspectiveDesc": "別の登場人物の視点で描き直す",
+    "conclude": "シーン完結",
+    "concludeDesc": "現在の葛藤を整理し、余韻を残す",
+    "finale": "物語完結",
+    "finaleDesc": "伏線を回収し、物語を締めくくる"
   },
   "editMode": {
     "title": "編集モード",

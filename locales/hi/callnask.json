@@ -87,14 +87,14 @@
     "on": "चालू"
   },
   "adult_mode": {
-    "label": "Mode +18",
-    "consent": "Apakah Anda berusia 18 tahun atau lebih?",
-    "guide": "Gabungkan opsi untuk deskripsi yang lebih berani! Engine tanpa sensor hadir di versi penuh.",
-    "tip": "🌶️ Tip: [Hubungan palsu] + [Menyedihkan]",
-    "confirm": "Konfirmasi",
-    "cancel": "Batal",
-    "combo_tip": "Intensity changes completely based on combos. Mix settings to discover your own level!",
-    "roadmap_notice": "Alpha version is limited. The 'Limitless Engine,' freeing your imagination, will be unlocked in the full version."
+    "label": "18+ मोड",
+    "consent": "क्या आपकी आयु 18 वर्ष या उससे अधिक है?",
+    "guide": "और साहसी विवरण के लिए विकल्पों को मिलाएँ! बिना सेंसर वाला इंजन पूर्ण संस्करण में उपलब्ध होगा।",
+    "tip": "🌶️ सुझाव: [झूठा संबंध] + [दुखद]",
+    "confirm": "पुष्टि करें",
+    "cancel": "रद्द करें",
+    "combo_tip": "संयोजन के अनुसार तीव्रता पूरी तरह बदल जाती है। अपनी पसंद का स्तर खोजने के लिए सेटिंग्स मिलाएँ!",
+    "roadmap_notice": "अल्फा संस्करण सीमित है। आपकी कल्पना को मुक्त करने वाला 'Limitless Engine' पूर्ण संस्करण में उपलब्ध होगा।"
   },
   "director": {
     "title": "आगे लिखें",
@@ -116,7 +116,7 @@
     "cancel": "रद्द करें",
     "continueGenerate": "जारी रखें",
     "sceneGenerate": "दृश्य बनाएं",
-    "sceneTransitionBtn": "AI द्वारा कहानी की दिशा",
+    "sceneTransitionBtn": "कहानी दिशा AI",
     "selectDevelopment": "कहानी की दिशा चुनें",
     "scene": "दृश्य",
     "turns": "टर्न",
@@ -377,14 +377,22 @@
     "items": "आइटम"
   },
   "developmentModes": {
-    "extend": "दृश्य विस्तार",
-    "extendDesc": "वर्तमान स्थान/समय बनाए रखें, भावनाओं को गहरा करें",
-    "transition": "दृश्य परिवर्तन",
-    "transitionDesc": "समय प्रवाह/स्थान परिवर्तन दर्शाएं",
-    "event": "घटना घटित",
-    "eventDesc": "नया संघर्ष/पात्र प्रकट",
+    "deepen": "दृश्य गहराई",
+    "deepenDesc": "संवेदी और मानसिक विवरण को और गहराई दें",
+    "progress": "स्थिति आगे बढ़ाएँ",
+    "progressDesc": "तनाव बनाए रखें और कहानी को आगे बढ़ाएँ",
+    "relocate": "स्थान बदलें",
+    "relocateDesc": "कहानी को नए स्थान पर ले जाएँ",
+    "timeskip": "समय आगे बढ़ाएँ",
+    "timeskipDesc": "समय में आगे कूदें (जैसे, अगले दिन)",
+    "event": "घटना घटित करें",
+    "eventDesc": "नई घटना या नया पात्र शामिल करें",
     "perspective": "दृष्टिकोण बदलें",
-    "perspectiveDesc": "दूसरे पात्र के दृष्टिकोण से पुनर्व्याख्या"
+    "perspectiveDesc": "किसी अन्य पात्र के नजरिए से दृश्य को दोबारा बताएँ",
+    "conclude": "दृश्य समाप्त करें",
+    "concludeDesc": "वर्तमान संघर्ष को प्रभाव के साथ समेटें",
+    "finale": "कहानी पूर्ण करें",
+    "finaleDesc": "कहानी को उसके अंतिम निष्कर्ष तक पहुँचाएँ"
   },
   "editMode": {
     "title": "संपादन मोड",

@@ -377,14 +377,22 @@
     "items": "mga item"
   },
   "developmentModes": {
-    "extend": "Palawigin ang Scene",
-    "extendDesc": "Panatilihin ang kasalukuyang lugar/oras, palalimin ang emosyon",
-    "transition": "Scene Transition",
-    "transitionDesc": "Ipakita ang pagdaan ng oras/pagbabago ng lugar",
-    "event": "May Nangyari",
-    "eventDesc": "Bagong konflikt/karakter lumitaw",
-    "perspective": "Palitan ang POV",
-    "perspectiveDesc": "Muling bigyang-kahulugan mula sa pananaw ng ibang karakter"
+    "deepen": "Palalimin ang eksena",
+    "deepenDesc": "Dagdagan ang detalye ng damdamin at isipan",
+    "progress": "Isulong ang aksyon",
+    "progressDesc": "Panatilihin ang tensyon at itulak ang kuwento",
+    "relocate": "Baguhin ang lugar",
+    "relocateDesc": "Ilipat ang kuwento sa bagong tagpuan",
+    "timeskip": "Laktawan ang oras",
+    "timeskipDesc": "Tumalon sa susunod na oras (hal., kinabukasan)",
+    "event": "Maganap ang pangyayari",
+    "eventDesc": "Magpasok ng bagong pangyayari o tauhan",
+    "perspective": "Baguhin ang POV",
+    "perspectiveDesc": "Ikuwento muli mula sa pananaw ng ibang tauhan",
+    "conclude": "Tapusin ang eksena",
+    "concludeDesc": "Isara ang kasalukuyang alitan nang may dating",
+    "finale": "Tapusin ang kuwento",
+    "finaleDesc": "Dalhin ang kuwento sa huling wakas"
   },
   "editMode": {
     "title": "Edit Mode",
