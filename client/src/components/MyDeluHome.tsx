@@ -1,4 +1,4 @@
-import { useState, useEffect, type KeyboardEvent, type ChangeEvent } from "react";
+import { useState, useEffect, useRef, type KeyboardEvent, type ChangeEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { X, User, Edit3, RefreshCw, Settings2, ChevronUp, ChevronDown, Check } from "lucide-react";
 import { GENRE_PRESETS, getRandomPreset, type GenrePreset } from "@/constants/genrePresets";
@@ -60,6 +60,7 @@ export function MyDeluHome({
   const [selectedPreset, setSelectedPreset] = useState<GenrePreset | null>(null);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [openDropdown, setOpenDropdown] = useState<string | null>(null);
+  const settingsScrollRef = useRef<HTMLDivElement>(null);
   
   const [detailSettings, setDetailSettings] = useState({
     relationship: "first_love",
@@ -290,78 +291,84 @@ export function MyDeluHome({
                 : "bg-[#1a3a5a]/70"
             }`}
           >
-            {/* 상단 고정 헤더 */}
-            <div 
-              className={`flex items-center justify-between px-4 py-3 border-b border-white/10 ${
-                hasMinCharacters ? "cursor-pointer" : "cursor-not-allowed"
-              }`}
-              onClick={handleGenreCardClick}
-              data-testid="button-genre-header"
-            >
-              {/* 좌측: 세부 설정 아이콘 */}
-              <button
-                type="button"
-                className="w-8 h-8 flex items-center justify-center rounded-lg text-white/60 hover:text-white hover:bg-white/10 transition-all"
-                onClick={handleSettingsClick}
-                data-testid="button-genre-settings"
-              >
-                <Settings2 className="w-5 h-5" />
-              </button>
-              
-              {/* 중앙: 타이틀 */}
-              <div className="flex items-center gap-2">
-                <h2 className="text-lg font-bold text-white">
-                  {selectedPreset ? selectedPreset.label : "장르 선택"}
-                </h2>
-                {isGenreExpanded ? (
-                  <ChevronDown className="w-5 h-5 text-white/70" />
-                ) : (
-                  <ChevronUp className="w-5 h-5 text-white/70" />
-                )}
+            {/* 상단 고정 헤더 - 세부 설정 모드 또는 장르 선택 모드 */}
+            {isSettingsOpen ? (
+              /* 세부 설정 헤더 */
+              <div className="flex items-center justify-between px-4 py-3 border-b border-white/10 bg-[#252a3a]">
+                <button
+                  type="button"
+                  onClick={handleSettingsClose}
+                  className="w-10 h-10 flex items-center justify-center rounded-full bg-orange-500 text-white"
+                  data-testid="button-settings-close"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+                <h3 className="text-lg font-bold text-white">장르 세부 설정</h3>
+                <button
+                  type="button"
+                  onClick={handleSettingsConfirm}
+                  className="w-10 h-10 flex items-center justify-center rounded-full bg-green-500 text-white"
+                  data-testid="button-settings-confirm"
+                >
+                  <Check className="w-5 h-5" />
+                </button>
               </div>
-              
-              {/* 우측: +18 토글 버튼 */}
-              <button
-                type="button"
-                onClick={handleAdultToggleClick}
-                className={`w-10 h-10 flex items-center justify-center rounded-full font-bold text-sm transition-all ${
-                  isAdultOn
-                    ? "bg-red-500 text-white"
-                    : "bg-white/20 text-white/60 hover:bg-white/30"
+            ) : (
+              /* 장르 선택 헤더 */
+              <div 
+                className={`flex items-center justify-between px-4 py-3 border-b border-white/10 ${
+                  hasMinCharacters ? "cursor-pointer" : "cursor-not-allowed"
                 }`}
-                data-testid="button-adult-toggle"
+                onClick={handleGenreCardClick}
+                data-testid="button-genre-header"
               >
-                {adultLabel}
-              </button>
-            </div>
+                {/* 좌측: 세부 설정 아이콘 */}
+                <button
+                  type="button"
+                  className="w-8 h-8 flex items-center justify-center rounded-lg text-white/60 hover:text-white hover:bg-white/10 transition-all"
+                  onClick={handleSettingsClick}
+                  data-testid="button-genre-settings"
+                >
+                  <Settings2 className="w-5 h-5" />
+                </button>
+                
+                {/* 중앙: 타이틀 */}
+                <div className="flex items-center gap-2">
+                  <h2 className="text-lg font-bold text-white">
+                    {selectedPreset ? selectedPreset.label : "장르 선택"}
+                  </h2>
+                  {isGenreExpanded ? (
+                    <ChevronDown className="w-5 h-5 text-white/70" />
+                  ) : (
+                    <ChevronUp className="w-5 h-5 text-white/70" />
+                  )}
+                </div>
+                
+                {/* 우측: +18 토글 버튼 */}
+                <button
+                  type="button"
+                  onClick={handleAdultToggleClick}
+                  className={`w-10 h-10 flex items-center justify-center rounded-full font-bold text-sm transition-all ${
+                    isAdultOn
+                      ? "bg-red-500 text-white"
+                      : "bg-white/20 text-white/60 hover:bg-white/30"
+                  }`}
+                  data-testid="button-adult-toggle"
+                >
+                  {adultLabel}
+                </button>
+              </div>
+            )}
             
             {/* 하단 스크롤 영역: 세부 설정 또는 프리셋 목록 */}
             {isGenreExpanded && (
               isSettingsOpen ? (
-                <div className="flex-1 overflow-y-auto bg-[#1a2030]">
-                  {/* 세부 설정 헤더 */}
-                  <div className="flex items-center justify-between px-4 py-3 bg-[#252a3a] border-b border-white/10">
-                    <button
-                      type="button"
-                      onClick={handleSettingsClose}
-                      className="w-10 h-10 flex items-center justify-center rounded-full bg-orange-500 text-white"
-                      data-testid="button-settings-close"
-                    >
-                      <X className="w-5 h-5" />
-                    </button>
-                    <h3 className="text-lg font-bold text-white">장르 세부 설정</h3>
-                    <button
-                      type="button"
-                      onClick={handleSettingsConfirm}
-                      className="w-10 h-10 flex items-center justify-center rounded-full bg-green-500 text-white"
-                      data-testid="button-settings-confirm"
-                    >
-                      <Check className="w-5 h-5" />
-                    </button>
-                  </div>
-                  
+                <div 
+                  ref={settingsScrollRef}
+                  className="flex-1 overflow-y-auto bg-[#1a2030]"
+                >
                   {/* 세부 설정 드롭다운들 */}
-                  <div className="p-4 space-y-4">
+                  <div className="p-4 space-y-4 pb-24">
                     {/* 관계 설정 & 장소 */}
                     <div className="grid grid-cols-2 gap-3">
                       <SettingDropdown
@@ -373,6 +380,7 @@ export function MyDeluHome({
                         onChange={(v) => updateDetailSetting('relationship', v)}
                         openDropdown={openDropdown}
                         setOpenDropdown={setOpenDropdown}
+                        scrollContainerRef={settingsScrollRef}
                       />
                       <SettingDropdown
                         icon="📍"
@@ -383,6 +391,7 @@ export function MyDeluHome({
                         onChange={(v) => updateDetailSetting('location', v)}
                         openDropdown={openDropdown}
                         setOpenDropdown={setOpenDropdown}
+                        scrollContainerRef={settingsScrollRef}
                       />
                     </div>
                     
@@ -397,6 +406,7 @@ export function MyDeluHome({
                         onChange={(v) => updateDetailSetting('era', v)}
                         openDropdown={openDropdown}
                         setOpenDropdown={setOpenDropdown}
+                        scrollContainerRef={settingsScrollRef}
                       />
                       <SettingDropdown
                         icon="🔗"
@@ -407,6 +417,7 @@ export function MyDeluHome({
                         onChange={(v) => updateDetailSetting('trigger', v)}
                         openDropdown={openDropdown}
                         setOpenDropdown={setOpenDropdown}
+                        scrollContainerRef={settingsScrollRef}
                       />
                     </div>
                     
@@ -421,6 +432,7 @@ export function MyDeluHome({
                         onChange={(v) => updateDetailSetting('trope', v)}
                         openDropdown={openDropdown}
                         setOpenDropdown={setOpenDropdown}
+                        scrollContainerRef={settingsScrollRef}
                       />
                       <SettingDropdown
                         icon="🎨"
@@ -431,6 +443,7 @@ export function MyDeluHome({
                         onChange={(v) => updateDetailSetting('mood', v)}
                         openDropdown={openDropdown}
                         setOpenDropdown={setOpenDropdown}
+                        scrollContainerRef={settingsScrollRef}
                       />
                     </div>
                     
@@ -445,6 +458,7 @@ export function MyDeluHome({
                         onChange={(v) => updateDetailSetting('style', v)}
                         openDropdown={openDropdown}
                         setOpenDropdown={setOpenDropdown}
+                        scrollContainerRef={settingsScrollRef}
                       />
                     </div>
                   </div>
@@ -534,6 +548,7 @@ interface SettingDropdownProps {
   onChange: (value: string) => void;
   openDropdown: string | null;
   setOpenDropdown: (id: string | null) => void;
+  scrollContainerRef?: React.RefObject<HTMLDivElement>;
 }
 
 function SettingDropdown({ 
@@ -544,45 +559,108 @@ function SettingDropdown({
   options, 
   onChange, 
   openDropdown, 
-  setOpenDropdown 
+  setOpenDropdown,
+  scrollContainerRef
 }: SettingDropdownProps) {
   const isOpen = openDropdown === dropdownId;
+  const isCustom = value === 'custom' || value.startsWith('[직접]');
+  const [customText, setCustomText] = useState(value.startsWith('[직접]') ? value.replace('[직접]', '') : '');
+  const inputRef = useRef<HTMLInputElement>(null);
+  const dropdownRef = useRef<HTMLDivElement>(null);
+  
   const selectedOption = options.find(o => o.value === value);
+  const displayValue = isCustom ? (customText || '직접 입력') : (selectedOption?.label || value);
   
   const handleToggle = () => {
     if (isOpen) {
       setOpenDropdown(null);
     } else {
       setOpenDropdown(dropdownId);
+      setTimeout(() => {
+        if (scrollContainerRef?.current && dropdownRef.current) {
+          const container = scrollContainerRef.current;
+          const dropdown = dropdownRef.current;
+          const dropdownRect = dropdown.getBoundingClientRect();
+          const containerRect = container.getBoundingClientRect();
+          if (dropdownRect.bottom > containerRect.bottom - 200) {
+            container.scrollTo({
+              top: container.scrollTop + 150,
+              behavior: 'smooth'
+            });
+          }
+        }
+      }, 50);
+    }
+  };
+  
+  const handleCustomSelect = () => {
+    onChange('custom');
+    setOpenDropdown(null);
+    setTimeout(() => {
+      inputRef.current?.focus();
+    }, 100);
+  };
+  
+  const handleCustomInput = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const text = e.target.value;
+    setCustomText(text);
+    if (text) {
+      onChange(`[직접]${text}`);
+    } else {
+      onChange('custom');
     }
   };
   
   return (
-    <div className="space-y-1.5">
+    <div className="space-y-1.5" ref={dropdownRef}>
       <div className="text-xs text-gray-400 flex items-center gap-1">
         <span>{icon}</span>
         <span>{label}</span>
       </div>
       <div className="relative">
-        <button
-          type="button"
-          onClick={handleToggle}
-          className="w-full h-10 px-3 rounded-md border bg-[#1a1f2e] border-gray-700 text-white text-sm font-medium flex items-center justify-between hover:bg-gray-700 transition-all"
-          data-testid={`dropdown-${dropdownId}`}
-        >
-          <span>{selectedOption?.label || value}</span>
-          <ChevronDown className={`w-4 h-4 text-gray-400 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
-        </button>
+        {isCustom ? (
+          <div className="flex gap-1">
+            <input
+              ref={inputRef}
+              type="text"
+              value={customText}
+              onChange={handleCustomInput}
+              placeholder="직접 입력..."
+              className="flex-1 h-10 px-3 rounded-md border bg-[#1a1f2e] border-cyan-500 text-white text-sm font-medium focus:outline-none focus:ring-2 focus:ring-cyan-400"
+              data-testid={`input-custom-${dropdownId}`}
+              autoFocus
+            />
+            <button
+              type="button"
+              onClick={handleToggle}
+              className="w-10 h-10 flex items-center justify-center rounded-md border bg-[#1a1f2e] border-gray-700 text-gray-400 hover:bg-gray-700"
+              data-testid={`dropdown-${dropdownId}-toggle`}
+            >
+              <ChevronDown className={`w-4 h-4 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+            </button>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={handleToggle}
+            className="w-full h-10 px-3 rounded-md border bg-[#1a1f2e] border-gray-700 text-white text-sm font-medium flex items-center justify-between hover:bg-gray-700 transition-all"
+            data-testid={`dropdown-${dropdownId}`}
+          >
+            <span className="truncate">{displayValue}</span>
+            <ChevronDown className={`w-4 h-4 text-gray-400 transition-transform flex-shrink-0 ${isOpen ? 'rotate-180' : ''}`} />
+          </button>
+        )}
         
         {isOpen && (
           <div className="absolute top-full left-0 right-0 z-50 mt-1 bg-[#252a3a] border border-gray-700 rounded-md shadow-lg max-h-48 overflow-y-auto">
-            {options.map((option) => (
+            {options.filter(o => o.value !== 'custom').map((option) => (
               <button
                 key={option.value}
                 type="button"
                 onClick={() => {
                   onChange(option.value);
                   setOpenDropdown(null);
+                  setCustomText('');
                 }}
                 className={`w-full px-3 py-2 text-left text-sm hover:bg-white/10 transition-colors ${
                   option.value === value ? 'bg-cyan-600/30 text-cyan-300' : 'text-white/80'
@@ -591,6 +669,15 @@ function SettingDropdown({
                 {option.label}
               </button>
             ))}
+            <button
+              type="button"
+              onClick={handleCustomSelect}
+              className={`w-full px-3 py-2 text-left text-sm border-t border-gray-600 hover:bg-white/10 transition-colors ${
+                isCustom ? 'bg-cyan-600/30 text-cyan-300' : 'text-white/80'
+              }`}
+            >
+              ✏️ 직접 입력
+            </button>
           </div>
         )}
       </div>
