@@ -9756,7 +9756,7 @@ ${Object.entries(narrativeState.characterStates).map(([pair, state]) => `- ${pai
 【Required Rules】
 🔴 Every dialogue_turn's text field must include **dialogue + narration**!
 🔴 Always add 1-2 sentences of psychological or action description after dialogue!
-🔴 Start scene transitions with atmosphere/lighting/sound descriptions!
+🔴 Express scene transitions through NATURAL PROSE (atmosphere/time/location), NEVER use meta-tags like [씬 전환]!
 
 【Forbidden】
 ❌ Only listing dialogues consecutively (A: "..." → B: "..." → A: "...")
@@ -9768,6 +9768,12 @@ ${Object.entries(narrativeState.characterStates).map(([pair, state]) => `- ${pai
 🔴 **V545.4 NO CORE SITUATION ECHO!**
 ❌ Do NOT copy Director's Note "Core Situation" text verbatim into your response!
 ❌ Do NOT add situation summary paragraphs after Stage Direction!
+🔴 **V630.0 NO META TAGS / SCENE LABELS!**
+❌ NEVER write [씬 전환], [Scene Transition], [장면 전환], [시간 경과] etc.!
+❌ NEVER use ANY bracketed meta-tags like [캐릭터명], [독백], [회상] etc.!
+❌ Scene changes must be expressed through NATURAL PROSE (atmosphere, time, location descriptions)!
+✅ Instead of "[씬 전환]", write: "어느덧 날이 밝았다. 창밖으로 아침 햇살이 비쳐 들어왔다."
+✅ Instead of "[시간 경과]", write: "그로부터 한 달이 지났다. 계절은 여름에서 가을로 바뀌어 있었다."
 ✅ After Stage Direction, jump straight into dialogue/action! Show core situation through dialogue and behavior only!
 
 💡 **Core: Make readers feel they're reading a real NOVEL, not just dialogue!**
@@ -9898,7 +9904,7 @@ You are a **master novelist** writing a complete, immersive story. You are NOT a
 - **MINIMUM 8000자 (8000 characters)** - This is NON-NEGOTIABLE!
 - If your story is under 5000자, you have FAILED. Write MORE!
 - Each paragraph should be 200-400자. You need 25-40 paragraphs minimum!
-- Include: rich descriptions, dialogue, internal monologue, scene transitions
+- Include: rich descriptions, dialogue, internal monologue, NATURAL scene changes (through prose, NOT meta-tags!)
 - Structure: 기 (도입, 1500자) → 승 (전개, 2500자) → 전 (위기, 2500자) → 결 (결말, 1500자)
 
 **Story Flow Must Include:**
