@@ -18352,7 +18352,7 @@ export default function CallNAskUnified({
       </Dialog>
       {/* 📖 V133.0: 시나리오 모드 루트 래퍼 - 다크 페이퍼 테마 (HOME 제외) */}
       <div
-        className={`h-[100dvh] grid overflow-x-hidden ${viewMode === "HOME" && isMyDeluHomeEnabled() ? "grid-rows-[auto_1fr]" : "grid-rows-[auto_1fr_auto]"} ${selectedGenre && viewMode !== "HOME" ? "bg-[#0a1929]" : "bg-slate-950"}`}
+        className={`h-[100dvh] grid overflow-x-hidden ${viewMode === "HOME" && isMyDeluHomeEnabled() ? "grid-rows-[auto_1fr]" : "grid-rows-[auto_1fr_auto]"} ${viewMode === "HOME" && isMyDeluHomeEnabled() ? "bg-[#1a1625]" : selectedGenre && viewMode !== "HOME" ? "bg-[#0a1929]" : "bg-slate-950"}`}
       >
         {/* 1. 상단 Hero 영역 - Terminal Style (고정: 스크롤 영향 없음) */}
         {/* 📖 V133.0: 시나리오 모드 헤더 - 다크 페이퍼 테마 적용 */}
@@ -18943,7 +18943,7 @@ export default function CallNAskUnified({
 
         {/* 2. 중앙 영역 (Empty State / 대화 내용) - 이 영역만 스크롤 (세로만) */}
         <div
-          className="flex-1 overflow-y-auto overflow-x-hidden min-h-0 h-full"
+          className={`flex-1 min-h-0 h-full ${viewMode === "HOME" && isMyDeluHomeEnabled() ? "flex flex-col overflow-hidden" : "overflow-y-auto overflow-x-hidden"}`}
           style={{
             overscrollBehaviorY: "contain",
             touchAction: "pan-y pinch-zoom",
