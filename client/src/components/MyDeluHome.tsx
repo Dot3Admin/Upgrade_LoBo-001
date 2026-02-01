@@ -57,6 +57,7 @@ export function MyDeluHome({
   const [inputValue, setInputValue] = useState("");
   const [inputFocused, setInputFocused] = useState(false);
   const [isGenreExpanded, setIsGenreExpanded] = useState(false);
+  const [isPlotExpanded, setIsPlotExpanded] = useState(false);
   const [selectedPreset, setSelectedPreset] = useState<GenrePreset | null>(null);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [openDropdown, setOpenDropdown] = useState<string | null>(null);
@@ -138,6 +139,7 @@ export function MyDeluHome({
   const handleGenreCardClick = () => {
     if (!hasMinCharacters) return;
     setIsGenreExpanded(!isGenreExpanded);
+    setIsPlotExpanded(false);
   };
 
   const handlePresetSelect = (preset: GenrePreset) => {
@@ -161,6 +163,7 @@ export function MyDeluHome({
     e.stopPropagation();
     setIsSettingsOpen(true);
     setIsGenreExpanded(true);
+    setIsPlotExpanded(false);
   };
 
   const handleSettingsClose = () => {
@@ -168,6 +171,19 @@ export function MyDeluHome({
   };
 
   const handleSettingsConfirm = () => {
+    setIsSettingsOpen(false);
+  };
+
+  const handleCharacterCardClick = () => {
+    setIsGenreExpanded(false);
+    setIsPlotExpanded(false);
+    setIsSettingsOpen(false);
+  };
+
+  const handlePlotCardClick = () => {
+    if (!hasMinCharacters) return;
+    setIsPlotExpanded(!isPlotExpanded);
+    setIsGenreExpanded(false);
     setIsSettingsOpen(false);
   };
 
@@ -189,8 +205,12 @@ export function MyDeluHome({
           }}
         >
           <div className="bg-[#e8a4b8] rounded-t-2xl h-full flex flex-col overflow-hidden shadow-lg">
-            {/* 카드 헤더 */}
-            <div className="flex items-center justify-between px-4 py-3 border-b border-[#d4919f]/30">
+            {/* 카드 헤더 - 클릭하면 장르/줄거리 카드 닫힘 */}
+            <div 
+              className="flex items-center justify-between px-4 py-3 border-b border-[#d4919f]/30 cursor-pointer"
+              onClick={handleCharacterCardClick}
+              data-testid="button-character-header"
+            >
               <h2 className="text-lg font-bold text-[#4a3347]">인물 입력</h2>
               <div className="flex items-center gap-2">
                 {/* 나 추가 버튼 */}
@@ -278,10 +298,10 @@ export function MyDeluHome({
         <div 
           className="absolute inset-x-0 z-20 mx-4 rounded-t-xl overflow-hidden"
           style={{ 
-            bottom: "55px", 
+            bottom: isPlotExpanded ? "calc(100% - 72px)" : "55px", 
             top: isGenreExpanded ? "72px" : "auto",
             height: isGenreExpanded ? "auto" : "55px",
-            transition: "all 0.3s ease-in-out"
+            transition: "all 0.15s ease-out"
           }}
         >
           <div 
@@ -491,19 +511,58 @@ export function MyDeluHome({
 
         {/* 줄거리 미리보기 카드 (상단 레이어 - z-30) */}
         <div 
-          className="absolute inset-x-0 z-30 mx-4"
-          style={{ bottom: "0px", height: "55px" }}
+          className="absolute inset-x-0 z-30 mx-4 rounded-t-xl overflow-hidden"
+          style={{ 
+            bottom: "0px", 
+            top: isPlotExpanded ? "128px" : "auto",
+            height: isPlotExpanded ? "auto" : "55px",
+            transition: "all 0.15s ease-out"
+          }}
         >
           <div 
-            className={`h-full flex items-center justify-center shadow-lg transition-all ${
+            className={`h-full flex flex-col shadow-lg transition-all ${
               hasMinCharacters 
-                ? "bg-[#d4c494] cursor-pointer hover:bg-[#e4d4a4]" 
-                : "bg-[#d4c494] cursor-not-allowed"
+                ? "bg-[#d4c494] cursor-pointer" 
+                : "bg-[#d4c494]/70 cursor-not-allowed"
             }`}
+            onClick={handlePlotCardClick}
+            data-testid="button-plot-card"
           >
-            <h2 className={`text-lg font-bold ${hasMinCharacters ? "text-[#3a3020]" : "text-[#5a5045]"}`}>
-              줄거리 미리보기
-            </h2>
+            {/* 헤더 */}
+            <div className="flex items-center justify-center px-4 py-3 border-b border-[#b4a474]/30">
+              <div className="flex items-center gap-2">
+                <h2 className={`text-lg font-bold ${hasMinCharacters ? "text-[#3a3020]" : "text-[#5a5045]"}`}>
+                  줄거리 미리보기
+                </h2>
+                {isPlotExpanded ? (
+                  <ChevronDown className="w-5 h-5 text-[#5a5045]" />
+                ) : (
+                  <ChevronUp className="w-5 h-5 text-[#5a5045]" />
+                )}
+              </div>
+            </div>
+            
+            {/* 확장된 내용 */}
+            {isPlotExpanded && (
+              <div className="flex-1 overflow-y-auto p-4">
+                <div className="text-[#3a3020] text-sm space-y-3">
+                  <div className="bg-[#e4d4a4] rounded-lg p-3">
+                    <p className="font-medium mb-1">선택된 장르</p>
+                    <p className="text-[#5a5045]">{selectedPreset?.label || "랜덤 선택"}</p>
+                  </div>
+                  <div className="bg-[#e4d4a4] rounded-lg p-3">
+                    <p className="font-medium mb-1">등장인물</p>
+                    <p className="text-[#5a5045]">{characters.join(", ") || "없음"}</p>
+                  </div>
+                  {selectedPreset && (
+                    <div className="bg-[#e4d4a4] rounded-lg p-3">
+                      <p className="font-medium mb-1">줄거리 개요</p>
+                      <p className="text-[#5a5045]">{getPresetDescription(selectedPreset)}</p>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>
