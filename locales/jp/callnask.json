@@ -118,7 +118,7 @@
     "continueGenerate": "続行",
     "sceneGenerate": "シーンを生成",
     "sceneTransitionBtn": "AIストーリーフロー",
-    "selectDevelopment": "物語の展開を選ぶ",
+    "selectDevelopment": "物語の展開方法を選ぶ",
     "scene": "シーン",
     "turns": "ターン",
     "authorWriting": "作家がシーン {{scene}}を執筆中...",
