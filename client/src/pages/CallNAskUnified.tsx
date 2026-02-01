@@ -15866,8 +15866,8 @@ export default function CallNAskUnified({
   }, [messages, isWaitingForResponse]);
 
   // 🎯 Step 99 v3: 개선된 타임아웃 처리 (백엔드와 동기화)
-  // - 60초: "응답이 지연되고 있습니다" 경고 표시 (요청당 1회만)
-  // - 120초: 최종 타임아웃 (백엔드 처리 시간 고려)
+  // - 90초: "응답이 지연되고 있습니다" 경고 표시 (요청당 1회만 - V620 장편용)
+  // - 180초: 최종 타임아웃 (V620 장편 콘텐츠 생성에 2-3분 필요)
   useEffect(() => {
     if (!isWaitingForResponse) {
       // 로딩 종료 시 경고 플래그 리셋
@@ -15875,7 +15875,7 @@ export default function CallNAskUnified({
       return;
     }
 
-    // 60초 후 경고 메시지 (요청당 1회만 표시)
+    // 90초 후 경고 메시지 (요청당 1회만 표시) - V620 장편용
     const warningId = setTimeout(() => {
       if (!hasShownTimeoutWarning.current) {
         hasShownTimeoutWarning.current = true;
@@ -15885,9 +15885,9 @@ export default function CallNAskUnified({
         });
 
       }
-    }, 60000);
+    }, 90000); // V620: 60초→90초로 증가 (장편 콘텐츠용)
 
-    // 120초 후 최종 타임아웃 (백엔드 처리 시간 고려)
+    // 180초 후 최종 타임아웃 (V620 장편 콘텐츠 생성에 2-3분 필요)
     const timeoutId = setTimeout(() => {
       setIsWaitingForResponse(false);
       isWaitingForResponseRef.current = false;
@@ -15899,7 +15899,7 @@ export default function CallNAskUnified({
         variant: "destructive",
       });
 
-    }, 120000); // 120초 (Step 99 v3)
+    }, 180000); // V620: 180초로 증가 (12000자+ 장편 콘텐츠 생성에 2-3분 필요)
 
     return () => {
       clearTimeout(warningId);
