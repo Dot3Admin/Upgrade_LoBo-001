@@ -11105,8 +11105,9 @@ ${isSummonScenario ? `
 - **목표: 12,000자** (12,000 characters target)
 - **최소 8,000자** 미만 = 실패!
 - 각 문단 200-400자, 총 30-50개 문단
-- **대화가 스토리의 50% 이상을 차지해야 함**
-- 각 장면마다 5줄 이상의 대화 필수
+- **대화가 스토리의 60% 이상을 차지해야 함** (CRITICAL!)
+- 각 장면마다 10줄 이상의 대화 필수
+- 서술만 있는 문단은 2개 연속 불가 (반드시 대화 삽입)
 
 당신은 **소설가**입니다. 토론자가 아닙니다. 짧은 대화가 아닌 **장편 소설**을 써야 합니다.
 
@@ -11119,8 +11120,9 @@ ${isSummonScenario ? `
 ## ✅ 반드시 포함할 요소
 - 생생한 장면 묘사 (시각, 청각, 촉각, 후각)
 - 캐릭터의 내면 심리와 감정 변화
-- **풍부한 대화 (스토리의 50% 이상)**
+- **풍부한 대화 (스토리의 60% 이상)** - 대화 중심!
 - 긴장감 있는 전개와 만족스러운 결말
+- 모든 장면에서 캐릭터 간 대화로 스토리 진행
 
 ## ❌ 절대 금지사항
 - "|||" 구분자 사용 금지 (토론 형식 아님!)
@@ -11143,89 +11145,88 @@ ${searchContext}
         const actualPromptForCreative = v620CreativePrompt;
         console.log(`[📝 V620] 창작 장르 전용 프롬프트 사용! 길이: ${actualPromptForCreative.length}자`);
         
+        // 🚀 V620.2: 스트리밍 모드로 변경 - 실시간 글 표시
+        let creativeResponseText = '';
+        let streamStartTime = Date.now();
+        let firstChunkTime = 0;
+        let chunkCount = 0;
+        
         for (let attempt = 1; attempt <= apiMaxRetries; attempt++) {
           try {
-            console.log(`[🔄 V510.3] 창작 장르 API 호출 시도 ${attempt}/${apiMaxRetries}...`);
-            creativeResult = await model.generateContent(actualPromptForCreative);
+            console.log(`[🚀 V620.2 STREAMING] 창작 장르 스트리밍 API 호출 시도 ${attempt}/${apiMaxRetries}...`);
             
-            // V404: Gemini 사용량 로깅
-            const usageMetadata = (creativeResult.response as any).usageMetadata;
-            const responseTextLen = creativeResult.response.text().length;
+            const streamResult = await model.generateContentStream(actualPromptForCreative);
+            creativeResponseText = '';
+            chunkCount = 0;
+            
+            for await (const chunk of streamResult.stream) {
+              chunkCount++;
+              
+              let chunkText = '';
+              try {
+                chunkText = chunk.text();
+              } catch (textError) {
+                try {
+                  const candidates = (chunk as any).candidates;
+                  if (candidates && candidates[0]?.content?.parts) {
+                    chunkText = candidates[0].content.parts.map((p: any) => p.text || '').join('');
+                  }
+                } catch (candidateError) {
+                  continue;
+                }
+              }
+              
+              if (chunkText && chunkText.length > 0) {
+                if (chunkCount === 1) {
+                  firstChunkTime = Date.now() - streamStartTime;
+                  console.log(`[🚀 V620.2] 🎯 TTFT (Time To First Token): ${firstChunkTime}ms`);
+                }
+                
+                creativeResponseText += chunkText;
+                
+                try {
+                  onChunk(chunkText);
+                } catch (callbackError) {
+                  console.warn(`[⚠️ V620.2] 청크 콜백 에러 (무시):`, callbackError);
+                }
+              }
+            }
+            
+            const totalTime = Date.now() - streamStartTime;
+            console.log(`[✅ V620.2] 스트리밍 완료: ${chunkCount}청크, ${totalTime}ms (TTFT: ${firstChunkTime}ms), 길이: ${creativeResponseText.length}자`);
+            
             logGeminiUsage({
               model: 'gemini-2.0-flash',
-              promptTokens: usageMetadata?.promptTokenCount || Math.ceil(actualPromptForCreative.length / 4),
-              completionTokens: usageMetadata?.candidatesTokenCount || Math.ceil(responseTextLen / 4),
-              feature: 'creative_scenario',
-            }).catch(err => console.error('[V404] Creative scenario logging failed:', err));
+              promptTokens: Math.ceil(actualPromptForCreative.length / 4),
+              completionTokens: Math.ceil(creativeResponseText.length / 4),
+              feature: 'creative_scenario_streaming',
+            }).catch(err => console.error('[V404] Creative scenario streaming logging failed:', err));
             break;
           } catch (apiError: any) {
-            console.log(`[⚠️ V510.3] 창작 장르 API 시도 ${attempt} 실패: ${apiError.message || apiError}`);
+            console.log(`[⚠️ V620.2] 창작 장르 스트리밍 시도 ${attempt} 실패: ${apiError.message || apiError}`);
             if (attempt === apiMaxRetries) throw apiError;
             await new Promise(resolve => setTimeout(resolve, Math.pow(2, attempt) * 1000));
           }
         }
         
-        if (!creativeResult) {
-          throw new Error('V510.3: Creative genre API call failed');
+        if (!creativeResponseText || creativeResponseText.length === 0) {
+          throw new Error('V620.2: Creative genre streaming API call failed - no content');
         }
         
-        let creativeResponseText = creativeResult.response.text().trim();
-        console.log(`[✅ V510.3] 창작 장르 응답 생성 완료! 길이: ${creativeResponseText.length}자`);
+        creativeResponseText = creativeResponseText.trim();
+        console.log(`[✅ V620.2] 창작 장르 스트리밍 응답 완료! 길이: ${creativeResponseText.length}자`);
         
-        // 🎯 V620: 창작 장르 응답 길이 검증 및 재시도 (최대 2회)
-        const MIN_CREATIVE_LENGTH = 8000; // 최소 8000자 - 목표 달성 기준
-        const ACCEPTABLE_LENGTH = 5000; // 5000자 이상이면 허용 (재시도 후에도 8000 미달 시)
-        const MAX_LENGTH_RETRIES = 2;
+        // 🎯 V620.2: 스트리밍 모드에서는 재시도 비활성화
+        // 사용자가 실시간으로 글을 보고 있으므로 재시도하면 혼란 발생
+        // 대신 프롬프트를 강화하여 첫 응답에서 충분한 길이 확보
+        const MIN_CREATIVE_LENGTH = 8000;
+        const ACCEPTABLE_LENGTH = 5000;
         
-        for (let lengthRetry = 0; lengthRetry < MAX_LENGTH_RETRIES && creativeResponseText.length < MIN_CREATIVE_LENGTH; lengthRetry++) {
-          console.log(`[⚠️ V620] 응답이 짧음 (${creativeResponseText.length}자 < ${MIN_CREATIVE_LENGTH}자) - 재시도 ${lengthRetry + 1}/${MAX_LENGTH_RETRIES}...`);
-          
-          // 더 강력한 길이 요구 프롬프트로 재시도
-          const lengthEnforcementPrompt = `
-🚨🚨🚨 CRITICAL LENGTH FAILURE - RETRY ${lengthRetry + 1}/${MAX_LENGTH_RETRIES} 🚨🚨🚨
-
-Your previous response was only ${creativeResponseText.length} characters.
-This is FAR BELOW the minimum requirement of 8000 characters!
-
-MANDATORY: Write a MUCH LONGER story. You MUST reach at least 8000 characters.
-
-${lengthRetry === 0 ? `
-Rules for this retry:
-1. Add MORE detailed scene descriptions (200-400 chars per paragraph)
-2. Add MORE dialogue exchanges (at least 30+ lines)
-3. Add MORE character internal thoughts and emotions
-4. Add MORE sensory details (sight, sound, smell, touch, taste)
-5. Expand EVERY scene - no shortcuts or summaries!
-` : `
-⚠️⚠️⚠️ FINAL RETRY - MAXIMUM EFFORT REQUIRED ⚠️⚠️⚠️
-This is your LAST CHANCE. If you fail again, the story will be rejected.
-Write AT LEAST 10,000 characters to be safe. Include:
-- 40+ paragraphs with 200-400 chars each
-- 50+ lines of dialogue
-- Extensive internal monologue for every character
-- Detailed sensory descriptions in every scene
-`}
-
-${actualPromptForCreative}
-`;
-          
-          try {
-            const retryResult = await model.generateContent(lengthEnforcementPrompt);
-            const retryResponseText = retryResult.response.text().trim();
-            console.log(`[🔄 V620] 재시도 ${lengthRetry + 1} 응답 길이: ${retryResponseText.length}자`);
-            
-            // 재시도 응답이 더 길면 사용
-            if (retryResponseText.length > creativeResponseText.length) {
-              creativeResponseText = retryResponseText;
-              console.log(`[✅ V620] 재시도 성공! 새 응답 길이: ${creativeResponseText.length}자`);
-            } else {
-              console.log(`[⚠️ V620] 재시도 응답이 더 짧거나 같음 - 원래 응답 유지`);
-              break; // 더 짧아지면 추가 재시도 중단
-            }
-          } catch (retryError) {
-            console.error(`[❌ V620] 재시도 ${lengthRetry + 1} 실패:`, retryError);
-            break; // 에러 시 재시도 중단
-          }
+        if (creativeResponseText.length < MIN_CREATIVE_LENGTH) {
+          console.log(`[⚠️ V620.2 STREAMING] 응답 길이 미달: ${creativeResponseText.length}자 < ${MIN_CREATIVE_LENGTH}자 (재시도 비활성화 - 스트리밍 모드)`);
+        }
+        if (creativeResponseText.length < ACCEPTABLE_LENGTH) {
+          console.log(`[❌ V620.2] 최소 길이 미달: ${creativeResponseText.length}자 < ${ACCEPTABLE_LENGTH}자`);
         }
         
         // 최종 길이 로깅
