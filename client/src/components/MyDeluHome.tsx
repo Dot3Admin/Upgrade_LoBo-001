@@ -1,8 +1,17 @@
 import { useState, useEffect, type KeyboardEvent, type ChangeEvent } from "react";
 import { useTranslation } from "react-i18next";
-import { X, User, Edit3, RefreshCw, Settings2, ChevronUp, ChevronDown } from "lucide-react";
+import { X, User, Edit3, RefreshCw, Settings2, ChevronUp, ChevronDown, Check } from "lucide-react";
 import { GENRE_PRESETS, getRandomPreset, type GenrePreset } from "@/constants/genrePresets";
 import { getAdultLabelByLanguage } from "@/lib/countryConfig";
+import {
+  RELATIONSHIP_OPTIONS,
+  LOCATION_OPTIONS,
+  TIME_OPTIONS,
+  HOOK_OPTIONS,
+  TROPE_OPTIONS,
+  TONE_OPTIONS,
+  STYLE_OPTIONS,
+} from "@shared/scenarioOptionsV2";
 
 interface MyDeluHomeProps {
   onCreateNovel: (characters: string[], preset: GenrePreset, fields?: { coreSituation: string; storyDevelopment: string; worldview: string }) => void;
@@ -49,6 +58,17 @@ export function MyDeluHome({
   const [inputFocused, setInputFocused] = useState(false);
   const [isGenreExpanded, setIsGenreExpanded] = useState(false);
   const [selectedPreset, setSelectedPreset] = useState<GenrePreset | null>(null);
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  
+  const [detailSettings, setDetailSettings] = useState({
+    relationship: "first_love",
+    location: "office",
+    era: "modern",
+    trigger: "amnesia",
+    trope: "fake_dating",
+    mood: "sweet",
+    style: "dialogue",
+  });
 
   const hasCharacters = characters.length >= 1;
   const hasMinCharacters = characters.length >= 2;
@@ -133,6 +153,24 @@ export function MyDeluHome({
     if (onAdultToggle) {
       onAdultToggle();
     }
+  };
+
+  const handleSettingsClick = (e: React.MouseEvent) => {
+    e.stopPropagation();
+    setIsSettingsOpen(true);
+    setIsGenreExpanded(true);
+  };
+
+  const handleSettingsClose = () => {
+    setIsSettingsOpen(false);
+  };
+
+  const handleSettingsConfirm = () => {
+    setIsSettingsOpen(false);
+  };
+
+  const updateDetailSetting = (key: string, value: string) => {
+    setDetailSettings(prev => ({ ...prev, [key]: value }));
   };
 
   return (
@@ -259,11 +297,11 @@ export function MyDeluHome({
               onClick={handleGenreCardClick}
               data-testid="button-genre-header"
             >
-              {/* 좌측: 세부 설정 아이콘 (다음 단계에서 기능 추가) */}
+              {/* 좌측: 세부 설정 아이콘 */}
               <button
                 type="button"
                 className="w-8 h-8 flex items-center justify-center rounded-lg text-white/60 hover:text-white hover:bg-white/10 transition-all"
-                onClick={(e) => e.stopPropagation()}
+                onClick={handleSettingsClick}
                 data-testid="button-genre-settings"
               >
                 <Settings2 className="w-5 h-5" />
@@ -296,28 +334,121 @@ export function MyDeluHome({
               </button>
             </div>
             
-            {/* 하단 스크롤 영역: 프리셋 목록 */}
+            {/* 하단 스크롤 영역: 세부 설정 또는 프리셋 목록 */}
             {isGenreExpanded && (
-              <div className="flex-1 overflow-y-auto">
-                {GENRE_PRESETS.map((preset) => (
-                  <button
-                    key={preset.id}
-                    type="button"
-                    onClick={() => handlePresetSelect(preset)}
-                    className={`w-full px-4 py-3 text-left border-b border-white/5 transition-all ${
-                      selectedPreset?.id === preset.id
-                        ? "bg-[#3a5a7a] text-white"
-                        : "bg-transparent text-white/90 hover:bg-white/10"
-                    }`}
-                    data-testid={`button-preset-${preset.id}`}
-                  >
-                    <div className="font-medium text-base">{preset.label}</div>
-                    <div className="text-sm text-white/60 mt-0.5">
-                      {getPresetDescription(preset)}
+              isSettingsOpen ? (
+                <div className="flex-1 overflow-y-auto bg-[#1a2030]">
+                  {/* 세부 설정 헤더 */}
+                  <div className="flex items-center justify-between px-4 py-3 bg-[#252a3a] border-b border-white/10">
+                    <button
+                      type="button"
+                      onClick={handleSettingsClose}
+                      className="w-10 h-10 flex items-center justify-center rounded-full bg-orange-500 text-white"
+                      data-testid="button-settings-close"
+                    >
+                      <X className="w-5 h-5" />
+                    </button>
+                    <h3 className="text-lg font-bold text-white">장르 세부 설정</h3>
+                    <button
+                      type="button"
+                      onClick={handleSettingsConfirm}
+                      className="w-10 h-10 flex items-center justify-center rounded-full bg-green-500 text-white"
+                      data-testid="button-settings-confirm"
+                    >
+                      <Check className="w-5 h-5" />
+                    </button>
+                  </div>
+                  
+                  {/* 세부 설정 드롭다운들 */}
+                  <div className="p-4 space-y-4">
+                    {/* 관계 설정 & 장소 */}
+                    <div className="grid grid-cols-2 gap-3">
+                      <SettingDropdown
+                        icon="💕"
+                        label="관계 설정"
+                        value={detailSettings.relationship}
+                        options={RELATIONSHIP_OPTIONS.filter(o => o.value !== 'custom')}
+                        onChange={(v) => updateDetailSetting('relationship', v)}
+                      />
+                      <SettingDropdown
+                        icon="📍"
+                        label="장소"
+                        value={detailSettings.location}
+                        options={LOCATION_OPTIONS.filter(o => o.value !== 'custom')}
+                        onChange={(v) => updateDetailSetting('location', v)}
+                      />
                     </div>
-                  </button>
-                ))}
-              </div>
+                    
+                    {/* 시대 & 계기 */}
+                    <div className="grid grid-cols-2 gap-3">
+                      <SettingDropdown
+                        icon="🌏"
+                        label="시대"
+                        value={detailSettings.era}
+                        options={TIME_OPTIONS.filter(o => o.value !== 'custom')}
+                        onChange={(v) => updateDetailSetting('era', v)}
+                      />
+                      <SettingDropdown
+                        icon="🔗"
+                        label="계기"
+                        value={detailSettings.trigger}
+                        options={HOOK_OPTIONS.filter(o => o.value !== 'custom')}
+                        onChange={(v) => updateDetailSetting('trigger', v)}
+                      />
+                    </div>
+                    
+                    {/* 트로프 & 분위기 */}
+                    <div className="grid grid-cols-2 gap-3">
+                      <SettingDropdown
+                        icon="🎭"
+                        label="트로프"
+                        value={detailSettings.trope}
+                        options={TROPE_OPTIONS.filter(o => o.value !== 'custom')}
+                        onChange={(v) => updateDetailSetting('trope', v)}
+                      />
+                      <SettingDropdown
+                        icon="🎨"
+                        label="분위기"
+                        value={detailSettings.mood}
+                        options={TONE_OPTIONS.filter(o => o.value !== 'custom')}
+                        onChange={(v) => updateDetailSetting('mood', v)}
+                      />
+                    </div>
+                    
+                    {/* 문체 */}
+                    <div className="grid grid-cols-2 gap-3">
+                      <SettingDropdown
+                        icon="✍️"
+                        label="문체"
+                        value={detailSettings.style}
+                        options={STYLE_OPTIONS.filter(o => o.value !== 'custom')}
+                        onChange={(v) => updateDetailSetting('style', v)}
+                      />
+                    </div>
+                  </div>
+                </div>
+              ) : (
+                <div className="flex-1 overflow-y-auto">
+                  {GENRE_PRESETS.map((preset) => (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      onClick={() => handlePresetSelect(preset)}
+                      className={`w-full px-4 py-3 text-left border-b border-white/5 transition-all ${
+                        selectedPreset?.id === preset.id
+                          ? "bg-[#3a5a7a] text-white"
+                          : "bg-transparent text-white/90 hover:bg-white/10"
+                      }`}
+                      data-testid={`button-preset-${preset.id}`}
+                    >
+                      <div className="font-medium text-base">{preset.label}</div>
+                      <div className="text-sm text-white/60 mt-0.5">
+                        {getPresetDescription(preset)}
+                      </div>
+                    </button>
+                  ))}
+                </div>
+              )
             )}
           </div>
         </div>
@@ -367,6 +498,59 @@ export function MyDeluHome({
         >
           {isGenerating ? "생성 중..." : "나만의 소설 만들기"}
         </button>
+      </div>
+    </div>
+  );
+}
+
+interface SettingDropdownProps {
+  icon: string;
+  label: string;
+  value: string;
+  options: readonly { value: string; label: string }[];
+  onChange: (value: string) => void;
+}
+
+function SettingDropdown({ icon, label, value, options, onChange }: SettingDropdownProps) {
+  const [isOpen, setIsOpen] = useState(false);
+  const selectedOption = options.find(o => o.value === value);
+  
+  return (
+    <div className="space-y-1.5">
+      <div className="text-xs text-gray-400 flex items-center gap-1">
+        <span>{icon}</span>
+        <span>{label}</span>
+      </div>
+      <div className="relative">
+        <button
+          type="button"
+          onClick={() => setIsOpen(!isOpen)}
+          className="w-full h-10 px-3 rounded-md border bg-[#1a1f2e] border-gray-700 text-white text-sm font-medium flex items-center justify-between hover:bg-gray-700 transition-all"
+          data-testid={`dropdown-${label}`}
+        >
+          <span>{selectedOption?.label || value}</span>
+          <ChevronDown className={`w-4 h-4 text-gray-400 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
+        </button>
+        
+        {isOpen && (
+          <div className="absolute top-full left-0 right-0 z-50 mt-1 bg-[#252a3a] border border-gray-700 rounded-md shadow-lg max-h-48 overflow-y-auto">
+            {options.map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                onClick={() => {
+                  onChange(option.value);
+                  setIsOpen(false);
+                }}
+                className={`w-full px-3 py-2 text-left text-sm hover:bg-white/10 transition-colors ${
+                  option.value === value ? 'bg-cyan-600/30 text-cyan-300' : 'text-white/80'
+                }`}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+        )}
       </div>
     </div>
   );
