@@ -326,7 +326,7 @@ export function MyDeluHome({
           className="absolute inset-x-0 z-10 mx-4"
           style={{ 
             top: "16px", 
-            bottom: "110px"
+            bottom: "55px"
           }}
         >
           <div className="bg-[#e8a4b8] rounded-t-2xl h-full flex flex-col overflow-hidden shadow-lg">
