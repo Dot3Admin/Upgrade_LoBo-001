@@ -125,14 +125,10 @@ export function MyDeluHome({
   const handleInputKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.nativeEvent.isComposing) return;
     
-    if (e.key === "Enter") {
+    if (e.key === "Enter" && inputValue.trim()) {
       e.preventDefault();
-      if (inputValue.trim()) {
-        handleAddCharacter(inputValue.trim());
-        setInputValue("");
-      } else if (characters.length >= 2) {
-        (e.target as HTMLInputElement).blur();
-      }
+      handleAddCharacter(inputValue.trim());
+      setInputValue("");
     } else if (e.key === "Backspace" && !inputValue && characters.length > 0) {
       handleRemoveCharacter(characters.length - 1);
     }
@@ -321,7 +317,7 @@ export function MyDeluHome({
   }, []);
 
   return (
-    <div className="relative flex flex-col min-h-screen overflow-hidden bg-[#353739]" style={{ overscrollBehavior: 'contain' }}>
+    <div className="relative flex flex-col h-full overflow-hidden bg-[#7a6b8a]" style={{ overscrollBehavior: 'contain' }}>
       
       {/* 스택 레이아웃 컨테이너 */}
       <div className="flex-1 relative overflow-hidden">
@@ -410,7 +406,6 @@ export function MyDeluHome({
                   placeholder={characters.length === 0 ? "(필수) 등장인물의 이름을 입력하세요." : ""}
                   className="flex-1 min-w-[120px] bg-transparent text-[#4a3347] placeholder-[#7a2d5b]/60 text-sm focus:outline-none"
                   data-testid="input-character-home"
-                  autoFocus
                 />
               </div>
             </div>
@@ -784,10 +779,7 @@ export function MyDeluHome({
       </div>
 
       {/* 하단 고정 프레임 (최상위 레이어 - z-40) */}
-      <div 
-        className="sticky bottom-0 z-40 bg-[#353739] px-4 py-2 flex gap-3"
-        style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 16px)' }}
-      >
+      <div className="relative z-40 bg-[#1a1625] px-4 py-2 pb-0 flex gap-3">
         {/* 보관함 버튼 */}
         <button
           type="button"

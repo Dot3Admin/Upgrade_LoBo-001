@@ -13489,8 +13489,7 @@ export default function CallNAskUnified({
     
     // 🎬 V603: 기본 장르를 "romance"로 설정 - "fanfic"은 메타 픽션 유발
     const effectiveGenre = (fanficOptions).genre || "romance";
-    // V640: capturedPreset의 label을 우선 사용 (예: "혐관 오피스"), 없으면 genreLabels 폴백
-    const genreLabel = capturedPreset?.label || genreLabels[effectiveGenre] || genreLabels["romance"] || "로맨스";
+    const genreLabel = genreLabels[effectiveGenre] || genreLabels["romance"] || "로맨스";
     
     // 🎬 V603: 정식 제목 형식 - "[인물]의 [장르]" (예: 준, 수의 로맨스)
     const officialTitle = `${characterNames}의 ${genreLabel}`;
@@ -18944,7 +18943,7 @@ export default function CallNAskUnified({
 
         {/* 2. 중앙 영역 (Empty State / 대화 내용) - 이 영역만 스크롤 (세로만) */}
         <div
-          className="flex-1 overflow-y-auto overflow-x-hidden min-h-0"
+          className="overflow-y-auto overflow-x-hidden min-h-0"
           style={{
             overscrollBehaviorY: "contain",
             touchAction: "pan-y pinch-zoom",
