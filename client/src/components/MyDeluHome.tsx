@@ -59,6 +59,7 @@ export function MyDeluHome({
   const [isGenreExpanded, setIsGenreExpanded] = useState(false);
   const [selectedPreset, setSelectedPreset] = useState<GenrePreset | null>(null);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [openDropdown, setOpenDropdown] = useState<string | null>(null);
   
   const [detailSettings, setDetailSettings] = useState({
     relationship: "first_love",
@@ -366,16 +367,22 @@ export function MyDeluHome({
                       <SettingDropdown
                         icon="💕"
                         label="관계 설정"
+                        dropdownId="relationship"
                         value={detailSettings.relationship}
-                        options={RELATIONSHIP_OPTIONS.filter(o => o.value !== 'custom')}
+                        options={RELATIONSHIP_OPTIONS}
                         onChange={(v) => updateDetailSetting('relationship', v)}
+                        openDropdown={openDropdown}
+                        setOpenDropdown={setOpenDropdown}
                       />
                       <SettingDropdown
                         icon="📍"
                         label="장소"
+                        dropdownId="location"
                         value={detailSettings.location}
-                        options={LOCATION_OPTIONS.filter(o => o.value !== 'custom')}
+                        options={LOCATION_OPTIONS}
                         onChange={(v) => updateDetailSetting('location', v)}
+                        openDropdown={openDropdown}
+                        setOpenDropdown={setOpenDropdown}
                       />
                     </div>
                     
@@ -384,16 +391,22 @@ export function MyDeluHome({
                       <SettingDropdown
                         icon="🌏"
                         label="시대"
+                        dropdownId="era"
                         value={detailSettings.era}
-                        options={TIME_OPTIONS.filter(o => o.value !== 'custom')}
+                        options={TIME_OPTIONS}
                         onChange={(v) => updateDetailSetting('era', v)}
+                        openDropdown={openDropdown}
+                        setOpenDropdown={setOpenDropdown}
                       />
                       <SettingDropdown
                         icon="🔗"
                         label="계기"
+                        dropdownId="trigger"
                         value={detailSettings.trigger}
-                        options={HOOK_OPTIONS.filter(o => o.value !== 'custom')}
+                        options={HOOK_OPTIONS}
                         onChange={(v) => updateDetailSetting('trigger', v)}
+                        openDropdown={openDropdown}
+                        setOpenDropdown={setOpenDropdown}
                       />
                     </div>
                     
@@ -402,16 +415,22 @@ export function MyDeluHome({
                       <SettingDropdown
                         icon="🎭"
                         label="트로프"
+                        dropdownId="trope"
                         value={detailSettings.trope}
-                        options={TROPE_OPTIONS.filter(o => o.value !== 'custom')}
+                        options={TROPE_OPTIONS}
                         onChange={(v) => updateDetailSetting('trope', v)}
+                        openDropdown={openDropdown}
+                        setOpenDropdown={setOpenDropdown}
                       />
                       <SettingDropdown
                         icon="🎨"
                         label="분위기"
+                        dropdownId="mood"
                         value={detailSettings.mood}
-                        options={TONE_OPTIONS.filter(o => o.value !== 'custom')}
+                        options={TONE_OPTIONS}
                         onChange={(v) => updateDetailSetting('mood', v)}
+                        openDropdown={openDropdown}
+                        setOpenDropdown={setOpenDropdown}
                       />
                     </div>
                     
@@ -420,9 +439,12 @@ export function MyDeluHome({
                       <SettingDropdown
                         icon="✍️"
                         label="문체"
+                        dropdownId="style"
                         value={detailSettings.style}
-                        options={STYLE_OPTIONS.filter(o => o.value !== 'custom')}
+                        options={STYLE_OPTIONS}
                         onChange={(v) => updateDetailSetting('style', v)}
+                        openDropdown={openDropdown}
+                        setOpenDropdown={setOpenDropdown}
                       />
                     </div>
                   </div>
@@ -506,14 +528,34 @@ export function MyDeluHome({
 interface SettingDropdownProps {
   icon: string;
   label: string;
+  dropdownId: string;
   value: string;
   options: readonly { value: string; label: string }[];
   onChange: (value: string) => void;
+  openDropdown: string | null;
+  setOpenDropdown: (id: string | null) => void;
 }
 
-function SettingDropdown({ icon, label, value, options, onChange }: SettingDropdownProps) {
-  const [isOpen, setIsOpen] = useState(false);
+function SettingDropdown({ 
+  icon, 
+  label, 
+  dropdownId, 
+  value, 
+  options, 
+  onChange, 
+  openDropdown, 
+  setOpenDropdown 
+}: SettingDropdownProps) {
+  const isOpen = openDropdown === dropdownId;
   const selectedOption = options.find(o => o.value === value);
+  
+  const handleToggle = () => {
+    if (isOpen) {
+      setOpenDropdown(null);
+    } else {
+      setOpenDropdown(dropdownId);
+    }
+  };
   
   return (
     <div className="space-y-1.5">
@@ -524,9 +566,9 @@ function SettingDropdown({ icon, label, value, options, onChange }: SettingDropd
       <div className="relative">
         <button
           type="button"
-          onClick={() => setIsOpen(!isOpen)}
+          onClick={handleToggle}
           className="w-full h-10 px-3 rounded-md border bg-[#1a1f2e] border-gray-700 text-white text-sm font-medium flex items-center justify-between hover:bg-gray-700 transition-all"
-          data-testid={`dropdown-${label}`}
+          data-testid={`dropdown-${dropdownId}`}
         >
           <span>{selectedOption?.label || value}</span>
           <ChevronDown className={`w-4 h-4 text-gray-400 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
@@ -540,7 +582,7 @@ function SettingDropdown({ icon, label, value, options, onChange }: SettingDropd
                 type="button"
                 onClick={() => {
                   onChange(option.value);
-                  setIsOpen(false);
+                  setOpenDropdown(null);
                 }}
                 className={`w-full px-3 py-2 text-left text-sm hover:bg-white/10 transition-colors ${
                   option.value === value ? 'bg-cyan-600/30 text-cyan-300' : 'text-white/80'
