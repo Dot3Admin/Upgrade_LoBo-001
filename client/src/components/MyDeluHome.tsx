@@ -397,8 +397,8 @@ export function MyDeluHome({
         <div 
           className="absolute inset-x-0 z-20 mx-4 rounded-t-xl overflow-hidden"
           style={{ 
-            bottom: isPlotExpanded ? "calc(100% - 72px)" : "55px", 
-            top: isGenreExpanded ? "72px" : "auto",
+            top: (isGenreExpanded || isPlotExpanded) ? "72px" : "auto",
+            bottom: (isGenreExpanded || isPlotExpanded) ? "auto" : "55px", 
             height: isGenreExpanded ? "auto" : "55px",
             transition: "all 0.15s ease-out"
           }}
