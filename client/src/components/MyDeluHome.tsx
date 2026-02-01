@@ -125,10 +125,14 @@ export function MyDeluHome({
   const handleInputKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.nativeEvent.isComposing) return;
     
-    if (e.key === "Enter" && inputValue.trim()) {
+    if (e.key === "Enter") {
       e.preventDefault();
-      handleAddCharacter(inputValue.trim());
-      setInputValue("");
+      if (inputValue.trim()) {
+        handleAddCharacter(inputValue.trim());
+        setInputValue("");
+      } else if (characters.length >= 2) {
+        (e.target as HTMLInputElement).blur();
+      }
     } else if (e.key === "Backspace" && !inputValue && characters.length > 0) {
       handleRemoveCharacter(characters.length - 1);
     }
@@ -406,6 +410,7 @@ export function MyDeluHome({
                   placeholder={characters.length === 0 ? "(필수) 등장인물의 이름을 입력하세요." : ""}
                   className="flex-1 min-w-[120px] bg-transparent text-[#4a3347] placeholder-[#7a2d5b]/60 text-sm focus:outline-none"
                   data-testid="input-character-home"
+                  autoFocus
                 />
               </div>
             </div>
