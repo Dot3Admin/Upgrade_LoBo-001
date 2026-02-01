@@ -784,7 +784,10 @@ export function MyDeluHome({
       </div>
 
       {/* 하단 고정 프레임 (최상위 레이어 - z-40) */}
-      <div className="relative z-40 bg-[#353739] px-4 py-2 pb-6 flex gap-3">
+      <div 
+        className="sticky bottom-0 z-40 bg-[#353739] px-4 py-2 flex gap-3"
+        style={{ paddingBottom: 'max(env(safe-area-inset-bottom), 16px)' }}
+      >
         {/* 보관함 버튼 */}
         <button
           type="button"
