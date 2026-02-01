@@ -208,16 +208,16 @@ export function MyDeluHome({
         {/* 장르 선택 카드 (중간 레이어 - z-20) */}
         <div 
           className="absolute inset-x-0 z-20 mx-4"
-          style={{ bottom: "120px", height: "70px" }}
+          style={{ bottom: "110px", height: "55px" }}
         >
           <div 
-            className={`rounded-t-2xl h-full flex items-center justify-center shadow-lg transition-all ${
+            className={`rounded-t-xl h-full flex items-center justify-center shadow-lg transition-all ${
               hasMinCharacters 
-                ? "bg-[#1e3a5f] cursor-pointer hover:bg-[#254a7a]" 
-                : "bg-[#3a4a5a] cursor-not-allowed"
+                ? "bg-[#1a3a5a] cursor-pointer hover:bg-[#254a7a]" 
+                : "bg-[#4a5568] cursor-not-allowed"
             }`}
           >
-            <h2 className={`text-lg font-bold ${hasMinCharacters ? "text-white" : "text-slate-500"}`}>
+            <h2 className="text-lg font-bold text-white">
               장르 선택
             </h2>
           </div>
@@ -226,16 +226,16 @@ export function MyDeluHome({
         {/* 줄거리 미리보기 카드 (상단 레이어 - z-30) */}
         <div 
           className="absolute inset-x-0 z-30 mx-4"
-          style={{ bottom: "60px", height: "70px" }}
+          style={{ bottom: "60px", height: "55px" }}
         >
           <div 
-            className={`rounded-t-2xl h-full flex items-center justify-center shadow-lg transition-all ${
+            className={`rounded-t-xl h-full flex items-center justify-center shadow-lg transition-all ${
               hasMinCharacters 
-                ? "bg-[#c9a857] cursor-pointer hover:bg-[#d9b867]" 
-                : "bg-[#5a5a4a] cursor-not-allowed"
+                ? "bg-[#d4c494] cursor-pointer hover:bg-[#e4d4a4]" 
+                : "bg-[#e0d5c0] cursor-not-allowed"
             }`}
           >
-            <h2 className={`text-lg font-bold ${hasMinCharacters ? "text-[#3a3020]" : "text-slate-400"}`}>
+            <h2 className={`text-lg font-bold ${hasMinCharacters ? "text-[#3a3020]" : "text-[#5a5045]"}`}>
               줄거리 미리보기
             </h2>
           </div>
