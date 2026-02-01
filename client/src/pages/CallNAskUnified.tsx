@@ -7255,6 +7255,10 @@ export default function CallNAskUnified({
     chainLengthRef.current += 1; // 체인 카운터 증가
 
 
+    // 🎬 V623: Scene 2+ 생성 시 로딩 오버레이 표시
+    const initialExpectedTurns = 6;
+    setGenerationProgress({ current: 0, total: initialExpectedTurns });
+
     // 📖 V520.24: Director's Note 생성 시 activeScenarioGenreRef 동기화
     // 이렇게 해야 submitQuestion에서 생성되는 턴에 올바른 sceneGenre가 할당되고
     // V520 Visual Narrative 렌더링이 정상 작동함
