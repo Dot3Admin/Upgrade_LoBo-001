@@ -11070,32 +11070,56 @@ ${isSummonScenario ? `
         let creativeResult: any = null;
         
         // 🎯 V620: 창작 장르 전용 프롬프트 생성 - 토론 규칙 완전 제거
+        // 🌐 V620.1: 언어명 매핑
+        const languageNameMap: Record<string, string> = {
+          'ko': '한국어 (Korean)',
+          'en': 'English',
+          'ja': '日本語 (Japanese)',
+          'zh': '中文 (Chinese)',
+          'es': 'Español (Spanish)',
+          'fr': 'Français (French)',
+          'de': 'Deutsch (German)',
+          'pt': 'Português (Portuguese)',
+          'it': 'Italiano (Italian)',
+          'ru': 'Русский (Russian)'
+        };
+        const targetLanguageName = languageNameMap[sessionLanguage] || sessionLanguage;
+        console.log(`[🌐 V620.1] Creative prompt language: ${sessionLanguage} (${targetLanguageName})`);
+        
         const v620CreativePrompt = `
 ═══════════════════════════════════════════════════════════════════════════════
 # V620 LONG-FORM CREATIVE FICTION ENGINE
 # 장편 소설 생성 시스템 (토론 아님!)
 ═══════════════════════════════════════════════════════════════════════════════
 
-🚨🚨🚨 **CRITICAL MISSION: 8000자 이상의 완결 소설 작성** 🚨🚨🚨
+🚨🚨🚨 **CRITICAL: LANGUAGE & LENGTH REQUIREMENTS** 🚨🚨🚨
+
+## 🌐 언어 요구사항 (MANDATORY LANGUAGE RULE)
+**반드시 ${targetLanguageName}로 전체 스토리를 작성하세요!**
+**You MUST write the ENTIRE story in ${targetLanguageName}!**
+- 모든 서술, 대화, 묘사를 ${targetLanguageName}로 작성
+- 다른 언어 사용 금지 (영어 캐릭터라도 ${targetLanguageName}로 번역)
+- 언어 혼용 절대 금지!
+
+## 📏 필수 길이 요구사항 (NON-NEGOTIABLE!)
+- **목표: 12,000자** (12,000 characters target)
+- **최소 8,000자** 미만 = 실패!
+- 각 문단 200-400자, 총 30-50개 문단
+- **대화가 스토리의 50% 이상을 차지해야 함**
+- 각 장면마다 5줄 이상의 대화 필수
 
 당신은 **소설가**입니다. 토론자가 아닙니다. 짧은 대화가 아닌 **장편 소설**을 써야 합니다.
 
-## 📏 필수 길이 요구사항 (NON-NEGOTIABLE!)
-- **최소 8000자** (8000 characters minimum)
-- 5000자 미만 = 완전 실패! 다시 작성 필요!
-- 각 문단 200-400자, 총 25-40개 문단
-- 대화 30줄 이상 포함
-
 ## 📖 스토리 구조 (기승전결)
-1. **기 (도입 / 1500자)**: 배경 설정, 캐릭터 소개, 분위기 조성
-2. **승 (전개 / 2500자)**: 관계 발전, 갈등 암시, 긴장감 고조
-3. **전 (위기 / 2500자)**: 클라이맥스, 감정 폭발, 극적 전환
-4. **결 (결말 / 1500자)**: 해결, 여운, 만족스러운 마무리
+1. **기 (도입 / 2000자)**: 배경 설정, 캐릭터 소개, 분위기 조성
+2. **승 (전개 / 3500자)**: 관계 발전, 갈등 암시, 긴장감 고조
+3. **전 (위기 / 3500자)**: 클라이맥스, 감정 폭발, 극적 전환
+4. **결 (결말 / 3000자)**: 해결, 여운, 만족스러운 마무리
 
 ## ✅ 반드시 포함할 요소
 - 생생한 장면 묘사 (시각, 청각, 촉각, 후각)
 - 캐릭터의 내면 심리와 감정 변화
-- 자연스러운 대화 (30줄 이상)
+- **풍부한 대화 (스토리의 50% 이상)**
 - 긴장감 있는 전개와 만족스러운 결말
 
 ## ❌ 절대 금지사항
@@ -11103,7 +11127,8 @@ ${isSummonScenario ? `
 - 턴 제한/턴 구조 금지
 - "To be continued" 또는 미완결 결말 금지
 - 줄거리 요약식 서술 금지
-- 5000자 미만의 짧은 글 금지
+- 8000자 미만의 짧은 글 금지
+- **${targetLanguageName} 외 다른 언어 사용 금지!**
 
 ## 📚 캐릭터 및 설정
 ${dynamicFanficPrompt}
@@ -11112,7 +11137,7 @@ ${directorModeHeader}
 ${personaIsolationHeader}
 ${searchContext}
 
-지금 바로 8000자 이상의 완결된 장편 소설을 작성하세요!
+지금 바로 ${targetLanguageName}로 12,000자 이상의 완결된 장편 소설을 작성하세요!
 `;
         
         const actualPromptForCreative = v620CreativePrompt;
@@ -12806,40 +12831,6 @@ MANDATORY TONE RULES FOR INFERENCE MODE:
 - NEVER present as fact: Do NOT say "저는 이렇게 말했습니다" - say "저라면 이렇게 말하고 싶어요"
 - Acknowledge uncertainty: "정확한 입장은 아직 밝히지 않았지만..."
 
-${isCreativeGenreGlobal ? `
-═══════════════════════════════════════════════════════════════════════════════
-🚨🚨🚨 V620 OVERRIDE: LONG-FORM CREATIVE FICTION MODE 🚨🚨🚨
-═══════════════════════════════════════════════════════════════════════════════
-
-**IGNORE ALL DEBATE RULES ABOVE!** This is NOT a debate. You are writing a NOVEL.
-
-## MANDATORY REQUIREMENTS:
-1. **MINIMUM 8000자** (8000 characters) - NON-NEGOTIABLE!
-2. Write a COMPLETE story with beginning, middle, and end
-3. NO "|||" separators - this is prose, not debate turns!
-4. NO turn limits - write as long as needed!
-5. Structure: 기승전결 (도입→전개→위기→결말)
-
-## MUST INCLUDE:
-- Rich scene descriptions (200-400자 per paragraph)
-- 30+ lines of natural dialogue
-- Internal character thoughts and emotions
-- Vivid sensory details (sight, sound, smell, touch)
-- Dramatic tension and satisfying resolution
-
-## ABSOLUTELY FORBIDDEN:
-- Stories under 5000자 (complete failure!)
-- Debate format or turn structure
-- "To be continued" endings
-- Abrupt endings without resolution
-- Summaries instead of detailed scenes
-
-📏 **LENGTH CHECK:**
-- Under 3000자 = FAILURE (rewrite!)
-- 3000-5000자 = INSUFFICIENT (expand!)
-- 5000-8000자 = ACCEPTABLE (but aim higher!)
-- 8000자+ = SUCCESS! ✓
-` : ''}
 `;
   }
   
