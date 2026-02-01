@@ -10569,10 +10569,13 @@ ${lastScene.cliffhanger}
               effectiveLanguageCode = 'ko';
             }
             
-            // 🔒 세션에 언어 잠금 저장
-            sessionCache.set(sessionLanguageKey, effectiveLanguageCode);
-            console.log(`[🔒 V89.4 LANGUAGE_LOCK] 세션 언어 잠금 설정: ${effectiveLanguageCode} (이후 모든 응답에 적용)`);
+            // (V640: 언어 캐시 저장은 아래로 이동됨)
           }
+          
+          // 🔒 V640: 세션에 언어 잠금 저장 (모든 경로에서 적용되도록 조건문 밖으로 이동)
+          // 이전: else 블록 안에만 있어서 countryDerivedLang 사용 시 캐시 미설정 → 러시아어 필터링 버그
+          sessionCache.set(sessionLanguageKey, effectiveLanguageCode);
+          console.log(`[🔒 V640 LANGUAGE_CACHE] 세션 언어 캐시 설정: ${effectiveLanguageCode} (verdict_lang_${groupChatId})`);
           
           console.log(`[🔒 V89.4] 최종 응답 언어: ${effectiveLanguageCode}`);
           
