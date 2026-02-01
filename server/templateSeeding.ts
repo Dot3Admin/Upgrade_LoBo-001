@@ -278,6 +278,26 @@ export async function seedCallNAskTemplates() {
       console.log("[CallNAsk] 시스템 사용자 생성 완료");
     }
 
+    // 1.5 게스트 사용자 확인/생성 (익명 채팅방 생성용)
+    const GUEST_USER_ID = "guest";
+    let guestUser = await db
+      .select()
+      .from(users)
+      .where(eq(users.id, GUEST_USER_ID))
+      .limit(1);
+    
+    if (guestUser.length === 0) {
+      console.log("[CallNAsk] 게스트 사용자 생성 중...");
+      await db.insert(users).values({
+        id: GUEST_USER_ID,
+        username: "guest",
+        password: randomUUID(),
+        userType: "student",
+        name: "Guest User",
+      });
+      console.log("[CallNAsk] 게스트 사용자 생성 완료");
+    }
+
     // 2. 기본 에이전트 확인/생성
     let existingAgents = await db
       .select()
