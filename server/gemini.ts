@@ -5,12 +5,13 @@ import { logGeminiUsage, type LLMAnalyticsData } from "./utils/tokenLogger";
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || "");
 
-// 🌍 10개 언어 지원 헬퍼 함수
+// 🌍 10개 언어 지원 헬퍼 함수 (+ jp alias)
 function getLanguageNameForPrompt(langCode: string): string {
   const languageMap: Record<string, string> = {
     'ko': '한국어',
     'en': 'English',
     'ja': '日本語',
+    'jp': '日本語',
     'zh': '中文',
     'es': 'Español',
     'pt': 'Português',

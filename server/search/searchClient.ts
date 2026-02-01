@@ -5729,11 +5729,12 @@ ${evidenceSnippets!.slice(0, 10).map((s, i) => `[${i + 1}] ${s}`).join('\n')}
 4. 절대로 "흩어진", "해체된", "은퇴한" 같은 현재 상태 단정 금지!
 `;
 
-  // 🌍 Step 106: 언어 코드에 따른 응답 언어 설정 (10개 언어 지원)
+  // 🌍 Step 106: 언어 코드에 따른 응답 언어 설정 (10개 언어 지원 + jp alias)
   const languageNames: Record<string, string> = {
     ko: 'Korean (한국어)',
     en: 'English',
     ja: 'Japanese (日本語)',
+    jp: 'Japanese (日本語)',
     zh: 'Chinese (中文)',
     es: 'Spanish (Español)',
     pt: 'Portuguese (Português)',
@@ -6822,11 +6823,12 @@ If no specific persons in search results:
     ]
   });
 
-  // 🌍 Step 183: 응답 언어 설정 (responseLanguage 사용 - 사용자 언어로 대화, 10개 언어 지원)
+  // 🌍 Step 183: 응답 언어 설정 (responseLanguage 사용 - 사용자 언어로 대화, 10개 언어 지원 + jp alias)
   const languageNames: Record<string, string> = {
     ko: 'Korean (한국어)',
     en: 'English',
     ja: 'Japanese (日本語)',
+    jp: 'Japanese (日本語)',
     zh: 'Chinese (中文)',
     es: 'Spanish (Español)',
     pt: 'Portuguese (Português)',
@@ -8740,11 +8742,12 @@ ${customSearchResults.map((r, i) => `[${i + 1}] ${r.title}
   });
 
   // 🎬 VERDICT v5.0: The Verdict Constitution - Unified Master Prompt
-  // 🌍 Step 183: 응답 언어 설정 (responseLanguage 사용 - 사용자 언어로 대화, 10개 언어 지원)
+  // 🌍 Step 183: 응답 언어 설정 (responseLanguage 사용 - 사용자 언어로 대화, 10개 언어 지원 + jp alias)
   const languageNames: Record<string, string> = {
     ko: 'Korean (한국어)',
     en: 'English',
     ja: 'Japanese (日本語)',
+    jp: 'Japanese (日本語)',
     zh: 'Chinese (中文)',
     es: 'Spanish (Español)',
     pt: 'Portuguese (Português)',
@@ -11095,18 +11098,22 @@ ${isSummonScenario ? `
         let creativeResult: any = null;
         
         // 🎯 V620: 창작 장르 전용 프롬프트 생성 - 토론 규칙 완전 제거
-        // 🌐 V620.1: 언어명 매핑
+        // 🌐 V620.1: 언어명 매핑 (10개 언어 지원 + jp alias)
         const languageNameMap: Record<string, string> = {
           'ko': '한국어 (Korean)',
           'en': 'English',
           'ja': '日本語 (Japanese)',
+          'jp': '日本語 (Japanese)',
           'zh': '中文 (Chinese)',
           'es': 'Español (Spanish)',
+          'pt': 'Português (Portuguese)',
+          'hi': 'हिन्दी (Hindi)',
+          'th': 'ภาษาไทย (Thai)',
+          'ru': 'Русский (Russian)',
+          'ph': 'Filipino',
           'fr': 'Français (French)',
           'de': 'Deutsch (German)',
-          'pt': 'Português (Portuguese)',
-          'it': 'Italiano (Italian)',
-          'ru': 'Русский (Russian)'
+          'it': 'Italiano (Italian)'
         };
         const targetLanguageName = languageNameMap[sessionLanguage] || sessionLanguage;
         console.log(`[🌐 V620.1] Creative prompt language: ${sessionLanguage} (${targetLanguageName})`);
