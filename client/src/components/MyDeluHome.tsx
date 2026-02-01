@@ -145,7 +145,7 @@ export function MyDeluHome({
           className="absolute inset-x-0 z-10 mx-4"
           style={{ 
             top: "16px", 
-            bottom: isGenreExpanded ? "360px" : "110px",
+            bottom: isGenreExpanded ? "calc(100% - 130px)" : "110px",
             transition: "bottom 0.3s ease-in-out"
           }}
         >
@@ -240,7 +240,7 @@ export function MyDeluHome({
           className="absolute inset-x-0 z-20 mx-4"
           style={{ 
             bottom: "55px", 
-            height: isGenreExpanded ? "305px" : "55px",
+            height: isGenreExpanded ? "calc(100% - 185px)" : "55px",
             transition: "height 0.3s ease-in-out"
           }}
         >
