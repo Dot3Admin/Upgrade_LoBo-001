@@ -362,26 +362,7 @@ export function MyDeluHome({
 
             {/* 입력 필드 */}
             <div className="px-4 py-3">
-              <div className="bg-[#EAEAEA] rounded-full px-4 py-2 flex items-center gap-2 flex-wrap justify-center">
-                {/* 캐릭터 칩들 */}
-                {characters.map((char, idx) => (
-                  <div
-                    key={`char-${idx}`}
-                    className="flex items-center gap-1.5 px-3 py-1 bg-[#7a2d5b]/80 rounded-full text-sm text-white"
-                    data-testid={`chip-character-${idx}`}
-                  >
-                    <span>{char}</span>
-                    <button
-                      type="button"
-                      onClick={() => handleRemoveCharacter(idx)}
-                      className="w-4 h-4 flex items-center justify-center hover:bg-white/20 rounded-full transition-colors"
-                      data-testid={`button-remove-character-${idx}`}
-                    >
-                      <X className="w-3 h-3" />
-                    </button>
-                  </div>
-                ))}
-                {/* 입력 필드 */}
+              <div className="bg-[#EAEAEA] rounded-full px-4 py-2 flex items-center justify-center">
                 <input
                   type="text"
                   value={inputValue}
@@ -389,11 +370,34 @@ export function MyDeluHome({
                   onKeyDown={handleInputKeyDown}
                   onFocus={() => setInputFocused(true)}
                   onBlur={() => setInputFocused(false)}
-                  placeholder={characters.length === 0 ? t("callnask:myDeluHome.inputPlaceholder") : ""}
-                  className="flex-1 min-w-[120px] bg-transparent text-[#4a3347] placeholder-[#B88087] text-lg text-center focus:outline-none"
+                  placeholder={t("callnask:myDeluHome.inputPlaceholder")}
+                  className="w-full bg-transparent text-[#4a3347] placeholder-[#B88087] text-lg text-center focus:outline-none"
                   data-testid="input-character-home"
                 />
               </div>
+              
+              {/* 캐릭터 칩들 - 입력 필드 아래 왼쪽 정렬 */}
+              {characters.length > 0 && (
+                <div className="flex items-center gap-2 flex-wrap mt-3 px-1">
+                  {characters.map((char, idx) => (
+                    <div
+                      key={`char-${idx}`}
+                      className="flex items-center gap-1.5 px-4 py-2 bg-[#7a2d5b]/80 rounded-full text-sm text-white"
+                      data-testid={`chip-character-${idx}`}
+                    >
+                      <span>{char}</span>
+                      <button
+                        type="button"
+                        onClick={() => handleRemoveCharacter(idx)}
+                        className="w-4 h-4 flex items-center justify-center hover:bg-white/20 rounded-full transition-colors ml-1"
+                        data-testid={`button-remove-character-${idx}`}
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* 온보딩 메시지 */}
