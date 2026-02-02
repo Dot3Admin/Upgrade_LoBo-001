@@ -330,7 +330,7 @@ export function MyDeluHome({
             bottom: "55px"
           }}
         >
-          <div className="bg-[#0f1729] rounded-t-2xl h-full flex flex-col overflow-hidden shadow-lg border border-slate-700/50">
+          <div className="bg-[#2D3748] rounded-t-2xl h-full flex flex-col overflow-hidden shadow-lg border border-slate-700/50">
             {/* 카드 헤더 - 클릭하면 장르/줄거리 카드 닫힘 */}
             <div 
               className="flex items-center justify-center px-4 py-3 border-b border-slate-700/50 cursor-pointer relative"
@@ -437,12 +437,12 @@ export function MyDeluHome({
           }}
         >
           <div 
-            className="h-full flex flex-col shadow-lg transition-all bg-[#6D6583]"
+            className="h-full flex flex-col shadow-lg transition-all bg-[#bf7493]"
           >
             {/* 상단 고정 헤더 - 세부 설정 모드 또는 장르 선택 모드 */}
             {isSettingsOpen ? (
               /* 세부 설정 헤더 */
-              <div className="flex items-center justify-between px-4 py-3 border-b border-white/20 bg-[#5a5570]">
+              <div className="flex items-center justify-between px-4 py-3 border-b border-white/20 bg-[#a65f7a]">
                 <button
                   type="button"
                   onClick={handleSettingsClose}
@@ -510,7 +510,7 @@ export function MyDeluHome({
             
             {/* 줄거리 미리보기 열렸을 때만 캐릭터 칩 영역 표시 */}
             {isPlotExpanded && characters.length > 0 && (
-              <div className="bg-[#5a5570] px-4 py-2 flex items-center gap-2 flex-wrap">
+              <div className="bg-[#a65f7a] px-4 py-2 flex items-center gap-2 flex-wrap">
                 {characters.map((char, idx) => (
                   <div
                     key={`genre-char-${idx}`}
@@ -537,7 +537,7 @@ export function MyDeluHome({
               isSettingsOpen ? (
                 <div 
                   ref={settingsScrollRef}
-                  className="flex-1 overflow-y-auto bg-[#5a5570]"
+                  className="flex-1 overflow-y-auto bg-[#a65f7a]"
                   style={{ touchAction: 'pan-y', WebkitOverflowScrolling: 'touch', overscrollBehavior: 'contain' }}
                 >
                   {/* 세부 설정 드롭다운들 */}
@@ -675,8 +675,8 @@ export function MyDeluHome({
           <div 
             className={`h-full flex flex-col shadow-lg transition-all ${
               hasMinCharacters 
-                ? "bg-[#BD95B6] cursor-pointer" 
-                : "bg-[#BD95B6]/70 cursor-not-allowed"
+                ? "bg-[#f9a9c9] cursor-pointer" 
+                : "bg-[#f9a9c9]/70 cursor-not-allowed"
             }`}
             onClick={handlePlotCardClick}
             data-testid="button-plot-card"
@@ -736,7 +736,7 @@ export function MyDeluHome({
                     {/* 줄거리 필드 */}
                     <div>
                       <p className="font-bold text-white mb-2">{t("callnask:myDeluHome.plot.summaryLabel")}</p>
-                      <div className="bg-[#9a7a94] rounded-lg p-3">
+                      <div className="bg-[#e08aa8] rounded-lg p-3">
                         <textarea
                           value={plotFields.plotSummary}
                           onChange={(e) => setPlotFields(prev => ({ ...prev, plotSummary: e.target.value }))}
@@ -751,7 +751,7 @@ export function MyDeluHome({
                     {/* 꼭 보고 싶은 장면 필드 */}
                     <div>
                       <p className="font-bold text-white mb-2">{t("callnask:myDeluHome.plot.keySceneLabel")}</p>
-                      <div className="bg-[#9a7a94] rounded-lg p-3">
+                      <div className="bg-[#e08aa8] rounded-lg p-3">
                         <textarea
                           value={plotFields.keyScene}
                           onChange={(e) => setPlotFields(prev => ({ ...prev, keyScene: e.target.value }))}
@@ -766,7 +766,7 @@ export function MyDeluHome({
                     {/* 텐션 필드 */}
                     <div>
                       <p className="font-bold text-white mb-2">{t("callnask:myDeluHome.plot.tensionLabel")}</p>
-                      <div className="bg-[#9a7a94] rounded-lg p-3">
+                      <div className="bg-[#e08aa8] rounded-lg p-3">
                         <textarea
                           value={plotFields.tension}
                           onChange={(e) => setPlotFields(prev => ({ ...prev, tension: e.target.value }))}
