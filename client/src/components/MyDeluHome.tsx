@@ -797,7 +797,7 @@ export function MyDeluHome({
           disabled={!hasMinCharacters || isGenerating}
           className={`flex-1 py-3 font-bold rounded-lg transition-all ${
             hasMinCharacters && !isGenerating
-              ? "bg-[#9a3a6a] hover:bg-[#aa4a7a] text-white"
+              ? "bg-[#D04490] hover:bg-[#E054A0] text-white"
               : "bg-[#4a3a4a] text-slate-500 cursor-not-allowed"
           }`}
           data-testid="button-create-novel"
