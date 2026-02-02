@@ -88,9 +88,17 @@ export function MyDeluHome({
     if (!hasCharacters) {
       return t("callnask:myDeluHome.onboarding.noCharacters");
     }
-    if (hasPersona && !hasMe) {
-      return t("callnask:myDeluHome.onboarding.hasCharactersWithMe");
+    // 한 명의 캐릭터만 입력된 경우
+    if (characters.length === 1) {
+      if (hasMe) {
+        // "나"가 추가된 경우
+        return t("callnask:myDeluHome.onboarding.oneCharacterWithMe");
+      } else {
+        // "나"가 추가되지 않은 경우
+        return t("callnask:myDeluHome.onboarding.oneCharacterNoMe");
+      }
     }
+    // 두 명 이상의 캐릭터가 입력된 경우
     return t("callnask:myDeluHome.onboarding.hasCharacters");
   };
 
@@ -370,7 +378,9 @@ export function MyDeluHome({
                   onKeyDown={handleInputKeyDown}
                   onFocus={() => setInputFocused(true)}
                   onBlur={() => setInputFocused(false)}
-                  placeholder={t("callnask:myDeluHome.inputPlaceholder")}
+                  placeholder={characters.length === 1 
+                    ? t("callnask:myDeluHome.onboarding.inputPlaceholderOneChar")
+                    : t("callnask:myDeluHome.inputPlaceholder")}
                   className="w-full bg-transparent text-[#4a3347] placeholder-[#B88087] text-lg text-center focus:outline-none"
                   data-testid="input-character-home"
                 />
