@@ -13103,6 +13103,8 @@ export default function CallNAskUnified({
         queryKey: ["embed", embedCode, "messages", chatSessionIdRef.current],
       });
 
+      }
+
     },
     onError: (error: any) => {
       // 🛑 Step 86: AbortError는 무시 (사용자가 네비게이션으로 취소한 경우)
@@ -13303,6 +13305,8 @@ export default function CallNAskUnified({
           queryKey: ["embed", embedCode, "messages", chatSessionIdRef.current],
         });
 
+      }
+
         return;
       }
 
@@ -13350,6 +13354,8 @@ export default function CallNAskUnified({
       queryClient.refetchQueries({
         queryKey: ["embed", embedCode, "messages", chatSessionIdRef.current],
       });
+
+      }
 
     },
     onError: (error: any) => {
@@ -13813,6 +13819,8 @@ export default function CallNAskUnified({
       queryClient.refetchQueries({
         queryKey: ["embed", embedCode, "messages", chatSessionIdRef.current],
       });
+
+      }
 
       // 🎯 Step 223: Toast 알림 제거 - 메시지 자체가 피드백이므로 불필요
 
