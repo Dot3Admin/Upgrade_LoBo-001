@@ -490,7 +490,7 @@
     "processing": "Processing..."
   },
   "myDeluHome": {
-    "cardTitle": "인물 입력",
+    "cardTitle": "Enter Character Names",
     "inputPlaceholder": "e.g., Minji, Alex, Boss ( Required ) 2 or more",
     "genreTitle": "장르 선택",
     "genreDetailTitle": "장르 세부 설정",

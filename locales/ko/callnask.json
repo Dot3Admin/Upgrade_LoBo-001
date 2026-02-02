@@ -490,7 +490,7 @@
     "guidance": "설정을 변경하고 [AI 채우기]를 다시 눌러 맞춤형 스토리 제안을 받으세요."
   },
   "myDeluHome": {
-    "cardTitle": "등장 인물 이름 입력 (필수, 2명 이상)",
+    "cardTitle": "등장 인물 이름 입력",
     "inputPlaceholder": "예: 민지, Alex, 실장님 ( 필수 ) 2명 이상",
     "genreTitle": "장르 선택",
     "genreDetailTitle": "장르 세부 설정",
