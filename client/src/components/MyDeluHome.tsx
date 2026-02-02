@@ -315,7 +315,7 @@ export function MyDeluHome({
             bottom: "55px"
           }}
         >
-          <div className="bg-[#e8a4b8] rounded-t-2xl h-full flex flex-col overflow-hidden shadow-lg">
+          <div className="bg-[#F27F90] rounded-t-2xl h-full flex flex-col overflow-hidden shadow-lg">
             {/* 카드 헤더 - 클릭하면 장르/줄거리 카드 닫힘 */}
             <div 
               className="flex items-center justify-between px-4 py-3 border-b border-[#d4919f]/30 cursor-pointer"
@@ -489,7 +489,7 @@ export function MyDeluHome({
             
             {/* 줄거리 미리보기 열렸을 때만 캐릭터 칩 영역 표시 */}
             {isPlotExpanded && characters.length > 0 && (
-              <div className="bg-[#e8a4b8] px-4 py-2 flex items-center gap-2 flex-wrap">
+              <div className="bg-[#F27F90] px-4 py-2 flex items-center gap-2 flex-wrap">
                 {characters.map((char, idx) => (
                   <div
                     key={`genre-char-${idx}`}
