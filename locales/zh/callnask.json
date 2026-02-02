@@ -116,8 +116,8 @@
     "cancel": "取消",
     "continueGenerate": "继续生成",
     "sceneGenerate": "生成场景",
-    "sceneTransitionBtn": "AI 故事走向",
-    "selectDevelopment": "选择故事发展方式",
+    "sceneTransitionBtn": "AI 剧情走向",
+    "selectDevelopment": "选择剧情走向",
     "scene": "场景",
     "turns": "回合",
     "authorWriting": "作者正在撰写场景 {{scene}}...",
@@ -227,7 +227,7 @@
     "custom": "自定义输入"
   },
   "styleOptions": {
-    "descriptive": "描写为主",
+    "descriptive": "描写倾向/描写方式",
     "dialogue": "对话为主",
     "internal": "内心独白",
     "inner_monologue": "内心独白",
@@ -377,14 +377,22 @@
     "items": "个"
   },
   "developmentModes": {
-    "extend": "场景延续",
-    "extendDesc": "保持当前地点/时间，深化情感",
-    "transition": "场景转换",
-    "transitionDesc": "反映时间流逝/地点变化",
-    "event": "事件发生",
-    "eventDesc": "新冲突/人物登场",
-    "perspective": "视角变换",
-    "perspectiveDesc": "从另一个角色的视角重新诠释"
+    "deepen": "深化场景",
+    "deepenDesc": "增强感官与心理描写",
+    "progress": "推进剧情",
+    "progressDesc": "保持紧张感并推动剧情发展",
+    "relocate": "切换地点",
+    "relocateDesc": "将故事转移到新的场景",
+    "timeskip": "时间跳转",
+    "timeskipDesc": "向前跳过时间（例如：第二天）",
+    "event": "触发事件",
+    "eventDesc": "引入新的事件或角色",
+    "perspective": "切换视角",
+    "perspectiveDesc": "从其他角色的视角重新叙述",
+    "conclude": "结束场景",
+    "concludeDesc": "收束当前冲突并留下余韵",
+    "finale": "完成故事",
+    "finaleDesc": "收回所有伏笔，走向最终结局"
   },
   "editMode": {
     "title": "编辑模式",

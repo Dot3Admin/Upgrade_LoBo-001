@@ -89,12 +89,12 @@
   "adult_mode": {
     "label": "Modo +18",
     "consent": "Você tem 18 anos ou mais?",
-    "guide": "Combine opções para descrições mais ousadas! Motor sem censura na versão completa.",
-    "tip": "🌶️ Tip: [Fake Dating] + [Angustiante]",
+    "guide": "Combine opções para criar descrições mais ousadas! O motor sem censura estará disponível na versão completa.",
+    "tip": "🌶️ Dica: [Fake Dating] + [Clima angustiante]",
     "confirm": "Confirmar",
     "cancel": "Cancelar",
-    "combo_tip": "Intensity changes completely based on combos. Mix settings to discover your own level!",
-    "roadmap_notice": "Alpha version is limited. The 'Limitless Engine,' freeing your imagination, will be unlocked in the full version."
+    "combo_tip": "A intensidade muda completamente conforme a combinação. Misture as opções para descobrir o seu próprio nível!",
+    "roadmap_notice": "A versão Alpha é limitada. O 'Limitless Engine', que libera sua imaginação, será desbloqueado na versão completa."
   },
   "director": {
     "title": "Continuar",
@@ -107,7 +107,7 @@
     "newScene": "+ Nova Cena",
     "editScene": "Editar Cena Existente",
     "characters": "PERSONAGENS",
-    "contentLengthLabel": "COMPRIMENTO DO CONTEÚDO",
+    "contentLengthLabel": "TAMANHO DA CENA",
     "sceneDirection": "DIREÇÃO DE CENA",
     "genre": "GÊNERO",
     "options": "OPÇÕES",
@@ -116,7 +116,7 @@
     "cancel": "Cancelar",
     "continueGenerate": "Continuar",
     "sceneGenerate": "Gerar cena",
-    "sceneTransitionBtn": "Fluxo IA",
+    "sceneTransitionBtn": "Rumo da história",
     "selectDevelopment": "Escolha o rumo da história",
     "scene": "Cena",
     "turns": "turnos",
@@ -227,7 +227,7 @@
     "custom": "Entrada personalizada"
   },
   "styleOptions": {
-    "descriptive": "Descritivo",
+    "descriptive": "Estilo descritivo",
     "dialogue": "Focado em diálogo",
     "internal": "Monólogo interior",
     "inner_monologue": "Monólogo interior",
@@ -377,14 +377,22 @@
     "items": "itens"
   },
   "developmentModes": {
-    "extend": "Estender Cena",
-    "extendDesc": "Manter local/tempo atual, aprofundar emoções",
-    "transition": "Transição de Cena",
-    "transitionDesc": "Refletir passagem do tempo/mudança de local",
-    "event": "Evento Ocorre",
-    "eventDesc": "Novo conflito/personagem surge",
+    "deepen": "Aprofundar cena",
+    "deepenDesc": "Adicionar detalhes sensoriais e psicológicos",
+    "progress": "Avançar ação",
+    "progressDesc": "Manter a tensão e avançar a história",
+    "relocate": "Mudar local",
+    "relocateDesc": "Levar a história para um novo lugar",
+    "timeskip": "Salto temporal",
+    "timeskipDesc": "Avançar no tempo (ex.: dia seguinte)",
+    "event": "Evento desencadeado",
+    "eventDesc": "Introduzir um novo evento ou personagem",
     "perspective": "Mudar POV",
-    "perspectiveDesc": "Reinterpretar da perspectiva de outro personagem"
+    "perspectiveDesc": "Recontar a cena pelo ponto de vista de outro personagem",
+    "conclude": "Encerrar cena",
+    "concludeDesc": "Fechar o conflito atual com impacto",
+    "finale": "Concluir história",
+    "finaleDesc": "Levar a história ao seu desfecho final"
   },
   "editMode": {
     "title": "Modo Edição",

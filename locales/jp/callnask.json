@@ -46,7 +46,7 @@
     "trope": "トロープ",
     "tone": "雰囲気",
     "style": "文体",
-    "adult": "+18"
+    "adult": "R18"
   },
   "scenario": {
     "keySituation": "ストーリーの開始状況の説明",
@@ -140,8 +140,8 @@
   "relationshipOptions": {
     "hatred": "憎悪関係",
     "first_love": "初恋",
-    "ex": "元恋人",
-    "ex_lovers": "元恋人",
+    "ex": "元交際相手",
+    "ex_lovers": "元恋人（肉体関係あり）",
     "enemies": "敵/ライバル",
     "boss_employee": "上司/部下",
     "strangers": "初対面",
@@ -213,15 +213,15 @@
     "custom": "直接入力"
   },
   "toneOptions": {
-    "fluff": "ふわふわ",
+    "fluff": "甘々",
     "angst": "悲しい",
-    "crack": "明るい",
+    "crack": "ギャグ調",
     "romantic": "ロマンチック",
     "dramatic": "ドラマチック",
     "sensual": "官能的",
     "sweet": "ほのぼの",
     "angsty": "悲痛な",
-    "lighthearted": "明るい",
+    "lighthearted": "軽快",
     "absurd": "ナンセンス",
     "tense": "緊張感",
     "dreamy": "夢幻的",

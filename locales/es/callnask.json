@@ -26,21 +26,21 @@
     "school": "Escuela",
     "fantasy": "Fantasía",
     "comedy": "Comedia",
-    "other": "Otro",
+    "other": "Otros",
     "comedyAlt": "Comedia/Sitcom"
   },
   "characters": {
     "title": "Nombres de los personajes (obligatorio, mínimo 2)",
     "placeholder": "ej.: Minji, Alex, CEO",
     "addMore": "Agregar más personajes...",
-    "addMe": "Agrégame",
+    "addMe": "Agregarme",
     "setProfile": "Configurar mi perfil",
-    "noParticipants": "Sin participantes",
+    "noParticipants": "Sin personajes",
     "me": "Yo"
   },
   "options": {
     "relationship": "Relación",
-    "location": "Ubicación",
+    "location": "Lugar",
     "time": "Época",
     "hook": "Gancho",
     "trope": "Tropo narrativo",
@@ -137,7 +137,7 @@
     "report_bugs": "Reportar errores y sugerencias"
   },
   "relationshipOptions": {
-    "hatred": "Relación de odio",
+    "hatred": "Odio",
     "first_love": "Primer amor",
     "ex": "Ex pareja",
     "ex_lovers": "Ex amantes",
@@ -150,15 +150,15 @@
     "arranged_marriage": "Matrimonio arreglado",
     "mentor_student": "Mentor/Estudiante",
     "rivals": "Rivales",
-    "lifesaver": "Salvador de vida",
-    "custom": "Entrada personalizada"
+    "lifesaver": "Salvador(a)",
+    "custom": "Personalizado"
   },
   "locationOptions": {
     "office": "Oficina",
     "school": "Escuela",
     "cafe": "Cafetería",
     "home": "Casa",
-    "outdoor": "Exterior",
+    "outdoor": "Al aire libre",
     "restaurant": "Restaurante",
     "hospital": "Hospital",
     "fantasy": "Mundo de fantasía",
@@ -166,7 +166,7 @@
     "custom": "Entrada personalizada"
   },
   "timeOptions": {
-    "modern": "Moderno",
+    "modern": "Actual",
     "historical": "Histórico",
     "past": "Pasado",
     "future": "Futuro",
@@ -182,7 +182,7 @@
     "time_loop": "Bucle temporal",
     "bodyswap": "Intercambio de cuerpo",
     "secret_identity": "Identidad secreta",
-    "forbidden": "Relación prohibida",
+    "forbidden": "Amor prohibido ",
     "contract": "Contrato",
     "revenge": "Venganza",
     "redemption": "Redención",
@@ -193,14 +193,14 @@
     "isekai": "Isekai",
     "superpower": "Superpoder",
     "overpowered": "OP",
-    "disguise": "Disfraz",
+    "disguise": "Identidad falsa",
     "terminal": "Enfermedad terminal",
     "prophecy": "Profecía",
     "custom": "Entrada personalizada"
   },
   "tropeOptions": {
-    "hurt_comfort": "Herida/Consuelo",
-    "fake_dating": "Citas falsas",
+    "hurt_comfort": "Hurt/Comfort",
+    "fake_dating": "Fake Dating",
     "jealousy": "Celos",
     "childhood_friends": "Amigos de infancia",
     "love_triangle": "Triángulo amoroso",
@@ -212,9 +212,9 @@
     "custom": "Entrada personalizada"
   },
   "toneOptions": {
-    "fluff": "Dulce",
-    "angst": "Triste",
-    "crack": "Chiflado",
+    "fluff": "Fluff",
+    "angst": "Angst",
+    "crack": "Crack",
     "romantic": "Romántico",
     "dramatic": "Dramático",
     "sensual": "Sensual",
