@@ -668,8 +668,8 @@ export function MyDeluHome({
           <div 
             className={`h-full flex flex-col shadow-lg transition-all ${
               hasMinCharacters 
-                ? "bg-[#d4c494] cursor-pointer" 
-                : "bg-[#d4c494]/70 cursor-not-allowed"
+                ? "bg-[#FFBF76] cursor-pointer" 
+                : "bg-[#FFBF76]/70 cursor-not-allowed"
             }`}
             onClick={handlePlotCardClick}
             data-testid="button-plot-card"
