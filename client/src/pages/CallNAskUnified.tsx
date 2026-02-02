@@ -19885,9 +19885,10 @@ export default function CallNAskUnified({
                     const streamingText = latestStreamingKey && !completedKeysRef.current.has(latestStreamingKey)
                       ? streamingByKey[latestStreamingKey]
                       : "";
-                    const streamingMessage = streamingText
+                    // 🎬 V641.4: metadata 주입으로 V520 분기 지원 + uniqueKey로 key 충돌 방지
+                    const streamingMessage: any = streamingText
                       ? {
-                          id: -99999, // 임시 ID (음수로 충돌 방지)
+                          id: `__streaming__${latestStreamingKey}`, // 동적 ID로 key 충돌 방지
                           content: streamingText,
                           role: "assistant" as const,
                           agentId: null,
@@ -19895,6 +19896,11 @@ export default function CallNAskUnified({
                           senderName: null,
                           createdAt: new Date().toISOString(),
                           _isStreaming: true,
+                          uniqueKey: `stream-${latestStreamingKey}`,
+                          metadata: {
+                            sceneGenre: activeScenarioGenreRef.current || selectedGenre,
+                            webNovelFormat: isCreativeGenreFE(activeScenarioGenreRef.current) || isCreativeGenreFE(selectedGenre),
+                          },
                         }
                       : null;
                     const messagesForRender = streamingMessage
@@ -20109,14 +20115,16 @@ export default function CallNAskUnified({
                             /^---\s*Scene\s+\d+\s*---$/i,
                           ));
 
+                      // 🎬 V641.4: role="assistant" 또는 _isStreaming 체크 추가 - 스트리밍 메시지가 user로 분류되는 버그 수정
                       const isUser =
                         !cleanedMessage.agentId &&
+                        cleanedMessage.role !== "assistant" &&
+                        !(cleanedMessage as any)._isStreaming &&
                         !isVerdictMessage &&
                         !isAnchorTeaser &&
                         !isSystemMessage &&
                         !isContextBriefing &&
                         !isSceneBreak;
-
                       // 🎯 Step 16v2: 앵커 티저 감지 헬퍼 함수
                       const checkIsAnchorTeaser = (msg: typeof message) => {
                         const verdictName = !msg.senderName
@@ -20379,7 +20387,7 @@ export default function CallNAskUnified({
 
                       return (
                         <Fragment
-                          key={`${message.id}-${hasPerspectives ? "with-perspectives" : "no-perspectives"}`}
+                          key={`${(message as any).uniqueKey || message.id}-${hasPerspectives ? "with-perspectives" : "no-perspectives"}`}
                         >
                           {/* 🎯 V87.7: anchorTeaser 카드는 메시지 리스트 앞에서 한 번만 렌더링됨 */}
                           {/* 🎯 Step 225: 첫 번째 AI 메시지 앞에 요약 카드 인라인 렌더링 */}
