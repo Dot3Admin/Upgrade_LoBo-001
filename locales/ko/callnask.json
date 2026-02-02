@@ -488,5 +488,74 @@
     "legalConsent": "본 서비스에서 생성되는 모든 콘텐츠가 허구임을 이해하고 동의합니다.",
     "legalRequired": "계속하려면 동의가 필요합니다.",
     "guidance": "설정을 변경하고 [AI 채우기]를 다시 눌러 맞춤형 스토리 제안을 받으세요."
+  },
+  "myDeluHome": {
+    "cardTitle": "인물 입력",
+    "inputPlaceholder": "(필수) 등장인물의 이름을 입력하세요.",
+    "genreTitle": "장르 선택",
+    "genreDetailTitle": "장르 세부 설정",
+    "plotTitle": "줄거리 미리보기",
+    "storageButton": "보관함",
+    "createButton": "나만의 소설 만들기",
+    "creatingButton": "생성 중...",
+    "onboarding": {
+      "noCharacters": "\"누구를 상상하고 있나요?\"\n이름 하나면\n당신의 '망상'은\n이미 소설이 됩니다.\"",
+      "hasCharacters": "취향의 농도를 결정하세요.\n\"장르를 선택\"하면\n더 깊은 이야기가 열립니다.",
+      "hasCharactersWithMe": "나를 추가해 보세요.\n주인공이 되어 그와 직접 눈을\n맞출 수 있습니다.\""
+    },
+    "settings": {
+      "relationship": "관계 설정",
+      "location": "장소",
+      "era": "시대",
+      "trigger": "계기",
+      "trope": "트로프",
+      "mood": "분위기",
+      "style": "문체",
+      "customInput": "직접 입력",
+      "customInputPlaceholder": "직접 입력..."
+    },
+    "plot": {
+      "generating": "줄거리 생성 중...",
+      "generatingStory": "{{characters}}의 이야기를 만들고 있어요",
+      "summaryLabel": "줄거리",
+      "summaryPlaceholder": "선택된 인물과 장르, 장소에 맞춰 소설의 시작점과 배경을 1~2문장으로 요약합니다.",
+      "keySceneLabel": "꼭 보고 싶은 장면",
+      "keyScenePlaceholder": "가장 기대할 만한 감정적/신체적 하이라이트를 생생하게 묘사합니다. (스킨십, 눈맞춤, 갈등의 정점 등)",
+      "tensionLabel": "텐션",
+      "tensionPlaceholder": "이야기 전체를 지배하는 감정의 색깔과 수위를 정의합니다. (달콤함, 치명적임, 위태로움 등)"
+    },
+    "presetDescription": {
+      "relationship": {
+        "hatred": "서로 못 잡아먹어 안달인",
+        "rivals": "경쟁 관계의",
+        "first_love": "첫사랑의",
+        "ex": "전 연인의",
+        "unrequited": "짝사랑의",
+        "lifesaver": "생명의 은인과",
+        "arranged_marriage": "정략결혼의",
+        "mentor_student": "스승과 제자의"
+      },
+      "trigger": {
+        "regression": "회귀로 시작되는",
+        "possession": "빙의로 시작되는",
+        "amnesia": "기억상실로 시작되는",
+        "isekai": "이세계 전이로 시작되는",
+        "time_slip": "타임슬립으로 시작되는",
+        "reincarnation": "환생으로 시작되는",
+        "terminal": "시한부 선고로 시작되는",
+        "prophecy": "예언으로 시작되는",
+        "superpower": "초능력 각성으로 시작되는",
+        "disguise": "위장 잠입으로 시작되는"
+      },
+      "trope": {
+        "fake_dating": "가짜 연애 트롭",
+        "contract": "계약 관계 트롭",
+        "love_triangle": "삼각관계 트롭",
+        "alpha_omega": "오메가버스 트롭",
+        "guideverse": "가이드버스 트롭",
+        "nameverse": "네임버스 트롭",
+        "overpowered": "먼치킨 트롭"
+      }
+    }
   }
 }
