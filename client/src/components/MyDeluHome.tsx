@@ -685,13 +685,13 @@ export function MyDeluHome({
             <div className="flex items-center justify-between px-4 py-3 border-b border-[#d4708a]/30">
               <div className="w-10" /> {/* 좌측 여백 */}
               <div className="flex items-center gap-2">
-                <h2 className={`text-lg font-bold ${hasMinCharacters ? "text-[#6b2040]" : "text-[#b07090]"}`}>
+                <h2 className={`text-lg font-bold ${hasMinCharacters ? "text-[#6b2040]" : "text-[#6b2040]/50"}`}>
                   {t("callnask:myDeluHome.plotTitle")}
                 </h2>
                 {isPlotExpanded ? (
-                  <ChevronDown className={`w-5 h-5 ${hasMinCharacters ? "text-[#8a4060]" : "text-[#b07090]"}`} />
+                  <ChevronDown className={`w-5 h-5 ${hasMinCharacters ? "text-[#8a4060]" : "text-[#6b2040]/50"}`} />
                 ) : (
-                  <ChevronUp className={`w-5 h-5 ${hasMinCharacters ? "text-[#8a4060]" : "text-[#b07090]"}`} />
+                  <ChevronUp className={`w-5 h-5 ${hasMinCharacters ? "text-[#8a4060]" : "text-[#6b2040]/50"}`} />
                 )}
               </div>
               {/* 새로고침 버튼 - 타이틀 바 우측 */}
