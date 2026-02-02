@@ -318,12 +318,12 @@ export function MyDeluHome({
           <div className="bg-[#F27F90] rounded-t-2xl h-full flex flex-col overflow-hidden shadow-lg">
             {/* 카드 헤더 - 클릭하면 장르/줄거리 카드 닫힘 */}
             <div 
-              className="flex items-center justify-between px-4 py-3 border-b border-[#d4919f]/30 cursor-pointer"
+              className="flex items-center justify-center px-4 py-3 border-b border-[#d4919f]/30 cursor-pointer relative"
               onClick={handleCharacterCardClick}
               data-testid="button-character-header"
             >
-              <h2 className="text-lg font-bold text-[#4a3347]">{t("callnask:myDeluHome.cardTitle")}</h2>
-              <div className="flex items-center gap-2">
+              <h2 className="text-lg font-bold text-[#960051]">{t("callnask:myDeluHome.cardTitle")}</h2>
+              <div className="flex items-center gap-2 absolute right-4">
                 {/* 나 추가 버튼 */}
                 <button
                   type="button"
