@@ -785,8 +785,8 @@ export function MyDeluHome({
         </div>
       </div>
 
-      {/* 하단 고정 프레임 (최상위 레이어 - z-40) - Scene Screen 이어쓰기 버튼 영역과 동일한 밝은 핑크 배경 */}
-      <div className="relative z-40 bg-pink-200 px-4 py-3 pb-safe flex-shrink-0 flex gap-3">
+      {/* 하단 고정 프레임 (최상위 레이어 - z-40) - 상단 헤더와 동일한 라벤더 배경 (#D8D0F0) */}
+      <div className="relative z-40 bg-[#D8D0F0] px-4 py-3 pb-safe flex-shrink-0 flex gap-3">
         {/* 보관함 버튼 - 필명 설정 버튼 스타일 (흰색/보라색 pill) */}
         <button
           type="button"
