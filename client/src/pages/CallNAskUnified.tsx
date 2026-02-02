@@ -20444,6 +20444,14 @@ export default function CallNAskUnified({
 
                       return (
                         <Fragment
+                          // 🔬 V641.8: KEYTRACE 로그 - React key 비교
+                          {...(() => {
+                            const computedKey = `${(message as any).uniqueKey || message.id}-${hasPerspectives ? 'with-perspectives' : 'no-perspectives'}`;
+                            if ((message as any)._isStreaming || msgIndex >= messagesForRender.length - 1) {
+                              console.log(`[KEYTRACE] idx=${msgIndex} streaming=${!!(message as any)._isStreaming} id=${message.id} uniqueKey=${(message as any).uniqueKey} computedKey=${computedKey}`);
+                            }
+                            return {};
+                          })()}
                           key={`${(message as any).uniqueKey || message.id}-${hasPerspectives ? "with-perspectives" : "no-perspectives"}`}
                         >
                           {/* 🎯 V87.7: anchorTeaser 카드는 메시지 리스트 앞에서 한 번만 렌더링됨 */}
@@ -20495,6 +20503,15 @@ export default function CallNAskUnified({
                                   </div>
                                 </div>
                               )}
+
+                              {/* 🔬 V641.8: RENDERPATH 로그 - 렌더 경로 확인 */}
+                              {(() => {
+                                const renderPath = isVerdictMessage && verdictCharacterName ? 'V520_VERDICT_BLOCK' : (!isVerdictMessage ? 'GENERIC_TEXT_BLOCK' : 'VERDICT_NO_CHARNAME');
+                                if ((message as any)._isStreaming || msgIndex >= messagesForRender.length - 1) {
+                                  console.log(`[RENDERPATH] streaming=${!!(message as any)._isStreaming} path=${renderPath} isVerdict=${isVerdictMessage} verdictCharacter=${verdictCharacterName} effectiveGenre=${effectiveGenreForVerdict}`);
+                                }
+                                return null;
+                              })()}
 
                               {/* VERDICT 캐릭터 메시지 - Step 45: 통일된 포맷 + 캐릭터별 색상 */}
                               {/* 🎯 Step 16v2: 긴 메시지는 의미 기반으로 2-3개 말풍선으로 분할 */}
