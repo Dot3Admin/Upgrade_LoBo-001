@@ -779,7 +779,7 @@ export function MyDeluHome({
       </div>
 
       {/* 하단 고정 프레임 (최상위 레이어 - z-40) */}
-      <div className="relative z-40 bg-[#1a1625] px-4 py-2 pb-safe flex-shrink-0 flex gap-3">
+      <div className="relative z-40 bg-[#0D172B] px-4 py-2 pb-safe flex-shrink-0 flex gap-3">
         {/* 보관함 버튼 */}
         <button
           type="button"
