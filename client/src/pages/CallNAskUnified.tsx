@@ -4355,11 +4355,19 @@ export default function CallNAskUnified({
       // 🎬 V641.12: 첫 chunk 수신 → 인디케이터 숨김 (PREPARING → STREAMING 전환)
       setHasFirstStreamChunk(true);
 
-      // 🎬 V641.2: 최신 스트리밍 키 추적
-      setLatestStreamingKey(key);
+      // 🎬 V641.14: 스트리밍 시작 시 초기 key 저장 (깜빡임 방지)
+      // 서버에서 새 key가 와도 초기 key를 계속 사용하여 React key 안정화
+      if (!initialStreamingKeyRef.current) {
+        initialStreamingKeyRef.current = key;
+        console.log(`[🎬 V641.14] Initial streaming key set: ${key}`);
+      }
+      const stableKey = initialStreamingKeyRef.current;
+
+      // 🎬 V641.2: 최신 스트리밍 키 추적 (안정된 key 사용)
+      setLatestStreamingKey(stableKey);
 
       setStreamingByKey((prev) => {
-        const current = prev[key] ?? "";
+        const current = prev[stableKey] ?? "";
 
         // 안전장치: incoming이 current를 포함하면 "누적본(full)"일 가능성 → 교체
         // 그렇지 않으면 delta로 보고 append
@@ -4368,7 +4376,7 @@ export default function CallNAskUnified({
             ? incoming
             : current + incoming;
 
-        return { ...prev, [key]: next };
+        return { ...prev, [stableKey]: next };
       });
     };
 
@@ -4393,7 +4401,9 @@ export default function CallNAskUnified({
       completedKeysRef.current.add(key);
 
       // 🎬 V641.9: 스트리밍 key 저장 - 완료 메시지에 동일한 uniqueKey 적용용
-      streamingKeyForCompletionRef.current = key;
+      // 🎬 V641.14: stableKey 사용 (깜빡임 방지)
+      const completionStableKey = initialStreamingKeyRef.current || key;
+      streamingKeyForCompletionRef.current = completionStableKey;
 
       // groupChatId 필터링 (현재 대화방에 해당하는 이벤트만 처리)
       const currentGroupChatId = groupChatIdRef.current;
@@ -4410,10 +4420,14 @@ export default function CallNAskUnified({
         activeSceneKeyRef.current = null;
       }
 
+      // 🎬 V641.14: 초기 key 사용하여 스트리밍 버블 제거 (깜빡임 방지)
+      const stableKey = initialStreamingKeyRef.current || key;
+      console.log(`[🎬 V641.14] Streaming complete: serverKey=${key}, stableKey=${stableKey}`);
+      
       // 🎬 V641.1: 스트리밍 버블 제거
       setStreamingByKey((prev) => {
         const copy = { ...prev };
-        delete copy[key];
+        delete copy[stableKey];
         return copy;
       });
 
@@ -4424,7 +4438,10 @@ export default function CallNAskUnified({
       console.log(`[COMPLETE EVT @${perf()}] after setHasFirstStreamChunk(false)`);
 
       // 🎬 V641.2: 완료된 키가 현재 스트리밍 중이면 null로 정리
-      setLatestStreamingKey((prev) => (prev === key ? null : prev));
+      setLatestStreamingKey((prev) => (prev === stableKey ? null : prev));
+      
+      // 🎬 V641.14: 초기 key 정리 (다음 스트리밍을 위해)
+      initialStreamingKeyRef.current = null;
     };
 
     window.addEventListener("agentStreamingComplete", handleStreamingComplete as EventListener);
@@ -5859,6 +5876,10 @@ export default function CallNAskUnified({
   // 스트리밍 완료 시 해당 key를 저장하여 완료 메시지에도 동일한 uniqueKey 적용
   const streamingKeyForCompletionRef = useRef<string | null>(null);
   const [latestStreamingKey, setLatestStreamingKey] = useState<string | null>(null);
+
+  // 🎬 V641.14: 스트리밍 시작 시 첫 번째 key 저장 - 스트리밍 중 key 변경 방지 (깜빡임 수정)
+  // 스트리밍 중 서버에서 새 key가 오더라도 초기 key를 계속 사용하여 React key 안정화
+  const initialStreamingKeyRef = useRef<string | null>(null);
 
   // 🔬 V641.13 DEBUG: 타임스탬프 헬퍼
   const perf = () => Math.round(performance.now());
