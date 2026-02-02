@@ -785,27 +785,27 @@ export function MyDeluHome({
         </div>
       </div>
 
-      {/* 하단 고정 프레임 (최상위 레이어 - z-40) */}
-      <div className="relative z-40 bg-[#0D172B] px-4 py-2 pb-safe flex-shrink-0 flex gap-3">
-        {/* 보관함 버튼 */}
+      {/* 하단 고정 프레임 (최상위 레이어 - z-40) - Scene Screen CTA 영역과 동일한 배경 */}
+      <div className="relative z-40 bg-[#0a1929] px-4 py-3 pb-safe flex-shrink-0 flex gap-3">
+        {/* 보관함 버튼 - 필명 설정 버튼 스타일 (흰색/보라색 pill) */}
         <button
           type="button"
           onClick={onOpenStorage}
-          className="flex-shrink-0 px-6 py-3 bg-[#55C506] hover:bg-[#65D516] text-[#1F4B01] font-bold rounded-lg transition-all"
+          className="flex-shrink-0 px-6 py-3 bg-white/80 border border-purple-300 text-purple-700 font-medium rounded-lg hover:bg-white hover:border-purple-400 transition-all"
           data-testid="button-storage"
         >
           {t("callnask:myDeluHome.storageButton")}
         </button>
         
-        {/* 나만의 소설 만들기 버튼 */}
+        {/* 나만의 소설 만들기 버튼 - 이어쓰기 버튼 스타일 (cyan/teal 그라데이션) */}
         <button
           type="button"
           onClick={handleCreateNovel}
           disabled={!hasMinCharacters || isGenerating}
           className={`flex-1 py-3 font-bold rounded-lg transition-all ${
             hasMinCharacters && !isGenerating
-              ? "bg-[#D04490] hover:bg-[#E054A0] text-white"
-              : "bg-[#4a3a4a] text-slate-500 cursor-not-allowed"
+              ? "bg-gradient-to-r from-teal-500 to-cyan-500 hover:from-teal-400 hover:to-cyan-400 text-white shadow-lg shadow-cyan-500/30"
+              : "bg-slate-700 text-slate-400 cursor-not-allowed"
           }`}
           data-testid="button-create-novel"
         >
