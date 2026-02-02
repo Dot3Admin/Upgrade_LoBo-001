@@ -330,14 +330,14 @@ export function MyDeluHome({
             bottom: "55px"
           }}
         >
-          <div className="bg-[#F27F90] rounded-t-2xl h-full flex flex-col overflow-hidden shadow-lg">
+          <div className="bg-[#0f1729] rounded-t-2xl h-full flex flex-col overflow-hidden shadow-lg border border-slate-700/50">
             {/* 카드 헤더 - 클릭하면 장르/줄거리 카드 닫힘 */}
             <div 
-              className="flex items-center justify-center px-4 py-3 border-b border-[#d4919f]/30 cursor-pointer relative"
+              className="flex items-center justify-center px-4 py-3 border-b border-slate-700/50 cursor-pointer relative"
               onClick={handleCharacterCardClick}
               data-testid="button-character-header"
             >
-              <h2 className="text-lg font-bold text-[#960051]">{t("callnask:myDeluHome.cardTitle")}</h2>
+              <h2 className="text-lg font-bold text-white">{t("callnask:myDeluHome.cardTitle")}</h2>
               <div className="flex items-center gap-2 absolute right-4">
                 {/* 나 추가 버튼 */}
                 <button
@@ -345,10 +345,10 @@ export function MyDeluHome({
                   onClick={handleAddMe}
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${
                     hasMe
-                      ? "bg-[#7a2d5b]/30 text-[#7a2d5b]/50 cursor-not-allowed"
+                      ? "bg-[#1a1f35]/50 text-slate-500 cursor-not-allowed"
                       : hasPersona
-                        ? "bg-[#7a2d5b] text-white hover:bg-[#8a3d6b]"
-                        : "bg-[#7a2d5b] text-white hover:bg-[#8a3d6b]"
+                        ? "bg-[#1a1f35] text-white border border-purple-500/50 hover:bg-[#1e2440]"
+                        : "bg-[#1a1f35] text-white border border-purple-500/50 hover:bg-[#1e2440]"
                   }`}
                   disabled={hasMe}
                   data-testid="button-add-me-home"
@@ -365,7 +365,7 @@ export function MyDeluHome({
                   <button
                     type="button"
                     onClick={onOpenPersonaModal}
-                    className="flex items-center justify-center w-8 h-8 rounded-lg bg-[#7a2d5b]/20 text-[#7a2d5b] hover:bg-[#7a2d5b]/30 transition-all"
+                    className="flex items-center justify-center w-8 h-8 rounded-lg bg-[#1a1f35] text-slate-300 border border-slate-600 hover:bg-[#1e2440] transition-all"
                     title={t("callnask:characters.editProfile")}
                     data-testid="button-edit-profile-home"
                   >
@@ -377,7 +377,7 @@ export function MyDeluHome({
 
             {/* 입력 필드 */}
             <div className="px-4 py-3">
-              <div className="bg-[#EAEAEA] rounded-full px-4 py-2 flex items-center justify-center">
+              <div className="bg-[#1a1f35] rounded-lg px-4 py-2 flex items-center justify-center border border-slate-600 focus-within:border-purple-500 transition-colors">
                 <input
                   type="text"
                   value={inputValue}
@@ -388,7 +388,7 @@ export function MyDeluHome({
                   placeholder={characters.length === 1 
                     ? t("callnask:myDeluHome.onboarding.inputPlaceholderOneChar")
                     : t("callnask:myDeluHome.inputPlaceholder")}
-                  className="w-full bg-transparent text-[#4a3347] placeholder-[#B88087] text-lg text-center focus:outline-none"
+                  className="w-full bg-transparent text-white placeholder-slate-500 text-lg text-center focus:outline-none"
                   data-testid="input-character-home"
                 />
               </div>
@@ -399,7 +399,7 @@ export function MyDeluHome({
                   {characters.map((char, idx) => (
                     <div
                       key={`char-${idx}`}
-                      className="flex items-center gap-1.5 px-4 py-2 bg-[#7a2d5b]/80 rounded-full text-sm text-white"
+                      className="flex items-center gap-1.5 px-4 py-2 bg-[#1a1f35] border border-purple-500/50 rounded-full text-sm text-white"
                       data-testid={`chip-character-${idx}`}
                     >
                       <span>{char}</span>
@@ -419,7 +419,7 @@ export function MyDeluHome({
 
             {/* 온보딩 메시지 */}
             <div className="flex-1 flex items-start justify-center px-6 pt-6">
-              <p className="text-[#4a3347] text-lg leading-relaxed whitespace-pre-line text-center font-medium">
+              <p className="text-slate-300 text-lg leading-relaxed whitespace-pre-line text-center font-medium">
                 {getOnboardingMessage()}
               </p>
             </div>
