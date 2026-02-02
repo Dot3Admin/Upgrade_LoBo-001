@@ -10911,7 +10911,9 @@ export default function CallNAskUnified({
     // V612.2: 생성 시작 이후 새 메시지가 추가되었는지 확인
     const startCount = generationStartCountRef.current || 0;
     const hasNewMessages = displayedMessages.length > startCount && startCount > 0;
-    if (hasNewMessages && isWaitingForResponse) {
+    // 🎬 V641.1: Scene 2+ 생성 중에는 숨기기 로직 차단
+    const isScene2PlusGenerating = generatingSceneNumber && generatingSceneNumber > 1;
+    if (hasNewMessages && isWaitingForResponse && !isScene2PlusGenerating) {
       console.log(`[V612.2] NEW MSG DETECTED: startCount=${startCount}, current=${displayedMessages.length} - clearing loading`);
       isWaitingForResponseRef.current = false;
       setIsWaitingForResponse(false);
@@ -10921,7 +10923,7 @@ export default function CallNAskUnified({
       hasShownTimeoutWarning.current = false;
       generationStartCountRef.current = 0;
     }
-  }, [displayedMessages.length, isWaitingForResponse]);
+  }, [displayedMessages.length, isWaitingForResponse, generatingSceneNumber]);
 
   // V614: AI 메시지 감지 및 isWaitingForResponse 해제 (generationProgress와 독립적)
   // V613.1 버그 수정: generationProgress가 null이어도 isWaitingForResponse 해제가 작동해야 함
@@ -10935,6 +10937,9 @@ export default function CallNAskUnified({
     const newMessages = displayedMessages.slice(startCount);
     const hasNewAIMessage = newMessages.some(msg => msg.role === 'assistant' && msg.content && msg.content.length > 0);
     
+    // 🎬 V641.1: Scene 2+ 생성 중에는 숨기기 로직 차단
+    const isScene2PlusGenerating_V614 = generatingSceneNumber && generatingSceneNumber > 1;
+    if (isScene2PlusGenerating_V614) return;
     if (hasNewAIMessage) {
       console.log(`[V614] AI message detected - isWaitingForResponse=false + hiding indicator (startCount=${startCount}, total=${displayedMessages.length})`);
       // 🎬 V613.1: AI 메시지 도착 시 isWaitingForResponse 해제 - 폴링 0.5초에서 3초로 복귀
@@ -10951,9 +10956,11 @@ export default function CallNAskUnified({
         indicatorHideTriggeredRef.current = false;
       }, 500);
     }
-  }, [isWaitingForResponse, generationProgress, displayedMessages.length, displayedMessages]);
+  }, [isWaitingForResponse, generationProgress, displayedMessages.length, displayedMessages, generatingSceneNumber]);
   useEffect(() => {
-    if (!isWaitingForResponse && generationProgress && !indicatorHideTriggeredRef.current) {
+    // 🎬 V641.1: Scene 2+ 생성 중에는 10초 fallback 차단
+    const isScene2PlusGenerating_Fallback = generatingSceneNumber && generatingSceneNumber > 1;
+    if (!isWaitingForResponse && generationProgress && !indicatorHideTriggeredRef.current && !isScene2PlusGenerating_Fallback) {
       // isWaitingForResponse가 false가 되었지만 아직 메시지가 안 왔으면 10초 후 강제 숨김
       const fallbackTimer = setTimeout(() => {
         if (!indicatorHideTriggeredRef.current) {
@@ -10966,7 +10973,7 @@ export default function CallNAskUnified({
       }, 10000);
       return () => clearTimeout(fallbackTimer);
     }
-  }, [isWaitingForResponse, generationProgress]);
+  }, [isWaitingForResponse, generationProgress, generatingSceneNumber]);
 
   // 🎬 V583: 시간대별 랜덤 로딩 메시지 시스템
   // 초반(0-10초): early1, early2 / 중반(5-15초): mid1, mid2 / 후반(10초+): late1, late2
