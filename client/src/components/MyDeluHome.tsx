@@ -157,9 +157,7 @@ export function MyDeluHome({
 
   const handlePresetSelect = (preset: GenrePreset) => {
     setSelectedPreset(preset);
-    // UX 개선: 장르 선택 시 자동으로 줄거리 미리보기 열기
-    setIsGenreExpanded(false);
-    setIsPlotExpanded(true);
+    // 프리셋 선택만 하고 카드 이동은 하지 않음 (사용자가 직접 이동)
   };
 
   const handleCreateNovel = () => {
