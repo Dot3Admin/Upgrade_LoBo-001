@@ -484,13 +484,13 @@ export function MyDeluHome({
                 
                 {/* 중앙: 타이틀 */}
                 <div className="flex items-center gap-2">
-                  <h2 className="text-lg font-bold text-white">
+                  <h2 className={`text-lg font-bold ${hasMinCharacters ? "text-white" : "text-[#2a3a4a]"}`}>
                     {selectedPreset ? selectedPreset.label : t("callnask:myDeluHome.genreTitle")}
                   </h2>
                   {isGenreExpanded ? (
-                    <ChevronDown className="w-5 h-5 text-white/70" />
+                    <ChevronDown className={`w-5 h-5 ${hasMinCharacters ? "text-white/70" : "text-[#2a3a4a]"}`} />
                   ) : (
-                    <ChevronUp className="w-5 h-5 text-white/70" />
+                    <ChevronUp className={`w-5 h-5 ${hasMinCharacters ? "text-white/70" : "text-[#2a3a4a]"}`} />
                   )}
                 </div>
                 
@@ -687,13 +687,13 @@ export function MyDeluHome({
             <div className="flex items-center justify-between px-4 py-3 border-b border-[#b4a474]/30">
               <div className="w-10" /> {/* 좌측 여백 */}
               <div className="flex items-center gap-2">
-                <h2 className={`text-lg font-bold ${hasMinCharacters ? "text-[#3a3020]" : "text-[#5a5045]"}`}>
+                <h2 className={`text-lg font-bold ${hasMinCharacters ? "text-[#3a3020]" : "text-[#c9a860]"}`}>
                   {t("callnask:myDeluHome.plotTitle")}
                 </h2>
                 {isPlotExpanded ? (
-                  <ChevronDown className="w-5 h-5 text-[#5a5045]" />
+                  <ChevronDown className={`w-5 h-5 ${hasMinCharacters ? "text-[#5a5045]" : "text-[#c9a860]"}`} />
                 ) : (
-                  <ChevronUp className="w-5 h-5 text-[#5a5045]" />
+                  <ChevronUp className={`w-5 h-5 ${hasMinCharacters ? "text-[#5a5045]" : "text-[#c9a860]"}`} />
                 )}
               </div>
               {/* 새로고침 버튼 - 타이틀 바 우측 */}
