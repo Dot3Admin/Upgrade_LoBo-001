@@ -13103,6 +13103,7 @@ export default function CallNAskUnified({
         queryKey: ["embed", embedCode, "messages", chatSessionIdRef.current],
       });
 
+
     },
     onError: (error: any) => {
       // 🛑 Step 86: AbortError는 무시 (사용자가 네비게이션으로 취소한 경우)
@@ -13350,6 +13351,20 @@ export default function CallNAskUnified({
       queryClient.refetchQueries({
         queryKey: ["embed", embedCode, "messages", chatSessionIdRef.current],
       });
+
+      // 🎬 V639: Scene 2+ 로딩 오버레이 강제 숨김 (24초 후)
+      // Scene 2+ 생성 완료 후 콘텐츠가 렌더링될 충분한 시간을 확보한 뒤 강제 클리어
+      if (generatingSceneNumber !== null && generatingSceneNumber >= 2) {
+        setTimeout(() => {
+          console.log("[V639] Force clearing Scene 2+ loading state after 24s");
+          setIsWaitingForResponse(false);
+          isWaitingForResponseRef.current = false;
+          setGenerationProgress(null);
+          setGeneratingSceneNumber(null);
+          indicatorHideTriggeredRef.current = true;
+          generationStartCountRef.current = 0;
+        }, 24000);
+      }
 
     },
     onError: (error: any) => {
