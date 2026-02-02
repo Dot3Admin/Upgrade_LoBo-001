@@ -418,7 +418,7 @@ export function MyDeluHome({
             </div>
 
             {/* 온보딩 메시지 */}
-            <div className="flex-1 flex items-center justify-center px-6 pb-4">
+            <div className="flex-1 flex items-start justify-center px-6 pt-6">
               <p className="text-[#4a3347] text-lg leading-relaxed whitespace-pre-line text-center font-medium">
                 {getOnboardingMessage()}
               </p>
