@@ -499,7 +499,7 @@
     "createButton": "나만의 소설 만들기",
     "creatingButton": "생성 중...",
     "onboarding": {
-      "noCharacters": "\"누구를 상상하고 있나요?\"\n이름 하나면\n당신의 '망상'은\n이미 소설이 됩니다.\"",
+      "noCharacters": "\"누구를 상상하고 있나요?\"\n이름을 적으면\n당신의 '망상'은\n이미 소설이 됩니다.\"",
       "hasCharacters": "취향의 농도를 결정하세요.\n\"장르를 선택\"하면\n더 깊은 이야기가 열립니다.",
       "hasCharactersWithMe": "나를 추가해 보세요.\n주인공이 되어 그와 직접 눈을\n맞출 수 있습니다.\""
     },
