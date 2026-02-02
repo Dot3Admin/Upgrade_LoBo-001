@@ -16,7 +16,7 @@
   },
   "characters": {
     "title": "등장인물 이름 입력 (필수, 2명 이상)",
-    "placeholder": "예: 민지, Alex, 실장님",
+    "placeholder": "예: 민지, Alex, 실장님 ( 필수 ) 2명 이상",
     "addMore": "추가 인물...",
     "addMe": "나 추가",
     "setProfile": "내 프로필 설정",
@@ -491,7 +491,7 @@
   },
   "myDeluHome": {
     "cardTitle": "등장 인물 이름 입력 (필수, 2명 이상)",
-    "inputPlaceholder": "예: 민지, Alex, 실장님",
+    "inputPlaceholder": "예: 민지, Alex, 실장님 ( 필수 ) 2명 이상",
     "genreTitle": "장르 선택",
     "genreDetailTitle": "장르 세부 설정",
     "plotTitle": "줄거리 미리보기",

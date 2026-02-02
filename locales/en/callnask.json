@@ -31,7 +31,7 @@
   },
   "characters": {
     "title": "Character Names (Required, at least 2)",
-    "placeholder": "e.g., Minji, Alex, Boss",
+    "placeholder": "e.g., Minji, Alex, Boss ( Required ) 2 or more",
     "addMore": "Add more characters...",
     "addMe": "Add Me",
     "setProfile": "Set My Profile",
@@ -491,7 +491,7 @@
   },
   "myDeluHome": {
     "cardTitle": "인물 입력",
-    "inputPlaceholder": "(필수) 등장인물의 이름을 입력하세요.",
+    "inputPlaceholder": "e.g., Minji, Alex, Boss ( Required ) 2 or more",
     "genreTitle": "장르 선택",
     "genreDetailTitle": "장르 세부 설정",
     "plotTitle": "줄거리 미리보기",
