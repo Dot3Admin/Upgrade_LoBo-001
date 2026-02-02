@@ -4420,34 +4420,47 @@ export default function CallNAskUnified({
         activeSceneKeyRef.current = null;
       }
 
-      // 🎬 V641.14: 초기 key 사용하여 스트리밍 버블 제거 (깜빡임 방지)
+      // 🎬 V641.14: 초기 key 사용
       const stableKey = initialStreamingKeyRef.current || key;
-      console.log(`[🎬 V641.14] Streaming complete: serverKey=${key}, stableKey=${stableKey}`);
       
-      // 🎬 V641.1: 스트리밍 버블 제거
-      setStreamingByKey((prev) => {
-        const copy = { ...prev };
-        delete copy[stableKey];
-        return copy;
+      // 🔬 V641.17 DEBUG: 스트리밍 완료 시점 상세 로그
+      const t = () => Math.round(performance.now());
+      console.log(`[EVT @${t()}] agent_streaming_complete`, { 
+        serverKey: key, 
+        stableKey, 
+        streamingContentLen: streamingByKey[stableKey]?.length ?? 0 
       });
-
-      // 🔬 V641.13 DEBUG: complete 이벤트 핸들러 로그
-      console.log(`[COMPLETE EVT @${perf()}] before state reset`, { hasFirstStreamChunk, generationProgress });
+      console.log(`[STATE @${t()}] before reset`, { 
+        typingVisible: typingState.visible, 
+        watchState, 
+        hasFirstStreamChunk, 
+        generationProgress: !!generationProgress,
+        latestStreamingKey
+      });
       
-      // 🎬 V641.15: 스트리밍 완료 → 인디케이터 오버레이 완전 제거 (깜빡임 방지)
-      // generationProgress를 먼저 null로 설정하여 오버레이가 다시 나타나지 않도록 함
+      // 🎬 V641.17: 스트리밍 메시지 KEEP-ALIVE - DB 메시지 도착까지 삭제하지 않음!
+      // completedKeysRef에만 마킹하고, streamingByKey는 유지
+      // → DB 메시지가 도착하면 displayedMessages에서 자동으로 교체됨
+      console.log(`[SET @${t()}] streamingByKey KEEP-ALIVE (not deleting)`);
+      // 이전: setStreamingByKey에서 delete → 지금: 삭제하지 않음
+      
+      // 🎬 V641.15: 인디케이터 오버레이 제거
       setGenerationProgress(null);
+      console.log(`[SET @${t()}] setGenerationProgress(null)`);
       
-      // 🎬 V641.16: 스트리밍 완료 → 타이핑 인디케이터 제거 (3점 말풍선 깜빡임 방지)
+      // 🎬 V641.16: 타이핑 인디케이터 제거
       setTypingState({ speakerIds: [], speakerLabels: [], visible: false });
-      // 🎬 V641.12: 스트리밍 완료 → 상태 머신 리셋 (STREAMING → COMPLETED 전환)
-      setHasFirstStreamChunk(false);
-      console.log(`[COMPLETE EVT @${perf()}] after state reset`);
-
-      // 🎬 V641.2: 완료된 키가 현재 스트리밍 중이면 null로 정리
-      setLatestStreamingKey((prev) => (prev === stableKey ? null : prev));
+      console.log(`[SET @${t()}] setTypingState(visible=false)`);
       
-      // 🎬 V641.14: 초기 key 정리 (다음 스트리밍을 위해)
+      // 🎬 V641.12: 상태 머신 리셋
+      setHasFirstStreamChunk(false);
+      console.log(`[SET @${t()}] setHasFirstStreamChunk(false)`);
+
+      // 🎬 V641.17: latestStreamingKey 유지 - DB 메시지 도착 시점까지 스트리밍 메시지 표시
+      // 이전: setLatestStreamingKey((prev) => (prev === stableKey ? null : prev));
+      console.log(`[SET @${t()}] latestStreamingKey KEEP-ALIVE: ${stableKey}`);
+      
+      // 🎬 V641.14: 초기 key는 정리 (다음 스트리밍을 위해)
       initialStreamingKeyRef.current = null;
     };
 
@@ -23125,7 +23138,9 @@ export default function CallNAskUnified({
                   })()}
 
                 {/* 🎬 V59.1: Watch Mode 타이핑 인디케이터 - 펄스 효과 + 동시 타이핑 지원 */}
+                {/* 🎬 V641.19: 스트리밍 콘텐츠 존재 시 타이핑 인디케이터 숨김 */}
                 {watchState === "running" &&
+                  !(latestStreamingKey && (streamingByKey[latestStreamingKey]?.length ?? 0) > 0) &&
                   typingState.visible &&
                   typingState.speakerLabels.length > 0 &&
                   (() => {
