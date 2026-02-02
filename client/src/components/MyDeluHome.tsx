@@ -390,7 +390,7 @@ export function MyDeluHome({
                   onFocus={() => setInputFocused(true)}
                   onBlur={() => setInputFocused(false)}
                   placeholder={characters.length === 0 ? t("callnask:myDeluHome.inputPlaceholder") : ""}
-                  className="flex-1 min-w-[120px] bg-transparent text-[#4a3347] placeholder-[#7a2d5b]/60 text-sm focus:outline-none"
+                  className="flex-1 min-w-[120px] bg-transparent text-[#4a3347] placeholder-[#7a2d5b]/60 text-lg focus:outline-none"
                   data-testid="input-character-home"
                 />
               </div>
