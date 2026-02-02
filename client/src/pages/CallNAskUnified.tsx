@@ -13339,17 +13339,17 @@ export default function CallNAskUnified({
         queryKey: ["embed", embedCode, "messages", chatSessionIdRef.current],
       });
 
-      // 🎬 V639: Scene 2+ 로딩 오버레이 14초 후 강제 숨김
+      // 🎬 V639: Scene 2+ 로딩 오버레이 24초 후 강제 숨김
       if (generatingSceneNumber !== null && generatingSceneNumber >= 2) {
         setTimeout(() => {
-          console.log("[V639] Force clearing Scene 2+ loading state after 14s");
+          console.log("[V639] Force clearing Scene 2+ loading state after 24s");
           setIsWaitingForResponse(false);
           isWaitingForResponseRef.current = false;
           setGenerationProgress(null);
           setGeneratingSceneNumber(null);
           indicatorHideTriggeredRef.current = true;
           generationStartCountRef.current = 0;
-        }, 14000);
+        }, 24000);
       }
 
     },
