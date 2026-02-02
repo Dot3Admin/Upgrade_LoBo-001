@@ -10975,6 +10975,28 @@ export default function CallNAskUnified({
     }
   }, [isWaitingForResponse, generationProgress, generatingSceneNumber]);
 
+  // 🎬 V641.2: Scene 2+ 생성 완료 감지 - sceneHistory.length 증가 시 오버레이 숨김
+  const prevSceneHistoryLengthRef = useRef(sceneHistory.length);
+  useEffect(() => {
+    const prevLength = prevSceneHistoryLengthRef.current;
+    const currentLength = sceneHistory.length;
+    
+    // sceneHistory.length가 증가했고, Scene 2+ 생성 중이었다면 완료된 것
+    if (currentLength > prevLength && generatingSceneNumber && generatingSceneNumber > 1) {
+      console.log(`[V641.2] Scene 2+ COMPLETE: sceneHistory ${prevLength} → ${currentLength}, hiding overlay`);
+      setGenerationProgress(null);
+      setGeneratingSceneNumber(null);
+      indicatorHideTriggeredRef.current = true;
+      generationStartCountRef.current = 0;
+      setIsWaitingForResponse(false);
+      isWaitingForResponseRef.current = false;
+      hasShownTimeoutWarning.current = false;
+    }
+    
+    // 이전 길이 업데이트
+    prevSceneHistoryLengthRef.current = currentLength;
+  }, [sceneHistory.length, generatingSceneNumber]);
+
   // 🎬 V583: 시간대별 랜덤 로딩 메시지 시스템
   // 초반(0-10초): early1, early2 / 중반(5-15초): mid1, mid2 / 후반(10초+): late1, late2
   useEffect(() => {
