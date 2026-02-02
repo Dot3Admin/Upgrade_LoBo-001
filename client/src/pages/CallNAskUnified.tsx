@@ -4438,6 +4438,8 @@ export default function CallNAskUnified({
       // generationProgress를 먼저 null로 설정하여 오버레이가 다시 나타나지 않도록 함
       setGenerationProgress(null);
       
+      // 🎬 V641.16: 스트리밍 완료 → 타이핑 인디케이터 제거 (3점 말풍선 깜빡임 방지)
+      setTypingState({ speakerIds: [], speakerLabels: [], visible: false });
       // 🎬 V641.12: 스트리밍 완료 → 상태 머신 리셋 (STREAMING → COMPLETED 전환)
       setHasFirstStreamChunk(false);
       console.log(`[COMPLETE EVT @${perf()}] after state reset`);
