@@ -4432,10 +4432,15 @@ export default function CallNAskUnified({
       });
 
       // 🔬 V641.13 DEBUG: complete 이벤트 핸들러 로그
-      console.log(`[COMPLETE EVT @${perf()}] before setHasFirstStreamChunk(false)`, { hasFirstStreamChunk, generationProgress });
+      console.log(`[COMPLETE EVT @${perf()}] before state reset`, { hasFirstStreamChunk, generationProgress });
+      
+      // 🎬 V641.15: 스트리밍 완료 → 인디케이터 오버레이 완전 제거 (깜빡임 방지)
+      // generationProgress를 먼저 null로 설정하여 오버레이가 다시 나타나지 않도록 함
+      setGenerationProgress(null);
+      
       // 🎬 V641.12: 스트리밍 완료 → 상태 머신 리셋 (STREAMING → COMPLETED 전환)
       setHasFirstStreamChunk(false);
-      console.log(`[COMPLETE EVT @${perf()}] after setHasFirstStreamChunk(false)`);
+      console.log(`[COMPLETE EVT @${perf()}] after state reset`);
 
       // 🎬 V641.2: 완료된 키가 현재 스트리밍 중이면 null로 정리
       setLatestStreamingKey((prev) => (prev === stableKey ? null : prev));
