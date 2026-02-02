@@ -72,6 +72,7 @@ export function MyDeluHome({
     const settingsData = {
       characters: characters.sort().join(","),
       preset: selectedPreset?.id || "random",
+      isAdultOn,
       ...detailSettings,
     };
     return JSON.stringify(settingsData);
@@ -283,6 +284,14 @@ export function MyDeluHome({
   const updateDetailSetting = (key: string, value: string) => {
     setDetailSettings(prev => ({ ...prev, [key]: value }));
   };
+
+  // Adult 토글 변경 시 줄거리 자동 재생성
+  useEffect(() => {
+    if (isPlotExpanded && hasMinCharacters && selectedPreset) {
+      setLastGeneratedHash(null);
+      generatePlotFields();
+    }
+  }, [isAdultOn]);
 
   // 모바일에서 전체 화면 스크롤 방지 (내부 스크롤은 허용)
   useEffect(() => {
