@@ -482,13 +482,13 @@ export function MyDeluHome({
                 
                 {/* 중앙: 타이틀 */}
                 <div className="flex items-center gap-2">
-                  <h2 className={`text-lg font-bold ${hasMinCharacters ? "text-white" : "text-[#2a3a4a]"}`}>
+                  <h2 className={`text-lg font-bold ${hasMinCharacters ? "text-white" : "text-white/40"}`}>
                     {selectedPreset ? selectedPreset.label : t("callnask:myDeluHome.genreTitle")}
                   </h2>
                   {isGenreExpanded ? (
-                    <ChevronDown className={`w-5 h-5 ${hasMinCharacters ? "text-white/70" : "text-[#2a3a4a]"}`} />
+                    <ChevronDown className={`w-5 h-5 ${hasMinCharacters ? "text-white/70" : "text-white/40"}`} />
                   ) : (
-                    <ChevronUp className={`w-5 h-5 ${hasMinCharacters ? "text-white/70" : "text-[#2a3a4a]"}`} />
+                    <ChevronUp className={`w-5 h-5 ${hasMinCharacters ? "text-white/70" : "text-white/40"}`} />
                   )}
                 </div>
                 
