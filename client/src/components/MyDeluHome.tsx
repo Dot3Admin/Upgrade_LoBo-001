@@ -784,7 +784,7 @@ export function MyDeluHome({
         <button
           type="button"
           onClick={onOpenStorage}
-          className="flex-shrink-0 px-6 py-3 bg-[#4a7a4a] hover:bg-[#5a8a5a] text-white font-bold rounded-lg transition-all"
+          className="flex-shrink-0 px-6 py-3 bg-[#55C506] hover:bg-[#65D516] text-white font-bold rounded-lg transition-all"
           data-testid="button-storage"
         >
           {t("callnask:myDeluHome.storageButton")}
