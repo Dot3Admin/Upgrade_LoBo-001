@@ -675,23 +675,23 @@ export function MyDeluHome({
           <div 
             className={`h-full flex flex-col shadow-lg transition-all ${
               hasMinCharacters 
-                ? "bg-[#FFBF76] cursor-pointer" 
-                : "bg-[#FFBF76]/70 cursor-not-allowed"
+                ? "bg-[#F9A9C9] cursor-pointer" 
+                : "bg-[#F9A9C9]/70 cursor-not-allowed"
             }`}
             onClick={handlePlotCardClick}
             data-testid="button-plot-card"
           >
             {/* 헤더 - 새로고침 버튼 포함 */}
-            <div className="flex items-center justify-between px-4 py-3 border-b border-[#b4a474]/30">
+            <div className="flex items-center justify-between px-4 py-3 border-b border-[#d4708a]/30">
               <div className="w-10" /> {/* 좌측 여백 */}
               <div className="flex items-center gap-2">
-                <h2 className={`text-lg font-bold ${hasMinCharacters ? "text-[#3a3020]" : "text-[#c9a860]"}`}>
+                <h2 className={`text-lg font-bold ${hasMinCharacters ? "text-[#6b2040]" : "text-[#b07090]"}`}>
                   {t("callnask:myDeluHome.plotTitle")}
                 </h2>
                 {isPlotExpanded ? (
-                  <ChevronDown className={`w-5 h-5 ${hasMinCharacters ? "text-[#5a5045]" : "text-[#c9a860]"}`} />
+                  <ChevronDown className={`w-5 h-5 ${hasMinCharacters ? "text-[#8a4060]" : "text-[#b07090]"}`} />
                 ) : (
-                  <ChevronUp className={`w-5 h-5 ${hasMinCharacters ? "text-[#5a5045]" : "text-[#c9a860]"}`} />
+                  <ChevronUp className={`w-5 h-5 ${hasMinCharacters ? "text-[#8a4060]" : "text-[#b07090]"}`} />
                 )}
               </div>
               {/* 새로고침 버튼 - 타이틀 바 우측 */}
@@ -704,10 +704,10 @@ export function MyDeluHome({
                     generatePlotFields();
                   }}
                   disabled={isAiGenerating}
-                  className="w-10 h-10 flex items-center justify-center rounded-full hover:bg-[#b4a474]/30 transition-colors"
+                  className="w-10 h-10 flex items-center justify-center rounded-full hover:bg-[#d4708a]/30 transition-colors"
                   data-testid="button-refresh-fields"
                 >
-                  <RefreshCw className={`w-5 h-5 text-[#5a5045] ${isAiGenerating ? "animate-spin" : ""}`} />
+                  <RefreshCw className={`w-5 h-5 text-[#8a4060] ${isAiGenerating ? "animate-spin" : ""}`} />
                 </button>
               ) : (
                 <div className="w-10" />
@@ -721,27 +721,27 @@ export function MyDeluHome({
                   /* AI 생성 중 상태 */
                   <div className="flex flex-col items-center justify-center py-8 space-y-4">
                     <div className="relative">
-                      <div className="w-12 h-12 border-4 border-[#b4a474] border-t-[#7a6b5a] rounded-full animate-spin" />
+                      <div className="w-12 h-12 border-4 border-[#d4708a] border-t-[#8a4060] rounded-full animate-spin" />
                     </div>
                     <div className="text-center">
-                      <p className="text-[#3a3020] font-bold text-lg">{t("callnask:myDeluHome.plot.generating")}</p>
-                      <p className="text-[#5a5045] text-sm mt-1">
+                      <p className="text-[#6b2040] font-bold text-lg">{t("callnask:myDeluHome.plot.generating")}</p>
+                      <p className="text-[#8a4060] text-sm mt-1">
                         {t("callnask:myDeluHome.plot.generatingStory", { characters: characters.join(", ") })}
                       </p>
                     </div>
                   </div>
                 ) : (
                   /* 3개 입력 필드 */
-                  <div className="text-[#3a3020] text-sm space-y-4">
+                  <div className="text-[#6b2040] text-sm space-y-4">
                     {/* 줄거리 필드 */}
                     <div>
-                      <p className="font-bold text-[#3a3020] mb-2">{t("callnask:myDeluHome.plot.summaryLabel")}</p>
-                      <div className="bg-[#6a6a4a] rounded-lg p-3">
+                      <p className="font-bold text-[#6b2040] mb-2">{t("callnask:myDeluHome.plot.summaryLabel")}</p>
+                      <div className="bg-white/90 rounded-lg p-3 border border-[#d4708a]/30">
                         <textarea
                           value={plotFields.plotSummary}
                           onChange={(e) => setPlotFields(prev => ({ ...prev, plotSummary: e.target.value }))}
                           placeholder={t("callnask:myDeluHome.plot.summaryPlaceholder")}
-                          className="w-full bg-transparent text-white placeholder-[#9a9a7a] text-sm resize-none outline-none min-h-[60px]"
+                          className="w-full bg-transparent text-[#4a2030] placeholder-[#b07090] text-sm resize-none outline-none min-h-[60px]"
                           rows={3}
                           data-testid="input-plot-summary"
                         />
@@ -750,13 +750,13 @@ export function MyDeluHome({
 
                     {/* 꼭 보고 싶은 장면 필드 */}
                     <div>
-                      <p className="font-bold text-[#3a3020] mb-2">{t("callnask:myDeluHome.plot.keySceneLabel")}</p>
-                      <div className="bg-[#6a6a4a] rounded-lg p-3">
+                      <p className="font-bold text-[#6b2040] mb-2">{t("callnask:myDeluHome.plot.keySceneLabel")}</p>
+                      <div className="bg-white/90 rounded-lg p-3 border border-[#d4708a]/30">
                         <textarea
                           value={plotFields.keyScene}
                           onChange={(e) => setPlotFields(prev => ({ ...prev, keyScene: e.target.value }))}
                           placeholder={t("callnask:myDeluHome.plot.keyScenePlaceholder")}
-                          className="w-full bg-transparent text-white placeholder-[#9a9a7a] text-sm resize-none outline-none min-h-[60px]"
+                          className="w-full bg-transparent text-[#4a2030] placeholder-[#b07090] text-sm resize-none outline-none min-h-[60px]"
                           rows={3}
                           data-testid="input-key-scene"
                         />
@@ -765,13 +765,13 @@ export function MyDeluHome({
 
                     {/* 텐션 필드 */}
                     <div>
-                      <p className="font-bold text-[#3a3020] mb-2">{t("callnask:myDeluHome.plot.tensionLabel")}</p>
-                      <div className="bg-[#6a6a4a] rounded-lg p-3">
+                      <p className="font-bold text-[#6b2040] mb-2">{t("callnask:myDeluHome.plot.tensionLabel")}</p>
+                      <div className="bg-white/90 rounded-lg p-3 border border-[#d4708a]/30">
                         <textarea
                           value={plotFields.tension}
                           onChange={(e) => setPlotFields(prev => ({ ...prev, tension: e.target.value }))}
                           placeholder={t("callnask:myDeluHome.plot.tensionPlaceholder")}
-                          className="w-full bg-transparent text-white placeholder-[#9a9a7a] text-sm resize-none outline-none min-h-[40px]"
+                          className="w-full bg-transparent text-[#4a2030] placeholder-[#b07090] text-sm resize-none outline-none min-h-[40px]"
                           rows={2}
                           data-testid="input-tension"
                         />
