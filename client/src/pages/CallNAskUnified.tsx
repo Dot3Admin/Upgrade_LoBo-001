@@ -2555,21 +2555,15 @@ const trackAnalyticsEvent = async (
   }
 };
 
-// 🔬 V641.10: MOUNT/UNMOUNT 추적용 컴포넌트
-const MountTracker = memo(({ computedKey, msgId, uniqueKey, isStreaming }: {
-  computedKey: string;
-  msgId: string | number;
-  uniqueKey: string | undefined;
-  isStreaming: boolean;
-}) => {
+// 🔬 V641.11: 간소화된 MOUNT/UNMOUNT 추적
+function MountTracker({ tag }: { tag: string }) {
+  console.log('[TRACKER_RENDER]', tag);
   useEffect(() => {
-    console.log(`[MOUNT] computedKey=${computedKey} id=${msgId} uniqueKey=${uniqueKey} streaming=${isStreaming}`);
-    return () => {
-      console.log(`[UNMOUNT] computedKey=${computedKey} id=${msgId} uniqueKey=${uniqueKey} streaming=${isStreaming}`);
-    };
-  }, [computedKey, msgId, uniqueKey, isStreaming]);
+    console.log('[MOUNT]', tag);
+    return () => console.log('[UNMOUNT]', tag);
+  }, [tag]);
   return null;
-});
+}
 
 export default function CallNAskUnified({
   embedCode,
@@ -6893,7 +6887,7 @@ export default function CallNAskUnified({
         const currentMsgCount = displayedMessages.length;
 
         // 후속 메시지 재첨부
-        setDisplayedMessages((prev) => [...prev, ...subsequentMsgs]);
+        setDisplayedMessages((prev) => [...prev, ...subsequentMsgs], "subsequent_msgs_6890");
 
         // Scene 복원 및 인덱스 재계산
         setSceneHistory((prev) => {
@@ -7577,7 +7571,7 @@ export default function CallNAskUnified({
       };
 
       // 🎬 V119.0: 해당 Scene + 후속 메시지 모두 삭제 (재생성 시 append로 추가됨)
-      setDisplayedMessages((prev) => prev.slice(0, startIdx));
+      setDisplayedMessages((prev) => prev.slice(0, startIdx), "slice_7574");
 
       // 🎬 V119.0: Scene history 업데이트 - 재생성 대상 Scene만 리셋
       // 후속 Scene들은 sceneHistory에서 일시적으로 제거 (재생성 완료 후 복원)
@@ -7686,7 +7680,7 @@ export default function CallNAskUnified({
         const newSceneNumber = currentSceneNumber + 1;
         const currentTurnCount = watchModeTurns.length;
 
-        setDisplayedMessages((prev) => [...prev, sceneBreakMessage]);
+        setDisplayedMessages((prev) => [...prev, sceneBreakMessage], "scene_break_7683");
         setCurrentSceneNumber(newSceneNumber);
         setTurnsInCurrentScene(0);
 
@@ -11644,7 +11638,7 @@ export default function CallNAskUnified({
         // 🛡️ V592.5: 서버 메시지가 있지만 필터링되었으면 messages를 직접 표시
         if (serverReturnedMessages && displayedMessages.length === 0) {
           console.log(`[🔍 V594.9 V592.5] Server returned ${messages.length} messages but filtered to 0 - forcing display`);
-          setDisplayedMessages(messages);
+          setDisplayedMessages(messages, "direct_set_11641");
           lastMessageIdsRef.current = messages.map((m: any) => m.id).join(",");
           lastDisplayedIdRef.current = messages[messages.length - 1]?.id || 0;
           return;
@@ -19975,6 +19969,9 @@ export default function CallNAskUnified({
                     }
 
                     return messagesForRender.map((message, msgIndex) => {
+                      // 🔬 V641.11: [MAP_LOOP] 로그 - 계측 작동 확인용
+                      console.log('[MAP_LOOP]', msgIndex, message.id, (message as any).uniqueKey, !!(message as any)._isStreaming);
+                      
                       // 🔬 V641.5 진단: 스트리밍/완료 메시지 V520 조건 비교 로그 (map 내부 맨 위)
                       const isStreamingMsg = !!(message as any)._isStreaming;
                       const msgMetadata = (message as any).metadata;
@@ -20509,13 +20506,8 @@ export default function CallNAskUnified({
                           })()}
                           key={`${(message as any).uniqueKey || message.id}-${hasPerspectives ? "with-perspectives" : "no-perspectives"}`}
                         >
-                          {/* 🔬 V641.10: MOUNT/UNMOUNT 추적 */}
-                          <MountTracker
-                            computedKey={`${(message as any).uniqueKey || message.id}-${hasPerspectives ? 'with-perspectives' : 'no-perspectives'}`}
-                            msgId={message.id}
-                            uniqueKey={(message as any).uniqueKey}
-                            isStreaming={!!(message as any)._isStreaming}
-                          />
+                          {/* 🔬 V641.11: MOUNT/UNMOUNT 추적 */}
+                          <MountTracker tag={`i=${msgIndex}|k=${(message as any).uniqueKey || message.id}-${hasPerspectives ? 'with-perspectives' : 'no-perspectives'}|id=${message.id}|u=${(message as any).uniqueKey}|s=${!!(message as any)._isStreaming}`} />
                           {/* 🎯 V87.7: anchorTeaser 카드는 메시지 리스트 앞에서 한 번만 렌더링됨 */}
                           {/* 🎯 Step 225: 첫 번째 AI 메시지 앞에 요약 카드 인라인 렌더링 */}
                           {summaryCard}
