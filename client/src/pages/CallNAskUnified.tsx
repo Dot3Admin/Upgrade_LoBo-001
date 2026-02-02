@@ -3,6 +3,7 @@ import {
   useEffect,
   useRef,
   useCallback,
+  memo,
   useMemo,
   Fragment,
   Children,
@@ -2554,6 +2555,22 @@ const trackAnalyticsEvent = async (
   }
 };
 
+// 🔬 V641.10: MOUNT/UNMOUNT 추적용 컴포넌트
+const MountTracker = memo(({ computedKey, msgId, uniqueKey, isStreaming }: {
+  computedKey: string;
+  msgId: string | number;
+  uniqueKey: string | undefined;
+  isStreaming: boolean;
+}) => {
+  useEffect(() => {
+    console.log(`[MOUNT] computedKey=${computedKey} id=${msgId} uniqueKey=${uniqueKey} streaming=${isStreaming}`);
+    return () => {
+      console.log(`[UNMOUNT] computedKey=${computedKey} id=${msgId} uniqueKey=${uniqueKey} streaming=${isStreaming}`);
+    };
+  }, [computedKey, msgId, uniqueKey, isStreaming]);
+  return null;
+});
+
 export default function CallNAskUnified({
   embedCode,
   guestToken,
@@ -3121,7 +3138,24 @@ export default function CallNAskUnified({
   } | null>(null);
 
   // 🎬 Step 44: 순차 메시지 표시 (메신저 스타일 말풍선)
-  const [displayedMessages, setDisplayedMessages] = useState<Message[]>([]);
+  const [displayedMessages, setDisplayedMessagesInternal] = useState<Message[]>([]);
+
+  // 🔬 V641.10: displayedMessages 갱신 추적 래퍼
+  const setDisplayedMessages = useCallback((
+    updateOrMessages: Message[] | ((prev: Message[]) => Message[]),
+    label: string = "UNKNOWN"
+  ) => {
+    setDisplayedMessagesInternal((prev) => {
+      const next = typeof updateOrMessages === "function" ? updateOrMessages(prev) : updateOrMessages;
+      const prevLast3 = prev.slice(-3).map(m => ({ id: m.id, uniqueKey: (m as any).uniqueKey, _isStreaming: (m as any)._isStreaming }));
+      const nextLast3 = next.slice(-3).map(m => ({ id: m.id, uniqueKey: (m as any).uniqueKey, _isStreaming: (m as any)._isStreaming }));
+      const isSameLength = prev.length === next.length;
+      const isSameLastId = prev[prev.length - 1]?.id === next[next.length - 1]?.id;
+      const changed = !isSameLength || !isSameLastId;
+      console.log(`[SETDISPLAYED] label=${label} prevLen=${prev.length} nextLen=${next.length} changed=${changed} prevLast3=${JSON.stringify(prevLast3)} nextLast3=${JSON.stringify(nextLast3)}`);
+      return next;
+    });
+  }, []);
   const messageQueueRef = useRef<Message[]>([]);
   const isProcessingQueueRef = useRef<boolean>(false);
   const lastDisplayedIdRef = useRef<number>(0);
@@ -20475,6 +20509,13 @@ export default function CallNAskUnified({
                           })()}
                           key={`${(message as any).uniqueKey || message.id}-${hasPerspectives ? "with-perspectives" : "no-perspectives"}`}
                         >
+                          {/* 🔬 V641.10: MOUNT/UNMOUNT 추적 */}
+                          <MountTracker
+                            computedKey={`${(message as any).uniqueKey || message.id}-${hasPerspectives ? 'with-perspectives' : 'no-perspectives'}`}
+                            msgId={message.id}
+                            uniqueKey={(message as any).uniqueKey}
+                            isStreaming={!!(message as any)._isStreaming}
+                          />
                           {/* 🎯 V87.7: anchorTeaser 카드는 메시지 리스트 앞에서 한 번만 렌더링됨 */}
                           {/* 🎯 Step 225: 첫 번째 AI 메시지 앞에 요약 카드 인라인 렌더링 */}
                           {summaryCard}
@@ -20528,9 +20569,8 @@ export default function CallNAskUnified({
                               {/* 🔬 V641.8: RENDERPATH 로그 - 렌더 경로 확인 */}
                               {(() => {
                                 const renderPath = isVerdictMessage && verdictCharacterName ? 'V520_VERDICT_BLOCK' : (!isVerdictMessage ? 'GENERIC_TEXT_BLOCK' : 'VERDICT_NO_CHARNAME');
-                                if ((message as any)._isStreaming || msgIndex >= messagesForRender.length - 1) {
-                                  console.log(`[RENDERPATH] streaming=${!!(message as any)._isStreaming} path=${renderPath} isVerdict=${isVerdictMessage} verdictCharacter=${verdictCharacterName} effectiveGenre=${effectiveGenreForVerdict}`);
-                                }
+                                // 🔬 V641.10: 항상 출력 (조건 제거)
+                                console.log(`[RENDERPATH] idx=${msgIndex} streaming=${!!(message as any)._isStreaming} path=${renderPath} isVerdict=${isVerdictMessage} verdictCharacter=${verdictCharacterName} effectiveGenre=${effectiveGenreForVerdict} hasWebNovelFormatFlag=${hasWebNovelFormatFlag}`);
                                 return null;
                               })()}
 
