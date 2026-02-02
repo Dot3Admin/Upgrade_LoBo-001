@@ -4359,6 +4359,9 @@ export default function CallNAskUnified({
       // ✅ 완료된 키로 등록 (이후 늦은 chunk 무시용)
       completedKeysRef.current.add(key);
 
+      // 🎬 V641.9: 스트리밍 key 저장 - 완료 메시지에 동일한 uniqueKey 적용용
+      streamingKeyForCompletionRef.current = key;
+
       // groupChatId 필터링 (현재 대화방에 해당하는 이벤트만 처리)
       const currentGroupChatId = groupChatIdRef.current;
       if (currentGroupChatId && groupChatId && currentGroupChatId !== groupChatId) {
@@ -5812,6 +5815,10 @@ export default function CallNAskUnified({
   // 🎬 V641.1: 스트리밍 상태 관리 (충돌 방지 키 기반)
   const [streamingByKey, setStreamingByKey] = useState<Record<string, string>>({});
   const completedKeysRef = useRef<Set<string>>(new Set());
+
+  // 🎬 V641.9: 스트리밍 key와 완료 메시지 인덱스 매핑 - React key 안정화용
+  // 스트리밍 완료 시 해당 key를 저장하여 완료 메시지에도 동일한 uniqueKey 적용
+  const streamingKeyForCompletionRef = useRef<string | null>(null);
   const [latestStreamingKey, setLatestStreamingKey] = useState<string | null>(null);
   
   const deletedFanficIdsRef = useRef<Set<string>>(new Set());
@@ -19903,9 +19910,23 @@ export default function CallNAskUnified({
                           },
                         }
                       : null;
+                    // 🎬 V641.9: 완료 메시지에도 동일한 uniqueKey 적용하여 React key 안정화
                     const messagesForRender = streamingMessage
                       ? [...displayedMessages, streamingMessage]
-                      : displayedMessages;
+                      : (() => {
+                          // 스트리밍 완료 직후: 마지막 메시지에 streamingKey 기반 uniqueKey 적용
+                          const savedKey = streamingKeyForCompletionRef.current;
+                          if (savedKey && displayedMessages.length > 0) {
+                            const lastIndex = displayedMessages.length - 1;
+                            const lastMsg = displayedMessages[lastIndex];
+                            // 마지막 메시지가 AI 응답인 경우에만 uniqueKey 적용
+                            if (!lastMsg.senderName && lastMsg.role !== 'user') {
+                              const patched = { ...lastMsg, uniqueKey: `stream-${savedKey}` };
+                              return [...displayedMessages.slice(0, lastIndex), patched];
+                            }
+                          }
+                          return displayedMessages;
+                        })();
 
                     // 🔬 V641.5 진단: messagesForRender에 스트리밍 메시지 포함 여부
                     if (streamingMessage) {
