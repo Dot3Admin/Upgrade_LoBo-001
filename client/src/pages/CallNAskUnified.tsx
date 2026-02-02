@@ -4294,6 +4294,63 @@ export default function CallNAskUnified({
     };
   }, []);
 
+  // 🎬 V641.0: agentStreaming SSE 이벤트 수신 - 실시간 스트리밍 청크 반영
+  useEffect(() => {
+    const handleAgentStreaming = (e: CustomEvent) => {
+      const { groupChatId: eventGroupChatId, partialContent, agentName } = e.detail;
+
+      // groupChatId 필터링
+      const currentGroupChatId = groupChatIdRef.current;
+      if (currentGroupChatId && eventGroupChatId !== currentGroupChatId) {
+        return;
+      }
+
+      console.log(
+        `[🎬 V641.0 SSE] agentStreaming received: ${agentName} - ${partialContent?.length || 0}자`,
+      );
+
+      // 🎬 V641.0: 스트리밍 청크를 displayedMessages의 마지막 메시지에 반영
+      // userTurnId가 -1이면 현재 진행 중인 스트리밍으로 처리
+      setDisplayedMessages((prev) => {
+        // 마지막 메시지가 스트리밍 중인 AI 메시지인지 확인
+        const lastMsg = prev[prev.length - 1];
+        
+        // 스트리밍 메시지가 없으면 새로 추가
+        if (!lastMsg || lastMsg._isStreaming !== true) {
+          const streamingMsg = {
+            id: -9999, // 임시 ID
+            content: partialContent || '',
+            agentId: null,
+            agentName: agentName || '📖 소설',
+            createdAt: new Date().toISOString(),
+            _isStreaming: true,
+          };
+          return [...prev, streamingMsg];
+        }
+
+        // 기존 스트리밍 메시지 업데이트
+        return prev.map((msg, idx) => {
+          if (idx === prev.length - 1 && msg._isStreaming) {
+            return { ...msg, content: partialContent || msg.content };
+          }
+          return msg;
+        });
+      });
+    };
+
+    window.addEventListener(
+      "agentStreaming",
+      handleAgentStreaming as EventListener,
+    );
+
+    return () => {
+      window.removeEventListener(
+        "agentStreaming",
+        handleAgentStreaming as EventListener,
+      );
+    };
+  }, []);
+
   // 🎬 V536.31: agentStreamingComplete SSE 이벤트 수신 - Scene 스크롤 잠금 해제
   // 이것이 가장 신뢰할 수 있는 스트림 완료 신호
   useEffect(() => {
@@ -4314,6 +4371,17 @@ export default function CallNAskUnified({
         sceneScrollLockActiveRef.current = false;
         activeSceneKeyRef.current = null;
       }
+
+      // 🎬 V641.0: 스트리밍 완료 시 _isStreaming 플래그 제거
+      setDisplayedMessages((prev) =>
+        prev.map((msg) => {
+          if (msg._isStreaming) {
+            const { _isStreaming, ...rest } = msg;
+            return rest;
+          }
+          return msg;
+        }),
+      );
     };
 
     window.addEventListener(

@@ -10622,8 +10622,19 @@ ${lastScene.cliffhanger}
                   isInitialDebate,
                   scenarioContext: scenarioContext || undefined, // 🎬 V99.0: Dynamic Context Injection
                   // 🎬 V620.2: 창작 모드 실시간 스트리밍 - 청크를 클라이언트에 즉시 전송
+                  // 🔧 V641.0: SSE payload 타입 불일치 수정 - string → object로 변환
                   onChunk: isCreativeGenreNormalized(scenarioContext?.genre) 
-                    ? (chunk: string) => broadcastStreamingChunk(groupChatId, chunk)
+                    ? (chunk: string) => {
+                        console.log(`[🎬 V641.0 STREAMING] onChunk called: ${chunk.length}자`);
+                        broadcastStreamingChunk(groupChatId, {
+                          agentId: null,
+                          agentName: "📖 소설",
+                          agentIcon: "📖",
+                          agentColor: "#D04490",
+                          partialContent: chunk,
+                          userTurnId: scenarioContext?.userTurnId ?? -1
+                        });
+                      }
                     : undefined,
                   forceMaxTokens: (() => {
                     // 🎬 V540-Final: 토큰 예산 동적 관리 - 누적 보너스 + 전개 모드 버퍼
