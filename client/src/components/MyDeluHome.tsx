@@ -24,23 +24,6 @@ interface MyDeluHomeProps {
   onAdultToggle?: () => void;
 }
 
-type OnboardingMessage = {
-  noCharacters: string[];
-  hasCharacters: string[];
-  hasCharactersWithMe: string[];
-};
-
-const ONBOARDING_MESSAGES: OnboardingMessage = {
-  noCharacters: [
-    '"누구를 상상하고 있나요?"\n이름 하나면\n당신의 \'망상\'은\n이미 소설이 됩니다."',
-  ],
-  hasCharacters: [
-    '취향의 농도를 결정하세요.\n"장르를 선택"하면\n더 깊은 이야기가 열립니다.',
-  ],
-  hasCharactersWithMe: [
-    '나를 추가해 보세요.\n주인공이 되어 그와 직접 눈을\n맞출 수 있습니다."',
-  ],
-};
 
 export function MyDeluHome({
   onCreateNovel,
@@ -103,12 +86,12 @@ export function MyDeluHome({
 
   const getOnboardingMessage = () => {
     if (!hasCharacters) {
-      return ONBOARDING_MESSAGES.noCharacters[0];
+      return t("callnask:myDeluHome.onboarding.noCharacters");
     }
     if (hasPersona && !hasMe) {
-      return ONBOARDING_MESSAGES.hasCharactersWithMe[0];
+      return t("callnask:myDeluHome.onboarding.hasCharactersWithMe");
     }
-    return ONBOARDING_MESSAGES.hasCharacters[0];
+    return t("callnask:myDeluHome.onboarding.hasCharacters");
   };
 
   const handleAddCharacter = (name: string) => {
@@ -339,7 +322,7 @@ export function MyDeluHome({
               onClick={handleCharacterCardClick}
               data-testid="button-character-header"
             >
-              <h2 className="text-lg font-bold text-[#4a3347]">인물 입력</h2>
+              <h2 className="text-lg font-bold text-[#4a3347]">{t("callnask:myDeluHome.cardTitle")}</h2>
               <div className="flex items-center gap-2">
                 {/* 나 추가 버튼 */}
                 <button
@@ -406,7 +389,7 @@ export function MyDeluHome({
                   onKeyDown={handleInputKeyDown}
                   onFocus={() => setInputFocused(true)}
                   onBlur={() => setInputFocused(false)}
-                  placeholder={characters.length === 0 ? "(필수) 등장인물의 이름을 입력하세요." : ""}
+                  placeholder={characters.length === 0 ? t("callnask:myDeluHome.inputPlaceholder") : ""}
                   className="flex-1 min-w-[120px] bg-transparent text-[#4a3347] placeholder-[#7a2d5b]/60 text-sm focus:outline-none"
                   data-testid="input-character-home"
                 />
@@ -447,7 +430,7 @@ export function MyDeluHome({
                 >
                   <X className="w-5 h-5" />
                 </button>
-                <h3 className="text-lg font-bold text-white">장르 세부 설정</h3>
+                <h3 className="text-lg font-bold text-white">{t("callnask:myDeluHome.genreDetailTitle")}</h3>
                 <button
                   type="button"
                   onClick={handleSettingsConfirm}
@@ -479,7 +462,7 @@ export function MyDeluHome({
                 {/* 중앙: 타이틀 */}
                 <div className="flex items-center gap-2">
                   <h2 className="text-lg font-bold text-white">
-                    {selectedPreset ? selectedPreset.label : "장르 선택"}
+                    {selectedPreset ? selectedPreset.label : t("callnask:myDeluHome.genreTitle")}
                   </h2>
                   {isGenreExpanded ? (
                     <ChevronDown className="w-5 h-5 text-white/70" />
@@ -542,7 +525,7 @@ export function MyDeluHome({
                     <div className="grid grid-cols-2 gap-3">
                       <SettingDropdown
                         icon="💕"
-                        label="관계 설정"
+                        label={t("callnask:myDeluHome.settings.relationship")}
                         dropdownId="relationship"
                         value={detailSettings.relationship}
                         options={RELATIONSHIP_OPTIONS}
@@ -553,7 +536,7 @@ export function MyDeluHome({
                       />
                       <SettingDropdown
                         icon="📍"
-                        label="장소"
+                        label={t("callnask:myDeluHome.settings.location")}
                         dropdownId="location"
                         value={detailSettings.location}
                         options={LOCATION_OPTIONS}
@@ -568,7 +551,7 @@ export function MyDeluHome({
                     <div className="grid grid-cols-2 gap-3">
                       <SettingDropdown
                         icon="🌏"
-                        label="시대"
+                        label={t("callnask:myDeluHome.settings.era")}
                         dropdownId="era"
                         value={detailSettings.era}
                         options={TIME_OPTIONS}
@@ -579,7 +562,7 @@ export function MyDeluHome({
                       />
                       <SettingDropdown
                         icon="🔗"
-                        label="계기"
+                        label={t("callnask:myDeluHome.settings.trigger")}
                         dropdownId="trigger"
                         value={detailSettings.trigger}
                         options={HOOK_OPTIONS}
@@ -594,7 +577,7 @@ export function MyDeluHome({
                     <div className="grid grid-cols-2 gap-3">
                       <SettingDropdown
                         icon="🎭"
-                        label="트로프"
+                        label={t("callnask:myDeluHome.settings.trope")}
                         dropdownId="trope"
                         value={detailSettings.trope}
                         options={TROPE_OPTIONS}
@@ -605,7 +588,7 @@ export function MyDeluHome({
                       />
                       <SettingDropdown
                         icon="🎨"
-                        label="분위기"
+                        label={t("callnask:myDeluHome.settings.mood")}
                         dropdownId="mood"
                         value={detailSettings.mood}
                         options={TONE_OPTIONS}
@@ -620,7 +603,7 @@ export function MyDeluHome({
                     <div className="grid grid-cols-2 gap-3">
                       <SettingDropdown
                         icon="✍️"
-                        label="문체"
+                        label={t("callnask:myDeluHome.settings.style")}
                         dropdownId="style"
                         value={detailSettings.style}
                         options={STYLE_OPTIONS}
@@ -648,7 +631,7 @@ export function MyDeluHome({
                     >
                       <div className="font-medium text-base">{preset.label}</div>
                       <div className="text-sm text-white/60 mt-0.5">
-                        {getPresetDescription(preset)}
+                        {getPresetDescription(preset, t)}
                       </div>
                     </button>
                   ))}
@@ -682,7 +665,7 @@ export function MyDeluHome({
               <div className="w-10" /> {/* 좌측 여백 */}
               <div className="flex items-center gap-2">
                 <h2 className={`text-lg font-bold ${hasMinCharacters ? "text-[#3a3020]" : "text-[#5a5045]"}`}>
-                  줄거리 미리보기
+                  {t("callnask:myDeluHome.plotTitle")}
                 </h2>
                 {isPlotExpanded ? (
                   <ChevronDown className="w-5 h-5 text-[#5a5045]" />
@@ -720,9 +703,9 @@ export function MyDeluHome({
                       <div className="w-12 h-12 border-4 border-[#b4a474] border-t-[#7a6b5a] rounded-full animate-spin" />
                     </div>
                     <div className="text-center">
-                      <p className="text-[#3a3020] font-bold text-lg">줄거리 생성 중...</p>
+                      <p className="text-[#3a3020] font-bold text-lg">{t("callnask:myDeluHome.plot.generating")}</p>
                       <p className="text-[#5a5045] text-sm mt-1">
-                        {characters.join(", ")}의 이야기를 만들고 있어요
+                        {t("callnask:myDeluHome.plot.generatingStory", { characters: characters.join(", ") })}
                       </p>
                     </div>
                   </div>
@@ -731,12 +714,12 @@ export function MyDeluHome({
                   <div className="text-[#3a3020] text-sm space-y-4">
                     {/* 줄거리 필드 */}
                     <div>
-                      <p className="font-bold text-[#3a3020] mb-2">줄거리</p>
+                      <p className="font-bold text-[#3a3020] mb-2">{t("callnask:myDeluHome.plot.summaryLabel")}</p>
                       <div className="bg-[#6a6a4a] rounded-lg p-3">
                         <textarea
                           value={plotFields.plotSummary}
                           onChange={(e) => setPlotFields(prev => ({ ...prev, plotSummary: e.target.value }))}
-                          placeholder="선택된 인물과 장르, 장소에 맞춰 소설의 시작점과 배경을 1~2문장으로 요약합니다."
+                          placeholder={t("callnask:myDeluHome.plot.summaryPlaceholder")}
                           className="w-full bg-transparent text-white placeholder-[#9a9a7a] text-sm resize-none outline-none min-h-[60px]"
                           rows={3}
                           data-testid="input-plot-summary"
@@ -746,12 +729,12 @@ export function MyDeluHome({
 
                     {/* 꼭 보고 싶은 장면 필드 */}
                     <div>
-                      <p className="font-bold text-[#3a3020] mb-2">꼭 보고 싶은 장면</p>
+                      <p className="font-bold text-[#3a3020] mb-2">{t("callnask:myDeluHome.plot.keySceneLabel")}</p>
                       <div className="bg-[#6a6a4a] rounded-lg p-3">
                         <textarea
                           value={plotFields.keyScene}
                           onChange={(e) => setPlotFields(prev => ({ ...prev, keyScene: e.target.value }))}
-                          placeholder="가장 기대할 만한 감정적/신체적 하이라이트를 생생하게 묘사합니다. (스킨십, 눈맞춤, 갈등의 정점 등)"
+                          placeholder={t("callnask:myDeluHome.plot.keyScenePlaceholder")}
                           className="w-full bg-transparent text-white placeholder-[#9a9a7a] text-sm resize-none outline-none min-h-[60px]"
                           rows={3}
                           data-testid="input-key-scene"
@@ -761,12 +744,12 @@ export function MyDeluHome({
 
                     {/* 텐션 필드 */}
                     <div>
-                      <p className="font-bold text-[#3a3020] mb-2">텐션</p>
+                      <p className="font-bold text-[#3a3020] mb-2">{t("callnask:myDeluHome.plot.tensionLabel")}</p>
                       <div className="bg-[#6a6a4a] rounded-lg p-3">
                         <textarea
                           value={plotFields.tension}
                           onChange={(e) => setPlotFields(prev => ({ ...prev, tension: e.target.value }))}
-                          placeholder="이야기 전체를 지배하는 감정의 색깔과 수위를 정의합니다. (달콤함, 치명적임, 위태로움 등)"
+                          placeholder={t("callnask:myDeluHome.plot.tensionPlaceholder")}
                           className="w-full bg-transparent text-white placeholder-[#9a9a7a] text-sm resize-none outline-none min-h-[40px]"
                           rows={2}
                           data-testid="input-tension"
@@ -790,7 +773,7 @@ export function MyDeluHome({
           className="flex-shrink-0 px-6 py-3 bg-[#4a7a4a] hover:bg-[#5a8a5a] text-white font-bold rounded-lg transition-all"
           data-testid="button-storage"
         >
-          보관함
+          {t("callnask:myDeluHome.storageButton")}
         </button>
         
         {/* 나만의 소설 만들기 버튼 */}
@@ -805,7 +788,7 @@ export function MyDeluHome({
           }`}
           data-testid="button-create-novel"
         >
-          {isGenerating ? "생성 중..." : "나만의 소설 만들기"}
+          {isGenerating ? t("callnask:myDeluHome.creatingButton") : t("callnask:myDeluHome.createButton")}
         </button>
       </div>
     </div>
@@ -835,6 +818,7 @@ function SettingDropdown({
   setOpenDropdown,
   scrollContainerRef
 }: SettingDropdownProps) {
+  const { t } = useTranslation();
   const isOpen = openDropdown === dropdownId;
   const isCustom = value === 'custom' || value.startsWith('[직접]');
   const [customText, setCustomText] = useState(value.startsWith('[직접]') ? value.replace('[직접]', '') : '');
@@ -842,7 +826,7 @@ function SettingDropdown({
   const dropdownRef = useRef<HTMLDivElement>(null);
   
   const selectedOption = options.find(o => o.value === value);
-  const displayValue = isCustom ? (customText || '직접 입력') : (selectedOption?.label || value);
+  const displayValue = isCustom ? (customText || t("callnask:myDeluHome.settings.customInput")) : (selectedOption?.label || value);
   
   const handleToggle = () => {
     if (isOpen) {
@@ -898,7 +882,7 @@ function SettingDropdown({
               type="text"
               value={customText}
               onChange={handleCustomInput}
-              placeholder="직접 입력..."
+              placeholder={t("callnask:myDeluHome.settings.customInputPlaceholder")}
               className="flex-1 h-10 px-3 rounded-md border bg-[#1a1f2e] border-cyan-500 text-white text-sm font-medium focus:outline-none focus:ring-2 focus:ring-cyan-400"
               data-testid={`input-custom-${dropdownId}`}
               autoFocus
@@ -949,7 +933,7 @@ function SettingDropdown({
                 isCustom ? 'bg-cyan-600/30 text-cyan-300' : 'text-white/80'
               }`}
             >
-              ✏️ 직접 입력
+              ✏️ {t("callnask:myDeluHome.settings.customInput")}
             </button>
           </div>
         )}
@@ -958,55 +942,30 @@ function SettingDropdown({
   );
 }
 
-function getPresetDescription(preset: GenrePreset): string {
+function getPresetDescription(preset: GenrePreset, t: (key: string) => string): string {
   const parts: string[] = [];
   
   if (preset.relationship && !preset.relationship.startsWith("[직접]")) {
-    const relationshipMap: Record<string, string> = {
-      hatred: "서로 못 잡아먹어 안달인",
-      rivals: "경쟁 관계의",
-      first_love: "첫사랑의",
-      ex: "전 연인의",
-      unrequited: "짝사랑의",
-      lifesaver: "생명의 은인과",
-      arranged_marriage: "정략결혼의",
-      mentor_student: "스승과 제자의",
-    };
-    if (relationshipMap[preset.relationship]) {
-      parts.push(relationshipMap[preset.relationship]);
+    const key = `callnask:myDeluHome.presetDescription.relationship.${preset.relationship}`;
+    const translated = t(key);
+    if (translated !== key) {
+      parts.push(translated);
     }
   }
   
   if (preset.trigger && !preset.trigger.startsWith("[직접]")) {
-    const triggerMap: Record<string, string> = {
-      regression: "회귀로 시작되는",
-      possession: "빙의로 시작되는",
-      amnesia: "기억상실로 시작되는",
-      isekai: "이세계 전이로 시작되는",
-      time_slip: "타임슬립으로 시작되는",
-      reincarnation: "환생으로 시작되는",
-      terminal: "시한부 선고로 시작되는",
-      prophecy: "예언으로 시작되는",
-      superpower: "초능력 각성으로 시작되는",
-      disguise: "위장 잠입으로 시작되는",
-    };
-    if (triggerMap[preset.trigger]) {
-      parts.push(triggerMap[preset.trigger]);
+    const key = `callnask:myDeluHome.presetDescription.trigger.${preset.trigger}`;
+    const translated = t(key);
+    if (translated !== key) {
+      parts.push(translated);
     }
   }
   
   if (preset.trope && !preset.trope.startsWith("[직접]")) {
-    const tropeMap: Record<string, string> = {
-      fake_dating: "가짜 연애 트롭",
-      contract: "계약 관계 트롭",
-      love_triangle: "삼각관계 트롭",
-      alpha_omega: "오메가버스 트롭",
-      guideverse: "가이드버스 트롭",
-      nameverse: "네임버스 트롭",
-      overpowered: "먼치킨 트롭",
-    };
-    if (tropeMap[preset.trope]) {
-      parts.push(tropeMap[preset.trope]);
+    const key = `callnask:myDeluHome.presetDescription.trope.${preset.trope}`;
+    const translated = t(key);
+    if (translated !== key) {
+      parts.push(translated);
     }
   }
   
