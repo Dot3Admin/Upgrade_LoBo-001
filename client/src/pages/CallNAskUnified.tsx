@@ -4294,72 +4294,71 @@ export default function CallNAskUnified({
     };
   }, []);
 
-  // 🎬 V641.0: agentStreaming SSE 이벤트 수신 - 실시간 스트리밍 청크 반영
+  // 🎬 V641.1: agentStreaming SSE 이벤트 수신 - 충돌 방지 키 기반 실시간 스트리밍
   useEffect(() => {
-    const handleAgentStreaming = (e: CustomEvent) => {
-      const { groupChatId: eventGroupChatId, partialContent, agentName } = e.detail;
+    const handleAgentStreaming = (e: any) => {
+      const d = e?.detail;
+      if (!d) return;
 
-      // groupChatId 필터링
-      const currentGroupChatId = groupChatIdRef.current;
-      if (currentGroupChatId && eventGroupChatId !== currentGroupChatId) {
+      const { groupChatId, userTurnId, partialContent } = d;
+
+      // ✅ 충돌 방지 키
+      const key = `${groupChatId ?? "nogroup"}:${userTurnId ?? "noturn"}`;
+
+      // ✅ complete 이후 늦게 오는 chunk 무시
+      if (completedKeysRef.current.has(key)) {
+        console.log(`[🎬 V641.1] Late chunk ignored for completed key: ${key}`);
         return;
       }
 
-      console.log(
-        `[🎬 V641.0 SSE] agentStreaming received: ${agentName} - ${partialContent?.length || 0}자`,
-      );
+      // ✅ activeGroupChatId가 있다면 '값이 있을 때만' 필터 (약한 필터링)
+      const activeId = groupChatIdRef.current;
+      if (activeId && groupChatId && activeId !== groupChatId) {
+        return;
+      }
 
-      // 🎬 V641.0: 스트리밍 청크를 displayedMessages의 마지막 메시지에 반영
-      // userTurnId가 -1이면 현재 진행 중인 스트리밍으로 처리
-      setDisplayedMessages((prev) => {
-        // 마지막 메시지가 스트리밍 중인 AI 메시지인지 확인
-        const lastMsg = prev[prev.length - 1];
-        
-        // 스트리밍 메시지가 없으면 새로 추가
-        if (!lastMsg || lastMsg._isStreaming !== true) {
-          const streamingMsg = {
-            id: -9999, // 임시 ID
-            content: partialContent || '',
-            agentId: null,
-            agentName: agentName || '📖 소설',
-            createdAt: new Date().toISOString(),
-            _isStreaming: true,
-          };
-          return [...prev, streamingMsg];
-        }
+      const incoming = String(partialContent ?? "");
+      if (!incoming) return;
 
-        // 기존 스트리밍 메시지 업데이트
-        return prev.map((msg, idx) => {
-          if (idx === prev.length - 1 && msg._isStreaming) {
-            return { ...msg, content: partialContent || msg.content };
-          }
-          return msg;
-        });
+      console.log(`[🎬 V641.1 SSE] agentStreaming: key=${key}, len=${incoming.length}`);
+
+      setStreamingByKey((prev) => {
+        const current = prev[key] ?? "";
+
+        // 안전장치: incoming이 current를 포함하면 "누적본(full)"일 가능성 → 교체
+        // 그렇지 않으면 delta로 보고 append
+        const next =
+          incoming.length >= current.length && incoming.includes(current)
+            ? incoming
+            : current + incoming;
+
+        return { ...prev, [key]: next };
       });
     };
 
-    window.addEventListener(
-      "agentStreaming",
-      handleAgentStreaming as EventListener,
-    );
-
-    return () => {
-      window.removeEventListener(
-        "agentStreaming",
-        handleAgentStreaming as EventListener,
-      );
-    };
+    window.addEventListener("agentStreaming", handleAgentStreaming as EventListener);
+    return () => window.removeEventListener("agentStreaming", handleAgentStreaming as EventListener);
   }, []);
 
-  // 🎬 V536.31: agentStreamingComplete SSE 이벤트 수신 - Scene 스크롤 잠금 해제
-  // 이것이 가장 신뢰할 수 있는 스트림 완료 신호
+  // 🎬 V641.1: agentStreamingComplete SSE 이벤트 수신 - 스트리밍 완료 처리
   useEffect(() => {
-    const handleStreamingComplete = (e: CustomEvent) => {
-      const { groupChatId: eventGroupChatId } = e.detail;
+    const handleStreamingComplete = (e: any) => {
+      const d = e?.detail;
+      if (!d) return;
+
+      const { groupChatId, userTurnId } = d;
+
+      // ✅ 충돌 방지 키 생성
+      const key = `${groupChatId ?? "nogroup"}:${userTurnId ?? "noturn"}`;
+
+      console.log(`[🎬 V641.1] agentStreamingComplete: key=${key}`);
+
+      // ✅ 완료된 키로 등록 (이후 늦은 chunk 무시용)
+      completedKeysRef.current.add(key);
 
       // groupChatId 필터링 (현재 대화방에 해당하는 이벤트만 처리)
       const currentGroupChatId = groupChatIdRef.current;
-      if (currentGroupChatId && eventGroupChatId !== currentGroupChatId) {
+      if (currentGroupChatId && groupChatId && currentGroupChatId !== groupChatId) {
         return;
       }
 
@@ -4372,29 +4371,16 @@ export default function CallNAskUnified({
         activeSceneKeyRef.current = null;
       }
 
-      // 🎬 V641.0: 스트리밍 완료 시 _isStreaming 플래그 제거
-      setDisplayedMessages((prev) =>
-        prev.map((msg) => {
-          if (msg._isStreaming) {
-            const { _isStreaming, ...rest } = msg;
-            return rest;
-          }
-          return msg;
-        }),
-      );
+      // 🎬 V641.1: 스트리밍 버블 제거
+      setStreamingByKey((prev) => {
+        const copy = { ...prev };
+        delete copy[key];
+        return copy;
+      });
     };
 
-    window.addEventListener(
-      "agentStreamingComplete",
-      handleStreamingComplete as EventListener,
-    );
-
-    return () => {
-      window.removeEventListener(
-        "agentStreamingComplete",
-        handleStreamingComplete as EventListener,
-      );
-    };
+    window.addEventListener("agentStreamingComplete", handleStreamingComplete as EventListener);
+    return () => window.removeEventListener("agentStreamingComplete", handleStreamingComplete as EventListener);
   }, []);
 
   // 📚 displayedMessages가 변경될 때 pending sources 적용
@@ -5817,6 +5803,10 @@ export default function CallNAskUnified({
   const FANFIC_STORAGE_KEY = "lobo_saved_fanfics";
 
   // 🛡️ V520.27: 삭제된 팬픽 ID 추적 - restore 경로에서 부활 방지
+  // 🎬 V641.1: 스트리밍 상태 관리 (충돌 방지 키 기반)
+  const [streamingByKey, setStreamingByKey] = useState<Record<string, string>>({});
+  const completedKeysRef = useRef<Set<string>>(new Set());
+  
   const deletedFanficIdsRef = useRef<Set<string>>(new Set());
 
   // 🛡️ V520.27: 중복 제거 및 삭제된 ID 필터링 헬퍼
