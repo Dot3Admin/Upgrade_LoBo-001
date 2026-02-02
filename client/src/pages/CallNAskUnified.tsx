@@ -7261,6 +7261,8 @@ export default function CallNAskUnified({
     generationStartCountRef.current = displayedMessages.length;
     indicatorHideTriggeredRef.current = false;
     setGenerationProgress({ current: 0, total: initialExpectedTurns });
+    // 🎬 V641: Scene 2+ 로딩 오버레이에 올바른 Scene 번호 설정
+    setGeneratingSceneNumber(sceneHistory.length + 1);
 
     // 📖 V520.24: Director's Note 생성 시 activeScenarioGenreRef 동기화
     // 이렇게 해야 submitQuestion에서 생성되는 턴에 올바른 sceneGenre가 할당되고
@@ -11798,7 +11800,7 @@ export default function CallNAskUnified({
       // 🎯 V599.2: 첫 씬 생성 진행 상황 오버레이 표시
     const initialExpectedTurns = Math.max(1, Math.round(scenarioTargetTokens / 400));
     setGenerationProgress({ current: 0, total: initialExpectedTurns });
-    setGeneratingSceneNumber(1);
+    // 🎬 V641: Scene 2+ 로딩 오버레이에 올바른 Scene 번호 설정
     
     setIsWaitingForResponse(true);
       isWaitingForResponseRef.current = true;
@@ -12987,7 +12989,7 @@ export default function CallNAskUnified({
           // 🎯 V599.2: 첫 씬 생성 진행 상황 오버레이 표시
     const initialExpectedTurns = Math.max(1, Math.round(scenarioTargetTokens / 400));
     setGenerationProgress({ current: 0, total: initialExpectedTurns });
-    setGeneratingSceneNumber(1);
+    // 🎬 V641: Scene 2+ 로딩 오버레이에 올바른 Scene 번호 설정
     
     setIsWaitingForResponse(true);
           isWaitingForResponseRef.current = true;
@@ -13519,7 +13521,7 @@ export default function CallNAskUnified({
     const maxTokensForAutoGenerate = 8000;
     const initialExpectedTurns = Math.max(1, Math.round(maxTokensForAutoGenerate / 400));
     setGenerationProgress({ current: 0, total: initialExpectedTurns });
-    setGeneratingSceneNumber(1);
+    // 🎬 V641: Scene 2+ 로딩 오버레이에 올바른 Scene 번호 설정
     
     // V609: 분량 슬라이더도 최대값으로 설정 (UI 동기화)
     setScenarioTargetTokens(maxTokensForAutoGenerate);
@@ -14104,7 +14106,7 @@ export default function CallNAskUnified({
       // 🎯 V599.2: 첫 씬 생성 진행 상황 오버레이 표시
     const initialExpectedTurns = Math.max(1, Math.round(scenarioTargetTokens / 400));
     setGenerationProgress({ current: 0, total: initialExpectedTurns });
-    setGeneratingSceneNumber(1);
+    // 🎬 V641: Scene 2+ 로딩 오버레이에 올바른 Scene 번호 설정
     
     setIsWaitingForResponse(true);
       isWaitingForResponseRef.current = true;
@@ -14135,7 +14137,7 @@ export default function CallNAskUnified({
       // 🎯 V599.2: 첫 씬 생성 진행 상황 오버레이 표시
     const initialExpectedTurns = Math.max(1, Math.round(scenarioTargetTokens / 400));
     setGenerationProgress({ current: 0, total: initialExpectedTurns });
-    setGeneratingSceneNumber(1);
+    // 🎬 V641: Scene 2+ 로딩 오버레이에 올바른 Scene 번호 설정
     
     setIsWaitingForResponse(true);
       isWaitingForResponseRef.current = true;
@@ -14188,7 +14190,7 @@ export default function CallNAskUnified({
           // 🎯 V599.2: 첫 씬 생성 진행 상황 오버레이 표시
     const initialExpectedTurns = Math.max(1, Math.round(scenarioTargetTokens / 400));
     setGenerationProgress({ current: 0, total: initialExpectedTurns });
-    setGeneratingSceneNumber(1);
+    // 🎬 V641: Scene 2+ 로딩 오버레이에 올바른 Scene 번호 설정
     
     setIsWaitingForResponse(true);
           isWaitingForResponseRef.current = true;
@@ -14217,7 +14219,7 @@ export default function CallNAskUnified({
           // 🎯 V599.2: 첫 씬 생성 진행 상황 오버레이 표시
     const initialExpectedTurns = Math.max(1, Math.round(scenarioTargetTokens / 400));
     setGenerationProgress({ current: 0, total: initialExpectedTurns });
-    setGeneratingSceneNumber(1);
+    // 🎬 V641: Scene 2+ 로딩 오버레이에 올바른 Scene 번호 설정
     
     setIsWaitingForResponse(true);
           isWaitingForResponseRef.current = true;
@@ -14241,7 +14243,7 @@ export default function CallNAskUnified({
         // 🎯 V599.2: 첫 씬 생성 진행 상황 오버레이 표시
     const initialExpectedTurns = Math.max(1, Math.round(scenarioTargetTokens / 400));
     setGenerationProgress({ current: 0, total: initialExpectedTurns });
-    setGeneratingSceneNumber(1);
+    // 🎬 V641: Scene 2+ 로딩 오버레이에 올바른 Scene 번호 설정
     
     setIsWaitingForResponse(true);
         isWaitingForResponseRef.current = true;
@@ -14302,7 +14304,7 @@ export default function CallNAskUnified({
     // 🎯 V599.2: 첫 씬 생성 진행 상황 오버레이 표시
     const initialExpectedTurns = Math.max(1, Math.round(scenarioTargetTokens / 400));
     setGenerationProgress({ current: 0, total: initialExpectedTurns });
-    setGeneratingSceneNumber(1);
+    // 🎬 V641: Scene 2+ 로딩 오버레이에 올바른 Scene 번호 설정
     
     setIsWaitingForResponse(true);
     isWaitingForResponseRef.current = true;
@@ -14540,7 +14542,7 @@ export default function CallNAskUnified({
     // 🎯 V599.2: 첫 씬 생성 진행 상황 오버레이 표시
     const initialExpectedTurns = Math.max(1, Math.round(scenarioTargetTokens / 400));
     setGenerationProgress({ current: 0, total: initialExpectedTurns });
-    setGeneratingSceneNumber(1);
+    // 🎬 V641: Scene 2+ 로딩 오버레이에 올바른 Scene 번호 설정
     
     setIsWaitingForResponse(true);
     isWaitingForResponseRef.current = true;
@@ -15212,7 +15214,7 @@ export default function CallNAskUnified({
     // 🎯 V599.2: 첫 씬 생성 진행 상황 오버레이 표시
     const initialExpectedTurns = Math.max(1, Math.round(scenarioTargetTokens / 400));
     setGenerationProgress({ current: 0, total: initialExpectedTurns });
-    setGeneratingSceneNumber(1);
+    // 🎬 V641: Scene 2+ 로딩 오버레이에 올바른 Scene 번호 설정
     
     setIsWaitingForResponse(true);
     isWaitingForResponseRef.current = true;
