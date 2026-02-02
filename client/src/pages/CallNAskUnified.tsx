@@ -20044,7 +20044,8 @@ export default function CallNAskUnified({
                       const isVerdictMessage = !!verdictCharacterName;
 
                       // 🔬 V641.3 계측 로그: V520 렌더 분기 진단
-                      if ((cleanedMessage as any)._isStreaming || msgIndex === displayedMessages.length - 1) {
+                      const isLastTwo = msgIndex >= messagesForRender.length - 2;
+                      if ((cleanedMessage as any)._isStreaming || isLastTwo) {
                         console.log(`[🔬 V641.3 V520 진단] ${(cleanedMessage as any)._isStreaming ? "스트리밍" : "완료"} 메시지:`, {
                           id: cleanedMessage.id,
                           _isStreaming: !!(cleanedMessage as any)._isStreaming,
