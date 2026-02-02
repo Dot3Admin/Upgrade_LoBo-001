@@ -4322,6 +4322,9 @@ export default function CallNAskUnified({
 
       console.log(`[🎬 V641.1 SSE] agentStreaming: key=${key}, len=${incoming.length}`);
 
+      // 🎬 V641.2: 최신 스트리밍 키 추적
+      setLatestStreamingKey(key);
+
       setStreamingByKey((prev) => {
         const current = prev[key] ?? "";
 
@@ -4377,6 +4380,9 @@ export default function CallNAskUnified({
         delete copy[key];
         return copy;
       });
+
+      // 🎬 V641.2: 완료된 키가 현재 스트리밍 중이면 null로 정리
+      setLatestStreamingKey((prev) => (prev === key ? null : prev));
     };
 
     window.addEventListener("agentStreamingComplete", handleStreamingComplete as EventListener);
@@ -5806,6 +5812,7 @@ export default function CallNAskUnified({
   // 🎬 V641.1: 스트리밍 상태 관리 (충돌 방지 키 기반)
   const [streamingByKey, setStreamingByKey] = useState<Record<string, string>>({});
   const completedKeysRef = useRef<Set<string>>(new Set());
+  const [latestStreamingKey, setLatestStreamingKey] = useState<string | null>(null);
   
   const deletedFanficIdsRef = useRef<Set<string>>(new Set());
 
@@ -19874,7 +19881,27 @@ export default function CallNAskUnified({
                       },
                     );
 
-                    return displayedMessages.map((message, msgIndex) => {
+                    // 🎬 V641.2: 스트리밍 중인 텍스트를 임시 메시지로 렌더링용으로만 추가
+                    const streamingText = latestStreamingKey && !completedKeysRef.current.has(latestStreamingKey)
+                      ? streamingByKey[latestStreamingKey]
+                      : "";
+                    const streamingMessage = streamingText
+                      ? {
+                          id: -99999, // 임시 ID (음수로 충돌 방지)
+                          content: streamingText,
+                          role: "assistant" as const,
+                          agentId: null,
+                          agentName: "📖 소설",
+                          senderName: null,
+                          createdAt: new Date().toISOString(),
+                          _isStreaming: true,
+                        }
+                      : null;
+                    const messagesForRender = streamingMessage
+                      ? [...displayedMessages, streamingMessage]
+                      : displayedMessages;
+
+                    return messagesForRender.map((message, msgIndex) => {
                       // 🎯 Step 225 Revised: 시스템 태그 완전 필터링
                       const agentNameRaw = message.agentName || "";
                       const contentRaw = message.content || "";
