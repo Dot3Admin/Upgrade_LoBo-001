@@ -4417,8 +4417,11 @@ export default function CallNAskUnified({
         return copy;
       });
 
+      // 🔬 V641.13 DEBUG: complete 이벤트 핸들러 로그
+      console.log(`[COMPLETE EVT @${perf()}] before setHasFirstStreamChunk(false)`, { hasFirstStreamChunk, generationProgress });
       // 🎬 V641.12: 스트리밍 완료 → 상태 머신 리셋 (STREAMING → COMPLETED 전환)
       setHasFirstStreamChunk(false);
+      console.log(`[COMPLETE EVT @${perf()}] after setHasFirstStreamChunk(false)`);
 
       // 🎬 V641.2: 완료된 키가 현재 스트리밍 중이면 null로 정리
       setLatestStreamingKey((prev) => (prev === key ? null : prev));
@@ -5856,7 +5859,24 @@ export default function CallNAskUnified({
   // 스트리밍 완료 시 해당 key를 저장하여 완료 메시지에도 동일한 uniqueKey 적용
   const streamingKeyForCompletionRef = useRef<string | null>(null);
   const [latestStreamingKey, setLatestStreamingKey] = useState<string | null>(null);
+
+  // 🔬 V641.13 DEBUG: 타임스탬프 헬퍼
+  const perf = () => Math.round(performance.now());
   
+  // 🔬 V641.13 DEBUG: 상태 타임라인 로그
+  useEffect(() => {
+    const overlayVisible = !!(generationProgress && !hasFirstStreamChunk);
+    console.log(`[STATE @${perf()}]`, {
+      hasFirstStreamChunk,
+      generationProgress: generationProgress ? `${generationProgress.current}/${generationProgress.total}` : null,
+      isWaitingForResponse,
+      latestStreamingKey,
+      streamingLen: latestStreamingKey ? (streamingByKey[latestStreamingKey]?.length ?? 0) : null,
+      displayedLen: displayedMessages.length,
+      overlayVisible,
+    });
+  }, [hasFirstStreamChunk, generationProgress, isWaitingForResponse, latestStreamingKey, streamingByKey, displayedMessages.length]);
+
   const deletedFanficIdsRef = useRef<Set<string>>(new Set());
 
   // 🛡️ V520.27: 중복 제거 및 삭제된 ID 필터링 헬퍼
@@ -20513,7 +20533,8 @@ export default function CallNAskUnified({
                             }
                             return {};
                           })()}
-                          key={`${(message as any).uniqueKey || message.id}-${hasPerspectives ? "with-perspectives" : "no-perspectives"}`}
+                          // 🔬 V641.13 DEBUG: computedKey 강제 실험 - uniqueKey만 사용
+                          key={(message as any).uniqueKey || message.id}
                         >
                           {/* 🔬 V641.11: MOUNT/UNMOUNT 추적 */}
                           <MountTracker tag={`i=${msgIndex}|k=${(message as any).uniqueKey || message.id}-${hasPerspectives ? 'with-perspectives' : 'no-perspectives'}|id=${message.id}|u=${(message as any).uniqueKey}|s=${!!(message as any)._isStreaming}`} />
@@ -25869,6 +25890,8 @@ export default function CallNAskUnified({
             }}
             data-testid="scene-generation-overlay"
           >
+            {/* 🔬 V641.13 DEBUG: 오버레이 MOUNT/UNMOUNT 추적 */}
+            <MountTracker tag={`OVERLAY @${perf()}`} />
             <div className="flex flex-col items-center gap-6">
               {/* 펜 쓰는 애니메이션 아이콘 */}
               <div className="relative">
