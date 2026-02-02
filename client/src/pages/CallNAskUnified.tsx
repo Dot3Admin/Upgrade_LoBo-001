@@ -20043,6 +20043,28 @@ export default function CallNAskUnified({
                             : null;
                       const isVerdictMessage = !!verdictCharacterName;
 
+                      // 🔬 V641.3 계측 로그: V520 렌더 분기 진단
+                      if ((cleanedMessage as any)._isStreaming || msgIndex === displayedMessages.length - 1) {
+                        console.log(`[🔬 V641.3 V520 진단] ${(cleanedMessage as any)._isStreaming ? "스트리밍" : "완료"} 메시지:`, {
+                          id: cleanedMessage.id,
+                          _isStreaming: !!(cleanedMessage as any)._isStreaming,
+                          contentPreview: (cleanedMessage.content || "").substring(0, 120),
+                          senderName: cleanedMessage.senderName,
+                          metadataExists: !!(cleanedMessage as any).metadata,
+                          sceneGenre: (cleanedMessage as any).metadata?.sceneGenre,
+                          webNovelFormat: (cleanedMessage as any).metadata?.webNovelFormat,
+                          selectedGenre,
+                          activeScenarioGenreRef: activeScenarioGenreRef.current,
+                          effectiveGenreForVerdict,
+                          isWebNovelGenre,
+                          hasWebNovelFormatFlag,
+                          hasVisualNarrativePatternForVerdict,
+                          extractedCharName,
+                          verdictCharacterName,
+                          isVerdictMessage,
+                        });
+                      }
+
                       // 🎙️ Step 48: 앵커 티저 감지 - 하이브리드 방식
                       // 앵커는 agentName='🎙️ 진행자'로 식별 (새 메시지)
                       // 레거시 메시지는 content 휴리스틱으로 감지 (senderId/agentId 없음)
