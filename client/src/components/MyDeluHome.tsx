@@ -430,7 +430,7 @@ export function MyDeluHome({
           }}
         >
           <div 
-            className="h-full flex flex-col shadow-lg transition-all bg-[#1a3a5a]"
+            className="h-full flex flex-col shadow-lg transition-all bg-[#0D172B]"
           >
             {/* 상단 고정 헤더 - 세부 설정 모드 또는 장르 선택 모드 */}
             {isSettingsOpen ? (
