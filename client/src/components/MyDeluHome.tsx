@@ -362,7 +362,7 @@ export function MyDeluHome({
 
             {/* 입력 필드 */}
             <div className="px-4 py-3">
-              <div className="bg-[#d4919f]/40 rounded-full px-4 py-2 flex items-center gap-2 flex-wrap">
+              <div className="bg-[#EAEAEA] rounded-full px-4 py-2 flex items-center gap-2 flex-wrap justify-center">
                 {/* 캐릭터 칩들 */}
                 {characters.map((char, idx) => (
                   <div
@@ -390,7 +390,7 @@ export function MyDeluHome({
                   onFocus={() => setInputFocused(true)}
                   onBlur={() => setInputFocused(false)}
                   placeholder={characters.length === 0 ? t("callnask:myDeluHome.inputPlaceholder") : ""}
-                  className="flex-1 min-w-[120px] bg-transparent text-[#4a3347] placeholder-[#7a2d5b]/60 text-lg focus:outline-none"
+                  className="flex-1 min-w-[120px] bg-transparent text-[#4a3347] placeholder-[#B88087] text-lg text-center focus:outline-none"
                   data-testid="input-character-home"
                 />
               </div>
