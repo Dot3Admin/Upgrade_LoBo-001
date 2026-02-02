@@ -2825,6 +2825,8 @@ export default function CallNAskUnified({
   const [isWaitingForResponse, setIsWaitingForResponse] = useState(false);
   // 🎯 Step 206 Fix: 동기적 가드 ref (React 상태 업데이트 전 race condition 방지)
   const isWaitingForResponseRef = useRef(false);
+  // 🎬 V641.12: 상태 머신 - 첫 스트리밍 chunk 수신 여부 (PREPARING → STREAMING 전환 감지)
+  const [hasFirstStreamChunk, setHasFirstStreamChunk] = useState(false);
   // 🎬 V109.2: 턴 생성 진행률 추적 (0/12 형식)
   const [generatingSceneNumber, setGeneratingSceneNumber] = useState<number | null>(null); // 🎬 V552: 생성 중인 Scene 번호 고정
   const [generationProgress, setGenerationProgress] = useState<{
@@ -4350,6 +4352,9 @@ export default function CallNAskUnified({
 
       console.log(`[🎬 V641.1 SSE] agentStreaming: key=${key}, len=${incoming.length}`);
 
+      // 🎬 V641.12: 첫 chunk 수신 → 인디케이터 숨김 (PREPARING → STREAMING 전환)
+      setHasFirstStreamChunk(true);
+
       // 🎬 V641.2: 최신 스트리밍 키 추적
       setLatestStreamingKey(key);
 
@@ -4411,6 +4416,9 @@ export default function CallNAskUnified({
         delete copy[key];
         return copy;
       });
+
+      // 🎬 V641.12: 스트리밍 완료 → 상태 머신 리셋 (STREAMING → COMPLETED 전환)
+      setHasFirstStreamChunk(false);
 
       // 🎬 V641.2: 완료된 키가 현재 스트리밍 중이면 null로 정리
       setLatestStreamingKey((prev) => (prev === key ? null : prev));
@@ -11144,7 +11152,8 @@ export default function CallNAskUnified({
     // viewMode가 HOME이고 초기화되지 않았으면 첫 fetch 허용, 이후에는 CHAT에서만 refetch
     enabled: !!guestToken,
     // 🎬 V612.3: Zero Latency UX - 응답 대기 중 폴링 0.5초로 단축
-    refetchInterval: viewMode === "CHAT" ? (isWaitingForResponse ? 500 : 3000) : false,
+    // 🎬 V641.12: STREAMING 동안 폴링 중지 (hasFirstStreamChunk가 true이면 false)
+    refetchInterval: viewMode === "CHAT" ? (hasFirstStreamChunk ? false : (isWaitingForResponse ? 500 : 3000)) : false,
     // 🛡️ Step 126: 캐시된 빈 배열을 3초간 신선하게 유지
     // handleGoHome에서 setQueryData로 빈 배열 설정 후 DELETE 완료 전까지 서버 요청 방지
     // 🛡️ V593.1: staleTime을 0으로 변경 - 메시지 동기화 시 캐시 문제 방지
@@ -25851,7 +25860,8 @@ export default function CallNAskUnified({
         </Drawer>
 
         {/* 🎬 V528: 씬 생성 전체화면 로딩 오버레이 */}
-        {generationProgress && (
+        {/* 🎬 V641.12: STREAMING 시작되면 오버레이 숨김 */}
+        {generationProgress && !hasFirstStreamChunk && (
           <div
             className="fixed inset-0 z-[100] flex items-center justify-center transition-opacity duration-500"
             style={{
