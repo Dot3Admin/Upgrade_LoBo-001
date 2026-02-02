@@ -13097,12 +13097,6 @@ export default function CallNAskUnified({
         );
         return;
       }
-      setMessageInput("");
-      // 🛡️ V593.0: refetchQueries로 변경 - invalidateQueries는 즉시 refetch를 보장하지 않음
-      queryClient.refetchQueries({
-        queryKey: ["embed", embedCode, "messages", chatSessionIdRef.current],
-      });
-
     },
     onError: (error: any) => {
       // 🛑 Step 86: AbortError는 무시 (사용자가 네비게이션으로 취소한 경우)
@@ -13297,12 +13291,6 @@ export default function CallNAskUnified({
         console.log(
           `[🎯 Step 59] Character "${data.declinedCharacter}" declined - no verified statement`,
         );
-        // 메시지 새로고침 (거부 메시지가 브로드캐스트되었을 수 있음)
-        // 🛡️ V593.0: refetchQueries로 변경 - invalidateQueries는 즉시 refetch를 보장하지 않음
-      queryClient.refetchQueries({
-          queryKey: ["embed", embedCode, "messages", chatSessionIdRef.current],
-        });
-
         return;
       }
 
@@ -13350,6 +13338,19 @@ export default function CallNAskUnified({
       queryClient.refetchQueries({
         queryKey: ["embed", embedCode, "messages", chatSessionIdRef.current],
       });
+
+      // 🎬 V639: Scene 2+ 로딩 오버레이 14초 후 강제 숨김
+      if (generatingSceneNumber !== null && generatingSceneNumber >= 2) {
+        setTimeout(() => {
+          console.log("[V639] Force clearing Scene 2+ loading state after 14s");
+          setIsWaitingForResponse(false);
+          isWaitingForResponseRef.current = false;
+          setGenerationProgress(null);
+          setGeneratingSceneNumber(null);
+          indicatorHideTriggeredRef.current = true;
+          generationStartCountRef.current = 0;
+        }, 14000);
+      }
 
     },
     onError: (error: any) => {
@@ -13808,12 +13809,6 @@ export default function CallNAskUnified({
 
         return;
       }
-
-      // 🛡️ V593.0: refetchQueries로 변경 - invalidateQueries는 즉시 refetch를 보장하지 않음
-      queryClient.refetchQueries({
-        queryKey: ["embed", embedCode, "messages", chatSessionIdRef.current],
-      });
-
       // 🎯 Step 223: Toast 알림 제거 - 메시지 자체가 피드백이므로 불필요
 
       // 🎯 V81.6: 자동 티키타카 트리거 - 응답 후 다른 스피커와 자동 대화
