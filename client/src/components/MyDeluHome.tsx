@@ -437,12 +437,12 @@ export function MyDeluHome({
           }}
         >
           <div 
-            className="h-full flex flex-col shadow-lg transition-all bg-[#0D172B]"
+            className="h-full flex flex-col shadow-lg transition-all bg-[#581436]"
           >
             {/* 상단 고정 헤더 - 세부 설정 모드 또는 장르 선택 모드 */}
             {isSettingsOpen ? (
               /* 세부 설정 헤더 */
-              <div className="flex items-center justify-between px-4 py-3 border-b border-white/10 bg-[#252a3a]">
+              <div className="flex items-center justify-between px-4 py-3 border-b border-white/15 bg-[#3d0f26]">
                 <button
                   type="button"
                   onClick={handleSettingsClose}
@@ -537,7 +537,7 @@ export function MyDeluHome({
               isSettingsOpen ? (
                 <div 
                   ref={settingsScrollRef}
-                  className="flex-1 overflow-y-auto bg-[#1a2030]"
+                  className="flex-1 overflow-y-auto bg-[#4a1230]"
                   style={{ touchAction: 'pan-y', WebkitOverflowScrolling: 'touch', overscrollBehavior: 'contain' }}
                 >
                   {/* 세부 설정 드롭다운들 */}
@@ -637,15 +637,15 @@ export function MyDeluHome({
                   </div>
                 </div>
               ) : (
-                <div className="flex-1 overflow-y-auto" style={{ touchAction: 'pan-y', WebkitOverflowScrolling: 'touch', overscrollBehavior: 'contain' }}>
+                <div className="flex-1 overflow-y-auto bg-[#4a1230]" style={{ touchAction: 'pan-y', WebkitOverflowScrolling: 'touch', overscrollBehavior: 'contain' }}>
                   {GENRE_PRESETS.map((preset) => (
                     <button
                       key={preset.id}
                       type="button"
                       onClick={() => handlePresetSelect(preset)}
-                      className={`w-full px-4 py-3 text-left border-b border-white/5 transition-all ${
+                      className={`w-full px-4 py-3 text-left border-b border-white/10 transition-all ${
                         selectedPreset?.id === preset.id
-                          ? "bg-[#3a5a7a] text-white"
+                          ? "bg-[#7a2050] text-white"
                           : "bg-transparent text-white/90 hover:bg-white/10"
                       }`}
                       data-testid={`button-preset-${preset.id}`}
