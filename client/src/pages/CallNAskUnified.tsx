@@ -19907,7 +19907,41 @@ export default function CallNAskUnified({
                       ? [...displayedMessages, streamingMessage]
                       : displayedMessages;
 
+                    // 🔬 V641.5 진단: messagesForRender에 스트리밍 메시지 포함 여부
+                    if (streamingMessage) {
+                      console.log('[🔬 V641.5 PRE-MAP] 스트리밍 메시지 포함:', {
+                        streamingMsgId: streamingMessage.id,
+                        streamingMsgContentLen: (streamingMessage.content || '').length,
+                        streamingMsgMetadata: streamingMessage.metadata,
+                        messagesForRenderCount: messagesForRender.length,
+                        lastMsgId: messagesForRender[messagesForRender.length - 1]?.id,
+                        lastMsg_isStreaming: !!messagesForRender[messagesForRender.length - 1]?._isStreaming,
+                      });
+                    }
+
                     return messagesForRender.map((message, msgIndex) => {
+                      // 🔬 V641.5 진단: 스트리밍/완료 메시지 V520 조건 비교 로그 (map 내부 맨 위)
+                      const isStreamingMsg = !!(message as any)._isStreaming;
+                      const msgMetadata = (message as any).metadata;
+                      const isLastMsg = msgIndex === messagesForRender.length - 1;
+                      // 조건부 로그: 스트리밍 메시지 또는 마지막 메시지만 (스팸 방지)
+                      if (isStreamingMsg || isLastMsg) {
+                        console.log(`[🔬 V641.5 RAW] ${isStreamingMsg ? "STREAMING" : "COMPLETED"} msg#${msgIndex}:`, {
+                          id: message.id,
+                          uniqueKey: (message as any).uniqueKey,
+                          _isStreaming: isStreamingMsg,
+                          role: message.role,
+                          agentId: message.agentId,
+                          agentName: message.agentName,
+                          senderName: message.senderName,
+                          contentLen: (message.content || "").length,
+                          metadataExists: !!msgMetadata,
+                          metadataKeys: msgMetadata ? Object.keys(msgMetadata) : [],
+                          metadataSceneGenre: msgMetadata?.sceneGenre,
+                          metadataWebNovelFormat: msgMetadata?.webNovelFormat,
+                        });
+                      }
+
                       // 🎯 Step 225 Revised: 시스템 태그 완전 필터링
                       const agentNameRaw = message.agentName || "";
                       const contentRaw = message.content || "";
@@ -19995,6 +20029,18 @@ export default function CallNAskUnified({
                         content: cleanContent || message.content,
                       };
 
+                      // 🔬 V641.5 진단: cleanedMessage 생성 후 metadata 유실 확인
+                      if (isStreamingMsg || isLastMsg) {
+                        const cleanedMeta = (cleanedMessage as any).metadata;
+                        console.log(`[🔬 V641.5 CLEANED] ${isStreamingMsg ? "STREAMING" : "COMPLETED"} msg#${msgIndex}:`, {
+                          beforeMetadata: !!msgMetadata,
+                          afterMetadata: !!cleanedMeta,
+                          afterMetadataKeys: cleanedMeta ? Object.keys(cleanedMeta) : [],
+                          afterSceneGenre: cleanedMeta?.sceneGenre,
+                          afterWebNovelFormat: cleanedMeta?.webNovelFormat,
+                        });
+                      }
+
                       // 🎯 Step 225: 첫 번째 AI 메시지 바로 앞에 요약 카드 삽입
                       const shouldShowSummaryHere =
                         objectiveSummary && msgIndex === firstAiMessageIndex;
@@ -20016,12 +20062,19 @@ export default function CallNAskUnified({
                         messageSceneGenreForVerdict ||
                         selectedGenre ||
                         activeScenarioGenreRef.current;
+                      // 🔬 V641.6: 스트리밍 메시지에서도 V520 활성화 보장
+                      // 스트리밍 메시지는 metadata.webNovelFormat이 true이면 강제 활성화
+                      const isStreamingWithCreativeGenre = 
+                        isStreamingMsg && 
+                        ((cleanedMessage as any).metadata?.webNovelFormat === true ||
+                         (cleanedMessage as any).metadata?.sceneGenre);
                       const isWebNovelGenre =
-                        effectiveGenreForVerdict &&
+                        isStreamingWithCreativeGenre || // 🔬 V641.6: 스트리밍 강제 활성화
+                        (effectiveGenreForVerdict &&
                         isCreativeGenreFE(
                           effectiveGenreForVerdict.toLowerCase?.() ||
                             effectiveGenreForVerdict,
-                        );
+                        ));
                       const hasWebNovelFormatFlag =
                         (cleanedMessage.metadata as any)?.webNovelFormat ===
                         true;
@@ -20038,12 +20091,16 @@ export default function CallNAskUnified({
                       // 웹소설 장르/플래그인 경우: senderName 또는 추출된 이름 사용
                       // 📖 V540.1: 패턴 기반 렌더링 추가 - [이름] "대사" 패턴이 있으면 senderName 또는 추출된 이름 사용
                       // 일반 모드: 기존 로직 유지 (senderName 없을 때만 추출)
+                      // 🔬 V641.7: 스트리밍 메시지에서 verdictCharacterName fallback 추가
+                      // 스트리밍 중에 extractedCharName이 아직 없을 수 있으므로, 
+                      // isStreamingWithCreativeGenre면 "__NARRATOR__" fallback 사용
+                      const streamingFallbackName = isStreamingWithCreativeGenre && !extractedCharName ? "__NARRATOR__" : null;
                       const verdictCharacterName = isContextBriefing
                         ? null
                         : isWebNovelGenre ||
                             hasWebNovelFormatFlag ||
                             hasVisualNarrativePatternForVerdict
-                          ? cleanedMessage.senderName || extractedCharName
+                          ? cleanedMessage.senderName || extractedCharName || streamingFallbackName
                           : !cleanedMessage.senderName
                             ? extractedCharName
                             : null;
