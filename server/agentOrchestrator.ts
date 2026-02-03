@@ -1974,10 +1974,8 @@ ${partNumber === 1 ? `• Part 1: 간단한 장면 설정 + 1-2명 주요 캐릭
                       });
                     }
                     
-                    // 🚀 SSE 브로드캐스트 (마지막 메시지만)
-                    if (lastSavedMessage) {
-                      broadcastGroupChatMessage(groupChatId, lastSavedMessage);
-                    }
+                    // 🔧 V641.34: storage.createGroupChatMessage()가 내부에서 broadcast하므로 중복 제거
+                    // 이전: broadcastGroupChatMessage(groupChatId, lastSavedMessage);
                     
                     localOrder++;
                     

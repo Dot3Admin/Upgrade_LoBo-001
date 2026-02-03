@@ -120,8 +120,8 @@ class AIResponseQueue {
                 replyOrder: undefined
               });
               
-              // 🚀 SSE 브로드캐스트 (중요!)
-              broadcastGroupChatMessage(groupChatId, firstMessage);
+              // 🔧 V641.34: storage.createGroupChatMessage()가 내부에서 broadcast하므로 중복 제거
+              // 이전: broadcastGroupChatMessage(groupChatId, firstMessage);
               
               // 📝 Thread에 봇 메시지 추가
               try {
@@ -168,8 +168,8 @@ class AIResponseQueue {
                   replyOrder: undefined
                 });
                 
-                // 🚀 SSE 브로드캐스트 (중요!)
-                broadcastGroupChatMessage(groupChatId, agentMessage);
+                // 🔧 V641.34: storage.createGroupChatMessage()가 내부에서 broadcast하므로 중복 제거
+                // 이전: broadcastGroupChatMessage(groupChatId, agentMessage);
                 
                 // 📝 Thread에 봇 메시지 추가
                 try {
