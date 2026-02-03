@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, type KeyboardEvent, type ChangeEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { X, User, Edit3, RefreshCw, Settings2, ChevronUp, ChevronDown, Check } from "lucide-react";
-import { GENRE_PRESETS, getRandomPreset, type GenrePreset } from "@/constants/genrePresets";
+import { GENRE_PRESETS, getRandomPreset, renderPresetLabel, type GenrePreset } from "@/constants/genrePresets";
 import { getAdultLabelByLanguage } from "@/lib/countryConfig";
 import {
   RELATIONSHIP_OPTIONS,
@@ -188,17 +188,17 @@ export function MyDeluHome({
   const handleSettingsClick = (e: React.MouseEvent) => {
     e.stopPropagation();
     
-    // 선택된 프리셋이 있으면 해당 프리셋의 세부 설정으로 초기화
+    // 선택된 프리셋이 있으면 해당 프리셋의 세부 설정으로 초기화 (null 값은 기본값 유지)
     if (selectedPreset) {
-      setDetailSettings({
-        relationship: selectedPreset.relationship,
-        location: selectedPreset.location,
-        era: selectedPreset.era,
-        trigger: selectedPreset.trigger,
-        trope: selectedPreset.trope,
-        mood: selectedPreset.mood,
-        style: selectedPreset.style,
-      });
+      setDetailSettings(prev => ({
+        relationship: prev.relationship,
+        location: selectedPreset.location || prev.location,
+        era: selectedPreset.era || prev.era,
+        trigger: prev.trigger,
+        trope: selectedPreset.trope || prev.trope,
+        mood: prev.mood,
+        style: prev.style,
+      }));
     }
     
     setIsSettingsOpen(true);
@@ -483,7 +483,7 @@ export function MyDeluHome({
                 {/* 중앙: 타이틀 */}
                 <div className="flex items-center gap-2">
                   <h2 className={`text-lg font-bold ${hasMinCharacters ? "text-white" : "text-white/40"}`}>
-                    {selectedPreset ? selectedPreset.label : t("callnask:myDeluHome.genreTitle")}
+                    {selectedPreset ? renderPresetLabel(selectedPreset.label, characters, selectedPreset.id) : t("callnask:myDeluHome.genreTitle")}
                   </h2>
                   {isGenreExpanded ? (
                     <ChevronDown className={`w-5 h-5 ${hasMinCharacters ? "text-white/70" : "text-white/40"}`} />
@@ -650,7 +650,7 @@ export function MyDeluHome({
                       }`}
                       data-testid={`button-preset-${preset.id}`}
                     >
-                      <div className="font-medium text-base">{preset.label}</div>
+                      <div className="font-medium text-base">{renderPresetLabel(preset.label, characters, preset.id)}</div>
                       <div className="text-sm text-white/60 mt-0.5">
                         {getPresetDescription(preset, t)}
                       </div>
@@ -966,29 +966,32 @@ function SettingDropdown({
 function getPresetDescription(preset: GenrePreset, t: (key: string) => string): string {
   const parts: string[] = [];
   
-  if (preset.relationship && !preset.relationship.startsWith("[직접]")) {
-    const key = `callnask:myDeluHome.presetDescription.relationship.${preset.relationship}`;
-    const translated = t(key);
-    if (translated !== key) {
-      parts.push(translated);
+  // 장르 표시
+  if (preset.genre) {
+    const genreKey = `callnask:myDeluHome.presetDescription.genre.${preset.genre}`;
+    const translatedGenre = t(genreKey);
+    if (translatedGenre !== genreKey) {
+      parts.push(translatedGenre);
     }
   }
   
-  if (preset.trigger && !preset.trigger.startsWith("[직접]")) {
-    const key = `callnask:myDeluHome.presetDescription.trigger.${preset.trigger}`;
-    const translated = t(key);
-    if (translated !== key) {
-      parts.push(translated);
+  // trope 표시
+  if (preset.trope) {
+    const tropeKey = `callnask:myDeluHome.presetDescription.trope.${preset.trope}`;
+    const translatedTrope = t(tropeKey);
+    if (translatedTrope !== tropeKey) {
+      parts.push(translatedTrope);
     }
   }
   
-  if (preset.trope && !preset.trope.startsWith("[직접]")) {
-    const key = `callnask:myDeluHome.presetDescription.trope.${preset.trope}`;
-    const translated = t(key);
-    if (translated !== key) {
-      parts.push(translated);
+  // 시대 표시
+  if (preset.era) {
+    const eraKey = `callnask:myDeluHome.presetDescription.era.${preset.era}`;
+    const translatedEra = t(eraKey);
+    if (translatedEra !== eraKey) {
+      parts.push(translatedEra);
     }
   }
   
-  return parts.length > 0 ? parts.join(" ") : preset.genre;
+  return parts.length > 0 ? parts.join(" · ") : (preset.genre || "");
 }

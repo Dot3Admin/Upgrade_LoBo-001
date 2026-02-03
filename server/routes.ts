@@ -8253,15 +8253,17 @@ BBC, NHK, KBS 스페셜급의 심층 다큐멘터리를 제작해온 경력 20�
 - 전(轉): 예상치 못한 반전이나 감정 폭발
 - 결(結): 갈등의 일시적 봉합 또는 새로운 국면 암시`;
       
-      // 🎬 V600: Preset Hard-Binding System - 프리셋 설정 강제 적용
+      
+      // 🎬 V640: Preset Hard-Binding System with AI Creative Freedom - 프리셋 설정 강제 적용 + AI 창작 자유도
       const buildPresetHardBindingDirective = (fanficOpts: any, langCode: string) => {
         if (!fanficOpts) return '';
         
-        const hasPresetFields = fanficOpts.relationship || fanficOpts.location || 
-                                fanficOpts.time || fanficOpts.hook || 
-                                fanficOpts.trope || fanficOpts.tone || fanficOpts.style;
+        const hasAnyField = fanficOpts.relationship !== undefined || fanficOpts.location !== undefined || 
+                            fanficOpts.time !== undefined || fanficOpts.hook !== undefined || 
+                            fanficOpts.trope !== undefined || fanficOpts.tone !== undefined || 
+                            fanficOpts.style !== undefined || fanficOpts.genre !== undefined;
         
-        if (!hasPresetFields) return '';
+        if (!hasAnyField) return '';
         
         const directInputInstruction = `
 [⚠️ DIRECT INPUT INTERPRETATION - 직접 입력 키워드 해석 (10개국어 지원)]
@@ -8283,33 +8285,74 @@ LANGUAGE-SPECIFIC INTERPRETATION RULES:
 
 The keyword represents a genre-specific concept - fully embody its associated tropes and emotional expectations for the user's cultural context.`;
 
-        const fields = [];
-        if (fanficOpts.relationship) fields.push(`• Relationship (관계): ${fanficOpts.relationship}`);
-        if (fanficOpts.location) fields.push(`• Location (장소): ${fanficOpts.location}`);
-        if (fanficOpts.time) fields.push(`• Era/Time (시대): ${fanficOpts.time}`);
-        if (fanficOpts.hook) fields.push(`• Trigger/Hook (계기): ${fanficOpts.hook}`);
-        if (fanficOpts.trope) fields.push(`• Trope (트로프): ${fanficOpts.trope}`);
-        if (fanficOpts.tone) fields.push(`• Mood (분위기): ${fanficOpts.tone}`);
-        if (fanficOpts.style) fields.push(`• Style (문체): ${fanficOpts.style}`);
+        // 🎨 V640 Creative Freedom Directive - null 필드에 대한 AI 창작 자유도 지침
+        const creativeFields = [];
+        if (fanficOpts.location === null || fanficOpts.location === undefined) {
+          creativeFields.push('Location (장소)');
+        }
+        if (fanficOpts.time === null || fanficOpts.time === undefined) {
+          creativeFields.push('Era/Time (시대)');
+        }
+        if (fanficOpts.trope === null || fanficOpts.trope === undefined) {
+          creativeFields.push('Trope (트로프)');
+        }
+        if (fanficOpts.genre === null || fanficOpts.genre === undefined) {
+          creativeFields.push('Genre (장르)');
+        }
+        
+        const creativeFreedomDirective = creativeFields.length > 0 ? `
 
-        return `
-═══════════════════════════════════════════════════════════════
-🔒 V600 PRESET HARD-BINDING SYSTEM (프리셋 설정 강제 적용)
-═══════════════════════════════════════════════════════════════
+[🎨 V640 AI CREATIVE FREEDOM - AI 창작 자유 영역]
+The following fields are NOT specified by the user:
+${creativeFields.map(f => '• ' + f).join('\n')}
 
+📝 CREATIVE INSTRUCTION (창작 지침):
+For these unspecified fields, YOU (the AI) have COMPLETE CREATIVE FREEDOM.
+Do NOT use generic or default values. Instead:
+1. Analyze the story's genre, characters, and emotional context.
+2. Create the MOST DRAMATIC, ENGAGING, and CONTEXTUALLY APPROPRIATE setting.
+3. Be BOLD and INVENTIVE - surprise the reader with creative choices.
+4. Ensure the creative elements ENHANCE the story's emotional impact.
+
+Examples of creative interpretation:
+• If Location is null → Choose a visually striking, emotionally resonant setting (e.g., "rain-soaked rooftop at midnight", "abandoned greenhouse", "neon-lit underground club")
+• If Era is null → Select a time period that maximizes dramatic tension for the story
+• If Trope is null → Weave in compelling narrative devices that fit the characters' dynamics
+
+Remember: Empty fields are an INVITATION for your creative brilliance, not a limitation.
+` : '';
+
+        const lockedFields = [];
+        if (fanficOpts.relationship) lockedFields.push('• Relationship (관계): ' + fanficOpts.relationship);
+        if (fanficOpts.location) lockedFields.push('• Location (장소): ' + fanficOpts.location);
+        if (fanficOpts.time) lockedFields.push('• Era/Time (시대): ' + fanficOpts.time);
+        if (fanficOpts.hook) lockedFields.push('• Trigger/Hook (계기): ' + fanficOpts.hook);
+        if (fanficOpts.trope) lockedFields.push('• Trope (트로프): ' + fanficOpts.trope);
+        if (fanficOpts.tone) lockedFields.push('• Mood (분위기): ' + fanficOpts.tone);
+        if (fanficOpts.style) lockedFields.push('• Style (문체): ' + fanficOpts.style);
+        if (fanficOpts.genre) lockedFields.push('• Genre (장르): ' + fanficOpts.genre);
+
+        const lockedSection = lockedFields.length > 0 ? `
 [🚨 ABSOLUTE WORLD SETTINGS - DO NOT MODIFY]
 The following fields are LOCKED as the story's absolute foundation.
 You MUST generate all content strictly within these constraints.
 AI is STRICTLY FORBIDDEN from changing, ignoring, or deviating from these settings.
 
-${fields.join('\n')}
+${lockedFields.join('\n')}
 ${directInputInstruction}
 
 [HARD-BINDING RULES]
 1. Selection: These settings were chosen by the user at story creation.
 2. Locking: All fields are NOW PERMANENTLY FIXED in the story context.
 3. Generation: Create all dialogue and descriptions ONLY within this established worldview.
-4. PROHIBITION: AI must NEVER alter, ignore, or deviate from these preset values.
+4. PROHIBITION: AI must NEVER alter, ignore, or deviate from these preset values.` : '';
+
+        return `
+═══════════════════════════════════════════════════════════════
+🔒 V640 PRESET BINDING SYSTEM (프리셋 설정 적용)
+═══════════════════════════════════════════════════════════════
+${lockedSection}
+${creativeFreedomDirective}
 ═══════════════════════════════════════════════════════════════
 `;
       };

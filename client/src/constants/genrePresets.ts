@@ -1,47 +1,68 @@
 export interface GenrePreset {
   id: number;
   label: string;
-  genre: string; // V600.1: 프리셋별 장르 다양화
-  relationship: string;
-  location: string;
-  era: string;
-  trigger: string;
-  trope: string;
-  mood: string;
-  style: string;
+  genre: string | null;
+  location: string | null;
+  era: string | null;
+  trope: string | null;
+  // 기존 호환성을 위한 optional 필드 (V640에서는 사용하지 않지만 CallNAskUnified에서 참조)
+  relationship?: string;
+  trigger?: string;
+  mood?: string;
+  style?: string;
 }
 
 export const GENRE_PRESETS: GenrePreset[] = [
-  { id: 1, label: "혐관 오피스", genre: "romance", relationship: "hatred", location: "office", era: "modern", trigger: "[직접] 사내 협업 프로젝트", trope: "fake_dating", mood: "sweet", style: "dialogue" },
-  { id: 2, label: "회귀 복수극", genre: "thriller", relationship: "rivals", location: "[직접] 대기업 본사", era: "modern", trigger: "regression", trope: "overpowered", mood: "tense", style: "cinematic" },
-  { id: 3, label: "청량 학원물", genre: "romance", relationship: "first_love", location: "school", era: "modern", trigger: "[직접] 여름 방학 축제", trope: "[직접] 소꿉친구", mood: "sweet", style: "dialogue" },
-  { id: 4, label: "오메가버스 저택", genre: "romance", relationship: "arranged_marriage", location: "[직접] 비밀스러운 저택", era: "modern", trigger: "[직접] 히트사이클 발현", trope: "alpha_omega", mood: "angsty", style: "inner_monologue" },
-  { id: 5, label: "가이드버스 기지", genre: "scifi", relationship: "rivals", location: "[직접] 특수 수용소", era: "future", trigger: "superpower", trope: "guideverse", mood: "tense", style: "cinematic" },
-  { id: 6, label: "악역 영애 빙의", genre: "fantasy", relationship: "hatred", location: "fantasy", era: "past", trigger: "possession", trope: "[직접] 악역 영애 (Villainess)", mood: "lighthearted", style: "descriptive" },
-  { id: 7, label: "재회 로맨스", genre: "romance", relationship: "ex", location: "[직접] 빗속의 동창회", era: "modern", trigger: "[직접] 5년 만의 우연한 재회", trope: "love_triangle", mood: "angsty", style: "inner_monologue" },
-  { id: 8, label: "연예계 스캔들", genre: "romance", relationship: "rivals", location: "entertainment", era: "modern", trigger: "disguise", trope: "[직접] 가짜 열애설", mood: "lighthearted", style: "dialogue" },
-  { id: 9, label: "계약직 짝사랑", genre: "romance", relationship: "unrequited", location: "office", era: "modern", trigger: "[직접] 거액의 채무 관계", trope: "contract", mood: "sweet", style: "dialogue" },
-  { id: 10, label: "사극 시한부", genre: "romance", relationship: "lifesaver", location: "[직접] 몰락한 황궁", era: "past", trigger: "terminal", trope: "[직접] 신분 차이 로맨스", mood: "angsty", style: "descriptive" },
-  { id: 11, label: "이세계 용사", genre: "fantasy", relationship: "lifesaver", location: "fantasy", era: "[직접] 중세 판타지", trigger: "isekai", trope: "overpowered", mood: "lighthearted", style: "cinematic" },
-  { id: 12, label: "기억상실 추적", genre: "thriller", relationship: "ex", location: "[직접] 미스터리한 사고 현장", era: "modern", trigger: "amnesia", trope: "[직접] 진실 추적자", mood: "tense", style: "inner_monologue" },
-  { id: 13, label: "성녀와 구원", genre: "fantasy", relationship: "unrequited", location: "fantasy", era: "past", trigger: "prophecy", trope: "[직접] 구원자 (Saintess)", mood: "dreamy", style: "descriptive" },
-  { id: 14, label: "사이버펑크 해킹", genre: "scifi", relationship: "rivals", location: "[직접] 네온사인 지하 도시", era: "future", trigger: "disguise", trope: "[직접] 블랙 해커", mood: "tense", style: "cinematic" },
-  { id: 15, label: "서브남 구원물", genre: "fantasy", relationship: "unrequited", location: "fantasy", era: "past", trigger: "possession", trope: "[직접] 소설 속 조연 구원", mood: "angsty", style: "inner_monologue" },
-  { id: 16, label: "황실 정략혼", genre: "fantasy", relationship: "arranged_marriage", location: "fantasy", era: "past", trigger: "[직접] 황권 찬탈 음모", trope: "contract", mood: "sweet", style: "descriptive" },
-  { id: 17, label: "비밀 연예계", genre: "romance", relationship: "mentor_student", location: "entertainment", era: "modern", trigger: "[직접] 서바이벌 오디션", trope: "[직접] 비밀 연애", mood: "sweet", style: "dialogue" },
-  { id: 18, label: "네임버스 각인", genre: "romance", relationship: "first_love", location: "[직접] 안개 낀 바닷가", era: "modern", trigger: "[직접] 심장 부위의 각인", trope: "nameverse", mood: "dreamy", style: "inner_monologue" },
-  { id: 19, label: "학원 환생물", genre: "fantasy", relationship: "first_love", location: "school", era: "modern", trigger: "reincarnation", trope: "[직접] 전생의 약속", mood: "lighthearted", style: "dialogue" },
-  { id: 20, label: "초능력 아카데미", genre: "scifi", relationship: "rivals", location: "school", era: "modern", trigger: "superpower", trope: "overpowered", mood: "tense", style: "cinematic" },
-  { id: 21, label: "저주받은 동화", genre: "fantasy", relationship: "lifesaver", location: "fantasy", era: "past", trigger: "reincarnation", trope: "[직접] 잠든 숲의 저주 해제", mood: "dreamy", style: "descriptive" },
-  { id: 22, label: "타임슬립 조선", genre: "fantasy", relationship: "first_love", location: "[직접] 달빛 아래 한옥", era: "past", trigger: "time_slip", trope: "[직접] 21세기 문명의 충격", mood: "tense", style: "cinematic" },
-  { id: 23, label: "병맛 신과 제자", genre: "comedy", relationship: "mentor_student", location: "[직접] 구름 위 신전", era: "[직접] 신화 시대", trigger: "[직접] 황당무계한 신의 미션", trope: "[직접] 개그 콤비", mood: "absurd", style: "dialogue" },
-  { id: 24, label: "톱스타 스폰서", genre: "romance", relationship: "unrequited", location: "entertainment", era: "modern", trigger: "[직접] 위험한 스폰서 제안", trope: "contract", mood: "sweet", style: "dialogue" },
-  { id: 25, label: "학원 삼각관계", genre: "romance", relationship: "rivals", location: "school", era: "modern", trigger: "[직접] 러브레터 배달 사고", trope: "love_triangle", mood: "angsty", style: "first_person" },
-  { id: 26, label: "마법 서바이벌", genre: "fantasy", relationship: "rivals", location: "school", era: "[직접] 대마법 시대", trigger: "superpower", trope: "[직접] 꼴찌의 반란", mood: "tense", style: "omniscient" },
-  { id: 27, label: "히어로와 빌런", genre: "action", relationship: "hatred", location: "[직접] 붕괴된 마천루", era: "modern", trigger: "superpower", trope: "[직접] 정체를 숨긴 적수", mood: "tense", style: "cinematic" },
-  { id: 28, label: "마지막 시한부", genre: "romance", relationship: "lifesaver", location: "[직접] 하얀 병실", era: "modern", trigger: "terminal", trope: "[직접] 죽기 전 마지막 여행", mood: "angsty", style: "inner_monologue" },
-  { id: 29, label: "누아르 잠입", genre: "thriller", relationship: "hatred", location: "[직접] 비 내리는 항구", era: "modern", trigger: "disguise", trope: "[직접] 홍콩 누아르 감성", mood: "tense", style: "cinematic" },
-  { id: 30, label: "오피스 심리전", genre: "thriller", relationship: "rivals", location: "office", era: "modern", trigger: "[직접] 산업 기밀 유출 사건", trope: "[직접] 보이지 않는 적", mood: "tense", style: "omniscient" }
+  { id: 1, label: "{{인물1}}과 {{인물2}}의 청량한 학원 로맨스", genre: "romance", location: null, era: "modern", trope: "school" },
+  { id: 2, label: "{{인물1}}과 {{인물2}}의 설레는 캠퍼스 로맨틱 코미디", genre: "romance", location: "university", era: "modern", trope: "campus" },
+  { id: 3, label: "{{인물1}}과 {{인물2}}의 달콤살벌 오피스 로맨스", genre: "romance", location: "office", era: "modern", trope: "rivals" },
+  { id: 4, label: "{{인물1}}과 {{인물2}}의 가벼운 일상 로맨스", genre: "romance", location: null, era: "modern", trope: "slice_of_life" },
+  { id: 5, label: "{{인물1}}과 {{인물2}}의 애절한 정통 멜로", genre: "romance", location: null, era: null, trope: "melodrama" },
+  { id: 6, label: "{{인물1}}과 {{인물2}}의 {{n}}년 지기 단짝 탈출기", genre: "romance", location: null, era: "modern", trope: "childhood_friends" },
+  { id: 7, label: "전교 1등 {{인물1}}과 뒷자리 {{인물2}}의 비밀 과외", genre: "romance", location: "school", era: "modern", trope: "mentor_student" },
+  { id: 8, label: "우리 집 옆집으로 이사 온 {{인물1}}과 {{인물2}}", genre: "romance", location: "neighborhood", era: "modern", trope: "neighbor" },
+  { id: 9, label: "{{인물1}}과 {{인물2}}의 혐관에서 연인까지", genre: "romance", location: null, era: null, trope: "hatred" },
+  { id: 10, label: "비 오는 날, 우산 아래 멈춰 선 {{인물1}}과 {{인물2}}", genre: "romance", location: null, era: "modern", trope: "fate" },
+  { id: 11, label: "{{인물1}}과 {{인물2}}의 연예계 스캔들", genre: "romance", location: "entertainment", era: "modern", trope: "scandal" },
+  { id: 12, label: "무명 배우 {{인물1}}과 톱스타 {{인물2}}의 비밀 리허설", genre: "romance", location: "studio", era: "modern", trope: "disguise" },
+  { id: 13, label: "{{인물1}}이 쓴 소설 속 주인공이 된 {{인물2}}", genre: "fantasy", location: null, era: null, trope: "possession" },
+  { id: 14, label: "{{인물1}}과 {{인물2}}의 본격 빙의물/이세계물", genre: "fantasy", location: null, era: "past", trope: "isekai" },
+  { id: 15, label: "회귀한 {{인물1}}과 그를 기억 못 하는 {{인물2}}", genre: "fantasy", location: null, era: null, trope: "regression" },
+  { id: 16, label: "{{인물1}}과 {{인물2}}의 계약직 짝사랑", genre: "romance", location: "office", era: "modern", trope: "unrequited" },
+  { id: 17, label: "톱배우 {{인물1}}과 전담 스태프 {{인물2}}의 밀착 케어", genre: "romance", location: "backstage", era: "modern", trope: "secret_relationship" },
+  { id: 18, label: "{{인물1}}과 {{인물2}}의 시대를 초월한 환생 로맨스", genre: "romance", location: null, era: null, trope: "reincarnation" },
+  { id: 19, label: "{{인물1}}과 {{인물2}}의 서바이벌 오디션 비밀 연애", genre: "romance", location: "broadcast_station", era: "modern", trope: "competition" },
+  { id: 20, label: "나를 알아보는 유일한 아이돌 {{인물1}}, 그리고 {{인물2}}", genre: "romance", location: "concert_hall", era: "modern", trope: "secret_identity" },
+  { id: 21, label: "{{인물1}}과 {{인물2}}의 가상 현실(VR) 게임 속 로맨스", genre: "fantasy", location: null, era: "future", trope: "virtual_reality" },
+  { id: 22, label: "{{인물1}}과 {{인물2}}의 엇갈린 삼각관계", genre: "romance", location: null, era: "modern", trope: "love_triangle" },
+  { id: 23, label: "{{인물1}}과 {{인물2}}의 {{n}}년 만의 우연한 재회", genre: "romance", location: null, era: "modern", trope: "reunion" },
+  { id: 24, label: "{{인물1}}의 팬사인회에 당첨된 {{인물2}}", genre: "romance", location: null, era: "modern", trope: "fan_and_star" },
+  { id: 25, label: "{{인물1}}과 {{인물2}}의 미스터리 추적 스릴러", genre: "thriller", location: null, era: "modern", trope: "mystery" },
+  { id: 26, label: "에스퍼 {{인물1}}을 가이드하는 {{인물2}}의 필연적 각인", genre: "romance", location: null, era: "future", trope: "guideverse" },
+  { id: 27, label: "{{인물1}}의 몸에 새겨진 운명의 이름, {{인물2}}", genre: "romance", location: null, era: "modern", trope: "nameverse" },
+  { id: 28, label: "비밀스러운 저택, {{인물1}}과 {{인물2}}의 본능적 이끌림", genre: "romance", location: "mansion", era: null, trope: "omegaverse" },
+  { id: 29, label: "집착하는 황제 {{인물1}}과 도망치는 성녀 {{인물2}}", genre: "fantasy", location: "palace", era: "past", trope: "possession" },
+  { id: 30, label: "{{인물1}}을 지키기 위해 빌런이 된 {{인물2}}", genre: "action", location: null, era: "modern", trope: "superpower" },
+  { id: 31, label: "잠입 수사 중 사랑에 빠진 {{인물1}}과 {{인물2}}", genre: "thriller", location: null, era: "modern", trope: "undercover" },
+  { id: 32, label: "정체를 숨긴 {{인물1}}과 그를 쫓는 탐정 {{인물2}}", genre: "thriller", location: null, era: "modern", trope: "chase" },
+  { id: 33, label: "사이버펑크 도시, {{인물1}}과 {{인물2}}의 위험한 도피", genre: "scifi", location: "cybercity", era: "future", trope: "cyberpunk" },
+  { id: 34, label: "{{인물1}}과 {{인물2}}, 전생에서 이루지 못한 약속", genre: "romance", location: null, era: "past", trope: "fate" },
+  { id: 35, label: "저주받은 괴물 공작 {{인물1}}과 순진한 하녀 {{인물2}}", genre: "fantasy", location: "castle", era: "past", trope: "fairytale" },
+  { id: 36, label: "시한부 {{인물1}}의 마지막 여행 파트너가 된 {{인물2}}", genre: "romance", location: null, era: "modern", trope: "terminal_illness" },
+  { id: 37, label: "어리바리한 신 {{인물1}}과 사고뭉치 제자 {{인물2}}", genre: "comedy", location: null, era: null, trope: "god_and_human" },
+  { id: 38, label: "{{인물1}}과 {{인물2}}, 영혼이 바뀌어버린 아침", genre: "comedy", location: null, era: "modern", trope: "body_swap" },
+  { id: 39, label: "인기 스트리머 {{인물1}}의 방송에 난입한 {{인물2}}", genre: "romance", location: "studio", era: "modern", trope: "streaming" },
+  { id: 40, label: "{{인물1}}의 최애 캐릭터가 현실로 튀어나왔다? ({{인물2}})", genre: "fantasy", location: null, era: "modern", trope: "fantasy_to_reality" },
+  { id: 41, label: "조선으로 타임슬립한 {{인물1}}과 선비 {{인물2}}", genre: "fantasy", location: "joseon", era: "past", trope: "time_slip" },
+  { id: 42, label: "{{인물1}}과 {{인물2}}의 치명적인 누아르 로맨스", genre: "thriller", location: null, era: "modern", trope: "noir" },
+  { id: 43, label: "{{인물1}}과 {{인물2}}의 동양풍 무협 로맨스", genre: "fantasy", location: null, era: "past", trope: "martial_arts" },
+  { id: 44, label: "비밀스러운 정략결혼, {{인물1}}과 {{인물2}}의 첫날밤", genre: "romance", location: null, era: null, trope: "arranged_marriage" },
+  { id: 45, label: "{{인물1}}과 {{인물2}}의 힐링 가득한 시골 로맨스", genre: "romance", location: "countryside", era: "modern", trope: "healing" },
+  { id: 46, label: "[장르 선택] {{인물1}}과 {{인물2}}의 정통 로맨스", genre: "romance", location: null, era: null, trope: null },
+  { id: 47, label: "[장르 선택] {{인물1}}과 {{인물2}}의 판타지 서사", genre: "fantasy", location: null, era: null, trope: null },
+  { id: 48, label: "[장르 선택] {{인물1}}과 {{인물2}}의 오피스물", genre: "romance", location: "office", era: "modern", trope: null },
+  { id: 49, label: "[장르 선택] {{인물1}}과 {{인물2}}의 학원물", genre: "romance", location: "school", era: "modern", trope: null },
+  { id: 50, label: "[장르 선택] {{인물1}}과 {{인물2}}의 예측 불가 랜덤 망상", genre: null, location: null, era: null, trope: null }
 ];
 
 export function getRandomPreset(): GenrePreset {
@@ -53,6 +74,56 @@ export function getPresetById(id: number): GenrePreset | undefined {
   return GENRE_PRESETS.find(preset => preset.id === id);
 }
 
+// {{n}} 값을 프리셋 ID별로 캐시하여 리렌더링 시 안정적으로 유지
+const nValueCache: Map<number, number> = new Map();
+
+/**
+ * 프리셋 라벨의 플레이스홀더를 실제 캐릭터 이름으로 치환
+ * {{인물1}} → characters[0], {{인물2}} → characters[1]
+ * {{n}} → 고정된 랜덤 숫자 (3~10, 프리셋별 캐시)
+ */
+export function renderPresetLabel(label: string, characters: string[], presetId?: number): string {
+  let result = label;
+  
+  // {{인물1}}, {{인물2}} 치환 (빈 문자열이면 플레이스홀더 그대로 유지)
+  const char1 = characters[0]?.trim();
+  const char2 = characters[1]?.trim();
+  
+  if (char1) {
+    result = result.replace(/\{\{인물1\}\}/g, char1);
+  }
+  if (char2) {
+    result = result.replace(/\{\{인물2\}\}/g, char2);
+  }
+  
+  // {{n}} → 고정된 랜덤 숫자 (3~10년) - 프리셋별로 캐시하여 리렌더링 안정화
+  if (result.includes('{{n}}')) {
+    let nValue: number;
+    if (presetId !== undefined && nValueCache.has(presetId)) {
+      nValue = nValueCache.get(presetId)!;
+    } else {
+      nValue = Math.floor(Math.random() * 8) + 3;
+      if (presetId !== undefined) {
+        nValueCache.set(presetId, nValue);
+      }
+    }
+    result = result.replace(/\{\{n\}\}/g, String(nValue));
+  }
+  
+  return result;
+}
+
+/**
+ * {{n}} 캐시 초기화 (새 세션 시작 시 호출)
+ */
+export function resetNValueCache(): void {
+  nValueCache.clear();
+}
+
+/**
+ * [직접] 접두사가 있는 값에서 실제 키워드 추출
+ * "[직접] 악역 영애" → { isDirect: true, keyword: "악역 영애" }
+ */
 export function extractDirectInputValue(value: string): { isDirect: boolean; keyword: string } {
   if (value.startsWith("[직접]")) {
     return { isDirect: true, keyword: value.replace("[직접]", "").trim() };
