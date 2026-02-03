@@ -305,42 +305,58 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
             return;
           }
           
-          // 🚫 페이지 이동 시 스트리밍 무시: 현재 URL이 해당 대화방이 아니면 이벤트 발송 안함
+          // 🔧 V641.29: 4가지 규칙 적용
+          // 1. activeId 없어도 드롭하지 않음 - 일단 처리
+          // 2. 이벤트 payload의 groupChatId를 신뢰 가능한 단일 소스로 사용
+          // 3. 최초 1회만 세팅 후 락 (덮어쓰기 금지)
+          // 4. 검증 로그 2개 추가
+          
           const currentPath = window.location.pathname;
-          // 🎯 통합 모드 지원: activeGroupChatIdRef가 있으면 우선 사용
-          const activeId = activeGroupChatIdRef.current;
+          const activeIdBefore = activeGroupChatIdRef.current;
           
-          // 정확한 경로 매칭: /group-chat/{id} 형식에서 ID 추출 후 비교
-          const groupChatMatch = currentPath.match(/^\/group-chat\/(\d+)/);
-          const embedMatch = currentPath.match(/^\/embed\/([^/]+)/);
-          // 🔧 UUID 경로 감지: /callnask/{uuid} 형식 (숫자가 아닌 embedCode)
-          const callnaskUuidMatch = currentPath.match(/^\/callnask\/([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})/i);
-          const callnaskNumericMatch = currentPath.match(/^\/callnask\/(\d+)/);
-          // 🎯 /callnask 또는 /callnask/unified 경로 (ID 없이) 감지
-          const isCallnaskUnifiedPath = currentPath === '/callnask' || currentPath.startsWith('/callnask/unified') || currentPath.startsWith('/callnask?');
-          
-          // 🔧 V641.28: activeId 미설정 시 이벤트의 groupChatId로 자동 설정 (스트리밍 드롭 방지)
-          // 기존 V60.4 로직은 activeId가 없으면 모든 이벤트를 드롭했지만,
-          // 이제는 이벤트에서 groupChatId를 추출하여 activeGroupChatIdRef에 설정
-          let effectiveActiveId = activeId;
-          if (!activeId && (callnaskUuidMatch || isCallnaskUnifiedPath)) {
-            if (groupChatId) {
-              // 이벤트에서 groupChatId가 있으면 자동 설정
-              activeGroupChatIdRef.current = groupChatId;
-              effectiveActiveId = groupChatId;
-              console.log(`[🔧 V641.28] activeGroupChatIdRef 자동 설정: ${groupChatId} (from streaming event)`);
-            } else {
-              // groupChatId도 없으면 드롭
-              console.log(`[🚫 V641.28] activeId 없고 이벤트에 groupChatId도 없음 - 드롭`);
-              return;
-            }
+          // 🎯 규칙 2: 이벤트 payload의 groupChatId가 1순위 신뢰 소스
+          // fallback: URL path에서 추출
+          let extractedId: number | null = null;
+          if (groupChatId) {
+            extractedId = groupChatId; // 이벤트 payload에서 추출 (1순위)
+          } else {
+            // fallback: URL path에서 추출
+            const groupChatMatch = currentPath.match(/^\/group-chat\/(\d+)/);
+            const callnaskNumericMatch = currentPath.match(/^\/callnask\/(\d+)/);
+            if (groupChatMatch) extractedId = parseInt(groupChatMatch[1]);
+            else if (callnaskNumericMatch) extractedId = parseInt(callnaskNumericMatch[1]);
           }
           
+          // 🎯 규칙 3: 최초 1회만 세팅 + 이후 변경 금지 (락)
+          if (!activeGroupChatIdRef.current && extractedId) {
+            activeGroupChatIdRef.current = extractedId;
+            // 🎯 규칙 4(a): 첫 스트리밍 chunk 수신 시 로그
+            console.log(`[🔐 V641.29 LOCK] activeGroupChatIdRef 최초 설정: extractedId=${extractedId}, activeIdBefore=${activeIdBefore}, activeIdAfter=${activeGroupChatIdRef.current}, source=${groupChatId ? 'event.groupChatId' : 'URL'}`);
+          }
+          
+          const effectiveActiveId = activeGroupChatIdRef.current;
+          
+          // 🎯 규칙 4(b): 스트리밍 이벤트 누적 카운트 (10개 단위)
+          const streamCountKey = `streamCount_${groupChatId}`;
+          const prevCount = (window as any)[streamCountKey] || 0;
+          const newCount = prevCount + 1;
+          (window as any)[streamCountKey] = newCount;
+          if (newCount === 1 || newCount % 10 === 0) {
+            console.log(`[📊 V641.29 COUNT] groupChatId=${groupChatId} 스트리밍 이벤트 누적: ${newCount}개`);
+          }
+          
+          // 경로 매칭 (group-chat, embed 등 다른 모드 지원)
+          const groupChatMatch = currentPath.match(/^\/group-chat\/(\d+)/);
+          const embedMatch = currentPath.match(/^\/embed\/([^/]+)/);
+          const callnaskNumericMatch = currentPath.match(/^\/callnask\/(\d+)/);
+          
+          // 🎯 규칙 1: activeId 없어도 드롭하지 않음 - effectiveActiveId 또는 이벤트 groupChatId로 매칭
           const isOnThisGroupChat = 
             (effectiveActiveId && effectiveActiveId === groupChatId) ||
             (groupChatMatch && parseInt(groupChatMatch[1]) === groupChatId) ||
             (callnaskNumericMatch && parseInt(callnaskNumericMatch[1]) === groupChatId) ||
-            embedMatch;
+            embedMatch ||
+            (!effectiveActiveId && groupChatId); // activeId 없어도 이벤트에 groupChatId 있으면 처리
           
           if (!isOnThisGroupChat) {
             return;
@@ -387,37 +403,39 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
           // 🎬 Step 43: 스트리밍 완료 신호 - streamingByTurn 정리
           const { groupChatId, agentId, agentName, userTurnId, finalLength } = data;
           
-          // 🚫 페이지 이동 시 완료 신호 무시
+          // 🔧 V641.29: 4가지 규칙 적용 (complete 핸들러)
           const currentPath = window.location.pathname;
-          // 🎯 통합 모드 지원: activeGroupChatIdRef가 있으면 우선 사용
-          const activeId = activeGroupChatIdRef.current;
           
-          // 정확한 경로 매칭
-          const groupChatMatch = currentPath.match(/^\/group-chat\/(\d+)/);
-          const embedMatch = currentPath.match(/^\/embed\/([^/]+)/);
-          // 🔧 UUID 경로 감지: /callnask/{uuid} 형식 (숫자가 아닌 embedCode)
-          const callnaskUuidMatch = currentPath.match(/^\/callnask\/([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})/i);
-          const callnaskNumericMatch = currentPath.match(/^\/callnask\/(\d+)/);
-          const isCallnaskUnifiedPath = currentPath === '/callnask' || currentPath.startsWith('/callnask/unified') || currentPath.startsWith('/callnask?');
-          
-          // 🔧 V641.28: activeId 미설정 시 이벤트의 groupChatId로 자동 설정 (완료 신호 드롭 방지)
-          let effectiveActiveId = activeId;
-          if (!activeId && (callnaskUuidMatch || isCallnaskUnifiedPath)) {
-            if (groupChatId) {
-              activeGroupChatIdRef.current = groupChatId;
-              effectiveActiveId = groupChatId;
-              console.log(`[🔧 V641.28] activeGroupChatIdRef 자동 설정 (complete): ${groupChatId}`);
-            } else {
-              console.log(`[🚫 V641.28] activeId 없고 이벤트에 groupChatId도 없음 (complete) - 드롭`);
-              return;
-            }
+          // 🎯 규칙 2: 이벤트 payload의 groupChatId가 1순위 신뢰 소스
+          let extractedId: number | null = null;
+          if (groupChatId) {
+            extractedId = groupChatId;
+          } else {
+            const groupChatMatch = currentPath.match(/^\/group-chat\/(\d+)/);
+            const callnaskNumericMatch = currentPath.match(/^\/callnask\/(\d+)/);
+            if (groupChatMatch) extractedId = parseInt(groupChatMatch[1]);
+            else if (callnaskNumericMatch) extractedId = parseInt(callnaskNumericMatch[1]);
           }
           
+          // 🎯 규칙 3: 최초 1회만 세팅 + 이후 변경 금지 (락)
+          if (!activeGroupChatIdRef.current && extractedId) {
+            activeGroupChatIdRef.current = extractedId;
+          }
+          
+          const effectiveActiveId = activeGroupChatIdRef.current;
+          
+          // 경로 매칭
+          const groupChatMatch = currentPath.match(/^\/group-chat\/(\d+)/);
+          const embedMatch = currentPath.match(/^\/embed\/([^/]+)/);
+          const callnaskNumericMatch = currentPath.match(/^\/callnask\/(\d+)/);
+          
+          // 🎯 규칙 1: activeId 없어도 드롭하지 않음
           const isOnThisGroupChat = 
             (effectiveActiveId && effectiveActiveId === groupChatId) ||
             (groupChatMatch && parseInt(groupChatMatch[1]) === groupChatId) ||
             (callnaskNumericMatch && parseInt(callnaskNumericMatch[1]) === groupChatId) ||
-            embedMatch;
+            embedMatch ||
+            (!effectiveActiveId && groupChatId);
           
           if (!isOnThisGroupChat) {
             return;
