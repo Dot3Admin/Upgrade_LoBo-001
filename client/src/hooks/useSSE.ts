@@ -319,13 +319,25 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
           // 🎯 /callnask 또는 /callnask/unified 경로 (ID 없이) 감지
           const isCallnaskUnifiedPath = currentPath === '/callnask' || currentPath.startsWith('/callnask/unified') || currentPath.startsWith('/callnask?');
           
-          // 🚨 V60.4 대화방 격리: activeId 미설정 시 스트리밍 거부
+          // 🔧 V641.28: activeId 미설정 시 이벤트의 groupChatId로 자동 설정 (스트리밍 드롭 방지)
+          // 기존 V60.4 로직은 activeId가 없으면 모든 이벤트를 드롭했지만,
+          // 이제는 이벤트에서 groupChatId를 추출하여 activeGroupChatIdRef에 설정
+          let effectiveActiveId = activeId;
           if (!activeId && (callnaskUuidMatch || isCallnaskUnifiedPath)) {
-            return;
+            if (groupChatId) {
+              // 이벤트에서 groupChatId가 있으면 자동 설정
+              activeGroupChatIdRef.current = groupChatId;
+              effectiveActiveId = groupChatId;
+              console.log(`[🔧 V641.28] activeGroupChatIdRef 자동 설정: ${groupChatId} (from streaming event)`);
+            } else {
+              // groupChatId도 없으면 드롭
+              console.log(`[🚫 V641.28] activeId 없고 이벤트에 groupChatId도 없음 - 드롭`);
+              return;
+            }
           }
           
           const isOnThisGroupChat = 
-            (activeId && activeId === groupChatId) ||
+            (effectiveActiveId && effectiveActiveId === groupChatId) ||
             (groupChatMatch && parseInt(groupChatMatch[1]) === groupChatId) ||
             (callnaskNumericMatch && parseInt(callnaskNumericMatch[1]) === groupChatId) ||
             embedMatch;
@@ -388,13 +400,21 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
           const callnaskNumericMatch = currentPath.match(/^\/callnask\/(\d+)/);
           const isCallnaskUnifiedPath = currentPath === '/callnask' || currentPath.startsWith('/callnask/unified') || currentPath.startsWith('/callnask?');
           
-          // 🚨 V60.4 대화방 격리: activeId 미설정 시 완료 신호 거부
+          // 🔧 V641.28: activeId 미설정 시 이벤트의 groupChatId로 자동 설정 (완료 신호 드롭 방지)
+          let effectiveActiveId = activeId;
           if (!activeId && (callnaskUuidMatch || isCallnaskUnifiedPath)) {
-            return;
+            if (groupChatId) {
+              activeGroupChatIdRef.current = groupChatId;
+              effectiveActiveId = groupChatId;
+              console.log(`[🔧 V641.28] activeGroupChatIdRef 자동 설정 (complete): ${groupChatId}`);
+            } else {
+              console.log(`[🚫 V641.28] activeId 없고 이벤트에 groupChatId도 없음 (complete) - 드롭`);
+              return;
+            }
           }
           
           const isOnThisGroupChat = 
-            (activeId && activeId === groupChatId) ||
+            (effectiveActiveId && effectiveActiveId === groupChatId) ||
             (groupChatMatch && parseInt(groupChatMatch[1]) === groupChatId) ||
             (callnaskNumericMatch && parseInt(callnaskNumericMatch[1]) === groupChatId) ||
             embedMatch;
