@@ -1662,18 +1662,25 @@ const transformChildrenWithCitations = (
 
       return parts.length > 0 ? <>{parts}</> : child;
     }
-
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     if (isValidElement(child) && (child.props as any).children) {
+      const transformedChildren = transformChildrenWithCitations(
+        (child.props as any).children,
+        fullCatalog,
+      );
+      
+      // 🔧 V641.26: Fragment는 key와 children만 허용 - props spread 금지
+      // data-replit-metadata 등 외부 주입 props가 Fragment에 전달되면 React 경고 발생
+      if (child.type === Fragment) {
+        return <Fragment key={(child as any).key}>{transformedChildren}</Fragment>;
+      }
+      
+      // 일반 요소는 기존대로 cloneElement 사용
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       return cloneElement(child as any, {
         ...child.props,
-        children: transformChildrenWithCitations(
-          (child.props as any).children,
-          fullCatalog,
-        ),
+        children: transformedChildren,
       });
-
     }
 
     return child;
