@@ -4403,10 +4403,11 @@ export default function CallNAskUnified({
         }
         const nextLen = next.length;
 
-        // 🔍 DUPTRACE: 버퍼 누적 상태 로깅 (V641.21 확장)
-        // V641.22: Debug Logger 사용
+        // 🔍 V641.22: chunk 통계 기록 (로그 제한과 무관하게 항상 실행)
         if ((window as any).__debugEnabled) {
-          console.log(`[DUPTRACE_BUFFER] key=${stableKey} mode=${mode} prev=${prevLen} in=${incomingLen} next=${nextLen} overlap=${overlapLen}`);
+          import('@/utils/debugLogger').then(({ recordChunk }) => {
+            recordChunk(incomingLen, mode);
+          });
         }
 
         return { ...prev, [stableKey]: next };
@@ -4472,6 +4473,13 @@ export default function CallNAskUnified({
         stableKey, 
         streamingContentLen: streamingByKey[stableKey]?.length ?? 0 
       });
+      
+      // 🔍 V641.22: Run Summary 출력
+      if ((window as any).__debugEnabled) {
+        import('@/utils/debugLogger').then(({ endDebugSession }) => {
+          endDebugSession(streamingByKey[stableKey]?.length ?? 0);
+        });
+      }
       console.log(`[STATE @${t()}] before reset`, { 
         typingVisible: typingState.visible, 
         watchState, 

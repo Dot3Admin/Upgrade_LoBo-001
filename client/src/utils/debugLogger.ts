@@ -1,9 +1,9 @@
 /**
  * V641.22: Debug Kill Switch 시스템
  * - 기본 OFF, URL에 ?debug=1 있을 때만 활성화
- * - runId당 최대 200줄 제한
- * - chunk 로그 샘플링 (1st, 10th, complete만)
- * - complete 후 자동 비활성화
+ * - 로그만 제한, 이벤트 처리/버퍼 업데이트는 정상 실행
+ * - chunk 로그 샘플링 (1st, 10th마다)
+ * - complete 시 run summary 출력
  */
 
 interface DebugState {
@@ -11,7 +11,12 @@ interface DebugState {
   runId: string | null;
   logCount: number;
   chunkCount: number;
-  captureComplete: boolean;
+  totalBytes: number;
+  firstChunkTs: number | null;
+  lastChunkTs: number | null;
+  bufferModes: Record<string, number>; // APPEND, REPLACE, OVERLAP_TRIM 카운트
+  seqDrops: number;
+  logLimitReached: boolean;
 }
 
 const MAX_LOGS_PER_RUN = 200;
@@ -22,14 +27,18 @@ let debugState: DebugState = {
   runId: null,
   logCount: 0,
   chunkCount: 0,
-  captureComplete: false,
+  totalBytes: 0,
+  firstChunkTs: null,
+  lastChunkTs: null,
+  bufferModes: { APPEND: 0, REPLACE: 0, OVERLAP_TRIM: 0 },
+  seqDrops: 0,
+  logLimitReached: false,
 };
 
 // URL에서 ?debug=1 확인
 export function isDebugEnabled(): boolean {
   if (typeof window === 'undefined') return false;
-  const params = new URLSearchParams(window.location.search);
-  return params.get('debug') === '1';
+  return (window as any).__debugEnabled === true;
 }
 
 // 디버그 세션 시작 (새 runId)
@@ -41,113 +50,106 @@ export function startDebugSession(runId: string): void {
     runId,
     logCount: 0,
     chunkCount: 0,
-    captureComplete: false,
+    totalBytes: 0,
+    firstChunkTs: null,
+    lastChunkTs: null,
+    bufferModes: { APPEND: 0, REPLACE: 0, OVERLAP_TRIM: 0 },
+    seqDrops: 0,
+    logLimitReached: false,
   };
   console.log(`[DEBUG_SESSION] ▶ START runId=${runId} maxLogs=${MAX_LOGS_PER_RUN}`);
 }
 
-// 디버그 세션 종료 (complete 후 자동 호출)
-export function endDebugSession(): void {
-  if (!debugState.enabled) return;
+// 디버그 세션 종료 + Run Summary 출력
+export function endDebugSession(finalLen: number): void {
+  if (!debugState.enabled && !debugState.runId) return;
   
-  console.log(`[DEBUG_SESSION] ■ END runId=${debugState.runId} totalLogs=${debugState.logCount} totalChunks=${debugState.chunkCount}`);
-  debugState.captureComplete = true;
+  const duration = debugState.firstChunkTs && debugState.lastChunkTs 
+    ? debugState.lastChunkTs - debugState.firstChunkTs 
+    : 0;
+  
+  console.log(`
+╔══════════════════════════════════════════════════════════╗
+║                    🏁 RUN SUMMARY                        ║
+╠══════════════════════════════════════════════════════════╣
+║ runId: ${(debugState.runId || 'N/A').padEnd(47)}║
+║ totalChunks: ${String(debugState.chunkCount).padEnd(42)}║
+║ totalBytes: ${String(debugState.totalBytes).padEnd(43)}║
+║ finalContentLen: ${String(finalLen).padEnd(38)}║
+║ duration: ${String(duration + 'ms').padEnd(45)}║
+║ bufferModes: APPEND=${debugState.bufferModes.APPEND} REPLACE=${debugState.bufferModes.REPLACE} OVERLAP=${debugState.bufferModes.OVERLAP_TRIM}
+║ seqDrops: ${String(debugState.seqDrops).padEnd(45)}║
+║ logCount: ${String(debugState.logCount).padEnd(45)}║
+║ logLimitReached: ${String(debugState.logLimitReached).padEnd(38)}║
+╚══════════════════════════════════════════════════════════╝
+`);
+  
+  // 상태 리셋
   debugState.enabled = false;
 }
 
-// 로그 출력 가능 여부 확인
+// 로그 출력 가능 여부 (로그만 제한, 처리는 계속됨)
 function canLog(): boolean {
   if (!debugState.enabled) return false;
-  if (debugState.captureComplete) return false;
   if (debugState.logCount >= MAX_LOGS_PER_RUN) {
-    if (debugState.logCount === MAX_LOGS_PER_RUN) {
-      console.log(`[DEBUG_LIMIT] ⚠ 로그 제한 도달 (${MAX_LOGS_PER_RUN}줄) - 추가 로그 생략`);
-      debugState.logCount++; // 한 번만 경고
+    if (!debugState.logLimitReached) {
+      console.log(`[DEBUG_LIMIT] ⚠ 로그 ${MAX_LOGS_PER_RUN}줄 도달 - 추가 로그 생략 (처리는 계속됨)`);
+      debugState.logLimitReached = true;
     }
     return false;
   }
   return true;
 }
 
-// chunk 샘플링 여부 (1st, 10th마다, complete)
-function shouldSampleChunk(isComplete: boolean = false): boolean {
-  debugState.chunkCount++;
+// chunk 샘플링 여부 (1st, 10th마다)
+function shouldSampleChunk(): boolean {
   const n = debugState.chunkCount;
-  
-  // 첫 번째, 10번째 간격, complete는 항상 출력
-  if (isComplete) return true;
   if (n === 1) return true;
   if (n % CHUNK_SAMPLE_INTERVAL === 0) return true;
   return false;
 }
 
+// chunk 통계 기록 (항상 호출 - 로그 여부와 무관)
+export function recordChunk(incomingLen: number, mode: string): void {
+  debugState.chunkCount++;
+  debugState.totalBytes += incomingLen;
+  
+  if (!debugState.firstChunkTs) {
+    debugState.firstChunkTs = Date.now();
+  }
+  debugState.lastChunkTs = Date.now();
+  
+  // 버퍼 모드 통계
+  if (mode in debugState.bufferModes) {
+    debugState.bufferModes[mode as keyof typeof debugState.bufferModes]++;
+  }
+  
+  // 샘플링된 chunk만 로그 출력
+  if (canLog() && shouldSampleChunk()) {
+    debugState.logCount++;
+    console.log(`[CHUNK#${debugState.chunkCount}] len=${incomingLen} mode=${mode} total=${debugState.totalBytes}`);
+  }
+}
+
 // ES_LIFECYCLE 로그
-export function logESLifecycle(action: 'OPEN' | 'CLOSE', esId: string, room: string, activeEsCount: number, reason?: string): void {
+export function logESLifecycle(action: string, esId: string, room: string, activeEsCount: number, reason?: string): void {
   if (!canLog()) return;
   debugState.logCount++;
-  console.log(`[ES_LIFECYCLE] ${action} esId=${esId} room=${room} activeEsCount=${activeEsCount}${reason ? ` reason=${reason}` : ''} ts=${Date.now()}`);
+  console.log(`[ES_LIFECYCLE] ${action} esId=${esId} room=${room} activeEs=${activeEsCount}${reason ? ` reason=${reason}` : ''}`);
 }
 
-// DUPTRACE_CHUNK 로그 (샘플링 적용)
-export function logChunk(data: {
-  seq: number;
-  incomingLen: number;
-  isComplete?: boolean;
-  dropped?: boolean;
-  mode?: string;
-}): void {
-  if (!canLog()) return;
+// SEQ 드롭 기록 (항상 - 통계용)
+export function recordSeqDrop(): void {
+  debugState.seqDrops++;
   
-  const isComplete = data.isComplete ?? false;
-  if (!shouldSampleChunk(isComplete)) return;
-  
-  debugState.logCount++;
-  const label = isComplete ? 'COMPLETE' : `CHUNK#${debugState.chunkCount}`;
-  console.log(`[DUPTRACE_${label}] seq=${data.seq} len=${data.incomingLen} mode=${data.mode || 'N/A'} dropped=${data.dropped ? 1 : 0}`);
+  // 로그는 샘플링
+  if (canLog() && debugState.seqDrops <= 5) {
+    debugState.logCount++;
+    console.log(`[SEQ_DROP] count=${debugState.seqDrops}`);
+  }
 }
 
-// DUPTRACE_BUFFER 로그
-export function logBuffer(data: {
-  key: string;
-  mode: string;
-  prevLen: number;
-  incomingLen: number;
-  nextLen: number;
-  overlapLen?: number;
-}): void {
-  if (!canLog()) return;
-  
-  // 버퍼 로그도 샘플링
-  if (debugState.chunkCount > 1 && debugState.chunkCount % CHUNK_SAMPLE_INTERVAL !== 0) return;
-  
-  debugState.logCount++;
-  console.log(`[DUPTRACE_BUFFER] key=${data.key} mode=${data.mode} prev=${data.prevLen} in=${data.incomingLen} next=${data.nextLen} overlap=${data.overlapLen || 0}`);
-}
-
-// SEQ 드롭 로그
-export function logSeqDrop(seq: number, lastSeq: number, reason: string): void {
-  if (!canLog()) return;
-  debugState.logCount++;
-  console.log(`[SEQ_DROP] seq=${seq} lastSeq=${lastSeq} reason=${reason}`);
-}
-
-// SEQ OK 로그 (샘플링 적용)
-export function logSeqOk(seq: number): void {
-  if (!canLog()) return;
-  // SEQ OK는 10개당 1개만
-  if (debugState.chunkCount % CHUNK_SAMPLE_INTERVAL !== 0 && debugState.chunkCount !== 1) return;
-  debugState.logCount++;
-  console.log(`[SEQ_OK] seq=${seq} chunk#=${debugState.chunkCount}`);
-}
-
-// MERGE 로그
-export function logMerge(action: string, details: string): void {
-  if (!canLog()) return;
-  debugState.logCount++;
-  console.log(`[MERGE_${action}] ${details}`);
-}
-
-// 일반 디버그 로그 (중요 이벤트만)
+// 일반 디버그 로그
 export function debugLog(tag: string, message: string): void {
   if (!canLog()) return;
   debugState.logCount++;
@@ -159,9 +161,15 @@ export function getDebugState(): Readonly<DebugState> {
   return { ...debugState };
 }
 
-// 디버그 모드 초기화 (페이지 로드 시)
+// 디버그 모드 초기화 (페이지 로드 시 window 플래그 설정)
 export function initDebugMode(): void {
-  if (isDebugEnabled()) {
-    console.log('[DEBUG_MODE] 🔧 디버그 모드 활성화 - ?debug=1 감지');
+  if (typeof window === 'undefined') return;
+  
+  const params = new URLSearchParams(window.location.search);
+  const enabled = params.get('debug') === '1';
+  (window as any).__debugEnabled = enabled;
+  
+  if (enabled) {
+    console.log('[DEBUG_MODE] 🔧 활성화 - 로그 200줄 제한, chunk 샘플링, run summary 출력');
   }
 }
