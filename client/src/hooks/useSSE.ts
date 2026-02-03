@@ -1,4 +1,5 @@
 import { useEffect, useRef, useReducer } from 'react';
+import { isDebugEnabled, logESLifecycle, logSeqDrop, logSeqOk, startDebugSession, endDebugSession } from '@/utils/debugLogger';
 import { flushSync } from 'react-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { cleanAgentName, isValidAgentName } from '@/utils/streamParser';
@@ -617,7 +618,10 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
         const closingRoom = activeGroupChatIdRef.current || 'unknown';
         decrementActiveEs(); // 🔧 V641.21: activeEsCount 감소
         console.log('[🛑 SSE] EventSource 연결 종료 중...');
-        console.log(`[ES_LIFECYCLE] runId=${getCurrentRunId()} CLOSE esId=${closingEsId} room=${closingRoom} activeEsCount=${getActiveEsCount()} reason=unmount ts=${Date.now()}`);
+        // V641.22: Debug Logger 사용
+        if (isDebugEnabled()) {
+          logESLifecycle('CLOSE', closingEsId, closingRoom, getActiveEsCount(), 'unmount');
+        }
         eventSourceRef.current.close();
         eventSourceRef.current = null;
         console.log('[✅ SSE] 연결 종료 완료');

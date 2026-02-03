@@ -2557,10 +2557,10 @@ const trackAnalyticsEvent = async (
 
 // 🔬 V641.11: 간소화된 MOUNT/UNMOUNT 추적
 function MountTracker({ tag }: { tag: string }) {
-  console.log('[TRACKER_RENDER]', tag);
+  if ((window as any).__debugEnabled) console.log('[TRACKER_RENDER]', tag);
   useEffect(() => {
-    console.log('[MOUNT]', tag);
-    return () => console.log('[UNMOUNT]', tag);
+    if ((window as any).__debugEnabled) console.log('[MOUNT]', tag);
+    return () => if ((window as any).__debugEnabled) console.log('[UNMOUNT]', tag);
   }, [tag]);
   return null;
 }
@@ -2572,6 +2572,16 @@ export default function CallNAskUnified({
   groupChatId: initialGroupChatId,
   onAgentsUpdate,
 }: CallNAskUnifiedProps) {
+  // V641.22: Debug Kill Switch 초기화
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const debugEnabled = params.get('debug') === '1';
+    (window as any).__debugEnabled = debugEnabled;
+    if (debugEnabled) {
+      console.log('[DEBUG_MODE] 🔧 디버그 모드 활성화 - 로그 200줄 제한, chunk 샘플링 적용');
+    }
+  }, []);
+
   const { toast } = useToast();
   const { t, i18n } = useTranslation(["chat", "callnask"]);
   const queryClient = useQueryClient();
@@ -4394,7 +4404,10 @@ export default function CallNAskUnified({
         const nextLen = next.length;
 
         // 🔍 DUPTRACE: 버퍼 누적 상태 로깅 (V641.21 확장)
-        console.log(`[DUPTRACE_BUFFER] runId=${getCurrentRunId()} key=${stableKey} mode=${mode} prevLen=${prevLen} incomingLen=${incomingLen} overlapLen=${overlapLen} nextLen=${nextLen} startsWithCurrent=${startsWithCurrent ? 1 : 0} ts=${Date.now()}`);
+        // V641.22: Debug Logger 사용
+        if ((window as any).__debugEnabled) {
+          console.log(`[DUPTRACE_BUFFER] key=${stableKey} mode=${mode} prev=${prevLen} in=${incomingLen} next=${nextLen} overlap=${overlapLen}`);
+        }
 
         return { ...prev, [stableKey]: next };
       });
@@ -6693,15 +6706,14 @@ export default function CallNAskUnified({
 
   useEffect(() => {
     // 🔧 Task 2: STATE_CHECK 로그 추가 (teaser 트리거 직전)
-    console.log("[STATE_CHECK]", {
+    if ((window as any).__debugEnabled) console.log("[STATE_CHECK]", {
       uiMessagesCount: displayedMessagesCount,
       groupChatId: groupChatIdRef.current,
       viewMode,
       chatSessionId: chatSessionIdRef.current,
     });
 
-    console.log(
-      `[🎯 Step 16 DEBUG] Teaser trigger check: messages=${displayedMessagesCount}, waiting=${isWaitingForResponse}, fetched=${hasFetchedTeaserRef.current}, viewMode=${viewMode}`,
+    if ((window as any).__debugEnabled) console.log(`[🎯 Step 16 DEBUG] Teaser trigger check: messages=${displayedMessagesCount}, waiting=${isWaitingForResponse}, fetched=${hasFetchedTeaserRef.current}, viewMode=${viewMode}`,
     );
 
     // viewMode가 CHAT일 때만 티저 표시
@@ -20071,7 +20083,7 @@ export default function CallNAskUnified({
 
                     return messagesForRender.map((message, msgIndex) => {
                       // 🔬 V641.11: [MAP_LOOP] 로그 - 계측 작동 확인용
-                      console.log('[MAP_LOOP]', msgIndex, message.id, (message as any).uniqueKey, !!(message as any)._isStreaming);
+                      // [MAP_LOOP] 로그 제거됨 (V641.22)
                       
                       // 🔬 V641.5 진단: 스트리밍/완료 메시지 V520 조건 비교 로그 (map 내부 맨 위)
                       const isStreamingMsg = !!(message as any)._isStreaming;
@@ -20079,7 +20091,7 @@ export default function CallNAskUnified({
                       const isLastMsg = msgIndex === messagesForRender.length - 1;
                       // 조건부 로그: 스트리밍 메시지 또는 마지막 메시지만 (스팸 방지)
                       if (isStreamingMsg || isLastMsg) {
-                        console.log(`[🔬 V641.5 RAW] ${isStreamingMsg ? "STREAMING" : "COMPLETED"} msg#${msgIndex}:`, {
+                        if ((window as any).__debugEnabled) console.log(`[🔬 V641.5 RAW] ${isStreamingMsg ? "STREAMING" : "COMPLETED"} msg#${msgIndex}:`, {
                           id: message.id,
                           uniqueKey: (message as any).uniqueKey,
                           _isStreaming: isStreamingMsg,
@@ -20185,7 +20197,7 @@ export default function CallNAskUnified({
                       // 🔬 V641.5 진단: cleanedMessage 생성 후 metadata 유실 확인
                       if (isStreamingMsg || isLastMsg) {
                         const cleanedMeta = (cleanedMessage as any).metadata;
-                        console.log(`[🔬 V641.5 CLEANED] ${isStreamingMsg ? "STREAMING" : "COMPLETED"} msg#${msgIndex}:`, {
+                        if ((window as any).__debugEnabled) console.log(`[🔬 V641.5 CLEANED] ${isStreamingMsg ? "STREAMING" : "COMPLETED"} msg#${msgIndex}:`, {
                           beforeMetadata: !!msgMetadata,
                           afterMetadata: !!cleanedMeta,
                           afterMetadataKeys: cleanedMeta ? Object.keys(cleanedMeta) : [],
@@ -20262,7 +20274,7 @@ export default function CallNAskUnified({
                       // 🔬 V641.3 계측 로그: V520 렌더 분기 진단
                       const isLastTwo = msgIndex >= messagesForRender.length - 2;
                       if ((cleanedMessage as any)._isStreaming || isLastTwo) {
-                        console.log(`[🔬 V641.3 V520 진단] ${(cleanedMessage as any)._isStreaming ? "스트리밍" : "완료"} 메시지:`, {
+                        if ((window as any).__debugEnabled) console.log(`[🔬 V641.3 V520 진단] ${(cleanedMessage as any)._isStreaming ? "스트리밍" : "완료"} 메시지:`, {
                           id: cleanedMessage.id,
                           _isStreaming: !!(cleanedMessage as any)._isStreaming,
                           contentPreview: (cleanedMessage.content || "").substring(0, 120),
@@ -20601,7 +20613,7 @@ export default function CallNAskUnified({
                           {...(() => {
                             const computedKey = `${(message as any).uniqueKey || message.id}-${hasPerspectives ? 'with-perspectives' : 'no-perspectives'}`;
                             if ((message as any)._isStreaming || msgIndex >= messagesForRender.length - 1) {
-                              console.log(`[KEYTRACE] idx=${msgIndex} streaming=${!!(message as any)._isStreaming} id=${message.id} uniqueKey=${(message as any).uniqueKey} computedKey=${computedKey}`);
+                              // [KEYTRACE] 로그 제거됨 (V641.22)
                             }
                             return {};
                           })()}
@@ -20664,7 +20676,7 @@ export default function CallNAskUnified({
                               {(() => {
                                 const renderPath = isVerdictMessage && verdictCharacterName ? 'V520_VERDICT_BLOCK' : (!isVerdictMessage ? 'GENERIC_TEXT_BLOCK' : 'VERDICT_NO_CHARNAME');
                                 // 🔬 V641.10: 항상 출력 (조건 제거)
-                                console.log(`[RENDERPATH] idx=${msgIndex} streaming=${!!(message as any)._isStreaming} path=${renderPath} isVerdict=${isVerdictMessage} verdictCharacter=${verdictCharacterName} effectiveGenre=${effectiveGenreForVerdict} hasWebNovelFormatFlag=${hasWebNovelFormatFlag}`);
+                                // [RENDERPATH] 로그 제거됨 (V641.22)
                                 return null;
                               })()}
 
