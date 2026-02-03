@@ -963,35 +963,37 @@ function SettingDropdown({
   );
 }
 
-function getPresetDescription(preset: GenrePreset, t: (key: string) => string): string {
+// 장르/트롭/시대 한국어 매핑
+const GENRE_LABELS: Record<string, string> = {
+  romance: "로맨스", fantasy: "판타지", action: "액션", drama: "드라마",
+  comedy: "코미디", horror: "호러", mystery: "미스터리", scifi: "SF",
+  thriller: "스릴러", slice_of_life: "일상", adventure: "모험", historical: "사극"
+};
+const TROPE_LABELS: Record<string, string> = {
+  school: "학원물", campus: "캠퍼스", rivals: "라이벌", office: "직장",
+  ceo: "재벌", idol: "아이돌", enemies: "적에서 연인", childhood: "소꿉친구",
+  marriage: "계약결혼", royal: "왕실", vampire: "뱀파이어", werewolf: "늑대인간",
+  magic: "마법", academy: "아카데미", dungeon: "던전", regression: "회귀",
+  reincarnation: "환생", apocalypse: "아포칼립스", zombie: "좀비", secret: "비밀연애",
+  fake: "가짜연애", redemption: "복수극", inheritance: "재벌상속", blind_date: "소개팅"
+};
+const ERA_LABELS: Record<string, string> = {
+  modern: "현대", joseon: "조선시대", medieval: "중세", future: "미래",
+  ancient: "고대", victorian: "빅토리아", edo: "에도시대", war: "전쟁시대"
+};
+
+function getPresetDescription(preset: GenrePreset, _t: (key: string) => string): string {
   const parts: string[] = [];
   
-  // 장르 표시
-  if (preset.genre) {
-    const genreKey = `callnask:myDeluHome.presetDescription.genre.${preset.genre}`;
-    const translatedGenre = t(genreKey);
-    if (translatedGenre !== genreKey) {
-      parts.push(translatedGenre);
-    }
+  if (preset.genre && GENRE_LABELS[preset.genre]) {
+    parts.push(GENRE_LABELS[preset.genre]);
+  }
+  if (preset.trope && TROPE_LABELS[preset.trope]) {
+    parts.push(TROPE_LABELS[preset.trope]);
+  }
+  if (preset.era && ERA_LABELS[preset.era]) {
+    parts.push(ERA_LABELS[preset.era]);
   }
   
-  // trope 표시
-  if (preset.trope) {
-    const tropeKey = `callnask:myDeluHome.presetDescription.trope.${preset.trope}`;
-    const translatedTrope = t(tropeKey);
-    if (translatedTrope !== tropeKey) {
-      parts.push(translatedTrope);
-    }
-  }
-  
-  // 시대 표시
-  if (preset.era) {
-    const eraKey = `callnask:myDeluHome.presetDescription.era.${preset.era}`;
-    const translatedEra = t(eraKey);
-    if (translatedEra !== eraKey) {
-      parts.push(translatedEra);
-    }
-  }
-  
-  return parts.length > 0 ? parts.join(" · ") : (preset.genre || "");
+  return parts.length > 0 ? parts.join(" · ") : "";
 }
