@@ -4384,8 +4384,17 @@ export default function CallNAskUnified({
       });
     };
 
+    // 🔍 DUPTRACE: 리스너 등록 시 bindCount 추적
+    const bindId = Date.now();
+    (window as any).__agentStreamingBindCount = ((window as any).__agentStreamingBindCount || 0) + 1;
+    console.log(`[DUPTRACE_BIND] type=agentStreaming action=ADD bindId=${bindId} bindCount=${(window as any).__agentStreamingBindCount} ts=${Date.now()}`);
+    
     window.addEventListener("agentStreaming", handleAgentStreaming as EventListener);
-    return () => window.removeEventListener("agentStreaming", handleAgentStreaming as EventListener);
+    return () => {
+      (window as any).__agentStreamingBindCount = Math.max(0, ((window as any).__agentStreamingBindCount || 1) - 1);
+      console.log(`[DUPTRACE_BIND] type=agentStreaming action=REMOVE bindId=${bindId} bindCount=${(window as any).__agentStreamingBindCount} ts=${Date.now()}`);
+      window.removeEventListener("agentStreaming", handleAgentStreaming as EventListener);
+    };
   }, []);
 
   // 🎬 V641.1: agentStreamingComplete SSE 이벤트 수신 - 스트리밍 완료 처리
