@@ -16,6 +16,82 @@ const _lastSeqMap = new Map<string, number>(); // streamKey -> lastSeq
 let _activeEsCount = 0; // 현재 활성 EventSource 개수
 
 // ═══════════════════════════════════════════════════════════════════════════════
+// 🔧 V641.33: 누적(Accumulative) vs 델타(Delta) 자동 판별 시스템
+// - 서버가 누적 스트리밍을 보내도 중복 방지
+// - 서버가 델타 스트리밍을 보내도 정상 동작
+// ═══════════════════════════════════════════════════════════════════════════════
+interface StreamState {
+  lastSeq: number;
+  lastText: string;
+  lastLen: number;
+}
+const _streamStateMap = new Map<string, StreamState>(); // streamKey -> state
+
+export function getStreamState(streamKey: string): StreamState {
+  return _streamStateMap.get(streamKey) || { lastSeq: 0, lastText: '', lastLen: 0 };
+}
+
+export function resetStreamState(streamKey: string): void {
+  _streamStateMap.delete(streamKey);
+  _lastSeqMap.delete(streamKey);
+  _recentChunkSigs.delete(streamKey);
+  console.log(`[🔧 V641.33] Stream state reset: ${streamKey}`);
+}
+
+// 🎯 V641.33: 누적/델타 판별 및 정규화 - 실제 "추가된 내용"만 반환
+export function normalizeStreamingContent(
+  streamKey: string, 
+  incomingText: string, 
+  seq: number | undefined
+): { delta: string; isAccumulative: boolean; shouldDrop: boolean } {
+  const state = _streamStateMap.get(streamKey) || { lastSeq: 0, lastText: '', lastLen: 0 };
+  
+  // 1. 완전히 동일한 텍스트면 드롭
+  if (incomingText === state.lastText) {
+    console.log(`[🔧 V641.33 DROP] 동일 텍스트: ${streamKey} len=${incomingText.length}`);
+    return { delta: '', isAccumulative: false, shouldDrop: true };
+  }
+  
+  // 2. seq 중복 체크 (있을 경우만)
+  if (seq !== undefined && seq <= state.lastSeq && seq !== 0) {
+    console.log(`[🔧 V641.33 DROP] seq 중복: ${streamKey} seq=${seq} <= lastSeq=${state.lastSeq}`);
+    return { delta: '', isAccumulative: false, shouldDrop: true };
+  }
+  
+  // 3. 누적(Accumulative) 판별: incoming이 lastText로 시작하고 더 길면 누적
+  const isAccumulative = state.lastText.length > 0 && 
+                         incomingText.length >= state.lastText.length && 
+                         incomingText.startsWith(state.lastText);
+  
+  let delta: string;
+  if (isAccumulative) {
+    // 누적 스트리밍: 새로 추가된 부분만 추출
+    delta = incomingText.slice(state.lastText.length);
+    if (delta.length === 0) {
+      // 추가된 내용이 없으면 드롭
+      console.log(`[🔧 V641.33 DROP] 누적이지만 추가 내용 없음: ${streamKey}`);
+      return { delta: '', isAccumulative: true, shouldDrop: true };
+    }
+  } else {
+    // 델타 스트리밍: 전체가 새 내용
+    delta = incomingText;
+  }
+  
+  // 상태 업데이트
+  _streamStateMap.set(streamKey, {
+    lastSeq: seq ?? state.lastSeq + 1,
+    lastText: isAccumulative ? incomingText : state.lastText + incomingText,
+    lastLen: isAccumulative ? incomingText.length : state.lastLen + incomingText.length
+  });
+  
+  if (seq !== undefined && seq % 50 === 0) {
+    console.log(`[🔧 V641.33] streamKey=${streamKey} seq=${seq} mode=${isAccumulative ? 'ACCUM' : 'DELTA'} deltaLen=${delta.length} totalLen=${_streamStateMap.get(streamKey)?.lastLen}`);
+  }
+  
+  return { delta, isAccumulative, shouldDrop: false };
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
 // 🔧 V641.32: 모듈 레벨 글로벌 EventSource 관리
 // - 각 컴포넌트의 eventSourceRef가 아닌 전역 변수로 단일 ES 보장
 // - 컴포넌트 unmount/remount 시에도 기존 ES를 올바르게 추적
@@ -213,7 +289,7 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
       connectInFlight: _connectInFlight,
       activeEsCount: _activeEsCount
     });
-    console.log("[BUILD_STAMP] V641.32 running - useSSE connect");
+    console.log("[BUILD_STAMP] V641.33 running - useSSE connect");
     
     if (!shouldConnect) {
       // 🔧 V641.32: 글로벌 ES 사용
@@ -334,31 +410,27 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
           
           // 🔍 DUPTRACE: chunk 지문 로깅
           const streamKey = `${groupChatId}:${userTurnId}`;
-          const chunkSig = getChunkSig(partialContent);
-          const seenRecently = checkRecentSig(streamKey, chunkSig);
           const currentEsId = (eventSourceRef.current as any)?._esId || 'unknown';
           const seq = data.seq as number | undefined; // 🔧 V641.21: 서버에서 전송된 seq
           
-          console.log(`[🎬 SSE STREAMING] ${agentName} 부분 응답: ${partialContent.length}자`);
-          console.log(`[DUPTRACE_CHUNK] runId=${getCurrentRunId()} esId=${currentEsId} key=${streamKey} seq=${seq ?? 'N/A'} chunkLen=${partialContent.length} activeEsCount=${getActiveEsCount()} sig="${chunkSig.slice(0, 40)}..." seenRecently=${seenRecently ? 1 : 0} ts=${Date.now()}`);
+          // 🔧 V641.33: 누적/델타 자동 판별 + 중복 방지
+          const { delta, isAccumulative, shouldDrop } = normalizeStreamingContent(streamKey, partialContent, seq);
           
-          // 🔧 V641.21: seq 기반 중복 드롭 (우선 적용)
-          if (shouldDropBySeq(streamKey, seq)) {
+          if (shouldDrop) {
+            // 이미 normalizeStreamingContent에서 로그 출력됨
             return;
           }
           
-          // 🔧 V641.20: 시그니처 기반 중복 드롭 (백업)
-          if (seenRecently) {
-            console.log(`[DUPTRACE_CHUNK] SKIP duplicate chunk (sig): ${chunkSig.slice(0, 20)}...`);
-            return;
+          // 로그 최소화 (매 50번째만)
+          if (seq === undefined || seq % 50 === 0 || seq <= 3) {
+            console.log(`[🎬 V641.33] ${agentName} mode=${isAccumulative ? 'ACCUM' : 'DELTA'} deltaLen=${delta.length} incomingLen=${partialContent.length} seq=${seq ?? 'N/A'}`);
           }
-          
-          addRecentSig(streamKey, chunkSig);
           
           // 🎯 (3) dispatch 직전 로그
-          console.log(`[📤 V641.31 DISPATCH] gid=${gid} len=${partialContent.length} seq=${seq ?? 'N/A'}`);
+          console.log(`[📤 V641.33 DISPATCH] gid=${gid} deltaLen=${delta.length} seq=${seq ?? 'N/A'} mode=${isAccumulative ? 'ACCUM' : 'DELTA'}`);
           
           // 커스텀 이벤트로 컴포넌트에 전달 (실시간 업데이트)
+          // 🔧 V641.33: delta만 전송 (누적 모드에서도 추가된 부분만)
           const streamingEvent = new CustomEvent('agentStreaming', {
             detail: {
               groupChatId: gid,
@@ -366,9 +438,10 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
               agentName,
               agentIcon,
               agentColor,
-              partialContent,
+              partialContent: delta, // 🔧 V641.33: delta로 변경 (원본: partialContent)
               userTurnId,
-              _duptrace: { runId: getCurrentRunId(), esId: currentEsId, sig: chunkSig }
+              isAccumulative, // 🔧 V641.33: 모드 정보 추가
+              _duptrace: { runId: getCurrentRunId(), esId: currentEsId, seq }
             }
           });
           window.dispatchEvent(streamingEvent);

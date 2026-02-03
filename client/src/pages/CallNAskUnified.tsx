@@ -2581,7 +2581,7 @@ export default function CallNAskUnified({
 }: CallNAskUnifiedProps) {
   // V641.22: Debug Kill Switch 초기화
   useEffect(() => {
-  console.log("[BUILD_STAMP] V641.32 running - CallNAskUnified");
+  console.log("[BUILD_STAMP] V641.33 running - CallNAskUnified");
     const params = new URLSearchParams(window.location.search);
     const debugEnabled = params.get('debug') === '1';
     (window as any).__debugEnabled = debugEnabled;
@@ -4402,38 +4402,17 @@ export default function CallNAskUnified({
       // 🎬 V641.2: 최신 스트리밍 키 추적 (안정된 key 사용)
       setLatestStreamingKey(stableKey);
 
+      // 🔧 V641.33: useSSE에서 이미 delta만 전송하므로 단순 append만 수행
+      // 누적/델타 판별은 useSSE의 normalizeStreamingContent에서 처리됨
       setStreamingByKey((prev) => {
         const current = prev[stableKey] ?? "";
-        const prevLen = current.length;
-        const incomingLen = incoming.length;
-
-        // 🔧 V641.21: 버퍼 모드 결정 로직 (상세 로깅)
-        const startsWithCurrent = current.length > 0 && incoming.startsWith(current);
-        const isFullBuffer = incomingLen >= prevLen && incoming.includes(current);
+        const next = current + incoming; // 🔧 V641.33: 항상 append (incoming은 이미 delta)
         
-        let mode: string;
-        let next: string;
-        let overlapLen = 0;
-        
-        if (isFullBuffer) {
-          mode = 'REPLACE';
-          next = incoming;
-        } else if (startsWithCurrent) {
-          // incoming이 current로 시작 → 누적본이므로 교체
-          mode = 'OVERLAP_TRIM';
-          overlapLen = current.length;
-          next = incoming;
-        } else {
-          mode = 'APPEND';
-          next = current + incoming;
-        }
-        const nextLen = next.length;
-
-        // 🔍 V641.22: chunk 통계 기록 (로그 제한과 무관하게 항상 실행)
-        if ((window as any).__debugEnabled) {
-          import('@/utils/debugLogger').then(({ recordChunk }) => {
-            recordChunk(incomingLen, mode);
-          });
+        // 🔍 V641.33: 간소화된 로그 (매 50번째만)
+        const chunkCount = ((window as any).__chunkCount || 0) + 1;
+        (window as any).__chunkCount = chunkCount;
+        if (chunkCount % 50 === 0 || chunkCount <= 3) {
+          console.log(`[🔧 V641.33 APPEND] key=${stableKey} prevLen=${current.length} deltaLen=${incoming.length} totalLen=${next.length}`);
         }
 
         return { ...prev, [stableKey]: next };

@@ -3997,21 +3997,10 @@ ${hasAnyCanonLock ? `   - Canon Lock characters: May use biblical expressions
         senderType: 'agent' as const
       });
 
-      // 에이전트 정보 조회
-      const agent = await storage.getAgent(messageData.agentId);
-
-      // 즉시 브로드캐스트 (agent 정보 포함)
-      const { broadcastWithEventId } = await import('./broadcast');
-      broadcastWithEventId('group_chat_message', {
-        groupChatId: groupChatId,
-        message: {
-          ...savedMessage,
-          agent
-        }
-      }, `group_chat_message_${groupChatId}_${savedMessage.id}`);
-
+      // 🔧 V641.33: storage.createGroupChatMessage에서 이미 broadcast하므로 중복 제거
+      // 이전: broadcastWithEventId로 추가 broadcast → 중복 메시지 원인
       const elapsedFromStart = startTime ? Date.now() - startTime : 0;
-      console.log(`[⚡ 즉시 브로드캐스트] ${messageData.agentName} (${elapsedFromStart}ms, ID=${savedMessage.id}): ${finalContent.substring(0, 50)}...`);
+      console.log(`[💾 V641.33] 메시지 저장 완료: ${messageData.agentName} (${elapsedFromStart}ms, ID=${savedMessage.id})`);
 
       return savedMessage.id; // 저장된 메시지 ID 반환
 
