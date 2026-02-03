@@ -1,5 +1,5 @@
 import { useEffect, useRef, useReducer } from 'react';
-import { isDebugEnabled, logESLifecycle, logSeqDrop, logSeqOk, startDebugSession, endDebugSession } from '@/utils/debugLogger';
+import { isDebugEnabled, logESLifecycle, startDebugSession, endDebugSession } from '@/utils/debugLogger';
 import { flushSync } from 'react-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { cleanAgentName, isValidAgentName } from '@/utils/streamParser';
@@ -186,9 +186,15 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
       return;
     }
 
+    // 🔧 V641.23: 기존 연결이 있으면 먼저 닫기 (React cleanup 타이밍 문제 해결)
+    // React useEffect cleanup은 새 effect 실행 후에 호출되므로, 
+    // 여기서 명시적으로 먼저 닫아야 dual connection 방지됨
     if (eventSourceRef.current) {
-      console.log('[✅ SSE] 이미 연결되어 있음 - 스킵');
-      return;
+      const closingEsId = (eventSourceRef.current as any)._esId || 'unknown';
+      console.log(`[🔄 SSE] 기존 연결(esId=${closingEsId}) 먼저 닫기 - 새 연결 전 정리`);
+      decrementActiveEs();
+      eventSourceRef.current.close();
+      eventSourceRef.current = null;
     }
 
     const esId = ++_esIdCounter;
@@ -614,8 +620,8 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
     return () => {
       console.log('[🧹 SSE CLEANUP] useEffect 정리 함수 실행');
       if (eventSourceRef.current) {
-        const closingEsId = (eventSourceRef.current as any)._esId || 'unknown';
-        const closingRoom = activeGroupChatIdRef.current || 'unknown';
+        const closingEsId = String((eventSourceRef.current as any)._esId || 'unknown');
+        const closingRoom = String(activeGroupChatIdRef.current || 'unknown');
         decrementActiveEs(); // 🔧 V641.21: activeEsCount 감소
         console.log('[🛑 SSE] EventSource 연결 종료 중...');
         // V641.22: Debug Logger 사용

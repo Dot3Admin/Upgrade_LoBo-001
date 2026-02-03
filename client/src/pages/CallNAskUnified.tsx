@@ -20617,14 +20617,6 @@ export default function CallNAskUnified({
 
                       return (
                         <Fragment
-                          // 🔬 V641.8: KEYTRACE 로그 - React key 비교
-                          {...(() => {
-                            const computedKey = `${(message as any).uniqueKey || message.id}-${hasPerspectives ? 'with-perspectives' : 'no-perspectives'}`;
-                            if ((message as any)._isStreaming || msgIndex >= messagesForRender.length - 1) {
-                              // [KEYTRACE] 로그 제거됨 (V641.22)
-                            }
-                            return {};
-                          })()}
                           // 🔬 V641.13 DEBUG: computedKey 강제 실험 - uniqueKey만 사용
                           key={(message as any).uniqueKey || message.id}
                         >
