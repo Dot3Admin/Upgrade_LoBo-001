@@ -3,6 +3,47 @@ import { flushSync } from 'react-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { cleanAgentName, isValidAgentName } from '@/utils/streamParser';
 
+// ═══════════════════════════════════════════════════════════════════════════════
+// 🔍 DUPTRACE: 중복 콘텐츠 디버깅용 전역 카운터 및 상태
+// ═══════════════════════════════════════════════════════════════════════════════
+let _esIdCounter = 0;
+let _currentRunId = '';
+const _recentChunkSigs = new Map<string, string[]>(); // key -> 최근 50개 시그니처
+
+// runId 생성 함수 (생성 버튼 클릭 시 호출)
+export function initDuptraceRunId(): string {
+  _currentRunId = Date.now().toString(36);
+  console.log(`[DUPTRACE_INIT] runId=${_currentRunId} ts=${Date.now()}`);
+  return _currentRunId;
+}
+
+export function getCurrentRunId(): string {
+  return _currentRunId || 'norun';
+}
+
+// chunk 시그니처 생성 (head60 + tail60)
+function getChunkSig(content: string): string {
+  if (!content) return 'EMPTY';
+  const head = content.slice(0, 60).replace(/\n/g, '\\n');
+  const tail = content.slice(-60).replace(/\n/g, '\\n');
+  return `${head}...${tail}`;
+}
+
+// 최근 시그니처에 있는지 확인
+function checkRecentSig(key: string, sig: string): boolean {
+  const sigs = _recentChunkSigs.get(key) || [];
+  return sigs.includes(sig);
+}
+
+// 시그니처 추가
+function addRecentSig(key: string, sig: string): void {
+  let sigs = _recentChunkSigs.get(key) || [];
+  sigs.push(sig);
+  if (sigs.length > 50) sigs = sigs.slice(-50);
+  _recentChunkSigs.set(key, sigs);
+}
+// ═══════════════════════════════════════════════════════════════════════════════
+
 interface MessageWithSequence {
   groupChatId: number;
   message: any;
@@ -116,12 +157,22 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
       return;
     }
 
+    const esId = ++_esIdCounter;
+    const room = activeGroupChatIdRef.current || 'unknown';
     console.log('[🚀 SSE] 새 EventSource 연결 시작...');
+    console.log(`[ES_LIFECYCLE] runId=${getCurrentRunId()} OPEN esId=${esId} room=${room} url=/events ts=${Date.now()}`);
+    
     const eventSource = new EventSource('/events');
     eventSourceRef.current = eventSource;
+    (eventSource as any)._esId = esId; // esId 저장
 
     eventSource.onopen = () => {
       console.log('[🔗 SSE OPENED] Connection established for real-time updates');
+      console.log(`[ES_LIFECYCLE] runId=${getCurrentRunId()} CONNECTED esId=${esId} room=${room} readyState=${eventSource.readyState}`);
+    };
+    
+    eventSource.onerror = (err) => {
+      console.log(`[ES_LIFECYCLE] runId=${getCurrentRunId()} ERROR esId=${esId} room=${room} readyState=${eventSource.readyState}`);
     };
 
     eventSource.onmessage = (event) => {
@@ -183,7 +234,16 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
             return;
           }
           
+          // 🔍 DUPTRACE: chunk 지문 로깅
+          const streamKey = `${groupChatId}:${userTurnId}`;
+          const chunkSig = getChunkSig(partialContent);
+          const seenRecently = checkRecentSig(streamKey, chunkSig);
+          const currentEsId = (eventSourceRef.current as any)?._esId || 'unknown';
+          
           console.log(`[🎬 SSE STREAMING] ${agentName} 부분 응답: ${partialContent.length}자`);
+          console.log(`[DUPTRACE_CHUNK] runId=${getCurrentRunId()} esId=${currentEsId} key=${streamKey} chunkLen=${partialContent.length} sig="${chunkSig.slice(0, 40)}..." seenRecently=${seenRecently ? 1 : 0} ts=${Date.now()}`);
+          
+          addRecentSig(streamKey, chunkSig);
           
           // 커스텀 이벤트로 컴포넌트에 전달 (실시간 업데이트)
           const streamingEvent = new CustomEvent('agentStreaming', {
@@ -194,7 +254,8 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
               agentIcon,
               agentColor,
               partialContent,
-              userTurnId
+              userTurnId,
+              _duptrace: { runId: getCurrentRunId(), esId: currentEsId, sig: chunkSig }
             }
           });
           window.dispatchEvent(streamingEvent);
@@ -230,7 +291,10 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
             return;
           }
           
+          const completeKey = `${groupChatId}:${userTurnId}`;
+          const currentEsId = (eventSourceRef.current as any)?._esId || 'unknown';
           console.log(`[🎬 SSE COMPLETE] ${agentName} 스트리밍 완료 (${finalLength}자)`);
+          console.log(`[DUPTRACE_COMPLETE] runId=${getCurrentRunId()} esId=${currentEsId} key=${completeKey} finalLen=${finalLength} ts=${Date.now()}`);
           
           // 커스텀 이벤트로 컴포넌트에 전달 (스트리밍 정리)
           const completeEvent = new CustomEvent('agentStreamingComplete', {
@@ -239,7 +303,8 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
               agentId,
               agentName,
               userTurnId,
-              finalLength
+              finalLength,
+              _duptrace: { runId: getCurrentRunId(), esId: currentEsId }
             }
           });
           window.dispatchEvent(completeEvent);
@@ -302,8 +367,11 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
           
           const sequence = sequenceCounterRef.current++;
           const eventId = data.eventId || `${groupChatId}_${message.id}_${sequence}`;
+          const msgContentLen = message.content?.length || 0;
+          const uniqueKey = message.messageKey || `${groupChatId}:${message.id}`;
           
           console.log(`[🚀 SSE MESSAGE] 그룹채팅 ${groupChatId} - 메시지 ${message.id} 수신 (seq: ${sequence}, key: ${message.messageKey})`);
+          console.log(`[DUPTRACE_DB] runId=${getCurrentRunId()} id=${message.id} uniqueKey=${uniqueKey} len=${msgContentLen} seq=${sequence} ts=${Date.now()}`);
           
           dispatch({
             type: 'ADD_MESSAGE',
@@ -499,7 +567,10 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
     return () => {
       console.log('[🧹 SSE CLEANUP] useEffect 정리 함수 실행');
       if (eventSourceRef.current) {
+        const closingEsId = (eventSourceRef.current as any)._esId || 'unknown';
+        const closingRoom = activeGroupChatIdRef.current || 'unknown';
         console.log('[🛑 SSE] EventSource 연결 종료 중...');
+        console.log(`[ES_LIFECYCLE] runId=${getCurrentRunId()} CLOSE esId=${closingEsId} room=${closingRoom} reason=unmount ts=${Date.now()}`);
         eventSourceRef.current.close();
         eventSourceRef.current = null;
         console.log('[✅ SSE] 연결 종료 완료');

@@ -117,7 +117,7 @@ import { TeaserCarousel, type TeaserCard } from "@/components/TeaserCarousel";
 import { COUNTRY_CONFIGS, type CountryCode } from "@/lib/countryConfig";
 import { getDisclaimerContent } from "@/lib/disclaimerTerms";
 import { useToast } from "@/hooks/use-toast";
-import { useSSE } from "@/hooks/useSSE";
+import { useSSE, initDuptraceRunId, getCurrentRunId } from "@/hooks/useSSE";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type {
@@ -4368,13 +4368,17 @@ export default function CallNAskUnified({
 
       setStreamingByKey((prev) => {
         const current = prev[stableKey] ?? "";
+        const prevLen = current.length;
+        const incomingLen = incoming.length;
 
         // 안전장치: incoming이 current를 포함하면 "누적본(full)"일 가능성 → 교체
         // 그렇지 않으면 delta로 보고 append
-        const next =
-          incoming.length >= current.length && incoming.includes(current)
-            ? incoming
-            : current + incoming;
+        const isFullBuffer = incomingLen >= prevLen && incoming.includes(current);
+        const next = isFullBuffer ? incoming : current + incoming;
+        const nextLen = next.length;
+
+        // 🔍 DUPTRACE: 버퍼 누적 상태 로깅
+        console.log(`[DUPTRACE_BUFFER] runId=${getCurrentRunId()} key=${stableKey} prevLen=${prevLen} incomingLen=${incomingLen} nextLen=${nextLen} isFullBuffer=${isFullBuffer ? 1 : 0} ts=${Date.now()}`);
 
         return { ...prev, [stableKey]: next };
       });
@@ -13198,6 +13202,8 @@ export default function CallNAskUnified({
 
   const sendMessageMutation = useMutation({
     mutationFn: async (content: string) => {
+      // 🔍 DUPTRACE: 생성 시작 시점에 runId 초기화
+      initDuptraceRunId();
       // 🎬 V59.0: 사용자 입력 시 Watch Mode 중단
       if (watchStateRef.current === "running") {
         stopWatchLoop();
