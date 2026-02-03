@@ -175,6 +175,7 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
     const shouldConnect = isAuthenticated || isGuestEmbedPath || forceConnect;
     
     console.log('[🔄 SSE EFFECT] useEffect 실행 - isAuthenticated:', isAuthenticated, 'path:', pathToCheck, 'isGuestEmbedPath:', isGuestEmbedPath, 'forceConnect:', forceConnect, 'shouldConnect:', shouldConnect);
+    console.log("[BUILD_STAMP] V641.23 running - useSSE connect");
     
     if (!shouldConnect) {
       if (eventSourceRef.current) {
@@ -617,20 +618,29 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
       }
     };
 
+    // 🔧 V641.24: closure로 THIS EventSource를 캡처 (cleanup이 잘못된 ES 닫는 버그 방지)
+    // React는 new effect 실행 후 old cleanup을 실행함
+    // 만약 pre-cleanup이 ref를 업데이트했다면, old cleanup이 NEW ES를 닫으면 안 됨
+    const thisEventSource = eventSource;
+    const thisEsId = esId;
+    
     return () => {
-      console.log('[🧹 SSE CLEANUP] useEffect 정리 함수 실행');
-      if (eventSourceRef.current) {
-        const closingEsId = String((eventSourceRef.current as any)._esId || 'unknown');
+      console.log(`[🧹 SSE CLEANUP] useEffect 정리 함수 실행 (esId=${thisEsId})`);
+      // 🔧 V641.24: ref가 아직 THIS EventSource를 가리키는 경우에만 닫기
+      // pre-cleanup이 이미 닫고 새 ES로 대체했다면, 이 cleanup은 아무것도 안 함
+      if (eventSourceRef.current === thisEventSource) {
         const closingRoom = String(activeGroupChatIdRef.current || 'unknown');
         decrementActiveEs(); // 🔧 V641.21: activeEsCount 감소
-        console.log('[🛑 SSE] EventSource 연결 종료 중...');
+        console.log(`[🛑 SSE] EventSource 연결 종료 중 (esId=${thisEsId})...`);
         // V641.22: Debug Logger 사용
         if (isDebugEnabled()) {
-          logESLifecycle('CLOSE', closingEsId, closingRoom, getActiveEsCount(), 'unmount');
+          logESLifecycle('CLOSE', String(thisEsId), closingRoom, getActiveEsCount(), 'unmount');
         }
-        eventSourceRef.current.close();
+        thisEventSource.close();
         eventSourceRef.current = null;
         console.log('[✅ SSE] 연결 종료 완료');
+      } else {
+        console.log(`[⏭️ SSE CLEANUP SKIP] esId=${thisEsId} - 이미 pre-cleanup으로 대체됨`);
       }
       dispatch({ type: 'CLEAR_ALL' });
     };

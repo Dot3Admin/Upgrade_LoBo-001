@@ -2574,6 +2574,7 @@ export default function CallNAskUnified({
 }: CallNAskUnifiedProps) {
   // V641.22: Debug Kill Switch 초기화
   useEffect(() => {
+  console.log("[BUILD_STAMP] V641.23 running - CallNAskUnified");
     const params = new URLSearchParams(window.location.search);
     const debugEnabled = params.get('debug') === '1';
     (window as any).__debugEnabled = debugEnabled;
