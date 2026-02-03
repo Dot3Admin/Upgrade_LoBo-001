@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { useTranslation } from 'react-i18next';
 import type { CharacterMetadata } from '@shared/schema';
+import { extractAllCharacterMetadata } from '@shared/characterAnonymizer';
 
 // 🚀 GA4: content_share_click - 공유 버튼 클릭 (모달 열림)
 const trackContentShareClick = (contentId: string): void => {
@@ -93,6 +94,7 @@ export function SafeShareModal({
   const [previewOpened, setPreviewOpened] = useState(false);
 
   // V561: fanfic prop을 사용하여 직접 공유 생성 (closure 문제 해결)
+  // V644: characterMetadata 및 storyTemplate 생성하여 익명화 지원
   const createShareFromFanfic = useCallback(async (targetFanfic: SafeShareFanfic): Promise<string | null> => {
     try {
       const authorUuid = localStorage.getItem("summon_author_uuid_v2") ||
@@ -105,6 +107,19 @@ export function SafeShareModal({
         senderName: turn.speaker,
         createdAt: targetFanfic.updatedAt || new Date().toISOString(),
       }));
+
+      // V644: 캐릭터 메타데이터 생성 (익명화용)
+      // 서버에서 characterMetadata를 사용하여 storyTemplate을 자동 생성함
+      let characterMetadata: CharacterMetadata[] | undefined;
+      
+      if (targetFanfic.characters && targetFanfic.characters.length > 0) {
+        characterMetadata = extractAllCharacterMetadata(targetFanfic.characters);
+        
+        console.log('[V644] SafeShareModal 캐릭터 메타데이터 생성:', {
+          charCount: characterMetadata.length,
+          chars: characterMetadata.map(c => ({ key: c.charKey, name: c.displayName })),
+        });
+      }
 
       const response = await fetch("/api/share", {
         method: "POST",
@@ -121,6 +136,8 @@ export function SafeShareModal({
           },
           createdBy: "guest",
           authorId: authorUuid,
+          // V644: 익명화 데이터 추가 - 서버에서 storyTemplate 자동 생성
+          characterMetadata,
         }),
       });
 
