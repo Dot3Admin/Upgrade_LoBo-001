@@ -16,7 +16,7 @@ const _lastSeqMap = new Map<string, number>(); // streamKey -> lastSeq
 let _activeEsCount = 0; // 현재 활성 EventSource 개수
 
 // ═══════════════════════════════════════════════════════════════════════════════
-// 🔧 V641.25: 모듈 레벨 글로벌 EventSource 관리
+// 🔧 V641.32: 모듈 레벨 글로벌 EventSource 관리
 // - 각 컴포넌트의 eventSourceRef가 아닌 전역 변수로 단일 ES 보장
 // - 컴포넌트 unmount/remount 시에도 기존 ES를 올바르게 추적
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -32,12 +32,12 @@ export function getGlobalEventSource(): EventSource | null {
 export function closeGlobalEventSource(reason: string): void {
   if (_globalEventSource) {
     const closingEsId = _globalEsId;
-    console.log(`[🔄 V641.25 GLOBAL_CLOSE] esId=${closingEsId} reason=${reason} activeEsCount=${_activeEsCount}`);
+    console.log(`[🔄 V641.32 GLOBAL_CLOSE] esId=${closingEsId} reason=${reason} activeEsCount=${_activeEsCount}`);
     decrementActiveEs();
     _globalEventSource.close();
     _globalEventSource = null;
     _globalEsId = 0;
-    console.log(`[✅ V641.25 GLOBAL_CLOSED] esId=${closingEsId} activeEsCount=${_activeEsCount}`);
+    console.log(`[✅ V641.32 GLOBAL_CLOSED] esId=${closingEsId} activeEsCount=${_activeEsCount}`);
   }
 }
 
@@ -200,7 +200,7 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
     // 🎯 V66.1: forceConnect가 true이면 무조건 연결 (watchMode 활성화 시)
     const shouldConnect = isAuthenticated || isGuestEmbedPath || forceConnect;
     
-    // 🔧 V641.25: 디버깅용 effect 실행 추적
+    // 🔧 V641.32: 디버깅용 effect 실행 추적
     const effectRunId = ++_effectRunCounter;
     console.log(`[SSE_DECISION] effectRunId=${effectRunId}`, {
       path: pathToCheck,
@@ -213,10 +213,10 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
       connectInFlight: _connectInFlight,
       activeEsCount: _activeEsCount
     });
-    console.log("[BUILD_STAMP] V641.25 running - useSSE connect");
+    console.log("[BUILD_STAMP] V641.32 running - useSSE connect");
     
     if (!shouldConnect) {
-      // 🔧 V641.25: 글로벌 ES 사용
+      // 🔧 V641.32: 글로벌 ES 사용
       if (_globalEventSource) {
         console.log('[🔒 SSE] 연결 조건 불충족 - 글로벌 연결 종료');
         closeGlobalEventSource('shouldConnect=false');
@@ -226,13 +226,13 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
       return;
     }
 
-    // 🔧 V641.25: 연결 중 락 체크 - 이미 연결 진행 중이면 스킵
+    // 🔧 V641.32: 연결 중 락 체크 - 이미 연결 진행 중이면 스킵
     if (_connectInFlight) {
       console.log(`[⏭️ SSE SKIP] effectRunId=${effectRunId} - 연결 진행 중 (connectInFlight=true)`);
       return;
     }
 
-    // 🔧 V641.25: 글로벌 ES가 이미 있고 열려있으면 재사용 (중복 연결 방지)
+    // 🔧 V641.32: 글로벌 ES가 이미 있고 열려있으면 재사용 (중복 연결 방지)
     // URL이 항상 /events이므로 room 변경만으로는 재연결 불필요
     if (_globalEventSource && _globalEventSource.readyState !== EventSource.CLOSED) {
       console.log(`[♻️ SSE REUSE] effectRunId=${effectRunId} esId=${_globalEsId} - 기존 글로벌 ES 재사용 (room 변경만)`);
@@ -240,12 +240,12 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
       return;
     }
 
-    // 🔧 V641.25: 기존 글로벌 ES가 있으면 먼저 닫기
+    // 🔧 V641.32: 기존 글로벌 ES가 있으면 먼저 닫기
     if (_globalEventSource) {
       closeGlobalEventSource('new_connect_needed');
     }
 
-    // 🔧 V641.25: 연결 시작 - 락 설정
+    // 🔧 V641.32: 연결 시작 - 락 설정
     _connectInFlight = true;
 
     const esId = ++_esIdCounter;
@@ -256,7 +256,7 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
     
     const eventSource = new EventSource('/events');
     
-    // 🔧 V641.25: 글로벌 및 로컬 ref 모두 업데이트
+    // 🔧 V641.32: 글로벌 및 로컬 ref 모두 업데이트
     _globalEventSource = eventSource;
     _globalEsId = esId;
     eventSourceRef.current = eventSource;
@@ -265,13 +265,13 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
     eventSource.onopen = () => {
       console.log('[🔗 SSE OPENED] Connection established for real-time updates');
       console.log(`[ES_LIFECYCLE] runId=${getCurrentRunId()} CONNECTED esId=${esId} room=${room} readyState=${eventSource.readyState}`);
-      // 🔧 V641.25: 연결 완료 - 락 해제
+      // 🔧 V641.32: 연결 완료 - 락 해제
       _connectInFlight = false;
     };
     
     eventSource.onerror = (err) => {
       console.log(`[ES_LIFECYCLE] runId=${getCurrentRunId()} ERROR esId=${esId} room=${room} readyState=${eventSource.readyState}`);
-      // 🔧 V641.25: 에러 시에도 락 해제
+      // 🔧 V641.32: 에러 시에도 락 해제
       _connectInFlight = false;
     };
 
@@ -673,13 +673,13 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
       }
     };
 
-    // 🔧 V641.25: closure로 THIS esId를 캡처
+    // 🔧 V641.32: closure로 THIS esId를 캡처
     const thisEsId = esId;
     
     return () => {
       console.log(`[🧹 SSE CLEANUP] useEffect 정리 함수 실행 (esId=${thisEsId}, globalEsId=${_globalEsId})`);
       
-      // 🔧 V641.25: 글로벌 ES가 이 cleanup의 esId와 일치하는 경우에만 닫기
+      // 🔧 V641.32: 글로벌 ES가 이 cleanup의 esId와 일치하는 경우에만 닫기
       // 이미 새 ES로 교체되었거나 재사용 중이면 스킵
       if (_globalEsId === thisEsId && _globalEventSource) {
         const closingRoom = String(activeGroupChatIdRef.current || 'unknown');
