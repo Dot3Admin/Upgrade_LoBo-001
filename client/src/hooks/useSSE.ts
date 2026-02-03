@@ -243,6 +243,13 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
           console.log(`[🎬 SSE STREAMING] ${agentName} 부분 응답: ${partialContent.length}자`);
           console.log(`[DUPTRACE_CHUNK] runId=${getCurrentRunId()} esId=${currentEsId} key=${streamKey} chunkLen=${partialContent.length} sig="${chunkSig.slice(0, 40)}..." seenRecently=${seenRecently ? 1 : 0} ts=${Date.now()}`);
           
+          // 🔧 V641.20: 중복 청크 건너뛰기 - 167x 중복 버그 수정
+          // seenRecently=true면 이미 처리된 청크이므로 dispatch하지 않음
+          if (seenRecently) {
+            console.log(`[DUPTRACE_CHUNK] SKIP duplicate chunk: ${chunkSig.slice(0, 20)}...`);
+            return;
+          }
+          
           addRecentSig(streamKey, chunkSig);
           
           // 커스텀 이벤트로 컴포넌트에 전달 (실시간 업데이트)
