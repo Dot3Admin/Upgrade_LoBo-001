@@ -305,62 +305,26 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
             return;
           }
           
-          // 🔧 V641.29: 4가지 규칙 적용
-          // 1. activeId 없어도 드롭하지 않음 - 일단 처리
-          // 2. 이벤트 payload의 groupChatId를 신뢰 가능한 단일 소스로 사용
-          // 3. 최초 1회만 세팅 후 락 (덮어쓰기 금지)
-          // 4. 검증 로그 2개 추가
-          
-          const currentPath = window.location.pathname;
+          // 🔧 V641.30: 단순화된 로직 - 드롭 금지 + 최초 1회 락
           const activeIdBefore = activeGroupChatIdRef.current;
           
-          // 🎯 규칙 2: 이벤트 payload의 groupChatId가 1순위 신뢰 소스
-          // fallback: URL path에서 추출
-          let extractedId: number | null = null;
-          if (groupChatId) {
-            extractedId = groupChatId; // 이벤트 payload에서 추출 (1순위)
-          } else {
-            // fallback: URL path에서 추출
-            const groupChatMatch = currentPath.match(/^\/group-chat\/(\d+)/);
-            const callnaskNumericMatch = currentPath.match(/^\/callnask\/(\d+)/);
-            if (groupChatMatch) extractedId = parseInt(groupChatMatch[1]);
-            else if (callnaskNumericMatch) extractedId = parseInt(callnaskNumericMatch[1]);
-          }
-          
+          // 🎯 규칙 1+2: data.groupChatId가 유일한 신뢰 소스 (조기 return 없음)
           // 🎯 규칙 3: 최초 1회만 세팅 + 이후 변경 금지 (락)
-          if (!activeGroupChatIdRef.current && extractedId) {
-            activeGroupChatIdRef.current = extractedId;
-            // 🎯 규칙 4(a): 첫 스트리밍 chunk 수신 시 로그
-            console.log(`[🔐 V641.29 LOCK] activeGroupChatIdRef 최초 설정: extractedId=${extractedId}, activeIdBefore=${activeIdBefore}, activeIdAfter=${activeGroupChatIdRef.current}, source=${groupChatId ? 'event.groupChatId' : 'URL'}`);
+          if (!activeGroupChatIdRef.current && typeof groupChatId === 'number') {
+            activeGroupChatIdRef.current = groupChatId;
+            console.log(`[🔐 V641.30 LOCK] activeGroupChatIdRef 최초 설정: groupChatId=${groupChatId}, before=${activeIdBefore}, after=${activeGroupChatIdRef.current}`);
           }
           
-          const effectiveActiveId = activeGroupChatIdRef.current;
-          
-          // 🎯 규칙 4(b): 스트리밍 이벤트 누적 카운트 (10개 단위)
+          // 🎯 규칙 4(b): 스트리밍 이벤트 누적 카운트
           const streamCountKey = `streamCount_${groupChatId}`;
           const prevCount = (window as any)[streamCountKey] || 0;
           const newCount = prevCount + 1;
           (window as any)[streamCountKey] = newCount;
           if (newCount === 1 || newCount % 10 === 0) {
-            console.log(`[📊 V641.29 COUNT] groupChatId=${groupChatId} 스트리밍 이벤트 누적: ${newCount}개`);
+            console.log(`[📊 V641.30 COUNT] groupChatId=${groupChatId} 스트리밍 chunk: ${newCount}개`);
           }
           
-          // 경로 매칭 (group-chat, embed 등 다른 모드 지원)
-          const groupChatMatch = currentPath.match(/^\/group-chat\/(\d+)/);
-          const embedMatch = currentPath.match(/^\/embed\/([^/]+)/);
-          const callnaskNumericMatch = currentPath.match(/^\/callnask\/(\d+)/);
-          
-          // 🎯 규칙 1: activeId 없어도 드롭하지 않음 - effectiveActiveId 또는 이벤트 groupChatId로 매칭
-          const isOnThisGroupChat = 
-            (effectiveActiveId && effectiveActiveId === groupChatId) ||
-            (groupChatMatch && parseInt(groupChatMatch[1]) === groupChatId) ||
-            (callnaskNumericMatch && parseInt(callnaskNumericMatch[1]) === groupChatId) ||
-            embedMatch ||
-            (!effectiveActiveId && groupChatId); // activeId 없어도 이벤트에 groupChatId 있으면 처리
-          
-          if (!isOnThisGroupChat) {
-            return;
-          }
+          // 🎯 세팅 후에도 이번 chunk를 정상 처리 (return 없음, 바로 이어서 처리)
           
           // 🔍 DUPTRACE: chunk 지문 로깅
           const streamKey = `${groupChatId}:${userTurnId}`;
@@ -403,43 +367,13 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
           // 🎬 Step 43: 스트리밍 완료 신호 - streamingByTurn 정리
           const { groupChatId, agentId, agentName, userTurnId, finalLength } = data;
           
-          // 🔧 V641.29: 4가지 규칙 적용 (complete 핸들러)
-          const currentPath = window.location.pathname;
-          
-          // 🎯 규칙 2: 이벤트 payload의 groupChatId가 1순위 신뢰 소스
-          let extractedId: number | null = null;
-          if (groupChatId) {
-            extractedId = groupChatId;
-          } else {
-            const groupChatMatch = currentPath.match(/^\/group-chat\/(\d+)/);
-            const callnaskNumericMatch = currentPath.match(/^\/callnask\/(\d+)/);
-            if (groupChatMatch) extractedId = parseInt(groupChatMatch[1]);
-            else if (callnaskNumericMatch) extractedId = parseInt(callnaskNumericMatch[1]);
+          // 🔧 V641.30: 단순화된 로직 - complete도 드롭 금지
+          // 🎯 최초 1회만 세팅 (락) - chunk에서 이미 세팅되었을 가능성 높음
+          if (!activeGroupChatIdRef.current && typeof groupChatId === 'number') {
+            activeGroupChatIdRef.current = groupChatId;
           }
           
-          // 🎯 규칙 3: 최초 1회만 세팅 + 이후 변경 금지 (락)
-          if (!activeGroupChatIdRef.current && extractedId) {
-            activeGroupChatIdRef.current = extractedId;
-          }
-          
-          const effectiveActiveId = activeGroupChatIdRef.current;
-          
-          // 경로 매칭
-          const groupChatMatch = currentPath.match(/^\/group-chat\/(\d+)/);
-          const embedMatch = currentPath.match(/^\/embed\/([^/]+)/);
-          const callnaskNumericMatch = currentPath.match(/^\/callnask\/(\d+)/);
-          
-          // 🎯 규칙 1: activeId 없어도 드롭하지 않음
-          const isOnThisGroupChat = 
-            (effectiveActiveId && effectiveActiveId === groupChatId) ||
-            (groupChatMatch && parseInt(groupChatMatch[1]) === groupChatId) ||
-            (callnaskNumericMatch && parseInt(callnaskNumericMatch[1]) === groupChatId) ||
-            embedMatch ||
-            (!effectiveActiveId && groupChatId);
-          
-          if (!isOnThisGroupChat) {
-            return;
-          }
+          // 🎯 조기 return 없음 - complete 신호도 항상 처리
           
           const completeKey = `${groupChatId}:${userTurnId}`;
           const currentEsId = (eventSourceRef.current as any)?._esId || 'unknown';
