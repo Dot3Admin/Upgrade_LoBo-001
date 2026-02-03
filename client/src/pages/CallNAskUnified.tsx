@@ -2560,7 +2560,7 @@ function MountTracker({ tag }: { tag: string }) {
   if ((window as any).__debugEnabled) console.log('[TRACKER_RENDER]', tag);
   useEffect(() => {
     if ((window as any).__debugEnabled) console.log('[MOUNT]', tag);
-    return () => if ((window as any).__debugEnabled) console.log('[UNMOUNT]', tag);
+    return () => { if ((window as any).__debugEnabled) console.log('[UNMOUNT]', tag); }
   }, [tag]);
   return null;
 }
