@@ -4368,6 +4368,10 @@ export default function CallNAskUnified({
       const incoming = String(partialContent ?? "");
       if (!incoming) return;
 
+      // 🎯 (3) V641.31: UI 리스너 수신 로그
+      const accLen = ((window as any).__streamAccLen || 0) + incoming.length;
+      (window as any).__streamAccLen = accLen;
+      console.log(`[📥 V641.31 UI RECEIVED] gid=${groupChatId} chunkLen=${incoming.length} accumulatedLen=${accLen}`);
       console.log(`[🎬 V641.1 SSE] agentStreaming: key=${key}, len=${incoming.length}`);
 
       // 🎬 V641.12: 첫 chunk 수신 → 인디케이터 숨김 (PREPARING → STREAMING 전환)
@@ -13255,6 +13259,13 @@ export default function CallNAskUnified({
 
   const sendMessageMutation = useMutation({
     mutationFn: async (content: string) => {
+      // 🔧 V641.31: 새 콘텐츠 생성 시작 시 activeGroupChatIdRef 리셋
+      if (typeof window !== "undefined" && (window as any).__activeGroupChatIdRef) {
+        (window as any).__activeGroupChatIdRef.current = null;
+        (window as any).__streamAccLen = 0; // 누적 카운트도 리셋
+        console.log(`[🔄 V641.31 RESET] activeGroupChatIdRef 리셋 (새 콘텐츠 생성 시작)`);
+      }
+      
       // 🔍 DUPTRACE: 생성 시작 시점에 runId 초기화
       initDuptraceRunId();
       // 🎬 V59.0: 사용자 입력 시 Watch Mode 중단

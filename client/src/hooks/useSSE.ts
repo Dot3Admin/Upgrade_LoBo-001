@@ -305,23 +305,29 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
             return;
           }
           
-          // 🔧 V641.30: 단순화된 로직 - 드롭 금지 + 최초 1회 락
+          // 🔧 V641.31: 단순화된 로직 - 드롭 금지 + 최초 1회 락
           const activeIdBefore = activeGroupChatIdRef.current;
           
-          // 🎯 규칙 1+2: data.groupChatId가 유일한 신뢰 소스 (조기 return 없음)
+          // 🎯 (2) groupChatId는 무조건 숫자화해서 사용
+          const gid = Number(groupChatId);
+          const isValidGid = Number.isFinite(gid);
+          
           // 🎯 규칙 3: 최초 1회만 세팅 + 이후 변경 금지 (락)
-          if (!activeGroupChatIdRef.current && typeof groupChatId === 'number') {
-            activeGroupChatIdRef.current = groupChatId;
-            console.log(`[🔐 V641.30 LOCK] activeGroupChatIdRef 최초 설정: groupChatId=${groupChatId}, before=${activeIdBefore}, after=${activeGroupChatIdRef.current}`);
+          if (!activeGroupChatIdRef.current && isValidGid) {
+            activeGroupChatIdRef.current = gid;
+            console.log(`[🔐 V641.31 LOCK] activeGroupChatIdRef 최초 설정: gid=${gid}, before=${activeIdBefore}, after=${activeGroupChatIdRef.current}`);
           }
           
+          // 🎯 (1) 리셋 지원: window에 ref 노출
+          (window as any).__activeGroupChatIdRef = activeGroupChatIdRef;
+          
           // 🎯 규칙 4(b): 스트리밍 이벤트 누적 카운트
-          const streamCountKey = `streamCount_${groupChatId}`;
+          const streamCountKey = `streamCount_${gid}`;
           const prevCount = (window as any)[streamCountKey] || 0;
           const newCount = prevCount + 1;
           (window as any)[streamCountKey] = newCount;
           if (newCount === 1 || newCount % 10 === 0) {
-            console.log(`[📊 V641.30 COUNT] groupChatId=${groupChatId} 스트리밍 chunk: ${newCount}개`);
+            console.log(`[📊 V641.31 COUNT] gid=${gid} 스트리밍 chunk: ${newCount}개`);
           }
           
           // 🎯 세팅 후에도 이번 chunk를 정상 처리 (return 없음, 바로 이어서 처리)
@@ -349,10 +355,13 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
           
           addRecentSig(streamKey, chunkSig);
           
+          // 🎯 (3) dispatch 직전 로그
+          console.log(`[📤 V641.31 DISPATCH] gid=${gid} len=${partialContent.length} seq=${seq ?? 'N/A'}`);
+          
           // 커스텀 이벤트로 컴포넌트에 전달 (실시간 업데이트)
           const streamingEvent = new CustomEvent('agentStreaming', {
             detail: {
-              groupChatId,
+              groupChatId: gid,
               agentId,
               agentName,
               agentIcon,
@@ -367,10 +376,14 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
           // 🎬 Step 43: 스트리밍 완료 신호 - streamingByTurn 정리
           const { groupChatId, agentId, agentName, userTurnId, finalLength } = data;
           
-          // 🔧 V641.30: 단순화된 로직 - complete도 드롭 금지
+          // 🔧 V641.31: 단순화된 로직 - complete도 드롭 금지
+          // 🎯 (2) groupChatId는 무조건 숫자화
+          const gid = Number(groupChatId);
+          const isValidGid = Number.isFinite(gid);
+          
           // 🎯 최초 1회만 세팅 (락) - chunk에서 이미 세팅되었을 가능성 높음
-          if (!activeGroupChatIdRef.current && typeof groupChatId === 'number') {
-            activeGroupChatIdRef.current = groupChatId;
+          if (!activeGroupChatIdRef.current && isValidGid) {
+            activeGroupChatIdRef.current = gid;
           }
           
           // 🎯 조기 return 없음 - complete 신호도 항상 처리
