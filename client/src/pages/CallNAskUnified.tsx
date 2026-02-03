@@ -15281,7 +15281,7 @@ export default function CallNAskUnified({
         newsCardSnapshot: newsCardSnapshot,
         replyTo: replyToData,
         clientRequestId: newRequestId,
-        scenarioContext: Object.values(scenarioContext).some((v) => v)
+        scenarioContext: (scenarioContext.genre || Object.values(scenarioContext).some((v) => v))
           ? scenarioContext
           : undefined,
       });
