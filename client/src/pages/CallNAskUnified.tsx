@@ -20624,7 +20624,7 @@ export default function CallNAskUnified({
                       ) : null;
 
                       return (
-                        <Fragment
+                        <div className="contents"
                           // 🔬 V641.13 DEBUG: computedKey 강제 실험 - uniqueKey만 사용
                           key={(message as any).uniqueKey || message.id}
                         >
@@ -22056,7 +22056,7 @@ export default function CallNAskUnified({
                           </div>
                           {/* 🎯 Step 208-INLINE: 타겟 메시지 바로 다음에 인라인 reply 블록 */}
                           {inlineReplyBlock}
-                        </Fragment>
+                        </div>
                       );
                     });
 
