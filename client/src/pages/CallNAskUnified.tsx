@@ -4371,14 +4371,30 @@ export default function CallNAskUnified({
         const prevLen = current.length;
         const incomingLen = incoming.length;
 
-        // 안전장치: incoming이 current를 포함하면 "누적본(full)"일 가능성 → 교체
-        // 그렇지 않으면 delta로 보고 append
+        // 🔧 V641.21: 버퍼 모드 결정 로직 (상세 로깅)
+        const startsWithCurrent = current.length > 0 && incoming.startsWith(current);
         const isFullBuffer = incomingLen >= prevLen && incoming.includes(current);
-        const next = isFullBuffer ? incoming : current + incoming;
+        
+        let mode: string;
+        let next: string;
+        let overlapLen = 0;
+        
+        if (isFullBuffer) {
+          mode = 'REPLACE';
+          next = incoming;
+        } else if (startsWithCurrent) {
+          // incoming이 current로 시작 → 누적본이므로 교체
+          mode = 'OVERLAP_TRIM';
+          overlapLen = current.length;
+          next = incoming;
+        } else {
+          mode = 'APPEND';
+          next = current + incoming;
+        }
         const nextLen = next.length;
 
-        // 🔍 DUPTRACE: 버퍼 누적 상태 로깅
-        console.log(`[DUPTRACE_BUFFER] runId=${getCurrentRunId()} key=${stableKey} prevLen=${prevLen} incomingLen=${incomingLen} nextLen=${nextLen} isFullBuffer=${isFullBuffer ? 1 : 0} ts=${Date.now()}`);
+        // 🔍 DUPTRACE: 버퍼 누적 상태 로깅 (V641.21 확장)
+        console.log(`[DUPTRACE_BUFFER] runId=${getCurrentRunId()} key=${stableKey} mode=${mode} prevLen=${prevLen} incomingLen=${incomingLen} overlapLen=${overlapLen} nextLen=${nextLen} startsWithCurrent=${startsWithCurrent ? 1 : 0} ts=${Date.now()}`);
 
         return { ...prev, [stableKey]: next };
       });

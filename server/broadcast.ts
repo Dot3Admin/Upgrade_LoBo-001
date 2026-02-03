@@ -364,9 +364,27 @@ export function broadcastGroupChatMessage(groupChatId: number, messageData: any)
 // 🎬 Step 43: Streaming Chunk Broadcast (타이핑 효과)
 // ═══════════════════════════════════════════════════════════════════════════════
 
+// 🔧 V641.21: 그룹별 스트리밍 seq 카운터 - 중복/순서 보장
+const streamingSeqMap = new Map<string, number>();
+
+function getNextSeq(groupChatId: number, userTurnId: number): number {
+  const key = `${groupChatId}:${userTurnId}`;
+  const current = streamingSeqMap.get(key) || 0;
+  const next = current + 1;
+  streamingSeqMap.set(key, next);
+  return next;
+}
+
+export function resetStreamingSeq(groupChatId: number, userTurnId: number): void {
+  const key = `${groupChatId}:${userTurnId}`;
+  streamingSeqMap.delete(key);
+  console.log(`[🔧 V641.21] Streaming seq reset: ${key}`);
+}
+
 /**
  * 스트리밍 청크 브로드캐스트 - 타이핑 효과를 위해 텍스트를 청크 단위로 전송
  * 프론트엔드의 agentStreaming 이벤트 핸들러와 연동
+ * 🔧 V641.21: seq 추가 - 클라이언트에서 순서 검증 및 중복 드롭
  */
 export function broadcastStreamingChunk(
   groupChatId: number,
@@ -382,6 +400,12 @@ export function broadcastStreamingChunk(
   // agentId가 null이면 가상 ID 부여 (앵커용)
   const effectiveAgentId = data.agentId ?? -1; // -1 = 앵커/진행자
   
+  // 🔧 V641.21: seq 생성
+  const seq = getNextSeq(groupChatId, data.userTurnId);
+  const contentLen = data.partialContent.length;
+  
+  console.log(`[🔧 V641.21 SEQ] group=${groupChatId} turn=${data.userTurnId} seq=${seq} len=${contentLen}`);
+  
   return broadcastWithEventId('agent_streaming_chunk', {
     groupChatId,
     agentId: effectiveAgentId,
@@ -389,9 +413,9 @@ export function broadcastStreamingChunk(
     agentIcon: data.agentIcon || '🎙️',
     agentColor: data.agentColor || '#6B7280',
     partialContent: data.partialContent,
-    userTurnId: data.userTurnId
+    userTurnId: data.userTurnId,
+    seq // 🔧 V641.21: 순서 번호 추가
   });
-  // uniqueKey 생략 - 스트리밍은 중복 체크 불필요
 }
 
 /**

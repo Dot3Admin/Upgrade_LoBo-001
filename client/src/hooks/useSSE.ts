@@ -10,6 +10,27 @@ let _esIdCounter = 0;
 let _currentRunId = '';
 const _recentChunkSigs = new Map<string, string[]>(); // key -> 최근 50개 시그니처
 
+// 🔧 V641.21: seq 기반 중복 드롭
+const _lastSeqMap = new Map<string, number>(); // streamKey -> lastSeq
+let _activeEsCount = 0; // 현재 활성 EventSource 개수
+
+export function resetSeqForStream(streamKey: string): void {
+  _lastSeqMap.delete(streamKey);
+  console.log(`[🔧 V641.21] Seq reset: ${streamKey}`);
+}
+
+export function getActiveEsCount(): number {
+  return _activeEsCount;
+}
+
+export function incrementActiveEs(): void {
+  _activeEsCount++;
+}
+
+export function decrementActiveEs(): void {
+  _activeEsCount = Math.max(0, _activeEsCount - 1);
+}
+
 // runId 생성 함수 (생성 버튼 클릭 시 호출)
 export function initDuptraceRunId(): string {
   _currentRunId = Date.now().toString(36);
@@ -41,6 +62,18 @@ function addRecentSig(key: string, sig: string): void {
   sigs.push(sig);
   if (sigs.length > 50) sigs = sigs.slice(-50);
   _recentChunkSigs.set(key, sigs);
+}
+
+// 🔧 V641.21: seq 검증 - seq <= lastSeq 면 drop
+function shouldDropBySeq(streamKey: string, seq: number | undefined): boolean {
+  if (seq === undefined) return false; // seq 없으면 검증 안 함 (하위 호환)
+  const lastSeq = _lastSeqMap.get(streamKey) || 0;
+  if (seq <= lastSeq) {
+    console.log(`[🔧 V641.21 DROP] streamKey=${streamKey} seq=${seq} <= lastSeq=${lastSeq}`);
+    return true;
+  }
+  _lastSeqMap.set(streamKey, seq);
+  return false;
 }
 // ═══════════════════════════════════════════════════════════════════════════════
 
@@ -158,9 +191,10 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
     }
 
     const esId = ++_esIdCounter;
+    incrementActiveEs(); // 🔧 V641.21: activeEsCount 추적
     const room = activeGroupChatIdRef.current || 'unknown';
     console.log('[🚀 SSE] 새 EventSource 연결 시작...');
-    console.log(`[ES_LIFECYCLE] runId=${getCurrentRunId()} OPEN esId=${esId} room=${room} url=/events ts=${Date.now()}`);
+    console.log(`[ES_LIFECYCLE] runId=${getCurrentRunId()} OPEN esId=${esId} room=${room} activeEsCount=${getActiveEsCount()} url=/events ts=${Date.now()}`);
     
     const eventSource = new EventSource('/events');
     eventSourceRef.current = eventSource;
@@ -239,14 +273,19 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
           const chunkSig = getChunkSig(partialContent);
           const seenRecently = checkRecentSig(streamKey, chunkSig);
           const currentEsId = (eventSourceRef.current as any)?._esId || 'unknown';
+          const seq = data.seq as number | undefined; // 🔧 V641.21: 서버에서 전송된 seq
           
           console.log(`[🎬 SSE STREAMING] ${agentName} 부분 응답: ${partialContent.length}자`);
-          console.log(`[DUPTRACE_CHUNK] runId=${getCurrentRunId()} esId=${currentEsId} key=${streamKey} chunkLen=${partialContent.length} sig="${chunkSig.slice(0, 40)}..." seenRecently=${seenRecently ? 1 : 0} ts=${Date.now()}`);
+          console.log(`[DUPTRACE_CHUNK] runId=${getCurrentRunId()} esId=${currentEsId} key=${streamKey} seq=${seq ?? 'N/A'} chunkLen=${partialContent.length} activeEsCount=${getActiveEsCount()} sig="${chunkSig.slice(0, 40)}..." seenRecently=${seenRecently ? 1 : 0} ts=${Date.now()}`);
           
-          // 🔧 V641.20: 중복 청크 건너뛰기 - 167x 중복 버그 수정
-          // seenRecently=true면 이미 처리된 청크이므로 dispatch하지 않음
+          // 🔧 V641.21: seq 기반 중복 드롭 (우선 적용)
+          if (shouldDropBySeq(streamKey, seq)) {
+            return;
+          }
+          
+          // 🔧 V641.20: 시그니처 기반 중복 드롭 (백업)
           if (seenRecently) {
-            console.log(`[DUPTRACE_CHUNK] SKIP duplicate chunk: ${chunkSig.slice(0, 20)}...`);
+            console.log(`[DUPTRACE_CHUNK] SKIP duplicate chunk (sig): ${chunkSig.slice(0, 20)}...`);
             return;
           }
           
@@ -576,8 +615,9 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
       if (eventSourceRef.current) {
         const closingEsId = (eventSourceRef.current as any)._esId || 'unknown';
         const closingRoom = activeGroupChatIdRef.current || 'unknown';
+        decrementActiveEs(); // 🔧 V641.21: activeEsCount 감소
         console.log('[🛑 SSE] EventSource 연결 종료 중...');
-        console.log(`[ES_LIFECYCLE] runId=${getCurrentRunId()} CLOSE esId=${closingEsId} room=${closingRoom} reason=unmount ts=${Date.now()}`);
+        console.log(`[ES_LIFECYCLE] runId=${getCurrentRunId()} CLOSE esId=${closingEsId} room=${closingRoom} activeEsCount=${getActiveEsCount()} reason=unmount ts=${Date.now()}`);
         eventSourceRef.current.close();
         eventSourceRef.current = null;
         console.log('[✅ SSE] 연결 종료 완료');
