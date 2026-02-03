@@ -470,6 +470,18 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
           console.log(`[🚀 SSE MESSAGE] 그룹채팅 ${groupChatId} - 메시지 ${message.id} 수신 (seq: ${sequence}, key: ${message.messageKey})`);
           console.log(`[DUPTRACE_DB] runId=${getCurrentRunId()} id=${message.id} uniqueKey=${uniqueKey} len=${msgContentLen} seq=${sequence} ts=${Date.now()}`);
           
+          // 🔧 V641.32: 최종 DB 메시지 도착 시 스트리밍 상태 정리 이벤트 dispatch
+          // 이 이벤트를 받은 UI가 streamingByKey를 삭제하여 중복 표시 방지
+          const finalMessageEvent = new CustomEvent('finalMessageReceived', {
+            detail: {
+              groupChatId,
+              messageId: message.id,
+              userTurnId: message.userTurnId
+            }
+          });
+          window.dispatchEvent(finalMessageEvent);
+          console.log(`[🎯 V641.32] finalMessageReceived 이벤트 dispatch: gid=${groupChatId} msgId=${message.id}`);
+          
           dispatch({
             type: 'ADD_MESSAGE',
             payload: { groupChatId, message, sequence, eventId }

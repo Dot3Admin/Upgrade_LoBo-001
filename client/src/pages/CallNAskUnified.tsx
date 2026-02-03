@@ -3155,19 +3155,33 @@ export default function CallNAskUnified({
   const [displayedMessages, setDisplayedMessagesInternal] = useState<Message[]>([]);
 
   // 🔬 V641.10: displayedMessages 갱신 추적 래퍼
+  // 🔧 V641.32: 메시지 id 기반 중복 방지 (dedupe) 적용
   const setDisplayedMessages = useCallback((
     updateOrMessages: Message[] | ((prev: Message[]) => Message[]),
     label: string = "UNKNOWN"
   ) => {
     setDisplayedMessagesInternal((prev) => {
       const next = typeof updateOrMessages === "function" ? updateOrMessages(prev) : updateOrMessages;
+      
+      // 🔧 V641.32 DEDUPE: 중복 메시지 id 제거
+      const seenIds = new Set<number>();
+      const dedupedNext = next.filter((msg) => {
+        if (!msg.id) return true; // id 없는 메시지는 유지
+        if (seenIds.has(msg.id)) {
+          console.log(`[🚫 V641.32 DEDUPE] 중복 메시지 제거: id=${msg.id}`);
+          return false;
+        }
+        seenIds.add(msg.id);
+        return true;
+      });
+      
       const prevLast3 = prev.slice(-3).map(m => ({ id: m.id, uniqueKey: (m as any).uniqueKey, _isStreaming: (m as any)._isStreaming }));
-      const nextLast3 = next.slice(-3).map(m => ({ id: m.id, uniqueKey: (m as any).uniqueKey, _isStreaming: (m as any)._isStreaming }));
-      const isSameLength = prev.length === next.length;
-      const isSameLastId = prev[prev.length - 1]?.id === next[next.length - 1]?.id;
+      const nextLast3 = dedupedNext.slice(-3).map(m => ({ id: m.id, uniqueKey: (m as any).uniqueKey, _isStreaming: (m as any)._isStreaming }));
+      const isSameLength = prev.length === dedupedNext.length;
+      const isSameLastId = prev[prev.length - 1]?.id === dedupedNext[dedupedNext.length - 1]?.id;
       const changed = !isSameLength || !isSameLastId;
-      console.log(`[SETDISPLAYED] label=${label} prevLen=${prev.length} nextLen=${next.length} changed=${changed} prevLast3=${JSON.stringify(prevLast3)} nextLast3=${JSON.stringify(nextLast3)}`);
-      return next;
+      console.log(`[SETDISPLAYED] label=${label} prevLen=${prev.length} nextLen=${dedupedNext.length} changed=${changed} prevLast3=${JSON.stringify(prevLast3)} nextLast3=${JSON.stringify(nextLast3)}`);
+      return dedupedNext;
     });
   }, []);
   const messageQueueRef = useRef<Message[]>([]);
@@ -4528,6 +4542,49 @@ export default function CallNAskUnified({
 
     window.addEventListener("agentStreamingComplete", handleStreamingComplete as EventListener);
     return () => window.removeEventListener("agentStreamingComplete", handleStreamingComplete as EventListener);
+  }, []);
+
+  // 🔧 V641.32: 최종 DB 메시지 도착 시 스트리밍 상태 정리
+  // group_chat_message가 오면 streamingByKey를 삭제하여 중복 표시 방지
+  useEffect(() => {
+    const handleFinalMessage = (e: CustomEvent<{ groupChatId: number; messageId: number; userTurnId?: string }>) => {
+      const { groupChatId } = e.detail;
+      const activeId = window.__activeGroupChatIdRef?.current;
+      
+      // 현재 활성 대화방의 메시지만 처리
+      if (activeId && Number(activeId) === Number(groupChatId)) {
+        console.log(`[🧹 V641.32] finalMessageReceived: gid=${groupChatId} - 스트리밍 상태 정리`);
+        
+        // 해당 groupChatId의 모든 스트리밍 키 삭제
+        setStreamingByKey((prev) => {
+          const newState = { ...prev };
+          let deletedCount = 0;
+          Object.keys(newState).forEach((key) => {
+            // 키가 groupChatId로 시작하면 삭제
+            if (key.startsWith(`${groupChatId}:`)) {
+              delete newState[key];
+              deletedCount++;
+            }
+          });
+          if (deletedCount > 0) {
+            console.log(`[🧹 V641.32] streamingByKey에서 ${deletedCount}개 키 삭제`);
+          }
+          return deletedCount > 0 ? newState : prev;
+        });
+        
+        // latestStreamingKey도 정리
+        setLatestStreamingKey((prev) => {
+          if (prev && prev.startsWith(`${groupChatId}:`)) {
+            console.log(`[🧹 V641.32] latestStreamingKey 정리: ${prev}`);
+            return null;
+          }
+          return prev;
+        });
+      }
+    };
+    
+    window.addEventListener('finalMessageReceived', handleFinalMessage as EventListener);
+    return () => window.removeEventListener('finalMessageReceived', handleFinalMessage as EventListener);
   }, []);
 
   // 📚 displayedMessages가 변경될 때 pending sources 적용
