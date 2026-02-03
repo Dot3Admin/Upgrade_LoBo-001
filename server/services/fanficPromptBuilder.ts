@@ -76,6 +76,13 @@ export interface FanficOptions {
   location?: string;      // 장소 (학교, 회사, 카페 등)
   time?: string;          // 시간대 (아침, 저녁, 밤 등)
   hook?: string;          // 시작 훅 (첫만남, 우연한 재회 등)
+  // V643: 유저가 직접 입력/수정한 줄거리 및 꼭 보고 싶은 장면
+  userPlotSummary?: string | null;      // 유저 입력 줄거리 (최우선 지침)
+  userMustSeeScenes?: string | null;    // 유저 입력 꼭 보고 싶은 장면 (최우선 지침)
+  userLocation?: string | null;         // 유저 선택 장소
+  userEra?: string | null;              // 유저 선택 시대
+  userTrope?: string | null;            // 유저 선택 트로프
+  userTone?: string | null;             // 유저 선택 분위기
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -731,6 +738,57 @@ function getCulturalStyleDirective(languageCode: string): string {
 
 export function buildFanficPrompt(options: FanficOptions, languageCode: string = 'ko'): string {
   const sections: string[] = [];
+  
+  // 🎯 V643: 유저가 직접 입력한 줄거리/장면이 있으면 최우선 지침으로 삽입
+  const hasUserDirective = options.userPlotSummary || options.userMustSeeScenes;
+  
+  if (hasUserDirective) {
+    let userDirectiveSection = `
+═══════════════════════════════════════════════════════════════════════════════
+🎯🎯🎯 V643 USER-PROVIDED STORY DIRECTIVE - 최최우선 지침! 🎯🎯🎯
+═══════════════════════════════════════════════════════════════════════════════
+
+⚠️ **유저가 직접 작성/수정한 내용이 있습니다! 이것이 가장 높은 우선순위입니다!**
+⚠️ **장르 템플릿, AI 창의성보다 유저가 입력한 구체적인 텍스트를 우선하세요!**
+
+`;
+    
+    if (options.userPlotSummary) {
+      userDirectiveSection += `📖 **[줄거리 - USER PROVIDED]**
+"${options.userPlotSummary}"
+→ 이 줄거리를 메인 스토리의 핵심 뼈대로 삼아 소설을 작성하세요!
+
+`;
+    }
+    
+    if (options.userMustSeeScenes) {
+      userDirectiveSection += `🌟 **[꼭 보고 싶은 장면 - USER PROVIDED]**
+"${options.userMustSeeScenes}"
+→ 이 장면을 반드시 소설의 하이라이트로 포함시키세요! 이 장면이 가장 감동적으로 묘사되어야 합니다!
+
+`;
+    }
+    
+    // 유저가 선택한 세부 설정 (null이 아닌 경우만)
+    const userSettings: string[] = [];
+    if (options.userLocation) userSettings.push(`- 장소: ${options.userLocation}`);
+    if (options.userEra) userSettings.push(`- 시대/배경: ${options.userEra}`);
+    if (options.userTrope) userSettings.push(`- 트로프: ${options.userTrope}`);
+    if (options.userTone) userSettings.push(`- 분위기: ${options.userTone}`);
+    
+    if (userSettings.length > 0) {
+      userDirectiveSection += `🎨 **[유저 선택 세부 설정]**
+${userSettings.join('\n')}
+→ 위 설정들을 우선적으로 반영하세요!
+
+`;
+    }
+    
+    userDirectiveSection += `═══════════════════════════════════════════════════════════════════════════════
+`;
+    
+    sections.push(userDirectiveSection);
+  }
   
   // 헤더 - V642 자율 주행 모드
   sections.push(`

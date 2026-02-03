@@ -187,7 +187,7 @@ import {
 } from "@/hooks/useUserPersona";
 import { UserPersonaModal } from "@/components/UserPersonaModal";
 import { isHomeV2Enabled, isMyDeluHomeEnabled } from "@/lib/featureFlags";
-import { MyDeluHome } from "@/components/MyDeluHome";
+import { MyDeluHome, type MyDeluStorySettings } from "@/components/MyDeluHome";
 import {
   ScenarioDropdowns,
   getDefaultScenarioOptionsV2,
@@ -5797,6 +5797,8 @@ export default function CallNAskUnified({
   // 🎬 V510.0: Auto-fill - 인물 기반 장르 자동 추천
   // 🎬 V599.1: 온보딩 첫 씬 자동 생성용 pending 캐릭터
   const [pendingOnboardingChars, setPendingOnboardingChars] = useState<string[] | null>(null);
+  // 🎬 V643: MyDeluHome에서 전달받은 스토리 설정 (줄거리, 장면 등)
+  const [pendingStorySettings, setPendingStorySettings] = useState<MyDeluStorySettings | null>(null);
   // 🎬 V601.11: 무한 루프 방지용 처리 플래그 ref
   const onboardingProcessingRef = useRef<boolean>(false);
   // 🎬 V599.5: 상세 설정 AI 자동 채우기용 pending 캐릭터
@@ -13756,10 +13758,13 @@ export default function CallNAskUnified({
     onboardingProcessingRef.current = true;
     const capturedChars = [...pendingOnboardingChars];
     const capturedPreset = activePreset;
+    // 🎬 V643: 스토리 설정 캡처 (줄거리, 꼭 보고 싶은 장면 등)
+    const capturedStorySettings = pendingStorySettings;
     setPendingOnboardingChars(null);
+    setPendingStorySettings(null);
     
+    console.log("[🎬 V643] capturedStorySettings:", capturedStorySettings);
     console.log("[🎬 V601.12] ✅ All guards passed! Auto-triggering first scene with characters:", capturedChars, "preset:", capturedPreset?.label);
-    
     // 🎬 V640: MyDeluHome에서 트리거 시 viewMode를 CHAT으로 전환
     if (isMyDeluHomeEnabled()) {
       console.log("[🎬 V640] Switching viewMode to CHAT for MyDeluHome flow");
@@ -13942,6 +13947,13 @@ export default function CallNAskUnified({
           coreSituation: aiGeneratedFields.coreSituation,
           worldview: aiGeneratedFields.worldview,
           plot: aiGeneratedFields.plot,
+          // 🎬 V643: MyDeluHome에서 전달받은 스토리 설정 (줄거리, 꼭 보고 싶은 장면)
+          userPlotSummary: capturedStorySettings?.plotSummary || null,
+          userMustSeeScenes: capturedStorySettings?.mustSeeScenes || null,
+          userLocation: capturedStorySettings?.location || null,
+          userEra: capturedStorySettings?.era || null,
+          userTrope: capturedStorySettings?.trope || null,
+          userTone: capturedStorySettings?.tone || null,
         },
       });
       
@@ -13959,7 +13971,7 @@ export default function CallNAskUnified({
       // 🎬 V601.12: 언마운트 시에만 ref 리셋 - 다음 세션을 위해
       // onboardingProcessingRef.current = false; // 제거: mutation 완료 시 처리
     };
-  }, [pendingOnboardingChars, groupChatId, scenarioMutation.isPending, activePreset, guestToken, embedCode]);
+  }, [pendingOnboardingChars, pendingStorySettings, groupChatId, scenarioMutation.isPending, activePreset, guestToken, embedCode]);
   // 🎯 V81.6: 자동 티키타카 시스템 상수 및 refs (expandSpeakerMutation보다 먼저 선언)
   const autoDialogueActiveRef = useRef<boolean>(false);
   const autoDialogueTurnCountRef = useRef<number>(0);
@@ -19254,12 +19266,17 @@ export default function CallNAskUnified({
             /* 🎬 V640.0: MyDelu Home 리뉴얼 OR 기존 V520 레이아웃 */
             isMyDeluHomeEnabled() ? (
               <MyDeluHome
-                onCreateNovel={(chars, preset, fields) => {
+                onCreateNovel={(chars, preset, storySettings) => {
                   // V640: 캐릭터 설정 및 소설 생성 로직
                   setCharacterInputChips(chars);
                   if (preset) {
                     setSelectedGenre(preset.genre);
                     setActivePreset(preset);
+                  }
+                  // V643: 스토리 설정 저장 (줄거리, 꼭 보고 싶은 장면 등)
+                  if (storySettings) {
+                    console.log("[🎬 V643] Received storySettings from MyDeluHome:", storySettings);
+                    setPendingStorySettings(storySettings);
                   }
                   // V640: AI 추천 트래킹
                   trackSetupAiAutofill(preset?.genre || "unknown");

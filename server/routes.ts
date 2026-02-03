@@ -25177,19 +25177,23 @@ ${message || `Tell me about ${ticker}.`}
       
       const characterList = characters?.length > 0 ? characters.join(', ') : '등장인물 미정';
       const lang = languageCode === 'en' ? 'English' : languageCode === 'ja' ? 'Japanese' : 'Korean';
-      
       const prompt = `You are a creative fiction writing assistant. Generate three fields for a story setup.
 
 ## Context
 - Characters: ${characterList}
-- Genre: ${genre || 'romance'}
-- Relationship: ${relationship || 'first_love'}
-- Location: ${location || 'office'}
-- Era: ${era || 'modern'}
-- Trigger: ${trigger || 'amnesia'}
-- Trope: ${trope || 'fake_dating'}
-- Mood: ${mood || 'sweet'}
-- Style: ${style || 'dialogue'}
+- Genre: ${genre ? genre : '(not specified - creatively choose based on characters)'}
+- Relationship: ${relationship ? relationship : '(not specified - creatively determine based on genre and characters)'}
+- Location: ${location ? location : '(not specified - creatively set an appropriate location for the genre)'}
+- Era: ${era ? era : '(not specified - choose an era that fits the genre and trope)'}
+- Trigger: ${trigger ? trigger : '(not specified - invent a compelling inciting incident)'}
+- Trope: ${trope ? trope : '(not specified - select an engaging trope that fits the genre)'}
+- Mood: ${mood ? mood : '(not specified - determine mood from genre context)'}
+- Style: ${style ? style : '(not specified - choose a fitting narrative style)'}
+
+## Important Instructions
+- For any field marked "(not specified)", use your creative judgment based on the genre and character context.
+- Do NOT default to amnesia, fake_dating, or other clichéd tropes unless explicitly requested.
+- Be original and diverse in your story setups.
 
 ## Output Requirements
 Generate exactly 3 fields in ${lang}. Be creative and original - do NOT copy any example patterns.
@@ -25207,7 +25211,6 @@ Return ONLY valid JSON with these exact keys:
   "keyScene": "...",
   "tension": "..."
 }`;
-
       const result = await model.generateContent(prompt);
       const text = result.response.text();
       

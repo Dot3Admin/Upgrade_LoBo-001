@@ -8347,7 +8347,7 @@ export async function generateDebateScenario(
     newsPubDate?: string;    // 📰 Step 202: 뉴스 게시 날짜 (LLM 컨텍스트용)
     isInitialDebate?: boolean; // 🎯 Step 225: 초기 대화 모드 (객관적 요약 + 2개 대립 페르소나)
     deepDiveNodeId?: string; // 🎯 Step 16v2: Single node deep analysis mode
-    scenarioContext?: { time?: string; location?: string; worldview?: string; plot?: string; characters?: string[]; genre?: string; coreSituation?: string; fanficOptions?: FanficOptions; previousSceneLastContent?: string; currentSceneLabel?: string; userPersonaInfo?: string; storySoFar?: string; recentContext?: string; currentSceneNumber?: number; narrativeState?: { eventRegistry?: Record<string, string>; sceneAnchor?: { location?: string; time?: string; isLocked?: boolean }; characterStates?: Record<string, string>; lastUpdatedScene?: number } }; // 🎬 V99.0 + V113.0 + V116.0 + V140.0 + Step1 + V500.0: Dynamic Context Injection + Character Lockdown + Director's Situation Priority + 5-Tier Fanfic Options + Scene Continuation Context + Phase 5 User Persona
+    scenarioContext?: { time?: string; location?: string; worldview?: string; plot?: string; characters?: string[]; genre?: string; coreSituation?: string; fanficOptions?: FanficOptions; previousSceneLastContent?: string; currentSceneLabel?: string; userPersonaInfo?: string; storySoFar?: string; recentContext?: string; currentSceneNumber?: number; narrativeState?: { eventRegistry?: Record<string, string>; sceneAnchor?: { location?: string; time?: string; isLocked?: boolean }; characterStates?: Record<string, string>; lastUpdatedScene?: number }; userPlotSummary?: string | null; userMustSeeScenes?: string | null; userLocation?: string | null; userEra?: string | null; userTrope?: string | null; userTone?: string | null }; // 🎬 V99.0 + V113.0 + V116.0 + V140.0 + Step1 + V500.0 + V643: Dynamic Context Injection + Character Lockdown + Director's Situation Priority + 5-Tier Fanfic Options + Scene Continuation Context + Phase 5 User Persona + MyDelu User Directives
     onChunk?: (chunk: string) => void; // 🎬 V620.2: 실시간 스트리밍 콜백 - 청크 수신 시 클라이언트에 SSE 전송
   }
 ): Promise<DebateScenario> {
@@ -8401,7 +8401,28 @@ export async function generateDebateScenario(
   // 📖 V140.0: 5-Tier Fanfic Options 추출 및 동적 프롬프트 생성
   // 🎬 V521 Phase 3: HOME V2 드롭다운 옵션들은 fanficOptions에 포함되어 전달됨
   // scenarioContext.fanficOptions 안에 tone, style, trope, relationship, hook, location, time, adultContent 모두 포함
-  const fanficOptions: FanficOptions = options?.scenarioContext?.fanficOptions || {};
+  const baseFanficOptions: FanficOptions = options?.scenarioContext?.fanficOptions || {};
+  
+  // 🎯 V643: MyDeluHome에서 전달받은 유저 입력 줄거리/장면을 fanficOptions에 병합
+  const fanficOptions: FanficOptions = {
+    ...baseFanficOptions,
+    userPlotSummary: options?.scenarioContext?.userPlotSummary || null,
+    userMustSeeScenes: options?.scenarioContext?.userMustSeeScenes || null,
+    userLocation: options?.scenarioContext?.userLocation || null,
+    userEra: options?.scenarioContext?.userEra || null,
+    userTrope: options?.scenarioContext?.userTrope || null,
+    userTone: options?.scenarioContext?.userTone || null,
+  };
+  
+  console.log("[🎯 V643] fanficOptions with user directives:", {
+    userPlotSummary: fanficOptions.userPlotSummary?.substring(0, 50),
+    userMustSeeScenes: fanficOptions.userMustSeeScenes?.substring(0, 50),
+    userLocation: fanficOptions.userLocation,
+    userEra: fanficOptions.userEra,
+    userTrope: fanficOptions.userTrope,
+    userTone: fanficOptions.userTone,
+  });
+  
   // 🌐 V600: 세션 언어를 buildFanficPrompt에 전달하여 문화적 서사 스타일 적용
   const sessionLanguage = options?.languageCode || 'ko';
   const dynamicFanficPrompt = isCreativeGenreGlobal ? buildFanficPrompt(fanficOptions, sessionLanguage) : '';

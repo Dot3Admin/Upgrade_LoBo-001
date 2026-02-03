@@ -13,8 +13,17 @@ import {
   STYLE_OPTIONS,
 } from "@shared/scenarioOptionsV2";
 
+export interface MyDeluStorySettings {
+  location: string | null;
+  era: string | null;
+  trope: string | null;
+  tone: string | null;
+  plotSummary: string | null;
+  mustSeeScenes: string | null;
+}
+
 interface MyDeluHomeProps {
-  onCreateNovel: (characters: string[], preset: GenrePreset, fields?: { coreSituation: string; storyDevelopment: string; worldview: string }) => void;
+  onCreateNovel: (characters: string[], preset: GenrePreset, storySettings?: MyDeluStorySettings) => void;
   onOpenStorage: () => void;
   hasPersona: boolean;
   userPersona: { alias: string } | null;
@@ -46,14 +55,23 @@ export function MyDeluHome({
   const [openDropdown, setOpenDropdown] = useState<string | null>(null);
   const settingsScrollRef = useRef<HTMLDivElement>(null);
   
-  const [detailSettings, setDetailSettings] = useState({
-    relationship: "first_love",
-    location: "office",
-    era: "modern",
-    trigger: "amnesia",
-    trope: "fake_dating",
-    mood: "sweet",
-    style: "dialogue",
+  // V643: 기본값을 null로 설정 - 사용자가 명시적으로 선택하지 않으면 AI가 장르에 맞게 창의적으로 채움
+  const [detailSettings, setDetailSettings] = useState<{
+    relationship: string | null;
+    location: string | null;
+    era: string | null;
+    trigger: string | null;
+    trope: string | null;
+    mood: string | null;
+    style: string | null;
+  }>({
+    relationship: null,
+    location: null,
+    era: null,
+    trigger: null,
+    trope: null,
+    mood: null,
+    style: null,
   });
 
   // 3개 입력 필드 상태
@@ -174,8 +192,20 @@ export function MyDeluHome({
       setSelectedPreset(preset);
     }
     
-    // 소설 생성 시작
-    onCreateNovel(characters, preset);
+    // V643: 세부 설정 + 줄거리/꼭 보고 싶은 장면을 함께 전달
+    const storySettings: MyDeluStorySettings = {
+      location: detailSettings.location || preset.location || null,
+      era: detailSettings.era || preset.era || null,
+      trope: detailSettings.trope || preset.trope || null,
+      tone: detailSettings.mood || null,
+      plotSummary: plotFields.plotSummary?.trim() || null,
+      mustSeeScenes: plotFields.keyScene?.trim() || null,
+    };
+    
+    console.log("[🎬 V643] MyDeluHome passing storySettings:", storySettings);
+    
+    // 소설 생성 시작 - 세부 설정 포함
+    onCreateNovel(characters, preset, storySettings);
   };
 
   const handleAdultToggleClick = (e: React.MouseEvent) => {
