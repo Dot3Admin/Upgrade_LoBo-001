@@ -311,7 +311,27 @@ export type CharacterMetadata = {
   customTraits?: string[];      // 추가 특성 (예: ["냉철한", "카리스마"])
   personaLabel?: string;        // V538: AI 생성 익명 페르소나 라벨 (예: "글로벌 K-POP 그룹 멤버")
   storyRole?: 'protagonist' | 'love_interest' | 'rival' | 'supporting' | 'unknown'; // V539.1: 스토리 역할
+  // V645: "나" 캐릭터 및 그룹 처리용 확장 필드
+  isSelfInsert?: boolean;       // "나"로 입력된 자기투영 캐릭터 여부
+  actualNameInStory?: string;   // "나" 캐릭터가 스토리에서 사용된 실제 이름 (예: "민수")
+  isGroup?: boolean;            // 그룹명 입력 여부 (예: "블랙핑크", "트와이스")
+  groupName?: string;           // 원본 그룹명
+  usedMembers?: GroupMemberInfo[]; // 스토리에 실제 사용된 멤버들 정보
 };
+
+// V645: 그룹 멤버 정보 타입
+export type GroupMemberInfo = {
+  name: string;                 // 멤버 이름 (예: "리사")
+  gender: GenderType;           // 성별
+  position?: number;            // 그룹 내 순서 (매핑용)
+};
+
+// V645: 그룹 멤버 정보 스키마
+export const groupMemberInfoSchema = z.object({
+  name: z.string(),
+  gender: z.enum(GENDER_OPTIONS),
+  position: z.number().optional(),
+});
 
 export const characterMetadataSchema = z.object({
   charKey: z.string(),
@@ -327,6 +347,12 @@ export const characterMetadataSchema = z.object({
   customTraits: z.array(z.string()).optional(),
   personaLabel: z.string().optional(), // V538: AI 생성 익명 페르소나 라벨
   storyRole: z.enum(['protagonist', 'love_interest', 'rival', 'supporting', 'unknown']).optional(), // V539.1
+  // V645: "나" 캐릭터 및 그룹 처리용 확장 필드
+  isSelfInsert: z.boolean().optional(),
+  actualNameInStory: z.string().optional(),
+  isGroup: z.boolean().optional(),
+  groupName: z.string().optional(),
+  usedMembers: z.array(groupMemberInfoSchema).optional(),
 });
 
 export type AnonymizedStoryTemplate = {

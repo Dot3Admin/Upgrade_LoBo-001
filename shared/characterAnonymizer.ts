@@ -3,7 +3,8 @@
 // ============================================================
 // 인물 정보에서 메타데이터 추출 및 익명화 템플릿 생성
 
-import type { CharacterMetadata, GenderType, AgeGroupType, OccupationType, CharacterRelationshipType } from './schema';
+import type { CharacterMetadata, GenderType, AgeGroupType, OccupationType, CharacterRelationshipType, GroupMemberInfo } from './schema';
+import { isKpopGroupName, getGroupMembers, findKpopGroup, mapMembersToNewGroup } from './kpopGroups';
 
 // 성별 감지 키워드 맵
 const GENDER_KEYWORDS: Record<string, GenderType> = {
@@ -125,6 +126,27 @@ export function extractCharacterMetadata(input: string, index: number): Characte
   // V539: 하드코딩 목록 폐기 - 이제 Gemini API로 실시간 분석
   // 프론트엔드에서 /api/analyze-characters 호출 후 personaLabel 동적 설정
   
+  // V645: "나" 캐릭터 감지 (자기투영)
+  const isSelfInsert = displayName === '나' || displayName.toLowerCase() === 'me';
+  
+  // V645: K-POP 그룹 감지
+  const isGroup = isKpopGroupName(displayName);
+  let groupName: string | undefined;
+  let usedMembers: GroupMemberInfo[] | undefined;
+  
+  if (isGroup) {
+    groupName = displayName;
+    // 그룹 멤버 정보 가져오기
+    const members = getGroupMembers(displayName);
+    if (members && members.length > 0) {
+      usedMembers = members.map(m => ({
+        name: m.name,
+        gender: m.gender,
+        position: m.position
+      }));
+    }
+  }
+  
   return {
     charKey,
     originalName: input.trim(),
@@ -136,6 +158,11 @@ export function extractCharacterMetadata(input: string, index: number): Characte
     occupationDetail,
     relationship,
     customTraits,
+    // V645: 특별 캐릭터 플래그
+    isSelfInsert,
+    isGroup,
+    groupName,
+    usedMembers,
   };
 }
 
@@ -586,6 +613,118 @@ export function hydrateStoryTemplate(
   for (const [charKey, newName] of Object.entries(nameMap)) {
     const regex = new RegExp(`\\{\\{${charKey}\\}\\}`, 'g');
     result = result.replace(regex, newName);
+  }
+  
+  return result;
+}
+
+// ============================================================
+// 🎤 V645: "나" 캐릭터 및 그룹명 특별 처리
+// ============================================================
+
+/**
+ * V645: "나" 캐릭터 처리 - actualNameInStory를 독자 입력값으로 치환
+ * @param text 원본 스토리 텍스트
+ * @param actualName 스토리에서 사용된 실제 이름 (예: "민수")
+ * @param readerName 독자가 입력한 이름 (예: "철수")
+ * @returns 치환된 텍스트
+ */
+export function replaceSelfInsertName(
+  text: string,
+  actualName: string,
+  readerName: string
+): string {
+  if (!actualName || !readerName) return text;
+  
+  const escapedName = actualName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const regex = new RegExp(escapedName, 'g');
+  return text.replace(regex, readerName);
+}
+
+/**
+ * V645: 그룹 멤버 치환 - 원본 멤버를 새 그룹 멤버로 매핑하여 치환
+ * @param text 원본 스토리 텍스트
+ * @param usedMembers 스토리에서 사용된 원본 그룹 멤버들
+ * @param newGroupName 독자가 입력한 새 그룹명
+ * @returns 치환된 텍스트
+ */
+export function replaceGroupMembers(
+  text: string,
+  usedMembers: GroupMemberInfo[],
+  newGroupName: string
+): string {
+  if (!usedMembers || usedMembers.length === 0 || !newGroupName) return text;
+  
+  // 멤버 이름 매핑 생성
+  const memberMapping = mapMembersToNewGroup(usedMembers, newGroupName);
+  
+  let result = text;
+  
+  // 긴 이름부터 치환 (부분 매칭 방지)
+  const sortedNames = Object.keys(memberMapping).sort((a, b) => b.length - a.length);
+  
+  for (const originalName of sortedNames) {
+    const newName = memberMapping[originalName];
+    const escapedName = originalName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const regex = new RegExp(escapedName, 'g');
+    result = result.replace(regex, newName);
+  }
+  
+  return result;
+}
+
+/**
+ * V645: 그룹명 치환
+ * @param text 원본 스토리 텍스트 
+ * @param originalGroupName 원본 그룹명 (예: "블랙핑크")
+ * @param newGroupName 새 그룹명 (예: "뉴진스")
+ * @returns 치환된 텍스트
+ */
+export function replaceGroupName(
+  text: string,
+  originalGroupName: string,
+  newGroupName: string
+): string {
+  if (!originalGroupName || !newGroupName) return text;
+  
+  const escapedName = originalGroupName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const regex = new RegExp(escapedName, 'g');
+  return text.replace(regex, newGroupName);
+}
+
+/**
+ * V645: 전체 hydration 처리 - "나" 캐릭터, 그룹, 일반 캐릭터 모두 처리
+ * @param templateText 익명화된 템플릿 또는 원본 텍스트
+ * @param characterMetadata 캐릭터 메타데이터 배열
+ * @param nameMap 캐릭터 키 → 독자 입력값 매핑
+ * @returns 최종 치환된 텍스트
+ */
+export function hydrateStoryWithSpecialHandling(
+  templateText: string,
+  characterMetadata: CharacterMetadata[],
+  nameMap: Record<string, string>
+): string {
+  let result = templateText;
+  
+  for (const char of characterMetadata) {
+    const readerInput = nameMap[char.charKey];
+    if (!readerInput) continue;
+    
+    if (char.isSelfInsert && char.actualNameInStory) {
+      // "나" 캐릭터: actualNameInStory를 독자 입력값으로 치환
+      result = replaceSelfInsertName(result, char.actualNameInStory, readerInput);
+    } else if (char.isGroup && char.usedMembers && char.usedMembers.length > 0) {
+      // 그룹 캐릭터: 멤버 이름 매핑 후 치환
+      result = replaceGroupMembers(result, char.usedMembers, readerInput);
+      // 그룹명 자체도 치환
+      if (char.groupName) {
+        result = replaceGroupName(result, char.groupName, readerInput);
+      }
+    } else {
+      // 일반 캐릭터: {{CHAR_N}} 플레이스홀더 치환
+      const regex = new RegExp(`\\{\\{${char.charKey}\\}\\}`, 'g');
+      result = result.replace(regex, readerInput);
+    }
   }
   
   return result;

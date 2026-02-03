@@ -73,6 +73,34 @@ const ROLE_QUESTIONS: Record<string, {
   },
 };
 
+// V645: "나" 캐릭터용 질문 (자기투영)
+const SELF_INSERT_QUESTIONS: Record<string, string[]> = {
+  ko: ['당신을 뭐라고 부를까요?', '스토리 속 당신의 이름은?', '당신을 어떻게 부르면 될까요?'],
+  en: ['What should we call you?', 'Your name in the story?', 'How should we address you?'],
+  jp: ['あなたをなんと呼びましょうか？', 'ストーリーの中であなたの名前は？', 'どうお呼びしましょうか？'],
+  es: ['¿Cómo te llamamos?', '¿Tu nombre en la historia?', '¿Cómo debemos llamarte?'],
+  pt: ['Como devemos te chamar?', 'Seu nome na história?', 'Como podemos te chamar?'],
+  ph: ['Ano ang tawag sa iyo?', 'Ang pangalan mo sa kuwento?', 'Paano ka tatawaging?'],
+  zh: ['我们该怎么称呼你？', '故事中你的名字是？', '该怎么称呼你？'],
+  th: ['เราควรเรียกคุณว่าอะไร?', 'ชื่อของคุณในเรื่องคือ?', 'จะเรียกคุณว่าอะไรดี?'],
+  hi: ['हम आपको क्या बुलाएं?', 'कहानी में आपका नाम?', 'आपको कैसे संबोधित करें?'],
+  ru: ['Как вас называть?', 'Ваше имя в истории?', 'Как к вам обращаться?'],
+};
+
+// V645: 그룹명 캐릭터용 질문
+const GROUP_QUESTIONS: Record<string, string[]> = {
+  ko: ['어떤 그룹으로 바꿀까요?', '좋아하는 그룹을 입력하세요', '캐스팅할 그룹은?'],
+  en: ['Which group to cast?', 'Enter your favorite group', 'The group to replace?'],
+  jp: ['どのグループにしますか？', 'お気に入りのグループを入力', 'キャスティングするグループは？'],
+  es: ['¿Qué grupo elegir?', 'Ingresa tu grupo favorito', '¿El grupo a reemplazar?'],
+  pt: ['Qual grupo escolher?', 'Digite seu grupo favorito', 'O grupo a substituir?'],
+  ph: ['Anong grupo ang pipiliin?', 'Ilagay ang paboritong grupo', 'Ang grupo na papalitan?'],
+  zh: ['选择哪个组合？', '输入你喜欢的组合', '要替换的组合是？'],
+  th: ['เลือกวงไหน?', 'ใส่วงที่ชอบ', 'วงที่จะแทนที่?'],
+  hi: ['कौन सा ग्रुप चुनें?', 'अपना पसंदीदा ग्रुप दर्ज करें', 'बदलने के लिए ग्रुप?'],
+  ru: ['Какую группу выбрать?', 'Введите любимую группу', 'Группа для замены?'],
+};
+
 const TRANSLATIONS: Record<string, {
   title: string;
   subtitle: string;
@@ -219,8 +247,27 @@ const TRANSLATIONS: Record<string, {
 };
 
 // V539.2: 역할에 따른 무작위 질문 선택 헬퍼
-function getRandomQuestion(storyRole: string | undefined, language: string): string {
+// V645: isSelfInsert, isGroup 특별 처리 추가
+function getRandomQuestion(
+  storyRole: string | undefined, 
+  language: string,
+  isSelfInsert?: boolean,
+  isGroup?: boolean
+): string {
   const lang = ROLE_QUESTIONS[language] ? language : 'ko';
+  
+  // V645: "나" 캐릭터 특별 질문
+  if (isSelfInsert) {
+    const selfQuestions = SELF_INSERT_QUESTIONS[lang] || SELF_INSERT_QUESTIONS['ko'];
+    return selfQuestions[Math.floor(Math.random() * selfQuestions.length)];
+  }
+  
+  // V645: 그룹 캐릭터 특별 질문
+  if (isGroup) {
+    const groupQuestions = GROUP_QUESTIONS[lang] || GROUP_QUESTIONS['ko'];
+    return groupQuestions[Math.floor(Math.random() * groupQuestions.length)];
+  }
+  
   const roleKey = storyRole === 'protagonist' ? 'protagonist' 
     : storyRole === 'love_interest' ? 'love_interest' 
     : 'supporting';
@@ -474,10 +521,16 @@ export function SummonBridge({ characterMetadata, onSummon, language = 'ko', aut
   }, [t.castingHeader, t.castingHeaderAnonymous, authorName]);
   
   // V539.2: 랜덤 질문 캐싱 (렌더링 시 변경 방지)
+  // V645: isSelfInsert, isGroup 특별 처리 추가
   const cachedQuestions = useMemo(() => {
     const questions: Record<string, string> = {};
     characterMetadata.forEach(char => {
-      questions[char.charKey] = getRandomQuestion(char.storyRole, language);
+      questions[char.charKey] = getRandomQuestion(
+        char.storyRole, 
+        language,
+        char.isSelfInsert,
+        char.isGroup
+      );
     });
     return questions;
   }, [characterMetadata, language]);

@@ -12,7 +12,7 @@ import { ReportModal } from '@/components/ReportModal';
 import { CountryCode } from '@/lib/countryConfig';
 import { getDisclaimerContent } from '@/lib/disclaimerTerms';
 import { SummonBridge } from '@/components/SummonBridge';
-import { hydrateStoryTemplate } from '@shared/characterAnonymizer';
+import { hydrateStoryTemplate, hydrateStoryWithSpecialHandling } from '@shared/characterAnonymizer';
 import type { CharacterMetadata } from '@shared/schema';
 import { motion } from 'framer-motion';
 import myDeluTextLogo from "@/assets/mydelu-text.png";
@@ -851,6 +851,11 @@ export default function SharePage() {
       return;
     }
     
+    // V645: 특별 캐릭터 확인 (나, 그룹)
+    const hasSpecialChars = effectiveCharacterMetadata?.some(
+      (char: CharacterMetadata) => char.isSelfInsert || char.isGroup
+    );
+    
     // V541.2: storyTemplate이 있으면 구조화된 템플릿에서 hydrate
     if (sharedData.storyTemplate && sharedData.isAnonymized) {
       // 구조화된 형식 파싱: [MSG_IDX]sender:::content\n---MSG_SEP---\n...
@@ -865,9 +870,20 @@ export default function SharePage() {
           if (match) {
             const anonymizedSender = match[1];
             const anonymizedContent = match[2];
-            // hydrate 적용
-            const hydratedContent = hydrateStoryTemplate(anonymizedContent, nameMap);
-            const hydratedSender = anonymizedSender ? hydrateStoryTemplate(anonymizedSender, nameMap) : msg.senderName;
+            // V645: 특별 캐릭터가 있으면 hydrateStoryWithSpecialHandling 사용
+            let hydratedContent: string;
+            let hydratedSender: string | null;
+            
+            if (hasSpecialChars && effectiveCharacterMetadata) {
+              hydratedContent = hydrateStoryWithSpecialHandling(anonymizedContent, effectiveCharacterMetadata, nameMap);
+              hydratedSender = anonymizedSender 
+                ? hydrateStoryWithSpecialHandling(anonymizedSender, effectiveCharacterMetadata, nameMap) 
+                : (msg.senderName ?? null);
+            } else {
+              hydratedContent = hydrateStoryTemplate(anonymizedContent, nameMap);
+              hydratedSender = anonymizedSender ? hydrateStoryTemplate(anonymizedSender, nameMap) : (msg.senderName ?? null);
+            }
+            
             return {
               ...msg,
               content: hydratedContent,
@@ -878,6 +894,18 @@ export default function SharePage() {
         // 🛡️ V541.5: 파싱 실패 시 simple hydration fallback 적용
         // storyTemplate 포맷이 [MSG_IDX]:::가 아닌 경우에도 {{CHAR_N}} 치환
         console.log(`[V541.5] 메시지 ${idx} 구조화 파싱 실패 - simple hydration fallback 적용`);
+        
+        // V645: 특별 캐릭터 처리
+        if (hasSpecialChars && effectiveCharacterMetadata) {
+          return {
+            ...msg,
+            content: hydrateStoryWithSpecialHandling(msg.content, effectiveCharacterMetadata, nameMap),
+            senderName: msg.senderName 
+              ? hydrateStoryWithSpecialHandling(msg.senderName, effectiveCharacterMetadata, nameMap) 
+              : msg.senderName,
+          };
+        }
+        
         return {
           ...msg,
           content: hydrateStoryTemplate(msg.content, nameMap),
@@ -895,11 +923,16 @@ export default function SharePage() {
       newMetadata = { ...sharedData.metadata };
       
       // V555: 제목 hydrate - anonymizedTitle 우선, 없으면 sharedData.title 직접 hydrate
+      // V645: 특별 캐릭터가 있으면 hydrateStoryWithSpecialHandling 사용
       if (newMetadata.anonymizedTitle) {
-        newMetadata.hydratedTitle = hydrateStoryTemplate(newMetadata.anonymizedTitle, nameMap);
+        newMetadata.hydratedTitle = hasSpecialChars && effectiveCharacterMetadata
+          ? hydrateStoryWithSpecialHandling(newMetadata.anonymizedTitle, effectiveCharacterMetadata, nameMap)
+          : hydrateStoryTemplate(newMetadata.anonymizedTitle, nameMap);
       } else if (sharedData.title) {
         // 원본 제목에도 캐스팅 적용 (캐릭터 이름이 포함된 경우)
-        newMetadata.hydratedTitle = hydrateStoryTemplate(sharedData.title, nameMap);
+        newMetadata.hydratedTitle = hasSpecialChars && effectiveCharacterMetadata
+          ? hydrateStoryWithSpecialHandling(sharedData.title, effectiveCharacterMetadata, nameMap)
+          : hydrateStoryTemplate(sharedData.title, nameMap);
       }
       
       // scenarioContext.characters hydrate (캐릭터 표시용)
@@ -907,14 +940,18 @@ export default function SharePage() {
         newMetadata.scenarioContext = {
           ...newMetadata.scenarioContext,
           characters: newMetadata.scenarioContext.characters.map((char: string) => {
-            return hydrateStoryTemplate(char, nameMap);
+            return hasSpecialChars && effectiveCharacterMetadata
+              ? hydrateStoryWithSpecialHandling(char, effectiveCharacterMetadata, nameMap)
+              : hydrateStoryTemplate(char, nameMap);
           }),
         };
       }
       
       // storyTemplate hydrate (전체 스토리 텍스트)
       if (sharedData.storyTemplate) {
-        newMetadata.hydratedStoryTemplate = hydrateStoryTemplate(sharedData.storyTemplate, nameMap);
+        newMetadata.hydratedStoryTemplate = hasSpecialChars && effectiveCharacterMetadata
+          ? hydrateStoryWithSpecialHandling(sharedData.storyTemplate, effectiveCharacterMetadata, nameMap)
+          : hydrateStoryTemplate(sharedData.storyTemplate, nameMap);
       }
     }
     
