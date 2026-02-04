@@ -22135,8 +22135,12 @@ export default function CallNAskUnified({
 
                 {/* 🎯 V87.6: 표준 챗봇 타이핑 인디케이터 - 왼쪽 배치 (AI 응답이 올 자리) */}
                 {/* generationProgress가 없을 때만 작은 인디케이터 표시 (전체화면 오버레이가 대신 표시됨) */}
-                {(isWaitingForResponse || expandingSpeaker) &&
-                  !generationProgress && (
+                {/* 🎯 V646: 스트리밍 완료 직후 깜빡임 방지 - 실제 스트리밍 콘텐츠가 있으면 인디케이터 숨김 */}
+                {(() => {
+                  // V646.1: 실제 스트리밍 콘텐츠 존재 여부만 체크 (키 존재만으로는 억제하지 않음)
+                  const hasActiveStreamingContent = latestStreamingKey && streamingByKey[latestStreamingKey]?.length > 0;
+                  return (isWaitingForResponse || expandingSpeaker) && !generationProgress && !hasActiveStreamingContent;
+                })() && (
                     <div className="flex justify-start">
                       <div className="bg-slate-700/60 rounded-2xl px-4 py-3">
                         <div className="flex gap-1">

@@ -499,11 +499,11 @@
     "createButton": "나만의 소설 만들기",
     "creatingButton": "생성 중...",
     "onboarding": {
-      "noCharacters": "\"누구를 망상하고 있나요?\"\n이름을 적는 순간,\n당신의 망상이 소설이 됩니다.",
+      "noCharacters": "\"누구를 망상하고 있나요?\"\n이름을 적는 순간,\n당신의 <span class=\"font-bold text-purple-300\">망상</span>이 소설이 됩니다.",
       "hasCharacters": "어떤 이야기를 원하세요?\n<span class=\"font-bold text-purple-300\">장르를 선택</span>하면\n당신의 망상이 살아납니다.",
       "hasCharactersWithMe": "나를 추가해 보세요.\n주인공이 되어 그와 직접 눈을\n맞출 수 있습니다.\"",
-      "oneCharacterNoMe": "'나'를 추가하면\n당신이 주인공이 되어\n그의 세계에 들어갈 수 있어요.",
-      "oneCharacterWithMe": "주인공은 당신!\n이제 당신의 심장을 뛰게 할\n파트너의 이름을 적어 주세요.",
+      "oneCharacterNoMe": "<span class=\"font-bold text-purple-300\">'나'를 추가</span>하면\n당신이 주인공이 되어\n그의 세계에 들어갈 수 있어요.",
+      "oneCharacterWithMe": "주인공은 <span class=\"font-bold text-purple-300\">당신</span>!\n이제 당신을 설레게 할\n그 사람의 이름을 적어주세요.",
       "inputPlaceholderOneChar": "두 사람의 이름이 있어야 '나만의 망상' 설계가 시작됩니다."
     },
     "settings": {
