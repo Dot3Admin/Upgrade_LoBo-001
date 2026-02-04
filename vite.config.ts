@@ -71,6 +71,7 @@ export default defineConfig({
         path.resolve(import.meta.dirname, "client"),
         path.resolve(import.meta.dirname, "shared"),
         path.resolve(import.meta.dirname, "locale"),
+        path.resolve(import.meta.dirname, "locales"),
         path.resolve(import.meta.dirname),
       ],
       deny: ["**/.*"],
