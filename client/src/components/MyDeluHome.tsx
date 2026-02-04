@@ -879,8 +879,8 @@ function SettingDropdown({
 }: SettingDropdownProps) {
   const { t } = useTranslation();
   const isOpen = openDropdown === dropdownId;
-  const isCustom = value === 'custom' || value.startsWith('[직접]');
-  const [customText, setCustomText] = useState(value.startsWith('[직접]') ? value.replace('[직접]', '') : '');
+  const isCustom = value === 'custom' || (value?.startsWith('[직접]') ?? false);
+  const [customText, setCustomText] = useState(value?.startsWith('[직접]') ? value.replace('[직접]', '') : '');
   const inputRef = useRef<HTMLInputElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
   
