@@ -492,7 +492,6 @@
   "myDeluHome": {
     "cardTitle": "등장인물 이름 입력*",
     "inputPlaceholder": "예: 민지, Alex, 실장님",
-    "inputHelperText": "💡 2명 이상 필수 · 쉼표(,)나 엔터로 구분",
     "genreTitle": "장르 선택",
     "genreDetailTitle": "장르 세부 설정",
     "plotTitle": "줄거리 미리보기",
