@@ -13,6 +13,7 @@ import { CountryCode } from '@/lib/countryConfig';
 import { getDisclaimerContent } from '@/lib/disclaimerTerms';
 import { SummonBridge } from '@/components/SummonBridge';
 import { hydrateStoryTemplate, hydrateStoryWithSpecialHandling } from '@shared/characterAnonymizer';
+import { isKpopGroupName, getGroupMembers } from '@shared/kpopGroups';
 import type { CharacterMetadata } from '@shared/schema';
 import { motion } from 'framer-motion';
 import myDeluTextLogo from "@/assets/mydelu-text.png";
@@ -803,8 +804,46 @@ export default function SharePage() {
   }, [sharedData?.messages]);
   
   // 🛡️ V537.1: 실제 사용할 characterMetadata 결정 (서버 우선, 없으면 자동 감지)
+  // V645: 로드된 메타데이터에 특별 캐릭터 플래그가 없으면 다시 감지
   const effectiveCharacterMetadata = useMemo(() => {
-    return (sharedData?.characterMetadata as CharacterMetadata[] | null) || detectedCharacterMetadata;
+    const baseMetadata = (sharedData?.characterMetadata as CharacterMetadata[] | null) || detectedCharacterMetadata;
+    if (!baseMetadata) return null;
+    
+    // V645: isSelfInsert, isGroup 플래그 재감지 (이전 버전 데이터 호환성)
+    return baseMetadata.map(char => {
+      // 이미 플래그가 설정되어 있으면 그대로 사용
+      if (char.isSelfInsert !== undefined || char.isGroup !== undefined) {
+        return char;
+      }
+      
+      // 플래그 재감지
+      const isSelfInsert = char.displayName === '나' || char.displayName.toLowerCase() === 'me';
+      const isGroup = isKpopGroupName(char.displayName);
+      
+      if (isSelfInsert || isGroup) {
+        const enriched: CharacterMetadata = {
+          ...char,
+          isSelfInsert,
+          isGroup,
+        };
+        
+        if (isGroup) {
+          enriched.groupName = char.displayName;
+          const members = getGroupMembers(char.displayName);
+          if (members && members.length > 0) {
+            enriched.usedMembers = members.map(m => ({
+              name: m.name,
+              gender: m.gender,
+              position: m.position,
+            }));
+          }
+        }
+        
+        return enriched;
+      }
+      
+      return char;
+    });
   }, [sharedData?.characterMetadata, detectedCharacterMetadata]);
 
   // 🛡️ V520.21.2: useMemo를 사용하여 렌더링 전에 정규화 레지스트리 시드

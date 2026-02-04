@@ -256,16 +256,9 @@ function getRandomQuestion(
 ): string {
   const lang = ROLE_QUESTIONS[language] ? language : 'ko';
   
-  // V645: "나" 캐릭터 특별 질문
-  if (isSelfInsert) {
-    const selfQuestions = SELF_INSERT_QUESTIONS[lang] || SELF_INSERT_QUESTIONS['ko'];
-    return selfQuestions[Math.floor(Math.random() * selfQuestions.length)];
-  }
-  
-  // V645: 그룹 캐릭터 특별 질문
-  if (isGroup) {
-    const groupQuestions = GROUP_QUESTIONS[lang] || GROUP_QUESTIONS['ko'];
-    return groupQuestions[Math.floor(Math.random() * groupQuestions.length)];
+  // V645: "나" 캐릭터와 그룹 캐릭터는 설명에 질문이 통합됨 - 빈 문자열 반환
+  if (isSelfInsert || isGroup) {
+    return '';
   }
   
   const roleKey = storyRole === 'protagonist' ? 'protagonist' 
@@ -449,7 +442,88 @@ const STORY_ROLE_LABELS: Record<string, Record<string, string>> = {
   ja: { protagonist: '主人公', love_interest: '相手役', rival: 'ライバル', supporting: '脇役', unknown: '' },
 };
 
+// V645: "나" 캐릭터용 특별 설명 (다국어) - 완전한 문장으로 표시
+const SELF_INSERT_DESCRIPTIONS: Record<string, string> = {
+  ko: '주인공은 당신입니다. 당신의 이름을 입력하세요.',
+  en: 'You are the protagonist. Enter your name.',
+  jp: '主人公はあなたです。お名前を入力してください。',
+  es: 'Tú eres el protagonista. Ingresa tu nombre.',
+  pt: 'Você é o protagonista. Digite seu nome.',
+  ph: 'Ikaw ang bida. Ilagay ang iyong pangalan.',
+  zh: '你是主角。请输入你的名字。',
+  th: 'คุณคือตัวเอก ใส่ชื่อของคุณ',
+  hi: 'आप नायक हैं। अपना नाम दर्ज करें।',
+  ru: 'Вы — главный герой. Введите ваше имя.',
+};
+
+// V645: 그룹 캐릭터용 특별 설명 템플릿 (다국어)
+const GROUP_DESCRIPTIONS: Record<string, { female: string; male: string; mixed: string }> = {
+  ko: { 
+    female: '주인공으로 등장하는 여성 K-POP 그룹의 이름을 입력하세요',
+    male: '주인공으로 등장하는 남성 K-POP 그룹의 이름을 입력하세요',
+    mixed: '주인공으로 등장하는 K-POP 그룹의 이름을 입력하세요'
+  },
+  en: { 
+    female: 'Enter the name of a female K-POP group',
+    male: 'Enter the name of a male K-POP group',
+    mixed: 'Enter the name of a K-POP group'
+  },
+  jp: { 
+    female: '女性K-POPグループの名前を入力してください',
+    male: '男性K-POPグループの名前を入力してください',
+    mixed: 'K-POPグループの名前を入力してください'
+  },
+  es: { 
+    female: 'Ingresa el nombre de un grupo femenino de K-POP',
+    male: 'Ingresa el nombre de un grupo masculino de K-POP',
+    mixed: 'Ingresa el nombre de un grupo de K-POP'
+  },
+  pt: { 
+    female: 'Digite o nome de um grupo feminino de K-POP',
+    male: 'Digite o nome de um grupo masculino de K-POP',
+    mixed: 'Digite o nome de um grupo de K-POP'
+  },
+  ph: { 
+    female: 'Ilagay ang pangalan ng babaeng K-POP group',
+    male: 'Ilagay ang pangalan ng lalaking K-POP group',
+    mixed: 'Ilagay ang pangalan ng K-POP group'
+  },
+  zh: { 
+    female: '请输入女性K-POP组合的名称',
+    male: '请输入男性K-POP组合的名称',
+    mixed: '请输入K-POP组合的名称'
+  },
+  th: { 
+    female: 'ใส่ชื่อวง K-POP หญิง',
+    male: 'ใส่ชื่อวง K-POP ชาย',
+    mixed: 'ใส่ชื่อวง K-POP'
+  },
+  hi: { 
+    female: 'महिला K-POP समूह का नाम दर्ज करें',
+    male: 'पुरुष K-POP समूह का नाम दर्ज करें',
+    mixed: 'K-POP समूह का नाम दर्ज करें'
+  },
+  ru: { 
+    female: 'Введите название женской K-POP группы',
+    male: 'Введите название мужской K-POP группы',
+    mixed: 'Введите название K-POP группы'
+  },
+};
+
 function getCharacterDescription(char: CharacterMetadata, lang: string): string {
+  // V645: "나" 캐릭터 특별 처리
+  if (char.isSelfInsert) {
+    return SELF_INSERT_DESCRIPTIONS[lang] || SELF_INSERT_DESCRIPTIONS['ko'];
+  }
+  
+  // V645: 그룹 캐릭터 특별 처리
+  if (char.isGroup) {
+    const groupDescs = GROUP_DESCRIPTIONS[lang] || GROUP_DESCRIPTIONS['ko'];
+    if (char.gender === 'female') return groupDescs.female;
+    if (char.gender === 'male') return groupDescs.male;
+    return groupDescs.mixed;
+  }
+  
   // V538.2: 드라이한 아키타입 규칙 - 폴백 순서: personaLabel → traitDescription → occupation
   const relationship = char.relationship;
   const hasRelationship = relationship && relationship !== 'unknown';

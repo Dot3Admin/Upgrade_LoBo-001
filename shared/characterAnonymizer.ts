@@ -576,6 +576,7 @@ function buildNameToCharKeyMap(characterMetadata: CharacterMetadata[]): Array<{ 
 /**
  * 원본 텍스트에서 캐릭터 이름을 {{CHAR_N}} 키로 치환
  * V541: nameVariations 배열의 모든 변형도 치환
+ * V645: "나" 캐릭터는 치환하지 않음 (actualNameInStory 활용), 그룹명은 치환
  * @param text 원본 스토리 텍스트
  * @param characterMetadata 캐릭터 메타데이터 배열
  * @returns 치환된 템플릿 텍스트
@@ -583,8 +584,31 @@ function buildNameToCharKeyMap(characterMetadata: CharacterMetadata[]): Array<{ 
 export function anonymizeStoryText(text: string, characterMetadata: CharacterMetadata[]): string {
   let result = text;
   
+  // V645: "나" 캐릭터 제외하고 매핑 생성 (나 캐릭터는 actualNameInStory로 별도 처리)
+  const nonSelfInsertChars = characterMetadata.filter(char => !char.isSelfInsert);
+  
   // V541: 모든 이름 변형을 포함한 매핑 생성
-  const nameMappings = buildNameToCharKeyMap(characterMetadata);
+  const nameMappings = buildNameToCharKeyMap(nonSelfInsertChars);
+  
+  // V645: 그룹 캐릭터는 그룹명과 멤버 이름 모두 치환
+  for (const char of characterMetadata) {
+    if (char.isGroup && char.groupName) {
+      // 그룹명 치환
+      const escapedGroupName = char.groupName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const groupRegex = new RegExp(escapedGroupName, 'g');
+      result = result.replace(groupRegex, `{{${char.charKey}}}`);
+      
+      // 그룹 멤버 이름들도 치환용 매핑에 추가 (멤버 이름 → 별도 마커)
+      if (char.usedMembers) {
+        for (let i = 0; i < char.usedMembers.length; i++) {
+          const member = char.usedMembers[i];
+          const escapedMemberName = member.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          const memberRegex = new RegExp(escapedMemberName, 'g');
+          result = result.replace(memberRegex, `{{${char.charKey}_MEMBER_${i + 1}}}`);
+        }
+      }
+    }
+  }
   
   for (const { name, charKey } of nameMappings) {
     // 정규식 특수문자 이스케이프
@@ -710,15 +734,38 @@ export function hydrateStoryWithSpecialHandling(
     const readerInput = nameMap[char.charKey];
     if (!readerInput) continue;
     
-    if (char.isSelfInsert && char.actualNameInStory) {
-      // "나" 캐릭터: actualNameInStory를 독자 입력값으로 치환
-      result = replaceSelfInsertName(result, char.actualNameInStory, readerInput);
-    } else if (char.isGroup && char.usedMembers && char.usedMembers.length > 0) {
-      // 그룹 캐릭터: 멤버 이름 매핑 후 치환
-      result = replaceGroupMembers(result, char.usedMembers, readerInput);
-      // 그룹명 자체도 치환
-      if (char.groupName) {
-        result = replaceGroupName(result, char.groupName, readerInput);
+    if (char.isSelfInsert) {
+      // V645: "나" 캐릭터 특별 처리
+      if (char.actualNameInStory) {
+        // actualNameInStory가 있으면 그 이름을 독자 입력값으로 치환
+        result = replaceSelfInsertName(result, char.actualNameInStory, readerInput);
+      }
+      
+      // V645: 제목의 "나(이름)" 패턴 처리 - "나" 유지, 괄호 안 이름만 교체
+      // 패턴: 나(임의이름) → 나(독자입력이름)
+      const selfInsertTitlePattern = /나\(([^)]+)\)/g;
+      result = result.replace(selfInsertTitlePattern, `나(${readerInput})`);
+      
+      // 영어 버전: me(name) → me(readerInput)
+      const selfInsertTitlePatternEn = /\bme\(([^)]+)\)/gi;
+      result = result.replace(selfInsertTitlePatternEn, `me(${readerInput})`);
+    } else if (char.isGroup) {
+      // 그룹 캐릭터: {{CHAR_N}} 그룹명 플레이스홀더를 새 그룹명으로 치환
+      const groupPlaceholderRegex = new RegExp(`\\{\\{${char.charKey}\\}\\}`, 'g');
+      result = result.replace(groupPlaceholderRegex, readerInput);
+      
+      // 멤버 플레이스홀더들도 새 그룹 멤버로 치환
+      if (char.usedMembers && char.usedMembers.length > 0) {
+        // 새 그룹의 멤버 매핑 생성
+        const memberMapping = mapMembersToNewGroup(char.usedMembers, readerInput);
+        
+        // {{CHAR_N_MEMBER_X}} 플레이스홀더를 매핑된 멤버 이름으로 치환
+        for (let i = 0; i < char.usedMembers.length; i++) {
+          const memberPlaceholder = `{{${char.charKey}_MEMBER_${i + 1}}}`;
+          const originalMemberName = char.usedMembers[i].name;
+          const newMemberName = memberMapping[originalMemberName] || originalMemberName;
+          result = result.replace(new RegExp(memberPlaceholder.replace(/[{}]/g, '\\$&'), 'g'), newMemberName);
+        }
       }
     } else {
       // 일반 캐릭터: {{CHAR_N}} 플레이스홀더 치환
