@@ -352,6 +352,28 @@ const WebNovelContent = ({
   
   let cleanedContent = stripRoleLabelAndMetadata(content);
   
+  // 🔥 V646.10: STATE MACHINE FORMAT 파싱 - <<NARRATION>>과 <<DIALOGUE>> 블록 처리
+  // AI가 상태 머신 형식으로 출력한 경우, 헤더를 제거하고 콘텐츠만 추출 (CallNAskUnified와 동일)
+  const hasStateMachineFormat = /<<(NARRATION|DIALOGUE)>>/.test(cleanedContent);
+  if (hasStateMachineFormat) {
+    // 상태 블록 파싱: <<NARRATION>> 내용... <<DIALOGUE>> [화자] "대사" ...
+    const blocks = cleanedContent.split(/<<(NARRATION|DIALOGUE)>>/g).filter(Boolean);
+    let reconstructed = "";
+    for (let i = 0; i < blocks.length; i++) {
+      const block = blocks[i].trim();
+      if (block === "NARRATION" || block === "DIALOGUE") {
+        // 상태 헤더 자체는 스킵 (다음 블록이 실제 콘텐츠)
+        continue;
+      }
+      // 콘텐츠 블록 - 앞에 줄바꿈 추가하여 문단 분리
+      if (reconstructed && block) {
+        reconstructed += "\n\n";
+      }
+      reconstructed += block;
+    }
+    cleanedContent = reconstructed.trim();
+  }
+  
   // 🛡️ V541.6: 이중 따옴표("") → 단일 따옴표(") 정규화
   // DB에서 [이름] ""대사"" 형식으로 저장된 경우 V520 패턴 매칭이 실패함
   // 이중 따옴표를 단일 따옴표로 변환하여 정규식이 정상 매칭되도록 함
