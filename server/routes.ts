@@ -8548,7 +8548,7 @@ Respond in JSON format:
         worldview: 'Worldview: The world situation and context of conflict that serves as the background of the scenario. Write 1-2 sentences.',
         plot: 'Plot: Design the dialogue progression with a beginning-development-climax-conclusion structure. Write 2-3 sentences.',
         // V648.1 + V651: Title with {{CHAR_N}} placeholders - NEVER use actual character names (including romanized/English forms)
-        title: 'Title: Create a creative story title. ⚠️ CRITICAL RULES: (1) You MUST use {{CHAR_1}}, {{CHAR_2}}, etc. placeholders instead of actual character names. (2) NEVER write actual character names in any language (Korean, English, romanized, etc.). (3) FORBIDDEN examples: "MINSOO", "민수", "Minsoo", "ミンス" - use {{CHAR_1}} instead. (4) Example: "{{CHAR_1}}과 {{CHAR_2}}의 위험한 동거" or "{{CHAR_1}}의 비밀". Write 1 sentence.'
+        title: 'Title: Create a creative story title. ⚠️ CRITICAL RULES: (1) You MUST use {{CHAR_1}}, {{CHAR_2}}, etc. placeholders instead of actual character names. (2) NEVER write actual character names in any language (Korean, English, romanized, etc.). (3) FORBIDDEN examples: "MINSOO", "민수", "Minsoo", "ミンス" - use {{CHAR_1}} instead. (4) SPECIAL RULE: If a character is "나" (self-insert), write "나" directly WITHOUT any placeholder or parentheses - e.g., "나와 {{CHAR_2}}의 로맨스" NOT "{{CHAR_1}}와 {{CHAR_2}}의 로맨스". (5) Example: "나와 {{CHAR_2}}의 위험한 동거" or "{{CHAR_1}}의 비밀". Write 1 sentence.'
       };
       
       // V521.3 + V575: Dropdown custom field descriptions in English
@@ -9520,7 +9520,7 @@ Based on the above information and the **${modeConfigEn.name}** development mode
 Write ALL content in ${outputLanguage}:
 
 {
-  "title": "Creative title using {{CHAR_1}}, {{CHAR_2}} placeholders ONLY - NEVER use actual character names in ANY language (Korean/English/romanized)",
+  "title": "Creative title using {{CHAR_1}}, {{CHAR_2}} placeholders - EXCEPTION: If character is 나 (self-insert), write 나 directly without placeholder. Example: 나와 {{CHAR_2}}의 로맨스",
   "coreSituation": "The core situation to portray in this Scene (1-2 sentences, reflecting ${modeConfigEn.name} approach, in ${outputLanguage})",
   "time": "Specific time setting",
   "location": "Atmospheric location setting",
@@ -9573,7 +9573,7 @@ Based on the above information and **${modeConfig.name}** 전개 방식을 바�
 
 [V648 제목 캐릭터 매핑: ${characterPlaceholderMap}]
 {
-  "title": "{{CHAR_1}}, {{CHAR_2}} 플레이스홀더만 사용 - 실제 캐릭터명 절대 금지 (한국어/영어/로마자 모두)",
+  "title": "{{CHAR_1}}, {{CHAR_2}} 플레이스홀더 사용 - 단, 나(본인)는 플레이스홀더 없이 그대로 나로 표기. 예: 나와 {{CHAR_2}}의 로맨스",
   "coreSituation": "이번 Scene에서 연출하고 싶은 핵심 상황 (한두 문장, ${modeConfig.name} 방식 반영, 이전 씬과 중복되지 않게)",
   "time": "구체적인 시간대 ${modeConfig.timeHint}",
   "location": "분위기를 살리는 장소 ${modeConfig.locationHint}",
