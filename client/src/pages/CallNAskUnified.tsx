@@ -14121,13 +14121,53 @@ export default function CallNAskUnified({
           };
           console.log("[🎬 V601.2] AI generated fields:", aiGeneratedFields);
           
+          // 🔧 V648.1 HOTFIX: 레이스 컨디션 방지 - suggestData.title을 local로 캡처
+          const suggestedRawTitle = suggestData?.title ?? "";
+          
           // V648.1: 최초 생성 우선 정책 - rawTitle 존재 시 title 생성 스킵
-          if (suggestData.title && !generatedTitle) {
-            setGeneratedTitle(suggestData.title);
-            console.log(`[🏷️ V648.1] AI title from suggest (first-wins): ${suggestData.title}`);
-          } else if (suggestData.title && generatedTitle) {
+          if (suggestedRawTitle && !generatedTitle) {
+            setGeneratedTitle(suggestedRawTitle);
+            console.log(`[🏷️ V648.1] AI title from suggest (first-wins): ${suggestedRawTitle}`);
+          } else if (suggestedRawTitle && generatedTitle) {
             console.log(`[🏷️ V648.1] Skipping suggest title - already exists: ${generatedTitle}`);
           }
+          
+          // 🔧 V648.1 HOTFIX: questionTitle 즉시 계산 (React state 기다리지 않음)
+          // 1순위: suggest에서 받은 title 치환
+          // 2순위: 기존 generatedTitle 치환
+          // 3순위: fallback (빈값 방지 안전장치)
+          const rawTitleToUse = suggestedRawTitle || generatedTitle || "";
+          let questionTitle = "";
+          if (rawTitleToUse.trim()) {
+            // {{CHAR_N}} 플레이스홀더를 실제 캐릭터명으로 치환
+            questionTitle = rawTitleToUse;
+            capturedChars.forEach((char: string, idx: number) => {
+              questionTitle = questionTitle.replace(new RegExp(`\\{\\{CHAR_${idx + 1}\\}\\}`, "g"), char);
+            });
+          }
+          
+          // 3순위 fallback: 빈값 방지 안전장치 (capturedChars가 비어도 안전)
+          if (!questionTitle.trim()) {
+            const charsPart = capturedChars.length > 0 ? capturedChars.join(", ") : "캐릭터";
+            questionTitle = `${charsPart} ${genreLabel}`.trim();
+            console.log(`[🔧 V648.1 HOTFIX] Fallback questionTitle: ${questionTitle}`);
+          }
+          
+          // 🔧 V648.1 HOTFIX: 하드 가드 - 어떤 경우에도 빈값 금지
+          if (!questionTitle.trim()) {
+            questionTitle = "새로운 이야기";
+            console.warn("[🔧 V648.1 HOTFIX] Hard guard triggered - using default title");
+          }
+          
+          // 🔧 V648.1 HOTFIX: 로컬 변수에 저장 (scenarioMutation에서 사용)
+          (aiGeneratedFields as any).questionTitle = questionTitle;
+          (aiGeneratedFields as any).suggestedRawTitle = suggestedRawTitle; // 디버그용
+          console.log("[🔧 V648.1 HOTFIX] questionTitle calculated:", { 
+            questionTitle, 
+            suggestedRawTitle, 
+            rawTitleToUse,
+            charsCount: capturedChars.length 
+          });
           // UI 업데이트 - 생성된 필드 표시
           if (!isCancelled) {
             setScenarioFields(prev => ({
@@ -14162,14 +14202,31 @@ export default function CallNAskUnified({
         } : {}),
       };
       
+      // 🔧 V648.1 HOTFIX: questionTitle 로그 (핫픽스 검증용)
+      const finalQuestionTitle = (aiGeneratedFields as any).questionTitle || officialTitle || "새로운 이야기";
+      const actualRawTitle = (aiGeneratedFields as any).suggestedRawTitle || "";
+      
+      // 🔧 V648.1 HOTFIX: 최종 하드 가드 - 절대 빈값 불가
+      if (!finalQuestionTitle.trim()) {
+        console.error("[🔧 V648.1 HOTFIX] CRITICAL: finalQuestionTitle is empty, using hard fallback");
+      }
+      const safeQuestionTitle = finalQuestionTitle.trim() || "새로운 이야기";
+      
+      console.log("[🔧 V648.1 HOTFIX] scenarioMutation pre-call:", { 
+        safeQuestionTitle, 
+        suggestedRawTitle: actualRawTitle || "(없음)",
+        characters: capturedChars,
+        genreLabel: genreLabel 
+      });
+      
       scenarioMutation.mutate({
-        question: officialTitle,
+        question: safeQuestionTitle,
         languageCode: effectiveLanguage,
         selectedCountry: selectedCountry,
         scenarioContext: {
           characters: capturedChars,
           genre: effectiveGenre,
-          title: officialTitle,
+          title: safeQuestionTitle,
           forceMaxTokens: maxTokensForAutoGenerate,
           fanficOptions: mergedFanficOptions,
           visualNarrative: true,
