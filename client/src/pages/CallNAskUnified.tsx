@@ -4524,54 +4524,100 @@ export default function CallNAskUnified({
     return () => window.removeEventListener("agentStreamingComplete", handleStreamingComplete as EventListener);
   }, []);
 
-  // 🔧 V641.32: 최종 DB 메시지 도착 시 스트리밍 상태 정리
-  // group_chat_message가 오면 streamingByKey를 삭제하여 중복 표시 방지
+  // 🔧 V646.3: 스트리밍 콘텐츠 보존 - displayedMessages에 DB 메시지가 나타날 때까지 유지
+  // → 깜빡임 방지: streamingByKey를 즉시 삭제하지 않고, 실제 메시지 렌더링 후 삭제
+  const pendingStreamCleanupRef = useRef<{ groupChatId: number; messageId: number; timestamp: number } | null>(null);
+  
   useEffect(() => {
     const handleFinalMessage = (e: CustomEvent<{ groupChatId: number; messageId: number; userTurnId?: string }>) => {
-      const { groupChatId } = e.detail;
+      const { groupChatId, messageId } = e.detail;
       const activeId = window.__activeGroupChatIdRef?.current;
       
-      // 현재 활성 대화방의 메시지만 처리
       if (activeId && Number(activeId) === Number(groupChatId)) {
-        console.log(`[🧹 V641.32] finalMessageReceived: gid=${groupChatId} - 스트리밍 상태 정리`);
+        console.log(`[🧹 V646.3] finalMessageReceived: gid=${groupChatId} msgId=${messageId} - 지연 정리 예약`);
         
-        // 해당 groupChatId의 모든 스트리밍 키 삭제
-        setStreamingByKey((prev) => {
-          const newState = { ...prev };
-          let deletedCount = 0;
-          Object.keys(newState).forEach((key) => {
-            // 키가 groupChatId로 시작하면 삭제
-            if (key.startsWith(`${groupChatId}:`)) {
-              delete newState[key];
-              deletedCount++;
-            }
-          });
-          if (deletedCount > 0) {
-            console.log(`[🧹 V641.32] streamingByKey에서 ${deletedCount}개 키 삭제`);
-          }
-          return deletedCount > 0 ? newState : prev;
-        });
-        
-        // latestStreamingKey도 정리
+        // 🎯 V646.3: streamingByKey 삭제를 지연 - displayedMessages에 메시지가 나타날 때까지 유지
+        // latestStreamingKey는 정리 (typing indicator 제어용)
         setLatestStreamingKey((prev) => {
           if (prev && prev.startsWith(`${groupChatId}:`)) {
-            console.log(`[🧹 V641.32] latestStreamingKey 정리: ${prev}`);
+            console.log(`[🧹 V646.3] latestStreamingKey 정리: ${prev}`);
             return null;
           }
           return prev;
         });
         
-        // 🎯 V646.2: 스트리밍 정리와 동시에 isWaitingForResponse도 즉시 해제
-        // → typing indicator 깜빡임 방지 (V612.2 useEffect 대기 없이 즉시 해제)
+        // 🎯 V646.2: isWaitingForResponse 즉시 해제
         setIsWaitingForResponse(false);
         isWaitingForResponseRef.current = false;
         console.log(`[🧹 V646.2] isWaitingForResponse 즉시 해제 (finalMessageReceived)`);
+        
+        // 🎯 V646.3: pending cleanup 예약 - displayedMessages 업데이트 시 정리
+        pendingStreamCleanupRef.current = { groupChatId, messageId, timestamp: Date.now() };
+        
+        // 🎯 V646.4: 타임아웃 폴백 - 3초 후 강제 정리 (useEffect가 트리거되지 않을 경우 대비)
+        setTimeout(() => {
+          if (pendingStreamCleanupRef.current?.messageId === messageId) {
+            console.log(`[🧹 V646.4] 타임아웃 강제 정리: msgId=${messageId}`);
+            setStreamingByKey((prev) => {
+              const newState = { ...prev };
+              let deletedCount = 0;
+              Object.keys(newState).forEach((key) => {
+                if (key.startsWith(`${groupChatId}:`)) {
+                  delete newState[key];
+                  deletedCount++;
+                }
+              });
+              if (deletedCount > 0) {
+                console.log(`[🧹 V646.4] streamingByKey에서 ${deletedCount}개 키 삭제 (타임아웃)`);
+              }
+              return deletedCount > 0 ? newState : prev;
+            });
+            pendingStreamCleanupRef.current = null;
+          }
+        }, 3000);
       }
     };
     
     window.addEventListener('finalMessageReceived', handleFinalMessage as EventListener);
     return () => window.removeEventListener('finalMessageReceived', handleFinalMessage as EventListener);
   }, []);
+  
+  // 🎯 V646.3: displayedMessages에 DB 메시지가 나타나면 streamingByKey 정리
+  useEffect(() => {
+    const pending = pendingStreamCleanupRef.current;
+    if (!pending) return;
+    
+    const { groupChatId, messageId, timestamp } = pending;
+    
+    // displayedMessages에 해당 messageId가 있는지 확인
+    const hasMessage = displayedMessages.some(m => m.id === messageId);
+    
+    // 🎯 V646.3b: 타임아웃 폴백 - 3초 내에 displayedMessages에 안 나타나면 강제 정리
+    const elapsed = Date.now() - timestamp;
+    const shouldCleanup = hasMessage || elapsed > 3000;
+    
+    if (shouldCleanup) {
+      const reason = hasMessage ? '메시지 확인' : '타임아웃 (3초)';
+      console.log(`[🧹 V646.3] displayedMessages에 msgId=${messageId} - streamingByKey 정리 (${reason})`);
+      
+      setStreamingByKey((prev) => {
+        const newState = { ...prev };
+        let deletedCount = 0;
+        Object.keys(newState).forEach((key) => {
+          if (key.startsWith(`${groupChatId}:`)) {
+            delete newState[key];
+            deletedCount++;
+          }
+        });
+        if (deletedCount > 0) {
+          console.log(`[🧹 V646.3] streamingByKey에서 ${deletedCount}개 키 삭제 (지연 정리 완료)`);
+        }
+        return deletedCount > 0 ? newState : prev;
+      });
+      
+      pendingStreamCleanupRef.current = null;
+    }
+  }, [displayedMessages]);
 
   // 📚 displayedMessages가 변경될 때 pending sources 적용
   useEffect(() => {
