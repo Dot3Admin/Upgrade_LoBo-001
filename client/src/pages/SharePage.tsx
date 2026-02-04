@@ -356,20 +356,35 @@ const WebNovelContent = ({
   // AI가 상태 머신 형식으로 출력한 경우, 헤더를 제거하고 콘텐츠만 추출 (CallNAskUnified와 동일)
   const hasStateMachineFormat = /<<(NARRATION|DIALOGUE)>>/.test(cleanedContent);
   if (hasStateMachineFormat) {
+    // 🛡️ V650.1: 첫 번째 태그 앞의 쓰레기 텍스트 제거 (AI가 잘못 출력한 경우 방어)
+    // 예: "민수 <<NARRATION>> ..." → "<<NARRATION>> ..."
+    cleanedContent = cleanedContent.replace(/^[^<]*(?=<<(NARRATION|DIALOGUE)>>)/, "");
+    
     // 상태 블록 파싱: <<NARRATION>> 내용... <<DIALOGUE>> [화자] "대사" ...
     const blocks = cleanedContent.split(/<<(NARRATION|DIALOGUE)>>/g).filter(Boolean);
     let reconstructed = "";
+    let lastBlockType: string | null = null;
     for (let i = 0; i < blocks.length; i++) {
       const block = blocks[i].trim();
       if (block === "NARRATION" || block === "DIALOGUE") {
         // 상태 헤더 자체는 스킵 (다음 블록이 실제 콘텐츠)
+        lastBlockType = block;
         continue;
       }
+      // 🛡️ V650.1: NARRATION 블록 내 따옴표 문장은 잘못된 형식 - 제거
+      // AI가 NARRATION 안에 대사를 넣은 경우 방어
+      let cleanBlock = block;
+      if (lastBlockType === "NARRATION") {
+        // NARRATION 블록에서 "..."나 "..." 패턴 제거 (잘못된 대사)
+        cleanBlock = block.replace(/^[""][^""]*[""]\s*/g, "").trim();
+      }
       // 콘텐츠 블록 - 앞에 줄바꿈 추가하여 문단 분리
-      if (reconstructed && block) {
+      if (reconstructed && cleanBlock) {
         reconstructed += "\n\n";
       }
-      reconstructed += block;
+      if (cleanBlock) {
+        reconstructed += cleanBlock;
+      }
     }
     cleanedContent = reconstructed.trim();
   }
