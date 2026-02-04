@@ -4526,7 +4526,7 @@ export default function CallNAskUnified({
 
   // 🔧 V646.3: 스트리밍 콘텐츠 보존 - displayedMessages에 DB 메시지가 나타날 때까지 유지
   // → 깜빡임 방지: streamingByKey를 즉시 삭제하지 않고, 실제 메시지 렌더링 후 삭제
-  const pendingStreamCleanupRef = useRef<{ groupChatId: number; messageId: number; timestamp: number; streamingKey: string | null } | null>(null);
+  const pendingStreamCleanupRef = useRef<{ groupChatId: number; messageId: number; timestamp: number; streamingKey: string | null; timedOut?: boolean } | null>(null);
   
   useEffect(() => {
     const handleFinalMessage = (e: CustomEvent<{ groupChatId: number; messageId: number; userTurnId?: string }>) => {
@@ -4555,35 +4555,26 @@ export default function CallNAskUnified({
           streamingKey: isRelevantKey ? capturedStreamingKey : null
         };
         
-        // 🎯 V646.5: 타임아웃 폴백 - 3초 후 강제 정리 (displayedMessages useEffect가 트리거되지 않을 경우 대비)
-        const timeoutStreamingKey = isRelevantKey ? capturedStreamingKey : null;
+        // 🎯 V646.7: 타임아웃 폴백 - 마킹만! 아무것도 삭제하지 않음
+        // UI 깜빡임 완벽 방지: streamingByKey도 건드리지 않음 (render에서 사용 중이므로)
+        // displayedMessages에 DB 메시지가 나타날 때만 모든 cleanup 수행
         setTimeout(() => {
           const pending = pendingStreamCleanupRef.current;
-          if (pending?.messageId === messageId) {
-            console.log(`[🧹 V646.5 TIMEOUT] 3초 타임아웃 강제 정리: msgId=${messageId}, key=${pending.streamingKey}`);
+          if (pending?.messageId === messageId && !pending.timedOut) {
+            console.log(`[🧹 V646.7 SOFT TIMEOUT] 3초 경과 - 마킹만: msgId=${messageId}, key=${pending.streamingKey}`);
             
-            // streamingByKey 정리
-            if (pending.streamingKey) {
-              setStreamingByKey((prev) => {
-                const newState = { ...prev };
-                delete newState[pending.streamingKey];
-                console.log(`[🧹 V646.5 TIMEOUT] streamingByKey 삭제: ${pending.streamingKey}`);
-                return newState;
-              });
-              
-              // latestStreamingKey도 정리
-              setLatestStreamingKey((prev) => {
-                if (prev === pending.streamingKey) {
-                  console.log(`[🧹 V646.5 TIMEOUT] latestStreamingKey null 처리: ${prev}`);
-                  return null;
-                }
-                return prev;
-              });
-            }
+            // 🎯 V646.7: 아무것도 삭제하지 않음! UI 렌더링 유지!
+            // streamingByKey[latestStreamingKey] 가 렌더링에 사용되므로 삭제 불가
+            // latestStreamingKey 도 건드리지 않음
+            console.log(`[🧹 V646.7 SOFT TIMEOUT] 모든 상태 유지 (streamingByKey + latestStreamingKey) - displayedMessages 대기`);
             
-            pendingStreamCleanupRef.current = null;
+            // timedOut 마킹만 - displayedMessages useEffect에서 최종 정리
+            pending.timedOut = true;
           }
         }, 3000);
+        
+        // 🎯 V646.7: HARD TIMEOUT 제거 - displayedMessages useEffect가 유일한 cleanup 경로
+        // DB 메시지가 늦게 도착해도 pending ref가 남아있어서 cleanup 가능
       }
     };
     
@@ -4591,7 +4582,8 @@ export default function CallNAskUnified({
     return () => window.removeEventListener('finalMessageReceived', handleFinalMessage as EventListener);
   }, []);
   
-  // 🎯 V646.5: displayedMessages에 DB 메시지가 나타나면 streamingByKey + latestStreamingKey 정리
+  // 🎯 V646.6: displayedMessages에 DB 메시지가 나타나면 latestStreamingKey 정리 (최종 cleanup)
+  // SOFT TIMEOUT 이후에도 여기서만 latestStreamingKey를 null로 설정해 UI 깜빡임 방지
   useEffect(() => {
     const pending = pendingStreamCleanupRef.current;
     if (!pending) return;
@@ -4599,27 +4591,28 @@ export default function CallNAskUnified({
     // displayedMessages에 해당 messageId가 있는지 확인 (pending.messageId 사용!)
     const hasMessage = displayedMessages.some(m => m.id === pending.messageId);
     
-    // 🎯 V646.5: 타임아웃 폴백 - 3초 내에 displayedMessages에 안 나타나면 강제 정리
-    const elapsed = Date.now() - pending.timestamp;
-    const shouldCleanup = hasMessage || elapsed > 3000;
-    
-    if (shouldCleanup) {
-      const reason = hasMessage ? '메시지 확인됨' : '타임아웃 (3초)';
-      console.log(`[🧹 V646.5 CLEANUP] displayedMessages에 msgId=${pending.messageId} (${reason}) - streamingKey=${pending.streamingKey}`);
+    // 🎯 V646.6: DB 메시지가 displayedMessages에 있을 때만 최종 cleanup
+    // (타임아웃 폴백에서는 latestStreamingKey를 건드리지 않음)
+    if (hasMessage) {
+      const wasTimedOut = pending.timedOut ? ' (after soft timeout)' : '';
+      console.log(`[🧹 V646.6 FINAL CLEANUP] displayedMessages에 msgId=${pending.messageId} 확인됨${wasTimedOut}`);
       
-      // 1) streamingByKey 정리
+      // 1) streamingByKey 정리 (타임아웃에서 이미 삭제됐을 수 있지만 안전하게 다시 시도)
       if (pending.streamingKey) {
         setStreamingByKey((prev) => {
-          const newState = { ...prev };
-          delete newState[pending.streamingKey!];
-          console.log(`[🧹 V646.5 CLEANUP] streamingByKey 삭제: ${pending.streamingKey}`);
-          return newState;
+          if (pending.streamingKey! in prev) {
+            const newState = { ...prev };
+            delete newState[pending.streamingKey!];
+            console.log(`[🧹 V646.6 FINAL CLEANUP] streamingByKey 삭제: ${pending.streamingKey}`);
+            return newState;
+          }
+          return prev; // 이미 삭제됨
         });
         
-        // 2) latestStreamingKey 정리 (여기서 비로소 null로!)
+        // 2) latestStreamingKey 정리 (여기서 비로소 null로! - 이것이 핵심)
         setLatestStreamingKey((prev) => {
           if (prev === pending.streamingKey) {
-            console.log(`[🧹 V646.5 CLEANUP] latestStreamingKey null 처리: ${prev}`);
+            console.log(`[🧹 V646.6 FINAL CLEANUP] latestStreamingKey null 처리: ${prev}`);
             return null;
           }
           return prev;
@@ -4627,6 +4620,7 @@ export default function CallNAskUnified({
       }
       
       pendingStreamCleanupRef.current = null;
+      console.log(`[🧹 V646.6 FINAL CLEANUP] pending 클리어 완료`);
     }
   }, [displayedMessages]);
 
