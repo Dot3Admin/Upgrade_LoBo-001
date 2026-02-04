@@ -367,7 +367,10 @@ export function MyDeluHome({
               onClick={handleCharacterCardClick}
               data-testid="button-character-header"
             >
-              <h2 className="text-lg font-bold text-white">{t("callnask:myDeluHome.cardTitle")}</h2>
+              <h2 
+                className="text-lg font-bold text-white"
+                dangerouslySetInnerHTML={{ __html: t("callnask:myDeluHome.cardTitle") }}
+              />
               <div className="flex items-center gap-2 absolute right-4">
                 {/* 나 추가 버튼 */}
                 <button
