@@ -648,16 +648,27 @@ export function hydrateStoryTemplate(
 // ============================================================
 
 /**
- * V645: [[나:이름]] 마커를 실제 이름으로 치환 (서버 로직과 동일)
- * AI가 [[나:민수]] 형식으로 마커를 생성하면, "민수"로 치환
+ * V645: [[나:이름]] 마커를 완전히 제거 (1인칭 시점이므로 이름 불필요)
+ * AI가 [[나:민수]] 형식으로 마커를 생성하면, 완전히 제거하여 "나는..."으로 자연스럽게 이어지도록 함
  * 스트리밍 중과 스트리밍 완료 후 동일한 표시를 위해 렌더링 시점에 적용
  * @param text 텍스트
- * @returns 마커가 실제 이름으로 치환된 텍스트
+ * @returns 마커가 완전히 제거된 텍스트
  */
 export function sanitizeSelfInsertMarker(text: string): string {
   if (!text) return text;
-  // [[나:XXX]] 패턴에서 XXX를 추출하여 치환 (서버와 동일한 로직)
-  return text.replace(/\[\[나:([^\]]+)\]\]/g, '$1');
+  // [[나:XXX]] 패턴을 완전히 제거 (1인칭 시점에서는 이름이 표시되지 않아야 함)
+  return text.replace(/\[\[나:[^\]]+\]\]/g, '');
+}
+
+/**
+ * V645: [[나:이름]] 마커에서 이름만 추출 (SharePage 등에서 사용)
+ * @param text 텍스트
+ * @returns 추출된 이름 또는 null
+ */
+export function extractSelfInsertName(text: string): string | null {
+  if (!text) return null;
+  const match = text.match(/\[\[나:([^\]]+)\]\]/);
+  return match ? match[1] : null;
 }
 
 /**

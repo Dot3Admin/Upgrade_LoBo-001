@@ -11267,6 +11267,11 @@ ${searchContext}
         let firstChunkTime = 0;
         let chunkCount = 0;
         
+        // V645: 마커 버퍼링 - [[나:이름]] 마커가 청크 경계에서 잘리는 문제 해결
+        let markerBuffer = '';
+        const MARKER_REGEX = /\[\[나:[^\]]+\]\]/g;
+        const PARTIAL_MARKER_REGEX = /\[{1,2}(?:나(?::[^\]]*)?)?$/;
+        
         for (let attempt = 1; attempt <= apiMaxRetries; attempt++) {
           try {
             console.log(`[🚀 V620.2 STREAMING] 창작 장르 스트리밍 API 호출 시도 ${attempt}/${apiMaxRetries}...`);
@@ -11274,6 +11279,7 @@ ${searchContext}
             const streamResult = await model.generateContentStream(actualPromptForCreative);
             creativeResponseText = '';
             chunkCount = 0;
+            markerBuffer = '';
             
             for await (const chunk of streamResult.stream) {
               chunkCount++;
@@ -11300,17 +11306,48 @@ ${searchContext}
                 
                 creativeResponseText += chunkText;
                 
-                // V645: [[나:이름]] 마커 제거 후 클라이언트로 전송 (원본은 creativeResponseText에 보존)
-                const sanitizedChunk = chunkText.replace(/\[\[나:[^\]]+\]\]/g, '');
+                // V645: 버퍼에 청크 추가 후 마커 처리
+                markerBuffer += chunkText;
+                
+                // 완전한 마커 제거
+                let processedBuffer = markerBuffer.replace(MARKER_REGEX, '');
+                
+                // 불완전한 마커(청크 끝에 잘린 마커) 확인
+                const partialMatch = processedBuffer.match(PARTIAL_MARKER_REGEX);
+                
+                let safeToSend = '';
+                if (partialMatch) {
+                  // 불완전한 마커 앞까지만 전송, 나머지는 버퍼에 유지
+                  const partialStart = partialMatch.index!;
+                  safeToSend = processedBuffer.substring(0, partialStart);
+                  markerBuffer = processedBuffer.substring(partialStart);
+                } else {
+                  // 불완전한 마커 없음, 전체 전송
+                  safeToSend = processedBuffer;
+                  markerBuffer = '';
+                }
                 
                 try {
-                  if (sanitizedChunk.length > 0) {
-                    onChunk(sanitizedChunk);
+                  if (safeToSend.length > 0) {
+                    onChunk(safeToSend);
                   }
                 } catch (callbackError) {
                   console.warn(`[⚠️ V620.2] 청크 콜백 에러 (무시):`, callbackError);
                 }
               }
+            }
+            
+            // V645: 스트리밍 완료 후 남은 버퍼 전송 (마커 완전 제거 후)
+            if (markerBuffer.length > 0) {
+              const finalBuffer = markerBuffer.replace(MARKER_REGEX, '');
+              if (finalBuffer.length > 0) {
+                try {
+                  onChunk(finalBuffer);
+                } catch (e) {
+                  console.warn(`[⚠️ V645] 최종 버퍼 전송 실패:`, e);
+                }
+              }
+              markerBuffer = '';
             }
             
             const totalTime = Date.now() - streamStartTime;

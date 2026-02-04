@@ -20133,7 +20133,10 @@ export default function CallNAskUnified({
                         }
                       : null;
                     // 🎬 V641.9: 완료 메시지에도 동일한 uniqueKey 적용하여 React key 안정화
-                    const messagesForRender = streamingMessage
+                    // V645: 메시지 content에서 [[나:이름]] 마커 제거 (DB에서 가져온 메시지 포함)
+                    const sanitizeMessageContent = (msgs: typeof displayedMessages) => 
+                      msgs.map(m => m.content?.includes('[[나:') ? { ...m, content: sanitizeSelfInsertMarker(m.content || '')} : m);
+                    const messagesForRenderRaw = streamingMessage
                       ? [...displayedMessages, streamingMessage]
                       : (() => {
                           // 스트리밍 완료 직후: 마지막 메시지에 streamingKey 기반 uniqueKey 적용
@@ -20149,6 +20152,7 @@ export default function CallNAskUnified({
                           }
                           return displayedMessages;
                         })();
+                    const messagesForRender = sanitizeMessageContent(messagesForRenderRaw);
 
                     // 🔬 V641.5 진단: messagesForRender에 스트리밍 메시지 포함 여부
                     if (streamingMessage) {
