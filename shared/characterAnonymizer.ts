@@ -648,6 +648,19 @@ export function hydrateStoryTemplate(
 // ============================================================
 
 /**
+ * V645: 스트리밍 중 [[나:이름]] 마커를 "나"로 치환
+ * AI가 [[나:민수]] 형식으로 마커를 생성하지만, 스트리밍 중에는 "나"로 표시
+ * 스트리밍 완료 후 서버에서 실제 이름으로 최종 치환됨
+ * @param text 스트리밍 청크 텍스트
+ * @returns 마커가 "나"로 치환된 텍스트
+ */
+export function sanitizeSelfInsertMarkerForStreaming(text: string): string {
+  if (!text) return text;
+  // [[나:XXX]] 패턴을 "나"로 치환 (스트리밍 중 마커 숨김)
+  return text.replace(/\[\[나:[^\]]+\]\]/g, '나');
+}
+
+/**
  * V645: "나" 캐릭터 처리 - actualNameInStory를 독자 입력값으로 치환
  * @param text 원본 스토리 텍스트
  * @param actualName 스토리에서 사용된 실제 이름 (예: "민수")
