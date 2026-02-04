@@ -7638,7 +7638,7 @@ export default function CallNAskUnified({
           // V648.1 + V651: 최초 생성 우선 정책 - rawTitle 존재 시 title 생성 스킵
           // V651: AI가 {{CHAR_N}} 없이 실제 이름(영어/한글)을 사용한 경우 거부
           if (title && !generatedTitle) {
-            const hasPlaceholders = /{{CHAR_d+}}/.test(title);
+            const hasPlaceholders = /\{\{CHAR_\d+\}\}/.test(title);
             if (hasPlaceholders) {
               setGeneratedTitle(title);
               console.log(`[🏷️ V648.1] AI-generated title stored (first-wins): ${title}`);
@@ -14226,7 +14226,7 @@ export default function CallNAskUnified({
           // V648.1 + V651: 최초 생성 우선 정책 - rawTitle 존재 시 title 생성 스킵
           // V651: AI가 {{CHAR_N}} 없이 실제 이름(영어/한글)을 사용한 경우 거부
           if (suggestedRawTitle && !generatedTitle) {
-            const hasPlaceholders = /{{CHAR_d+}}/.test(suggestedRawTitle);
+            const hasPlaceholders = /\{\{CHAR_\d+\}\}/.test(suggestedRawTitle);
             if (hasPlaceholders) {
               setGeneratedTitle(suggestedRawTitle);
               console.log(`[🏷️ V648.1] AI title from suggest (first-wins): ${suggestedRawTitle}`);

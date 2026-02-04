@@ -1003,9 +1003,9 @@ export default function SharePage() {
       // V651: rawTitle에 {{CHAR_N}} 플레이스홀더가 없으면 스토리 템플릿 치환으로 폴백
       if (newMetadata.rawTitle) {
         // V651: Check if rawTitle actually has {{CHAR_N}} placeholders
-        const hasPlaceholders = /{{CHAR_d+}}/.test(newMetadata.rawTitle);
+        const titleHasPlaceholders = /\{\{CHAR_\d+\}\}/.test(newMetadata.rawTitle);
         
-        if (hasPlaceholders) {
+        if (titleHasPlaceholders) {
           // V648: rawTitle has {{CHAR_N}} placeholders - replace with character names using stored order
           let hydratedRawTitle = newMetadata.rawTitle;
           // Use rawTitleCharacters if available (correct order), otherwise fall back to nameMap keys
@@ -1015,22 +1015,7 @@ export default function SharePage() {
             const placeholder = `{{CHAR_${i + 1}}}`;
             // Get the reader's chosen name from nameMap using original character as key
             const readerName = nameMap[originalCharName] || originalCharName;
-            hydratedRawTitle = hydratedRawTitle.replace(new RegExp(placeholder.replace(/[{}]/g, '\\      // V648: 제목 hydrate - rawTitle 우선 ({{CHAR_N}} placeholders), 없으면 anonymizedTitle, 그 다음 sharedData.title
-      // V645: 특별 캐릭터가 있으면 hydrateStoryWithSpecialHandling 사용
-      if (newMetadata.rawTitle) {
-        // V648: rawTitle has {{CHAR_N}} placeholders - replace with character names using stored order
-        let hydratedRawTitle = newMetadata.rawTitle;
-        // Use rawTitleCharacters if available (correct order), otherwise fall back to nameMap keys
-        const originalCharOrder: string[] = newMetadata.rawTitleCharacters || Object.keys(nameMap);
-        for (let i = 0; i < originalCharOrder.length; i++) {
-          const originalCharName = originalCharOrder[i];
-          const placeholder = `{{CHAR_${i + 1}}}`;
-          // Get the reader's chosen name from nameMap using original character as key
-          const readerName = nameMap[originalCharName] || originalCharName;
-          hydratedRawTitle = hydratedRawTitle.replace(new RegExp(placeholder.replace(/[{}]/g, '\\$&'), 'g'), readerName);
-        }
-        newMetadata.hydratedTitle = hydratedRawTitle;
-      } else if (newMetadata.anonymizedTitle) {'), 'g'), readerName);
+            hydratedRawTitle = hydratedRawTitle.replace(new RegExp(placeholder.replace(/[{}]/g, '\\$&'), 'g'), readerName);
           }
           newMetadata.hydratedTitle = hydratedRawTitle;
         } else {
