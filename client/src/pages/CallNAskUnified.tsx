@@ -20118,7 +20118,7 @@ export default function CallNAskUnified({
                     const streamingMessage: any = streamingText
                       ? {
                           id: `__streaming__${latestStreamingKey}`, // 동적 ID로 key 충돌 방지
-                          content: sanitizeSelfInsertMarker(streamingText),
+                          content: streamingText,
                           role: "assistant" as const,
                           agentId: null,
                           agentName: "📖 소설",
