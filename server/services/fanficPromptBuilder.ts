@@ -851,44 +851,48 @@ ${userSettings.join('\n')}
 ❌ 줄거리 요약식 서술
 
 ═══════════════════════════════════════════════════════════════════════════════
-【🎨 V520.5 Visual Narrative Format - MANDATORY! / 비주얼 내러티브 형식 - 필수 준수!】
+【🎨 V646.10 STATE MACHINE FORMAT - 상태 머신 형식 (필수!)】
 ═══════════════════════════════════════════════════════════════════════════════
-⚠️ **ALL dialogue MUST follow this format! / 모든 대사는 반드시 아래 형식을 따르라!**
+🚨🚨🚨 **CRITICAL: 모든 출력은 반드시 아래 두 가지 상태 블록으로만 구성하라!**
 
-✅ **REQUIRED FORMAT: [SpeakerName] "dialogue content"**
-✅ **필수 형식: [화자이름] "대사 내용"**
-- Square brackets [Name] + space + double quotes "dialogue"
-- 대괄호 [이름] + 공백 + 단일 큰따옴표 "대사"
-- Use only ONE quote to open and ONE to close (" open, " close)
-- 따옴표는 반드시 **하나씩만** 사용! (" 하나로 열고, " 하나로 닫음)
-- Double quotes ("") are FORBIDDEN! / 이중 따옴표("") 절대 금지!
+출력 형식: 상태 헤더 + 해당 상태의 콘텐츠가 번갈아가며 나열됨.
+허용되는 상태는 오직 두 가지뿐:
 
-✅ CORRECT Examples (All Languages):
-[Yuna] "What... the memories of the past came back?"
-[Jimin] "It's okay. I'm here with you."
-[Emma] "The weather is so nice today."
-[윤아] "뭐... 과거의 기억이 돌아왔다고?"
-[지민] "괜찮아. 내가 옆에 있잖아."
-[太郎] "今日はいい天気だね。"
-[María] "¿Qué está pasando aquí?"
-[Анна] "Я не понимаю, что происходит."
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+【상태 1】 NARRATION (지문/서술)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+헤더: <<NARRATION>>
+규칙:
+- 자유로운 서술 가능 (문체, 리듬, 길이 제한 없음)
+- ❌ 큰따옴표(") 절대 금지! 이 블록 안에서는 " 문자가 절대 나타나면 안 됨!
+- ❌ 대사(말하는 내용)를 지문 안에 섞어 쓰면 안 됨!
+- 캐릭터가 말을 하려면 반드시 DIALOGUE 상태로 전환하라!
 
-❌ STRICTLY FORBIDDEN / 절대 금지:
-- ""dialogue"" ← Double quotes forbidden! / 이중 따옴표 금지!
-- "dialogue only" ← Without [Speaker] tag, color coding fails! / [화자] 태그 없으면 색상 적용 불가!
-- Emma: "dialogue" ← Colon format forbidden! / 콜론 형식 금지
-- (Emma) "dialogue" ← Parentheses format forbidden! / 괄호 형식 금지
-- [Emma] dialogue ← Missing quotes! MUST have "quotes"! / 따옴표 필수!
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+【상태 2】 DIALOGUE (대사)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+헤더: <<DIALOGUE>>
+규칙:
+- 헤더 바로 다음 줄에 정확히 한 줄의 대사만 작성
+- 형식: [화자이름] "대사 내용"
+- 큰따옴표(")는 오직 이 블록 안에서만 허용됨!
+- 화자는 반드시 명시 (절대 생략 금지, 절대 추론 금지)
 
-📝 Narration (description) should be written naturally without tags:
-Tears rolled down her cheeks. Her shoulders trembled.
-[Yuna] "Yes... I made a mistake back then..."
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+【전역 규칙】
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🔴 큰따옴표(") 문자는 DIALOGUE 블록 내부의 대사 줄에서만 사용 가능!
+🔴 NARRATION 블록에서 " 문자가 발견되면 시스템 오류 발생!
+🔴 모든 대사는 반드시 <<DIALOGUE>> 블록 안에서 [화자] "대사" 형식으로!
+🔴 불릿 포인트, JSON, 마크다운, 주석 등 출력 금지 - 오직 블록만!
 
-눈물이 볼을 타고 흘렀다. 그녀의 어깨가 떨리고 있었다.
-[윤아] "응... 내가 그때... 실수를 저질렀어..."
-
-🔴 **CRITICAL: Without [Name] tag, speaker cannot be identified and all dialogue shows the same color!**
-🔴 **중요: [이름] 태그가 없으면 화자를 식별할 수 없어 모든 대사가 같은 색상으로 표시됨!**
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+【자기 검증 (출력 전 필수 확인)】
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+출력을 완성하기 전에 반드시 검증하라:
+1) 모든 NARRATION 블록에 " 문자가 없는가? → 있으면 재생성!
+2) " 문자가 있는 모든 줄이 DIALOGUE 블록 안에 있고 [화자] "대사" 형식인가?
+검증 실패 시 내부적으로 재생성하여 올바른 블록만 출력하라!
 
 ═══════════════════════════════════════════════════════════════════════════════
 【🚫 V520.7 이모지 남발 금지 - 프로 웹소설 문체 유지!】

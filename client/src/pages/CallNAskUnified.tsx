@@ -1119,8 +1119,29 @@ const WebNovelContent = ({
   // 🎬 V160.12: 공용 유틸리티 함수 사용 (역할 라벨만 제거, 일반 bold/italic 유지)
   let cleanedContent = stripRoleLabelAndMetadata(content);
 
+  // 🔥 V646.10: STATE MACHINE FORMAT 파싱 - <<NARRATION>>과 <<DIALOGUE>> 블록 처리
+  // AI가 상태 머신 형식으로 출력한 경우, 헤더를 제거하고 콘텐츠만 추출
+  const hasStateMachineFormat = /<<(NARRATION|DIALOGUE)>>/.test(cleanedContent);
+  if (hasStateMachineFormat) {
+    // 상태 블록 파싱: <<NARRATION>> 내용... <<DIALOGUE>> [화자] "대사" ...
+    const blocks = cleanedContent.split(/<<(NARRATION|DIALOGUE)>>/g).filter(Boolean);
+    let reconstructed = "";
+    for (let i = 0; i < blocks.length; i++) {
+      const block = blocks[i].trim();
+      if (block === "NARRATION" || block === "DIALOGUE") {
+        // 상태 헤더 자체는 스킵 (다음 블록이 실제 콘텐츠)
+        continue;
+      }
+      // 콘텐츠 블록 - 앞에 줄바꿈 추가하여 문단 분리
+      if (reconstructed && block) {
+        reconstructed += "\n\n";
+      }
+      reconstructed += block;
+    }
+    cleanedContent = reconstructed.trim();
+  }
+
   // V136.5: 전체를 감싸는 바깥 따옴표 제거 (LLM이 전체 텍스트를 따옴표로 감싸는 경우)
-  // 예: "지문... "대사"" -> 지문... "대사"
   if (
     (cleanedContent.startsWith('"') && cleanedContent.endsWith('"')) ||
     (cleanedContent.startsWith('"') && cleanedContent.endsWith('"'))
