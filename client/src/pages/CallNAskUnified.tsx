@@ -4526,7 +4526,7 @@ export default function CallNAskUnified({
 
   // 🔧 V646.3: 스트리밍 콘텐츠 보존 - displayedMessages에 DB 메시지가 나타날 때까지 유지
   // → 깜빡임 방지: streamingByKey를 즉시 삭제하지 않고, 실제 메시지 렌더링 후 삭제
-  const pendingStreamCleanupRef = useRef<{ groupChatId: number; messageId: number; timestamp: number } | null>(null);
+  const pendingStreamCleanupRef = useRef<{ groupChatId: number; messageId: number; timestamp: number; streamingKey: string | null } | null>(null);
   
   useEffect(() => {
     const handleFinalMessage = (e: CustomEvent<{ groupChatId: number; messageId: number; userTurnId?: string }>) => {
@@ -4536,42 +4536,51 @@ export default function CallNAskUnified({
       if (activeId && Number(activeId) === Number(groupChatId)) {
         console.log(`[🧹 V646.3] finalMessageReceived: gid=${groupChatId} msgId=${messageId} - 지연 정리 예약`);
         
-        // 🎯 V646.3: streamingByKey 삭제를 지연 - displayedMessages에 메시지가 나타날 때까지 유지
-        // latestStreamingKey는 정리 (typing indicator 제어용)
-        setLatestStreamingKey((prev) => {
-          if (prev && prev.startsWith(`${groupChatId}:`)) {
-            console.log(`[🧹 V646.3] latestStreamingKey 정리: ${prev}`);
-            return null;
-          }
-          return prev;
-        });
+        // 🎯 V646.5: 스트리밍 key 캡처 - 나중에 cleanup할 때 사용
+        // ❌ setLatestStreamingKey(null) 호출 제거 - 여기서 null로 만들면 즉시 화면 깜빡임!
+        const capturedStreamingKey = latestStreamingKeyRef.current;
+        const isRelevantKey = capturedStreamingKey && capturedStreamingKey.startsWith(`${groupChatId}:`);
+        console.log(`[🧹 V646.5] finalMessageReceived: streamingKey 캡처 = ${capturedStreamingKey} (relevant=${isRelevantKey})`);
         
         // 🎯 V646.2: isWaitingForResponse 즉시 해제
         setIsWaitingForResponse(false);
         isWaitingForResponseRef.current = false;
         console.log(`[🧹 V646.2] isWaitingForResponse 즉시 해제 (finalMessageReceived)`);
         
-        // 🎯 V646.3: pending cleanup 예약 - displayedMessages 업데이트 시 정리
-        pendingStreamCleanupRef.current = { groupChatId, messageId, timestamp: Date.now() };
+        // 🎯 V646.5: pending cleanup 예약 - streamingKey 포함 (displayedMessages에 메시지 나타날 때 정리)
+        pendingStreamCleanupRef.current = { 
+          groupChatId, 
+          messageId, 
+          timestamp: Date.now(),
+          streamingKey: isRelevantKey ? capturedStreamingKey : null
+        };
         
-        // 🎯 V646.4: 타임아웃 폴백 - 3초 후 강제 정리 (useEffect가 트리거되지 않을 경우 대비)
+        // 🎯 V646.5: 타임아웃 폴백 - 3초 후 강제 정리 (displayedMessages useEffect가 트리거되지 않을 경우 대비)
+        const timeoutStreamingKey = isRelevantKey ? capturedStreamingKey : null;
         setTimeout(() => {
-          if (pendingStreamCleanupRef.current?.messageId === messageId) {
-            console.log(`[🧹 V646.4] 타임아웃 강제 정리: msgId=${messageId}`);
-            setStreamingByKey((prev) => {
-              const newState = { ...prev };
-              let deletedCount = 0;
-              Object.keys(newState).forEach((key) => {
-                if (key.startsWith(`${groupChatId}:`)) {
-                  delete newState[key];
-                  deletedCount++;
-                }
+          const pending = pendingStreamCleanupRef.current;
+          if (pending?.messageId === messageId) {
+            console.log(`[🧹 V646.5 TIMEOUT] 3초 타임아웃 강제 정리: msgId=${messageId}, key=${pending.streamingKey}`);
+            
+            // streamingByKey 정리
+            if (pending.streamingKey) {
+              setStreamingByKey((prev) => {
+                const newState = { ...prev };
+                delete newState[pending.streamingKey];
+                console.log(`[🧹 V646.5 TIMEOUT] streamingByKey 삭제: ${pending.streamingKey}`);
+                return newState;
               });
-              if (deletedCount > 0) {
-                console.log(`[🧹 V646.4] streamingByKey에서 ${deletedCount}개 키 삭제 (타임아웃)`);
-              }
-              return deletedCount > 0 ? newState : prev;
-            });
+              
+              // latestStreamingKey도 정리
+              setLatestStreamingKey((prev) => {
+                if (prev === pending.streamingKey) {
+                  console.log(`[🧹 V646.5 TIMEOUT] latestStreamingKey null 처리: ${prev}`);
+                  return null;
+                }
+                return prev;
+              });
+            }
+            
             pendingStreamCleanupRef.current = null;
           }
         }, 3000);
@@ -4582,38 +4591,40 @@ export default function CallNAskUnified({
     return () => window.removeEventListener('finalMessageReceived', handleFinalMessage as EventListener);
   }, []);
   
-  // 🎯 V646.3: displayedMessages에 DB 메시지가 나타나면 streamingByKey 정리
+  // 🎯 V646.5: displayedMessages에 DB 메시지가 나타나면 streamingByKey + latestStreamingKey 정리
   useEffect(() => {
     const pending = pendingStreamCleanupRef.current;
     if (!pending) return;
     
-    const { groupChatId, messageId, timestamp } = pending;
+    // displayedMessages에 해당 messageId가 있는지 확인 (pending.messageId 사용!)
+    const hasMessage = displayedMessages.some(m => m.id === pending.messageId);
     
-    // displayedMessages에 해당 messageId가 있는지 확인
-    const hasMessage = displayedMessages.some(m => m.id === messageId);
-    
-    // 🎯 V646.3b: 타임아웃 폴백 - 3초 내에 displayedMessages에 안 나타나면 강제 정리
-    const elapsed = Date.now() - timestamp;
+    // 🎯 V646.5: 타임아웃 폴백 - 3초 내에 displayedMessages에 안 나타나면 강제 정리
+    const elapsed = Date.now() - pending.timestamp;
     const shouldCleanup = hasMessage || elapsed > 3000;
     
     if (shouldCleanup) {
-      const reason = hasMessage ? '메시지 확인' : '타임아웃 (3초)';
-      console.log(`[🧹 V646.3] displayedMessages에 msgId=${messageId} - streamingByKey 정리 (${reason})`);
+      const reason = hasMessage ? '메시지 확인됨' : '타임아웃 (3초)';
+      console.log(`[🧹 V646.5 CLEANUP] displayedMessages에 msgId=${pending.messageId} (${reason}) - streamingKey=${pending.streamingKey}`);
       
-      setStreamingByKey((prev) => {
-        const newState = { ...prev };
-        let deletedCount = 0;
-        Object.keys(newState).forEach((key) => {
-          if (key.startsWith(`${groupChatId}:`)) {
-            delete newState[key];
-            deletedCount++;
-          }
+      // 1) streamingByKey 정리
+      if (pending.streamingKey) {
+        setStreamingByKey((prev) => {
+          const newState = { ...prev };
+          delete newState[pending.streamingKey!];
+          console.log(`[🧹 V646.5 CLEANUP] streamingByKey 삭제: ${pending.streamingKey}`);
+          return newState;
         });
-        if (deletedCount > 0) {
-          console.log(`[🧹 V646.3] streamingByKey에서 ${deletedCount}개 키 삭제 (지연 정리 완료)`);
-        }
-        return deletedCount > 0 ? newState : prev;
-      });
+        
+        // 2) latestStreamingKey 정리 (여기서 비로소 null로!)
+        setLatestStreamingKey((prev) => {
+          if (prev === pending.streamingKey) {
+            console.log(`[🧹 V646.5 CLEANUP] latestStreamingKey null 처리: ${prev}`);
+            return null;
+          }
+          return prev;
+        });
+      }
       
       pendingStreamCleanupRef.current = null;
     }
@@ -6049,6 +6060,9 @@ export default function CallNAskUnified({
   // 스트리밍 완료 시 해당 key를 저장하여 완료 메시지에도 동일한 uniqueKey 적용
   const streamingKeyForCompletionRef = useRef<string | null>(null);
   const [latestStreamingKey, setLatestStreamingKey] = useState<string | null>(null);
+  // 🎯 V646.5: stale closure 방지용 ref - event handler에서 최신값 참조
+  const latestStreamingKeyRef = useRef<string | null>(null);
+  useEffect(() => { latestStreamingKeyRef.current = latestStreamingKey; }, [latestStreamingKey]);
 
   // 🎬 V641.14: 스트리밍 시작 시 첫 번째 key 저장 - 스트리밍 중 key 변경 방지 (깜빡임 수정)
   // 스트리밍 중 서버에서 새 key가 오더라도 초기 key를 계속 사용하여 React key 안정화
@@ -20164,7 +20178,7 @@ export default function CallNAskUnified({
 
                     // 🎬 V641.2: 스트리밍 중인 텍스트를 임시 메시지로 렌더링용으로만 추가
                     const streamingText = latestStreamingKey && !completedKeysRef.current.has(latestStreamingKey)
-                      ? streamingByKey[latestStreamingKey]
+                      ? (streamingByKey[latestStreamingKey] ?? "")
                       : "";
                     // 🎬 V641.4: metadata 주입으로 V520 분기 지원 + uniqueKey로 key 충돌 방지
                     const streamingMessage: any = streamingText
