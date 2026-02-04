@@ -15701,6 +15701,20 @@ export default function CallNAskUnified({
       }
 
       console.log("[TEMP_LANGUAGE_TRACE] scenarioMutation.mutate - payload:", { selectedCountry, languageCode: effectiveLanguage });
+      
+      // 🔧 V648.3: 빈 question 가드 - 서버 400 방지
+      if (!input || !input.trim()) {
+        console.warn("[🔧 V648.3] Blocked scenarioMutation: empty question (이어쓰기)", { input });
+        toast({
+          title: "입력 필요",
+          description: "생성할 내용을 입력해주세요.",
+          variant: "destructive",
+        });
+        setIsWaitingForResponse(false);
+        isWaitingForResponseRef.current = false;
+        return;
+      }
+      
       scenarioMutation.mutate({
         question: input,
         mainCharacter: extractedMainCharacter,
@@ -15908,6 +15922,20 @@ export default function CallNAskUnified({
 
 
     console.log("[TEMP_LANGUAGE_TRACE] scenarioMutation.mutate (hotTopic) - payload:", { selectedCountry, storyLanguage, languageCode: storyLanguage || i18n.language || countryConfig.languageCode || "ko" });
+    
+    // 🔧 V648.3: 빈 question 가드 - 서버 400 방지
+    if (!fullQuestion || !fullQuestion.trim()) {
+      console.warn("[🔧 V648.3] Blocked scenarioMutation: empty question (Hot Topic)", { fullQuestion });
+      toast({
+        title: "주제 오류",
+        description: "선택한 주제가 비어있습니다. 다른 주제를 선택해주세요.",
+        variant: "destructive",
+      });
+      setIsWaitingForResponse(false);
+      isWaitingForResponseRef.current = false;
+      return;
+    }
+    
     scenarioMutation.mutate({
       question: fullQuestion,
       mainCharacter: characterName,
@@ -26477,6 +26505,16 @@ export default function CallNAskUnified({
                   <button
                     onClick={() => {
                       console.log("[🔧 V648.2] Retry with last payload");
+                      // 🔧 V648.3: 재시도 전 payload 유효성 검사
+                      if (!scenarioError.lastPayload?.question?.trim()) {
+                        console.warn("[🔧 V648.3] Retry blocked: lastPayload has empty question");
+                        toast({
+                          title: "재시도 불가",
+                          description: "저장된 요청 정보가 없습니다. 홈으로 이동해주세요.",
+                          variant: "destructive",
+                        });
+                        return;
+                      }
                       setScenarioError(null);
                       setIsWaitingForResponse(true);
                       isWaitingForResponseRef.current = true;
