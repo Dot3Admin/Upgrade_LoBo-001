@@ -20134,8 +20134,10 @@ export default function CallNAskUnified({
                       : null;
                     // 🎬 V641.9: 완료 메시지에도 동일한 uniqueKey 적용하여 React key 안정화
                     // V645: 메시지 content에서 [[나:이름]] 마커 제거 (DB에서 가져온 메시지 포함)
-                    const sanitizeMessageContent = (msgs: typeof displayedMessages) => 
-                      msgs.map(m => m.content?.includes('[[나:') ? { ...m, content: sanitizeSelfInsertMarker(m.content || '')} : m);
+                    const sanitizeMessageContent = (msgs: typeof displayedMessages) => {
+                      if (!Array.isArray(msgs)) return msgs;
+                      return msgs.map(m => m.content?.includes('[[나:') ? { ...m, content: sanitizeSelfInsertMarker(m.content || '')} : m);
+                    };
                     const messagesForRenderRaw = streamingMessage
                       ? [...displayedMessages, streamingMessage]
                       : (() => {
