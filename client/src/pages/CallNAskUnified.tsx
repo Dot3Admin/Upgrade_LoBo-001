@@ -9844,14 +9844,9 @@ export default function CallNAskUnified({
           return;
         }
         
-        // V648.1: rawTitle 없으면 익명화 비활성화 경고
+        // V648.1: rawTitle 없으면 익명화 비활성화 - 로그만 남기고 진행 (사용자는 이미 경고받음)
         if (!generatedTitle) {
-          toast({
-            title: "익명화 비활성화",
-            description: "AI 제목이 없거나 수정되어 공유 시 실제 제목이 노출됩니다.",
-            variant: "default",
-            duration: 5000,
-          });
+          console.log("[SHARE] rawTitle_absent=true anonymization=disabled");
         }
 
         const response = await fetch("/api/share", {

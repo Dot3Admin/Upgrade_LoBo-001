@@ -19326,6 +19326,17 @@ Respond in JSON format:
         return res.status(400).json({ message: '메시지가 필요합니다.' });
       }
       
+      // V648.1: 제목 필수 검증 - 빈 제목 공유 불가
+      if (!title || typeof title !== 'string' || title.trim().length === 0) {
+        console.log('[🎬 SHARE] 제목 없음 - 공유 거부');
+        return res.status(400).json({ message: '제목을 입력해주세요.' });
+      }
+      
+      // V648.1: rawTitle 없는 공유는 허용 (정책상 익명화 포기)
+      if (!rawTitle) {
+        console.log('[SHARE] rawTitle_absent=true - anonymization disabled for this share');
+      }
+      
       // V541.2: 캐릭터 이름 익명화 처리 (speaker 기반 변형 추출 + aliasMap 저장)
       let processedCharacterMetadata: CharacterMetadata[] | null = characterMetadata || null;
       let anonymizedTitle: string | null = null;

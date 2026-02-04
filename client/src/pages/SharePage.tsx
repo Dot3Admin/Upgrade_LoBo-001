@@ -1242,6 +1242,10 @@ export default function SharePage() {
         {!isWebNovelFormat && title && (
           <div className="text-center mb-8">
             <h2 className="text-xl font-bold text-white mb-2">{title}</h2>
+            {/* V648.1: rawTitle 없으면 익명화 미적용 안내 (조용한 텍스트) */}
+            {!sharedData.metadata?.rawTitle && !sharedData.metadata?.anonymizedTitle && (
+              <p className="text-xs text-slate-500/70 mt-1">익명화가 적용되지 않을 수 있음</p>
+            )}
             <div className={NOVEL_STYLE.divider}>
               <div className={NOVEL_STYLE.dividerLine} />
               <span className={NOVEL_STYLE.dividerStar}>✦</span>
