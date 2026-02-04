@@ -35,6 +35,7 @@ import type { Agent, CharacterMetadata } from '@shared/schema';
 import { agentDocumentChunks, documents, insertAgentCanonSchema, insertAgentHumorSchema, groupChatAgents, groupChats, guestSessions, guestAnalytics, insertGuestSessionSchema, insertGuestAnalyticsSchema, users, groupChatUserAgentSettings, agentStats, characterSpeakingPatterns, tokenUsage, groupChatMessages, agentCanon, agentHumor, summonAnalytics, summonSessions, ghostUsers, bets, newsOdds, priceHistory, insertGhostUserSchema, insertBetSchema, type GhostUser, type Bet, type NewsOdds, avatarAssets, characterProfiles, provokerItems, messageLikes, shareSnapshots, insertShareSnapshotSchema, summonAuthors, insertSummonAuthorSchema, summonReactions, summonFollows, aiUsageLogs } from '@shared/schema';
 import { anonymizeStoryText, extractNameVariationsFromContent } from '@shared/characterAnonymizer';
 import { db } from './db';
+import { findKpopGroup, getGroupMembers, isKpopGroupName, type KpopMember } from '@shared/kpopGroups';
 import { eq, and, desc, sql, gte, lt, isNotNull, like, ne } from 'drizzle-orm';
 import { transformResponseForCanonLock } from "./canonLockTransformer";
 import { generateSpriteSheet, generateSingleCharacterAvatar, getCharacterAvatarsByAgent, getCharacterAvatarsByGroupChat, getCharacterAvatarUrl, generateAvatarsForGroupChat, type SpriteSheetGenerationRequest } from "./avatarGenerator";
@@ -9574,6 +9575,36 @@ ${lastScene.cliffhanger}
             storySoFarPreview: scenarioContext.storySoFar?.substring(0, 100) || 'N/A',
             recentContextPreview: scenarioContext.recentContext?.substring(0, 100) || 'N/A'
           });
+        }
+      }
+      
+      // 🎤 V645: K-POP 그룹명 감지 및 멤버 확장
+      // 사용자가 "트와이스", "블랙핑크" 등 그룹명을 입력하면 개별 멤버로 확장
+      let expandedGroupInfo: { groupName: string; members: KpopMember[]; gender: string } | null = null;
+      if (scenarioContext?.characters && Array.isArray(scenarioContext.characters)) {
+        const expandedCharacters: string[] = [];
+        
+        for (const char of scenarioContext.characters) {
+          const group = findKpopGroup(char);
+          if (group) {
+            // 그룹 발견: 멤버로 확장 (최대 4명으로 제한하여 스토리 집중도 유지)
+            const members = group.members.slice(0, 4);
+            const memberNames = members.map(m => m.name);
+            expandedCharacters.push(...memberNames);
+            expandedGroupInfo = { groupName: group.name, members, gender: group.gender };
+            console.log(`[🎤 V645] K-POP 그룹 확장: "${char}" → [${memberNames.join(', ')}]`);
+          } else {
+            // 일반 캐릭터: 그대로 추가
+            expandedCharacters.push(char);
+          }
+        }
+        
+        // 확장된 캐릭터 목록으로 교체
+        if (expandedGroupInfo) {
+          scenarioContext.characters = expandedCharacters;
+          // 그룹 정보도 함께 전달 (나중에 공유 시 사용)
+          (scenarioContext as any).expandedGroupInfo = expandedGroupInfo;
+          console.log(`[🎤 V645] 최종 캐릭터 목록: [${expandedCharacters.join(', ')}]`);
         }
       }
       const authHeader = req.headers.authorization;
