@@ -434,5 +434,8 @@
     "disclaimer": "本服务提供技术保护工具，根据服务条款第12条，分发责任归作者所有。",
     "close": "关闭",
     "processing": "处理中..."
+  },
+  "myDeluHome": {
+    "inputHelperText": "💡 2명 이상 필수 · 쉼표(,)나 엔터로 구분"
   }
 }

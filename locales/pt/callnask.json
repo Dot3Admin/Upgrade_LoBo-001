@@ -434,5 +434,8 @@
     "disclaimer": "Este serviço fornece ferramentas de proteção técnica.",
     "close": "Fechar",
     "processing": "Processando..."
+  },
+  "myDeluHome": {
+    "inputHelperText": "💡 2명 이상 필수 · 쉼표(,)나 엔터로 구분"
   }
 }

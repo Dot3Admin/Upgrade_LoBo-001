@@ -424,7 +424,7 @@ export function MyDeluHome({
               </div>
               
               <p className="text-slate-300 text-sm text-center mt-2">
-                💡 2명 이상 필수 · 쉼표(,)나 엔터로 구분
+                {t("callnask:myDeluHome.inputHelperText")}
               </p>
               
               {/* 캐릭터 칩들 - 입력 필드 아래 왼쪽 정렬 */}

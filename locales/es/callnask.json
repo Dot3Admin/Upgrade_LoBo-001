@@ -434,5 +434,8 @@
     "disclaimer": "Este servicio proporciona herramientas de protección técnica, y según el Artículo 12 de los Términos de Servicio, la responsabilidad de distribución pertenece al autor.",
     "close": "Cerrar",
     "processing": "Procesando..."
+  },
+  "myDeluHome": {
+    "inputHelperText": "💡 2명 이상 필수 · 쉼표(,)나 엔터로 구분"
   }
 }

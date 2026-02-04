@@ -434,5 +434,8 @@
     "disclaimer": "Ang serbisyong ito ay nagbibigay ng teknikal na protection tools.",
     "close": "Isara",
     "processing": "Nagpoproseso..."
+  },
+  "myDeluHome": {
+    "inputHelperText": "💡 2명 이상 필수 · 쉼표(,)나 엔터로 구분"
   }
 }
