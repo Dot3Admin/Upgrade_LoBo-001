@@ -11263,6 +11263,12 @@ ${searchContext}
         console.log(`[📝 V620] 창작 장르 전용 프롬프트 사용! 길이: ${actualPromptForCreative.length}자`);
         console.log(`[🌐 V620.1 DEBUG] sessionLanguage=${sessionLanguage}, targetLanguageName=${targetLanguageName}, prompt contains target: ${actualPromptForCreative.includes(targetLanguageName)}`);
         
+        // 🎯 V646.10 DEBUG: 계약 섹션 존재 확인
+        const hasOutputContract = actualPromptForCreative.includes('OUTPUT CONTRACT');
+        const hasStateMachine = actualPromptForCreative.includes('<<NARRATION>>') && actualPromptForCreative.includes('<<DIALOGUE>>');
+        const hasSelfCheck = actualPromptForCreative.includes('SELF-CHECK');
+        console.log(`[🎯 V646.10 CONTRACT CHECK] hasOutputContract=${hasOutputContract}, hasStateMachine=${hasStateMachine}, hasSelfCheck=${hasSelfCheck}`);
+        
         // 🚀 V620.2: 스트리밍 모드로 변경 - 실시간 글 표시
         let creativeResponseText = '';
         let streamStartTime = Date.now();
@@ -11274,11 +11280,28 @@ ${searchContext}
         const MARKER_REGEX = /\[\[나:[^\]]+\]\]/g;
         const PARTIAL_MARKER_REGEX = /\[{1,2}(?:나(?::[^\]]*)?)?$/;
         
+        // 🎯 V646.10: 창작 장르 전용 모델 (낮은 temperature로 형식 준수)
+        const creativeModel = genAI.getGenerativeModel({
+          model: modelName,
+          generationConfig: {
+            temperature: 0.3,  // V646.10: 낮은 온도로 출력 계약 준수 강화
+            topP: 0.9,         // V646.10: 일관된 형식 유지
+            maxOutputTokens: 16384
+          },
+          safetySettings: [
+            { category: HarmCategory.HARM_CATEGORY_HARASSMENT, threshold: HarmBlockThreshold.BLOCK_NONE },
+            { category: HarmCategory.HARM_CATEGORY_HATE_SPEECH, threshold: HarmBlockThreshold.BLOCK_NONE },
+            { category: HarmCategory.HARM_CATEGORY_SEXUALLY_EXPLICIT, threshold: HarmBlockThreshold.BLOCK_NONE },
+            { category: HarmCategory.HARM_CATEGORY_DANGEROUS_CONTENT, threshold: HarmBlockThreshold.BLOCK_NONE }
+          ]
+        });
+        console.log(`[🎯 V646.10] Creative model config: temperature=0.3, topP=0.9`);
+        
         for (let attempt = 1; attempt <= apiMaxRetries; attempt++) {
           try {
             console.log(`[🚀 V620.2 STREAMING] 창작 장르 스트리밍 API 호출 시도 ${attempt}/${apiMaxRetries}...`);
             
-            const streamResult = await model.generateContentStream(actualPromptForCreative);
+            const streamResult = await creativeModel.generateContentStream(actualPromptForCreative);
             creativeResponseText = '';
             chunkCount = 0;
             markerBuffer = '';
@@ -11383,6 +11406,22 @@ ${searchContext}
         }
         
         console.log(`[✅ V620.2] 창작 장르 스트리밍 응답 완료! 길이: ${creativeResponseText.length}자`);
+        
+        // 🎯 V646.10 DEBUG: 출력 계약 검증
+        const rawFirstLine = creativeResponseText.split('\n')[0]?.trim() || '';
+        const startsWithValidHeader = rawFirstLine.startsWith('<<NARRATION>>') || rawFirstLine.startsWith('<<DIALOGUE>>');
+        console.log(`[🎯 V646.10 OUTPUT VALIDATION] firstLine="${rawFirstLine.substring(0, 50)}", startsWithValidHeader=${startsWithValidHeader}`);
+        
+        // 🎯 V646.10 DEBUG: NARRATION 블록 내 따옴표 검증
+        const narrationBlocks = creativeResponseText.split(/<<DIALOGUE>>/g)
+          .map(part => part.split(/<<NARRATION>>/g))
+          .flat()
+          .filter((_, idx) => idx % 2 === 1); // NARRATION 블록만 추출
+        const narrationWithQuotes = narrationBlocks.filter(block => block.includes('"'));
+        console.log(`[🎯 V646.10 QUOTE VALIDATION] narrationBlocks=${narrationBlocks.length}, blocksWithQuotes=${narrationWithQuotes.length}`);
+        if (narrationWithQuotes.length > 0) {
+          console.log(`[⚠️ V646.10 VIOLATION] NARRATION 블록에서 따옴표 발견! 샘플: "${narrationWithQuotes[0].substring(0, 100)}..."`);
+        }
         
         // 🎯 V620.2: 스트리밍 모드에서는 재시도 비활성화
         // 사용자가 실시간으로 글을 보고 있으므로 재시도하면 혼란 발생
