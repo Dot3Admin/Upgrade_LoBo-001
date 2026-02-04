@@ -11139,6 +11139,30 @@ ${isSummonScenario ? `
         const targetLanguageName = languageNameMap[sessionLanguage] || sessionLanguage;
         console.log(`[🌐 V620.1] Creative prompt language: ${sessionLanguage} (${targetLanguageName})`);
         
+        // 🎯 V645: "나" (self-insert) 캐릭터 감지 및 마커 시스템
+        const scenarioCharacters = options?.scenarioContext?.characters || [];
+        const selfInsertChar = scenarioCharacters.find((c: string) => 
+          c === '나' || c.startsWith('나(') || c.toLowerCase() === 'me' || c.toLowerCase().startsWith('me(')
+        );
+        const hasSelfInsert = !!selfInsertChar;
+        
+        // V645: "나" 캐릭터용 마커 지시사항 (첫 등장 시 [[나:실제이름]] 형식 사용)
+        const selfInsertMarkerInstruction = hasSelfInsert ? `
+## 🎭 V645 자기투영 캐릭터 마커 시스템 (CRITICAL!)
+**"나" 캐릭터 처리 규칙:**
+- 캐릭터 중 "나" 또는 "me"가 있습니다 → 이것은 독자가 자기 자신으로 투영하는 캐릭터입니다
+- 스토리에서 이 캐릭터에게 적절한 이름을 부여하세요 (예: 민수, 지현, 서준 등)
+- **첫 번째로 그 이름을 언급할 때만** 다음 마커 형식을 사용하세요: [[나:실제이름]]
+- 예시: "[[나:민수]]는 카페 문을 열었다." → 이후부터는 "민수가 말했다." 처럼 일반적으로 사용
+- 마커는 스토리 전체에서 **딱 1번만** 사용! (첫 등장 시)
+- 이 마커는 나중에 시스템이 독자의 이름으로 치환하는 데 사용됩니다
+
+` : '';
+        
+        if (hasSelfInsert) {
+          console.log(`[🎭 V645] Self-insert character detected: "${selfInsertChar}" - marker instruction added`);
+        }
+        
         const v620CreativePrompt = `
 ═══════════════════════════════════════════════════════════════════════════════
 # V642 AUTONOMOUS CREATIVE FICTION ENGINE
@@ -11149,6 +11173,7 @@ ${isSummonScenario ? `
 **${targetLanguageName}로 전체 스토리를 작성하세요.**
 - 모든 서술, 대화, 묘사를 ${targetLanguageName}로 작성
 - 언어 혼용 금지
+${selfInsertMarkerInstruction}
 
 ## 📏 길이 가이드 (참고용)
 - 충분히 긴 장편 소설 (10000자 이상 권장)
@@ -11348,6 +11373,17 @@ ${searchContext}
           }
         }
         
+        // 🎯 V645: Self-insert 마커 추출 및 정리
+        // [[나:실제이름]] 형식에서 실제 사용된 이름을 추출하고 마커 제거
+        let extractedSelfInsertName: string | null = null;
+        const selfInsertMarkerMatch = narrativeText.match(/\[\[나:([^\]]+)\]\]/);
+        if (selfInsertMarkerMatch) {
+          extractedSelfInsertName = selfInsertMarkerMatch[1].trim();
+          console.log(`[🎭 V645] Self-insert actual name extracted: "${extractedSelfInsertName}"`);
+          // 모든 [[나:이름]] 마커를 실제 이름으로 치환
+          narrativeText = narrativeText.replace(/\[\[나:([^\]]+)\]\]/g, '$1');
+        }
+        
         // 창작 장르용 단일 서술 턴 생성 - 빈 응답 안전 처리
         let finalNarrativeText = (narrativeText || '').trim();
         if (!finalNarrativeText) {
@@ -11397,7 +11433,11 @@ ${searchContext}
           name: '__NARRATOR__',  // V510.4: 특수 마커 - 클라이언트에서 숨김 처리
           message: finalNarrativeText || '창작 콘텐츠 생성 중 오류가 발생했습니다.',
           speaker_icon: '',
-          metadata: { type: 'creative_narrative' }
+          metadata: { 
+            type: 'creative_narrative',
+            // V645: 자기투영 캐릭터의 실제 사용 이름 (공유 시 치환에 사용)
+            selfInsertActualName: extractedSelfInsertName || undefined
+          }
         }];
         
         // 검색 결과 및 grounding 정보

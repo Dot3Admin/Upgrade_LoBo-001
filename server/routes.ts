@@ -19264,6 +19264,48 @@ Respond in JSON format:
             nameVariations: Array.from(charVariationsMap[meta.charKey] || [meta.displayName]),
           }));
           
+          // 🎯 V645: "나" 캐릭터의 actualNameInStory 추출
+          // 우선순위: 1) 메시지 메타데이터 2) 타이틀 패턴 3) 본문 휴리스틱
+          const selfInsertMeta = processedCharacterMetadata.find((m: CharacterMetadata) => 
+            m.displayName === "나" || m.displayName.startsWith("나(") || 
+            m.displayName.toLowerCase() === "me" || m.displayName.toLowerCase().startsWith("me(")
+          );
+          
+          if (selfInsertMeta) {
+            // 1. 메시지 메타데이터에서 selfInsertActualName 추출 (가장 신뢰성 높음)
+            for (const msg of messages) {
+              const msgMeta = (msg as any).metadata || (msg as any).meta;
+              if (msgMeta?.selfInsertActualName) {
+                selfInsertMeta.actualNameInStory = msgMeta.selfInsertActualName;
+                console.log(`[🎭 V645] "나" 캐릭터 실제 이름 추출 (메타데이터): "${selfInsertMeta.actualNameInStory}"`);
+                break;
+              }
+            }
+            
+            // 2. 메타데이터에 없으면 타이틀에서 "나(이름)" 패턴 추출
+            if (!selfInsertMeta.actualNameInStory) {
+              const titleMatch = (title || "").match(/나\(([^)]+)\)/);
+              if (titleMatch) {
+                selfInsertMeta.actualNameInStory = titleMatch[1].trim();
+                console.log(`[🎭 V645] "나" 캐릭터 실제 이름 추출 (타이틀): "${selfInsertMeta.actualNameInStory}"`);
+              }
+            }
+            
+            // 3. 그래도 없으면 본문에서 휴리스틱 추출 (fallback)
+            if (!selfInsertMeta.actualNameInStory) {
+              for (const msg of messages) {
+                if (!msg.content) continue;
+                // 다양한 이름 패턴 지원: 한글 2-6자, 영문, 일본어 등
+                const koreanMatch = msg.content.match(/([가-힣]{2,6})(?:은|는|이|가|을|를|의|에게|한테|도|만|와|과|라며|라고)\s/);
+                if (koreanMatch && koreanMatch[1] !== selfInsertMeta.displayName && koreanMatch[1] !== "나") {
+                  selfInsertMeta.actualNameInStory = koreanMatch[1];
+                  console.log(`[🎭 V645] "나" 캐릭터 실제 이름 추출 (본문 패턴): "${selfInsertMeta.actualNameInStory}"`);
+                  break;
+                }
+              }
+            }
+          }
+          
           // 타이틀 익명화
           anonymizedTitle = anonymizeStoryText(title || 'SUMMON 대화', processedCharacterMetadata);
           
