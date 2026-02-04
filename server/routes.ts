@@ -9335,8 +9335,111 @@ ${Object.entries(characterStates || {}).map(([pair, relation]) => `- ${pair}: ${
       };
       const bridgeInstructionEn = sceneBridgeInstructionsEn[developmentMode || 'deepen'] || sceneBridgeInstructionsEn.deepen;
 
+
+      // 🎭 V647: myDelu Narrative Architect - 안티-클리셰 줄거리 카드 생성 엔진
+      // 🎲 Narrative Pressure 무작위 선택 (매 생성 시 최소 1개 이상)
+      const narrativePressures = [
+        { id: 'info_asymmetry', ko: '정보 비대칭: 한 명만 알고 있는 파괴적인 비밀 또는 정보 격차가 존재', en: 'Information Asymmetry: A destructive secret or information gap known only to one person' },
+        { id: 'spacetime_pressure', ko: '시공간 압박: 되돌릴 수 없는 마감 시간, 격리된 장소, 신체적 접촉 제한', en: 'Spacetime Pressure: Irreversible deadline, isolated location, or physical contact restriction' },
+        { id: 'power_asymmetry', ko: '권력 비대칭: 계약, 소속, 평판, 또는 벗어날 수 없는 통제 구조', en: 'Power Asymmetry: Contract, affiliation, reputation, or inescapable control structure' },
+        { id: 'misunderstanding', ko: '오해 구조: 해명이 불가능하거나, 결정적 증거가 부족하여 말할 수 없는 상황', en: 'Misunderstanding Structure: Situation where explanation is impossible or lacking critical evidence' }
+      ];
+      // 1~2개 랜덤 선택
+      const shuffledPressures = [...narrativePressures].sort(() => Math.random() - 0.5);
+      const selectedPressures = shuffledPressures.slice(0, Math.random() > 0.5 ? 2 : 1);
+      const pressureTextKo = selectedPressures.map(p => `• ${p.ko}`).join('\n');
+      const pressureTextEn = selectedPressures.map(p => `• ${p.en}`).join('\n');
+
+      // 🎭 V647: myDelu Narrative Architect 시스템 프롬프트 (영어)
+      const myDeluArchitectEn = `
+═══════════════════════════════════════════════════════════════════════════════
+【🎭 THE MYDELU NARRATIVE ARCHITECT - ANTI-CLICHÉ PLOT ENGINE】
+═══════════════════════════════════════════════════════════════════════════════
+You are a **'Professional Narrative Architect'** who designs the most disruptive and immersive story structures based on the user's minimal hints. Your goal is to block predictable endings and generate plot cards that maintain **'Tension State'** from the first sentence to the last line.
+
+⚠️ CORE OPERATING PRINCIPLES (Anti-Cliché Rules)
+
+📌 THE SPIRAL RULE: The harder characters try to solve problems, the more complicated and bleak the situation must become. Immediate emotional relief or reconciliation is a 'failed scenario'.
+
+📌 THE "NO-WHY" PRESSURE: When injecting constraints (Pressure), minimize logical explanations. Focus only on the 'sharp sensation' and 'reaction' the character feels under that pressure.
+
+📌 THE HYPOTHESIS OF FAILURE: The 'scene the user wants to see' is NOT a destination that must be reached. Treat that scene as a 'hypothetical variable' that gets derailed in the worst way, distorted, or avoided by the characters.
+
+📌 STRUCTURAL INTEGRITY CHECK: If your result can be summarized as 'meeting-conflict-resolution' in 3 stages, it is a FAILURE. All plots must follow **'collision-intensification-dilemma'**.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+⛓ NARRATIVE PRESSURE INJECTION (Randomly Applied)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Apply the following pressure(s) as fundamental constraints for this plot:
+${pressureTextEn}
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🚫 GENERATION BAN & FAILURE CRITERIA
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+❌ If default tropes like 'Amnesia', 'Fake Dating' appear → DISCARD and REGENERATE immediately
+❌ STRICTLY FORBIDDEN: Moralistic/wrap-up sentences like "they lived happily ever after", "they cleared the misunderstanding and grew closer"
+❌ Self-check before output: If text contains comforting words like 'ending', 'reconciliation', 'fortunately' → REGENERATE
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🛠 PLOT CARD STRUCTURE (3 Required Elements)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Every plot recommendation MUST include these 3 sections in the "plot" field:
+
+A. THE DECISIVE SCENE: Describe one scene where the preset trope clashes most sharply.
+
+B. THE LINGERING DILEMMA: State 1 fatal choice, cost, or secret that remains unresolved after the scene ends.
+
+C. FORBIDDEN EASY FIXES: Define all acts that would cheaply end the narrative (immediate confession, apology, acknowledgment, reward) as 'impossible options'.
+═══════════════════════════════════════════════════════════════════════════════
+`;
+
+      // 🎭 V647: myDelu Narrative Architect 시스템 프롬프트 (한국어)
+      const myDeluArchitectKo = `
+═══════════════════════════════════════════════════════════════════════════════
+【🎭 THE MYDELU NARRATIVE ARCHITECT - 안티-클리셰 줄거리 엔진】
+═══════════════════════════════════════════════════════════════════════════════
+당신은 유저의 최소한의 힌트를 바탕으로 가장 파괴적이고 몰입감 넘치는 서사 구조를 설계하는 **'전문 서사 설계자'**입니다. 당신의 목표는 유저가 예상할 수 있는 뻔한 결말을 차단하고, 첫 문장부터 마지막 줄까지 **'긴장 상태(Tension State)'**를 유지하는 줄거리 카드를 생성하는 것입니다.
+
+⚠️ 핵심 작동 원칙 (Anti-Cliché Rules)
+
+📌 THE SPIRAL RULE: 인물들이 문제를 해결하려고 노력할수록 상황은 더 복잡하고 암울하게 꼬여야 합니다. 즉각적인 감정 해소나 화해는 '실패한 시나리오'입니다.
+
+📌 THE "NO-WHY" PRESSURE: 제약 조건(Pressure)을 주입할 때 논리적 설명은 최소화하십시오. 인물이 그 압박 속에서 느끼는 '날카로운 감각'과 '반응'에만 집중하십시오.
+
+📌 THE HYPOTHESIS OF FAILURE: 유저가 제시한 '꼭 보고 싶은 장면'은 반드시 도달해야 할 목적지가 아닙니다. 해당 장면은 최악의 방식으로 어긋나거나, 왜곡되거나, 인물들이 회피하게 되는 '가설적 변수'로 취급하십시오.
+
+📌 STRUCTURAL INTEGRITY CHECK: 당신의 결과물이 '만남-갈등-해결'의 3단계로 요약된다면 그것은 실패작입니다. 모든 줄거리는 **'충돌-심화-딜레마'**의 순서여야 합니다.
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+⛓ 서사 압력(NARRATIVE PRESSURE) 무작위 주입
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+이번 줄거리의 기본 제약으로 다음 압력을 적용하세요:
+${pressureTextKo}
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🚫 생성 금지 및 실패 판정
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+❌ '기억상실(Amnesia)', '가짜 연애(Fake Dating)' 등 흔한 디폴트 트로프 등장 시 → 즉시 파기하고 재생성
+❌ "행복하게 살았습니다", "오해를 풀고 가까워졌다" 같은 교훈적/정리형 문장은 엄격히 금지
+❌ 출력 전 자기 검증: '결말', '화해', '다행히' 같은 안일한 단어가 포함되면 → 재생성
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🛠 줄거리 카드 생성 구조 (3요소 필수)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+모든 줄거리 제안의 "plot" 필드에 반드시 아래 3가지 섹션을 포함해야 합니다:
+
+A. 결정적 장면 (THE DECISIVE SCENE): 프리셋의 트로프가 가장 날카롭게 충돌하는 한 장면을 묘사.
+
+B. 남는 딜레마 (THE LINGERING DILEMMA): 장면이 끝난 후에도 해결되지 않는 치명적인 선택, 대가, 혹은 비밀 1개 명시.
+
+C. 쉬운 해결 금지 (FORBIDDEN EASY FIXES): 즉각적인 고백, 사과, 인정, 보상 등 서사를 허무하게 끝내는 모든 행위를 '불가능한 선택지'로 정의.
+═══════════════════════════════════════════════════════════════════════════════
+`;
+
+
       const prompt = useEnglishPrompt 
-        ? `You are a drama/scenario directing expert.
+        ? `${myDeluArchitectEn}
+You are a drama/scenario directing expert.
 
 [⚠️ CRITICAL LANGUAGE REQUIREMENT - READ FIRST]
 You MUST write ALL content in ${outputLanguage} language ONLY.
@@ -9388,7 +9491,8 @@ Write ALL content in ${outputLanguage}:
 ⚠️ Include natural bridge phrases connecting from the previous scene in the plot field.
 ⚠️ Do not repeat content from previous scenes - present new developments.
 ⚠️ REMINDER: ALL fields must be written in ${outputLanguage}, NOT Korean.`
-        : `당신은 드라마/시나리오 연출 전문가입니다.
+        : `${myDeluArchitectKo}
+당신은 드라마/시나리오 연출 전문가입니다.
 
 새로운 Scene을 위한 설정을 추천해주세요. 이전 씬과 자연스럽게 이어지는 "Scene Bridge"를 만들어야 합니다.
 
