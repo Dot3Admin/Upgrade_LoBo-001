@@ -6517,11 +6517,35 @@ export default function CallNAskUnified({
     if (turnsToSave.length < 1) return false;
 
     const now = Date.now();
-    // V557: 제목 자동 생성
+    // V648.1: 제목 정책 - rawTitle(generatedTitle) 기반 제목 결정
     const existingTitles = getSavedFanfics().map(f => f.title);
-    // V557: 캐릭터+장르 패턴 감지 - "X vs Y 장르" 형태면 자동 제목 생성
-      const isCharGenrePattern = scenarioFields.title && /^.+ vs .+/.test(scenarioFields.title);
-      const autoTitle = (!scenarioFields.title || isCharGenrePattern) ? generateAutoTitle(existingTitles) : scenarioFields.title;
+    
+    // V648.1: officialTitle 계산 (플레이스홀더 치환)
+    let officialTitle = "";
+    if (generatedTitle) {
+      officialTitle = generatedTitle;
+      characterInputChips.forEach((char, idx) => {
+        officialTitle = officialTitle.replace(new RegExp(`\\{\\{CHAR_${idx + 1}\\}\\}`, 'g'), char);
+      });
+    }
+    
+    // V648.1: autoTitle 결정 - rawTitle 있으면 officialTitle, 없으면 fallback
+    const autoTitle = officialTitle || scenarioFields.title || generateAutoTitle(existingTitles);
+    const saveMode = generatedTitle ? 'normal' : 'fallback';
+    const canAnonymize = !!generatedTitle;
+    
+    console.log(`[TITLE] rawTitle=${generatedTitle ? 'present' : 'absent'}, saveMode=${saveMode}, anonymize=${canAnonymize ? 'possible' : 'impossible'}`);
+    
+    // V648.1: fallback 모드에서 사용자 경고 토스트
+    if (!generatedTitle) {
+      console.warn("[⚠️ V648.1] Saving without rawTitle - anonymization disabled");
+      toast({
+        title: "익명화 미보장",
+        description: "이 제목은 익명화가 보장되지 않을 수 있어요. 공유하면 제목이 그대로 보일 수 있습니다.",
+        variant: "default",
+        duration: 5000,
+      });
+    }
 
     const previewText = turnsToSave
       .slice(0, 2)
@@ -8966,11 +8990,35 @@ export default function CallNAskUnified({
         .join(" ")
         .slice(0, 100);
 
-      // V557: 제목 자동 생성 - scenarioFields.title 우선, 없으면 generateAutoTitle 사용
+      // V648.1: 제목 정책 - rawTitle(generatedTitle) 기반 제목 결정
       const existingTitles = getSavedFanfics().map(f => f.title);
-      // V557: 캐릭터+장르 패턴 감지 - "X vs Y 장르" 형태면 자동 제목 생성
-      const isCharGenrePattern = scenarioFields.title && /^.+ vs .+/.test(scenarioFields.title);
-      const autoTitle = (!scenarioFields.title || isCharGenrePattern) ? generateAutoTitle(existingTitles) : scenarioFields.title;
+      
+      // V648.1: officialTitle 계산 (플레이스홀더 치환)
+      let officialTitle = "";
+      if (generatedTitle) {
+        officialTitle = generatedTitle;
+        characterInputChips.forEach((char, idx) => {
+          officialTitle = officialTitle.replace(new RegExp(`\\{\\{CHAR_${idx + 1}\\}\\}`, 'g'), char);
+        });
+      }
+      
+      // V648.1: autoTitle 결정 - rawTitle 있으면 officialTitle, 없으면 fallback
+      const autoTitle = officialTitle || scenarioFields.title || generateAutoTitle(existingTitles);
+      const saveMode = generatedTitle ? 'normal' : 'fallback';
+      const canAnonymize = !!generatedTitle;
+      
+      console.log(`[TITLE] rawTitle=${generatedTitle ? 'present' : 'absent'}, saveMode=${saveMode}, anonymize=${canAnonymize ? 'possible' : 'impossible'}`);
+      
+      // V648.1: fallback 모드에서 사용자 경고 토스트
+      if (!generatedTitle) {
+        console.warn("[⚠️ V648.1] Saving without rawTitle - anonymization disabled");
+        toast({
+          title: "익명화 미보장",
+          description: "이 제목은 익명화가 보장되지 않을 수 있어요. 공유하면 제목이 그대로 보일 수 있습니다.",
+          variant: "default",
+          duration: 5000,
+        });
+      }
 
       const now = Date.now();
 
@@ -10839,6 +10887,9 @@ export default function CallNAskUnified({
           topic: currentTopic,
           genre: selectedGenre,
           embedCode,
+          // V648.1: 콘텐츠 생성 경로 - title 생성 보장, rawTitle 존재 시 스킵
+          isContentCreation: true,
+          skipTitleIfProvided: !!generatedTitle,
           // 🌐 V586: HOME 화면에서는 UI 언어 우선, CHAT 모드에서는 스토리 언어 유지
           // HOME에서는 새 팬픽이므로 현재 UI 언어 사용, CHAT에서는 기존 스토리 언어 유지
           languageCode:
@@ -14050,6 +14101,9 @@ export default function CallNAskUnified({
             emptyDropdowns: [],
             adultContent: fanficOptions.adultContent || false,
             adultIntensity: scenarioFields.adultIntensity || undefined,
+            // V648.1: 콘텐츠 생성 경로 - title 생성 보장, rawTitle 존재 시 스킵
+            isContentCreation: true,
+            skipTitleIfProvided: !!generatedTitle,
           }),
         });
         
