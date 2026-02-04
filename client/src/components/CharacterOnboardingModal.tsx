@@ -71,7 +71,7 @@ export function CharacterOnboardingModal({
     if (hasMinCharacters) {
       console.log("🔴🔴🔴 [V600 STEP2] Calling getRandomPreset()");
       const preset = getRandomPreset();
-      console.log("🔴🔴🔴 [V600 STEP3] Got preset:", preset?.label, preset);
+      console.log("🔴🔴🔴 [V600 STEP3] Got preset:", preset?.labelKey, preset);
       console.log("🔴🔴🔴 [V600 STEP4] Calling onAutofill callback");
       onAutofill(characters, isFirstVisit, preset);
       console.log("🔴🔴🔴 [V600 STEP5] onAutofill callback completed");
@@ -83,7 +83,7 @@ export function CharacterOnboardingModal({
     if (hasMinCharacters) {
       console.log("🟢🟢🟢 [V600 STEP2] Calling getRandomPreset()");
       const preset = getRandomPreset();
-      console.log("🟢🟢🟢 [V600 STEP3] Got preset:", preset?.label, preset);
+      console.log("🟢🟢🟢 [V600 STEP3] Got preset:", preset?.labelKey, preset);
       if (onDetailedSetup) {
         console.log("🟢🟢🟢 [V600 STEP4] Calling onDetailedSetup callback");
         onDetailedSetup(characters, preset);

@@ -5811,7 +5811,7 @@ export default function CallNAskUnified({
   };
   // 🎬 V599.5: 상세 설정 버튼 핸들러 - 캐릭터를 홈 화면 설정 필드에 채움
   const handleOnboardingDetailedSetup = (characters: string[], preset: GenrePreset) => {
-    console.log("[V600 Detailed Setup] Characters:", characters, "Preset:", preset.label);
+    console.log("[V600 Detailed Setup] Characters:", characters, "Preset:", preset.labelKey);
     setCharacterInputChips(characters);
     setShowScenarioSettings(true);
     
@@ -14038,7 +14038,7 @@ export default function CallNAskUnified({
       onboardingProcessingRef: onboardingProcessingRef.current,
       scenarioMutationPending: scenarioMutation.isPending,
       groupChatId,
-      activePreset: activePreset?.label
+      activePreset: activePreset?.labelKey
     });
     
     if (!pendingOnboardingChars || pendingOnboardingChars.length < 2) {
@@ -14068,7 +14068,7 @@ export default function CallNAskUnified({
     setPendingStorySettings(null);
     
     console.log("[🎬 V643] capturedStorySettings:", capturedStorySettings);
-    console.log("[🎬 V601.12] ✅ All guards passed! Auto-triggering first scene with characters:", capturedChars, "preset:", capturedPreset?.label);
+    console.log("[🎬 V601.12] ✅ All guards passed! Auto-triggering first scene with characters:", capturedChars, "preset:", capturedPreset?.labelKey);
     // 🎬 V640: MyDeluHome에서 트리거 시 viewMode를 CHAT으로 전환
     if (isMyDeluHomeEnabled()) {
       console.log("[🎬 V640] Switching viewMode to CHAT for MyDeluHome flow");
@@ -14181,7 +14181,7 @@ export default function CallNAskUnified({
           style: fanficOptions.style || undefined,
         };
         
-        console.log("[🎬 V601.1] Fetching AI auto-fill for 3 fields with preset:", capturedPreset?.label || 'none', presetFields);
+        console.log("[🎬 V601.1] Fetching AI auto-fill for 3 fields with preset:", capturedPreset?.labelKey || 'none', presetFields);
         const suggestResponse = await fetch("/api/scenario/suggest", {
           method: "POST",
           headers: {

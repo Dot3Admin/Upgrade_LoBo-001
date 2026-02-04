@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, type KeyboardEvent, type ChangeEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { X, User, Edit3, RefreshCw, Settings2, ChevronUp, ChevronDown, Check } from "lucide-react";
-import { GENRE_PRESETS, getRandomPreset, renderPresetLabel, type GenrePreset } from "@/constants/genrePresets";
+import { GENRE_PRESETS, getRandomPreset, getNValueForPreset, type GenrePreset } from "@/constants/genrePresets";
 import { getAdultLabelByLanguage } from "@/lib/countryConfig";
 import {
   RELATIONSHIP_OPTIONS,
@@ -518,7 +518,7 @@ export function MyDeluHome({
                 {/* 중앙: 타이틀 */}
                 <div className="flex items-center gap-2">
                   <h2 className={`text-lg font-bold ${hasMinCharacters ? "text-white" : "text-white/40"}`}>
-                    {selectedPreset ? renderPresetLabel(selectedPreset.label, characters, selectedPreset.id) : t("callnask:myDeluHome.genreTitle")}
+                    {selectedPreset ? t(`callnask:${selectedPreset.labelKey}`, { 인물1: characters[0] || "{{인물1}}", 인물2: characters[1] || "{{인물2}}", n: getNValueForPreset(selectedPreset.id) }) : t("callnask:myDeluHome.genreTitle")}
                   </h2>
                   {isGenreExpanded ? (
                     <ChevronDown className={`w-5 h-5 ${hasMinCharacters ? "text-white/70" : "text-white/40"}`} />
@@ -685,7 +685,7 @@ export function MyDeluHome({
                       }`}
                       data-testid={`button-preset-${preset.id}`}
                     >
-                      <div className="font-medium text-base">{renderPresetLabel(preset.label, characters, preset.id)}</div>
+                      <div className="font-medium text-base">{t(`callnask:${preset.labelKey}`, { 인물1: characters[0] || "{{인물1}}", 인물2: characters[1] || "{{인물2}}", n: getNValueForPreset(preset.id) })}</div>
                       <div className="text-sm text-white/60 mt-0.5">
                         {getPresetDescription(preset, t)}
                       </div>
