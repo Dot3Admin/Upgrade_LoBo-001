@@ -5339,18 +5339,22 @@ export default function CallNAskUnified({
     return userEditedTitle === expectedTitle;
   };
   
-  // V648.1: 사용자 제목 편집 시 rawTitle 폐기 처리
+  // V648.1: 사용자 제목 편집 시 rawTitle 폐기 처리 (A안)
   const handleTitleEdit = (newTitle: string) => {
     setScenarioFields(prev => ({ ...prev, title: newTitle }));
     
-    // 플레이스홀더 유효성 검증 - 깨지면 rawTitle 폐기 + 사용자 경고
+    // V648.1: 플레이스홀더 유효성 검증 - 깨지면 rawTitle 즉시 폐기 + 사용자 경고
     if (generatedTitle && !validateTitlePlaceholders(newTitle, characterInputChips)) {
-      console.warn(`[⚠️ V648.1] Title placeholder broken - disposing rawTitle. Original: ${generatedTitle}, New: ${newTitle}`);
+      // 로그: rawTitle 폐기 기록
+      console.log(`[TITLE] rawTitle_discarded=true reason=user_edit original="${generatedTitle}" edited="${newTitle}"`);
+      
+      // rawTitle 폐기 - 이후 공유 시 익명화 보장 포기
       setGeneratedTitle(null);
-      // 사용자에게 익명화 비활성화 경고 토스트 표시
+      
+      // 사용자에게 익명화 보장 포기 경고 토스트 (1회성)
       toast({
-        title: "익명화 비활성화",
-        description: "제목을 수정하여 공유 시 익명화가 비활성화됩니다.",
+        title: "익명화 보장 해제",
+        description: "제목을 직접 수정하면 공유할 때 익명화가 보장되지 않을 수 있어요. 공유 링크에서는 제목이 그대로 보일 수 있습니다.",
         variant: "destructive",
         duration: 4000,
       });
