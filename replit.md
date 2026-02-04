@@ -56,4 +56,4 @@ The project uses PostgreSQL (Neon serverless) with Drizzle ORM. The database sch
 -   **Tesseract OCR**: For scanned document text extraction.
 -   **Poppler**: For PDF to image conversion.
 -   **Sharp**: For image processing.
--   **ua-parser-js**: For User-Agent parsing.
+-   **ua-parser-js**: For User-Agent parsing.-   **V648.1 BE Title Generation Support**: `/api/scenario/suggest` endpoint enhanced with `isContentCreation` (ensures title generation on content creation paths) and `skipTitleIfProvided` (skips title when FE already has rawTitle, for cost saving). Title generation uses priority: 1) skipTitleIfProvided=true → skip, 2) emptyFields includes 'title' → generate, 3) isContentCreation=true → generate. Title prompt enforces `{{CHAR_N}}` placeholders with explicit prohibition of real character names. Logging: `[SUGGEST] title_generated=bool, reason=contentCreation|skippedByClient|requestedByEmptyFields`.

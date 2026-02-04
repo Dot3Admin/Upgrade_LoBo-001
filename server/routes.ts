@@ -8467,7 +8467,13 @@ Respond in JSON format:
     try {
       // V521.3: emptyDropdowns 추가 (드롭다운 custom 상태 채우기)
       // V300: adultContent, adultIntensity 추가 (19금 선택 시 성인향 설정 반영)
-      const { characters, topic, genre, embedCode, existingFields, emptyFields, emptyDropdowns, languageCode, adultContent, adultIntensity } = req.body;
+      // V648.1: isContentCreation - 콘텐츠 생성 경로에서 title 생성 보장
+      // V648.1: skipTitleIfProvided - FE가 이미 rawTitle을 가진 경우 title 생성 스킵 (비용 절감)
+      const { 
+        characters, topic, genre, embedCode, existingFields, emptyFields, emptyDropdowns, 
+        languageCode, adultContent, adultIntensity,
+        isContentCreation, skipTitleIfProvided 
+      } = req.body;
       
       console.log(`[🎬 V126.0 + V521.3] Scenario suggest request:`, { 
         characters, 
@@ -8540,7 +8546,9 @@ Respond in JSON format:
         location: 'Location: The specific place where the dialogue takes place. Write 1-2 sentences.',
         coreSituation: 'CoreSituation: The most important scene or moment you want to portray. Describe specifically what emotional/dramatic situation the characters are in. Write 2-3 sentences.',
         worldview: 'Worldview: The world situation and context of conflict that serves as the background of the scenario. Write 1-2 sentences.',
-        plot: 'Plot: Design the dialogue progression with a beginning-development-climax-conclusion structure. Write 2-3 sentences.'
+        plot: 'Plot: Design the dialogue progression with a beginning-development-climax-conclusion structure. Write 2-3 sentences.',
+        // V648.1: Title with {{CHAR_N}} placeholders - NEVER use actual character names
+        title: 'Title: Create a creative story title. ⚠️ CRITICAL: You MUST use {{CHAR_1}}, {{CHAR_2}}, etc. placeholders instead of actual character names. Example: "{{CHAR_1}}과 {{CHAR_2}}의 위험한 동거" or "{{CHAR_1}}의 비밀". NEVER write actual character names in the title. Write 1 sentence.'
       };
       
       // V521.3 + V575: Dropdown custom field descriptions in English
@@ -8554,20 +8562,46 @@ Respond in JSON format:
         style: 'styleCustom: Narrative style. Example: "Poetic and sensory", "Fast-paced action-focused", "Delicate psychological description". Write 1-2 words.'
       };
       
-      // 생성할 필드 목록 구성
-      const fieldsToGenerate = (emptyFields || [])
+      // JSON 응답 키 구성
+      // V648.1: Title generation logic with duplicate prevention
+      let titleGenerationReason: string = 'none';
+      let shouldGenerateTitle = false;
+      
+      if (skipTitleIfProvided) {
+        // FE가 이미 rawTitle을 가진 경우 - 비용 절감을 위해 스킵
+        titleGenerationReason = 'skippedByClient';
+        shouldGenerateTitle = false;
+      } else if ((emptyFields || []).includes('title')) {
+        // emptyFields에 title이 포함된 경우 - 기존 동작 유지
+        titleGenerationReason = 'requestedByEmptyFields';
+        shouldGenerateTitle = true;
+      } else if (isContentCreation) {
+        // 콘텐츠 생성 경로에서 title 보장
+        titleGenerationReason = 'contentCreation';
+        shouldGenerateTitle = true;
+      }
+      
+      // V648.1: Build jsonKeys with conditional title
+      const baseEmptyFields = (emptyFields || []).filter((f: string) => f !== 'title');
+      const jsonKeys: string[] = [
+        ...baseEmptyFields,
+        ...(shouldGenerateTitle ? ['title'] : []),
+        ...(emptyDropdowns || []).map((d: string) => `${d}Custom`)
+      ];
+      
+      console.log(`[SUGGEST] title_generated=${shouldGenerateTitle}, reason=${titleGenerationReason}, isContentCreation=${!!isContentCreation}, skipTitleIfProvided=${!!skipTitleIfProvided}`);
+      
+      // 생성할 필드 목록 구성 (V648.1: title 조건부 포함)
+      const fieldsForPrompt = shouldGenerateTitle 
+        ? [...baseEmptyFields, 'title'] 
+        : baseEmptyFields;
+      const fieldsToGenerate = fieldsForPrompt
         .map((f: string) => fieldDescriptions[f] || f)
         .join('\n');
       
       const dropdownsToGenerate = (emptyDropdowns || [])
         .map((d: string) => dropdownDescriptions[d] || d)
         .join('\n');
-      
-      // JSON 응답 키 구성
-      const jsonKeys: string[] = [
-        ...(emptyFields || []),
-        ...(emptyDropdowns || []).map((d: string) => `${d}Custom`)
-      ];
       
       const prompt = `${selectedPersona}
 
