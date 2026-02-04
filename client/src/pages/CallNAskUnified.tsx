@@ -5314,6 +5314,48 @@ export default function CallNAskUnified({
   // 🎬 V540: 전개 방식 8종 (Scene Development Mode) - AI 추천 버튼과 통합
   // V648: AI-generated title from ai-recommend (with placeholders)
   const [generatedTitle, setGeneratedTitle] = useState<string | null>(null);
+  
+  // V648.1: 플레이스홀더 무결성 검증 (결정론적 방식)
+  // 사용자가 편집한 제목이 원본 rawTitle의 구조를 유지하는지 확인
+  const validateTitlePlaceholders = (userEditedTitle: string, originalCharacters: string[]): boolean => {
+    if (!generatedTitle) return false;
+    
+    // rawTitle에서 플레이스홀더 패턴 추출
+    const placeholderPattern = /\{\{CHAR_(\d+)\}\}/g;
+    const placeholders = generatedTitle.match(placeholderPattern);
+    
+    if (!placeholders || placeholders.length === 0) {
+      // 플레이스홀더가 없는 제목은 유효성 검증 불필요
+      return true;
+    }
+    
+    // 원본 rawTitle에서 플레이스홀더를 실제 캐릭터명으로 치환한 "정규 제목" 생성
+    let expectedTitle = generatedTitle;
+    originalCharacters.forEach((char, idx) => {
+      expectedTitle = expectedTitle.replace(new RegExp(`\\{\\{CHAR_${idx + 1}\\}\\}`, 'g'), char);
+    });
+    
+    // 사용자 편집 제목이 정규 제목과 동일하면 플레이스홀더 무결성 유지
+    return userEditedTitle === expectedTitle;
+  };
+  
+  // V648.1: 사용자 제목 편집 시 rawTitle 폐기 처리
+  const handleTitleEdit = (newTitle: string) => {
+    setScenarioFields(prev => ({ ...prev, title: newTitle }));
+    
+    // 플레이스홀더 유효성 검증 - 깨지면 rawTitle 폐기 + 사용자 경고
+    if (generatedTitle && !validateTitlePlaceholders(newTitle, characterInputChips)) {
+      console.warn(`[⚠️ V648.1] Title placeholder broken - disposing rawTitle. Original: ${generatedTitle}, New: ${newTitle}`);
+      setGeneratedTitle(null);
+      // 사용자에게 익명화 비활성화 경고 토스트 표시
+      toast({
+        title: "익명화 비활성화",
+        description: "제목을 수정하여 공유 시 익명화가 비활성화됩니다.",
+        variant: "destructive",
+        duration: 4000,
+      });
+    }
+  };
   const [sceneDevelopmentMode, setSceneDevelopmentMode] = useState<
     "deepen" | "progress" | "relocate" | "timeskip" | "event" | "perspective" | "conclude" | "finale"
   >("deepen");
@@ -7536,10 +7578,12 @@ export default function CallNAskUnified({
             worldview,
           });
 
-          // V648: Store AI-generated title (with placeholders)
-          if (title) {
+          // V648.1: 최초 생성 우선 정책 - rawTitle 존재 시 title 생성 스킵
+          if (title && !generatedTitle) {
             setGeneratedTitle(title);
-            console.log(`[🏷️ V648] AI-generated title stored: ${title}`);
+            console.log(`[🏷️ V648.1] AI-generated title stored (first-wins): ${title}`);
+          } else if (title && generatedTitle) {
+            console.log(`[🏷️ V648.1] Skipping AI title - already exists: ${generatedTitle}`);
           }
 
           // 🔧 V536.7: AI 채우기 후 모든 Director's Note textarea 높이 자동 조정
@@ -8982,6 +9026,17 @@ export default function CallNAskUnified({
         speakerColorsToSave[speaker] = { ...color };
       }
 
+      // V648.1: 익명화 비활성화 경고 - rawTitle 없으면 공유 시 익명화 불가
+      if (!generatedTitle) {
+        console.warn("[⚠️ V648.1] Saving without rawTitle - anonymization will be disabled for this story");
+        toast({
+          title: "익명화 비활성화",
+          description: "AI 제목 없이 저장되어 공유 시 익명화가 비활성화됩니다.",
+          variant: "default",
+          duration: 4000,
+        });
+      }
+      
       const newFanfic: SavedFanfic = {
         id: editingFanficId || `fanfic_${now}`,
         title: autoTitle,
@@ -9158,18 +9213,16 @@ export default function CallNAskUnified({
           (fanfic.targetTurns ? fanfic.targetTurns * 300 : 4000),
       );
       // V557 Comprehensive Fix: hydratedFanfic 생성 및 모든 참조에서 사용
+      // 🎬 V648.1: 로드 시 패턴 보정 제거 - 원본 제목 유지
       const loadedTitle = fanfic.title || fanfic.scenarioFields?.title || "";
-      const isLoadedCharGenrePattern = /^.+ vs .+/.test(loadedTitle);
       const currentFanfics = savedFanficsList.length > 0 ? savedFanficsList : getSavedFanfics();
-      const existingTitlesForLoad = currentFanfics.map(f => f.title);
-      const correctedTitle = isLoadedCharGenrePattern ? generateAutoTitle(existingTitlesForLoad) : loadedTitle;
       
       // V557: hydratedFanfic - 수정된 제목이 적용된 팬픽 객체 (이후 모든 참조에서 사용)
       // Deep copy turns array to prevent mutation from affecting original fanfic
       const hydratedFanfic = {
         ...fanfic,
-        title: correctedTitle,
-        scenarioFields: { ...fanfic.scenarioFields, title: correctedTitle },
+        title: loadedTitle,
+        scenarioFields: { ...fanfic.scenarioFields, title: loadedTitle },
         turns: fanfic.turns ? fanfic.turns.map(t => ({ ...t })) : [],
         characters: fanfic.characters ? [...fanfic.characters] : [],
       };
@@ -9190,9 +9243,7 @@ export default function CallNAskUnified({
       );
       localStorage.setItem(FANFIC_STORAGE_KEY, JSON.stringify(updatedFanficsForLoad));
       setSavedFanficsList(updatedFanficsForLoad);
-      if (isLoadedCharGenrePattern) {
-        console.log('[V557] Auto-corrected character+genre title on load:', loadedTitle, '->', correctedTitle);
-      }
+
       
       setScenarioFields({
         time: hydratedFanfic.scenarioFields.time,
@@ -9200,7 +9251,7 @@ export default function CallNAskUnified({
         worldview: hydratedFanfic.scenarioFields.worldview,
         plot: hydratedFanfic.scenarioFields.plot,
         coreSituation: hydratedFanfic.scenarioFields.coreSituation,
-        title: correctedTitle,
+        title: loadedTitle,
       });
 
 
@@ -9426,7 +9477,7 @@ export default function CallNAskUnified({
 
       toast({
         title: t("toast.loadSuccess"),
-        description: t("toast.loadSuccessDesc", { title: correctedTitle }),
+        description: t("toast.loadSuccessDesc", { title: loadedTitle }),
       });
 
       console.log(
@@ -9727,19 +9778,28 @@ export default function CallNAskUnified({
         const genreLabel = selectedGenre
           ? genreLabelMap[selectedGenre] || genreLabelMap["fanfic"] || "팬픽"
           : "";
-        // V558.3: Use auto-generated title and persist back to state/localStorage
-        const existingTitlesForShare = getSavedFanfics().map(f => f.title);
-        let shareTitle = scenarioFields.title;
-        if (!shareTitle || /^.+ vs .+/.test(shareTitle)) {
-          shareTitle = generateAutoTitle(existingTitlesForShare);
-          setScenarioFields(prev => ({ ...prev, title: shareTitle }));
-          if (editingFanficId) {
-            const updated = getSavedFanfics().map(f => 
-              f.id === editingFanficId ? { ...f, title: shareTitle, scenarioFields: { ...f.scenarioFields, title: shareTitle }, updatedAt: Date.now() } : f
-            );
-            localStorage.setItem('summon_saved_fanfics', JSON.stringify(updated));
-            setSavedFanficsList(updated);
-          }
+        // 🎬 V648.1: 공유 시 자동 title 생성 제거 - 제목 필수
+        const shareTitle = scenarioFields.title;
+        if (!shareTitle) {
+          console.error("[⚠️ V648.1] Cannot share without a title");
+          toast({
+            title: "공유 불가",
+            description: "제목이 없어 공유할 수 없습니다. 먼저 콘텐츠를 생성해주세요.",
+            variant: "destructive",
+            duration: 4000,
+          });
+          setShowShareModal(false);
+          return;
+        }
+        
+        // V648.1: rawTitle 없으면 익명화 비활성화 경고
+        if (!generatedTitle) {
+          toast({
+            title: "익명화 비활성화",
+            description: "AI 제목이 없거나 수정되어 공유 시 실제 제목이 노출됩니다.",
+            variant: "default",
+            duration: 5000,
+          });
         }
 
         const response = await fetch("/api/share", {
@@ -9749,8 +9809,8 @@ export default function CallNAskUnified({
             embedCode,
             groupChatId: groupChatId,
             title: shareTitle,
-            rawTitle: generatedTitle || undefined, // V648: Title with {{CHAR_N}} placeholders for SharePage
-            rawTitleCharacters: characterInputChips, // V648: Original character order for title hydration
+            rawTitle: generatedTitle || undefined, // V648.1: If null, anonymization disabled
+            rawTitleCharacters: generatedTitle ? characterInputChips : undefined, // V648.1: Only if rawTitle exists
             messages: messages,
             speakerChips: speakerChips,
             metadata: {
@@ -13894,16 +13954,19 @@ export default function CallNAskUnified({
     const effectiveGenre = (fanficOptions).genre || "romance";
     const genreLabel = genreLabels[effectiveGenre] || genreLabels["romance"] || "로맨스";
     
-    // 🎬 V603: 정식 제목 형식 - "[인물]의 [장르]" (예: 준, 수의 로맨스)
-    // V648: Use AI-generated title if available, replacing placeholders with actual character names
-    let officialTitle = `${characterNames}의 ${genreLabel}`; // fallback
+    
+    // 🎬 V648.1: AI 제목 필수 정책 - fallback 완전 제거
+    // generatedTitle이 없으면 빈 문자열로 시작 (저장 시 검증)
+    let officialTitle = "";
     if (generatedTitle) {
       officialTitle = generatedTitle;
       // Replace {{CHAR_N}} placeholders with actual character names
       capturedChars.forEach((char: string, idx: number) => {
         officialTitle = officialTitle.replace(new RegExp(`\\{\\{CHAR_${idx + 1}\\}\\}`, "g"), char);
       });
-      console.log(`[🏷️ V648] Using AI-generated title: ${generatedTitle} -> ${officialTitle}`);
+      console.log(`[🏷️ V648.1] Using AI-generated title: ${generatedTitle} -> ${officialTitle}`);
+    } else {
+      console.warn(`[⚠️ V648.1] No AI-generated title available - title will be empty until AI generates one`);
     }
     
     // 🎬 V603: 완전한 fanficOptions (정식 [다음] 버튼과 동일) + genre 포함
@@ -14005,10 +14068,12 @@ export default function CallNAskUnified({
           };
           console.log("[🎬 V601.2] AI generated fields:", aiGeneratedFields);
           
-          // V648: Extract and store AI-generated title for later use
-          if (suggestData.title) {
+          // V648.1: 최초 생성 우선 정책 - rawTitle 존재 시 title 생성 스킵
+          if (suggestData.title && !generatedTitle) {
             setGeneratedTitle(suggestData.title);
-            console.log(`[🏷️ V648] Captured AI title from suggest: ${suggestData.title}`);
+            console.log(`[🏷️ V648.1] AI title from suggest (first-wins): ${suggestData.title}`);
+          } else if (suggestData.title && generatedTitle) {
+            console.log(`[🏷️ V648.1] Skipping suggest title - already exists: ${generatedTitle}`);
           }
           // UI 업데이트 - 생성된 필드 표시
           if (!isCancelled) {
@@ -22383,7 +22448,7 @@ export default function CallNAskUnified({
                               value={scenarioFields.title || ""}
                               onChange={(e) => {
                                 const newTitle = e.target.value;
-                                setScenarioFields(prev => ({ ...prev, title: newTitle }));
+                                handleTitleEdit(newTitle);  // V648.1: 플레이스홀더 검증 포함
                                 if (editingFanficId) {
                                   const updated = getSavedFanfics().map(f => 
                                     f.id === editingFanficId ? { ...f, title: newTitle, scenarioFields: { ...f.scenarioFields, title: newTitle }, updatedAt: Date.now() } : f
