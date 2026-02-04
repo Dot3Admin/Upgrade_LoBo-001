@@ -4560,6 +4560,12 @@ export default function CallNAskUnified({
           }
           return prev;
         });
+        
+        // 🎯 V646.2: 스트리밍 정리와 동시에 isWaitingForResponse도 즉시 해제
+        // → typing indicator 깜빡임 방지 (V612.2 useEffect 대기 없이 즉시 해제)
+        setIsWaitingForResponse(false);
+        isWaitingForResponseRef.current = false;
+        console.log(`[🧹 V646.2] isWaitingForResponse 즉시 해제 (finalMessageReceived)`);
       }
     };
     
