@@ -961,9 +961,22 @@ export default function SharePage() {
     if (sharedData.metadata) {
       newMetadata = { ...sharedData.metadata };
       
-      // V555: 제목 hydrate - anonymizedTitle 우선, 없으면 sharedData.title 직접 hydrate
+      // V648: 제목 hydrate - rawTitle 우선 ({{CHAR_N}} placeholders), 없으면 anonymizedTitle, 그 다음 sharedData.title
       // V645: 특별 캐릭터가 있으면 hydrateStoryWithSpecialHandling 사용
-      if (newMetadata.anonymizedTitle) {
+      if (newMetadata.rawTitle) {
+        // V648: rawTitle has {{CHAR_N}} placeholders - replace with character names using stored order
+        let hydratedRawTitle = newMetadata.rawTitle;
+        // Use rawTitleCharacters if available (correct order), otherwise fall back to nameMap keys
+        const originalCharOrder: string[] = newMetadata.rawTitleCharacters || Object.keys(nameMap);
+        for (let i = 0; i < originalCharOrder.length; i++) {
+          const originalCharName = originalCharOrder[i];
+          const placeholder = `{{CHAR_${i + 1}}}`;
+          // Get the reader's chosen name from nameMap using original character as key
+          const readerName = nameMap[originalCharName] || originalCharName;
+          hydratedRawTitle = hydratedRawTitle.replace(new RegExp(placeholder.replace(/[{}]/g, '\\$&'), 'g'), readerName);
+        }
+        newMetadata.hydratedTitle = hydratedRawTitle;
+      } else if (newMetadata.anonymizedTitle) {
         newMetadata.hydratedTitle = hasSpecialChars && effectiveCharacterMetadata
           ? hydrateStoryWithSpecialHandling(newMetadata.anonymizedTitle, effectiveCharacterMetadata, nameMap)
           : hydrateStoryTemplate(newMetadata.anonymizedTitle, nameMap);

@@ -9032,6 +9032,11 @@ ${maxLength}자 이내의 압축된 요약본만 출력하세요 (설명 없이)
       
       const characterList = characters?.length > 0 ? characters.join(', ') : '등장인물 미정';
       
+      // V648: Character-to-placeholder mapping for title generation
+      const characterPlaceholderMap = characters?.length > 0 
+        ? characters.map((char: string, idx: number) => `{{CHAR_${idx + 1}}} = ${char}`).join(', ')
+        : '';
+      
       // 장르별 연출 스타일 힌트
       const genreHints: Record<string, string> = {
         fanfic: '로맨틱하고 감성적인 분위기를 조성하세요. 두근거림과 설렘을 유발하는 상황을 설계하세요.',
@@ -9477,9 +9482,11 @@ ${targetTokens ? Math.floor(targetTokens / 400) : 10} turns (tokens: ${targetTok
 ${coreSituation?.trim() ? `[User's Desired Core Situation]\n${coreSituation}` : '[User did not specify core situation - recommend one based on development mode]'}
 
 Based on the above information and the **${modeConfigEn.name}** development mode, recommend the most suitable direction elements in JSON format.
+[V648 Title Character Mapping: ${characterPlaceholderMap}]
 Write ALL content in ${outputLanguage}:
 
 {
+  "title": "Creative, intriguing title using {{CHAR_1}}, {{CHAR_2}} etc. as placeholders for character names (write in '${outputLanguage}')",
   "coreSituation": "The core situation to portray in this Scene (1-2 sentences, reflecting ${modeConfigEn.name} approach, in ${outputLanguage})",
   "time": "Specific time setting",
   "location": "Atmospheric location setting",
@@ -9530,7 +9537,9 @@ ${coreSituation?.trim() ? `[사용자가 원하는 핵심 상황]\n${coreSituati
 
 Based on the above information and **${modeConfig.name}** 전개 방식을 바탕으로 recommend the most suitable direction elements in JSON format:
 
+[V648 제목 캐릭터 매핑: ${characterPlaceholderMap}]
 {
+  "title": "{{CHAR_1}}, {{CHAR_2}} 등 플레이스홀더를 사용한 창의적이고 매력적인 제목",
   "coreSituation": "이번 Scene에서 연출하고 싶은 핵심 상황 (한두 문장, ${modeConfig.name} 방식 반영, 이전 씬과 중복되지 않게)",
   "time": "구체적인 시간대 ${modeConfig.timeHint}",
   "location": "분위기를 살리는 장소 ${modeConfig.locationHint}",
@@ -19269,7 +19278,7 @@ Respond in JSON format:
   // V2.0 개선: 같은 embedCode+authorId면 기존 스냅샷 업데이트 (중복 방지)
   app.post('/api/share', async (req, res) => {
     try {
-      const { embedCode, groupChatId, title, messages, speakerChips, metadata, createdBy, authorId, characterMetadata } = req.body;
+      const { embedCode, groupChatId, title, rawTitle, rawTitleCharacters, messages, speakerChips, metadata, createdBy, authorId, characterMetadata } = req.body;
       
       console.log('[🎬 SHARE] 스냅샷 저장 요청:', { 
         embedCode, 
@@ -19496,6 +19505,8 @@ Respond in JSON format:
             metadata: {
               ...(metadata || {}),
               anonymizedTitle: anonymizedTitle,
+              rawTitle: rawTitle || null,  // V648: Title with {{CHAR_N}} placeholders for SharePage
+              rawTitleCharacters: rawTitleCharacters || null,  // V648: Original character order for title hydration
               templateAliasMap: templateAliasMap,  // V541.2: 역방향 hydration용 alias 맵
             },
             characterMetadata: processedCharacterMetadata,
@@ -19519,6 +19530,8 @@ Respond in JSON format:
           metadata: {
             ...(metadata || {}),
             anonymizedTitle: anonymizedTitle,
+            rawTitle: rawTitle || null,  // V648: Title with {{CHAR_N}} placeholders for SharePage
+              rawTitleCharacters: rawTitleCharacters || null,  // V648: Original character order for title hydration
             templateAliasMap: templateAliasMap,  // V541.2: 역방향 hydration용 alias 맵
           },
           characterMetadata: processedCharacterMetadata,
