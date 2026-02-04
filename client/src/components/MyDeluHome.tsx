@@ -453,9 +453,10 @@ export function MyDeluHome({
 
             {/* 온보딩 메시지 */}
             <div className="flex-1 flex items-start justify-center px-6 pt-6">
-              <p className="text-slate-300 text-lg leading-relaxed whitespace-pre-line text-center font-medium">
-                {getOnboardingMessage()}
-              </p>
+              <p 
+                className="text-slate-300 text-lg leading-relaxed text-center font-medium"
+                dangerouslySetInnerHTML={{ __html: getOnboardingMessage().replace(/\n/g, '<br>') }}
+              />
             </div>
           </div>
         </div>
