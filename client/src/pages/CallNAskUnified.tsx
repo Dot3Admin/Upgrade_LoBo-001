@@ -1215,15 +1215,19 @@ const WebNovelContent = ({
         let hasContent = false;
 
         while ((match = dialoguePattern.exec(paragraph)) !== null) {
-          hasContent = true;
+          // 대사 앞 지문
           const narrationBefore = paragraph.slice(lastIndex, match.index).trim();
           if (narrationBefore) {
             segments.push({ type: "narration", text: narrationBefore });
+            hasContent = true;
           }
+          // 대사
           segments.push({ type: "dialogue", text: match[0] });
+          hasContent = true;
           lastIndex = match.index + match[0].length;
         }
 
+        // 마지막 대사 이후 지문
         const remainingNarration = paragraph.slice(lastIndex).trim();
         if (remainingNarration) {
           segments.push({ type: "narration", text: remainingNarration });
@@ -1236,8 +1240,8 @@ const WebNovelContent = ({
         }
       });
     }
+  }
 
-  // 대사가 없으면 전체를 지문으로 처리
   if (segments.length === 0) {
     segments.push({ type: "narration", text: cleanedContent });
   }
