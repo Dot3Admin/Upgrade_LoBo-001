@@ -204,7 +204,7 @@ import { SafeShareModal } from "@/components/SafeShareModal";
 import {
   extractAllCharacterMetadata,
   anonymizeStoryText,
-  sanitizeSelfInsertMarkerForStreaming,
+  sanitizeSelfInsertMarker,
 } from "@shared/characterAnonymizer";
 import type { CharacterMetadata } from "@shared/schema";
 import { detectNarrativeLoop, generateAntiLoopHint } from "@/lib/narrativeLoopDetector";
@@ -4407,7 +4407,7 @@ export default function CallNAskUnified({
       // 누적/델타 판별은 useSSE의 normalizeStreamingContent에서 처리됨
       setStreamingByKey((prev) => {
         const current = prev[stableKey] ?? "";
-        const next = sanitizeSelfInsertMarkerForStreaming(current + incoming); // 🔧 V641.33 + V645: append 후 [[나:XXX]] 마커 정리
+        const next = current + incoming; // 🔧 V641.33: 항상 append (incoming은 이미 delta)
         
         // 🔍 V641.33: 간소화된 로그 (매 50번째만)
         const chunkCount = ((window as any).__chunkCount || 0) + 1;
@@ -20118,7 +20118,7 @@ export default function CallNAskUnified({
                     const streamingMessage: any = streamingText
                       ? {
                           id: `__streaming__${latestStreamingKey}`, // 동적 ID로 key 충돌 방지
-                          content: streamingText,
+                          content: sanitizeSelfInsertMarker(streamingText),
                           role: "assistant" as const,
                           agentId: null,
                           agentName: "📖 소설",
