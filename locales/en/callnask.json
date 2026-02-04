@@ -33,7 +33,7 @@
     "title": "Character Names (Required, at least 2)",
     "placeholder": "e.g., Minji, Alex, Boss ( Required ) 2 or more",
     "addMore": "Add more characters...",
-    "addMe": "Add Me",
+    "addMe": "Add me",
     "setProfile": "Set My Profile",
     "editProfile": "Edit Profile",
     "noParticipants": "No participants",
@@ -290,7 +290,7 @@
     "likes": "likes"
   },
   "authorNickname": {
-    "title": "Set Pen Name",
+    "title": "Choose pen name",
     "change": "Change Pen Name",
     "description": "Set a pen name to display on shared works. You can change it anytime.",
     "descriptionDetailed": "Set a pen name to display on your works. Other users can search for your works using this name.",
@@ -490,22 +490,22 @@
     "processing": "Processing..."
   },
   "myDeluHome": {
-    "cardTitle": "Enter Character Names",
-    "inputPlaceholder": "e.g., Minji, Alex, Boss ( Required ) 2 or more",
-    "inputHelperText": "💡 2명 이상 필수 · 쉼표(,)나 엔터로 구분",
-    "genreTitle": "장르 선택",
-    "genreDetailTitle": "장르 세부 설정",
-    "plotTitle": "줄거리 미리보기",
-    "storageButton": "보관함",
-    "createButton": "나만의 소설 만들기",
-    "creatingButton": "생성 중...",
+    "cardTitle": "Who's in your fic?<sup>*</sup>",
+    "inputPlaceholder": "e.g., Minji, Alex, Dr. Chen",
+    "inputHelperText": "💡 Need 2+ · Comma or enter to add more",
+    "genreTitle": "Pick your vibe",
+    "genreDetailTitle": "Fine-tune your story",
+    "plotTitle": "Sneak peek",
+    "storageButton": "My fics",
+    "createButton": "Make this fic happen",
+    "creatingButton": "Creating your fic...",
     "onboarding": {
-      "noCharacters": "\"누구를 상상하고 있나요?\"\n이름을 적으면\n당신의 '망상'은\n이미 소설이 됩니다.\"",
-      "hasCharacters": "취향의 농도를 결정하세요.\n\"장르를 선택\"하면\n더 깊은 이야기가 열립니다.",
-      "hasCharactersWithMe": "나를 추가해 보세요.\n주인공이 되어 그와 직접 눈을\n맞출 수 있습니다.\"",
-      "oneCharacterNoMe": "나를 추가해 보세요.\n주인공이 되어 그와 직접 눈을\n맞출 수 있습니다.\"",
-      "oneCharacterWithMe": "주인공은 당신!\n이제 당신의 심장을 뛰게 할\n파트너의 이름을 적어 주세요.",
-      "inputPlaceholderOneChar": "두 사람의 이름이 있어야 '나만의 망상' 설계가 시작됩니다."
+      "noCharacters": "Who lives rent-free in your head?\nType their names,\nand your <span class=\"font-bold text-purple-300\">delulu</span> becomes a fic.",
+      "hasCharacters": "What's the vibe?\n<span class=\"font-bold text-purple-300\">Pick a genre</span> and\nwatch your story take shape.",
+      "hasCharactersWithMe": "<span class=\"font-bold text-purple-300\">Add 'Me'</span> to join the story\nand make it about you.",
+      "oneCharacterNoMe": "<span class=\"font-bold text-purple-300\">Add 'Me'</span> to join the story\nand make it about you.",
+      "oneCharacterWithMe": "You're the <span class=\"font-bold text-purple-300\">main character</span>!\nNow add who makes\nyour heart race.",
+      "inputPlaceholderOneChar": "Need 2 to make it real"
     },
     "settings": {
       "relationship": "관계 설정",
@@ -521,11 +521,11 @@
     "plot": {
       "generating": "줄거리 생성 중...",
       "generatingStory": "{{characters}}의 이야기를 만들고 있어요",
-      "summaryLabel": "줄거리",
+      "summaryLabel": "Opening",
       "summaryPlaceholder": "선택된 인물과 장르, 장소에 맞춰 소설의 시작점과 배경을 1~2문장으로 요약합니다.",
-      "keySceneLabel": "꼭 보고 싶은 장면",
+      "keySceneLabel": "The moment",
       "keyScenePlaceholder": "가장 기대할 만한 감정적/신체적 하이라이트를 생생하게 묘사합니다. (스킨십, 눈맞춤, 갈등의 정점 등)",
-      "tensionLabel": "텐션",
+      "tensionLabel": "Vibe & heat",
       "tensionPlaceholder": "이야기 전체를 지배하는 감정의 색깔과 수위를 정의합니다. (달콤함, 치명적임, 위태로움 등)"
     },
     "presetDescription": {

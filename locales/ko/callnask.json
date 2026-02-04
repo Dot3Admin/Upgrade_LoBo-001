@@ -235,7 +235,7 @@
     "shareStatusFailed": "공유 상태 변경 실패",
     "shareStatusFailedDesc": "공유 상태 변경에 실패했습니다",
     "shareRequired": "공유 필요",
-    "shareRequiredDesc": "먼저 공유하기 버튼을 눌러 공유해주세요",
+    "shareRequiredDesc": "먼��� 공유하기 버튼을 눌러 공유해주세요",
     "sceneRegenerating": "Scene {{number}} 재생성 중...",
     "sceneRegeneratingDesc": "설정이 변경되어 대화를 다시 생성합니다",
     "deleteConfirm": "삭제하시겠습니까?",
@@ -492,11 +492,12 @@
   "myDeluHome": {
     "cardTitle": "등장인물 이름 입력<sup>*</sup>",
     "inputPlaceholder": "예: 민지, Alex, 실장님",
+    "inputHelperText": "💡 2명 이상 필수 · 쉼표(,)나 엔터로 구분",
     "genreTitle": "장르 선택",
     "genreDetailTitle": "장르 세부 설정",
-    "plotTitle": "줄거리 미리보기",
+    "plotTitle": "이야기, 살짝 엿볼까?",
     "storageButton": "보관함",
-    "createButton": "나만의 소설 만들기",
+    "createButton": "이 망상, 소설로 만들기",
     "creatingButton": "생성 중...",
     "onboarding": {
       "noCharacters": "\"누구를 망상하고 있나요?\"\n이름을 적는 순간,\n당신의 <span class=\"font-bold text-purple-300\">망상</span>이 소설이 됩니다.",
@@ -518,13 +519,13 @@
       "customInputPlaceholder": "직접 입력..."
     },
     "plot": {
-      "generating": "줄거리 생성 중...",
+      "generating": "망상 생성 중...",
       "generatingStory": "{{characters}}의 이야기를 만들고 있어요",
-      "summaryLabel": "줄거리",
+      "summaryLabel": "오프닝",
       "summaryPlaceholder": "선택된 인물과 장르, 장소에 맞춰 소설의 시작점과 배경을 1~2문장으로 요약합니다.",
       "keySceneLabel": "꼭 보고 싶은 장면",
       "keyScenePlaceholder": "가장 기대할 만한 감정적/신체적 하이라이트를 생생하게 묘사합니다. (스킨십, 눈맞춤, 갈등의 정점 등)",
-      "tensionLabel": "텐션",
+      "tensionLabel": "분위기 & 강도",
       "tensionPlaceholder": "이야기 전체를 지배하는 감정의 색깔과 수위를 정의합니다. (달콤함, 치명적임, 위태로움 등)"
     },
     "presetDescription": {
