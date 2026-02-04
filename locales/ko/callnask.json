@@ -19,7 +19,7 @@
     "placeholder": "예: 민지, Alex, 실장님 ( 필수 ) 2명 이상",
     "addMore": "추가 인물...",
     "addMe": "나 추가",
-    "setProfile": "내 프로필 설정",
+    "setProfile": "나 추가",
     "editProfile": "프로필 편집",
     "noParticipants": "참여 인물이 없습니다",
     "me": "나"
@@ -492,7 +492,6 @@
   "myDeluHome": {
     "cardTitle": "등장인물 이름 입력*",
     "inputPlaceholder": "예: 민지, Alex, 실장님",
-    "inputHelperText": "💡 2명 이상 필수 · 쉼표(,)나 엔터로 구분",
     "genreTitle": "장르 선택",
     "genreDetailTitle": "장르 세부 설정",
     "plotTitle": "줄거리 미리보기",
@@ -500,10 +499,10 @@
     "createButton": "나만의 소설 만들기",
     "creatingButton": "생성 중...",
     "onboarding": {
-      "noCharacters": "\"누구를 상상하고 있나요?\"\n이름을 적으면\n당신의 '망상'은\n이미 소설이 됩니다.\"",
-      "hasCharacters": "취향의 농도를 결정하세요.\n\"장르를 선택\"하면\n더 깊은 이야기가 열립니다.",
+      "noCharacters": "\"누구를 망상하고 있나요?\"\n이름을 적는 순간,\n당신의 망상이 소설이 됩니다.",
+      "hasCharacters": "어떤 이야기를 원하세요?\n<span class=\"font-bold text-purple-300\">장르를 선택</span>하면\n당신의 망상이 살아납니다.",
       "hasCharactersWithMe": "나를 추가해 보세요.\n주인공이 되어 그와 직접 눈을\n맞출 수 있습니다.\"",
-      "oneCharacterNoMe": "나를 추가해 보세요.\n주인공이 되어 그와 직접 눈을\n맞출 수 있습니다.\"",
+      "oneCharacterNoMe": "'나'를 추가하면\n당신이 주인공이 되어\n그의 세계에 들어갈 수 있어요.",
       "oneCharacterWithMe": "주인공은 당신!\n이제 당신의 심장을 뛰게 할\n파트너의 이름을 적어 주세요.",
       "inputPlaceholderOneChar": "두 사람의 이름이 있어야 '나만의 망상' 설계가 시작됩니다."
     },
