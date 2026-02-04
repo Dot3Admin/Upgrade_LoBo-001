@@ -7635,10 +7635,17 @@ export default function CallNAskUnified({
             worldview,
           });
 
-          // V648.1: 최초 생성 우선 정책 - rawTitle 존재 시 title 생성 스킵
+          // V648.1 + V651: 최초 생성 우선 정책 - rawTitle 존재 시 title 생성 스킵
+          // V651: AI가 {{CHAR_N}} 없이 실제 이름(영어/한글)을 사용한 경우 거부
           if (title && !generatedTitle) {
-            setGeneratedTitle(title);
-            console.log(`[🏷️ V648.1] AI-generated title stored (first-wins): ${title}`);
+            const hasPlaceholders = /{{CHAR_d+}}/.test(title);
+            if (hasPlaceholders) {
+              setGeneratedTitle(title);
+              console.log(`[🏷️ V648.1] AI-generated title stored (first-wins): ${title}`);
+            } else {
+              console.warn(`[⚠️ V651] AI title rejected - no placeholders found: ${title}`);
+              // 플레이스홀더 없으면 rawTitle null 유지 → 익명화 불가능 경고
+            }
           } else if (title && generatedTitle) {
             console.log(`[🏷️ V648.1] Skipping AI title - already exists: ${generatedTitle}`);
           }
@@ -14216,10 +14223,16 @@ export default function CallNAskUnified({
           // 🔧 V648.1 HOTFIX: 레이스 컨디션 방지 - suggestData.title을 local로 캡처
           const suggestedRawTitle = suggestData?.title ?? "";
           
-          // V648.1: 최초 생성 우선 정책 - rawTitle 존재 시 title 생성 스킵
+          // V648.1 + V651: 최초 생성 우선 정책 - rawTitle 존재 시 title 생성 스킵
+          // V651: AI가 {{CHAR_N}} 없이 실제 이름(영어/한글)을 사용한 경우 거부
           if (suggestedRawTitle && !generatedTitle) {
-            setGeneratedTitle(suggestedRawTitle);
-            console.log(`[🏷️ V648.1] AI title from suggest (first-wins): ${suggestedRawTitle}`);
+            const hasPlaceholders = /{{CHAR_d+}}/.test(suggestedRawTitle);
+            if (hasPlaceholders) {
+              setGeneratedTitle(suggestedRawTitle);
+              console.log(`[🏷️ V648.1] AI title from suggest (first-wins): ${suggestedRawTitle}`);
+            } else {
+              console.warn(`[⚠️ V651] Suggested title rejected - no placeholders found: ${suggestedRawTitle}`);
+            }
           } else if (suggestedRawTitle && generatedTitle) {
             console.log(`[🏷️ V648.1] Skipping suggest title - already exists: ${generatedTitle}`);
           }

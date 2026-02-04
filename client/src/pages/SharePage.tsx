@@ -998,7 +998,24 @@ export default function SharePage() {
     if (sharedData.metadata) {
       newMetadata = { ...sharedData.metadata };
       
-      // V648: 제목 hydrate - rawTitle 우선 ({{CHAR_N}} placeholders), 없으면 anonymizedTitle, 그 다음 sharedData.title
+      // V648 + V651: 제목 hydrate - rawTitle 우선 ({{CHAR_N}} placeholders), 없으면 anonymizedTitle, 그 다음 sharedData.title
+      // V645: 특별 캐릭터가 있으면 hydrateStoryWithSpecialHandling 사용
+      // V651: rawTitle에 {{CHAR_N}} 플레이스홀더가 없으면 스토리 템플릿 치환으로 폴백
+      if (newMetadata.rawTitle) {
+        // V651: Check if rawTitle actually has {{CHAR_N}} placeholders
+        const hasPlaceholders = /{{CHAR_d+}}/.test(newMetadata.rawTitle);
+        
+        if (hasPlaceholders) {
+          // V648: rawTitle has {{CHAR_N}} placeholders - replace with character names using stored order
+          let hydratedRawTitle = newMetadata.rawTitle;
+          // Use rawTitleCharacters if available (correct order), otherwise fall back to nameMap keys
+          const originalCharOrder: string[] = newMetadata.rawTitleCharacters || Object.keys(nameMap);
+          for (let i = 0; i < originalCharOrder.length; i++) {
+            const originalCharName = originalCharOrder[i];
+            const placeholder = `{{CHAR_${i + 1}}}`;
+            // Get the reader's chosen name from nameMap using original character as key
+            const readerName = nameMap[originalCharName] || originalCharName;
+            hydratedRawTitle = hydratedRawTitle.replace(new RegExp(placeholder.replace(/[{}]/g, '\\      // V648: 제목 hydrate - rawTitle 우선 ({{CHAR_N}} placeholders), 없으면 anonymizedTitle, 그 다음 sharedData.title
       // V645: 특별 캐릭터가 있으면 hydrateStoryWithSpecialHandling 사용
       if (newMetadata.rawTitle) {
         // V648: rawTitle has {{CHAR_N}} placeholders - replace with character names using stored order
@@ -1013,6 +1030,16 @@ export default function SharePage() {
           hydratedRawTitle = hydratedRawTitle.replace(new RegExp(placeholder.replace(/[{}]/g, '\\$&'), 'g'), readerName);
         }
         newMetadata.hydratedTitle = hydratedRawTitle;
+      } else if (newMetadata.anonymizedTitle) {'), 'g'), readerName);
+          }
+          newMetadata.hydratedTitle = hydratedRawTitle;
+        } else {
+          // V651: rawTitle에 플레이스홀더 없음 - storyTemplate 방식으로 치환 시도 (영어 이름 등 대체)
+          console.warn(`[⚠️ V651] rawTitle without placeholders, applying storyTemplate hydration: ${newMetadata.rawTitle}`);
+          newMetadata.hydratedTitle = hasSpecialChars && effectiveCharacterMetadata
+            ? hydrateStoryWithSpecialHandling(newMetadata.rawTitle, effectiveCharacterMetadata, nameMap)
+            : hydrateStoryTemplate(newMetadata.rawTitle, nameMap);
+        }
       } else if (newMetadata.anonymizedTitle) {
         newMetadata.hydratedTitle = hasSpecialChars && effectiveCharacterMetadata
           ? hydrateStoryWithSpecialHandling(newMetadata.anonymizedTitle, effectiveCharacterMetadata, nameMap)
