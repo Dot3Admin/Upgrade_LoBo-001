@@ -11280,11 +11280,11 @@ ${searchContext}
         const MARKER_REGEX = /\[\[나:[^\]]+\]\]/g;
         const PARTIAL_MARKER_REGEX = /\[{1,2}(?:나(?::[^\]]*)?)?$/;
         
-        // 🎯 V646.10: 창작 장르 전용 모델 (낮은 temperature로 형식 준수)
+        // 🎯 V646.11: 창작 장르 전용 모델 (형식 준수 + 클리셰 방지 균형)
         const creativeModel = genAI.getGenerativeModel({
           model: modelName,
           generationConfig: {
-            temperature: 0.3,  // V646.10: 낮은 온도로 출력 계약 준수 강화
+            temperature: 0.5,  // V646.11: 0.4~0.6 권장 (클리셰 반복 방지)
             topP: 0.9,         // V646.10: 일관된 형식 유지
             maxOutputTokens: 16384
           },
