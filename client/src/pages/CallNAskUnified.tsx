@@ -19382,7 +19382,6 @@ export default function CallNAskUnified({
 
                     {/* 📢 V95.0 + V537 + V542: 공유 버튼 - 저장 안된 경우 자동 저장 후 익명화 애니메이션 후 공유 */}
                     <button
-                      data-testid="button-share-chat"
                       onClick={async () => {
                         try {
                           if (
@@ -19417,7 +19416,7 @@ export default function CallNAskUnified({
                             // 현재 share 로직을 ref에 저장 (나중에 실행)
                             pendingShareTriggerRef.current = async () => {
                               // 재귀 방지: pendingShare 해제 후 다시 버튼 클릭 시뮬레이션
-                              document.querySelector('[data-testid="button-share-chat"]')?.dispatchEvent(
+                              document.querySelector('[data-testid="button-share"]')?.dispatchEvent(
                                 new MouseEvent('click', { bubbles: true })
                               );
                             };
