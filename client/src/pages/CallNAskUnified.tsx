@@ -6356,6 +6356,10 @@ export default function CallNAskUnified({
     characterMetadata: CharacterMetadata[];
     fanficIdForShare?: string | null; // V542: 자동 저장 시 새 ID 전달용
   } | null>(null);
+  
+  // 🛡️ V649: 공유 레이스 컨디션 방지 - 스트리밍 완료 대기 후 공유
+  const [pendingShare, setPendingShare] = useState(false);
+  const pendingShareTriggerRef = useRef<(() => void) | null>(null);
 
   // 초기 로드
   useEffect(() => {
@@ -9978,6 +9982,27 @@ export default function CallNAskUnified({
       // V562: 불필요 - setSafeShareFanfic만으로 모달 열림
     }
   }, [safeShareFanfic, pendingShareData]);
+  
+  // 🛡️ V649: Pending Share 재시도 로직 - 스트리밍 완료 후 자동 공유
+  useEffect(() => {
+    if (pendingShare && !isWaitingForResponse && displayedMessages.length >= 2) {
+      const lastMsg = displayedMessages[displayedMessages.length - 1];
+      const hasContent = (lastMsg?.content?.length ?? 0) > 20;
+      
+      if (hasContent) {
+        console.log("[🛡️ V649] pendingShare resolved - triggering share after 300ms");
+        const timer = setTimeout(() => {
+          setPendingShare(false);
+          // 저장된 트리거 함수 실행
+          if (pendingShareTriggerRef.current) {
+            pendingShareTriggerRef.current();
+            pendingShareTriggerRef.current = null;
+          }
+        }, 300);
+        return () => clearTimeout(timer);
+      }
+    }
+  }, [pendingShare, isWaitingForResponse, displayedMessages]);
 
   // 🔗 V260: URL 복사 핸들러
   const handleCopyShareUrl = useCallback(
@@ -19357,6 +19382,7 @@ export default function CallNAskUnified({
 
                     {/* 📢 V95.0 + V537 + V542: 공유 버튼 - 저장 안된 경우 자동 저장 후 익명화 애니메이션 후 공유 */}
                     <button
+                      data-testid="button-share-chat"
                       onClick={async () => {
                         try {
                           if (
@@ -19369,6 +19395,37 @@ export default function CallNAskUnified({
                               variant: "destructive",
                             });
 
+                            return;
+                          }
+                          
+                          // 🛡️ V649: 레이스 컨디션 방지 - 본문이 확정된 상태에서만 공유 허용
+                          const lastMsg = displayedMessages[displayedMessages.length - 1];
+                          const hasFinalContent = 
+                            !isWaitingForResponse &&
+                            displayedMessages.length >= 2 &&
+                            (lastMsg?.content?.length ?? 0) > 20;
+                          
+                          console.log("[🛡️ V649 SHARE GUARD]", {
+                            isWaitingForResponse,
+                            messageCount: displayedMessages.length,
+                            lastMsgLen: lastMsg?.content?.length ?? 0,
+                            hasFinalContent
+                          });
+                          
+                          if (!hasFinalContent) {
+                            setPendingShare(true);
+                            // 현재 share 로직을 ref에 저장 (나중에 실행)
+                            pendingShareTriggerRef.current = async () => {
+                              // 재귀 방지: pendingShare 해제 후 다시 버튼 클릭 시뮬레이션
+                              document.querySelector('[data-testid="button-share-chat"]')?.dispatchEvent(
+                                new MouseEvent('click', { bubbles: true })
+                              );
+                            };
+                            toast({
+                              title: "잠시만요",
+                              description: "마지막 문장을 정리 중입니다...",
+                              duration: 2000,
+                            });
                             return;
                           }
 

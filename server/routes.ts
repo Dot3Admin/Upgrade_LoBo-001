@@ -19326,6 +19326,15 @@ Respond in JSON format:
         return res.status(400).json({ message: '메시지가 필요합니다.' });
       }
       
+      // 🛡️ V649: 본문 없는 공유 방지 - 최소 2개 메시지 필요 (제목 + 본문)
+      if (messages.length < 2) {
+        console.log('[🛡️ V649 SHARE GUARD] 본문 없음 - 공유 거부:', { messageCount: messages.length });
+        return res.status(400).json({ 
+          message: '공유할 콘텐츠가 아직 준비되지 않았습니다.',
+          code: 'CONTENT_NOT_READY'
+        });
+      }
+      
       // V648.1: 제목 필수 검증 - 빈 제목 공유 불가
       if (!title || typeof title !== 'string' || title.trim().length === 0) {
         console.log('[🎬 SHARE] 제목 없음 - 공유 거부');
