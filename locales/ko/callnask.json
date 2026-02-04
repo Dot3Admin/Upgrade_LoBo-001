@@ -492,7 +492,7 @@
   "myDeluHome": {
     "cardTitle": "등장인물 이름 입력<sup>*</sup>",
     "inputPlaceholder": "예: 민지, Alex, 실장님",
-    "inputHelperText": "💡 2명 이상 필수 · 쉼표(,)나 엔터로 구분",
+    "inputHelperText": "💡 2명 이상 필수 · 쉼표(,)나 엔터로 구분"
     "genreTitle": "장르 선택",
     "genreDetailTitle": "장르 세부 설정",
     "plotTitle": "이야기, 살짝 엿볼까?",
@@ -511,7 +511,7 @@
       "relationship": "관계 설정",
       "location": "장소",
       "era": "시대",
-      "trigger": "계기",
+      "trigger": "시작 계기",
       "trope": "트로프",
       "mood": "분위기",
       "style": "문체",
@@ -530,7 +530,7 @@
     },
     "presetDescription": {
       "relationship": {
-        "hatred": "서로 못 잡아먹어 안달인",
+        "hatred": "혐관의",
         "rivals": "경쟁 관계의",
         "first_love": "첫사랑의",
         "ex": "전 연인의",
@@ -540,25 +540,25 @@
         "mentor_student": "스승과 제자의"
       },
       "trigger": {
-        "regression": "회귀로 시작되는",
-        "possession": "빙의로 시작되는",
-        "amnesia": "기억상실로 시작되는",
-        "isekai": "이세계 전이로 시작되는",
-        "time_slip": "타임슬립으로 시작되는",
-        "reincarnation": "환생으로 시작되는",
-        "terminal": "시한부 선고로 시작되는",
-        "prophecy": "예언으로 시작되는",
-        "superpower": "초능력 각성으로 시작되는",
-        "disguise": "위장 잠입으로 시작되는"
+        "regression": "회귀물",
+        "possession": "빙의물",
+        "amnesia": "기억상실",
+        "isekai": "이세계물",
+        "time_slip": "타임슬립",
+        "reincarnation": "환생물",
+        "terminal": "시한부",
+        "prophecy": "예언",
+        "superpower": "초능력 각성",
+        "disguise": "위장 잠입"
       },
       "trope": {
-        "fake_dating": "가짜 연애 트롭",
-        "contract": "계약 관계 트롭",
-        "love_triangle": "삼각관계 트롭",
-        "alpha_omega": "오메가버스 트롭",
-        "guideverse": "가이드버스 트롭",
-        "nameverse": "네임버스 트롭",
-        "overpowered": "먼치킨 트롭"
+        "fake_dating": "가짜 연애",
+        "contract": "계약 관계",
+        "love_triangle": "삼각관계",
+        "alpha_omega": "오메가버스",
+        "guideverse": "가이드버스",
+        "nameverse": "네임버스",
+        "overpowered": "먼치킨"
       }
     }
   },
