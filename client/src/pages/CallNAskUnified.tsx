@@ -1202,43 +1202,40 @@ const WebNovelContent = ({
       .map((p) => p.trim())
       .filter((p) => p);
 
-    if (paragraphs.length > 1) {
+    // 🔥 V646.8: 모든 문단에서 대사 추출 - 혼합 문단도 대사/지문 분리
+    // 기존: 문단 전체가 "대사"로 시작/끝나야 대사 인식 → "대사" 지문 형식 미지원
+    // 수정: 각 문단 내에서 따옴표 패턴으로 대사 개별 추출
+    if (paragraphs.length >= 1) {
       paragraphs.forEach((paragraph) => {
-        // 📖 V520.17: Unicode 곡선 따옴표 지원
-        const isDialogue = /^["\u201C\u201D].*["\u201C\u201D]$|^「.*」$/.test(
-          paragraph.trim(),
-        );
-        segments.push({
-          type: isDialogue ? "dialogue" : "narration",
-          text: paragraph,
-        });
+        // 📖 V646.8: 문단 내 대사 추출 패턴 (Unicode 곡선 따옴표 지원)
+        const dialoguePattern =
+          /["\u201C\u201D]([^"\u201C\u201D]+)["\u201C\u201D]|「([^」]+)」/g;
+        let lastIndex = 0;
+        let match;
+        let hasContent = false;
 
-      });
-
-    } else {
-      // 📖 V520.17: Unicode 곡선 따옴표 지원
-      const dialoguePattern =
-        /["\u201C\u201D]([^"\u201C\u201D]+)["\u201C\u201D]|「([^」]+)」/g;
-      let lastIndex = 0;
-      let match;
-
-      while ((match = dialoguePattern.exec(cleanedContent)) !== null) {
-        const narrationBefore = cleanedContent
-          .slice(lastIndex, match.index)
-          .trim();
-        if (narrationBefore) {
-          segments.push({ type: "narration", text: narrationBefore });
+        while ((match = dialoguePattern.exec(paragraph)) !== null) {
+          hasContent = true;
+          const narrationBefore = paragraph.slice(lastIndex, match.index).trim();
+          if (narrationBefore) {
+            segments.push({ type: "narration", text: narrationBefore });
+          }
+          segments.push({ type: "dialogue", text: match[0] });
+          lastIndex = match.index + match[0].length;
         }
-        segments.push({ type: "dialogue", text: match[0] });
-        lastIndex = match.index + match[0].length;
-      }
 
-      const remainingNarration = cleanedContent.slice(lastIndex).trim();
-      if (remainingNarration) {
-        segments.push({ type: "narration", text: remainingNarration });
-      }
+        const remainingNarration = paragraph.slice(lastIndex).trim();
+        if (remainingNarration) {
+          segments.push({ type: "narration", text: remainingNarration });
+          hasContent = true;
+        }
+
+        // 대사가 없는 순수 지문 문단
+        if (!hasContent) {
+          segments.push({ type: "narration", text: paragraph });
+        }
+      });
     }
-  }
 
   // 대사가 없으면 전체를 지문으로 처리
   if (segments.length === 0) {
