@@ -2864,8 +2864,16 @@ export default function CallNAskUnified({
   });
   const [messageInput, setMessageInput] = useState("");
   const [isWaitingForResponse, setIsWaitingForResponse] = useState(false);
+  // 🔧 V648.2: 에러 복구 UI를 위한 에러 상태 저장
+  const [scenarioError, setScenarioError] = useState<{
+    message: string;
+    lastPayload: any;
+    timestamp: number;
+  } | null>(null);
   // 🎯 Step 206 Fix: 동기적 가드 ref (React 상태 업데이트 전 race condition 방지)
   const isWaitingForResponseRef = useRef(false);
+  // 🔧 V648.2: 마지막 시나리오 요청 payload 저장 (재시도용)
+  const lastScenarioPayloadRef = useRef<any>(null);
   // 🎬 V641.12: 상태 머신 - 첫 스트리밍 chunk 수신 여부 (PREPARING → STREAMING 전환 감지)
   const [hasFirstStreamChunk, setHasFirstStreamChunk] = useState(false);
   // 🎬 V109.2: 턴 생성 진행률 추적 (0/12 형식)
@@ -11438,6 +11446,7 @@ export default function CallNAskUnified({
     const isScene2PlusGenerating_Fallback = generatingSceneNumber && generatingSceneNumber > 1;
     if (!isWaitingForResponse && generationProgress && !indicatorHideTriggeredRef.current && !isScene2PlusGenerating_Fallback) {
       // isWaitingForResponse가 false가 되었지만 아직 메시지가 안 왔으면 10초 후 강제 숨김
+      // 🔧 V648.2: 에러 상태일 때는 로딩만 숨기고 에러 UI는 유지
       const fallbackTimer = setTimeout(() => {
         if (!indicatorHideTriggeredRef.current) {
           console.log("[V610] Fallback timeout (10s) - hiding indicator");
@@ -11445,6 +11454,7 @@ export default function CallNAskUnified({
           setGenerationProgress(null);
           setGeneratingSceneNumber(null);
           generationStartCountRef.current = 0;
+          // 🔧 V648.2: scenarioError가 있으면 에러 UI가 표시되므로 추가 조치 없음
         }
       }, 10000);
       return () => clearTimeout(fallbackTimer);
@@ -13678,6 +13688,25 @@ export default function CallNAskUnified({
 
       // 🛑 Step 86: 병렬 요청 지원 AbortController
       const controller = registerAbortController();
+      
+      // 🔧 V648.2: 재시도를 위해 payload 저장
+      const currentPayload = {
+        question,
+        mainCharacter,
+        originalTopic,
+        isFollowUp,
+        isFromSpeakerChip,
+        sourceUrl,
+        languageCode,
+        selectedCountry,
+        displayTopic,
+        searchQuery,
+        newsCardSnapshot,
+        replyTo,
+        clientRequestId,
+        scenarioContext,
+      };
+      lastScenarioPayloadRef.current = currentPayload;
 
       try {
         const response = await fetch(`/api/embed/${embedCode}/scenario`, {
@@ -13735,6 +13764,10 @@ export default function CallNAskUnified({
     retry: false,
     onSuccess: (data) => {
       if (!isComponentMountedRef.current) return; // 🛑 Step 86: 마운트 체크
+      
+      // 🔧 V648.2: 성공 시 에러 상태 클리어
+      setScenarioError(null);
+      
       // 🔓 V596: 렌더링 보호막 해제 - 빈 화면 버그 수정
       // 원자적으로 두 가지 조건을 동시에 해제
       const prevViewMode = viewModeRef.current;
@@ -13864,22 +13897,20 @@ export default function CallNAskUnified({
       if (!isComponentMountedRef.current) return;
       if (isResettingRef.current) return; // 🛑 Step 122
 
+      // 🔧 V648.2: 모든 로딩 상태 즉시 정리
       setIsWaitingForResponse(false);
-
-  // 🚀 GA4: Track abandonment if user leaves during first scene generation
-  useEffect(() => {
-    if (!scenarioMutation.isPending) return;
-    
-    const handleBeforeUnload = () => {
-      if (loadingStartTimeRef.current > 0) {
-        const waitedSeconds = Math.floor((Date.now() - loadingStartTimeRef.current) / 1000);
-        trackFirstSceneAbandoned(waitedSeconds);
-      }
-    };
-    
-    window.addEventListener("beforeunload", handleBeforeUnload);
-    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
-  }, [scenarioMutation.isPending]);
+      setGenerationProgress(null);
+      setGeneratingSceneNumber(null);
+      indicatorHideTriggeredRef.current = true;
+      generationStartCountRef.current = 0;
+      
+      // 🔧 V648.2: 에러 상태 저장 (복구 UI용)
+      setScenarioError({
+        message: error.message || "시나리오 생성에 실패했습니다.",
+        lastPayload: lastScenarioPayloadRef.current,
+        timestamp: Date.now(),
+      });
+      console.log("[🔧 V648.2] scenarioError saved for recovery UI:", error.message);
 
       isWaitingForResponseRef.current = false;
       lastMessageIdWhenSent.current = -1; // Step 28: 에러 시 리셋 (-1 = 미설정)
@@ -13918,6 +13949,20 @@ export default function CallNAskUnified({
     },
   });
 
+  // 🚀 GA4: Track abandonment if user leaves during first scene generation
+  useEffect(() => {
+    if (!scenarioMutation.isPending) return;
+    
+    const handleBeforeUnload = () => {
+      if (loadingStartTimeRef.current > 0) {
+        const waitedSeconds = Math.floor((Date.now() - loadingStartTimeRef.current) / 1000);
+        trackFirstSceneAbandoned(waitedSeconds);
+      }
+    };
+    
+    window.addEventListener("beforeunload", handleBeforeUnload);
+    return () => window.removeEventListener("beforeunload", handleBeforeUnload);
+  }, [scenarioMutation.isPending]);
 
   // 🎬 V599.5: 상세 설정 버튼 클릭 후 AI 자동 채우기 트리거
   useEffect(() => {
@@ -26395,6 +26440,74 @@ export default function CallNAskUnified({
                   className="w-2 h-2 bg-purple-400 rounded-full animate-bounce"
                   style={{ animationDelay: "300ms" }}
                 />
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* 🔧 V648.2: 에러 복구 UI - 콘텐츠 생성 실패 시 표시 */}
+        {scenarioError && displayedMessages.length === 0 && watchModeTurns.length === 0 && !generationProgress && (
+          <div
+            className="fixed inset-0 z-[99] flex items-center justify-center"
+            style={{ backgroundColor: "rgba(0, 0, 0, 0.7)" }}
+            data-testid="scenario-error-recovery"
+          >
+            <div className="flex flex-col items-center gap-6 p-8 max-w-md text-center">
+              {/* 에러 아이콘 */}
+              <div className="w-20 h-20 rounded-full bg-red-500/20 flex items-center justify-center">
+                <svg className="w-10 h-10 text-red-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                </svg>
+              </div>
+
+              {/* 에러 메시지 */}
+              <div className="space-y-2">
+                <h3 className="text-xl font-semibold text-white">콘텐츠 생성 실패</h3>
+                <p className="text-sm text-slate-300">
+                  {scenarioError.message.length > 100 
+                    ? "서버 연결에 문제가 발생했습니다. 잠시 후 다시 시도해주세요."
+                    : scenarioError.message}
+                </p>
+              </div>
+
+              {/* 액션 버튼 */}
+              <div className="flex flex-col sm:flex-row gap-3 w-full">
+                {/* 다시 시도 버튼 */}
+                {scenarioError.lastPayload && (
+                  <button
+                    onClick={() => {
+                      console.log("[🔧 V648.2] Retry with last payload");
+                      setScenarioError(null);
+                      setIsWaitingForResponse(true);
+                      isWaitingForResponseRef.current = true;
+                      setGenerationProgress({ current: 0, total: 10 });
+                      scenarioMutation.mutate(scenarioError.lastPayload);
+                    }}
+                    className="flex-1 flex items-center justify-center gap-2 px-6 py-3 bg-purple-600 hover:bg-purple-700 text-white font-medium rounded-lg transition-colors"
+                    data-testid="button-retry-scenario"
+                  >
+                    <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                    </svg>
+                    다시 시도
+                  </button>
+                )}
+                
+                {/* 홈으로 버튼 */}
+                <button
+                  onClick={() => {
+                    console.log("[🔧 V648.2] Going home, resetting state");
+                    setScenarioError(null);
+                    handleResetAndGoHome();
+                  }}
+                  className="flex-1 flex items-center justify-center gap-2 px-6 py-3 bg-slate-600 hover:bg-slate-700 text-white font-medium rounded-lg transition-colors"
+                  data-testid="button-home-from-error"
+                >
+                  <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
+                  </svg>
+                  홈으로
+                </button>
               </div>
             </div>
           </div>
