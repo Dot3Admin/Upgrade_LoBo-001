@@ -35,7 +35,7 @@ import type { Agent, CharacterMetadata } from '@shared/schema';
 import { agentDocumentChunks, documents, insertAgentCanonSchema, insertAgentHumorSchema, groupChatAgents, groupChats, guestSessions, guestAnalytics, insertGuestSessionSchema, insertGuestAnalyticsSchema, users, groupChatUserAgentSettings, agentStats, characterSpeakingPatterns, tokenUsage, groupChatMessages, agentCanon, agentHumor, summonAnalytics, summonSessions, ghostUsers, bets, newsOdds, priceHistory, insertGhostUserSchema, insertBetSchema, type GhostUser, type Bet, type NewsOdds, avatarAssets, characterProfiles, provokerItems, messageLikes, shareSnapshots, insertShareSnapshotSchema, summonAuthors, insertSummonAuthorSchema, summonReactions, summonFollows, aiUsageLogs } from '@shared/schema';
 import { anonymizeStoryText, extractNameVariationsFromContent } from '@shared/characterAnonymizer';
 import { db } from './db';
-import { findKpopGroup, getGroupMembers, isKpopGroupName, type KpopMember } from '@shared/kpopGroups';
+import { findKpopGroup, getGroupMembers, isKpopGroupName, MAX_STORY_MEMBERS, type KpopMember } from '@shared/kpopGroups';
 import { eq, and, desc, sql, gte, lt, isNotNull, like, ne } from 'drizzle-orm';
 import { transformResponseForCanonLock } from "./canonLockTransformer";
 import { generateSpriteSheet, generateSingleCharacterAvatar, getCharacterAvatarsByAgent, getCharacterAvatarsByGroupChat, getCharacterAvatarUrl, generateAvatarsForGroupChat, type SpriteSheetGenerationRequest } from "./avatarGenerator";
@@ -9588,7 +9588,7 @@ ${lastScene.cliffhanger}
           const group = findKpopGroup(char);
           if (group) {
             // 그룹 발견: 멤버로 확장 (최대 4명으로 제한하여 스토리 집중도 유지)
-            const members = group.members.slice(0, 4);
+            const members = group.members.slice(0, MAX_STORY_MEMBERS);
             const memberNames = members.map(m => m.name);
             expandedCharacters.push(...memberNames);
             expandedGroupInfo = { groupName: group.name, members, gender: group.gender };

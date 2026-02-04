@@ -4,7 +4,7 @@
 // 인물 정보에서 메타데이터 추출 및 익명화 템플릿 생성
 
 import type { CharacterMetadata, GenderType, AgeGroupType, OccupationType, CharacterRelationshipType, GroupMemberInfo } from './schema';
-import { isKpopGroupName, getGroupMembers, findKpopGroup, mapMembersToNewGroup } from './kpopGroups';
+import { isKpopGroupName, getGroupMembers, findKpopGroup, mapMembersToNewGroup, MAX_STORY_MEMBERS } from './kpopGroups';
 
 // 성별 감지 키워드 맵
 const GENDER_KEYWORDS: Record<string, GenderType> = {
@@ -136,10 +136,11 @@ export function extractCharacterMetadata(input: string, index: number): Characte
   
   if (isGroup) {
     groupName = displayName;
-    // 그룹 멤버 정보 가져오기
+    // 그룹 멤버 정보 가져오기 (MAX_STORY_MEMBERS로 제한 - 스토리 집중도 유지)
+    // V645: routes.ts의 확장 로직과 동일한 제한 적용
     const members = getGroupMembers(displayName);
     if (members && members.length > 0) {
-      usedMembers = members.map(m => ({
+      usedMembers = members.slice(0, MAX_STORY_MEMBERS).map(m => ({
         name: m.name,
         gender: m.gender,
         position: m.position

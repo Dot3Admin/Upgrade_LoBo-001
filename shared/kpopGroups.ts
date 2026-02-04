@@ -6,6 +6,10 @@
 
 import type { GenderType } from './schema';
 
+// V645: 스토리에 등장하는 그룹 멤버 최대 수 (스토리 집중도 유지용)
+// routes.ts (서버 확장) 와 characterAnonymizer.ts (메타데이터 생성) 에서 공통 사용
+export const MAX_STORY_MEMBERS = 4;
+
 export type KpopMember = {
   name: string;           // 한글 이름
   nameEn?: string;        // 영어 이름
