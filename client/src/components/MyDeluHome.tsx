@@ -442,7 +442,7 @@ export function MyDeluHome({
             {/* 온보딩 메시지 */}
             <div className="flex-1 flex items-start justify-center px-6 pt-6">
               <p 
-                className="text-slate-300 text-lg leading-relaxed text-center font-medium"
+                className="text-[#B8AFD1] text-lg leading-relaxed text-center font-medium"
                 dangerouslySetInnerHTML={{ __html: getOnboardingMessage().replace(/\n/g, '<br>') }}
               />
             </div>
@@ -487,7 +487,7 @@ export function MyDeluHome({
             ) : (
               /* 장르 선택 헤더 */
               <div 
-                className={`flex items-center justify-between px-4 py-3 border-b border-white/10 ${
+                className={`flex items-center justify-between px-4 py-3 border-b border-white/10 bg-[#10122B] ${
                   hasMinCharacters ? "cursor-pointer" : "cursor-not-allowed"
                 }`}
                 onClick={handleGenreCardClick}
@@ -496,7 +496,7 @@ export function MyDeluHome({
                 {/* 좌측: 세부 설정 아이콘 */}
                 <button
                   type="button"
-                  className="w-8 h-8 flex items-center justify-center rounded-lg text-white/60 hover:text-white hover:bg-white/10 transition-all"
+                  className={`w-8 h-8 flex items-center justify-center rounded-lg transition-all ${isGenreExpanded ? "text-[#B56BFF]" : "text-[#B8AFD1]"} hover:text-[#B56BFF] hover:bg-white/10`}
                   onClick={handleSettingsClick}
                   data-testid="button-genre-settings"
                 >
@@ -505,13 +505,13 @@ export function MyDeluHome({
                 
                 {/* 중앙: 타이틀 */}
                 <div className="flex items-center gap-2">
-                  <h2 className={`text-lg font-bold ${hasMinCharacters ? "text-white" : "text-white/40"}`}>
+                  <h2 className={`text-lg font-bold ${hasMinCharacters ? "text-[#F5F1FF]" : "text-[#F5F1FF]/40"}`}>
                     {selectedPreset ? correctParticlesForNames(t(`callnask:${selectedPreset.labelKey}`, { 인물1: characters[0] || "{{인물1}}", 인물2: characters[1] || "{{인물2}}", n: getNValueForPreset(selectedPreset.id) }), characters.filter(Boolean)) : t("callnask:myDeluHome.genreTitle")}
                   </h2>
                   {isGenreExpanded ? (
-                    <ChevronDown className={`w-5 h-5 ${hasMinCharacters ? "text-white/70" : "text-white/40"}`} />
+                    <ChevronDown className={`w-5 h-5 ${hasMinCharacters ? "text-[#B56BFF]" : "text-[#B8AFD1]/40"}`} />
                   ) : (
-                    <ChevronUp className={`w-5 h-5 ${hasMinCharacters ? "text-white/70" : "text-white/40"}`} />
+                    <ChevronUp className={`w-5 h-5 ${hasMinCharacters ? "text-[#B8AFD1]" : "text-[#B8AFD1]/40"}`} />
                   )}
                 </div>
                 
