@@ -1007,7 +1007,7 @@ function SettingDropdown({
   
   return (
     <div className="space-y-1.5" ref={dropdownRef}>
-      <div className="text-xs text-gray-400 flex items-center gap-1">
+      <div className="text-xs text-[#B8AFD1] flex items-center gap-1">
         <span>{icon}</span>
         <span>{label}</span>
       </div>
@@ -1020,14 +1020,15 @@ function SettingDropdown({
               value={customText}
               onChange={handleCustomInput}
               placeholder={t("callnask:myDeluHome.settings.customInputPlaceholder")}
-              className="flex-1 h-10 px-3 rounded-md border bg-[#1a1f2e] border-cyan-500 text-white text-sm font-medium focus:outline-none focus:ring-2 focus:ring-cyan-400"
+              className="flex-1 h-10 px-3 rounded-lg bg-[#1E1B2E] text-[#F5F1FF] text-sm font-medium focus:outline-none"
+              style={{ boxShadow: "0 0 0 1.5px rgba(181,107,255,0.6)" }}
               data-testid={`input-custom-${dropdownId}`}
               autoFocus
             />
             <button
               type="button"
               onClick={handleToggle}
-              className="w-10 h-10 flex items-center justify-center rounded-md border bg-[#1a1f2e] border-gray-700 text-gray-400 hover:bg-gray-700"
+              className="w-10 h-10 flex items-center justify-center rounded-lg bg-[#1E1B2E] text-[#B8AFD1] hover:bg-[#2A2342] transition-all"
               data-testid={`dropdown-${dropdownId}-toggle`}
             >
               <ChevronDown className={`w-4 h-4 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
@@ -1037,16 +1038,22 @@ function SettingDropdown({
           <button
             type="button"
             onClick={handleToggle}
-            className="w-full h-10 px-3 rounded-md border bg-[#1a1f2e] border-gray-700 text-white text-sm font-medium flex items-center justify-between hover:bg-gray-700 transition-all"
+            className="w-full h-10 px-3 rounded-lg bg-[#1E1B2E] text-[#F5F1FF] text-sm font-medium flex items-center justify-between hover:bg-[#2A2342] transition-all"
             data-testid={`dropdown-${dropdownId}`}
           >
             <span className="truncate">{displayValue}</span>
-            <ChevronDown className={`w-4 h-4 text-gray-400 transition-transform flex-shrink-0 ${isOpen ? 'rotate-180' : ''}`} />
+            <ChevronDown className={`w-4 h-4 text-[#B8AFD1] transition-transform flex-shrink-0 ${isOpen ? 'rotate-180' : ''}`} />
           </button>
         )}
         
         {isOpen && (
-          <div className="absolute top-full left-0 right-0 z-50 mt-1 bg-[#252a3a] border border-gray-700 rounded-md shadow-lg max-h-48 overflow-y-auto">
+          <div 
+            className="absolute top-full left-0 right-0 z-50 mt-1 rounded-lg max-h-48 overflow-y-auto"
+            style={{ 
+              background: "#1E1B2E",
+              boxShadow: "0 8px 24px rgba(181,107,255,0.15), 0 4px 12px rgba(0,0,0,0.35)"
+            }}
+          >
             {options.filter(o => o.value !== 'custom').map((option) => (
               <button
                 key={option.value}
@@ -1056,9 +1063,11 @@ function SettingDropdown({
                   setOpenDropdown(null);
                   setCustomText('');
                 }}
-                className={`w-full px-3 py-2 text-left text-sm hover:bg-white/10 transition-colors ${
-                  option.value === value ? 'bg-cyan-600/30 text-cyan-300' : 'text-white/80'
-                }`}
+                className="w-full px-3 py-2 text-left text-sm hover:bg-[#2A2342] transition-colors"
+                style={{
+                  background: option.value === value ? "rgba(181,107,255,0.20)" : "transparent",
+                  color: option.value === value ? "#B56BFF" : "#F5F1FF"
+                }}
               >
                 {t(option.labelKey)}
               </button>
@@ -1066,9 +1075,12 @@ function SettingDropdown({
             <button
               type="button"
               onClick={handleCustomSelect}
-              className={`w-full px-3 py-2 text-left text-sm border-t border-gray-600 hover:bg-white/10 transition-colors ${
-                isCustom ? 'bg-cyan-600/30 text-cyan-300' : 'text-white/80'
-              }`}
+              className="w-full px-3 py-2 text-left text-sm hover:bg-[#2A2342] transition-colors"
+              style={{
+                borderTop: "1px solid rgba(181,107,255,0.15)",
+                background: isCustom ? "rgba(181,107,255,0.20)" : "transparent",
+                color: isCustom ? "#B56BFF" : "#F5F1FF"
+              }}
             >
               ✏️ {t("callnask:myDeluHome.settings.customInput")}
             </button>
