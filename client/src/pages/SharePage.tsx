@@ -1318,13 +1318,15 @@ export default function SharePage() {
 
   return (
     <div ref={shareWrapperRef} className={NOVEL_STYLE.wrapper}>
-      {/* 🔍 V654.3: 디버그 배지 - SharePage 마운트 확정용 */}
-      <div 
-        className="fixed bottom-2 left-2 z-[9999] bg-green-600 text-white text-xs px-2 py-1 rounded shadow-lg font-mono"
-        data-testid="debug-sharepage-badge"
-      >
-        SharePage Mounted ✅ / {shareId?.slice(0, 8)}... / {mountTimestamp}
-      </div>
+      {/* 🔍 V654.3: 디버그 배지 - 개발 환경에서만 표시 */}
+      {import.meta.env.DEV && (
+        <div 
+          className="fixed bottom-2 left-2 z-[9999] bg-green-600 text-white text-xs px-2 py-1 rounded shadow-lg font-mono"
+          data-testid="debug-sharepage-badge"
+        >
+          SharePage Mounted ✅ / {shareId?.slice(0, 8)}... / {mountTimestamp}
+        </div>
+      )}
       {/* 📖 V529.2: 상단 프레임 - myDelu 로고(좌) + 좋아요/닉네임/공유(우) - V562: CallNAsk 테마 통일 */}
       <div className="fixed top-0 left-0 right-0 z-50 border-b border-purple-300 bg-[#D8D0F0]/95 backdrop-blur-sm">
         <div className="px-4 py-3 max-w-4xl mx-auto">
