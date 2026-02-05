@@ -360,7 +360,7 @@ export function MyDeluHome({
             />
             {/* 카드 헤더 - 클릭하면 장르/줄거리 카드 닫힘 */}
             <div 
-              className="flex items-center justify-center px-4 py-3 cursor-pointer relative"
+              className="flex items-center justify-between px-4 py-3 cursor-pointer"
               style={{ 
                 background: "rgba(255,255,255,0.02)",
                 borderRadius: "24px 24px 0 0"
@@ -368,68 +368,73 @@ export function MyDeluHome({
               onClick={handleCharacterCardClick}
               data-testid="button-character-header"
             >
+              {/* 왼쪽: 프로필 수정 아이콘 버튼 */}
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onOpenPersonaModal();
+                }}
+                className="flex items-center justify-center w-8 h-8 transition-all"
+                style={{ 
+                  background: "rgba(255,255,255,0.08)",
+                  borderRadius: "999px",
+                  color: "#F5F1FF",
+                  boxShadow: "0 2px 8px rgba(0,0,0,0.25)"
+                }}
+                onMouseEnter={(e) => {
+                  e.currentTarget.style.background = "rgba(255,255,255,0.10)";
+                }}
+                onMouseLeave={(e) => {
+                  e.currentTarget.style.background = "rgba(255,255,255,0.06)";
+                }}
+                title={t("callnask:characters.editProfile")}
+                data-testid="button-edit-profile-home"
+              >
+                <Edit3 className="w-3.5 h-3.5" />
+              </button>
+              
+              {/* 중앙: 타이틀 */}
               <h2 
                 className="text-lg font-bold text-[#F5F1FF]"
                 dangerouslySetInnerHTML={{ __html: t("callnask:myDeluHome.cardTitle") }}
               />
-              <div className="flex items-center gap-2 absolute right-4">
-                {/* 나 추가 버튼 */}
-                <button
-                  type="button"
-                  onClick={handleAddMe}
-                  className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium transition-all"
-                  style={{ 
-                    background: hasMe ? "rgba(255,255,255,0.03)" : "rgba(255,255,255,0.08)",
-                    borderRadius: "999px",
-                    color: hasMe ? "#64748b" : "#F5F1FF",
-                    cursor: hasMe ? "not-allowed" : "pointer",
-                    boxShadow: "0 2px 8px rgba(0,0,0,0.25)"
-                  }}
-                  onMouseEnter={(e) => {
-                    if (!hasMe) {
-                      e.currentTarget.style.background = "rgba(255,255,255,0.10)";
-                    }
-                  }}
-                  onMouseLeave={(e) => {
-                    if (!hasMe) {
-                      e.currentTarget.style.background = "rgba(255,255,255,0.06)";
-                    }
-                  }}
-                  disabled={hasMe}
-                  data-testid="button-add-me-home"
-                >
-                  <User className="w-3.5 h-3.5" style={{ color: hasMe ? "#64748b" : "#B56BFF" }} />
-                  <span>
-                    {hasPersona
-                      ? t("callnask:characters.addMe")
-                      : t("callnask:characters.setProfile")}
-                  </span>
-                </button>
-                {/* 프로필 편집 버튼 */}
-                {hasPersona && (
-                  <button
-                    type="button"
-                    onClick={onOpenPersonaModal}
-                    className="flex items-center justify-center w-8 h-8 transition-all"
-                    style={{ 
-                      background: "rgba(255,255,255,0.08)",
-                      borderRadius: "999px",
-                      color: "#F5F1FF",
-                      boxShadow: "0 2px 8px rgba(0,0,0,0.25)"
-                    }}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.background = "rgba(255,255,255,0.10)";
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.background = "rgba(255,255,255,0.06)";
-                    }}
-                    title={t("callnask:characters.editProfile")}
-                    data-testid="button-edit-profile-home"
-                  >
-                    <Edit3 className="w-3.5 h-3.5" />
-                  </button>
-                )}
-              </div>
+              
+              {/* 오른쪽: 나 추가 버튼 */}
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (hasPersona && !hasMe) {
+                    handleAddMe(e);
+                  } else if (!hasPersona) {
+                    onOpenPersonaModal();
+                  }
+                }}
+                className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium transition-all"
+                style={{ 
+                  background: hasMe ? "rgba(255,255,255,0.03)" : "rgba(255,255,255,0.08)",
+                  borderRadius: "999px",
+                  color: hasMe ? "#64748b" : "#F5F1FF",
+                  cursor: hasMe ? "not-allowed" : "pointer",
+                  boxShadow: "0 2px 8px rgba(0,0,0,0.25)"
+                }}
+                onMouseEnter={(e) => {
+                  if (!hasMe) {
+                    e.currentTarget.style.background = "rgba(255,255,255,0.10)";
+                  }
+                }}
+                onMouseLeave={(e) => {
+                  if (!hasMe) {
+                    e.currentTarget.style.background = "rgba(255,255,255,0.06)";
+                  }
+                }}
+                disabled={hasMe}
+                data-testid="button-add-me-home"
+              >
+                <User className="w-3.5 h-3.5" style={{ color: hasMe ? "#64748b" : "#B56BFF" }} />
+                <span>{t("callnask:characters.addMe")}</span>
+              </button>
             </div>
 
             {/* 입력 필드 */}
