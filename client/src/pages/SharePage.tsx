@@ -47,6 +47,58 @@ interface SnapshotData {
   characterMetadata?: any[] | null;
 }
 
+// 🔓 V654.2: 강제 스크롤 언락 유틸 - SharePage 진입 시 모든 스크롤 락을 해제
+function hardUnlockDocumentScroll(tag = "SHAREPAGE") {
+  const html = document.documentElement;
+  const body = document.body;
+  const root = document.getElementById("root");
+
+  // class 기반 락 제거
+  html.classList.remove("callnask-scroll-lock");
+  body.classList.remove("callnask-scroll-lock");
+
+  // inline style 기반 락 제거 (강제 초기화)
+  body.style.overflow = "";
+  body.style.position = "";
+  body.style.height = "";
+  body.style.width = "";
+  body.style.top = "";
+  body.style.left = "";
+  body.style.right = "";
+  body.style.bottom = "";
+
+  html.style.overflow = "";
+  html.style.position = "";
+
+  if (root) {
+    root.style.overflow = "";
+    root.style.height = "";
+    root.style.position = "";
+  }
+
+  // 진단용 로그 (computed)
+  console.log(`[${tag}] hardUnlockDocumentScroll`, {
+    body: {
+      style: body.getAttribute("style"),
+      overflow: getComputedStyle(body).overflow,
+      position: getComputedStyle(body).position,
+    },
+    html: {
+      style: html.getAttribute("style"),
+      overflow: getComputedStyle(html).overflow,
+      position: getComputedStyle(html).position,
+    },
+    root: root
+      ? {
+          style: root.getAttribute("style"),
+          overflow: getComputedStyle(root).overflow,
+          height: getComputedStyle(root).height,
+          position: getComputedStyle(root).position,
+        }
+      : null,
+  });
+}
+
 // 📖 V165.6: CallNAskUnified와 동일한 NOVEL_STYLE 적용
 const NOVEL_STYLE = {
   wrapper: 'bg-[#0a1929] min-h-screen',
@@ -700,118 +752,21 @@ export default function SharePage() {
     return false;
   }, [activeMetadata, messages]);
 
-  // 🔍 V654.1: 스크롤 진단 로그 - paint 전에 상태 캡처
+  // 🔓 V654.2: 1차 핫픽스 - SharePage 진입 시 강제 스크롤 언락
   const shareWrapperRef = useRef<HTMLDivElement>(null);
   
+  // 진입 즉시 (paint 전) 강제 언락
   useLayoutEffect(() => {
-    // [SCROLL_DIAG:ENTRY] 전역 스크롤 잠금 상태 확정 로그
-    const root = document.querySelector('#root');
-    console.log('[SCROLL_DIAG:ENTRY]', {
-      body_className: document.body.className,
-      html_className: document.documentElement.className,
-      body_style_cssText: document.body.style.cssText,
-      html_style_cssText: document.documentElement.style.cssText,
-      body_computed_overflow: getComputedStyle(document.body).overflow,
-      body_computed_position: getComputedStyle(document.body).position,
-      html_computed_overflow: getComputedStyle(document.documentElement).overflow,
-      html_computed_position: getComputedStyle(document.documentElement).position,
-      root_className: root?.className,
-      root_style_attr: root?.getAttribute('style'),
-      root_computed_height: root ? getComputedStyle(root).height : null,
-      root_computed_overflow: root ? getComputedStyle(root).overflow : null,
-      root_computed_position: root ? getComputedStyle(root).position : null,
-    });
-    
-    // [SCROLL_DIAG:HITTEST] 중앙에 오버레이가 있는지 확인
-    const centerElement = document.elementFromPoint(window.innerWidth / 2, window.innerHeight / 2);
-    console.log('[SCROLL_DIAG:HITTEST]', {
-      centerElement_tagName: centerElement?.tagName,
-      centerElement_className: centerElement?.className,
-      centerElement_id: (centerElement as HTMLElement)?.id,
-    });
+    hardUnlockDocumentScroll("SHAREPAGE:ENTRY");
   }, []);
   
-  // 🔍 V654.1: 스크롤 컨테이너 상태 로그
+  // 🔍 V654.2: 2차 진단 - 200ms/1000ms 후 다시 락이 걸리는지 확인
   useEffect(() => {
-    const wrapper = shareWrapperRef.current;
-    if (wrapper) {
-      const computedStyle = getComputedStyle(wrapper);
-      const canScroll = wrapper.scrollHeight > wrapper.clientHeight && 
-                        (computedStyle.overflowY === 'auto' || computedStyle.overflowY === 'scroll');
-      console.log('[SCROLL_DIAG:CONTAINER]', {
-        clientHeight: wrapper.clientHeight,
-        scrollHeight: wrapper.scrollHeight,
-        scrollTop: wrapper.scrollTop,
-        overflowY: computedStyle.overflowY,
-        height: computedStyle.height,
-        maxHeight: computedStyle.maxHeight,
-        scrollable: canScroll,
-        scrollHeight_gt_clientHeight: wrapper.scrollHeight > wrapper.clientHeight,
-      });
-    }
-  }, [sharedData]);
-  
-  // 🔍 V654.1: 휠 이벤트 가로채기 확인
-  useEffect(() => {
-    const wrapper = shareWrapperRef.current;
-    
-    const handleWheel = (e: WheelEvent) => {
-      console.log('[SCROLL_DIAG:EVENT] wheel', {
-        target_tagName: (e.target as HTMLElement)?.tagName,
-        target_className: (e.target as HTMLElement)?.className?.slice?.(0, 100),
-        currentTarget_tagName: (e.currentTarget as HTMLElement)?.tagName,
-        defaultPrevented: e.defaultPrevented,
-        cancelable: e.cancelable,
-        deltaY: e.deltaY,
-      });
-    };
-    
-    const handleTouchMove = (e: TouchEvent) => {
-      console.log('[SCROLL_DIAG:EVENT] touchmove', {
-        target_tagName: (e.target as HTMLElement)?.tagName,
-        target_className: (e.target as HTMLElement)?.className?.slice?.(0, 100),
-        defaultPrevented: e.defaultPrevented,
-        cancelable: e.cancelable,
-      });
-    };
-    
-    // document 레벨에서 캡처 (어디서 막히는지 확인)
-    document.addEventListener('wheel', handleWheel, { passive: true, capture: true });
-    document.addEventListener('touchmove', handleTouchMove, { passive: true, capture: true });
-    
+    const t1 = window.setTimeout(() => hardUnlockDocumentScroll("SHAREPAGE:T+200ms"), 200);
+    const t2 = window.setTimeout(() => hardUnlockDocumentScroll("SHAREPAGE:T+1000ms"), 1000);
     return () => {
-      document.removeEventListener('wheel', handleWheel, { capture: true });
-      document.removeEventListener('touchmove', handleTouchMove, { capture: true });
-    };
-  }, []);
-
-  // 🎬 V165.7 + V654: 스크롤 보장 - CallNAsk에서 남아있을 수 있는 scroll-lock 해제
-  useEffect(() => {
-    // SharePage에서는 callnask-scroll-lock 클래스가 없어야 함
-    document.documentElement.classList.remove('callnask-scroll-lock');
-    // V654: body와 html과 #root의 스크롤 차단 스타일 강제 제거
-    document.body.style.cssText = 'overflow: auto !important; height: auto !important; position: static !important; width: auto !important;';
-    document.documentElement.style.cssText = 'overflow: auto !important; height: auto !important; position: static !important;';
-    const root = document.querySelector('#root') as HTMLElement;
-    if (root) {
-      root.style.cssText = 'height: auto !important; overflow: visible !important; position: static !important;';
-    }
-    
-    console.log('[SCROLL_DIAG:AFTER_FIX]', {
-      body_computed_overflow: getComputedStyle(document.body).overflow,
-      body_computed_position: getComputedStyle(document.body).position,
-      html_computed_overflow: getComputedStyle(document.documentElement).overflow,
-      root_computed_height: root ? getComputedStyle(root).height : null,
-      root_computed_overflow: root ? getComputedStyle(root).overflow : null,
-    });
-    
-    return () => {
-      // 정리 시에는 기본값으로 복원
-      document.body.style.cssText = '';
-      document.documentElement.style.cssText = '';
-      if (root) {
-        root.style.cssText = '';
-      }
+      clearTimeout(t1);
+      clearTimeout(t2);
     };
   }, []);
   
