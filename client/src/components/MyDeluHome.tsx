@@ -477,16 +477,22 @@ export function MyDeluHome({
 
         {/* 장르 선택 카드 (중간 레이어 - z-20) */}
         <div 
-          className="absolute inset-x-0 z-20 mx-4 rounded-t-xl overflow-hidden"
+          className="absolute inset-x-0 z-20 mx-4 overflow-hidden"
           style={{ 
             top: (isGenreExpanded || isPlotExpanded) ? "72px" : "auto",
             bottom: "0px", 
             height: (isGenreExpanded || isPlotExpanded) ? "auto" : "110px",
-            transition: "all 0.15s ease-out"
+            transition: "all 0.15s ease-out",
+            borderRadius: "0 0 20px 20px"
           }}
         >
           <div 
-            className="h-full flex flex-col shadow-lg transition-all bg-[#10122B]"
+            className="h-full flex flex-col transition-all"
+            style={{ 
+              background: "linear-gradient(180deg, rgba(181,107,255,0.10) 0%, rgba(0,0,0,0) 70%), #10122B",
+              boxShadow: "0 -18px 40px rgba(0,0,0,0.55)",
+              borderTop: "1px solid rgba(245,241,255,0.06)"
+            }}
           >
             {/* 상단 고정 헤더 - 세부 설정 모드 또는 장르 선택 모드 */}
             {isSettingsOpen ? (
@@ -713,20 +719,25 @@ export function MyDeluHome({
 
         {/* 줄거리 미리보기 카드 (상단 레이어 - z-30) */}
         <div 
-          className="absolute inset-x-0 z-30 mx-4 rounded-t-xl overflow-hidden"
+          className="absolute inset-x-0 z-30 mx-4 overflow-hidden"
           style={{ 
             bottom: "0px", 
             top: isPlotExpanded ? "128px" : "auto",
             height: isPlotExpanded ? "auto" : "55px",
-            transition: "all 0.15s ease-out"
+            transition: "all 0.15s ease-out",
+            borderRadius: "0 0 20px 20px"
           }}
         >
           <div 
-            className={`h-full flex flex-col shadow-lg transition-all ${
+            className={`h-full flex flex-col transition-all ${
               hasMinCharacters 
-                ? "bg-[#151733] cursor-pointer" 
-                : "bg-[#151733]/70 cursor-not-allowed"
+                ? "cursor-pointer" 
+                : "cursor-not-allowed"
             }`}
+            style={{ 
+              background: hasMinCharacters ? "#0F1020" : "rgba(15,16,32,0.70)",
+              boxShadow: "0 -18px 40px rgba(0,0,0,0.60)"
+            }}
             onClick={handlePlotCardClick}
             data-testid="button-plot-card"
           >
