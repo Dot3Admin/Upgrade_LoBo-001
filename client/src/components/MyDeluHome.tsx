@@ -345,7 +345,7 @@ export function MyDeluHome({
           }}
         >
           <div 
-            className="h-full flex flex-col overflow-visible relative mydelu-card-enter"
+            className="h-full flex flex-col overflow-visible relative"
             style={{ 
               background: "linear-gradient(180deg, #1E1B2E 0%, #151733 100%)",
               borderRadius: "18px 18px 0 0",
@@ -413,13 +413,12 @@ export function MyDeluHome({
             {/* 입력 필드 */}
             <div className="px-4 py-3">
               <div 
-                  className="bg-[#10122B] px-4 py-2 flex items-center justify-center"
+                  className="bg-[#10122B] px-4 py-2 flex items-center justify-center transition-shadow"
                   style={{ 
                     borderRadius: "12px",
                     boxShadow: inputFocused 
-                      ? "0 0 0 2px rgba(181,107,255,0.35), inset 0 0 0 1px rgba(255,255,255,0.06)" 
-                      : "inset 0 0 0 1px rgba(255,255,255,0.04)",
-                    transition: "box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1)"
+                      ? "0 0 0 2px #B56BFF, inset 0 0 0 1px rgba(255,255,255,0.04)" 
+                      : "inset 0 0 0 1px rgba(255,255,255,0.04)" 
                   }}
                 >
                 <input
@@ -487,20 +486,19 @@ export function MyDeluHome({
             top: (isGenreExpanded || isPlotExpanded) ? "72px" : "auto",
             bottom: "0px", 
             height: (isGenreExpanded || isPlotExpanded) ? "auto" : "110px",
-            transition: "all 380ms cubic-bezier(0.22, 1, 0.36, 1)",
+            transition: "all 0.15s ease-out",
             borderRadius: "0 0 20px 20px"
           }}
         >
           <div 
-            className="h-full flex flex-col"
+            className="h-full flex flex-col transition-all"
             style={{ 
               background: (isGenreExpanded || isPlotExpanded) 
                 ? "linear-gradient(180deg, #3A0F2E 0%, #2A1028 100%)"
                 : "#151733",
               boxShadow: (isGenreExpanded || isPlotExpanded) 
                 ? "0 -18px 40px rgba(0,0,0,0.55)"
-                : "0 6px 16px rgba(0,0,0,0.35)",
-              transition: "background 300ms cubic-bezier(0.22, 1, 0.36, 1) 80ms, box-shadow 300ms cubic-bezier(0.22, 1, 0.36, 1)"
+                : "0 6px 16px rgba(0,0,0,0.35)"
             }}
           >
             {/* 상단 고정 헤더 - 세부 설정 모드 또는 장르 선택 모드 */}
@@ -902,7 +900,7 @@ export function MyDeluHome({
           style={{ 
             background: "#22C55E",
             borderRadius: "16px",
-            boxShadow: "0 6px 16px rgba(0,0,0,0.4)"
+            boxShadow: "0 10px 24px rgba(0,0,0,0.45)"
           }}
           data-testid="button-storage"
         >
@@ -917,12 +915,10 @@ export function MyDeluHome({
           className="flex-1 py-3 font-bold transition-all"
           style={{ 
             borderRadius: "16px",
-            background: hasMinCharacters && !isGenerating 
-              ? "linear-gradient(135deg, #FF2D8D 0%, #FF5DB1 100%)" 
-              : "rgba(245,241,255,0.12)",
+            background: hasMinCharacters && !isGenerating ? "#FF2D8D" : "rgba(245,241,255,0.12)",
             color: hasMinCharacters && !isGenerating ? "#FFFFFF" : "rgba(245,241,255,0.35)",
             boxShadow: hasMinCharacters && !isGenerating 
-              ? "0 10px 28px rgba(255,45,141,0.45)" 
+              ? "0 10px 28px rgba(255,45,141,0.25), 0 10px 24px rgba(0,0,0,0.45)" 
               : "none",
             cursor: hasMinCharacters && !isGenerating ? "pointer" : "not-allowed"
           }}
