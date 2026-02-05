@@ -345,9 +345,20 @@ export function MyDeluHome({
           }}
         >
           <div 
-            className="bg-[#1E1B2E] rounded-t-2xl h-full flex flex-col overflow-hidden"
-            style={{ boxShadow: "0 10px 30px #00000055, inset 0 1px 0 #FFFFFF10" }}
+            className="h-full flex flex-col overflow-hidden relative"
+            style={{ 
+              background: "linear-gradient(180deg, rgba(181,107,255,0.10) 0%, rgba(0,0,0,0) 45%), #1E1B2E",
+              borderRadius: "20px 20px 0 0",
+              border: "1px solid rgba(181,107,255,0.18)",
+              borderBottom: "none",
+              boxShadow: "0 18px 40px rgba(0,0,0,0.45)"
+            }}
           >
+            {/* 이음새 페이드 오버레이 */}
+            <div 
+              className="absolute bottom-0 left-0 right-0 h-[10px] pointer-events-none z-10"
+              style={{ background: "linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.35) 100%)" }}
+            />
             {/* 카드 헤더 - 클릭하면 장르/줄거리 카드 닫힘 */}
             <div 
               className="flex items-center justify-center px-4 py-3 border-b border-slate-700/50 cursor-pointer relative bg-[#10122B]"
