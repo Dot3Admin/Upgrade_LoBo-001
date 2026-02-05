@@ -870,10 +870,24 @@ export function MyDeluHome({
                     generatePlotFields();
                   }}
                   disabled={isAiGenerating}
-                  className="w-10 h-10 flex items-center justify-center rounded-full hover:bg-[#d4708a]/30 transition-colors"
+                  className="flex items-center justify-center transition-colors"
+                  style={{
+                    background: "rgba(255,255,255,0.08)",
+                    borderRadius: "50%",
+                    padding: "6px"
+                  }}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.background = "rgba(255,255,255,0.15)";
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.background = "rgba(255,255,255,0.08)";
+                  }}
                   data-testid="button-refresh-fields"
                 >
-                  <RefreshCw className={`w-5 h-5 text-[#8a4060] ${isAiGenerating ? "animate-spin" : ""}`} />
+                  <RefreshCw 
+                    className={`w-5 h-5 ${isAiGenerating ? "animate-spin" : ""}`}
+                    style={{ color: "#F5F3FF" }}
+                  />
                 </button>
               ) : (
                 <div className="w-10" />
