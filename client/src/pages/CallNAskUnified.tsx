@@ -117,7 +117,7 @@ import { TeaserCarousel, type TeaserCard } from "@/components/TeaserCarousel";
 import { COUNTRY_CONFIGS, type CountryCode } from "@/lib/countryConfig";
 import { getDisclaimerContent } from "@/lib/disclaimerTerms";
 import { useToast } from "@/hooks/use-toast";
-import { useSSE, initDuptraceRunId, getCurrentRunId } from "@/hooks/useSSE";
+import { useSSE, initDuptraceRunId, getCurrentRunId, ensureSSESubscribed } from "@/hooks/useSSE";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type {
@@ -15123,6 +15123,16 @@ export default function CallNAskUnified({
     hasFetchedTeaserRef.current = false;
     setActiveDeepDive(null);
 
+    // 🔧 V655: SSE 구독 확인 (서버 재시작 후 스트리밍 보장)
+    if (currentGroupChatId) {
+      const roomKey = `gc_${currentGroupChatId}`;
+      ensureSSESubscribed(roomKey).then(subscribed => {
+        if (!subscribed) {
+          console.warn(`[V655] SSE subscription failed for ${roomKey}`);
+        }
+      });
+    }
+
     // 🎯 Task 3: activeRequestId 생성 및 대기 상태 머신 시작
     const newRequestId = crypto.randomUUID();
     activeRequestIdRef.current = newRequestId;
@@ -15913,6 +15923,16 @@ export default function CallNAskUnified({
 
     // 전체 질문 포맷: "인물에게: 질문"
     const fullQuestion = `${characterName}에게: ${question}`;
+
+    // 🔧 V655: SSE 구독 확인 (서버 재시작 후 스트리밍 보장)
+    if (currentGroupChatId) {
+      const roomKey = `gc_${currentGroupChatId}`;
+      ensureSSESubscribed(roomKey).then(subscribed => {
+        if (!subscribed) {
+          console.warn(`[V655] SSE subscription failed for ${roomKey}`);
+        }
+      });
+    }
 
     // 🎯 Task 3: activeRequestId 생성
     const hotTopicRequestId = crypto.randomUUID();
