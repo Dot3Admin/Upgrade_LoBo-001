@@ -70,31 +70,58 @@
   --ui-scale: 1;
 }
 
-/* === compact 구간 (<=390px): iPhone X/SE급 최악 구간 === */
-@media (max-width: 390px) {
+/* === V657: compact/small 구간 (<=390px OR height<=649px OR keyboard) === */
+/* iPhone X/SE급 - 모든 요소 축소, UX 변경 */
+@media (max-width: 390px), (max-height: 649px) {
   :root {
+    /* 더 작은 스페이싱 */
+    --space-xs: 3px;
+    --space-sm: 6px;
+    --space-md: 10px;
     --space-lg: 12px;
-    --space-xl: 16px;
-    --space-2xl: 20px;
-    --space-3xl: 24px;
+    --space-xl: 14px;
+    --space-2xl: 18px;
+    --space-3xl: 22px;
     
+    /* 더 작은 라운드 */
+    --radius-sm: 6px;
+    --radius-md: 10px;
     --radius-lg: 12px;
-    --radius-xl: 16px;
-    --radius-2xl: 20px;
+    --radius-xl: 14px;
+    --radius-2xl: 18px;
     
-    --control-h-sm: 36px;
-    --control-h-md: 40px;
-    --control-h-lg: 44px;
+    /* 더 작은 타이포그래피 */
+    --text-xs: 10px;
+    --text-sm: 11px;
+    --text-base: 13px;
+    --text-lg: 14px;
+    --text-xl: 16px;
+    --text-2xl: 18px;
+    --text-3xl: 22px;
     
-    --chip-h: 28px;
-    --chip-px: 10px;
+    /* 더 작은 컨트롤 */
+    --control-h-sm: 32px;
+    --control-h-md: 36px;
+    --control-h-lg: 40px;
     
-    --cta-h: 44px;
+    /* 더 작은 칩 */
+    --chip-h: 26px;
+    --chip-px: 8px;
     
-    --card-px: 12px;
-    --card-py: 10px;
+    /* 더 작은 CTA */
+    --cta-h: 40px;
+    --cta-text: 13px;
     
-    --ui-scale: 0.92;
+    /* 더 작은 카드 패딩 */
+    --card-px: 10px;
+    --card-py: 8px;
+    
+    /* 더 작은 아이콘 */
+    --icon-sm: 14px;
+    --icon-md: 18px;
+    --icon-lg: 22px;
+    
+    --ui-scale: 0.88;
   }
 }
 
@@ -147,6 +174,66 @@
     --ui-scale: 1.1;
   }
 }
+
+/* ======================================================================== */
+
+/* === V657: 카드 위계 시스템 (brightness + shadow) === */
+.card-layer-base {
+  filter: brightness(0.95);
+  box-shadow: 0 4px 12px rgba(0,0,0,0.25);
+  transition: filter 0.2s, box-shadow 0.2s;
+}
+
+.card-layer-active {
+  filter: brightness(1.05);
+  box-shadow: 0 8px 24px rgba(0,0,0,0.4), 0 0 0 1px rgba(255,255,255,0.05);
+}
+
+.card-layer-collapsed {
+  filter: brightness(0.85);
+  box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+}
+
+/* === V657: 키보드 열림 상태 CSS 반응 === */
+html.keyboard-open :root,
+html.viewport-small :root {
+  --text-xs: 10px;
+  --text-sm: 11px;
+  --text-base: 13px;
+  --text-lg: 14px;
+  --text-xl: 16px;
+  --control-h-sm: 32px;
+  --control-h-md: 36px;
+  --control-h-lg: 40px;
+  --chip-h: 26px;
+  --cta-h: 40px;
+  --card-px: 10px;
+  --card-py: 8px;
+}
+
+/* 키보드 열렸을 때 CTA 추가 축소 */
+html.keyboard-open .cta-wrapper {
+  padding-top: 4px !important;
+  padding-bottom: 4px !important;
+}
+
+/* === V657: 터치 영역 최소 크기 보장 === */
+.touch-target {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+/* === V657: Small viewport에서 축소된 텍스트 === */
+.text-responsive-xs { font-size: var(--text-xs); }
+.text-responsive-sm { font-size: var(--text-sm); }
+.text-responsive-base { font-size: var(--text-base); }
+.text-responsive-lg { font-size: var(--text-lg); }
+.text-responsive-xl { font-size: var(--text-xl); }
+
+/* === V657: Small viewport에서 축소된 패딩 === */
+.p-responsive { padding: var(--card-py) var(--card-px); }
+.px-responsive { padding-left: var(--card-px); padding-right: var(--card-px); }
+.py-responsive { padding-top: var(--card-py); padding-bottom: var(--card-py); }
 
 /* ======================================================================== */
 

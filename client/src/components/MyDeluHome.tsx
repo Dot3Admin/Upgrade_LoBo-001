@@ -16,51 +16,86 @@ import {
 import { correctParticlesForNames } from "@shared/koreanParticles";
 import { lockScroll, unlockScroll } from "@shared/scrollLock";
 
-// V656: 브레이크포인트 타입
-type Breakpoint = 'compact' | 'phone' | 'large' | 'wide';
+// V657: 3레벨 Viewport 상태 시스템
+// - Large: width >= 430 && height >= 800 (iPhone 15 Pro Max 기준)
+// - Medium: width 360-429 && height 650-799
+// - Small: width <= 359 OR height <= 649 OR keyboard open
+type ViewportLevel = 'large' | 'medium' | 'small';
 
-// V656: 브레이크포인트 감지 훅
-function useBreakpoint(): Breakpoint {
-  const [breakpoint, setBreakpoint] = useState<Breakpoint>('phone');
-  
-  useEffect(() => {
-    const getBreakpoint = (): Breakpoint => {
-      const width = window.innerWidth;
-      if (width <= 390) return 'compact';
-      if (width <= 480) return 'phone';
-      if (width <= 720) return 'large';
-      return 'wide';
-    };
-    
-    setBreakpoint(getBreakpoint());
-    
-    const handleResize = () => setBreakpoint(getBreakpoint());
-    window.addEventListener('resize', handleResize);
-    return () => window.removeEventListener('resize', handleResize);
-  }, []);
-  
-  return breakpoint;
+interface ViewportState {
+  level: ViewportLevel;
+  isKeyboardOpen: boolean;
+  viewportWidth: number;
+  viewportHeight: number;
 }
 
-// V656: 키보드 감지 훅
-function useKeyboardVisible(): boolean {
-  const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
+function useViewportState(): ViewportState {
+  const [state, setState] = useState<ViewportState>({
+    level: 'large',
+    isKeyboardOpen: false,
+    viewportWidth: typeof window !== 'undefined' ? window.innerWidth : 430,
+    viewportHeight: typeof window !== 'undefined' ? window.innerHeight : 800,
+  });
   
   useEffect(() => {
-    const handleVisualViewport = () => {
-      if (window.visualViewport) {
-        const keyboardHeight = window.innerHeight - window.visualViewport.height;
-        setIsKeyboardVisible(keyboardHeight > 150);
+    const calculateState = (): ViewportState => {
+      const width = window.visualViewport?.width ?? window.innerWidth;
+      const height = window.visualViewport?.height ?? window.innerHeight;
+      const fullHeight = window.innerHeight;
+      
+      // 키보드 감지: visualViewport 높이가 전체 높이보다 150px 이상 작으면 키보드 열림
+      const isKeyboardOpen = fullHeight - height > 150;
+      
+      // V657: CSS 브레이크포인트와 일치 (390/480/720)
+      // - Small: width <= 390 OR height <= 649 OR keyboard open
+      // - Medium: width 391-480
+      // - Large: width > 480
+      let level: ViewportLevel = 'large';
+      
+      if (isKeyboardOpen || width <= 390 || height <= 649) {
+        level = 'small';
+      } else if (width <= 480) {
+        level = 'medium';
+      } else {
+        level = 'large';
       }
+      
+      return { level, isKeyboardOpen, viewportWidth: width, viewportHeight: height };
     };
     
-    if (window.visualViewport) {
-      window.visualViewport.addEventListener('resize', handleVisualViewport);
-      return () => window.visualViewport?.removeEventListener('resize', handleVisualViewport);
-    }
+    setState(calculateState());
+    
+    const handleChange = () => {
+      const newState = calculateState();
+      setState(newState);
+      
+      // V657: html에 클래스 추가해서 CSS가 keyboard 상태에 반응
+      if (newState.isKeyboardOpen) {
+        document.documentElement.classList.add('keyboard-open');
+      } else {
+        document.documentElement.classList.remove('keyboard-open');
+      }
+      
+      // viewport level 클래스도 추가
+      document.documentElement.classList.remove('viewport-small', 'viewport-medium', 'viewport-large');
+      document.documentElement.classList.add(`viewport-${newState.level}`);
+    };
+    
+    // 초기 실행
+    handleChange();
+    
+    window.addEventListener('resize', handleChange);
+    window.visualViewport?.addEventListener('resize', handleChange);
+    window.visualViewport?.addEventListener('scroll', handleChange);
+    
+    return () => {
+      window.removeEventListener('resize', handleChange);
+      window.visualViewport?.removeEventListener('resize', handleChange);
+      window.visualViewport?.removeEventListener('scroll', handleChange);
+    };
   }, []);
   
-  return isKeyboardVisible;
+  return state;
 }
 
 export interface MyDeluStorySettings {
@@ -96,10 +131,16 @@ export function MyDeluHome({
 }: MyDeluHomeProps) {
   const { t, i18n } = useTranslation();
   
-  // V656: 반응형 훅
-  const breakpoint = useBreakpoint();
-  const isKeyboardVisible = useKeyboardVisible();
-  const isSingleOpenMode = breakpoint === 'compact' || breakpoint === 'phone';
+  // V657: 3레벨 Viewport 상태
+  const viewport = useViewportState();
+  const isSmall = viewport.level === 'small';
+  const isKeyboardOpen = viewport.isKeyboardOpen;
+  
+  // V657: Small 상태에서는 싱글 카드 모드 강제
+  const isSingleOpenMode = isSmall || viewport.level === 'medium';
+  
+  // V657: 현재 활성 카드 (Small에서 한 화면 한 작업)
+  const [activeCardId, setActiveCardId] = useState<'characters' | 'genre' | 'plot' | null>('characters');
   
   const [characters, setCharacters] = useState<string[]>([]);
   const [inputValue, setInputValue] = useState("");
@@ -113,20 +154,41 @@ export function MyDeluHome({
   const [bottomSheetOptions, setBottomSheetOptions] = useState<{options: any[], value: string | null, onChange: (v: string) => void, label: string} | null>(null);
   const settingsScrollRef = useRef<HTMLDivElement>(null);
   
-  // V656: 아코디언 정책 - 싱글 오픈 모드에서 카드 열기
-  const openCard = useCallback((card: 'genre' | 'plot' | 'settings') => {
+  // V657: 카드 열기/닫기 - activeCardId 기반
+  const openCard = useCallback((card: 'characters' | 'genre' | 'plot') => {
     if (isSingleOpenMode) {
-      // 싱글 오픈: 하나만 열림
-      setIsGenreExpanded(card === 'genre');
-      setIsPlotExpanded(card === 'plot');
-      setIsSettingsOpen(card === 'settings');
+      // 싱글 오픈: activeCardId만 변경
+      setActiveCardId(prev => prev === card ? null : card);
+      // UI 상태도 동기화
+      if (card === 'genre') {
+        setIsGenreExpanded(true);
+        setIsPlotExpanded(false);
+        setIsSettingsOpen(false);
+      } else if (card === 'plot') {
+        setIsPlotExpanded(true);
+        setIsGenreExpanded(false);
+        setIsSettingsOpen(false);
+      } else if (card === 'characters') {
+        setIsGenreExpanded(false);
+        setIsPlotExpanded(false);
+        setIsSettingsOpen(false);
+      }
     } else {
       // 멀티 오픈: 개별 토글
       if (card === 'genre') setIsGenreExpanded(prev => !prev);
       if (card === 'plot') setIsPlotExpanded(prev => !prev);
-      if (card === 'settings') setIsSettingsOpen(prev => !prev);
     }
   }, [isSingleOpenMode]);
+  
+  // V657: 카드 가시성 결정 (Small + 키보드에서 한 화면 한 작업)
+  const isCardVisible = useCallback((card: 'characters' | 'genre' | 'plot') => {
+    if (isSmall && isKeyboardOpen) {
+      // 키보드 열려있을 때: 활성 카드만 표시
+      return activeCardId === card;
+    }
+    // 그 외에는 모두 표시
+    return true;
+  }, [isSmall, isKeyboardOpen, activeCardId]);
   
   // V643: 기본값을 null로 설정 - 사용자가 명시적으로 선택하지 않으면 AI가 장르에 맞게 창의적으로 채움
   const [detailSettings, setDetailSettings] = useState<{
@@ -211,13 +273,13 @@ export function MyDeluHome({
         setIsGenreExpanded(false);
         setIsPlotExpanded(false);
         // 줄거리 정보도 초기화
-        setPlotFields({ plotSummary: "", keyScenes: "", mainTension: "" });
+        setPlotFields({ plotSummary: "", keyScene: "", tension: "" });
       } else if (selectedPreset && index <= 1) {
         // 3명 이상이고 프리셋에 사용된 캐릭터(인덱스 0 또는 1)가 삭제된 경우
         // 남은 캐릭터로 대체됨 - 줄거리 재설정 필요
         setIsPlotExpanded(false);
         // 줄거리 정보 초기화하여 재설정 유도
-        setPlotFields({ plotSummary: "", keyScenes: "", mainTension: "" });
+        setPlotFields({ plotSummary: "", keyScene: "", tension: "" });
       }
       
       return newCharacters;
@@ -496,7 +558,7 @@ export function MyDeluHome({
                 onClick={(e) => {
                   e.stopPropagation();
                   if (hasPersona && !hasMe) {
-                    handleAddMe(e);
+                    handleAddMe();
                   } else if (!hasPersona) {
                     onOpenPersonaModal();
                   }
@@ -1074,30 +1136,45 @@ export function MyDeluHome({
         </div>
       </div>
 
-      {/* V656: 하단 CTA - 키보드 열리면 축소 */}
+      {/* V657: 하단 CTA - position fixed + 키보드 시 compact */}
       <div 
-        className={`relative z-40 bg-[#151733] px-card flex-shrink-0 flex gap-token-sm transition-all duration-200 ${
-          isKeyboardVisible ? 'py-1 opacity-80' : 'py-3'
+        className={`fixed bottom-0 left-0 right-0 z-40 bg-[#151733] flex transition-all duration-200 ${
+          isKeyboardOpen 
+            ? 'py-1 px-2 gap-2' 
+            : isSmall 
+              ? 'py-2 px-3 gap-2' 
+              : 'py-3 px-4 gap-3'
         }`}
         style={{ 
-          paddingBottom: isKeyboardVisible ? '4px' : 'max(12px, env(safe-area-inset-bottom))'
+          paddingBottom: isKeyboardOpen 
+            ? '4px' 
+            : 'max(12px, env(safe-area-inset-bottom))',
+          boxShadow: '0 -4px 20px rgba(0,0,0,0.4)'
         }}
       >
-        {/* 보관함 버튼 - 키보드 열리면 아이콘만 */}
+        {/* 보관함 버튼 - 키보드/Small 시 축소 */}
         <button
           type="button"
           onClick={onOpenStorage}
-          className={`flex-shrink-0 text-[#07210F] font-medium transition-all h-cta text-cta ${
-            isKeyboardVisible ? 'px-3' : 'px-6'
+          className={`flex-shrink-0 text-[#07210F] font-medium transition-all ${
+            isKeyboardOpen 
+              ? 'w-10 h-10 px-0 text-base' 
+              : isSmall 
+                ? 'h-11 px-4 text-sm' 
+                : 'h-12 px-6 text-base'
           }`}
           style={{ 
             background: "#22C55E",
-            borderRadius: "var(--radius-lg)",
-            boxShadow: isKeyboardVisible ? "none" : "0 10px 24px rgba(0,0,0,0.45)"
+            borderRadius: isKeyboardOpen ? "10px" : "14px",
+            boxShadow: isKeyboardOpen ? "none" : "0 6px 16px rgba(0,0,0,0.35)",
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            minWidth: isKeyboardOpen ? '40px' : 'auto'
           }}
           data-testid="button-storage"
         >
-          {isKeyboardVisible ? "📚" : t("callnask:myDeluHome.storageButton")}
+          {isKeyboardOpen ? "📚" : t("callnask:myDeluHome.storageButton")}
         </button>
         
         {/* 나만의 소설 만들기 버튼 */}
@@ -1105,13 +1182,19 @@ export function MyDeluHome({
           type="button"
           onClick={handleCreateNovel}
           disabled={!hasMinCharacters || isGenerating}
-          className="flex-1 font-bold transition-all h-cta text-cta"
+          className={`flex-1 font-bold transition-all ${
+            isKeyboardOpen 
+              ? 'h-10 text-sm' 
+              : isSmall 
+                ? 'h-11 text-sm' 
+                : 'h-12 text-base'
+          }`}
           style={{ 
-            borderRadius: "var(--radius-lg)",
+            borderRadius: isKeyboardOpen ? "10px" : "14px",
             background: hasMinCharacters && !isGenerating ? "#FF2D8D" : "rgba(245,241,255,0.12)",
             color: hasMinCharacters && !isGenerating ? "#FFFFFF" : "rgba(245,241,255,0.35)",
-            boxShadow: hasMinCharacters && !isGenerating && !isKeyboardVisible
-              ? "0 10px 28px rgba(255,45,141,0.25), 0 10px 24px rgba(0,0,0,0.45)" 
+            boxShadow: hasMinCharacters && !isGenerating && !isKeyboardOpen
+              ? "0 6px 20px rgba(255,45,141,0.25), 0 6px 16px rgba(0,0,0,0.35)" 
               : "none",
             cursor: hasMinCharacters && !isGenerating ? "pointer" : "not-allowed"
           }}
@@ -1120,6 +1203,18 @@ export function MyDeluHome({
           {isGenerating ? t("callnask:myDeluHome.creatingButton") : t("callnask:myDeluHome.createButton")}
         </button>
       </div>
+      
+      {/* V657: CTA 공간 확보용 스페이서 */}
+      <div 
+        className="flex-shrink-0"
+        style={{ 
+          height: isKeyboardOpen 
+            ? '48px' 
+            : isSmall 
+              ? 'calc(52px + env(safe-area-inset-bottom))' 
+              : 'calc(60px + env(safe-area-inset-bottom))'
+        }}
+      />
       
       {/* V656: Bottom Sheet for dropdown (compact/phone) */}
       {isBottomSheetOpen && bottomSheetOptions && (
