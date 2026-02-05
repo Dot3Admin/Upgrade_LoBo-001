@@ -3,24 +3,33 @@
 @tailwind utilities;
 
 /* ========================================================================
-   🎨 V656: 반응형 디자인 토큰 시스템
-   브레이크포인트: compact(<=390) | phone(391-480) | large(481-720) | wide(>=721)
+   🎨 V658: Apple HIG 기준 반응형 디자인 토큰 시스템
+   
+   Apple Human Interface Guidelines 기준:
+   - 본문 폰트: 17px (iOS 기본)
+   - 터치 타겟: 44x44px 최소
+   - 버튼 높이: 44px+
+   - 그리드: 8px 단위
+   
+   브레이크포인트 (3-Level):
+   - Large: width >= 430px (iPhone 15 Pro Max 기준)
+   - Medium: width 375-429px (iPhone X ~ 14)
+   - Small: width < 375px OR 키보드 열림
    ======================================================================== */
 
 :root {
-  /* === 브레이크포인트 참조용 (JS에서 사용) === */
-  --bp-compact: 390px;
-  --bp-phone: 480px;
-  --bp-large: 720px;
+  /* === 브레이크포인트 참조용 === */
+  --bp-small: 375px;
+  --bp-large: 430px;
   
-  /* === 스페이싱 토큰 (phone 기준 - iPhone 15 Pro Max) === */
+  /* === 스페이싱 토큰 (8px 그리드) === */
   --space-xs: 4px;
   --space-sm: 8px;
   --space-md: 12px;
   --space-lg: 16px;
-  --space-xl: 20px;
-  --space-2xl: 24px;
-  --space-3xl: 32px;
+  --space-xl: 24px;
+  --space-2xl: 32px;
+  --space-3xl: 40px;
   
   /* === 라운드 토큰 === */
   --radius-sm: 8px;
@@ -30,154 +39,138 @@
   --radius-2xl: 24px;
   --radius-full: 9999px;
   
-  /* === 타이포그래피 토큰 (clamp 기반) === */
-  --text-xs: clamp(10px, 2.8vw, 12px);
-  --text-sm: clamp(12px, 3.2vw, 14px);
-  --text-base: clamp(14px, 3.6vw, 16px);
-  --text-lg: clamp(16px, 4vw, 18px);
-  --text-xl: clamp(18px, 4.5vw, 20px);
-  --text-2xl: clamp(20px, 5vw, 24px);
-  --text-3xl: clamp(24px, 6vw, 28px);
+  /* === 타이포그래피 토큰 (Apple HIG 기준) === */
+  /* Large (430px+): HIG 표준 */
+  --text-xs: 12px;      /* Caption 2 */
+  --text-sm: 14px;      /* Footnote */
+  --text-base: 17px;    /* Body - iOS 기본 */
+  --text-lg: 20px;      /* Title 3 */
+  --text-xl: 22px;      /* Title 2 */
+  --text-2xl: 28px;     /* Title 1 */
+  --text-3xl: 34px;     /* Large Title */
   
   /* === 라인하이트 === */
-  --leading-tight: 1.25;
-  --leading-normal: 1.5;
-  --leading-relaxed: 1.625;
+  --leading-tight: 1.2;
+  --leading-normal: 1.4;
+  --leading-relaxed: 1.6;
   
-  /* === 컨트롤 높이 (터치 최소 44px 보장) === */
-  --control-h-sm: clamp(36px, 9vw, 40px);
-  --control-h-md: clamp(40px, 10vw, 48px);
-  --control-h-lg: clamp(44px, 11vw, 56px);
+  /* === 컨트롤 높이 (터치 최소 44px) === */
+  --control-h-sm: 36px;
+  --control-h-md: 44px;   /* Apple HIG 최소 터치 타겟 */
+  --control-h-lg: 50px;
   
   /* === 칩/태그 높이 === */
-  --chip-h: clamp(28px, 7vw, 36px);
-  --chip-px: clamp(10px, 2.5vw, 14px);
+  --chip-h: 32px;
+  --chip-px: 12px;
   
   /* === 아이콘 크기 === */
-  --icon-sm: clamp(16px, 4vw, 20px);
-  --icon-md: clamp(20px, 5vw, 24px);
-  --icon-lg: clamp(24px, 6vw, 32px);
+  --icon-sm: 18px;
+  --icon-md: 22px;
+  --icon-lg: 28px;
   
   /* === CTA 버튼 === */
-  --cta-h: clamp(48px, 12vw, 56px);
-  --cta-text: clamp(14px, 3.6vw, 16px);
+  --cta-h: 50px;
+  --cta-text: 17px;
   
   /* === 카드 패딩 === */
-  --card-px: clamp(12px, 3vw, 20px);
-  --card-py: clamp(12px, 3vw, 16px);
+  --card-px: 16px;
+  --card-py: 16px;
   
-  /* === UI 스케일 (미세 조정용) === */
-  --ui-scale: 1;
+  /* === 입력 필드 === */
+  --input-h: 44px;
+  --input-px: 16px;
+  --input-text: 17px;
 }
 
-/* === V657: compact/small 구간 (<=390px OR height<=649px OR keyboard) === */
-/* iPhone X/SE급 - 모든 요소 축소, UX 변경 */
-@media (max-width: 390px), (max-height: 649px) {
+/* === Medium 구간 (375-429px): iPhone X ~ 14 === */
+/* 0.9배 스케일 다운, 터치 44px 유지 */
+@media (min-width: 375px) and (max-width: 429px) {
   :root {
-    /* 더 작은 스페이싱 */
-    --space-xs: 3px;
-    --space-sm: 6px;
-    --space-md: 10px;
-    --space-lg: 12px;
-    --space-xl: 14px;
-    --space-2xl: 18px;
-    --space-3xl: 22px;
+    /* 타이포그래피 0.9배 */
+    --text-xs: 11px;
+    --text-sm: 13px;
+    --text-base: 15px;
+    --text-lg: 18px;
+    --text-xl: 20px;
+    --text-2xl: 25px;
+    --text-3xl: 30px;
     
-    /* 더 작은 라운드 */
-    --radius-sm: 6px;
-    --radius-md: 10px;
-    --radius-lg: 12px;
-    --radius-xl: 14px;
-    --radius-2xl: 18px;
+    /* 컨트롤: 터치 44px 유지 */
+    --control-h-sm: 34px;
+    --control-h-md: 44px;
+    --control-h-lg: 48px;
     
-    /* 더 작은 타이포그래피 */
+    /* 칩 축소 */
+    --chip-h: 30px;
+    --chip-px: 10px;
+    
+    /* CTA 유지 (중요) */
+    --cta-h: 48px;
+    --cta-text: 15px;
+    
+    /* 카드 패딩 축소 */
+    --card-px: 14px;
+    --card-py: 14px;
+    
+    /* 입력 필드 유지 */
+    --input-h: 44px;
+    --input-text: 15px;
+  }
+}
+
+/* === Small 구간 (<375px): 작은 화면/SE === */
+/* 0.85배 스케일, 터치 44px 유지 */
+@media (max-width: 374px) {
+  :root {
+    /* 타이포그래피 0.85배 */
     --text-xs: 10px;
-    --text-sm: 11px;
-    --text-base: 13px;
-    --text-lg: 14px;
-    --text-xl: 16px;
-    --text-2xl: 18px;
-    --text-3xl: 22px;
+    --text-sm: 12px;
+    --text-base: 14px;
+    --text-lg: 16px;
+    --text-xl: 18px;
+    --text-2xl: 22px;
+    --text-3xl: 26px;
     
-    /* 더 작은 컨트롤 */
+    /* 컨트롤: 터치 44px 유지! */
     --control-h-sm: 32px;
-    --control-h-md: 36px;
-    --control-h-lg: 40px;
+    --control-h-md: 44px;
+    --control-h-lg: 46px;
     
-    /* 더 작은 칩 */
-    --chip-h: 26px;
+    /* 칩 축소 */
+    --chip-h: 28px;
     --chip-px: 8px;
     
-    /* 더 작은 CTA */
-    --cta-h: 40px;
-    --cta-text: 13px;
+    /* CTA 유지 */
+    --cta-h: 46px;
+    --cta-text: 14px;
     
-    /* 더 작은 카드 패딩 */
-    --card-px: 10px;
-    --card-py: 8px;
+    /* 카드 패딩 축소 */
+    --card-px: 12px;
+    --card-py: 12px;
     
-    /* 더 작은 아이콘 */
-    --icon-sm: 14px;
-    --icon-md: 18px;
-    --icon-lg: 22px;
-    
-    --ui-scale: 0.88;
+    /* 입력 필드 유지 */
+    --input-h: 44px;
+    --input-text: 14px;
   }
 }
 
-/* === phone 구간 (391-480px): 기본 모바일 === */
-@media (min-width: 391px) and (max-width: 480px) {
-  :root {
-    --ui-scale: 1;
-  }
-}
-
-/* === large 구간 (481-720px): 큰 폰/작은 태블릿/폴더 접힘 === */
-@media (min-width: 481px) and (max-width: 720px) {
-  :root {
-    --space-lg: 18px;
-    --space-xl: 22px;
-    --space-2xl: 28px;
-    
-    --control-h-md: 52px;
-    --control-h-lg: 60px;
-    
-    --chip-h: 38px;
-    
-    --cta-h: 56px;
-    
-    --card-px: 20px;
-    --card-py: 18px;
-    
-    --ui-scale: 1.05;
-  }
-}
-
-/* === wide 구간 (>=721px): 태블릿/폴더 펼침 === */
-@media (min-width: 721px) {
-  :root {
-    --space-lg: 20px;
-    --space-xl: 24px;
-    --space-2xl: 32px;
-    --space-3xl: 40px;
-    
-    --control-h-md: 56px;
-    --control-h-lg: 64px;
-    
-    --chip-h: 40px;
-    
-    --cta-h: 60px;
-    
-    --card-px: 24px;
-    --card-py: 20px;
-    
-    --ui-scale: 1.1;
-  }
+/* === 키보드 열림 상태: Small과 동일 === */
+html.keyboard-open {
+  --text-xs: 10px;
+  --text-sm: 12px;
+  --text-base: 14px;
+  --text-lg: 16px;
+  --text-xl: 18px;
+  --chip-h: 28px;
+  --cta-h: 44px;
+  --cta-text: 14px;
+  --card-px: 12px;
+  --card-py: 10px;
 }
 
 /* ======================================================================== */
 
-/* === V657: 카드 위계 시스템 (brightness + shadow) === */
+/* === V658: 카드 위계 시스템 (brightness + shadow) === */
 .card-layer-base {
   filter: brightness(0.95);
   box-shadow: 0 4px 12px rgba(0,0,0,0.25);
@@ -194,46 +187,30 @@
   box-shadow: 0 2px 8px rgba(0,0,0,0.2);
 }
 
-/* === V657: 키보드 열림 상태 CSS 반응 === */
-html.keyboard-open :root,
-html.viewport-small :root {
-  --text-xs: 10px;
-  --text-sm: 11px;
-  --text-base: 13px;
-  --text-lg: 14px;
-  --text-xl: 16px;
-  --control-h-sm: 32px;
-  --control-h-md: 36px;
-  --control-h-lg: 40px;
-  --chip-h: 26px;
-  --cta-h: 40px;
-  --card-px: 10px;
-  --card-py: 8px;
-}
-
-/* 키보드 열렸을 때 CTA 추가 축소 */
-html.keyboard-open .cta-wrapper {
-  padding-top: 4px !important;
-  padding-bottom: 4px !important;
-}
-
-/* === V657: 터치 영역 최소 크기 보장 === */
+/* === V658: 터치 영역 최소 크기 보장 (Apple HIG: 44x44) === */
 .touch-target {
   min-height: 44px;
   min-width: 44px;
 }
 
-/* === V657: Small viewport에서 축소된 텍스트 === */
+/* === V658: 반응형 유틸리티 클래스 === */
 .text-responsive-xs { font-size: var(--text-xs); }
 .text-responsive-sm { font-size: var(--text-sm); }
 .text-responsive-base { font-size: var(--text-base); }
 .text-responsive-lg { font-size: var(--text-lg); }
 .text-responsive-xl { font-size: var(--text-xl); }
 
-/* === V657: Small viewport에서 축소된 패딩 === */
 .p-responsive { padding: var(--card-py) var(--card-px); }
 .px-responsive { padding-left: var(--card-px); padding-right: var(--card-px); }
 .py-responsive { padding-top: var(--card-py); padding-bottom: var(--card-py); }
+
+/* === V658: 입력 필드 (Apple HIG 44px) === */
+.input-hig {
+  height: var(--input-h);
+  padding-left: var(--input-px);
+  padding-right: var(--input-px);
+  font-size: var(--input-text);
+}
 
 /* ======================================================================== */
 

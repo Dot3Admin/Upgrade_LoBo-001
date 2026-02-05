@@ -46,15 +46,15 @@ function useViewportState(): ViewportState {
       // 키보드 감지: visualViewport 높이가 전체 높이보다 150px 이상 작으면 키보드 열림
       const isKeyboardOpen = fullHeight - height > 150;
       
-      // V657: CSS 브레이크포인트와 일치 (390/480/720)
-      // - Small: width <= 390 OR height <= 649 OR keyboard open
-      // - Medium: width 391-480
-      // - Large: width > 480
+      // V658: Apple HIG 기준 브레이크포인트 (CSS와 일치)
+      // - Large: width >= 430px (iPhone 15 Pro Max 기준)
+      // - Medium: width 375-429px (iPhone X ~ 14)
+      // - Small: width < 375px OR 키보드 열림
       let level: ViewportLevel = 'large';
       
-      if (isKeyboardOpen || width <= 390 || height <= 649) {
+      if (isKeyboardOpen || width < 375) {
         level = 'small';
-      } else if (width <= 480) {
+      } else if (width < 430) {
         level = 'medium';
       } else {
         level = 'large';
@@ -613,8 +613,12 @@ export function MyDeluHome({
                   placeholder={characters.length === 1 
                     ? t("callnask:myDeluHome.onboarding.inputPlaceholderOneChar")
                     : t("callnask:myDeluHome.inputPlaceholder")}
-                  className="w-full bg-transparent text-lg text-center focus:outline-none placeholder:text-[rgba(245,241,255,0.45)]"
-                  style={{ color: "#F5F1FF" }}
+                  className="w-full bg-transparent text-center focus:outline-none placeholder:text-[rgba(245,241,255,0.45)] input-hig"
+                  style={{ 
+                    color: "#F5F1FF",
+                    fontSize: "var(--input-text)",
+                    height: "var(--input-h)"
+                  }}
                   data-testid="input-character-home"
                 />
               </div>
@@ -630,13 +634,17 @@ export function MyDeluHome({
                   {characters.map((char, idx) => (
                     <div
                       key={`char-${idx}`}
-                      className="flex items-center gap-1.5 px-4 py-2 text-sm transition-all cursor-default"
+                      className="flex items-center gap-1.5 transition-all cursor-default touch-target"
                       style={{ 
                         background: "#2C2E5A",
                         border: "none",
-                        borderRadius: "999px",
+                        borderRadius: "var(--radius-full)",
                         color: "#FFFFFF",
-                        boxShadow: "0 4px 12px rgba(0,0,0,0.35)"
+                        boxShadow: "0 4px 12px rgba(0,0,0,0.35)",
+                        height: "var(--chip-h)",
+                        paddingLeft: "var(--chip-px)",
+                        paddingRight: "var(--chip-px)",
+                        fontSize: "var(--text-sm)"
                       }}
                       onMouseEnter={(e) => { e.currentTarget.style.background = "#363870"; }}
                       onMouseLeave={(e) => { e.currentTarget.style.background = "#2C2E5A"; }}
@@ -646,13 +654,18 @@ export function MyDeluHome({
                       <button
                         type="button"
                         onClick={() => handleRemoveCharacter(idx)}
-                        className="w-4 h-4 flex items-center justify-center rounded-full transition-colors ml-1"
-                        style={{ color: "#B8AFD1" }}
+                        className="flex items-center justify-center rounded-full transition-colors -mr-2"
+                        style={{ 
+                          color: "#B8AFD1",
+                          width: "44px",
+                          height: "44px",
+                          marginLeft: "-8px"
+                        }}
                         onMouseEnter={(e) => { e.currentTarget.style.color = "#FF2D8D"; }}
                         onMouseLeave={(e) => { e.currentTarget.style.color = "#B8AFD1"; }}
                         data-testid={`button-remove-character-${idx}`}
                       >
-                        <X className="w-3 h-3" />
+                        <X className="w-4 h-4" />
                       </button>
                     </div>
                   ))}
@@ -1136,41 +1149,37 @@ export function MyDeluHome({
         </div>
       </div>
 
-      {/* V657: 하단 CTA - position fixed + 키보드 시 compact */}
+      {/* V658: 하단 CTA - Apple HIG 44px+ 터치 타겟 */}
       <div 
-        className={`fixed bottom-0 left-0 right-0 z-40 bg-[#151733] flex transition-all duration-200 ${
-          isKeyboardOpen 
-            ? 'py-1 px-2 gap-2' 
-            : isSmall 
-              ? 'py-2 px-3 gap-2' 
-              : 'py-3 px-4 gap-3'
-        }`}
+        className="fixed bottom-0 left-0 right-0 z-40 bg-[#151733] flex transition-all duration-200"
         style={{ 
+          padding: isKeyboardOpen 
+            ? '4px 8px' 
+            : 'var(--space-md) var(--space-lg)',
           paddingBottom: isKeyboardOpen 
             ? '4px' 
-            : 'max(12px, env(safe-area-inset-bottom))',
+            : 'max(var(--space-md), env(safe-area-inset-bottom))',
+          gap: isKeyboardOpen ? '8px' : 'var(--space-md)',
           boxShadow: '0 -4px 20px rgba(0,0,0,0.4)'
         }}
       >
-        {/* 보관함 버튼 - 키보드/Small 시 축소 */}
+        {/* 보관함 버튼 - 44px 터치 타겟 유지 */}
         <button
           type="button"
           onClick={onOpenStorage}
-          className={`flex-shrink-0 text-[#07210F] font-medium transition-all ${
-            isKeyboardOpen 
-              ? 'w-10 h-10 px-0 text-base' 
-              : isSmall 
-                ? 'h-11 px-4 text-sm' 
-                : 'h-12 px-6 text-base'
-          }`}
+          className="flex-shrink-0 text-[#07210F] font-medium transition-all touch-target"
           style={{ 
             background: "#22C55E",
-            borderRadius: isKeyboardOpen ? "10px" : "14px",
+            borderRadius: isKeyboardOpen ? "10px" : "var(--radius-lg)",
             boxShadow: isKeyboardOpen ? "none" : "0 6px 16px rgba(0,0,0,0.35)",
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            minWidth: isKeyboardOpen ? '40px' : 'auto'
+            height: isKeyboardOpen ? '44px' : 'var(--cta-h)',
+            minWidth: isKeyboardOpen ? '44px' : 'auto',
+            paddingLeft: isKeyboardOpen ? '0' : 'var(--space-xl)',
+            paddingRight: isKeyboardOpen ? '0' : 'var(--space-xl)',
+            fontSize: 'var(--cta-text)'
           }}
           data-testid="button-storage"
         >
@@ -1182,21 +1191,17 @@ export function MyDeluHome({
           type="button"
           onClick={handleCreateNovel}
           disabled={!hasMinCharacters || isGenerating}
-          className={`flex-1 font-bold transition-all ${
-            isKeyboardOpen 
-              ? 'h-10 text-sm' 
-              : isSmall 
-                ? 'h-11 text-sm' 
-                : 'h-12 text-base'
-          }`}
+          className="flex-1 font-bold transition-all touch-target"
           style={{ 
-            borderRadius: isKeyboardOpen ? "10px" : "14px",
+            borderRadius: isKeyboardOpen ? "10px" : "var(--radius-lg)",
             background: hasMinCharacters && !isGenerating ? "#FF2D8D" : "rgba(245,241,255,0.12)",
             color: hasMinCharacters && !isGenerating ? "#FFFFFF" : "rgba(245,241,255,0.35)",
             boxShadow: hasMinCharacters && !isGenerating && !isKeyboardOpen
               ? "0 6px 20px rgba(255,45,141,0.25), 0 6px 16px rgba(0,0,0,0.35)" 
               : "none",
-            cursor: hasMinCharacters && !isGenerating ? "pointer" : "not-allowed"
+            cursor: hasMinCharacters && !isGenerating ? "pointer" : "not-allowed",
+            height: isKeyboardOpen ? '44px' : 'var(--cta-h)',
+            fontSize: 'var(--cta-text)'
           }}
           data-testid="button-create-novel"
         >
@@ -1204,15 +1209,13 @@ export function MyDeluHome({
         </button>
       </div>
       
-      {/* V657: CTA 공간 확보용 스페이서 */}
+      {/* V658: CTA 공간 확보용 스페이서 */}
       <div 
         className="flex-shrink-0"
         style={{ 
           height: isKeyboardOpen 
-            ? '48px' 
-            : isSmall 
-              ? 'calc(52px + env(safe-area-inset-bottom))' 
-              : 'calc(60px + env(safe-area-inset-bottom))'
+            ? '56px' 
+            : 'calc(var(--cta-h) + var(--space-lg) + env(safe-area-inset-bottom))'
         }}
       />
       
