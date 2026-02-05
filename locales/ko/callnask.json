@@ -584,14 +584,14 @@
       "lifesaver": "생명의 은인과",
       "arranged_marriage": "정략결혼의",
       "mentor_student": "스승과 제자의",
-      "rivals": "경쟁 관계의"
+      "rivals": "라이벌 관계의"
     },
     "location": {
       "office": "오피스",
       "school": "학원",
       "university": "캠퍼스",
-      "fantasy": "판타지 세계",
-      "entertainment": "연예계"
+      "entertainment": "연예계",
+      "fantasy": "판타지 세계"      
     },
     "time": {
       "modern": "현대",

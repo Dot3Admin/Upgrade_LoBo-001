@@ -808,12 +808,12 @@ export function MyDeluHome({
       </div>
 
       {/* 하단 고정 프레임 (최상위 레이어 - z-40) - 상단 헤더와 동일한 라벤더 배경 (#D8D0F0) */}
-      <div className="relative z-40 bg-[#D8D0F0] px-4 py-3 pb-safe flex-shrink-0 flex gap-3">
+      <div className="relative z-40 bg-[#151733] px-4 py-3 pb-safe flex-shrink-0 flex gap-3">
         {/* 보관함 버튼 - 필명 설정 버튼 스타일 (흰색/보라색 pill) */}
         <button
           type="button"
           onClick={onOpenStorage}
-          className="flex-shrink-0 px-6 py-3 bg-white/80 border border-purple-300 text-purple-700 font-medium rounded-lg hover:bg-white hover:border-purple-400 transition-all"
+          className="flex-shrink-0 px-6 py-3 bg-[#22C55E] text-[#05210E] border-none font-medium rounded-lg hover:bg-white hover:border-purple-400 transition-all"
           data-testid="button-storage"
         >
           {t("callnask:myDeluHome.storageButton")}
@@ -826,7 +826,7 @@ export function MyDeluHome({
           disabled={!hasMinCharacters || isGenerating}
           className={`flex-1 py-3 font-bold rounded-lg transition-all ${
             hasMinCharacters && !isGenerating
-              ? "bg-gradient-to-r from-fuchsia-500 to-pink-500 hover:from-fuchsia-400 hover:to-pink-400 text-white"
+              ? "bg-[#FF2D8D] hover:bg-[#FF4D9D] text-white"
               : "bg-slate-400 text-slate-600 cursor-not-allowed"
           }`}
           data-testid="button-create-novel"
