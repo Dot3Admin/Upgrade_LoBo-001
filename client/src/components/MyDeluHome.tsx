@@ -482,18 +482,23 @@ export function MyDeluHome({
             top: (isGenreExpanded || isPlotExpanded) ? "72px" : "auto",
             bottom: "0px", 
             height: (isGenreExpanded || isPlotExpanded) ? "auto" : "110px",
-            transition: "all 0.15s ease-out",
-            borderRadius: "0"
+            transition: "all 0.2s ease-out",
+            borderRadius: "0",
+            transform: (isGenreExpanded || isPlotExpanded) ? "translateY(0)" : "translateY(8px)",
+            opacity: 1
           }}
         >
           <div 
-            className="h-full flex flex-col transition-all"
+            className="h-full flex flex-col"
             style={{ 
               background: (isGenreExpanded || isPlotExpanded) 
                 ? "linear-gradient(180deg, #3A0F2E 0%, #2A1028 100%)"
                 : "linear-gradient(180deg, #1A1830 0%, #151733 100%)",
               borderRadius: "0",
-              boxShadow: "0 8px 24px rgba(181,107,255,0.12), 0 4px 12px rgba(0,0,0,0.30)"
+              boxShadow: (isGenreExpanded || isPlotExpanded) 
+                ? "0 12px 32px rgba(181,107,255,0.18), 0 6px 16px rgba(0,0,0,0.40)"
+                : "0 8px 24px rgba(181,107,255,0.12), 0 4px 12px rgba(0,0,0,0.30)",
+              transition: "all 0.2s ease-out"
             }}
           >
             {/* 상단 고정 헤더 - 세부 설정 모드 또는 장르 선택 모드 */}
@@ -746,12 +751,14 @@ export function MyDeluHome({
             bottom: "0px", 
             top: isPlotExpanded ? "128px" : "auto",
             height: isPlotExpanded ? "auto" : "55px",
-            transition: "all 0.15s ease-out",
-            borderRadius: "0 0 20px 20px"
+            transition: "all 0.2s ease-out",
+            borderRadius: "0 0 20px 20px",
+            transform: isPlotExpanded ? "translateY(0)" : "translateY(10px)",
+            opacity: 1
           }}
         >
           <div 
-            className={`h-full flex flex-col transition-all ${
+            className={`h-full flex flex-col ${
               hasMinCharacters 
                 ? "cursor-pointer" 
                 : "cursor-not-allowed"
@@ -761,7 +768,10 @@ export function MyDeluHome({
                 ? "linear-gradient(180deg, #181628 0%, #10122B 100%)" 
                 : "rgba(16,18,43,0.70)",
               borderRadius: "0 0 20px 20px",
-              boxShadow: "0 8px 24px rgba(181,107,255,0.12), 0 4px 12px rgba(0,0,0,0.30)"
+              boxShadow: isPlotExpanded 
+                ? "0 12px 32px rgba(181,107,255,0.18), 0 6px 16px rgba(0,0,0,0.40)"
+                : "0 8px 24px rgba(181,107,255,0.12), 0 4px 12px rgba(0,0,0,0.30)",
+              transition: "all 0.2s ease-out"
             }}
             onClick={handlePlotCardClick}
             data-testid="button-plot-card"
