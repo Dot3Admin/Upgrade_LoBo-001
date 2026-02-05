@@ -1015,6 +1015,8 @@ function SettingDropdown({
     }
   };
   
+  const hasValue = value && value !== 'custom' && !value.startsWith('[직접]');
+  
   return (
     <div className="space-y-1.5" ref={dropdownRef}>
       <div className="text-xs text-[#B8AFD1] flex items-center gap-1">
@@ -1030,15 +1032,24 @@ function SettingDropdown({
               value={customText}
               onChange={handleCustomInput}
               placeholder={t("callnask:myDeluHome.settings.customInputPlaceholder")}
-              className="flex-1 h-10 px-3 rounded-lg bg-[#1E1B2E] text-[#F5F1FF] text-sm font-medium focus:outline-none"
-              style={{ boxShadow: "0 0 0 1.5px rgba(181,107,255,0.6)" }}
+              className="flex-1 h-10 px-3 rounded-lg text-sm font-medium focus:outline-none placeholder:text-[#B8AFD1]"
+              style={{ 
+                background: "#1E1B2E",
+                color: "#F5F1FF",
+                border: "1px solid #B56BFF"
+              }}
               data-testid={`input-custom-${dropdownId}`}
               autoFocus
             />
             <button
               type="button"
               onClick={handleToggle}
-              className="w-10 h-10 flex items-center justify-center rounded-lg bg-[#1E1B2E] text-[#B8AFD1] hover:bg-[#2A2342] transition-all"
+              className="w-10 h-10 flex items-center justify-center rounded-lg transition-all"
+              style={{
+                background: "#1E1B2E",
+                border: isOpen ? "1px solid #B56BFF" : "1px solid rgba(181,107,255,0.25)",
+                color: isOpen ? "#B56BFF" : "#B8AFD1"
+              }}
               data-testid={`dropdown-${dropdownId}-toggle`}
             >
               <ChevronDown className={`w-4 h-4 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
@@ -1048,11 +1059,23 @@ function SettingDropdown({
           <button
             type="button"
             onClick={handleToggle}
-            className="w-full h-10 px-3 rounded-lg bg-[#1E1B2E] text-[#F5F1FF] text-sm font-medium flex items-center justify-between hover:bg-[#2A2342] transition-all"
+            className="w-full h-10 px-3 rounded-lg text-sm font-medium flex items-center justify-between transition-all"
+            style={{
+              background: "#1E1B2E",
+              border: isOpen ? "1px solid #B56BFF" : "1px solid rgba(181,107,255,0.25)"
+            }}
             data-testid={`dropdown-${dropdownId}`}
           >
-            <span className="truncate">{displayValue}</span>
-            <ChevronDown className={`w-4 h-4 text-[#B8AFD1] transition-transform flex-shrink-0 ${isOpen ? 'rotate-180' : ''}`} />
+            <span 
+              className="truncate"
+              style={{ color: hasValue ? "#F5F1FF" : "#B8AFD1" }}
+            >
+              {displayValue}
+            </span>
+            <ChevronDown 
+              className={`w-4 h-4 transition-transform flex-shrink-0 ${isOpen ? 'rotate-180' : ''}`}
+              style={{ color: isOpen ? "#B56BFF" : "#B8AFD1" }}
+            />
           </button>
         )}
         
@@ -1060,39 +1083,57 @@ function SettingDropdown({
           <div 
             className="absolute top-full left-0 right-0 z-50 mt-1 rounded-lg max-h-48 overflow-y-auto"
             style={{ 
-              background: "#1E1B2E",
-              boxShadow: "0 8px 24px rgba(181,107,255,0.15), 0 4px 12px rgba(0,0,0,0.35)"
+              background: "#151733",
+              border: "1px solid rgba(181,107,255,0.35)",
+              boxShadow: "0 16px 40px rgba(0,0,0,0.55)"
             }}
           >
-            {options.filter(o => o.value !== 'custom').map((option) => (
-              <button
-                key={option.value}
-                type="button"
-                onClick={() => {
-                  onChange(option.value);
-                  setOpenDropdown(null);
-                  setCustomText('');
-                }}
-                className="w-full px-3 py-2 text-left text-sm hover:bg-[#2A2342] transition-colors"
-                style={{
-                  background: option.value === value ? "rgba(181,107,255,0.20)" : "transparent",
-                  color: option.value === value ? "#B56BFF" : "#F5F1FF"
-                }}
-              >
-                {t(option.labelKey)}
-              </button>
-            ))}
+            {options.filter(o => o.value !== 'custom').map((option) => {
+              const isSelected = option.value === value;
+              return (
+                <button
+                  key={option.value}
+                  type="button"
+                  onClick={() => {
+                    onChange(option.value);
+                    setOpenDropdown(null);
+                    setCustomText('');
+                  }}
+                  className="w-full px-3 py-2.5 text-left text-sm transition-colors flex items-center justify-between"
+                  style={{
+                    background: isSelected ? "rgba(255,45,141,0.22)" : "transparent",
+                    color: "#F5F1FF"
+                  }}
+                  onMouseEnter={(e) => {
+                    if (!isSelected) e.currentTarget.style.background = "rgba(181,107,255,0.18)";
+                  }}
+                  onMouseLeave={(e) => {
+                    if (!isSelected) e.currentTarget.style.background = "transparent";
+                  }}
+                >
+                  <span>{t(option.labelKey)}</span>
+                  {isSelected && <Check className="w-4 h-4" style={{ color: "#FF2D8D" }} />}
+                </button>
+              );
+            })}
             <button
               type="button"
               onClick={handleCustomSelect}
-              className="w-full px-3 py-2 text-left text-sm hover:bg-[#2A2342] transition-colors"
+              className="w-full px-3 py-2.5 text-left text-sm transition-colors flex items-center justify-between"
               style={{
-                borderTop: "1px solid rgba(181,107,255,0.15)",
-                background: isCustom ? "rgba(181,107,255,0.20)" : "transparent",
-                color: isCustom ? "#B56BFF" : "#F5F1FF"
+                borderTop: "1px solid rgba(184,175,209,0.12)",
+                background: isCustom ? "rgba(255,45,141,0.22)" : "transparent",
+                color: "#F5F1FF"
+              }}
+              onMouseEnter={(e) => {
+                if (!isCustom) e.currentTarget.style.background = "rgba(181,107,255,0.18)";
+              }}
+              onMouseLeave={(e) => {
+                if (!isCustom) e.currentTarget.style.background = "transparent";
               }}
             >
-              ✏️ {t("callnask:myDeluHome.settings.customInput")}
+              <span>✏️ {t("callnask:myDeluHome.settings.customInput")}</span>
+              {isCustom && <Check className="w-4 h-4" style={{ color: "#FF2D8D" }} />}
             </button>
           </div>
         )}
