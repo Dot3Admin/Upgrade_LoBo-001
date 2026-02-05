@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, type KeyboardEvent, type ChangeEvent } from "react";
 import { useTranslation } from "react-i18next";
+import i18n from "i18next";
 import { X, User, Edit3, RefreshCw, Settings2, ChevronUp, ChevronDown, Check } from "lucide-react";
 import { GENRE_PRESETS, getRandomPreset, getNValueForPreset, type GenrePreset } from "@/constants/genrePresets";
 import { getAdultLabelByLanguage } from "@/lib/countryConfig";
@@ -1087,19 +1088,12 @@ function SettingDropdown({
     if (selectedOption) {
       return t(selectedOption.labelKey);
     }
-    // 옵션에 없는 값이면 scenarioOptions에서 번역 시도
-    const tryTranslations = [
-      `callnask:scenarioOptions.location.${value}`,
-      `callnask:scenarioOptions.time.${value}`,
-      `callnask:scenarioOptions.hook.${value}`,
-      `callnask:scenarioOptions.trope.${value}`,
-      `callnask:scenarioOptions.tone.${value}`,
-      `callnask:scenarioOptions.relationship.${value}`,
-    ];
-    for (const key of tryTranslations) {
-      const translated = t(key);
-      if (translated !== key) {
-        return translated;
+    // 옵션에 없는 값이면 scenarioOptions에서 번역 시도 (i18n.exists로 실제 존재 여부 확인)
+    const tryCategories = ['trope', 'location', 'time', 'hook', 'tone', 'relationship'];
+    for (const category of tryCategories) {
+      const key = `callnask:scenarioOptions.${category}.${value}`;
+      if (i18n.exists(key)) {
+        return t(key);
       }
     }
     return ""; // 번역을 찾지 못하면 빈 상태

@@ -596,7 +596,9 @@
       "studio": "스튜디오",
       "backstage": "백스테이지",
       "broadcast_station": "방송국",
-      "concert_hall": "콘서트홀"
+      "concert_hall": "콘서트홀",
+      "mansion": "저택",
+      "palace": "궁궐"
     },
     "time": {
       "modern": "현대",
@@ -647,7 +649,8 @@
       "reunion": "재회",
       "fan_and_star": "팬과 스타",
       "mystery": "미스터리",
-      "overpowered": "먼치킨"
+      "overpowered": "먼치킨",
+      "omegaverse": "오메가버스"
     },
     "tone": {
       "sweet": "달달한",
