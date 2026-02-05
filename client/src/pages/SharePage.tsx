@@ -48,8 +48,9 @@ interface SnapshotData {
 }
 
 // 📖 V165.6: CallNAskUnified와 동일한 NOVEL_STYLE 적용
+// V654: 스크롤 보장 - overflow-y: auto 추가
 const NOVEL_STYLE = {
-  wrapper: 'bg-[#0a1929] min-h-screen',
+  wrapper: 'bg-[#0a1929] min-h-screen overflow-y-auto',
   container: 'max-w-3xl mx-auto px-6 sm:px-10 py-5',
   sceneHeader: 'text-center mb-6',
   sceneTitle: 'text-lg font-bold text-slate-100 tracking-widest mb-4',
@@ -700,10 +701,27 @@ export default function SharePage() {
     return false;
   }, [activeMetadata, messages]);
 
-  // 🎬 V165.7: 스크롤 보장 - CallNAsk에서 남아있을 수 있는 scroll-lock 클래스 제거
+  // 🎬 V165.7 + V654: 스크롤 보장 - CallNAsk에서 남아있을 수 있는 scroll-lock 해제
   useEffect(() => {
     // SharePage에서는 callnask-scroll-lock 클래스가 없어야 함
     document.documentElement.classList.remove('callnask-scroll-lock');
+    // V654: body와 html에 명시적으로 스크롤 허용 스타일 적용
+    document.body.style.overflow = 'auto';
+    document.body.style.height = 'auto';
+    document.body.style.position = 'static';
+    document.documentElement.style.overflow = 'auto';
+    document.documentElement.style.height = 'auto';
+    document.documentElement.style.position = 'static';
+    
+    return () => {
+      // 정리 시에는 기본값으로 복원
+      document.body.style.overflow = '';
+      document.body.style.height = '';
+      document.body.style.position = '';
+      document.documentElement.style.overflow = '';
+      document.documentElement.style.height = '';
+      document.documentElement.style.position = '';
+    };
   }, []);
   
   // 🚀 GA4: reader_finished_story 스크롤 + IntersectionObserver 추적 (모바일 robust)
