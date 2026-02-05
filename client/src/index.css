@@ -22,7 +22,21 @@ html, body {
   overflow: visible;
 }
 
-/* V165.7: CallNAsk 전용 스크롤 잠금 - 채팅 인터페이스에만 적용 */
+/* V654.2: 단일 스크롤 락 클래스 - 모든 컴포넌트가 이 클래스만 사용 */
+html.scroll-locked,
+html.scroll-locked body {
+  overflow: hidden !important;
+  position: fixed !important;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+html.scroll-locked #root {
+  height: 100% !important;
+  overflow: hidden !important;
+}
+
+/* V165.7: [DEPRECATED] 레거시 호환 - 새 코드는 scroll-locked 사용 */
 html.callnask-scroll-lock,
 html.callnask-scroll-lock body {
   overflow: hidden;

@@ -207,6 +207,7 @@ import {
   sanitizeSelfInsertMarker,
 } from "@shared/characterAnonymizer";
 import type { CharacterMetadata } from "@shared/schema";
+import { lockScroll, unlockScroll } from "@shared/scrollLock";
 import { detectNarrativeLoop, generateAntiLoopHint } from "@/lib/narrativeLoopDetector";
 import { CharacterOnboardingModal } from "@/components/CharacterOnboardingModal";
 import { type GenrePreset, extractDirectInputValue } from "@/constants/genrePresets";
@@ -2657,11 +2658,11 @@ export default function CallNAskUnified({
   const [showSceneLimitModal, setShowSceneLimitModal] = useState(false);
   const sceneLimitWarningShownRef = useRef(false); // 5씬 경고 중복 방지
 
-  // 🎬 V165.7: CallNAsk 전용 스크롤 잠금 - 채팅 인터페이스용 고정 레이아웃
+  // 🔓 V654.2: CallNAsk 전용 스크롤 잠금 - 단일 관리자 유틸 사용
   useEffect(() => {
-    document.documentElement.classList.add("callnask-scroll-lock");
+    lockScroll("CallNAskUnified");
     return () => {
-      document.documentElement.classList.remove("callnask-scroll-lock");
+      unlockScroll("CallNAskUnified");
     };
   }, []);
 

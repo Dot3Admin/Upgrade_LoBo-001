@@ -13,6 +13,7 @@ import {
   STYLE_OPTIONS,
 } from "@shared/scenarioOptionsV2";
 import { correctParticlesForNames } from "@shared/koreanParticles";
+import { lockScroll, unlockScroll } from "@shared/scrollLock";
 
 export interface MyDeluStorySettings {
   location: string | null;
@@ -322,35 +323,11 @@ export function MyDeluHome({
     }
   }, [isAdultOn]);
 
-  // 모바일에서 전체 화면 스크롤 방지 (내부 스크롤은 허용)
+  // 🔓 V654.2: 모바일에서 전체 화면 스크롤 방지 - 단일 관리자 유틸 사용
   useEffect(() => {
-    const originalOverflow = document.body.style.overflow;
-    const originalPosition = document.body.style.position;
-    const originalHeight = document.body.style.height;
-    const originalWidth = document.body.style.width;
-    const originalHtmlOverflow = document.documentElement.style.overflow;
-    const originalOverscrollBehavior = (document.body.style as any).overscrollBehavior;
-    
-    console.log('[SCROLL_LOCK:ON] MyDeluHome mounted - applying scroll lock');
-    console.trace('[SCROLL_LOCK:ON] Call stack');
-    
-    document.body.style.overflow = 'hidden';
-    document.body.style.position = 'fixed';
-    document.body.style.height = '100%';
-    document.body.style.width = '100%';
-    document.documentElement.style.overflow = 'hidden';
-    (document.body.style as any).overscrollBehavior = 'none';
-    
+    lockScroll("MyDeluHome");
     return () => {
-      console.log('[SCROLL_LOCK:OFF] MyDeluHome cleanup - removing scroll lock');
-      console.trace('[SCROLL_LOCK:OFF] Call stack');
-      
-      document.body.style.overflow = originalOverflow;
-      document.body.style.position = originalPosition;
-      document.body.style.height = originalHeight;
-      document.body.style.width = originalWidth;
-      document.documentElement.style.overflow = originalHtmlOverflow;
-      (document.body.style as any).overscrollBehavior = originalOverscrollBehavior;
+      unlockScroll("MyDeluHome");
     };
   }, []);
 
