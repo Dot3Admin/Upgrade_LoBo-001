@@ -321,11 +321,11 @@ export function MyDeluHome({
     
     const wasExpanded = isPlotExpanded;
     setIsPlotExpanded(!isPlotExpanded);
-    setIsGenreExpanded(false);
-    setIsSettingsOpen(false);
     
-    // 카드가 확장될 때만 AI 자동 생성
+    // 이야기 카드를 열 때만 장르 카드를 닫음 (닫을 때는 장르 카드 상태 유지)
     if (!wasExpanded) {
+      setIsGenreExpanded(false);
+      setIsSettingsOpen(false);
       generatePlotFields();
     }
   };
