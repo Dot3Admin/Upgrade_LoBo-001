@@ -19138,7 +19138,7 @@ export default function CallNAskUnified({
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <button
-                          className="flex items-center justify-center gap-1.5 sm:px-3 sm:py-2 w-9 h-9 sm:w-auto sm:h-auto text-sm font-medium text-purple-700 bg-white/80 border border-purple-300 rounded-full sm:rounded-lg hover:bg-white hover:border-purple-400 transition-colors"
+                          className="header-btn flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-purple-700 bg-white/80 border border-purple-300 rounded-lg hover:bg-white hover:border-purple-400 transition-colors"
                           data-testid="btn-nickname"
                         >
                           <User className="w-4 h-4" />
@@ -19149,7 +19149,7 @@ export default function CallNAskUnified({
                                 })
                               : t("callnask:authorNickname.title")}
                           </span>
-                          <ChevronDown className="hidden sm:block w-3 h-3 text-slate-400" />
+                          <ChevronDown className="header-chevron w-3 h-3 text-slate-400" />
                         </button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent
@@ -19214,7 +19214,7 @@ export default function CallNAskUnified({
                     data-testid="logo-home-button"
                   >
                     {/* 🎨 V522: myDelu 로고 (텍스트 고정 + 별 회전) */}
-                    <div className="relative h-[50px] sm:h-[75px] md:h-[86px] flex items-center justify-center overflow-visible mt-6">
+                    <div className="relative logo-height h-[75px] md:h-[86px] flex items-center justify-center overflow-visible mt-6">
                       {/* 텍스트 이미지 (고정) */}
                       <img
                         src={myDeluTextLogo}
@@ -19244,11 +19244,11 @@ export default function CallNAskUnified({
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
                         <button
-                          className="flex items-center justify-center gap-1.5 sm:px-3 sm:py-2 w-9 h-9 sm:w-auto sm:h-auto text-sm font-medium text-purple-700 bg-white/80 border border-purple-300 rounded-full sm:rounded-lg hover:bg-white hover:border-purple-400 transition-colors"
+                          className="header-btn flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-purple-700 bg-white/80 border border-purple-300 rounded-lg hover:bg-white hover:border-purple-400 transition-colors"
                           data-testid="dropdown-country"
                         >
                           <Globe className="w-4 h-4" />
-                          <ChevronDown className="hidden sm:block w-3 h-3 text-slate-400" />
+                          <ChevronDown className="header-chevron w-3 h-3 text-slate-400" />
                         </button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent

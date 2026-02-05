@@ -1975,3 +1975,35 @@ html.callnask-scroll-lock #root {
 [data-testid="input-character-home"]::placeholder {
   color: rgba(184, 175, 209, 0.55);
 }
+
+/* ========================================================================
+   🎨 V658.1: 375px 미만 작은 화면용 헤더 스타일
+   - 로고 높이 축소
+   - 양쪽 버튼 원형으로 변경
+   - ChevronDown 숨김
+   ======================================================================== */
+@media (max-width: 374px) {
+  /* 로고 높이 축소 */
+  .logo-height {
+    height: 50px !important;
+  }
+  
+  /* 헤더 버튼 원형으로 변경 */
+  .header-btn {
+    width: 36px !important;
+    height: 36px !important;
+    padding: 0 !important;
+    border-radius: 9999px !important;
+    justify-content: center !important;
+  }
+  
+  /* 버튼 내 텍스트 숨김 */
+  .header-btn span {
+    display: none !important;
+  }
+  
+  /* ChevronDown 숨김 */
+  .header-chevron {
+    display: none !important;
+  }
+}
