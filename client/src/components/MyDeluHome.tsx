@@ -331,6 +331,9 @@ export function MyDeluHome({
     const originalHtmlOverflow = document.documentElement.style.overflow;
     const originalOverscrollBehavior = (document.body.style as any).overscrollBehavior;
     
+    console.log('[SCROLL_LOCK:ON] MyDeluHome mounted - applying scroll lock');
+    console.trace('[SCROLL_LOCK:ON] Call stack');
+    
     document.body.style.overflow = 'hidden';
     document.body.style.position = 'fixed';
     document.body.style.height = '100%';
@@ -339,6 +342,9 @@ export function MyDeluHome({
     (document.body.style as any).overscrollBehavior = 'none';
     
     return () => {
+      console.log('[SCROLL_LOCK:OFF] MyDeluHome cleanup - removing scroll lock');
+      console.trace('[SCROLL_LOCK:OFF] Call stack');
+      
       document.body.style.overflow = originalOverflow;
       document.body.style.position = originalPosition;
       document.body.style.height = originalHeight;

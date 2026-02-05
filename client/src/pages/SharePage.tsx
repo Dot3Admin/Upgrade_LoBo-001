@@ -5,7 +5,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/u
 import { Home, Share2, Check, ExternalLink, User, Heart, Eye, FileText, AlertTriangle } from "lucide-react";
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { useState, useRef, useMemo, useEffect } from "react";
+import { useState, useRef, useMemo, useEffect, useLayoutEffect } from "react";
 import { ensureAuthorUuid } from "@/hooks/useSummonAuthor";
 import { useTranslation } from 'react-i18next';
 import { ReportModal } from '@/components/ReportModal';
@@ -700,18 +700,118 @@ export default function SharePage() {
     return false;
   }, [activeMetadata, messages]);
 
+  // 🔍 V654.1: 스크롤 진단 로그 - paint 전에 상태 캡처
+  const shareWrapperRef = useRef<HTMLDivElement>(null);
+  
+  useLayoutEffect(() => {
+    // [SCROLL_DIAG:ENTRY] 전역 스크롤 잠금 상태 확정 로그
+    const root = document.querySelector('#root');
+    console.log('[SCROLL_DIAG:ENTRY]', {
+      body_className: document.body.className,
+      html_className: document.documentElement.className,
+      body_style_cssText: document.body.style.cssText,
+      html_style_cssText: document.documentElement.style.cssText,
+      body_computed_overflow: getComputedStyle(document.body).overflow,
+      body_computed_position: getComputedStyle(document.body).position,
+      html_computed_overflow: getComputedStyle(document.documentElement).overflow,
+      html_computed_position: getComputedStyle(document.documentElement).position,
+      root_className: root?.className,
+      root_style_attr: root?.getAttribute('style'),
+      root_computed_height: root ? getComputedStyle(root).height : null,
+      root_computed_overflow: root ? getComputedStyle(root).overflow : null,
+      root_computed_position: root ? getComputedStyle(root).position : null,
+    });
+    
+    // [SCROLL_DIAG:HITTEST] 중앙에 오버레이가 있는지 확인
+    const centerElement = document.elementFromPoint(window.innerWidth / 2, window.innerHeight / 2);
+    console.log('[SCROLL_DIAG:HITTEST]', {
+      centerElement_tagName: centerElement?.tagName,
+      centerElement_className: centerElement?.className,
+      centerElement_id: (centerElement as HTMLElement)?.id,
+    });
+  }, []);
+  
+  // 🔍 V654.1: 스크롤 컨테이너 상태 로그
+  useEffect(() => {
+    const wrapper = shareWrapperRef.current;
+    if (wrapper) {
+      const computedStyle = getComputedStyle(wrapper);
+      const canScroll = wrapper.scrollHeight > wrapper.clientHeight && 
+                        (computedStyle.overflowY === 'auto' || computedStyle.overflowY === 'scroll');
+      console.log('[SCROLL_DIAG:CONTAINER]', {
+        clientHeight: wrapper.clientHeight,
+        scrollHeight: wrapper.scrollHeight,
+        scrollTop: wrapper.scrollTop,
+        overflowY: computedStyle.overflowY,
+        height: computedStyle.height,
+        maxHeight: computedStyle.maxHeight,
+        scrollable: canScroll,
+        scrollHeight_gt_clientHeight: wrapper.scrollHeight > wrapper.clientHeight,
+      });
+    }
+  }, [sharedData]);
+  
+  // 🔍 V654.1: 휠 이벤트 가로채기 확인
+  useEffect(() => {
+    const wrapper = shareWrapperRef.current;
+    
+    const handleWheel = (e: WheelEvent) => {
+      console.log('[SCROLL_DIAG:EVENT] wheel', {
+        target_tagName: (e.target as HTMLElement)?.tagName,
+        target_className: (e.target as HTMLElement)?.className?.slice?.(0, 100),
+        currentTarget_tagName: (e.currentTarget as HTMLElement)?.tagName,
+        defaultPrevented: e.defaultPrevented,
+        cancelable: e.cancelable,
+        deltaY: e.deltaY,
+      });
+    };
+    
+    const handleTouchMove = (e: TouchEvent) => {
+      console.log('[SCROLL_DIAG:EVENT] touchmove', {
+        target_tagName: (e.target as HTMLElement)?.tagName,
+        target_className: (e.target as HTMLElement)?.className?.slice?.(0, 100),
+        defaultPrevented: e.defaultPrevented,
+        cancelable: e.cancelable,
+      });
+    };
+    
+    // document 레벨에서 캡처 (어디서 막히는지 확인)
+    document.addEventListener('wheel', handleWheel, { passive: true, capture: true });
+    document.addEventListener('touchmove', handleTouchMove, { passive: true, capture: true });
+    
+    return () => {
+      document.removeEventListener('wheel', handleWheel, { capture: true });
+      document.removeEventListener('touchmove', handleTouchMove, { capture: true });
+    };
+  }, []);
+
   // 🎬 V165.7 + V654: 스크롤 보장 - CallNAsk에서 남아있을 수 있는 scroll-lock 해제
   useEffect(() => {
     // SharePage에서는 callnask-scroll-lock 클래스가 없어야 함
     document.documentElement.classList.remove('callnask-scroll-lock');
-    // V654: body와 html의 스크롤 차단 스타일 강제 제거
-    document.body.style.cssText = 'overflow: auto !important; height: auto !important; position: static !important;';
+    // V654: body와 html과 #root의 스크롤 차단 스타일 강제 제거
+    document.body.style.cssText = 'overflow: auto !important; height: auto !important; position: static !important; width: auto !important;';
     document.documentElement.style.cssText = 'overflow: auto !important; height: auto !important; position: static !important;';
+    const root = document.querySelector('#root') as HTMLElement;
+    if (root) {
+      root.style.cssText = 'height: auto !important; overflow: visible !important; position: static !important;';
+    }
+    
+    console.log('[SCROLL_DIAG:AFTER_FIX]', {
+      body_computed_overflow: getComputedStyle(document.body).overflow,
+      body_computed_position: getComputedStyle(document.body).position,
+      html_computed_overflow: getComputedStyle(document.documentElement).overflow,
+      root_computed_height: root ? getComputedStyle(root).height : null,
+      root_computed_overflow: root ? getComputedStyle(root).overflow : null,
+    });
     
     return () => {
       // 정리 시에는 기본값으로 복원
       document.body.style.cssText = '';
       document.documentElement.style.cssText = '';
+      if (root) {
+        root.style.cssText = '';
+      }
     };
   }, []);
   
@@ -1209,7 +1309,7 @@ export default function SharePage() {
   }
 
   return (
-    <div className={NOVEL_STYLE.wrapper}>
+    <div ref={shareWrapperRef} className={NOVEL_STYLE.wrapper}>
       {/* 📖 V529.2: 상단 프레임 - myDelu 로고(좌) + 좋아요/닉네임/공유(우) - V562: CallNAsk 테마 통일 */}
       <div className="fixed top-0 left-0 right-0 z-50 border-b border-purple-300 bg-[#D8D0F0]/95 backdrop-blur-sm">
         <div className="px-4 py-3 max-w-4xl mx-auto">
