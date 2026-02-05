@@ -3140,10 +3140,10 @@ export default function CallNAskUnified({
   // 🎯 Task 3: activeRequestId 기반 추천 질문 매칭
   const activeRequestIdRef = useRef<string | null>(null);
   const [isAwaitingSuggestedQuestions, setIsAwaitingSuggestedQuestions] =
+    useState(false);
   // 🔍 V656: 스트리밍 판정 로그용 ref
   const streamRequestIdRef = useRef<string | null>(null);
   const streamStartTimeRef = useRef<number>(0);
-    useState(false);
   const suggestedQuestionsFallbackTimerRef = useRef<ReturnType<
     typeof setTimeout
   > | null>(null);
