@@ -19123,7 +19123,7 @@ export default function CallNAskUnified({
         {/* 1. 상단 Hero 영역 - Terminal Style (고정: 스크롤 영향 없음) */}
         {/* 📖 V133.0: 시나리오 모드 헤더 - 다크 페이퍼 테마 적용 */}
         <div
-          className={`sticky top-0 z-50 border-b ${selectedGenre && viewMode !== "HOME" ? "border-purple-300 bg-[#14152A]/95 backdrop-blur-sm" : "border-purple-200 bg-[#14152A]"}`}
+          className={`sticky top-0 z-50 ${selectedGenre && viewMode !== "HOME" ? " bg-[#14152A]/95 backdrop-blur-sm" : "bg-[#14152A]"}`}
         >
           <div className="px-4 py-4 space-y-4 max-w-6xl mx-auto bg-[#14152A]">
             {/* 랜딩 페이지: 로고 + 검색창 */}
@@ -23957,7 +23957,7 @@ export default function CallNAskUnified({
         {/* 3. 하단 영역 (질문 입력 및 흥미 유발) - 고정: 스크롤 영향 없음 */}
         {/* 📖 V133.0: 시나리오 모드 푸터 - 다크 페이퍼 테마 적용 */}
         <div
-          className={`border-t overflow-x-hidden ${selectedGenre && viewMode !== "HOME" ? "border-purple-200 bg-[#14152A]/95" : "border-purple-200 bg-[#14152A]"} ${viewMode === "HOME" && isMyDeluHomeEnabled() ? "hidden" : ""}`}
+          className={`border-t overflow-x-hidden ${selectedGenre && viewMode !== "HOME" ? "bg-[#14152A]/95" : "bg-[#14152A]"} ${viewMode === "HOME" && isMyDeluHomeEnabled() ? "hidden" : ""}`}
         >
           <div className="max-w-6xl mx-auto space-y-3 p-4">
             {/* 🎬 V520.22: HOME 뷰 - 고정 액션 바 (보관함 + AI 채우기/Next) - V640: MyDeluHome 활성화시 숨김 */}
