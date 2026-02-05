@@ -123,6 +123,13 @@ await registerRoutes(app);
 app.use("/api/sse", sseRouter);
 
 app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
+  // 🔧 V655: SSE 응답이 이미 시작된 경우 JSON 응답 금지
+  if (res.headersSent) {
+    console.warn('[⚠️ ERR_HANDLER] headers already sent, skipping JSON response');
+    console.error('[⚠️ ERR_HANDLER] Error occurred after headers sent:', err.message || err);
+    return; // JSON 응답 없이 종료
+  }
+  
   const status = err.status || err.statusCode || 500;
   const message = err.message || "Internal Server Error";
 
