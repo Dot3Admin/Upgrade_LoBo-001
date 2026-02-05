@@ -530,15 +530,12 @@ export function MyDeluHome({
             className="h-full flex flex-col relative"
             style={{ 
               background: (isGenreExpanded || isPlotExpanded) 
-                ? "rgba(78,36,60,0.92)"
-                : "rgba(64,28,50,0.86)",
-              backgroundImage: (isGenreExpanded || isPlotExpanded)
-                ? "linear-gradient(180deg, rgba(255,255,255,0.10) 0%, rgba(255,255,255,0.00) 55%)"
-                : "linear-gradient(180deg, rgba(255,255,255,0.06) 0%, rgba(255,255,255,0.00) 55%)",
+                ? "#4A2438"
+                : "#3A1C2E",
               borderRadius: "0",
               boxShadow: (isGenreExpanded || isPlotExpanded) 
-                ? "0 18px 44px rgba(0,0,0,0.50)"
-                : "0 12px 32px rgba(0,0,0,0.42)",
+                ? "0 12px 32px rgba(0,0,0,0.45)"
+                : "0 2px 10px rgba(0,0,0,0.18)",
               transition: "all 0.2s ease-out"
             }}
           >
@@ -548,8 +545,7 @@ export function MyDeluHome({
               <div 
                 className="flex items-center justify-between px-4 py-3"
                 style={{ 
-                  background: "rgba(181,107,255,0.16)",
-                  boxShadow: "inset 0 -1px 0 linear-gradient(90deg, rgba(255,255,255,0.08), rgba(255,255,255,0.02))" 
+                  background: "linear-gradient(180deg, rgba(255,255,255,0.06) 0%, rgba(255,255,255,0) 100%)"
                 }}
               >
                 <button
@@ -577,9 +573,7 @@ export function MyDeluHome({
                   hasMinCharacters ? "cursor-pointer" : "cursor-not-allowed"
                 }`}
                 style={{ 
-                  background: (isGenreExpanded || isPlotExpanded) 
-                    ? "rgba(181,107,255,0.16)" 
-                    : "rgba(181,107,255,0.10)"
+                  background: "linear-gradient(180deg, rgba(255,255,255,0.06) 0%, rgba(255,255,255,0) 100%)"
                 }}
                 onClick={handleGenreCardClick}
                 data-testid="button-genre-header"
@@ -760,17 +754,17 @@ export function MyDeluHome({
                       className="w-full px-4 py-3 text-left transition-all"
                       style={{
                         background: selectedPreset?.id === preset.id 
-                          ? "rgba(255,255,255,0.08)" 
-                          : "transparent"
+                          ? "#5A2D45" 
+                          : "#3F1F33"
                       }}
                       onMouseEnter={(e) => {
                         if (selectedPreset?.id !== preset.id) {
-                          e.currentTarget.style.background = "rgba(255,255,255,0.06)";
+                          e.currentTarget.style.background = "#4F2840";
                         }
                       }}
                       onMouseLeave={(e) => {
                         if (selectedPreset?.id !== preset.id) {
-                          e.currentTarget.style.background = "transparent";
+                          e.currentTarget.style.background = "#3F1F33";
                         }
                       }}
                       data-testid={`button-preset-${preset.id}`}
