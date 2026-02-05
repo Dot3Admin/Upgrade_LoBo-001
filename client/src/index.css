@@ -2,6 +2,154 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ========================================================================
+   🎨 V656: 반응형 디자인 토큰 시스템
+   브레이크포인트: compact(<=390) | phone(391-480) | large(481-720) | wide(>=721)
+   ======================================================================== */
+
+:root {
+  /* === 브레이크포인트 참조용 (JS에서 사용) === */
+  --bp-compact: 390px;
+  --bp-phone: 480px;
+  --bp-large: 720px;
+  
+  /* === 스페이싱 토큰 (phone 기준 - iPhone 15 Pro Max) === */
+  --space-xs: 4px;
+  --space-sm: 8px;
+  --space-md: 12px;
+  --space-lg: 16px;
+  --space-xl: 20px;
+  --space-2xl: 24px;
+  --space-3xl: 32px;
+  
+  /* === 라운드 토큰 === */
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --radius-xl: 20px;
+  --radius-2xl: 24px;
+  --radius-full: 9999px;
+  
+  /* === 타이포그래피 토큰 (clamp 기반) === */
+  --text-xs: clamp(10px, 2.8vw, 12px);
+  --text-sm: clamp(12px, 3.2vw, 14px);
+  --text-base: clamp(14px, 3.6vw, 16px);
+  --text-lg: clamp(16px, 4vw, 18px);
+  --text-xl: clamp(18px, 4.5vw, 20px);
+  --text-2xl: clamp(20px, 5vw, 24px);
+  --text-3xl: clamp(24px, 6vw, 28px);
+  
+  /* === 라인하이트 === */
+  --leading-tight: 1.25;
+  --leading-normal: 1.5;
+  --leading-relaxed: 1.625;
+  
+  /* === 컨트롤 높이 (터치 최소 44px 보장) === */
+  --control-h-sm: clamp(36px, 9vw, 40px);
+  --control-h-md: clamp(40px, 10vw, 48px);
+  --control-h-lg: clamp(44px, 11vw, 56px);
+  
+  /* === 칩/태그 높이 === */
+  --chip-h: clamp(28px, 7vw, 36px);
+  --chip-px: clamp(10px, 2.5vw, 14px);
+  
+  /* === 아이콘 크기 === */
+  --icon-sm: clamp(16px, 4vw, 20px);
+  --icon-md: clamp(20px, 5vw, 24px);
+  --icon-lg: clamp(24px, 6vw, 32px);
+  
+  /* === CTA 버튼 === */
+  --cta-h: clamp(48px, 12vw, 56px);
+  --cta-text: clamp(14px, 3.6vw, 16px);
+  
+  /* === 카드 패딩 === */
+  --card-px: clamp(12px, 3vw, 20px);
+  --card-py: clamp(12px, 3vw, 16px);
+  
+  /* === UI 스케일 (미세 조정용) === */
+  --ui-scale: 1;
+}
+
+/* === compact 구간 (<=390px): iPhone X/SE급 최악 구간 === */
+@media (max-width: 390px) {
+  :root {
+    --space-lg: 12px;
+    --space-xl: 16px;
+    --space-2xl: 20px;
+    --space-3xl: 24px;
+    
+    --radius-lg: 12px;
+    --radius-xl: 16px;
+    --radius-2xl: 20px;
+    
+    --control-h-sm: 36px;
+    --control-h-md: 40px;
+    --control-h-lg: 44px;
+    
+    --chip-h: 28px;
+    --chip-px: 10px;
+    
+    --cta-h: 44px;
+    
+    --card-px: 12px;
+    --card-py: 10px;
+    
+    --ui-scale: 0.92;
+  }
+}
+
+/* === phone 구간 (391-480px): 기본 모바일 === */
+@media (min-width: 391px) and (max-width: 480px) {
+  :root {
+    --ui-scale: 1;
+  }
+}
+
+/* === large 구간 (481-720px): 큰 폰/작은 태블릿/폴더 접힘 === */
+@media (min-width: 481px) and (max-width: 720px) {
+  :root {
+    --space-lg: 18px;
+    --space-xl: 22px;
+    --space-2xl: 28px;
+    
+    --control-h-md: 52px;
+    --control-h-lg: 60px;
+    
+    --chip-h: 38px;
+    
+    --cta-h: 56px;
+    
+    --card-px: 20px;
+    --card-py: 18px;
+    
+    --ui-scale: 1.05;
+  }
+}
+
+/* === wide 구간 (>=721px): 태블릿/폴더 펼침 === */
+@media (min-width: 721px) {
+  :root {
+    --space-lg: 20px;
+    --space-xl: 24px;
+    --space-2xl: 32px;
+    --space-3xl: 40px;
+    
+    --control-h-md: 56px;
+    --control-h-lg: 64px;
+    
+    --chip-h: 40px;
+    
+    --cta-h: 60px;
+    
+    --card-px: 24px;
+    --card-py: 20px;
+    
+    --ui-scale: 1.1;
+  }
+}
+
+/* ======================================================================== */
+
 /* 🌐 V532: 글로벌 폰트 스택 - Noto Sans 시리즈로 10개 언어 지원 */
 * {
   font-family: 'Noto Sans', 'Noto Sans KR', 'Noto Sans JP', 'Noto Sans SC', 'Noto Sans Thai', 'Noto Sans Devanagari', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
@@ -51,6 +199,54 @@ html.callnask-scroll-lock #root {
 }
 
 @layer utilities {
+  /* === V656: 토큰 기반 유틸리티 클래스 === */
+  
+  /* 텍스트 크기 */
+  .text-token-xs { font-size: var(--text-xs); }
+  .text-token-sm { font-size: var(--text-sm); }
+  .text-token-base { font-size: var(--text-base); }
+  .text-token-lg { font-size: var(--text-lg); }
+  .text-token-xl { font-size: var(--text-xl); }
+  .text-token-2xl { font-size: var(--text-2xl); }
+  .text-token-3xl { font-size: var(--text-3xl); }
+  
+  /* 컨트롤 높이 */
+  .h-control-sm { height: var(--control-h-sm); min-height: var(--control-h-sm); }
+  .h-control-md { height: var(--control-h-md); min-height: var(--control-h-md); }
+  .h-control-lg { height: var(--control-h-lg); min-height: var(--control-h-lg); }
+  
+  /* 칩/태그 */
+  .h-chip { height: var(--chip-h); }
+  .px-chip { padding-left: var(--chip-px); padding-right: var(--chip-px); }
+  
+  /* 카드 패딩 */
+  .px-card { padding-left: var(--card-px); padding-right: var(--card-px); }
+  .py-card { padding-top: var(--card-py); padding-bottom: var(--card-py); }
+  .p-card { padding: var(--card-py) var(--card-px); }
+  
+  /* 스페이싱 */
+  .gap-token-xs { gap: var(--space-xs); }
+  .gap-token-sm { gap: var(--space-sm); }
+  .gap-token-md { gap: var(--space-md); }
+  .gap-token-lg { gap: var(--space-lg); }
+  .gap-token-xl { gap: var(--space-xl); }
+  
+  /* 라운드 */
+  .rounded-token-sm { border-radius: var(--radius-sm); }
+  .rounded-token-md { border-radius: var(--radius-md); }
+  .rounded-token-lg { border-radius: var(--radius-lg); }
+  .rounded-token-xl { border-radius: var(--radius-xl); }
+  .rounded-token-2xl { border-radius: var(--radius-2xl); }
+  
+  /* CTA 버튼 */
+  .h-cta { height: var(--cta-h); min-height: var(--cta-h); }
+  .text-cta { font-size: var(--cta-text); }
+  
+  /* 아이콘 */
+  .size-icon-sm { width: var(--icon-sm); height: var(--icon-sm); }
+  .size-icon-md { width: var(--icon-md); height: var(--icon-md); }
+  .size-icon-lg { width: var(--icon-lg); height: var(--icon-lg); }
+  
   /* 🌐 V532: 유연한 버튼 너비 - 긴 텍스트 언어(포르투갈어 등) 지원 */
   .btn-flexible {
     min-width: auto !important;
