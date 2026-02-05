@@ -21852,6 +21852,7 @@ Output only valid JSON, no additional text.`;
 
   // 🔓 SSE endpoint for real-time updates (authentication removed to allow guest/embed connections)
   // Guest users on /callnask and /embed paths need SSE for suggested questions broadcasts
+  // 🔧 V655: subscribe query param 지원 - /events?subscribe=gc_123&clientId=xxx
   app.get('/events', (req: any, res) => {
     const origin = req.headers.origin || req.headers.referer;
     res.writeHead(200, {
@@ -21871,20 +21872,49 @@ Output only valid JSON, no additional text.`;
     const lastEventIdHeader = req.headers['last-event-id'];
     const lastEventId = lastEventIdHeader ? parseInt(lastEventIdHeader as string, 10) : 0;
     
-    console.log(`SSE client connected, Last-Event-ID: ${lastEventId}, total clients: ${sseClients.size + 1}`);
+    // 🔧 V655: clientId 생성 또는 재사용
+    const providedClientId = req.query.clientId as string | undefined;
+    const clientId = providedClientId || `cli_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    
+    // 🔧 V655: 초기 구독 roomKey (쉼표로 여러개 가능)
+    const subscribeParam = req.query.subscribe as string | undefined;
+    const initialRooms = new Set<string>();
+    if (subscribeParam) {
+      subscribeParam.split(',').forEach(room => {
+        if (room.trim()) {
+          initialRooms.add(room.trim());
+        }
+      });
+    }
+    
+    console.log(`SSE client connected, clientId=${clientId}, Last-Event-ID: ${lastEventId}, initialRooms=${Array.from(initialRooms).join(',') || 'none'}, total clients: ${sseClients.size + 1}`);
 
     // Create client object with metadata
     const client: SSEClient = {
       response: res,
-      lastEventId: lastEventId || 0
+      lastEventId: lastEventId || 0,
+      clientId,
+      subscribedRooms: initialRooms,
+      createdAt: Date.now()
     };
 
     // Add client to the set
     sseClients.add(client);
 
-    // 🆔 Send initial connection message with Event ID
+    // 🔧 V655: 서버 인스턴스 ID 가져오기
+    const { getServerInstanceId } = require('./broadcast');
+    const serverInstanceId = getServerInstanceId();
+
+    // 🆔 Send initial connection message with Event ID and clientId
     const connectionEventId = getNextEventId();
-    res.write(`id: ${connectionEventId}\ndata: {"type":"connected","eventId":${connectionEventId}}\n\n`);
+    const connectedPayload = {
+      type: 'connected',
+      eventId: connectionEventId,
+      clientId,
+      serverInstanceId,
+      ts: Date.now()
+    };
+    res.write(`id: ${connectionEventId}\ndata: ${JSON.stringify(connectedPayload)}\n\n`);
     
     // 🚀 즉시 플러시 (버퍼링 방지)
     if (res.flush) {
@@ -21892,8 +21922,49 @@ Output only valid JSON, no additional text.`;
     }
     
     client.lastEventId = connectionEventId;
+    
+    // 🔧 V655: 초기 구독된 room들에 대해 ACK 전송
+    if (initialRooms.size > 0) {
+      for (const roomKey of initialRooms) {
+        const ackEventId = getNextEventId();
+        const ackData = {
+          type: 'sse_subscribed_ack',
+          eventId: ackEventId,
+          roomKey,
+          serverInstanceId,
+          ts: Date.now(),
+          clientId,
+          timestamp: new Date().toISOString()
+        };
+        res.write(`id: ${ackEventId}\ndata: ${JSON.stringify(ackData)}\n\n`);
+        if (res.flush) {
+          res.flush();
+        }
+        console.log(`[SSE_ACK_SENT] roomKey=${roomKey}, clientId=${clientId}, eventId=${ackEventId}`);
+      }
+    }
 
     // 🔄 Keep-alive 하트비트 (15초마다) - 연결 유지
+    const heartbeat = setInterval(() => {
+      try {
+        res.write(':heartbeat\n\n');
+        if (res.flush) {
+          res.flush();
+        }
+      } catch (error) {
+        console.log('[💔 HEARTBEAT] 하트비트 실패 - 연결 종료');
+        clearInterval(heartbeat);
+        sseClients.delete(client);
+      }
+    }, 15000);
+
+    // Handle client disconnect
+    req.on('close', () => {
+      sseClients.delete(client);
+      console.log(`SSE client disconnected, clientId=${clientId}, remaining clients:`, sseClients.size);
+      clearInterval(heartbeat);
+    });
+  });
     const heartbeat = setInterval(() => {
       try {
         res.write(':heartbeat\n\n');
