@@ -741,9 +741,9 @@ export function MyDeluHome({
                 </button>
               </div>
             ) : (
-              /* 장르 선택 헤더 */
+              /* 장르 선택 헤더 - V658.1: 높이 낮춤 */
               <div 
-                className={`flex items-center justify-between px-4 py-3 ${
+                className={`flex items-center justify-between px-4 py-2 ${
                   hasMinCharacters ? "cursor-pointer" : "cursor-not-allowed"
                 }`}
                 style={{ 
@@ -992,9 +992,9 @@ export function MyDeluHome({
             onClick={handlePlotCardClick}
             data-testid="button-plot-card"
           >
-            {/* 헤더 - 새로고침 버튼 포함 */}
+            {/* 헤더 - 새로고침 버튼 포함 - V658.1: 높이 높임 */}
             <div 
-              className="flex items-center justify-between px-4 py-3"
+              className="flex items-center justify-between px-4 py-4"
               style={{ 
                 background: isPlotExpanded ? "#564570" : "#463860"
               }}
