@@ -1197,7 +1197,7 @@ function SettingDropdown({
                 minHeight: "48px",
                 maxHeight: "96px",
                 borderRadius: "16px",
-                boxShadow: "0 0 0 2px #B56BFF, 0 0 0 6px rgba(181,107,255,0.18), 0 4px 12px rgba(0,0,0,0.30)"
+                boxShadow: "0 4px 12px rgba(0,0,0,0.30)"
               }}
               rows={1}
               onInput={(e) => {
