@@ -681,7 +681,20 @@ export default function SharePage() {
       const url = storedUuid 
         ? `/api/share/${shareId}?visitorUuid=${storedUuid}`
         : `/api/share/${shareId}`;
+      
+      // 🔍 V654.3: API 호출 로그
+      console.error("[SHAREPAGE:API_FETCH]", { url, shareId, ts: Date.now() });
+      
       const response = await fetch(url);
+      
+      // 🔍 V654.3: API 응답 로그
+      console.error("[SHAREPAGE:API_RESPONSE]", { 
+        status: response.status, 
+        ok: response.ok,
+        shareId,
+        ts: Date.now() 
+      });
+      
       if (!response.ok) {
         const errorData = await response.json();
         // V260: 비공개 콘텐츠 처리
@@ -754,11 +767,17 @@ export default function SharePage() {
 
   // 🔓 V654.2: 1차 핫픽스 - SharePage 진입 시 강제 스크롤 언락
   const shareWrapperRef = useRef<HTMLDivElement>(null);
+  const [mountTimestamp] = useState(() => Date.now());
   
-  // 진입 즉시 (paint 전) 강제 언락
+  // 🔍 V654.3: SharePage 마운트 확정 로그 (console.error로 눈에 띄게)
   useLayoutEffect(() => {
+    console.error("[SHAREPAGE:ENTRY]", { 
+      href: window.location.href, 
+      shareId,
+      ts: Date.now() 
+    });
     hardUnlockDocumentScroll("SHAREPAGE:ENTRY");
-  }, []);
+  }, [shareId]);
   
   // 🔍 V654.2: 2차 진단 - 200ms/1000ms 후 다시 락이 걸리는지 확인
   useEffect(() => {
@@ -1265,6 +1284,13 @@ export default function SharePage() {
 
   return (
     <div ref={shareWrapperRef} className={NOVEL_STYLE.wrapper}>
+      {/* 🔍 V654.3: 디버그 배지 - SharePage 마운트 확정용 */}
+      <div 
+        className="fixed bottom-2 left-2 z-[9999] bg-green-600 text-white text-xs px-2 py-1 rounded shadow-lg font-mono"
+        data-testid="debug-sharepage-badge"
+      >
+        SharePage Mounted ✅ / {shareId?.slice(0, 8)}... / {mountTimestamp}
+      </div>
       {/* 📖 V529.2: 상단 프레임 - myDelu 로고(좌) + 좋아요/닉네임/공유(우) - V562: CallNAsk 테마 통일 */}
       <div className="fixed top-0 left-0 right-0 z-50 border-b border-purple-300 bg-[#D8D0F0]/95 backdrop-blur-sm">
         <div className="px-4 py-3 max-w-4xl mx-auto">
