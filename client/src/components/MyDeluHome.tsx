@@ -1091,13 +1091,16 @@ function SettingDropdown({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [isOpen, setOpenDropdown]);
   
-  // 드롭다운 방향 결정 (위/아래)
+  // 드롭다운 방향 결정 (위/아래) - "이야기, 살짝 엿볼까?" 카드 고려
   useEffect(() => {
     if (isOpen && dropdownRef.current) {
       const rect = dropdownRef.current.getBoundingClientRect();
-      const spaceBelow = window.innerHeight - rect.bottom;
-      const menuHeight = 200; // 예상 메뉴 높이
-      setOpenUpward(spaceBelow < menuHeight && rect.top > menuHeight);
+      // 화면 하단에서 플롯 카드 헤더(약 80px) + 버튼 영역(약 80px)을 제외한 공간
+      const plotCardOffset = 180;
+      const spaceBelow = window.innerHeight - rect.bottom - plotCardOffset;
+      const menuHeight = 180;
+      // 아래쪽 공간이 부족하면 위로 열기
+      setOpenUpward(spaceBelow < menuHeight);
     }
   }, [isOpen]);
   
@@ -1243,15 +1246,16 @@ function SettingDropdown({
         {isOpen && (
           <div 
             ref={menuRef}
-            className={`absolute left-0 right-0 rounded-lg dropdown-menu-scroll ${
+            className={`absolute left-0 right-0 rounded-lg ${
               openUpward ? 'bottom-full mb-1' : 'top-full mt-1'
             }`}
             style={{ 
               background: "#151733",
               boxShadow: "0 16px 40px rgba(0,0,0,0.55)",
-              zIndex: 9999,
-              maxHeight: "170px",
-              overflowY: "auto"
+              zIndex: 99999,
+              maxHeight: "155px",
+              overflowY: "scroll",
+              WebkitOverflowScrolling: "touch"
             }}
           >
             {options.filter(o => o.value !== 'custom').map((option) => {

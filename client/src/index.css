@@ -75,23 +75,26 @@ html.callnask-scroll-lock #root {
     display: none;  /* Chrome, Safari, Opera */
   }
 
-  /* 드롭다운 메뉴 스크롤바 스타일 */
-  .dropdown-menu-scroll {
-    scrollbar-width: thin;
-    scrollbar-color: rgba(181,107,255,0.5) transparent;
+  /* 드롭다운 메뉴 스크롤바 스타일 - 항상 표시 */
+  [style*="overflow-y: scroll"] {
+    scrollbar-width: thin !important;
+    scrollbar-color: rgba(181,107,255,0.6) rgba(21,23,51,0.3) !important;
   }
-  .dropdown-menu-scroll::-webkit-scrollbar {
-    width: 6px;
+  [style*="overflow-y: scroll"]::-webkit-scrollbar {
+    width: 8px !important;
+    display: block !important;
   }
-  .dropdown-menu-scroll::-webkit-scrollbar-track {
-    background: transparent;
+  [style*="overflow-y: scroll"]::-webkit-scrollbar-track {
+    background: rgba(21,23,51,0.3) !important;
+    border-radius: 4px !important;
   }
-  .dropdown-menu-scroll::-webkit-scrollbar-thumb {
-    background: rgba(181,107,255,0.5);
-    border-radius: 3px;
+  [style*="overflow-y: scroll"]::-webkit-scrollbar-thumb {
+    background: rgba(181,107,255,0.6) !important;
+    border-radius: 4px !important;
+    min-height: 30px !important;
   }
-  .dropdown-menu-scroll::-webkit-scrollbar-thumb:hover {
-    background: rgba(181,107,255,0.7);
+  [style*="overflow-y: scroll"]::-webkit-scrollbar-thumb:hover {
+    background: rgba(181,107,255,0.8) !important;
   }
 
   /* 🎯 Step 219/220: Smooth fade animations for loading sequence */
