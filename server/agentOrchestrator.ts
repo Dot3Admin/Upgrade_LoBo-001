@@ -3657,8 +3657,11 @@ ${hasAnyCanonLock ? `   - Canon Lock characters: May use biblical expressions
                     // 🌊 증분만 브로드캐스트
                     const { broadcastWithEventId } = await import('./broadcast');
                     const agentAny = matchedAgent as any;
+                    // 🔧 V655: roomKey 추가
+                    const roomKey = `gc_${groupChatId}`;
                     broadcastWithEventId('agent_streaming_chunk', {
                       groupChatId,
+                      roomKey, // 🔧 V655: roomKey 추가
                       agentId: matchedAgent.id,
                       agentName: matchedAgent.name,
                       agentIcon: agentAny.icon || '🤖',

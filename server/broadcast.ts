@@ -559,8 +559,12 @@ export function broadcastStreamingChunk(
   
   console.log(`[🔧 V641.21 SEQ] group=${groupChatId} turn=${data.userTurnId} seq=${seq} len=${contentLen}`);
   
+  // 🔧 V655: roomKey 추가 (gc_{groupChatId} 형식)
+  const roomKey = `gc_${groupChatId}`;
+  
   return broadcastWithEventId('agent_streaming_chunk', {
     groupChatId,
+    roomKey, // 🔧 V655: roomKey 추가
     agentId: effectiveAgentId,
     agentName: data.agentName,
     agentIcon: data.agentIcon || '🎙️',
