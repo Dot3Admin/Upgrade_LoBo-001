@@ -654,18 +654,18 @@ export function MyDeluHome({
                       <button
                         type="button"
                         onClick={() => handleRemoveCharacter(idx)}
-                        className="flex items-center justify-center rounded-full transition-colors -mr-2"
+                        className="relative flex items-center justify-center transition-colors ml-1"
                         style={{ 
                           color: "#B8AFD1",
-                          width: "44px",
-                          height: "44px",
-                          marginLeft: "-8px"
+                          width: "16px",
+                          height: "16px"
                         }}
                         onMouseEnter={(e) => { e.currentTarget.style.color = "#FF2D8D"; }}
                         onMouseLeave={(e) => { e.currentTarget.style.color = "#B8AFD1"; }}
                         data-testid={`button-remove-character-${idx}`}
                       >
-                        <X className="w-4 h-4" />
+                        <X className="w-3 h-3" />
+                        <span className="absolute inset-0 -m-3.5" style={{ minWidth: "44px", minHeight: "44px" }} />
                       </button>
                     </div>
                   ))}
