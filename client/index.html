@@ -20,13 +20,20 @@
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@300;400;500;600;700&subset=latin,latin-ext,cyrillic,cyrillic-ext&family=Noto+Sans+JP:wght@300;400;500;600;700&family=Noto+Sans+KR:wght@300;400;500;600;700&family=Noto+Sans+SC:wght@300;400;500;600;700&family=Noto+Sans+Thai:wght@300;400;500;600;700&family=Noto+Sans+Devanagari:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <style>
-      /* V165.8: 기본 스타일 - 스크롤 허용 (SharePage 등 일반 페이지용) */
-      html, body, #root {
+      /* V165.8 + V654: 기본 스타일 - 스크롤 허용 (SharePage 등 일반 페이지용) */
+      html, body {
         background-color: #0B0E14;
         min-height: 100%;
+        height: auto;
+        overflow: auto;
+        position: static;
         overscroll-behavior-y: none;
         -webkit-overflow-scrolling: touch;
         touch-action: pan-x pan-y;
+      }
+      #root {
+        background-color: #0B0E14;
+        min-height: 100%;
       }
       /* CallNAsk 전용 스크롤 잠금 - JavaScript로 클래스 추가 시에만 적용 */
       html.callnask-scroll-lock,
