@@ -345,7 +345,7 @@ export function MyDeluHome({
           }}
         >
           <div 
-            className="h-full flex flex-col overflow-hidden relative"
+            className="h-full flex flex-col overflow-visible relative"
             style={{ 
               background: "linear-gradient(180deg, rgba(181,107,255,0.10) 0%, rgba(0,0,0,0) 45%), #1E1B2E",
               borderRadius: "20px 20px 0 0",
@@ -477,7 +477,7 @@ export function MyDeluHome({
 
         {/* 장르 선택 카드 (중간 레이어 - z-20) */}
         <div 
-          className="absolute inset-x-0 z-20 mx-4 overflow-hidden"
+          className="absolute inset-x-0 z-20 mx-4 overflow-visible"
           style={{ 
             top: (isGenreExpanded || isPlotExpanded) ? "72px" : "auto",
             bottom: "0px", 
@@ -719,7 +719,7 @@ export function MyDeluHome({
 
         {/* 줄거리 미리보기 카드 (상단 레이어 - z-30) */}
         <div 
-          className="absolute inset-x-0 z-30 mx-4 overflow-hidden"
+          className="absolute inset-x-0 z-30 mx-4 overflow-visible"
           style={{ 
             bottom: "0px", 
             top: isPlotExpanded ? "128px" : "auto",
