@@ -1243,13 +1243,15 @@ function SettingDropdown({
         {isOpen && (
           <div 
             ref={menuRef}
-            className={`absolute left-0 right-0 rounded-lg max-h-48 overflow-y-auto ${
+            className={`absolute left-0 right-0 rounded-lg dropdown-menu-scroll ${
               openUpward ? 'bottom-full mb-1' : 'top-full mt-1'
             }`}
             style={{ 
               background: "#151733",
               boxShadow: "0 16px 40px rgba(0,0,0,0.55)",
-              zIndex: 9999
+              zIndex: 9999,
+              maxHeight: "170px",
+              overflowY: "auto"
             }}
           >
             {options.filter(o => o.value !== 'custom').map((option) => {
