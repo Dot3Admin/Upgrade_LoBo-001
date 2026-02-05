@@ -697,8 +697,8 @@ export function MyDeluHome({
           <div 
             className={`h-full flex flex-col shadow-lg transition-all ${
               hasMinCharacters 
-                ? "bg-[#F9A9C9] cursor-pointer" 
-                : "bg-[#F9A9C9]/70 cursor-not-allowed"
+                ? "bg-[#2A243E] cursor-pointer" 
+                : "bg-[#2A243E]/70 cursor-not-allowed"
             }`}
             onClick={handlePlotCardClick}
             data-testid="button-plot-card"
@@ -707,13 +707,13 @@ export function MyDeluHome({
             <div className="flex items-center justify-between px-4 py-3 border-b border-[#d4708a]/30">
               <div className="w-10" /> {/* 좌측 여백 */}
               <div className="flex items-center gap-2">
-                <h2 className={`text-lg font-bold ${hasMinCharacters ? "text-[#6b2040]" : "text-[#6b2040]/50"}`}>
+                <h2 className={`text-lg font-bold ${hasMinCharacters ? "text-[#F5F1FF]" : "text-[#F5F1FF]/50"}`}>
                   {t("callnask:myDeluHome.plotTitle")}
                 </h2>
                 {isPlotExpanded ? (
-                  <ChevronDown className={`w-5 h-5 ${hasMinCharacters ? "text-[#8a4060]" : "text-[#6b2040]/50"}`} />
+                  <ChevronDown className={`w-5 h-5 ${hasMinCharacters ? "text-[#8a4060]" : "text-[#F5F1FF]/50"}`} />
                 ) : (
-                  <ChevronUp className={`w-5 h-5 ${hasMinCharacters ? "text-[#8a4060]" : "text-[#6b2040]/50"}`} />
+                  <ChevronUp className={`w-5 h-5 ${hasMinCharacters ? "text-[#8a4060]" : "text-[#F5F1FF]/50"}`} />
                 )}
               </div>
               {/* 새로고침 버튼 - 타이틀 바 우측 */}
@@ -746,7 +746,7 @@ export function MyDeluHome({
                       <div className="w-12 h-12 border-4 border-[#d4708a] border-t-[#8a4060] rounded-full animate-spin" />
                     </div>
                     <div className="text-center">
-                      <p className="text-[#6b2040] font-bold text-lg">{t("callnask:myDeluHome.plot.generating")}</p>
+                      <p className="text-[#F5F1FF] font-bold text-lg">{t("callnask:myDeluHome.plot.generating")}</p>
                       <p className="text-[#8a4060] text-sm mt-1">
                         {t("callnask:myDeluHome.plot.generatingStory", { characters: characters.join(", ") })}
                       </p>
@@ -754,10 +754,10 @@ export function MyDeluHome({
                   </div>
                 ) : (
                   /* 3개 입력 필드 */
-                  <div className="text-[#6b2040] text-sm space-y-4">
+                  <div className="text-[#F5F1FF] text-sm space-y-4">
                     {/* 줄거리 필드 */}
                     <div>
-                      <p className="font-bold text-[#6b2040] mb-2">{t("callnask:myDeluHome.plot.summaryLabel")}</p>
+                      <p className="font-bold text-[#F5F1FF] mb-2">{t("callnask:myDeluHome.plot.summaryLabel")}</p>
                       <div className="bg-white/90 rounded-lg p-3 border border-[#d4708a]/30">
                         <textarea
                           value={plotFields.plotSummary}
@@ -772,7 +772,7 @@ export function MyDeluHome({
 
                     {/* 꼭 보고 싶은 장면 필드 */}
                     <div>
-                      <p className="font-bold text-[#6b2040] mb-2">{t("callnask:myDeluHome.plot.keySceneLabel")}</p>
+                      <p className="font-bold text-[#F5F1FF] mb-2">{t("callnask:myDeluHome.plot.keySceneLabel")}</p>
                       <div className="bg-white/90 rounded-lg p-3 border border-[#d4708a]/30">
                         <textarea
                           value={plotFields.keyScene}
@@ -787,7 +787,7 @@ export function MyDeluHome({
 
                     {/* 텐션 필드 */}
                     <div>
-                      <p className="font-bold text-[#6b2040] mb-2">{t("callnask:myDeluHome.plot.tensionLabel")}</p>
+                      <p className="font-bold text-[#F5F1FF] mb-2">{t("callnask:myDeluHome.plot.tensionLabel")}</p>
                       <div className="bg-white/90 rounded-lg p-3 border border-[#d4708a]/30">
                         <textarea
                           value={plotFields.tension}
