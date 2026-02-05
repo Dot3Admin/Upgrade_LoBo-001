@@ -348,8 +348,8 @@ export function MyDeluHome({
             className="h-full flex flex-col overflow-visible relative"
             style={{ 
               background: "linear-gradient(180deg, #1E1B2E 0%, #151733 100%)",
-              borderRadius: "18px 18px 0 0",
-              boxShadow: "0 12px 30px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.03)"
+              borderRadius: "20px 20px 0 0",
+              boxShadow: "0 12px 30px rgba(181,107,255,0.15), 0 4px 12px rgba(0,0,0,0.35)"
             }}
           >
             {/* 이음새 페이드 오버레이 */}
@@ -359,7 +359,8 @@ export function MyDeluHome({
             />
             {/* 카드 헤더 - 클릭하면 장르/줄거리 카드 닫힘 */}
             <div 
-              className="flex items-center justify-center px-4 py-3 border-b border-slate-700/50 cursor-pointer relative bg-[#10122B]"
+              className="flex items-center justify-center px-4 py-3 cursor-pointer relative bg-[#10122B]"
+              style={{ boxShadow: "0 1px 0 rgba(255,255,255,0.03)" }}
               onClick={handleCharacterCardClick}
               data-testid="button-character-header"
             >
@@ -487,7 +488,7 @@ export function MyDeluHome({
             bottom: "0px", 
             height: (isGenreExpanded || isPlotExpanded) ? "auto" : "110px",
             transition: "all 0.15s ease-out",
-            borderRadius: "0 0 20px 20px"
+            borderRadius: "0"
           }}
         >
           <div 
@@ -495,16 +496,18 @@ export function MyDeluHome({
             style={{ 
               background: (isGenreExpanded || isPlotExpanded) 
                 ? "linear-gradient(180deg, #3A0F2E 0%, #2A1028 100%)"
-                : "#151733",
-              boxShadow: (isGenreExpanded || isPlotExpanded) 
-                ? "0 -18px 40px rgba(0,0,0,0.55)"
-                : "0 6px 16px rgba(0,0,0,0.35)"
+                : "linear-gradient(180deg, #1A1830 0%, #151733 100%)",
+              borderRadius: "0",
+              boxShadow: "0 8px 24px rgba(181,107,255,0.12), 0 4px 12px rgba(0,0,0,0.30)"
             }}
           >
             {/* 상단 고정 헤더 - 세부 설정 모드 또는 장르 선택 모드 */}
             {isSettingsOpen ? (
               /* 세부 설정 헤더 */
-              <div className="flex items-center justify-between px-4 py-3 border-b border-white/15 bg-[#10122B]">
+              <div 
+                className="flex items-center justify-between px-4 py-3 bg-[#10122B]"
+                style={{ boxShadow: "0 1px 0 rgba(255,255,255,0.05)" }}
+              >
                 <button
                   type="button"
                   onClick={handleSettingsClose}
@@ -526,9 +529,10 @@ export function MyDeluHome({
             ) : (
               /* 장르 선택 헤더 */
               <div 
-                className={`flex items-center justify-between px-4 py-3 border-b border-white/10 bg-[#10122B] ${
+                className={`flex items-center justify-between px-4 py-3 bg-[#10122B] ${
                   hasMinCharacters ? "cursor-pointer" : "cursor-not-allowed"
                 }`}
+                style={{ boxShadow: "0 1px 0 rgba(255,255,255,0.05)" }}
                 onClick={handleGenreCardClick}
                 data-testid="button-genre-header"
               >
@@ -758,15 +762,20 @@ export function MyDeluHome({
                 : "cursor-not-allowed"
             }`}
             style={{ 
-              background: hasMinCharacters ? "#10122B" : "rgba(16,18,43,0.70)",
-              borderRadius: "18px 18px 0 0",
-              boxShadow: "0 10px 26px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.02)"
+              background: hasMinCharacters 
+                ? "linear-gradient(180deg, #181628 0%, #10122B 100%)" 
+                : "rgba(16,18,43,0.70)",
+              borderRadius: "0 0 20px 20px",
+              boxShadow: "0 8px 24px rgba(181,107,255,0.12), 0 4px 12px rgba(0,0,0,0.30)"
             }}
             onClick={handlePlotCardClick}
             data-testid="button-plot-card"
           >
             {/* 헤더 - 새로고침 버튼 포함 */}
-            <div className="flex items-center justify-between px-4 py-3 border-b border-white/10">
+            <div 
+              className="flex items-center justify-between px-4 py-3"
+              style={{ boxShadow: "0 1px 0 rgba(255,255,255,0.05)" }}
+            >
               <div className="w-10" /> {/* 좌측 여백 */}
               <div className="flex items-center gap-2">
                 <h2 className={`text-lg font-bold ${hasMinCharacters ? "text-[#F5F1FF]" : "text-[#F5F1FF]/50"}`}>
