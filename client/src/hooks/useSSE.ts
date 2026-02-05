@@ -657,6 +657,13 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
           const prevCount = (window as any)[streamCountKey] || 0;
           const newCount = prevCount + 1;
           (window as any)[streamCountKey] = newCount;
+          
+          // 🔍 V620 진단 로그: 프론트엔드 스트리밍 청크 수신
+          if (newCount === 1) {
+            console.log(`[FE_STREAM:FIRST_CHUNK] roomKey=${eventRoomKey || 'unknown'} gid=${gid} chars=${(partialContent as string)?.length || 0}`);
+          } else if (newCount % 10 === 0) {
+            console.log(`[FE_STREAM:CHUNK_N] n=${newCount} gid=${gid}`);
+          }
           if (newCount === 1 || newCount % 10 === 0) {
             console.log(`[📊 V641.31 COUNT] gid=${gid} 스트리밍 chunk: ${newCount}개`);
           }

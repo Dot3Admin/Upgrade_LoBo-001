@@ -10812,6 +10812,11 @@ ${lastScene.cliffhanger}
           
           console.log(`[🎯 Non-Streaming Mode] 비스트리밍 JSON 응답 모드`);
           
+          // 🔍 V620 진단 로그: 요청 진입
+          const ficGenRequestId = `fic_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+          const isCreativeRoute = isCreativeGenreNormalized(scenarioContext?.genre);
+          console.log(`[FIC_GEN:ENTRY] route=/api/gc/${groupChatId}/messages roomKey=gc_${groupChatId} requestId=${ficGenRequestId} isCreative=${isCreativeRoute} genre=${scenarioContext?.genre || 'none'}`);
+          
           // 타이핑 시작 알림
           broadcastGroupChatStatus(groupChatId, 'typing_start');
           

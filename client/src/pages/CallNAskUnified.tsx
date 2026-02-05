@@ -7723,6 +7723,8 @@ export default function CallNAskUnified({
     trackNextSceneConfirm(sceneHistory.length + 1, aiSuggestUsedRef.current, isEdited);
     loadingStartTimeRef.current = Date.now(); // 🚀 GA4: 씬 생성 시간 측정 시작
     chainLengthRef.current += 1; // 체인 카운터 증가
+    // 🔍 V620 진단 로그: 프론트엔드 스트리밍 시작
+    console.log(`[FE_STREAM:START] roomKey=gc_${activeGroupChatId || "unknown"} sceneIndex=${sceneHistory.length + 1}`);
 
     // 🎬 V623.1: Scene 2+ 생성 시 로딩 오버레이 표시
     const initialExpectedTurns = 6;

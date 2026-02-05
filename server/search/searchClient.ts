@@ -11297,6 +11297,9 @@ ${searchContext}
         });
         console.log(`[🎯 V646.10] Creative model config: temperature=0.3, topP=0.9`);
         
+        // 🔍 V620 진단 로그: LLM 호출 직전
+        console.log(`[FIC_GEN:LLM_CALL] fn=generateContentStream provider=gemini streaming=true`);
+        
         for (let attempt = 1; attempt <= apiMaxRetries; attempt++) {
           try {
             console.log(`[🚀 V620.2 STREAMING] 창작 장르 스트리밍 API 호출 시도 ${attempt}/${apiMaxRetries}...`);
@@ -11327,6 +11330,11 @@ ${searchContext}
                 if (chunkCount === 1) {
                   firstChunkTime = Date.now() - streamStartTime;
                   console.log(`[🚀 V620.2] 🎯 TTFT (Time To First Token): ${firstChunkTime}ms`);
+                  // 🔍 V620 진단 로그: 첫 번째 청크
+                  console.log(`[FIC_GEN:CHUNK_FIRST] requestId=${options?.requestId || 'unknown'} chars=${chunkText.length}`);
+                } else if (chunkCount % 10 === 0) {
+                  // 🔍 V620 진단 로그: N번째 청크 (10개마다)
+                  console.log(`[FIC_GEN:CHUNK_N] n=${chunkCount} totalChars=${creativeResponseText.length}`);
                 }
                 
                 creativeResponseText += chunkText;
