@@ -379,8 +379,7 @@ export function MyDeluHome({
                       : "text-[#F5F1FF] hover:bg-[#3A2F55]"
                   }`}
                   style={{ 
-                    background: hasMe ? "rgba(245,241,255,0.03)" : "#2A2342",
-                    boxShadow: hasMe ? "none" : "0 4px 10px rgba(0,0,0,0.35)"
+                    background: hasMe ? "rgba(245,241,255,0.03)" : "#1E1B2E"
                   }}
                   disabled={hasMe}
                   data-testid="button-add-me-home"
@@ -397,10 +396,9 @@ export function MyDeluHome({
                   <button
                     type="button"
                     onClick={onOpenPersonaModal}
-                    className="flex items-center justify-center w-8 h-8 rounded-full text-[#B56BFF] hover:bg-[#3A2F55] transition-all"
+                    className="flex items-center justify-center w-8 h-8 rounded-full text-[#B56BFF] hover:bg-[#2A2342] transition-all"
                     style={{ 
-                      background: "#2A2342",
-                      boxShadow: "0 4px 10px rgba(0,0,0,0.35)"
+                      background: "#1E1B2E"
                     }}
                     title={t("callnask:characters.editProfile")}
                     data-testid="button-edit-profile-home"
@@ -414,12 +412,12 @@ export function MyDeluHome({
             {/* 입력 필드 */}
             <div className="px-4 py-3">
               <div 
-                  className="bg-[#10122B] px-4 py-2 flex items-center justify-center transition-shadow"
+                  className="bg-[#1E1B2E] px-4 py-2 flex items-center justify-center transition-all"
                   style={{ 
                     borderRadius: "12px",
                     boxShadow: inputFocused 
-                      ? "0 0 0 2px #B56BFF, inset 0 0 0 1px rgba(255,255,255,0.04)" 
-                      : "inset 0 0 0 1px rgba(255,255,255,0.04)" 
+                      ? "0 0 0 1.5px rgba(181,107,255,0.6), 0 0 12px rgba(181,107,255,0.15)" 
+                      : "none" 
                   }}
                 >
                 <input
@@ -449,17 +447,14 @@ export function MyDeluHome({
                     <div
                       key={`char-${idx}`}
                       className="flex items-center gap-1.5 px-4 py-2 rounded-full text-sm text-[#F5F1FF]"
-                      style={{ 
-                        background: "#2A2342",
-                        boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.06)"
-                      }}
+                      style={{ background: "#1E1B2E" }}
                       data-testid={`chip-character-${idx}`}
                     >
                       <span>{char}</span>
                       <button
                         type="button"
                         onClick={() => handleRemoveCharacter(idx)}
-                        className="w-4 h-4 flex items-center justify-center rounded-full transition-colors ml-1 text-[#B8AFD1] hover:text-[#FF4D4D]"
+                        className="w-4 h-4 flex items-center justify-center rounded-full transition-colors ml-1 text-[#B8AFD1]/60 hover:text-[#FF4D4D]"
                         data-testid={`button-remove-character-${idx}`}
                       >
                         <X className="w-3 h-3" />
