@@ -4,6 +4,10 @@
 export interface SSEClient {
   response: any;
   lastEventId: number;
+  // 🔧 V655: roomKey 기반 구독 시스템
+  clientId: string;
+  subscribedRooms: Set<string>; // roomKey 집합 (예: "gc_123", "global")
+  createdAt: number;
 }
 
 // 🔐 V60.6: clients=0 시 Watch 자동 취소 콜백 (순환 참조 방지)
@@ -27,6 +31,155 @@ export const sseClients = new Set<SSEClient>();
 // 🔐 V60.7: 현재 SSE 클라이언트 수 조회 (Watch 시작/루프 체크용)
 export function getSseClientCount(): number {
   return sseClients.size;
+}
+
+// 🔧 V655: 서버 인스턴스 ID (서버 재시작 감지용)
+const SERVER_INSTANCE_ID = `srv_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+
+// 🔧 V655: clientId로 클라이언트 조회
+export function findClientById(clientId: string): SSEClient | undefined {
+  for (const client of sseClients) {
+    if (client.clientId === clientId) {
+      return client;
+    }
+  }
+  return undefined;
+}
+
+// 🔧 V655: 클라이언트를 특정 room에 구독
+export function subscribeClientToRoom(clientId: string, roomKey: string): boolean {
+  const client = findClientById(clientId);
+  if (!client) {
+    console.log(`[SSE_SUBSCRIBE] FAIL - clientId=${clientId} not found, roomKey=${roomKey}`);
+    return false;
+  }
+  
+  client.subscribedRooms.add(roomKey);
+  console.log(`[SSE_SUBSCRIBE] roomKey=${roomKey}, clientId=${clientId}, instanceId=${SERVER_INSTANCE_ID}, totalRooms=${client.subscribedRooms.size}`);
+  
+  // ACK 전송
+  sendSSESubscribedAck(client, roomKey);
+  return true;
+}
+
+// 🔧 V655: 구독 해제
+export function unsubscribeClientFromRoom(clientId: string, roomKey: string): boolean {
+  const client = findClientById(clientId);
+  if (!client) return false;
+  
+  const deleted = client.subscribedRooms.delete(roomKey);
+  if (deleted) {
+    console.log(`[SSE_UNSUBSCRIBE] roomKey=${roomKey}, clientId=${clientId}`);
+  }
+  return deleted;
+}
+
+// 🔧 V655: 특정 room 구독자에게 ACK 전송
+function sendSSESubscribedAck(client: SSEClient, roomKey: string): void {
+  const eventId = getNextEventId();
+  const ackData = {
+    type: 'sse_subscribed_ack',
+    eventId,
+    roomKey,
+    serverInstanceId: SERVER_INSTANCE_ID,
+    ts: Date.now(),
+    clientId: client.clientId,
+    timestamp: new Date().toISOString()
+  };
+  
+  const messageData = `id: ${eventId}\ndata: ${JSON.stringify(ackData)}\n\n`;
+  
+  try {
+    client.response.write(messageData);
+    if (client.response.flush) {
+      client.response.flush();
+    }
+    client.lastEventId = eventId;
+    console.log(`[SSE_ACK_SENT] roomKey=${roomKey}, clientId=${client.clientId}, eventId=${eventId}`);
+  } catch (error) {
+    console.log(`[SSE_ACK_FAILED] roomKey=${roomKey}, clientId=${client.clientId}, error=${error}`);
+  }
+}
+
+// 🔧 V655: 특정 room의 구독자에게만 브로드캐스트
+export function broadcastToRoom(
+  roomKey: string,
+  eventType: string,
+  eventData: any,
+  uniqueKey?: string
+): { eventId: number; successCount: number; subscriberCount: number } {
+  // 해당 room을 구독 중인 클라이언트 필터링
+  const subscribers: SSEClient[] = [];
+  for (const client of sseClients) {
+    if (client.subscribedRooms.has(roomKey) || client.subscribedRooms.has('global')) {
+      subscribers.push(client);
+    }
+  }
+  
+  const subscriberCount = subscribers.length;
+  
+  // 🚫 중복 방지
+  if (uniqueKey && broadcastedEventIds.has(uniqueKey)) {
+    console.log(`[🚫 BROADCAST_ROOM DUPLICATE] ${uniqueKey} already sent`);
+    return { eventId: 0, successCount: 0, subscriberCount };
+  }
+  
+  const eventId = getNextEventId();
+  const message = JSON.stringify({
+    type: eventType,
+    eventId,
+    roomKey, // 🔧 V655: roomKey 포함
+    serverInstanceId: SERVER_INSTANCE_ID,
+    timestamp: new Date().toISOString(),
+    ...eventData
+  });
+  
+  const messageData = `id: ${eventId}\ndata: ${message}\n\n`;
+  
+  let successCount = 0;
+  const clientsToRemove: SSEClient[] = [];
+  
+  for (const client of subscribers) {
+    try {
+      client.response.write(messageData);
+      if (client.response.flush) {
+        client.response.flush();
+      }
+      client.lastEventId = eventId;
+      successCount++;
+    } catch (error) {
+      clientsToRemove.push(client);
+    }
+  }
+  
+  // Remove dead connections
+  clientsToRemove.forEach(client => sseClients.delete(client));
+  
+  // 🚫 중복 방지 등록
+  if (uniqueKey && successCount > 0) {
+    broadcastedEventIds.add(uniqueKey);
+    cleanupOldBroadcastEvents();
+  }
+  
+  console.log(`[BROADCAST] roomKey=${roomKey}, type=${eventType}, requestId=${eventData.requestId || 'N/A'}, activeClients=${successCount}/${subscriberCount}, instanceId=${SERVER_INSTANCE_ID}`);
+  
+  return { eventId, successCount, subscriberCount };
+}
+
+// 🔧 V655: 특정 room의 구독자 수 조회
+export function getRoomSubscriberCount(roomKey: string): number {
+  let count = 0;
+  for (const client of sseClients) {
+    if (client.subscribedRooms.has(roomKey) || client.subscribedRooms.has('global')) {
+      count++;
+    }
+  }
+  return count;
+}
+
+// 🔧 V655: 서버 인스턴스 ID 조회
+export function getServerInstanceId(): string {
+  return SERVER_INSTANCE_ID;
 }
 
 // 🆔 단조 증가 Event ID 시스템
