@@ -375,13 +375,16 @@ export function MyDeluHome({
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium transition-all ${
                     hasMe
                       ? "text-slate-500 cursor-not-allowed"
-                      : "text-[#F5F1FF] hover:bg-[rgba(245,241,255,0.10)]"
+                      : "text-[#F5F1FF] hover:bg-[#3A2F55]"
                   }`}
-                  style={{ background: hasMe ? "rgba(245,241,255,0.03)" : "rgba(245,241,255,0.06)" }}
+                  style={{ 
+                    background: hasMe ? "rgba(245,241,255,0.03)" : "#2A2342",
+                    boxShadow: hasMe ? "none" : "0 4px 10px rgba(0,0,0,0.35)"
+                  }}
                   disabled={hasMe}
                   data-testid="button-add-me-home"
                 >
-                  <User className="w-3.5 h-3.5" />
+                  <User className="w-3.5 h-3.5 text-[#B56BFF]" />
                   <span>
                     {hasPersona
                       ? t("callnask:characters.addMe")
@@ -393,8 +396,11 @@ export function MyDeluHome({
                   <button
                     type="button"
                     onClick={onOpenPersonaModal}
-                    className="flex items-center justify-center w-8 h-8 rounded-full text-[#B8AFD1] hover:bg-[rgba(245,241,255,0.10)] transition-all"
-                    style={{ background: "rgba(245,241,255,0.06)" }}
+                    className="flex items-center justify-center w-8 h-8 rounded-full text-[#B56BFF] hover:bg-[#3A2F55] transition-all"
+                    style={{ 
+                      background: "#2A2342",
+                      boxShadow: "0 4px 10px rgba(0,0,0,0.35)"
+                    }}
                     title={t("callnask:characters.editProfile")}
                     data-testid="button-edit-profile-home"
                   >
@@ -487,9 +493,12 @@ export function MyDeluHome({
           <div 
             className="h-full flex flex-col transition-all"
             style={{ 
-              background: "linear-gradient(180deg, rgba(181,107,255,0.10) 0%, rgba(0,0,0,0) 70%), #10122B",
-              boxShadow: "0 -18px 40px rgba(0,0,0,0.55)",
-              borderTop: "1px solid rgba(245,241,255,0.06)"
+              background: (isGenreExpanded || isPlotExpanded) 
+                ? "linear-gradient(180deg, #3A0F2E 0%, #2A1028 100%)"
+                : "#151733",
+              boxShadow: (isGenreExpanded || isPlotExpanded) 
+                ? "0 -18px 40px rgba(0,0,0,0.55)"
+                : "0 6px 16px rgba(0,0,0,0.35)"
             }}
           >
             {/* 상단 고정 헤더 - 세부 설정 모드 또는 장르 선택 모드 */}
