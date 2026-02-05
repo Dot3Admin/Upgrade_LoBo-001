@@ -344,7 +344,7 @@ export function MyDeluHome({
             bottom: "55px"
           }}
         >
-          <div className="bg-[#0f1729] rounded-t-2xl h-full flex flex-col overflow-hidden shadow-lg border border-slate-700/50">
+          <div className="bg-[#201B33] rounded-t-2xl h-full flex flex-col overflow-hidden shadow-lg border border-slate-700/50">
             {/* 카드 헤더 - 클릭하면 장르/줄거리 카드 닫힘 */}
             <div 
               className="flex items-center justify-center px-4 py-3 border-b border-slate-700/50 cursor-pointer relative"
@@ -352,7 +352,7 @@ export function MyDeluHome({
               data-testid="button-character-header"
             >
               <h2 
-                className="text-lg font-bold text-white"
+                className="text-lg font-bold text-[#F5F1FF]"
                 dangerouslySetInnerHTML={{ __html: t("callnask:myDeluHome.cardTitle") }}
               />
               <div className="flex items-center gap-2 absolute right-4">
@@ -473,7 +473,7 @@ export function MyDeluHome({
                 >
                   <X className="w-5 h-5" />
                 </button>
-                <h3 className="text-lg font-bold text-white">{t("callnask:myDeluHome.genreDetailTitle")}</h3>
+                <h3 className="text-lg font-bold text-[#F5F1FF]">{t("callnask:myDeluHome.genreDetailTitle")}</h3>
                 <button
                   type="button"
                   onClick={handleSettingsConfirm}

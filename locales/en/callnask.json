@@ -490,7 +490,7 @@
     "processing": "Processing..."
   },
   "myDeluHome": {
-    "cardTitle": "Enter character names for your fic.<sup>*</sup>",
+    "cardTitle": "Enter character names<sup>*</sup>",
     "inputPlaceholder": "e.g., Minji, Alex, Dr. Chen",
     "inputHelperText": "💡 Need 2+ · Comma or enter to add more",
     "genreTitle": "Pick your vibe",
