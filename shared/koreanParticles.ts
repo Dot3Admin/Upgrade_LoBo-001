@@ -170,3 +170,52 @@ export function combineNameWithParticle(name: string, particle: string): string 
   const correctParticle = getParticle(name, particleType);
   return name + correctParticle;
 }
+
+/**
+ * 이미 보간된 텍스트에서 특정 이름들 뒤의 조사를 교정
+ * i18next 보간 후에 "민지과 BTS의" 같은 잘못된 조사를 교정
+ * 
+ * 안전성 강화:
+ * - 조사 뒤에 공백, 쉼표, 마침표, 또는 다른 조사가 와야만 교정 (단어 경계)
+ * - 긴 이름부터 먼저 처리하여 부분 문자열 문제 방지
+ * 
+ * @param text 보간된 텍스트
+ * @param names 교정할 이름 목록 (예: ["민지", "BTS"])
+ * @returns 조사가 교정된 텍스트
+ */
+export function correctParticlesForNames(text: string, names: string[]): string {
+  if (!text || !names || names.length === 0) return text;
+  
+  let result = text;
+  
+  // 긴 이름부터 처리하여 부분 문자열 문제 방지
+  const sortedNames = [...names].filter(Boolean).sort((a, b) => b.length - a.length);
+  
+  for (const name of sortedNames) {
+    if (!name) continue;
+    
+    // 각 조사 쌍에 대해 잘못된 조사를 올바른 조사로 교정
+    for (const particle of ALL_PARTICLES) {
+      const particleType = PARTICLE_SUFFIX_MAP[particle];
+      if (!particleType) continue;
+      
+      const correctParticle = getParticle(name, particleType);
+      
+      // 이미 올바른 조사면 스킵
+      if (particle === correctParticle) continue;
+      
+      // 같은 타입의 조사 쌍만 교정 (과→와, 와→과 등)
+      const pair = PARTICLE_PAIRS[particleType];
+      if (!pair.includes(particle)) continue;
+      
+      // 이름 + 잘못된 조사 + (공백/쉼표/마침표/의/에/한 등 경계) → 이름 + 올바른 조사
+      // 경계 문자: 공백, 쉼표, 마침표, 한글 조사 '의/에/한/도/만' 등, 문장 끝
+      const escapedName = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const boundaryChars = '[ ,\\.\\!\\?의에한도만]|$';
+      const pattern = new RegExp(`${escapedName}${particle}(?=${boundaryChars})`, 'g');
+      result = result.replace(pattern, `${name}${correctParticle}`);
+    }
+  }
+  
+  return result;
+}
