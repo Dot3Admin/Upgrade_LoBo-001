@@ -699,21 +699,37 @@ export function MyDeluHome({
                   </div>
                 </div>
               ) : (
-                <div className="flex-1 overflow-y-auto bg-[#4a1230]" style={{ touchAction: 'pan-y', WebkitOverflowScrolling: 'touch', overscrollBehavior: 'contain' }}>
+                <div className="flex-1 overflow-y-auto" style={{ touchAction: 'pan-y', WebkitOverflowScrolling: 'touch', overscrollBehavior: 'contain' }}>
                   {GENRE_PRESETS.map((preset) => (
                     <button
                       key={preset.id}
                       type="button"
                       onClick={() => handlePresetSelect(preset)}
-                      className={`w-full px-4 py-3 text-left border-b border-white/10 transition-all ${
-                        selectedPreset?.id === preset.id
-                          ? "bg-[#7a2050] text-white"
-                          : "bg-transparent text-white/90 hover:bg-white/10"
-                      }`}
+                      className="w-full px-4 py-3 text-left transition-all"
+                      style={{
+                        background: selectedPreset?.id === preset.id 
+                          ? "rgba(255,45,141,0.18)" 
+                          : "rgba(255,255,255,0.02)"
+                      }}
+                      onMouseEnter={(e) => {
+                        if (selectedPreset?.id !== preset.id) {
+                          e.currentTarget.style.background = "rgba(255,45,141,0.12)";
+                        }
+                      }}
+                      onMouseLeave={(e) => {
+                        if (selectedPreset?.id !== preset.id) {
+                          e.currentTarget.style.background = "rgba(255,255,255,0.02)";
+                        }
+                      }}
                       data-testid={`button-preset-${preset.id}`}
                     >
-                      <div className="font-medium text-base">{correctParticlesForNames(t(`callnask:${preset.labelKey}`, { 인물1: characters[0] || "{{인물1}}", 인물2: characters[1] || "{{인물2}}", n: getNValueForPreset(preset.id) }), characters.filter(Boolean))}</div>
-                      <div className="text-sm text-white/60 mt-0.5">
+                      <div 
+                        className="font-medium text-base"
+                        style={{ color: selectedPreset?.id === preset.id ? "#FFCC00" : "#F5F1FF" }}
+                      >
+                        {correctParticlesForNames(t(`callnask:${preset.labelKey}`, { 인물1: characters[0] || "{{인물1}}", 인물2: characters[1] || "{{인물2}}", n: getNValueForPreset(preset.id) }), characters.filter(Boolean))}
+                      </div>
+                      <div className="text-sm text-[#B8AFD1] mt-0.5">
                         {getPresetDescription(preset, t)}
                       </div>
                     </button>
@@ -742,8 +758,9 @@ export function MyDeluHome({
                 : "cursor-not-allowed"
             }`}
             style={{ 
-              background: hasMinCharacters ? "#0F1020" : "rgba(15,16,32,0.70)",
-              boxShadow: "0 -18px 40px rgba(0,0,0,0.60)"
+              background: hasMinCharacters ? "#10122B" : "rgba(16,18,43,0.70)",
+              borderRadius: "18px 18px 0 0",
+              boxShadow: "0 10px 26px rgba(0,0,0,0.5), inset 0 1px 0 rgba(255,255,255,0.02)"
             }}
             onClick={handlePlotCardClick}
             data-testid="button-plot-card"
@@ -803,12 +820,19 @@ export function MyDeluHome({
                     {/* 줄거리 필드 */}
                     <div>
                       <p className="font-bold text-[#F5F1FF] mb-2">{t("callnask:myDeluHome.plot.summaryLabel")}</p>
-                      <div className="bg-white/90 rounded-lg p-3 border border-[#d4708a]/30">
+                      <div 
+                        className="p-3"
+                        style={{
+                          background: "#F2F2F2",
+                          borderRadius: "14px",
+                          boxShadow: "0 4px 10px rgba(0,0,0,0.25)"
+                        }}
+                      >
                         <textarea
                           value={plotFields.plotSummary}
                           onChange={(e) => setPlotFields(prev => ({ ...prev, plotSummary: e.target.value }))}
                           placeholder={t("callnask:myDeluHome.plot.summaryPlaceholder")}
-                          className="w-full bg-transparent text-[#4a2030] placeholder-[#b07090] text-sm resize-none outline-none min-h-[60px]"
+                          className="w-full bg-transparent text-[#2B1020] placeholder-[#8a6070] text-sm resize-none outline-none min-h-[60px]"
                           rows={3}
                           data-testid="input-plot-summary"
                         />
@@ -818,12 +842,19 @@ export function MyDeluHome({
                     {/* 꼭 보고 싶은 장면 필드 */}
                     <div>
                       <p className="font-bold text-[#F5F1FF] mb-2">{t("callnask:myDeluHome.plot.keySceneLabel")}</p>
-                      <div className="bg-white/90 rounded-lg p-3 border border-[#d4708a]/30">
+                      <div 
+                        className="p-3"
+                        style={{
+                          background: "#F2F2F2",
+                          borderRadius: "14px",
+                          boxShadow: "0 4px 10px rgba(0,0,0,0.25)"
+                        }}
+                      >
                         <textarea
                           value={plotFields.keyScene}
                           onChange={(e) => setPlotFields(prev => ({ ...prev, keyScene: e.target.value }))}
                           placeholder={t("callnask:myDeluHome.plot.keyScenePlaceholder")}
-                          className="w-full bg-transparent text-[#4a2030] placeholder-[#b07090] text-sm resize-none outline-none min-h-[60px]"
+                          className="w-full bg-transparent text-[#2B1020] placeholder-[#8a6070] text-sm resize-none outline-none min-h-[60px]"
                           rows={3}
                           data-testid="input-key-scene"
                         />
@@ -833,12 +864,19 @@ export function MyDeluHome({
                     {/* 텐션 필드 */}
                     <div>
                       <p className="font-bold text-[#F5F1FF] mb-2">{t("callnask:myDeluHome.plot.tensionLabel")}</p>
-                      <div className="bg-white/90 rounded-lg p-3 border border-[#d4708a]/30">
+                      <div 
+                        className="p-3"
+                        style={{
+                          background: "#F2F2F2",
+                          borderRadius: "14px",
+                          boxShadow: "0 4px 10px rgba(0,0,0,0.25)"
+                        }}
+                      >
                         <textarea
                           value={plotFields.tension}
                           onChange={(e) => setPlotFields(prev => ({ ...prev, tension: e.target.value }))}
                           placeholder={t("callnask:myDeluHome.plot.tensionPlaceholder")}
-                          className="w-full bg-transparent text-[#4a2030] placeholder-[#b07090] text-sm resize-none outline-none min-h-[40px]"
+                          className="w-full bg-transparent text-[#2B1020] placeholder-[#8a6070] text-sm resize-none outline-none min-h-[40px]"
                           rows={2}
                           data-testid="input-tension"
                         />
