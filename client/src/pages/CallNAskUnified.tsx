@@ -752,7 +752,7 @@ const BUBBLE_STYLE = {
 // 5. 씬 헤더: SCENE N + [TIME]/[LOCATION] + 줄거리
 const NOVEL_STYLE = {
   // 전체 배경: 다크 페이퍼 테마
-  wrapper: "bg-[#0a1929] min-h-screen",
+  wrapper: "bg-[#040404] min-h-screen",
   // 컨테이너: 중앙 정렬, 최대 너비 제한, 충분한 패딩
   container: "max-w-3xl mx-auto px-4 sm:px-10 py-5",
   // === 씬 헤더 영역 ===
@@ -761,7 +761,7 @@ const NOVEL_STYLE = {
   sceneTitle: "text-lg font-bold text-slate-100 tracking-widest mb-4",
   // 씬 메타 박스: [TIME]/[LOCATION] + 줄거리 (반투명 배경 - 다크 페이퍼 테마)
   sceneMeta:
-    "bg-[#0a1929]/80 border border-slate-700/50 rounded-lg px-5 py-4 mb-4 text-center",
+    "bg-[#040404]/80 border border-slate-700/50 rounded-lg px-5 py-4 mb-4 text-center",
   sceneMetaTag: "text-cyan-400 font-medium",
   sceneMetaText: "text-slate-300 text-sm leading-relaxed",
   sceneMetaSummary: "text-slate-500 text-xs mt-2 leading-relaxed italic",
@@ -19118,7 +19118,7 @@ export default function CallNAskUnified({
       </Dialog>
       {/* 📖 V133.0: 시나리오 모드 루트 래퍼 - 다크 페이퍼 테마 (HOME 제외) */}
       <div
-        className={`h-[100dvh] grid grid-rows-[auto_1fr_auto] overflow-x-hidden ${selectedGenre && viewMode !== "HOME" ? "bg-[#0a1929]" : "bg-slate-950"}`}
+        className={`h-[100dvh] grid grid-rows-[auto_1fr_auto] overflow-x-hidden ${selectedGenre && viewMode !== "HOME" ? "bg-[#040404]" : "bg-[#040404]"}`}
       >
         {/* 1. 상단 Hero 영역 - Terminal Style (고정: 스크롤 영향 없음) */}
         {/* 📖 V133.0: 시나리오 모드 헤더 - 다크 페이퍼 테마 적용 */}
@@ -19787,7 +19787,7 @@ export default function CallNAskUnified({
                   </div>
                 </div>
                 {/* Legacy: 뉴스 그리드 영역 숨김 처리 */}
-                <div className="hidden flex-1 overflow-y-auto px-4 py-6 bg-slate-950">
+                <div className="hidden flex-1 overflow-y-auto px-4 py-6 bg-[#040404]">
                   <div className="max-w-6xl mx-auto">
                     {/* 💸 MONEY TAB v3.5 - Stock Arena Layout */}
                     {selectedNewsSection === "money" && (
@@ -21044,7 +21044,7 @@ export default function CallNAskUnified({
                       const inlineReplyBlock = isReplyTarget ? (
                         <div
                           key={`reply-block-${cleanedMessage.id}`}
-                          className="sm:hidden sticky top-0 z-20 my-3 bg-slate-950/98 backdrop-blur-sm rounded-xl border-2 border-cyan-500/60 shadow-xl shadow-cyan-900/30 p-3"
+                          className="sm:hidden sticky top-0 z-20 my-3 bg-[#040404]/98 backdrop-blur-sm rounded-xl border-2 border-cyan-500/60 shadow-xl shadow-cyan-900/30 p-3"
                           data-testid="inline-reply-block"
                         >
                           {/* 헤더: 취소 버튼 */}
