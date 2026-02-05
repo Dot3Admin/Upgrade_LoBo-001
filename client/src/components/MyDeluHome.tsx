@@ -407,13 +407,12 @@ export function MyDeluHome({
             {/* 입력 필드 */}
             <div className="px-4 py-3">
               <div 
-                  className="bg-[#151733] px-4 py-2 flex items-center justify-center transition-shadow"
+                  className="bg-[#10122B] px-4 py-2 flex items-center justify-center transition-shadow"
                   style={{ 
-                    borderRadius: "14px",
-                    border: "1px solid rgba(245,241,255,0.06)",
+                    borderRadius: "12px",
                     boxShadow: inputFocused 
-                      ? "0 0 0 2px #B56BFF, 0 0 12px rgba(181,107,255,0.25), inset 0 1px 0 rgba(255,255,255,0.04)" 
-                      : "inset 0 1px 0 rgba(255,255,255,0.04)" 
+                      ? "0 0 0 2px #B56BFF, inset 0 0 0 1px rgba(255,255,255,0.04)" 
+                      : "inset 0 0 0 1px rgba(255,255,255,0.04)" 
                   }}
                 >
                 <input
@@ -426,8 +425,7 @@ export function MyDeluHome({
                   placeholder={characters.length === 1 
                     ? t("callnask:myDeluHome.onboarding.inputPlaceholderOneChar")
                     : t("callnask:myDeluHome.inputPlaceholder")}
-                  className="w-full bg-transparent text-[#F5F1FF] text-lg text-center focus:outline-none"
-                  style={{ color: "#F5F1FF" }}
+                  className="w-full bg-transparent text-[#F5F1FF] placeholder-[#B8AFD1] text-lg text-center focus:outline-none"
                   data-testid="input-character-home"
                 />
               </div>
@@ -443,16 +441,18 @@ export function MyDeluHome({
                   {characters.map((char, idx) => (
                     <div
                       key={`char-${idx}`}
-                      className="flex items-center gap-1.5 px-4 py-2 rounded-full text-sm text-[#F5F1FF] transition-colors hover:bg-[rgba(181,107,255,0.18)]"
-                      style={{ background: "rgba(181,107,255,0.12)" }}
+                      className="flex items-center gap-1.5 px-4 py-2 rounded-full text-sm text-[#F5F1FF]"
+                      style={{ 
+                        background: "#2A2342",
+                        boxShadow: "inset 0 0 0 1px rgba(255,255,255,0.06)"
+                      }}
                       data-testid={`chip-character-${idx}`}
                     >
                       <span>{char}</span>
                       <button
                         type="button"
                         onClick={() => handleRemoveCharacter(idx)}
-                        className="w-4 h-4 flex items-center justify-center rounded-full transition-colors ml-1"
-                        style={{ color: "rgba(245,241,255,0.70)" }}
+                        className="w-4 h-4 flex items-center justify-center rounded-full transition-colors ml-1 text-[#B8AFD1] hover:text-[#FF4D4D]"
                         data-testid={`button-remove-character-${idx}`}
                       >
                         <X className="w-3 h-3" />
