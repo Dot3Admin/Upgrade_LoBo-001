@@ -900,7 +900,7 @@ export function MyDeluHome({
           style={{ 
             background: "#22C55E",
             borderRadius: "16px",
-            boxShadow: "0 10px 24px rgba(0,0,0,0.45)"
+            boxShadow: "0 6px 16px rgba(0,0,0,0.4)"
           }}
           data-testid="button-storage"
         >
@@ -915,10 +915,12 @@ export function MyDeluHome({
           className="flex-1 py-3 font-bold transition-all"
           style={{ 
             borderRadius: "16px",
-            background: hasMinCharacters && !isGenerating ? "#FF2D8D" : "rgba(245,241,255,0.12)",
+            background: hasMinCharacters && !isGenerating 
+              ? "linear-gradient(135deg, #FF2D8D 0%, #FF5DB1 100%)" 
+              : "rgba(245,241,255,0.12)",
             color: hasMinCharacters && !isGenerating ? "#FFFFFF" : "rgba(245,241,255,0.35)",
             boxShadow: hasMinCharacters && !isGenerating 
-              ? "0 10px 28px rgba(255,45,141,0.25), 0 10px 24px rgba(0,0,0,0.45)" 
+              ? "0 10px 28px rgba(255,45,141,0.45)" 
               : "none",
             cursor: hasMinCharacters && !isGenerating ? "pointer" : "not-allowed"
           }}
