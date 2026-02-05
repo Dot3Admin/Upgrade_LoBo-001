@@ -658,14 +658,23 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
           const newCount = prevCount + 1;
           (window as any)[streamCountKey] = newCount;
           
-          // 🔍 V620 진단 로그: 프론트엔드 스트리밍 청크 수신
+          // 🔍 V656: 스트리밍 판정 로그 - requestId 연동
+          const reqId = (window as any).__streamRequestId || 'unknown';
+          const startTs = (window as any).__streamStartTime || 0;
+          const chunkLen = (partialContent as string)?.length || 0;
+          const totalLen = ((window as any)[`__streamTotalLen_${gid}`] || 0) + chunkLen;
+          (window as any)[`__streamTotalLen_${gid}`] = totalLen;
+          
           if (newCount === 1) {
-            console.log(`[FE_STREAM:FIRST_CHUNK] roomKey=${eventRoomKey || 'unknown'} gid=${gid} chars=${(partialContent as string)?.length || 0}`);
+            const ttft = startTs ? Date.now() - startTs : 0;
+            console.log(`[FE_STREAM:FIRST_CHUNK] requestId=${reqId} roomKey=${eventRoomKey || 'unknown'} gid=${gid} chars=${chunkLen}`);
+            console.log(`[FE_STREAM:TTFT_UI] requestId=${reqId} msFromStart=${ttft}`);
           } else if (newCount % 10 === 0) {
-            console.log(`[FE_STREAM:CHUNK_N] n=${newCount} gid=${gid}`);
+            console.log(`[FE_STREAM:CHUNK] requestId=${reqId} groupChatId=${gid} chunkLen=${chunkLen} totalLen=${totalLen} ts=${Date.now()}`);
           }
-          if (newCount === 1 || newCount % 10 === 0) {
-            console.log(`[📊 V641.31 COUNT] gid=${gid} 스트리밍 chunk: ${newCount}개`);
+          // UI_LEN 로그: 1, 10, 50번째 청크에서 출력
+          if (newCount === 1 || newCount === 10 || newCount === 50) {
+            console.log(`[FE_STREAM:UI_LEN] requestId=${reqId} visibleTextLen=${totalLen} ts=${Date.now()}`);
           }
           
           // 🎯 세팅 후에도 이번 chunk를 정상 처리 (return 없음, 바로 이어서 처리)

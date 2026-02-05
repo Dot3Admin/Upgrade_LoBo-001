@@ -7730,6 +7730,9 @@ export default function CallNAskUnified({
     const newStreamRequestId = `req_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
     streamRequestIdRef.current = newStreamRequestId;
     streamStartTimeRef.current = Date.now();
+    // 🔍 V656: window 객체에 저장 (useSSE에서 접근용)
+    (window as any).__streamRequestId = newStreamRequestId;
+    (window as any).__streamStartTime = streamStartTimeRef.current;
     console.log(`[FE_STREAM:START] requestId=${newStreamRequestId} roomKey=gc_${activeGroupChatId || "unknown"} groupChatId=${activeGroupChatId} sceneIndex=${sceneHistory.length + 1} ts=${Date.now()}`);
 
     // 🎬 V623.1: Scene 2+ 생성 시 로딩 오버레이 표시
