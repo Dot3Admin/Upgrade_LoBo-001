@@ -445,14 +445,16 @@ export function MyDeluHome({
                   {characters.map((char, idx) => (
                     <div
                       key={`char-${idx}`}
-                      className="flex items-center gap-1.5 px-4 py-2 bg-[#10122B] border border-[#B56BFF66] rounded-full text-sm text-[#F5F1FF]"
+                      className="flex items-center gap-1.5 px-4 py-2 rounded-full text-sm text-[#F5F1FF] transition-colors hover:bg-[rgba(181,107,255,0.18)]"
+                      style={{ background: "rgba(181,107,255,0.12)" }}
                       data-testid={`chip-character-${idx}`}
                     >
                       <span>{char}</span>
                       <button
                         type="button"
                         onClick={() => handleRemoveCharacter(idx)}
-                        className="w-4 h-4 flex items-center justify-center text-[#B8AFD1] hover:text-[#F5F1FF] hover:bg-white/20 rounded-full transition-colors ml-1"
+                        className="w-4 h-4 flex items-center justify-center rounded-full transition-colors ml-1"
+                        style={{ color: "rgba(245,241,255,0.70)" }}
                         data-testid={`button-remove-character-${idx}`}
                       >
                         <X className="w-3 h-3" />
