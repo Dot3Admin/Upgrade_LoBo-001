@@ -1673,3 +1673,7 @@ html.callnask-scroll-lock #root {
 .animate-float-up {
   animation: floatUp 0.8s ease-out forwards;
 }
+/* MyDeluHome character input placeholder */
+[data-testid="input-character-home"]::placeholder {
+  color: rgba(184, 175, 209, 0.55);
+}

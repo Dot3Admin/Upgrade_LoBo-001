@@ -409,11 +409,13 @@ export function MyDeluHome({
             {/* 입력 필드 */}
             <div className="px-4 py-3">
               <div 
-                  className={`bg-[#151733] rounded-lg px-4 py-2 flex items-center justify-center transition-shadow ${inputFocused ? "" : ""}`}
+                  className="bg-[#151733] px-4 py-2 flex items-center justify-center transition-shadow"
                   style={{ 
+                    borderRadius: "14px",
+                    border: "1px solid rgba(245,241,255,0.06)",
                     boxShadow: inputFocused 
-                      ? "0 0 0 2px #B56BFF66, inset 0 1px 0 #FFFFFF0F" 
-                      : "inset 0 1px 0 #FFFFFF0F" 
+                      ? "0 0 0 2px #B56BFF, 0 0 12px rgba(181,107,255,0.25), inset 0 1px 0 rgba(255,255,255,0.04)" 
+                      : "inset 0 1px 0 rgba(255,255,255,0.04)" 
                   }}
                 >
                 <input
@@ -426,7 +428,8 @@ export function MyDeluHome({
                   placeholder={characters.length === 1 
                     ? t("callnask:myDeluHome.onboarding.inputPlaceholderOneChar")
                     : t("callnask:myDeluHome.inputPlaceholder")}
-                  className="w-full bg-transparent text-[#F5F1FF] placeholder-[#B8AFD1]/70 text-lg text-center focus:outline-none"
+                  className="w-full bg-transparent text-[#F5F1FF] text-lg text-center focus:outline-none"
+                  style={{ color: "#F5F1FF" }}
                   data-testid="input-character-home"
                 />
               </div>
