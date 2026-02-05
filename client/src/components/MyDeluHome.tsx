@@ -344,10 +344,10 @@ export function MyDeluHome({
             bottom: "55px"
           }}
         >
-          <div className="bg-[#201B33] rounded-t-2xl h-full flex flex-col overflow-hidden shadow-lg border border-slate-700/50">
+          <div className="bg-[#1E1B2E] rounded-t-2xl h-full flex flex-col overflow-hidden shadow-lg border border-slate-700/50">
             {/* 카드 헤더 - 클릭하면 장르/줄거리 카드 닫힘 */}
             <div 
-              className="flex items-center justify-center px-4 py-3 border-b border-slate-700/50 cursor-pointer relative"
+              className="flex items-center justify-center px-4 py-3 border-b border-slate-700/50 cursor-pointer relative bg-[#10122B]"
               onClick={handleCharacterCardClick}
               data-testid="button-character-header"
             >
@@ -362,10 +362,10 @@ export function MyDeluHome({
                   onClick={handleAddMe}
                   className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${
                     hasMe
-                      ? "bg-[#1a1f35]/50 text-slate-500 cursor-not-allowed"
+                      ? "bg-[#10122B]/50 text-slate-500 cursor-not-allowed"
                       : hasPersona
-                        ? "bg-[#1a1f35] text-white border border-purple-500/50 hover:bg-[#1e2440]"
-                        : "bg-[#1a1f35] text-white border border-purple-500/50 hover:bg-[#1e2440]"
+                        ? "bg-[#10122B] text-[#F5F1FF] border border-[#B56BFF66] hover:bg-[#B56BFF]/20"
+                        : "bg-[#10122B] text-[#F5F1FF] border border-[#B56BFF66] hover:bg-[#B56BFF]/20"
                   }`}
                   disabled={hasMe}
                   data-testid="button-add-me-home"
@@ -382,7 +382,7 @@ export function MyDeluHome({
                   <button
                     type="button"
                     onClick={onOpenPersonaModal}
-                    className="flex items-center justify-center w-8 h-8 rounded-lg bg-[#1a1f35] text-slate-300 border border-slate-600 hover:bg-[#1e2440] transition-all"
+                    className="flex items-center justify-center w-8 h-8 rounded-lg bg-[#10122B] text-[#F5F1FF] border border-[#B56BFF66] hover:bg-[#B56BFF]/20 transition-all"
                     title={t("callnask:characters.editProfile")}
                     data-testid="button-edit-profile-home"
                   >
@@ -394,7 +394,7 @@ export function MyDeluHome({
 
             {/* 입력 필드 */}
             <div className="px-4 py-3">
-              <div className="bg-[#1a1f35] rounded-lg px-4 py-2 flex items-center justify-center border border-slate-600 focus-within:border-purple-500 transition-colors">
+              <div className="bg-[#151733] rounded-lg px-4 py-2 flex items-center justify-center border border-[#B8AFD133] focus-within:border-[#B56BFF] transition-colors">
                 <input
                   type="text"
                   value={inputValue}
@@ -405,12 +405,13 @@ export function MyDeluHome({
                   placeholder={characters.length === 1 
                     ? t("callnask:myDeluHome.onboarding.inputPlaceholderOneChar")
                     : t("callnask:myDeluHome.inputPlaceholder")}
-                  className="w-full bg-transparent text-white placeholder-slate-500 text-lg text-center focus:outline-none"
+                  className="w-full bg-transparent text-[#F5F1FF] placeholder-[#B8AFD1] text-lg text-center focus:outline-none"
                   data-testid="input-character-home"
                 />
               </div>
               
-              <p className="text-slate-300 text-sm text-center mt-2">
+              <p className="text-[#B8AFD1] text-sm text-center mt-2 flex items-center justify-center gap-1">
+                <span className="text-[#F6C177]">💡</span>
                 {t("callnask:myDeluHome.inputHelperText")}
               </p>
               
@@ -420,14 +421,14 @@ export function MyDeluHome({
                   {characters.map((char, idx) => (
                     <div
                       key={`char-${idx}`}
-                      className="flex items-center gap-1.5 px-4 py-2 bg-[#1a1f35] border border-purple-500/50 rounded-full text-sm text-white"
+                      className="flex items-center gap-1.5 px-4 py-2 bg-[#10122B] border border-[#B56BFF66] rounded-full text-sm text-[#F5F1FF]"
                       data-testid={`chip-character-${idx}`}
                     >
                       <span>{char}</span>
                       <button
                         type="button"
                         onClick={() => handleRemoveCharacter(idx)}
-                        className="w-4 h-4 flex items-center justify-center hover:bg-white/20 rounded-full transition-colors ml-1"
+                        className="w-4 h-4 flex items-center justify-center text-[#B8AFD1] hover:text-[#F5F1FF] hover:bg-white/20 rounded-full transition-colors ml-1"
                         data-testid={`button-remove-character-${idx}`}
                       >
                         <X className="w-3 h-3" />
