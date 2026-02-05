@@ -559,6 +559,10 @@ export function broadcastStreamingChunk(
   
   console.log(`[🔧 V641.21 SEQ] group=${groupChatId} turn=${data.userTurnId} seq=${seq} len=${contentLen}`);
   
+  // 🔍 V656: 스트리밍 판정 로그 - BE_STREAM:BROADCAST
+  const reqId = (global as any).__currentStreamRequestId || 'unknown';
+  console.log(`[BE_STREAM:BROADCAST] requestId=${reqId} groupChatId=${groupChatId} chunkLen=${contentLen} activeClientsCount=${sseClients.size}`);
+  
   // 🔧 V655: roomKey 추가 (gc_{groupChatId} 형식)
   const roomKey = `gc_${groupChatId}`;
   

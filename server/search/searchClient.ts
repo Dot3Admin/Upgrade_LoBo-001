@@ -11300,6 +11300,11 @@ ${searchContext}
         // 🔍 V620 진단 로그: LLM 호출 직전
         console.log(`[FIC_GEN:LLM_CALL] fn=generateContentStream provider=gemini streaming=true`);
         
+        // 🔍 V656: BE_STREAM:START 로그
+        const beReqId = options?.requestId || `be_${Date.now()}`;
+        (global as any).__currentStreamRequestId = beReqId;
+        console.log(`[BE_STREAM:START] requestId=${beReqId} groupChatId=${groupChatId} provider=gemini mode=stream`);
+        
         for (let attempt = 1; attempt <= apiMaxRetries; attempt++) {
           try {
             console.log(`[🚀 V620.2 STREAMING] 창작 장르 스트리밍 API 호출 시도 ${attempt}/${apiMaxRetries}...`);
@@ -11385,6 +11390,9 @@ ${searchContext}
             
             const totalTime = Date.now() - streamStartTime;
             console.log(`[✅ V620.2] 스트리밍 완료: ${chunkCount}청크, ${totalTime}ms (TTFT: ${firstChunkTime}ms), 길이: ${creativeResponseText.length}자`);
+            
+            // 🔍 V656: BE_STREAM:FINAL 로그
+            console.log(`[BE_STREAM:FINAL] requestId=${beReqId} groupChatId=${groupChatId} finalLen=${creativeResponseText.length} chunkCount=${chunkCount}`);
             
             logGeminiUsage({
               model: 'gemini-2.0-flash',
