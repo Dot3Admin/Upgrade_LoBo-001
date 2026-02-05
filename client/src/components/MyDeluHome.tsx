@@ -412,12 +412,17 @@ export function MyDeluHome({
             {/* 입력 필드 */}
             <div className="px-4 py-3">
               <div 
-                  className="bg-[#1E1B2E] px-4 py-2 flex items-center justify-center transition-all"
+                  className="px-4 flex items-center justify-center transition-all"
                   style={{ 
-                    borderRadius: "12px",
+                    background: "#1E1B2E",
+                    borderRadius: "16px",
+                    height: "48px",
+                    border: inputFocused 
+                      ? "1px solid #B56BFF" 
+                      : "1px solid rgba(181,107,255,0.22)",
                     boxShadow: inputFocused 
-                      ? "0 0 0 1.5px rgba(181,107,255,0.6), 0 0 12px rgba(181,107,255,0.15)" 
-                      : "none" 
+                      ? "0 0 0 3px rgba(181,107,255,0.22), inset 0 1px 0 rgba(255,255,255,0.06)" 
+                      : "inset 0 1px 0 rgba(255,255,255,0.06)" 
                   }}
                 >
                 <input
@@ -430,7 +435,8 @@ export function MyDeluHome({
                   placeholder={characters.length === 1 
                     ? t("callnask:myDeluHome.onboarding.inputPlaceholderOneChar")
                     : t("callnask:myDeluHome.inputPlaceholder")}
-                  className="w-full bg-transparent text-[#F5F1FF] placeholder-[#B8AFD1] text-lg text-center focus:outline-none"
+                  className="w-full bg-transparent text-[#F5F1FF] text-lg text-center focus:outline-none"
+                  style={{ color: "#F5F1FF" }}
                   data-testid="input-character-home"
                 />
               </div>
@@ -834,64 +840,91 @@ export function MyDeluHome({
                     {/* 줄거리 필드 */}
                     <div>
                       <p className="text-sm text-[#B8AFD1] mb-2">{t("callnask:myDeluHome.plot.summaryLabel")}</p>
-                      <div 
-                        className="p-3"
+                      <textarea
+                        value={plotFields.plotSummary}
+                        onChange={(e) => setPlotFields(prev => ({ ...prev, plotSummary: e.target.value }))}
+                        placeholder={t("callnask:myDeluHome.plot.summaryPlaceholder")}
+                        className="w-full text-sm resize-none outline-none focus:outline-none"
                         style={{
-                          background: "#F7F5FB",
-                          borderRadius: "14px"
+                          background: "#1E1B2E",
+                          borderRadius: "16px",
+                          padding: "12px 16px",
+                          minHeight: "96px",
+                          color: "#F5F1FF",
+                          border: "1px solid rgba(181,107,255,0.22)",
+                          boxShadow: "inset 0 1px 0 rgba(255,255,255,0.06)"
                         }}
-                      >
-                        <textarea
-                          value={plotFields.plotSummary}
-                          onChange={(e) => setPlotFields(prev => ({ ...prev, plotSummary: e.target.value }))}
-                          placeholder={t("callnask:myDeluHome.plot.summaryPlaceholder")}
-                          className="w-full bg-transparent text-[#2B1020] placeholder-[#9a8aa0] text-sm resize-none outline-none min-h-[60px]"
-                          rows={3}
-                          data-testid="input-plot-summary"
-                        />
-                      </div>
+                        onFocus={(e) => {
+                          e.currentTarget.style.border = "1px solid #B56BFF";
+                          e.currentTarget.style.boxShadow = "0 0 0 3px rgba(181,107,255,0.22), inset 0 1px 0 rgba(255,255,255,0.06)";
+                        }}
+                        onBlur={(e) => {
+                          e.currentTarget.style.border = "1px solid rgba(181,107,255,0.22)";
+                          e.currentTarget.style.boxShadow = "inset 0 1px 0 rgba(255,255,255,0.06)";
+                        }}
+                        rows={3}
+                        data-testid="input-plot-summary"
+                      />
                     </div>
 
                     {/* 꼭 보고 싶은 장면 필드 */}
                     <div>
                       <p className="text-sm text-[#B8AFD1] mb-2">{t("callnask:myDeluHome.plot.keySceneLabel")}</p>
-                      <div 
-                        className="p-3"
+                      <textarea
+                        value={plotFields.keyScene}
+                        onChange={(e) => setPlotFields(prev => ({ ...prev, keyScene: e.target.value }))}
+                        placeholder={t("callnask:myDeluHome.plot.keyScenePlaceholder")}
+                        className="w-full text-sm resize-none outline-none focus:outline-none"
                         style={{
-                          background: "#F7F5FB",
-                          borderRadius: "14px"
+                          background: "#1E1B2E",
+                          borderRadius: "16px",
+                          padding: "12px 16px",
+                          minHeight: "96px",
+                          color: "#F5F1FF",
+                          border: "1px solid rgba(181,107,255,0.22)",
+                          boxShadow: "inset 0 1px 0 rgba(255,255,255,0.06)"
                         }}
-                      >
-                        <textarea
-                          value={plotFields.keyScene}
-                          onChange={(e) => setPlotFields(prev => ({ ...prev, keyScene: e.target.value }))}
-                          placeholder={t("callnask:myDeluHome.plot.keyScenePlaceholder")}
-                          className="w-full bg-transparent text-[#2B1020] placeholder-[#9a8aa0] text-sm resize-none outline-none min-h-[60px]"
-                          rows={3}
-                          data-testid="input-key-scene"
-                        />
-                      </div>
+                        onFocus={(e) => {
+                          e.currentTarget.style.border = "1px solid #B56BFF";
+                          e.currentTarget.style.boxShadow = "0 0 0 3px rgba(181,107,255,0.22), inset 0 1px 0 rgba(255,255,255,0.06)";
+                        }}
+                        onBlur={(e) => {
+                          e.currentTarget.style.border = "1px solid rgba(181,107,255,0.22)";
+                          e.currentTarget.style.boxShadow = "inset 0 1px 0 rgba(255,255,255,0.06)";
+                        }}
+                        rows={3}
+                        data-testid="input-key-scene"
+                      />
                     </div>
 
                     {/* 텐션 필드 */}
                     <div>
                       <p className="text-sm text-[#B8AFD1] mb-2">{t("callnask:myDeluHome.plot.tensionLabel")}</p>
-                      <div 
-                        className="p-3"
+                      <textarea
+                        value={plotFields.tension}
+                        onChange={(e) => setPlotFields(prev => ({ ...prev, tension: e.target.value }))}
+                        placeholder={t("callnask:myDeluHome.plot.tensionPlaceholder")}
+                        className="w-full text-sm resize-none outline-none focus:outline-none"
                         style={{
-                          background: "#F7F5FB",
-                          borderRadius: "14px"
+                          background: "#1E1B2E",
+                          borderRadius: "16px",
+                          padding: "12px 16px",
+                          minHeight: "72px",
+                          color: "#F5F1FF",
+                          border: "1px solid rgba(181,107,255,0.22)",
+                          boxShadow: "inset 0 1px 0 rgba(255,255,255,0.06)"
                         }}
-                      >
-                        <textarea
-                          value={plotFields.tension}
-                          onChange={(e) => setPlotFields(prev => ({ ...prev, tension: e.target.value }))}
-                          placeholder={t("callnask:myDeluHome.plot.tensionPlaceholder")}
-                          className="w-full bg-transparent text-[#2B1020] placeholder-[#9a8aa0] text-sm resize-none outline-none min-h-[40px]"
-                          rows={2}
-                          data-testid="input-tension"
-                        />
-                      </div>
+                        onFocus={(e) => {
+                          e.currentTarget.style.border = "1px solid #B56BFF";
+                          e.currentTarget.style.boxShadow = "0 0 0 3px rgba(181,107,255,0.22), inset 0 1px 0 rgba(255,255,255,0.06)";
+                        }}
+                        onBlur={(e) => {
+                          e.currentTarget.style.border = "1px solid rgba(181,107,255,0.22)";
+                          e.currentTarget.style.boxShadow = "inset 0 1px 0 rgba(255,255,255,0.06)";
+                        }}
+                        rows={2}
+                        data-testid="input-tension"
+                      />
                     </div>
                   </div>
                 )}
@@ -1032,11 +1065,14 @@ function SettingDropdown({
               value={customText}
               onChange={handleCustomInput}
               placeholder={t("callnask:myDeluHome.settings.customInputPlaceholder")}
-              className="flex-1 h-10 px-3 rounded-lg text-sm font-medium focus:outline-none placeholder:text-[#B8AFD1]"
+              className="flex-1 px-4 text-sm font-medium focus:outline-none"
               style={{ 
                 background: "#1E1B2E",
                 color: "#F5F1FF",
-                border: "1px solid #B56BFF"
+                height: "48px",
+                borderRadius: "16px",
+                border: "1px solid #B56BFF",
+                boxShadow: "0 0 0 3px rgba(181,107,255,0.22), inset 0 1px 0 rgba(255,255,255,0.06)"
               }}
               data-testid={`input-custom-${dropdownId}`}
               autoFocus
@@ -1044,10 +1080,15 @@ function SettingDropdown({
             <button
               type="button"
               onClick={handleToggle}
-              className="w-10 h-10 flex items-center justify-center rounded-lg transition-all"
+              className="w-12 flex items-center justify-center transition-all"
               style={{
                 background: "#1E1B2E",
-                border: isOpen ? "1px solid #B56BFF" : "1px solid rgba(181,107,255,0.25)",
+                height: "48px",
+                borderRadius: "16px",
+                border: isOpen ? "1px solid #B56BFF" : "1px solid rgba(181,107,255,0.22)",
+                boxShadow: isOpen 
+                  ? "0 0 0 3px rgba(181,107,255,0.22), inset 0 1px 0 rgba(255,255,255,0.06)"
+                  : "inset 0 1px 0 rgba(255,255,255,0.06)",
                 color: isOpen ? "#B56BFF" : "#B8AFD1"
               }}
               data-testid={`dropdown-${dropdownId}-toggle`}
@@ -1059,10 +1100,15 @@ function SettingDropdown({
           <button
             type="button"
             onClick={handleToggle}
-            className="w-full h-10 px-3 rounded-lg text-sm font-medium flex items-center justify-between transition-all"
+            className="w-full px-4 text-sm font-medium flex items-center justify-between transition-all"
             style={{
               background: "#1E1B2E",
-              border: isOpen ? "1px solid #B56BFF" : "1px solid rgba(181,107,255,0.25)"
+              height: "48px",
+              borderRadius: "16px",
+              border: isOpen ? "1px solid #B56BFF" : "1px solid rgba(181,107,255,0.22)",
+              boxShadow: isOpen 
+                ? "0 0 0 3px rgba(181,107,255,0.22), inset 0 1px 0 rgba(255,255,255,0.06)"
+                : "inset 0 1px 0 rgba(255,255,255,0.06)"
             }}
             data-testid={`dropdown-${dropdownId}`}
           >
