@@ -1091,16 +1091,21 @@ function SettingDropdown({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [isOpen, setOpenDropdown]);
   
-  // 드롭다운 방향 결정 (위/아래) - "이야기, 살짝 엿볼까?" 카드 고려
+  // 드롭다운 방향 결정 (위/아래)
+  // 기본적으로 아래로 열고, 아래 공간이 부족하고 위에 충분한 공간이 있을 때만 위로 열기
   useEffect(() => {
     if (isOpen && dropdownRef.current) {
       const rect = dropdownRef.current.getBoundingClientRect();
-      // 화면 하단에서 플롯 카드 헤더(약 80px) + 버튼 영역(약 80px)을 제외한 공간
-      const plotCardOffset = 180;
-      const spaceBelow = window.innerHeight - rect.bottom - plotCardOffset;
       const menuHeight = 180;
-      // 아래쪽 공간이 부족하면 위로 열기
-      setOpenUpward(spaceBelow < menuHeight);
+      // 플롯 카드 영역 고려 (하단 여백)
+      const bottomOffset = 200;
+      const spaceBelow = window.innerHeight - rect.bottom - bottomOffset;
+      // 위쪽 공간: 장르 카드 헤더(약 80px) 이하로는 열지 않음
+      const spaceAbove = rect.top - 100;
+      
+      // 아래 공간이 부족하고, 위에 충분한 공간이 있을 때만 위로 열기
+      const shouldOpenUpward = spaceBelow < menuHeight && spaceAbove > menuHeight;
+      setOpenUpward(shouldOpenUpward);
     }
   }, [isOpen]);
   
@@ -1253,7 +1258,7 @@ function SettingDropdown({
               background: "#151733",
               boxShadow: "0 16px 40px rgba(0,0,0,0.55)",
               zIndex: 99999,
-              maxHeight: "155px",
+              maxHeight: "140px",
               overflowY: "scroll",
               WebkitOverflowScrolling: "touch"
             }}
