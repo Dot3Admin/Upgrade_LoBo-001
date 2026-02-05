@@ -347,9 +347,10 @@ export function MyDeluHome({
           <div 
             className="h-full flex flex-col overflow-visible relative"
             style={{ 
-              background: "linear-gradient(180deg, rgba(30,27,46,0.92) 0%, rgba(16,18,43,0.92) 100%)",
+              background: "#12142A",
+              backgroundImage: "linear-gradient(180deg, rgba(255,255,255,0.04) 0%, rgba(255,255,255,0.00) 60%)",
               borderRadius: "24px 24px 0 0",
-              boxShadow: "0 12px 30px rgba(0,0,0,0.35)"
+              boxShadow: "0 8px 24px rgba(0,0,0,0.35)"
             }}
           >
             {/* 이음새 페이드 오버레이 */}
@@ -361,9 +362,8 @@ export function MyDeluHome({
             <div 
               className="flex items-center justify-center px-4 py-3 cursor-pointer relative"
               style={{ 
-                background: "linear-gradient(180deg, rgba(21,23,51,0.95) 0%, rgba(21,23,51,0.70) 100%)",
-                borderRadius: "24px 24px 0 0",
-                boxShadow: "0 1px 0 rgba(255,255,255,0.03)" 
+                background: "rgba(255,255,255,0.02)",
+                borderRadius: "24px 24px 0 0"
               }}
               onClick={handleCharacterCardClick}
               data-testid="button-character-header"
@@ -379,22 +379,20 @@ export function MyDeluHome({
                   onClick={handleAddMe}
                   className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium transition-all"
                   style={{ 
-                    background: hasMe ? "rgba(245,241,255,0.03)" : "rgba(30,27,46,0.85)",
-                    border: hasMe ? "1px solid rgba(255,255,255,0.06)" : "1px solid rgba(181,107,255,0.20)",
+                    background: hasMe ? "rgba(255,255,255,0.03)" : "rgba(255,255,255,0.06)",
+                    border: hasMe ? "1px solid rgba(255,255,255,0.06)" : "1px solid rgba(255,255,255,0.12)",
                     borderRadius: "999px",
                     color: hasMe ? "#64748b" : "#F5F1FF",
                     cursor: hasMe ? "not-allowed" : "pointer"
                   }}
                   onMouseEnter={(e) => {
                     if (!hasMe) {
-                      e.currentTarget.style.background = "rgba(30,27,46,1)";
-                      e.currentTarget.style.border = "1px solid rgba(181,107,255,0.35)";
+                      e.currentTarget.style.background = "rgba(255,255,255,0.10)";
                     }
                   }}
                   onMouseLeave={(e) => {
                     if (!hasMe) {
-                      e.currentTarget.style.background = "rgba(30,27,46,0.85)";
-                      e.currentTarget.style.border = "1px solid rgba(181,107,255,0.20)";
+                      e.currentTarget.style.background = "rgba(255,255,255,0.06)";
                     }
                   }}
                   disabled={hasMe}
@@ -414,18 +412,16 @@ export function MyDeluHome({
                     onClick={onOpenPersonaModal}
                     className="flex items-center justify-center w-8 h-8 transition-all"
                     style={{ 
-                      background: "rgba(30,27,46,0.85)",
-                      border: "1px solid rgba(181,107,255,0.20)",
+                      background: "rgba(255,255,255,0.06)",
+                      border: "1px solid rgba(255,255,255,0.12)",
                       borderRadius: "999px",
                       color: "#F5F1FF"
                     }}
                     onMouseEnter={(e) => {
-                      e.currentTarget.style.background = "rgba(30,27,46,1)";
-                      e.currentTarget.style.border = "1px solid rgba(181,107,255,0.35)";
+                      e.currentTarget.style.background = "rgba(255,255,255,0.10)";
                     }}
                     onMouseLeave={(e) => {
-                      e.currentTarget.style.background = "rgba(30,27,46,0.85)";
-                      e.currentTarget.style.border = "1px solid rgba(181,107,255,0.20)";
+                      e.currentTarget.style.background = "rgba(255,255,255,0.06)";
                     }}
                     title={t("callnask:characters.editProfile")}
                     data-testid="button-edit-profile-home"
@@ -441,15 +437,15 @@ export function MyDeluHome({
               <div 
                   className="px-4 flex items-center justify-center transition-all"
                   style={{ 
-                    background: "#1E1B2E",
+                    background: "rgba(255,255,255,0.06)",
                     borderRadius: "16px",
                     height: "48px",
                     border: inputFocused 
                       ? "1px solid #B56BFF" 
-                      : "1px solid rgba(181,107,255,0.22)",
+                      : "1px solid rgba(255,255,255,0.10)",
                     boxShadow: inputFocused 
-                      ? "0 0 0 3px rgba(181,107,255,0.22), inset 0 1px 0 rgba(255,255,255,0.06)" 
-                      : "inset 0 1px 0 rgba(255,255,255,0.06)" 
+                      ? "0 0 0 4px rgba(181,107,255,0.18)" 
+                      : "none" 
                   }}
                 >
                 <input
@@ -462,7 +458,7 @@ export function MyDeluHome({
                   placeholder={characters.length === 1 
                     ? t("callnask:myDeluHome.onboarding.inputPlaceholderOneChar")
                     : t("callnask:myDeluHome.inputPlaceholder")}
-                  className="w-full bg-transparent text-[#F5F1FF] text-lg text-center focus:outline-none"
+                  className="w-full bg-transparent text-lg text-center focus:outline-none placeholder:text-[rgba(245,241,255,0.45)]"
                   style={{ color: "#F5F1FF" }}
                   data-testid="input-character-home"
                 />
@@ -479,13 +475,15 @@ export function MyDeluHome({
                   {characters.map((char, idx) => (
                     <div
                       key={`char-${idx}`}
-                      className="flex items-center gap-1.5 px-4 py-2 text-sm"
+                      className="flex items-center gap-1.5 px-4 py-2 text-sm transition-all cursor-default"
                       style={{ 
-                        background: "rgba(30,27,46,0.90)",
-                        border: "1px solid rgba(255,255,255,0.06)",
+                        background: "rgba(255,255,255,0.06)",
+                        border: "1px solid rgba(255,255,255,0.10)",
                         borderRadius: "999px",
                         color: "#F5F1FF"
                       }}
+                      onMouseEnter={(e) => { e.currentTarget.style.background = "rgba(255,255,255,0.10)"; }}
+                      onMouseLeave={(e) => { e.currentTarget.style.background = "rgba(255,255,255,0.06)"; }}
                       data-testid={`chip-character-${idx}`}
                     >
                       <span>{char}</span>
@@ -493,9 +491,9 @@ export function MyDeluHome({
                         type="button"
                         onClick={() => handleRemoveCharacter(idx)}
                         className="w-4 h-4 flex items-center justify-center rounded-full transition-colors ml-1"
-                        style={{ color: "rgba(245,241,255,0.75)" }}
+                        style={{ color: "rgba(245,241,255,0.70)" }}
                         onMouseEnter={(e) => { e.currentTarget.style.color = "#FF2D8D"; }}
-                        onMouseLeave={(e) => { e.currentTarget.style.color = "rgba(245,241,255,0.75)"; }}
+                        onMouseLeave={(e) => { e.currentTarget.style.color = "rgba(245,241,255,0.70)"; }}
                         data-testid={`button-remove-character-${idx}`}
                       >
                         <X className="w-3 h-3" />
