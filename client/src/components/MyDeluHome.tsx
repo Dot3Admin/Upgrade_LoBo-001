@@ -552,7 +552,7 @@ export function MyDeluHome({
                 dangerouslySetInnerHTML={{ __html: t("callnask:myDeluHome.cardTitle") }}
               />
               
-              {/* 오른쪽: 나 추가 버튼 */}
+              {/* 오른쪽: 나 추가 버튼 - Small 화면에서는 원형 아이콘 */}
               <button
                 type="button"
                 onClick={(e) => {
@@ -563,13 +563,17 @@ export function MyDeluHome({
                     onOpenPersonaModal();
                   }
                 }}
-                className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium transition-all"
+                className={`flex items-center justify-center font-medium transition-all ${
+                  viewport.level === 'small' ? 'w-9 h-9' : 'gap-1.5 px-3 py-1.5'
+                }`}
                 style={{ 
                   background: hasMe ? "rgba(255,255,255,0.03)" : "rgba(255,255,255,0.08)",
                   borderRadius: "999px",
                   color: hasMe ? "#64748b" : "#F5F1FF",
                   cursor: hasMe ? "not-allowed" : "pointer",
-                  boxShadow: "0 2px 8px rgba(0,0,0,0.25)"
+                  boxShadow: "0 2px 8px rgba(0,0,0,0.25)",
+                  minWidth: viewport.level === 'small' ? "36px" : undefined,
+                  minHeight: viewport.level === 'small' ? "36px" : undefined
                 }}
                 onMouseEnter={(e) => {
                   if (!hasMe) {
@@ -584,8 +588,8 @@ export function MyDeluHome({
                 disabled={hasMe}
                 data-testid="button-add-me-home"
               >
-                <User className="w-3.5 h-3.5" style={{ color: hasMe ? "#64748b" : "#B56BFF" }} />
-                <span>{t("callnask:characters.addMe")}</span>
+                <User className={viewport.level === 'small' ? 'w-5 h-5' : 'w-3.5 h-3.5'} style={{ color: hasMe ? "#64748b" : "#B56BFF" }} />
+                {viewport.level !== 'small' && <span className="text-sm">{t("callnask:characters.addMe")}</span>}
               </button>
             </div>
 
