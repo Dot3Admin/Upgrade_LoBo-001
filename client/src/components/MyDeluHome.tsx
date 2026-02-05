@@ -823,20 +823,19 @@ export function MyDeluHome({
                   <div className="text-[#F5F1FF] text-sm space-y-4">
                     {/* 줄거리 필드 */}
                     <div>
-                      <p className="font-bold text-[#F5F1FF] mb-2">{t("callnask:myDeluHome.plot.summaryLabel")}</p>
+                      <p className="text-sm text-[#B8AFD1] mb-2">{t("callnask:myDeluHome.plot.summaryLabel")}</p>
                       <div 
                         className="p-3"
                         style={{
-                          background: "#F2F2F2",
-                          borderRadius: "14px",
-                          boxShadow: "0 4px 10px rgba(0,0,0,0.25)"
+                          background: "#F7F5FB",
+                          borderRadius: "14px"
                         }}
                       >
                         <textarea
                           value={plotFields.plotSummary}
                           onChange={(e) => setPlotFields(prev => ({ ...prev, plotSummary: e.target.value }))}
                           placeholder={t("callnask:myDeluHome.plot.summaryPlaceholder")}
-                          className="w-full bg-transparent text-[#2B1020] placeholder-[#8a6070] text-sm resize-none outline-none min-h-[60px]"
+                          className="w-full bg-transparent text-[#2B1020] placeholder-[#9a8aa0] text-sm resize-none outline-none min-h-[60px]"
                           rows={3}
                           data-testid="input-plot-summary"
                         />
@@ -845,20 +844,19 @@ export function MyDeluHome({
 
                     {/* 꼭 보고 싶은 장면 필드 */}
                     <div>
-                      <p className="font-bold text-[#F5F1FF] mb-2">{t("callnask:myDeluHome.plot.keySceneLabel")}</p>
+                      <p className="text-sm text-[#B8AFD1] mb-2">{t("callnask:myDeluHome.plot.keySceneLabel")}</p>
                       <div 
                         className="p-3"
                         style={{
-                          background: "#F2F2F2",
-                          borderRadius: "14px",
-                          boxShadow: "0 4px 10px rgba(0,0,0,0.25)"
+                          background: "#F7F5FB",
+                          borderRadius: "14px"
                         }}
                       >
                         <textarea
                           value={plotFields.keyScene}
                           onChange={(e) => setPlotFields(prev => ({ ...prev, keyScene: e.target.value }))}
                           placeholder={t("callnask:myDeluHome.plot.keyScenePlaceholder")}
-                          className="w-full bg-transparent text-[#2B1020] placeholder-[#8a6070] text-sm resize-none outline-none min-h-[60px]"
+                          className="w-full bg-transparent text-[#2B1020] placeholder-[#9a8aa0] text-sm resize-none outline-none min-h-[60px]"
                           rows={3}
                           data-testid="input-key-scene"
                         />
@@ -867,20 +865,19 @@ export function MyDeluHome({
 
                     {/* 텐션 필드 */}
                     <div>
-                      <p className="font-bold text-[#F5F1FF] mb-2">{t("callnask:myDeluHome.plot.tensionLabel")}</p>
+                      <p className="text-sm text-[#B8AFD1] mb-2">{t("callnask:myDeluHome.plot.tensionLabel")}</p>
                       <div 
                         className="p-3"
                         style={{
-                          background: "#F2F2F2",
-                          borderRadius: "14px",
-                          boxShadow: "0 4px 10px rgba(0,0,0,0.25)"
+                          background: "#F7F5FB",
+                          borderRadius: "14px"
                         }}
                       >
                         <textarea
                           value={plotFields.tension}
                           onChange={(e) => setPlotFields(prev => ({ ...prev, tension: e.target.value }))}
                           placeholder={t("callnask:myDeluHome.plot.tensionPlaceholder")}
-                          className="w-full bg-transparent text-[#2B1020] placeholder-[#8a6070] text-sm resize-none outline-none min-h-[40px]"
+                          className="w-full bg-transparent text-[#2B1020] placeholder-[#9a8aa0] text-sm resize-none outline-none min-h-[40px]"
                           rows={2}
                           data-testid="input-tension"
                         />
