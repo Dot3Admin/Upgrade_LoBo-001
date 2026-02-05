@@ -1075,10 +1075,38 @@ function SettingDropdown({
   const dropdownRef = useRef<HTMLDivElement>(null);
   
   const selectedOption = options.find(o => o.value === value);
-  const displayValue = isCustom 
-    ? (customText || t("callnask:myDeluHome.settings.customInput")) 
-    : (selectedOption ? t(selectedOption.labelKey) : t("callnask:myDeluHome.settings.selectPlaceholder"));
-  const hasSelectedValue = !!selectedOption || isCustom;
+  
+  // displayValue 결정: 선택된 옵션이 있으면 번역된 라벨, 없으면 빈 문자열
+  const getDisplayValue = () => {
+    if (isCustom) {
+      return customText || t("callnask:myDeluHome.settings.customInput");
+    }
+    if (!value) {
+      return ""; // 값이 없으면 빈 상태
+    }
+    if (selectedOption) {
+      return t(selectedOption.labelKey);
+    }
+    // 옵션에 없는 값이면 scenarioOptions에서 번역 시도
+    const tryTranslations = [
+      `callnask:scenarioOptions.location.${value}`,
+      `callnask:scenarioOptions.time.${value}`,
+      `callnask:scenarioOptions.hook.${value}`,
+      `callnask:scenarioOptions.trope.${value}`,
+      `callnask:scenarioOptions.tone.${value}`,
+      `callnask:scenarioOptions.relationship.${value}`,
+    ];
+    for (const key of tryTranslations) {
+      const translated = t(key);
+      if (translated !== key) {
+        return translated;
+      }
+    }
+    return ""; // 번역을 찾지 못하면 빈 상태
+  };
+  
+  const displayValue = getDisplayValue();
+  const hasSelectedValue = !!value && displayValue !== "";
   
   const handleToggle = () => {
     if (isOpen) {
