@@ -628,10 +628,10 @@ export function MyDeluHome({
                 <button
                   type="button"
                   onClick={handleAdultToggleClick}
-                  className={`w-10 h-10 flex items-center justify-center rounded-full font-bold text-sm transition-all ${
+                  className={`w-8 h-8 flex items-center justify-center rounded-full font-bold text-xs transition-all ${
                     isAdultOn
                       ? "bg-red-500 text-white"
-                      : "bg-white/20 text-white/60 hover:bg-white/30"
+                      : "bg-white/15 text-white/60 hover:bg-white/25"
                   }`}
                   data-testid="button-adult-toggle"
                 >
@@ -870,27 +870,26 @@ export function MyDeluHome({
                     generatePlotFields();
                   }}
                   disabled={isAiGenerating}
-                  className="flex items-center justify-center transition-colors"
+                  className="w-8 h-8 flex items-center justify-center transition-colors"
                   style={{
-                    background: "rgba(255,255,255,0.08)",
-                    borderRadius: "50%",
-                    padding: "6px"
+                    background: "rgba(255,255,255,0.15)",
+                    borderRadius: "50%"
                   }}
                   onMouseEnter={(e) => {
-                    e.currentTarget.style.background = "rgba(255,255,255,0.15)";
+                    e.currentTarget.style.background = "rgba(255,255,255,0.25)";
                   }}
                   onMouseLeave={(e) => {
-                    e.currentTarget.style.background = "rgba(255,255,255,0.08)";
+                    e.currentTarget.style.background = "rgba(255,255,255,0.15)";
                   }}
                   data-testid="button-refresh-fields"
                 >
                   <RefreshCw 
-                    className={`w-5 h-5 ${isAiGenerating ? "animate-spin" : ""}`}
+                    className={`w-4 h-4 ${isAiGenerating ? "animate-spin" : ""}`}
                     style={{ color: "#F5F3FF" }}
                   />
                 </button>
               ) : (
-                <div className="w-10" />
+                <div className="w-8" />
               )}
             </div>
             
