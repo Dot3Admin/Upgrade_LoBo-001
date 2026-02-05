@@ -347,11 +347,9 @@ export function MyDeluHome({
           <div 
             className="h-full flex flex-col overflow-visible relative"
             style={{ 
-              background: "linear-gradient(180deg, rgba(181,107,255,0.10) 0%, rgba(0,0,0,0) 45%), #1E1B2E",
-              borderRadius: "20px 20px 0 0",
-              border: "1px solid rgba(181,107,255,0.18)",
-              borderBottom: "none",
-              boxShadow: "0 18px 40px rgba(0,0,0,0.45)"
+              background: "linear-gradient(180deg, #1E1B2E 0%, #151733 100%)",
+              borderRadius: "18px 18px 0 0",
+              boxShadow: "0 12px 30px rgba(0,0,0,0.45), inset 0 1px 0 rgba(255,255,255,0.03)"
             }}
           >
             {/* 이음새 페이드 오버레이 */}
