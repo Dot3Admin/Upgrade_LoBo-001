@@ -345,7 +345,7 @@ export function MyDeluHome({
           }}
         >
           <div 
-            className="h-full flex flex-col overflow-visible relative"
+            className="h-full flex flex-col overflow-visible relative mydelu-card-enter"
             style={{ 
               background: "linear-gradient(180deg, #1E1B2E 0%, #151733 100%)",
               borderRadius: "18px 18px 0 0",
@@ -413,12 +413,13 @@ export function MyDeluHome({
             {/* 입력 필드 */}
             <div className="px-4 py-3">
               <div 
-                  className="bg-[#10122B] px-4 py-2 flex items-center justify-center transition-shadow"
+                  className="bg-[#10122B] px-4 py-2 flex items-center justify-center"
                   style={{ 
                     borderRadius: "12px",
                     boxShadow: inputFocused 
-                      ? "0 0 0 2px #B56BFF, inset 0 0 0 1px rgba(255,255,255,0.04)" 
-                      : "inset 0 0 0 1px rgba(255,255,255,0.04)" 
+                      ? "0 0 0 2px rgba(181,107,255,0.35), inset 0 0 0 1px rgba(255,255,255,0.06)" 
+                      : "inset 0 0 0 1px rgba(255,255,255,0.04)",
+                    transition: "box-shadow 180ms cubic-bezier(0.22, 1, 0.36, 1)"
                   }}
                 >
                 <input
@@ -486,19 +487,20 @@ export function MyDeluHome({
             top: (isGenreExpanded || isPlotExpanded) ? "72px" : "auto",
             bottom: "0px", 
             height: (isGenreExpanded || isPlotExpanded) ? "auto" : "110px",
-            transition: "all 0.15s ease-out",
+            transition: "all 380ms cubic-bezier(0.22, 1, 0.36, 1)",
             borderRadius: "0 0 20px 20px"
           }}
         >
           <div 
-            className="h-full flex flex-col transition-all"
+            className="h-full flex flex-col"
             style={{ 
               background: (isGenreExpanded || isPlotExpanded) 
                 ? "linear-gradient(180deg, #3A0F2E 0%, #2A1028 100%)"
                 : "#151733",
               boxShadow: (isGenreExpanded || isPlotExpanded) 
                 ? "0 -18px 40px rgba(0,0,0,0.55)"
-                : "0 6px 16px rgba(0,0,0,0.35)"
+                : "0 6px 16px rgba(0,0,0,0.35)",
+              transition: "background 300ms cubic-bezier(0.22, 1, 0.36, 1) 80ms, box-shadow 300ms cubic-bezier(0.22, 1, 0.36, 1)"
             }}
           >
             {/* 상단 고정 헤더 - 세부 설정 모드 또는 장르 선택 모드 */}
