@@ -807,8 +807,8 @@ export function MyDeluHome({
             }`}
             style={{ 
               background: hasMinCharacters 
-                ? "#2A2338" 
-                : "rgba(42,35,56,0.70)",
+                ? "#3A3050" 
+                : "rgba(58,48,80,0.70)",
               borderRadius: "0 0 24px 24px",
               boxShadow: isPlotExpanded 
                 ? "0 16px 40px rgba(0,0,0,0.50)"
@@ -822,7 +822,7 @@ export function MyDeluHome({
             <div 
               className="flex items-center justify-between px-4 py-3"
               style={{ 
-                background: "#32294A"
+                background: "#463860"
               }}
             >
               <div className="w-10" /> {/* 좌측 여백 */}
