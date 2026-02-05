@@ -707,24 +707,24 @@ export function MyDeluHome({
                       className="w-full px-4 py-3 text-left transition-all"
                       style={{
                         background: selectedPreset?.id === preset.id 
-                          ? "rgba(255,45,141,0.18)" 
-                          : "rgba(255,255,255,0.02)"
+                          ? "rgba(90,30,60,0.85)" 
+                          : "transparent"
                       }}
                       onMouseEnter={(e) => {
                         if (selectedPreset?.id !== preset.id) {
-                          e.currentTarget.style.background = "rgba(255,45,141,0.12)";
+                          e.currentTarget.style.background = "rgba(70,20,50,0.6)";
                         }
                       }}
                       onMouseLeave={(e) => {
                         if (selectedPreset?.id !== preset.id) {
-                          e.currentTarget.style.background = "rgba(255,255,255,0.02)";
+                          e.currentTarget.style.background = "transparent";
                         }
                       }}
                       data-testid={`button-preset-${preset.id}`}
                     >
                       <div 
                         className="font-medium text-base"
-                        style={{ color: selectedPreset?.id === preset.id ? "#FFCC00" : "#F5F1FF" }}
+                        style={{ color: selectedPreset?.id === preset.id ? "#F6C177" : "#F5F1FF" }}
                       >
                         {correctParticlesForNames(t(`callnask:${preset.labelKey}`, { 인물1: characters[0] || "{{인물1}}", 인물2: characters[1] || "{{인물2}}", n: getNValueForPreset(preset.id) }), characters.filter(Boolean))}
                       </div>
