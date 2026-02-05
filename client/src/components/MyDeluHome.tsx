@@ -373,18 +373,30 @@ export function MyDeluHome({
                 <button
                   type="button"
                   onClick={handleAddMe}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium transition-all ${
-                    hasMe
-                      ? "text-slate-500 cursor-not-allowed"
-                      : "text-[#F5F1FF] hover:bg-[#3A2F55]"
-                  }`}
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium transition-all"
                   style={{ 
-                    background: hasMe ? "rgba(245,241,255,0.03)" : "#1E1B2E"
+                    background: hasMe ? "rgba(245,241,255,0.03)" : "rgba(30,27,46,0.85)",
+                    border: hasMe ? "1px solid rgba(255,255,255,0.06)" : "1px solid rgba(181,107,255,0.20)",
+                    borderRadius: "999px",
+                    color: hasMe ? "#64748b" : "#F5F1FF",
+                    cursor: hasMe ? "not-allowed" : "pointer"
+                  }}
+                  onMouseEnter={(e) => {
+                    if (!hasMe) {
+                      e.currentTarget.style.background = "rgba(30,27,46,1)";
+                      e.currentTarget.style.border = "1px solid rgba(181,107,255,0.35)";
+                    }
+                  }}
+                  onMouseLeave={(e) => {
+                    if (!hasMe) {
+                      e.currentTarget.style.background = "rgba(30,27,46,0.85)";
+                      e.currentTarget.style.border = "1px solid rgba(181,107,255,0.20)";
+                    }
                   }}
                   disabled={hasMe}
                   data-testid="button-add-me-home"
                 >
-                  <User className="w-3.5 h-3.5 text-[#B56BFF]" />
+                  <User className="w-3.5 h-3.5" style={{ color: hasMe ? "#64748b" : "#B56BFF" }} />
                   <span>
                     {hasPersona
                       ? t("callnask:characters.addMe")
@@ -396,9 +408,20 @@ export function MyDeluHome({
                   <button
                     type="button"
                     onClick={onOpenPersonaModal}
-                    className="flex items-center justify-center w-8 h-8 rounded-full text-[#B56BFF] hover:bg-[#2A2342] transition-all"
+                    className="flex items-center justify-center w-8 h-8 transition-all"
                     style={{ 
-                      background: "#1E1B2E"
+                      background: "rgba(30,27,46,0.85)",
+                      border: "1px solid rgba(181,107,255,0.20)",
+                      borderRadius: "999px",
+                      color: "#F5F1FF"
+                    }}
+                    onMouseEnter={(e) => {
+                      e.currentTarget.style.background = "rgba(30,27,46,1)";
+                      e.currentTarget.style.border = "1px solid rgba(181,107,255,0.35)";
+                    }}
+                    onMouseLeave={(e) => {
+                      e.currentTarget.style.background = "rgba(30,27,46,0.85)";
+                      e.currentTarget.style.border = "1px solid rgba(181,107,255,0.20)";
                     }}
                     title={t("callnask:characters.editProfile")}
                     data-testid="button-edit-profile-home"
@@ -452,15 +475,23 @@ export function MyDeluHome({
                   {characters.map((char, idx) => (
                     <div
                       key={`char-${idx}`}
-                      className="flex items-center gap-1.5 px-4 py-2 rounded-full text-sm text-[#F5F1FF]"
-                      style={{ background: "#1E1B2E" }}
+                      className="flex items-center gap-1.5 px-4 py-2 text-sm"
+                      style={{ 
+                        background: "rgba(30,27,46,0.90)",
+                        border: "1px solid rgba(255,255,255,0.06)",
+                        borderRadius: "999px",
+                        color: "#F5F1FF"
+                      }}
                       data-testid={`chip-character-${idx}`}
                     >
                       <span>{char}</span>
                       <button
                         type="button"
                         onClick={() => handleRemoveCharacter(idx)}
-                        className="w-4 h-4 flex items-center justify-center rounded-full transition-colors ml-1 text-[#B8AFD1]/60 hover:text-[#FF4D4D]"
+                        className="w-4 h-4 flex items-center justify-center rounded-full transition-colors ml-1"
+                        style={{ color: "rgba(245,241,255,0.75)" }}
+                        onMouseEnter={(e) => { e.currentTarget.style.color = "#FF2D8D"; }}
+                        onMouseLeave={(e) => { e.currentTarget.style.color = "rgba(245,241,255,0.75)"; }}
                         data-testid={`button-remove-character-${idx}`}
                       >
                         <X className="w-3 h-3" />
