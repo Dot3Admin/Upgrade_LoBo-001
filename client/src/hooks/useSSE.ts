@@ -117,6 +117,35 @@ export function closeGlobalEventSource(reason: string): void {
   }
 }
 
+// 🔧 V654.6: 마지막으로 서버로부터 메시지를 받은 시간 추적
+let _lastServerMessageTime: number = 0;
+const SSE_STALE_THRESHOLD_MS = 30000; // 30초 동안 메시지 없으면 연결 stale로 간주
+
+export function updateLastServerMessageTime(): void {
+  _lastServerMessageTime = Date.now();
+}
+
+export function isSSEConnectionStale(): boolean {
+  if (!_globalEventSource) return true;
+  if (_globalEventSource.readyState === EventSource.CLOSED) return true;
+  
+  // 서버로부터 30초 이상 메시지가 없으면 stale로 간주
+  const timeSinceLastMessage = Date.now() - _lastServerMessageTime;
+  if (_lastServerMessageTime > 0 && timeSinceLastMessage > SSE_STALE_THRESHOLD_MS) {
+    console.log(`[⚠️ V654.6 STALE] SSE 연결 stale 감지: ${timeSinceLastMessage}ms since last message`);
+    return true;
+  }
+  
+  return false;
+}
+
+// 🔧 V654.6: 강제 SSE 재연결 함수 (외부에서 호출 가능)
+export function forceSSEReconnect(reason: string): void {
+  console.log(`[🔄 V654.6 FORCE_RECONNECT] reason=${reason}`);
+  closeGlobalEventSource(`force_reconnect:${reason}`);
+  // useSSE의 effect가 다시 실행되어 재연결됨
+}
+
 export function resetSeqForStream(streamKey: string): void {
   _lastSeqMap.delete(streamKey);
   console.log(`[🔧 V641.21] Seq reset: ${streamKey}`);
@@ -308,12 +337,18 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
       return;
     }
 
-    // 🔧 V641.32: 글로벌 ES가 이미 있고 열려있으면 재사용 (중복 연결 방지)
-    // URL이 항상 /events이므로 room 변경만으로는 재연결 불필요
-    if (_globalEventSource && _globalEventSource.readyState !== EventSource.CLOSED) {
+    // 🔧 V654.6: stale 체크 추가 - 서버 재시작 후 끊어진 연결 감지
+    // 단순히 readyState만 체크하면 서버 측에서 끊어진 연결을 감지하지 못함
+    if (_globalEventSource && _globalEventSource.readyState !== EventSource.CLOSED && !isSSEConnectionStale()) {
       console.log(`[♻️ SSE REUSE] effectRunId=${effectRunId} esId=${_globalEsId} - 기존 글로벌 ES 재사용 (room 변경만)`);
       eventSourceRef.current = _globalEventSource;
       return;
+    }
+    
+    // 🔧 V654.6: stale 연결이면 닫고 재연결
+    if (_globalEventSource && isSSEConnectionStale()) {
+      console.log(`[🔄 V654.6] Stale SSE 연결 감지, 강제 재연결`);
+      closeGlobalEventSource('stale_connection');
     }
 
     // 🔧 V641.32: 기존 글로벌 ES가 있으면 먼저 닫기
@@ -341,6 +376,8 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
     eventSource.onopen = () => {
       console.log('[🔗 SSE OPENED] Connection established for real-time updates');
       console.log(`[ES_LIFECYCLE] runId=${getCurrentRunId()} CONNECTED esId=${esId} room=${room} readyState=${eventSource.readyState}`);
+      // 🔧 V654.6: 연결 성공 시 stale 타이머 초기화
+      updateLastServerMessageTime();
       // 🔧 V641.32: 연결 완료 - 락 해제
       _connectInFlight = false;
     };
@@ -353,6 +390,9 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
 
     eventSource.onmessage = (event) => {
       try {
+        // 🔧 V654.6: 서버 메시지 수신 시간 업데이트 (stale 감지용)
+        updateLastServerMessageTime();
+        
         const data = JSON.parse(event.data);
         // console.log(`[📨 SSE RECEIVED] Type: ${data.type}, Event ID: ${data.eventId}`);
         
