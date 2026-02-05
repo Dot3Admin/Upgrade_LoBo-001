@@ -859,7 +859,7 @@ interface SettingDropdownProps {
   label: string;
   dropdownId: string;
   value: string;
-  options: readonly { value: string; label: string }[];
+  options: readonly { value: string; labelKey: string }[];
   onChange: (value: string) => void;
   openDropdown: string | null;
   setOpenDropdown: (id: string | null) => void;
@@ -885,7 +885,7 @@ function SettingDropdown({
   const dropdownRef = useRef<HTMLDivElement>(null);
   
   const selectedOption = options.find(o => o.value === value);
-  const displayValue = isCustom ? (customText || t("callnask:myDeluHome.settings.customInput")) : (selectedOption?.label || value);
+  const displayValue = isCustom ? (customText || t("callnask:myDeluHome.settings.customInput")) : (selectedOption ? t(selectedOption.labelKey) : value);
   
   const handleToggle = () => {
     if (isOpen) {
@@ -982,7 +982,7 @@ function SettingDropdown({
                   option.value === value ? 'bg-cyan-600/30 text-cyan-300' : 'text-white/80'
                 }`}
               >
-                {option.label}
+                {t(option.labelKey)}
               </button>
             ))}
             <button

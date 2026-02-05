@@ -1,85 +1,85 @@
 export const GENRE_OPTIONS = [
-  { value: 'romance', label: '로맨스' },
-  { value: 'possession', label: '빙의물' },
-  { value: 'regression', label: '회귀물' },
-  { value: 'office', label: '오피스물' },
-  { value: 'school', label: '학원물' },
-  { value: 'fantasy', label: '판타지' },
-  { value: 'comedy', label: '코미디' },
-  { value: 'other', label: '기타' },
+  { value: 'romance', labelKey: 'callnask:scenarioOptions.genre.romance' },
+  { value: 'possession', labelKey: 'callnask:scenarioOptions.genre.possession' },
+  { value: 'regression', labelKey: 'callnask:scenarioOptions.genre.regression' },
+  { value: 'office', labelKey: 'callnask:scenarioOptions.genre.office' },
+  { value: 'school', labelKey: 'callnask:scenarioOptions.genre.school' },
+  { value: 'fantasy', labelKey: 'callnask:scenarioOptions.genre.fantasy' },
+  { value: 'comedy', labelKey: 'callnask:scenarioOptions.genre.comedy' },
+  { value: 'other', labelKey: 'callnask:scenarioOptions.genre.other' },
 ] as const;
 
 export const RELATIONSHIP_OPTIONS = [
-  { value: 'hatred', label: '혐오하는 관계' },
-  { value: 'first_love', label: '첫사랑' },
-  { value: 'ex', label: '전 애인' },
-  { value: 'unrequited', label: '짝사랑' },
-  { value: 'arranged_marriage', label: '정략 결혼' },
-  { value: 'mentor_student', label: '스승과 제자' },
-  { value: 'rivals', label: '경쟁 상대' },
-  { value: 'lifesaver', label: '생명의 은인' },
-  { value: 'custom', label: '직접 입력' },
+  { value: 'hatred', labelKey: 'callnask:scenarioOptions.relationship.hatred' },
+  { value: 'first_love', labelKey: 'callnask:scenarioOptions.relationship.first_love' },
+  { value: 'ex', labelKey: 'callnask:scenarioOptions.relationship.ex' },
+  { value: 'unrequited', labelKey: 'callnask:scenarioOptions.relationship.unrequited' },
+  { value: 'arranged_marriage', labelKey: 'callnask:scenarioOptions.relationship.arranged_marriage' },
+  { value: 'mentor_student', labelKey: 'callnask:scenarioOptions.relationship.mentor_student' },
+  { value: 'rivals', labelKey: 'callnask:scenarioOptions.relationship.rivals' },
+  { value: 'lifesaver', labelKey: 'callnask:scenarioOptions.relationship.lifesaver' },
+  { value: 'custom', labelKey: 'callnask:scenarioOptions.common.custom' },
 ] as const;
 
 export const LOCATION_OPTIONS = [
-  { value: 'office', label: '오피스' },
-  { value: 'school', label: '학원' },
-  { value: 'fantasy', label: '판타지' },
-  { value: 'entertainment', label: '연예계' },
-  { value: 'custom', label: '직접 입력' },
+  { value: 'office', labelKey: 'callnask:scenarioOptions.location.office' },
+  { value: 'school', labelKey: 'callnask:scenarioOptions.location.school' },
+  { value: 'fantasy', labelKey: 'callnask:scenarioOptions.location.fantasy' },
+  { value: 'entertainment', labelKey: 'callnask:scenarioOptions.location.entertainment' },
+  { value: 'custom', labelKey: 'callnask:scenarioOptions.common.custom' },
 ] as const;
 
 export const TIME_OPTIONS = [
-  { value: 'modern', label: '현대' },
-  { value: 'past', label: '과거' },
-  { value: 'future', label: '미래' },
-  { value: 'custom', label: '직접 입력' },
+  { value: 'modern', labelKey: 'callnask:scenarioOptions.time.modern' },
+  { value: 'past', labelKey: 'callnask:scenarioOptions.time.past' },
+  { value: 'future', labelKey: 'callnask:scenarioOptions.time.future' },
+  { value: 'custom', labelKey: 'callnask:scenarioOptions.common.custom' },
 ] as const;
 
 export const HOOK_OPTIONS = [
-  { value: 'regression', label: '회귀' },
-  { value: 'possession', label: '빙의' },
-  { value: 'reincarnation', label: '환생' },
-  { value: 'time_slip', label: '타임슬립' },
-  { value: 'isekai', label: '이세계 소환' },
-  { value: 'superpower', label: '초능력' },
-  { value: 'overpowered', label: '먼치킨' },
-  { value: 'disguise', label: '신분 위장' },
-  { value: 'terminal', label: '시한부' },
-  { value: 'amnesia', label: '기억상실' },
-  { value: 'prophecy', label: '예언' },
-  { value: 'custom', label: '직접 입력' },
+  { value: 'regression', labelKey: 'callnask:scenarioOptions.hook.regression' },
+  { value: 'possession', labelKey: 'callnask:scenarioOptions.hook.possession' },
+  { value: 'reincarnation', labelKey: 'callnask:scenarioOptions.hook.reincarnation' },
+  { value: 'time_slip', labelKey: 'callnask:scenarioOptions.hook.time_slip' },
+  { value: 'isekai', labelKey: 'callnask:scenarioOptions.hook.isekai' },
+  { value: 'superpower', labelKey: 'callnask:scenarioOptions.hook.superpower' },
+  { value: 'overpowered', labelKey: 'callnask:scenarioOptions.hook.overpowered' },
+  { value: 'disguise', labelKey: 'callnask:scenarioOptions.hook.disguise' },
+  { value: 'terminal', labelKey: 'callnask:scenarioOptions.hook.terminal' },
+  { value: 'amnesia', labelKey: 'callnask:scenarioOptions.hook.amnesia' },
+  { value: 'prophecy', labelKey: 'callnask:scenarioOptions.hook.prophecy' },
+  { value: 'custom', labelKey: 'callnask:scenarioOptions.common.custom' },
 ] as const;
 
 export const TROPE_OPTIONS = [
-  { value: 'love_triangle', label: '삼각관계' },
-  { value: 'fake_dating', label: '가짜 연애' },
-  { value: 'contract', label: '계약 관계' },
-  { value: 'alpha_omega', label: '알파오메가' },
-  { value: 'guideverse', label: '가이드버스' },
-  { value: 'nameverse', label: '네임버스' },
-  { value: 'overpowered', label: '먼치킨' },
-  { value: 'custom', label: '직접 입력' },
+  { value: 'love_triangle', labelKey: 'callnask:scenarioOptions.trope.love_triangle' },
+  { value: 'fake_dating', labelKey: 'callnask:scenarioOptions.trope.fake_dating' },
+  { value: 'contract', labelKey: 'callnask:scenarioOptions.trope.contract' },
+  { value: 'alpha_omega', labelKey: 'callnask:scenarioOptions.trope.alpha_omega' },
+  { value: 'guideverse', labelKey: 'callnask:scenarioOptions.trope.guideverse' },
+  { value: 'nameverse', labelKey: 'callnask:scenarioOptions.trope.nameverse' },
+  { value: 'overpowered', labelKey: 'callnask:scenarioOptions.trope.overpowered' },
+  { value: 'custom', labelKey: 'callnask:scenarioOptions.common.custom' },
 ] as const;
 
 export const TONE_OPTIONS = [
-  { value: 'sweet', label: '달달한' },
-  { value: 'angsty', label: '피폐한' },
-  { value: 'lighthearted', label: '유쾌한' },
-  { value: 'absurd', label: '병맛' },
-  { value: 'tense', label: '긴장감' },
-  { value: 'dreamy', label: '몽환적' },
-  { value: 'custom', label: '직접 입력' },
+  { value: 'sweet', labelKey: 'callnask:scenarioOptions.tone.sweet' },
+  { value: 'angsty', labelKey: 'callnask:scenarioOptions.tone.angsty' },
+  { value: 'lighthearted', labelKey: 'callnask:scenarioOptions.tone.lighthearted' },
+  { value: 'absurd', labelKey: 'callnask:scenarioOptions.tone.absurd' },
+  { value: 'tense', labelKey: 'callnask:scenarioOptions.tone.tense' },
+  { value: 'dreamy', labelKey: 'callnask:scenarioOptions.tone.dreamy' },
+  { value: 'custom', labelKey: 'callnask:scenarioOptions.common.custom' },
 ] as const;
 
 export const STYLE_OPTIONS = [
-  { value: 'descriptive', label: '묘사 중심' },
-  { value: 'dialogue', label: '대화 중심' },
-  { value: 'inner_monologue', label: '내면 독백' },
-  { value: 'cinematic', label: '영화적' },
-  { value: 'first_person', label: '1인칭 시점' },
-  { value: 'omniscient', label: '전지적 시점' },
-  { value: 'custom', label: '직접 입력' },
+  { value: 'descriptive', labelKey: 'callnask:scenarioOptions.style.descriptive' },
+  { value: 'dialogue', labelKey: 'callnask:scenarioOptions.style.dialogue' },
+  { value: 'inner_monologue', labelKey: 'callnask:scenarioOptions.style.inner_monologue' },
+  { value: 'cinematic', labelKey: 'callnask:scenarioOptions.style.cinematic' },
+  { value: 'first_person', labelKey: 'callnask:scenarioOptions.style.first_person' },
+  { value: 'omniscient', labelKey: 'callnask:scenarioOptions.style.omniscient' },
+  { value: 'custom', labelKey: 'callnask:scenarioOptions.common.custom' },
 ] as const;
 
 export type GenreValue = typeof GENRE_OPTIONS[number]['value'];
@@ -93,7 +93,7 @@ export type StyleValue = typeof STYLE_OPTIONS[number]['value'];
 
 export interface ScenarioOptionsV2 {
   genre: GenreValue;
-  genreCustom?: string; // V600.2: 기타 장르 커스텀 이름 (예: 스릴러, SF, 액션)
+  genreCustom?: string;
   adultContent: boolean;
   characters: string;
   relationship: RelationshipValue;

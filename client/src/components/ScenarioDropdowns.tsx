@@ -46,7 +46,7 @@ interface ScenarioDropdownsProps {
 interface DropdownWithCustomProps {
   label: string;
   icon?: string;
-  options: readonly { value: string; label: string }[];
+  options: readonly { value: string; labelKey: string }[];
   value: string;
   customValue?: string;
   onChange: (value: string) => void;
@@ -189,7 +189,7 @@ function DropdownWithCustom({
               className="text-white hover:bg-gray-700"
               data-testid={`option-${option.value}`}
             >
-              {getOptionLabel(option.value, option.label)}
+              {t ? t(option.labelKey) : option.labelKey}
             </SelectItem>
           ))}
         </SelectContent>
@@ -350,7 +350,7 @@ export function ScenarioDropdowns({ value, onChange, disabled, hideGenreAndAdult
               }`}
               data-testid={`genre-${option.value}`}
             >
-              {t(`genres.${option.value}`, option.label)}
+              {t(option.labelKey)}
             </button>
           ))}
         </div>

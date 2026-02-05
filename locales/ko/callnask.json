@@ -562,6 +562,80 @@
       }
     }
   },
+  "scenarioOptions": {
+    "common": {
+      "custom": "직접 입력"
+    },
+    "genre": {
+      "romance": "로맨스",
+      "possession": "빙의물",
+      "regression": "회귀물",
+      "office": "오피스물",
+      "school": "학원물",
+      "fantasy": "판타지",
+      "comedy": "코미디",
+      "other": "기타"
+    },
+    "relationship": {
+      "hatred": "혐오하는 관계",
+      "first_love": "첫사랑",
+      "ex": "전 애인",
+      "unrequited": "짝사랑",
+      "arranged_marriage": "정략 결혼",
+      "mentor_student": "스승과 제자",
+      "rivals": "경쟁 상대",
+      "lifesaver": "생명의 은인"
+    },
+    "location": {
+      "office": "오피스",
+      "school": "학원",
+      "fantasy": "판타지",
+      "entertainment": "연예계"
+    },
+    "time": {
+      "modern": "현대",
+      "past": "과거",
+      "future": "미래"
+    },
+    "hook": {
+      "regression": "회귀",
+      "possession": "빙의",
+      "reincarnation": "환생",
+      "time_slip": "타임슬립",
+      "isekai": "이세계 소환",
+      "superpower": "초능력",
+      "overpowered": "먼치킨",
+      "disguise": "신분 위장",
+      "terminal": "시한부",
+      "amnesia": "기억상실",
+      "prophecy": "예언"
+    },
+    "trope": {
+      "love_triangle": "삼각관계",
+      "fake_dating": "가짜 연애",
+      "contract": "계약 관계",
+      "alpha_omega": "알파오메가",
+      "guideverse": "가이드버스",
+      "nameverse": "네임버스",
+      "overpowered": "먼치킨"
+    },
+    "tone": {
+      "sweet": "달달한",
+      "angsty": "피폐한",
+      "lighthearted": "유쾌한",
+      "absurd": "병맛",
+      "tense": "긴장감",
+      "dreamy": "몽환적"
+    },
+    "style": {
+      "descriptive": "묘사 중심",
+      "dialogue": "대화 중심",
+      "inner_monologue": "내면 독백",
+      "cinematic": "영화적",
+      "first_person": "1인칭 시점",
+      "omniscient": "전지적 시점"
+    }
+  },
   "genrePresets": {
     "genrePreset1": "{{인물1}}과 {{인물2}}의 청량한 학원 로맨스",
     "genrePreset2": "{{인물1}}과 {{인물2}}의 설레는 캠퍼스 로맨틱 코미디",
