@@ -348,7 +348,7 @@ export function MyDeluHome({
             className="h-full flex flex-col overflow-visible relative"
             style={{ 
               background: "linear-gradient(180deg, rgba(30,27,46,0.92) 0%, rgba(16,18,43,0.92) 100%)",
-              borderRadius: "20px 20px 0 0",
+              borderRadius: "24px 24px 0 0",
               boxShadow: "0 12px 30px rgba(0,0,0,0.35)"
             }}
           >
@@ -362,7 +362,7 @@ export function MyDeluHome({
               className="flex items-center justify-center px-4 py-3 cursor-pointer relative"
               style={{ 
                 background: "linear-gradient(180deg, rgba(21,23,51,0.95) 0%, rgba(21,23,51,0.70) 100%)",
-                borderRadius: "20px 20px 0 0",
+                borderRadius: "24px 24px 0 0",
                 boxShadow: "0 1px 0 rgba(255,255,255,0.03)" 
               }}
               onClick={handleCharacterCardClick}
@@ -803,7 +803,7 @@ export function MyDeluHome({
             top: isPlotExpanded ? "128px" : "auto",
             height: isPlotExpanded ? "auto" : "55px",
             transition: "all 0.2s ease-out",
-            borderRadius: "0 0 20px 20px",
+            borderRadius: "0 0 24px 24px",
             transform: isPlotExpanded ? "translateY(0)" : "translateY(10px)",
             opacity: 1
           }}
@@ -818,7 +818,7 @@ export function MyDeluHome({
               background: hasMinCharacters 
                 ? "linear-gradient(180deg, rgba(30,27,46,0.92) 0%, rgba(16,18,43,0.92) 100%)" 
                 : "rgba(16,18,43,0.70)",
-              borderRadius: "0 0 20px 20px",
+              borderRadius: "0 0 24px 24px",
               boxShadow: isPlotExpanded 
                 ? "0 22px 60px rgba(0,0,0,0.55), 0 0 0 1px rgba(181,107,255,0.18)"
                 : "0 12px 30px rgba(0,0,0,0.35)",
