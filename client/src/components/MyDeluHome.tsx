@@ -347,9 +347,9 @@ export function MyDeluHome({
           <div 
             className="h-full flex flex-col overflow-visible relative"
             style={{ 
-              background: "linear-gradient(180deg, #1E1B2E 0%, #151733 100%)",
+              background: "linear-gradient(180deg, rgba(30,27,46,0.92) 0%, rgba(16,18,43,0.92) 100%)",
               borderRadius: "20px 20px 0 0",
-              boxShadow: "0 12px 30px rgba(181,107,255,0.15), 0 4px 12px rgba(0,0,0,0.35)"
+              boxShadow: "0 12px 30px rgba(0,0,0,0.35)"
             }}
           >
             {/* 이음새 페이드 오버레이 */}
@@ -359,8 +359,12 @@ export function MyDeluHome({
             />
             {/* 카드 헤더 - 클릭하면 장르/줄거리 카드 닫힘 */}
             <div 
-              className="flex items-center justify-center px-4 py-3 cursor-pointer relative bg-[#10122B]"
-              style={{ boxShadow: "0 1px 0 rgba(255,255,255,0.03)" }}
+              className="flex items-center justify-center px-4 py-3 cursor-pointer relative"
+              style={{ 
+                background: "linear-gradient(180deg, rgba(21,23,51,0.95) 0%, rgba(21,23,51,0.70) 100%)",
+                borderRadius: "20px 20px 0 0",
+                boxShadow: "0 1px 0 rgba(255,255,255,0.03)" 
+              }}
               onClick={handleCharacterCardClick}
               data-testid="button-character-header"
             >
@@ -526,18 +530,28 @@ export function MyDeluHome({
           }}
         >
           <div 
-            className="h-full flex flex-col"
+            className="h-full flex flex-col relative"
             style={{ 
               background: (isGenreExpanded || isPlotExpanded) 
                 ? "linear-gradient(180deg, #3A0F2E 0%, #2A1028 100%)"
-                : "linear-gradient(180deg, #1A1830 0%, #151733 100%)",
+                : "linear-gradient(180deg, rgba(30,27,46,0.92) 0%, rgba(16,18,43,0.92) 100%)",
               borderRadius: "0",
               boxShadow: (isGenreExpanded || isPlotExpanded) 
-                ? "0 12px 32px rgba(181,107,255,0.18), 0 6px 16px rgba(0,0,0,0.40)"
-                : "0 8px 24px rgba(181,107,255,0.12), 0 4px 12px rgba(0,0,0,0.30)",
+                ? "0 22px 60px rgba(0,0,0,0.55), 0 0 0 1px rgba(181,107,255,0.18)"
+                : "0 12px 30px rgba(0,0,0,0.35)",
               transition: "all 0.2s ease-out"
             }}
           >
+            {/* 열린 상태 핑크 하이라이트 라인 */}
+            {(isGenreExpanded || isPlotExpanded) && (
+              <div 
+                className="absolute top-0 left-0 right-0 z-10"
+                style={{ 
+                  height: "2px",
+                  background: "linear-gradient(90deg, rgba(255,45,141,0), rgba(255,45,141,0.9), rgba(255,45,141,0))"
+                }}
+              />
+            )}
             {/* 상단 고정 헤더 - 세부 설정 모드 또는 장르 선택 모드 */}
             {isSettingsOpen ? (
               /* 세부 설정 헤더 */
@@ -795,28 +809,41 @@ export function MyDeluHome({
           }}
         >
           <div 
-            className={`h-full flex flex-col ${
+            className={`h-full flex flex-col relative ${
               hasMinCharacters 
                 ? "cursor-pointer" 
                 : "cursor-not-allowed"
             }`}
             style={{ 
               background: hasMinCharacters 
-                ? "linear-gradient(180deg, #181628 0%, #10122B 100%)" 
+                ? "linear-gradient(180deg, rgba(30,27,46,0.92) 0%, rgba(16,18,43,0.92) 100%)" 
                 : "rgba(16,18,43,0.70)",
               borderRadius: "0 0 20px 20px",
               boxShadow: isPlotExpanded 
-                ? "0 12px 32px rgba(181,107,255,0.18), 0 6px 16px rgba(0,0,0,0.40)"
-                : "0 8px 24px rgba(181,107,255,0.12), 0 4px 12px rgba(0,0,0,0.30)",
+                ? "0 22px 60px rgba(0,0,0,0.55), 0 0 0 1px rgba(181,107,255,0.18)"
+                : "0 12px 30px rgba(0,0,0,0.35)",
               transition: "all 0.2s ease-out"
             }}
             onClick={handlePlotCardClick}
             data-testid="button-plot-card"
           >
+            {/* 열린 상태 핑크 하이라이트 라인 */}
+            {isPlotExpanded && (
+              <div 
+                className="absolute top-0 left-0 right-0 z-10"
+                style={{ 
+                  height: "2px",
+                  background: "linear-gradient(90deg, rgba(255,45,141,0), rgba(255,45,141,0.9), rgba(255,45,141,0))"
+                }}
+              />
+            )}
             {/* 헤더 - 새로고침 버튼 포함 */}
             <div 
               className="flex items-center justify-between px-4 py-3"
-              style={{ boxShadow: "0 1px 0 rgba(255,255,255,0.05)" }}
+              style={{ 
+                background: "linear-gradient(180deg, rgba(21,23,51,0.95) 0%, rgba(21,23,51,0.70) 100%)",
+                boxShadow: "0 1px 0 rgba(255,255,255,0.05)" 
+              }}
             >
               <div className="w-10" /> {/* 좌측 여백 */}
               <div className="flex items-center gap-2">
