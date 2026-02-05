@@ -847,11 +847,16 @@ export function MyDeluHome({
 
       {/* 하단 고정 프레임 (최상위 레이어 - z-40) - 상단 헤더와 동일한 라벤더 배경 (#D8D0F0) */}
       <div className="relative z-40 bg-[#151733] px-4 py-3 pb-safe flex-shrink-0 flex gap-3">
-        {/* 보관함 버튼 - 톤 통일 스타일 */}
+        {/* 보관함 버튼 */}
         <button
           type="button"
           onClick={onOpenStorage}
-          className="flex-shrink-0 px-6 py-3 bg-[#10122B] text-[#F5F1FF] border border-[#22C55E66] font-medium rounded-lg hover:border-[#22C55E] hover:bg-[#22C55E]/10 transition-all"
+          className="flex-shrink-0 px-6 py-3 text-[#07210F] font-medium transition-all"
+          style={{ 
+            background: "#22C55E",
+            borderRadius: "16px",
+            boxShadow: "0 10px 24px rgba(0,0,0,0.45)"
+          }}
           data-testid="button-storage"
         >
           {t("callnask:myDeluHome.storageButton")}
@@ -862,11 +867,16 @@ export function MyDeluHome({
           type="button"
           onClick={handleCreateNovel}
           disabled={!hasMinCharacters || isGenerating}
-          className={`flex-1 py-3 font-bold rounded-lg transition-all ${
-            hasMinCharacters && !isGenerating
-              ? "bg-[#FF2D8D] hover:bg-[#E5267D] text-white shadow-[0_0_12px_#FF2D8D33]"
-              : "bg-[#B8AFD133] text-[#B8AFD1] cursor-not-allowed"
-          }`}
+          className="flex-1 py-3 font-bold transition-all"
+          style={{ 
+            borderRadius: "16px",
+            background: hasMinCharacters && !isGenerating ? "#FF2D8D" : "rgba(245,241,255,0.12)",
+            color: hasMinCharacters && !isGenerating ? "#FFFFFF" : "rgba(245,241,255,0.35)",
+            boxShadow: hasMinCharacters && !isGenerating 
+              ? "0 10px 28px rgba(255,45,141,0.25), 0 10px 24px rgba(0,0,0,0.45)" 
+              : "none",
+            cursor: hasMinCharacters && !isGenerating ? "pointer" : "not-allowed"
+          }}
           data-testid="button-create-novel"
         >
           {isGenerating ? t("callnask:myDeluHome.creatingButton") : t("callnask:myDeluHome.createButton")}
