@@ -19123,15 +19123,16 @@ export default function CallNAskUnified({
         {/* 1. 상단 Hero 영역 - Terminal Style (고정: 스크롤 영향 없음) */}
         {/* 📖 V133.0: 시나리오 모드 헤더 - 다크 페이퍼 테마 적용 */}
         <div
-          className={`sticky top-0 z-50 ${selectedGenre && viewMode !== "HOME" ? " bg-gradient-to-b from-[#0F1020] to-[#151733]/95 backdrop-blur-sm" : "bg-gradient-to-b from-[#0F1020] to-[#151733]"}`}
+          style={{ boxShadow: "0 8px 24px rgba(0,0,0,0.35)", borderBottom: "1px solid rgba(181,107,255,0.18)" }}
+          className={`sticky top-0 z-50 ${selectedGenre && viewMode !== "HOME" ? " bg-gradient-to-b from-[#10122B] to-[#0F1020]/95 backdrop-blur-sm" : "bg-gradient-to-b from-[#10122B] to-[#0F1020]"}`}
         >
-          <div className="px-4 py-4 space-y-4 max-w-6xl mx-auto bg-gradient-to-b from-[#0F1020] to-[#151733]">
+          <div className="px-4 py-4 space-y-4 max-w-6xl mx-auto bg-gradient-to-b from-[#10122B] to-[#0F1020]">
             {/* 랜딩 페이지: 로고 + 검색창 */}
             {/* 🏠 Step 123: viewMode 기반 렌더링 (데이터 유무가 아닌 명시적 상태로 분기) */}
             {viewMode === "HOME" ? (
               <>
                 {/* 로고 영역 + 국가 선택 - V527: 양 끝 배치 레이아웃 */}
-                <div className="flex items-center justify-between px-5 h-[48px] md:h-[56px] overflow-visible bg-gradient-to-b from-[#0F1020] to-[#151733]">
+                <div className="flex items-center justify-between px-5 h-[48px] md:h-[56px] overflow-visible bg-gradient-to-b from-[#10122B] to-[#0F1020]">
                   {/* 왼쪽: 닉네임 드롭다운 메뉴 */}
                   <div className="flex-1 flex justify-start mt-4">
                     <DropdownMenu>
@@ -23957,7 +23958,7 @@ export default function CallNAskUnified({
         {/* 3. 하단 영역 (질문 입력 및 흥미 유발) - 고정: 스크롤 영향 없음 */}
         {/* 📖 V133.0: 시나리오 모드 푸터 - 다크 페이퍼 테마 적용 */}
         <div
-          className={`border-t overflow-x-hidden ${selectedGenre && viewMode !== "HOME" ? "bg-gradient-to-b from-[#0F1020] to-[#151733]/95" : "bg-gradient-to-b from-[#0F1020] to-[#151733]"} ${viewMode === "HOME" && isMyDeluHomeEnabled() ? "hidden" : ""}`}
+          className={`border-t overflow-x-hidden ${selectedGenre && viewMode !== "HOME" ? "bg-gradient-to-b from-[#10122B] to-[#0F1020]/95" : "bg-gradient-to-b from-[#10122B] to-[#0F1020]"} ${viewMode === "HOME" && isMyDeluHomeEnabled() ? "hidden" : ""}`}
         >
           <div className="max-w-6xl mx-auto space-y-3 p-4">
             {/* 🎬 V520.22: HOME 뷰 - 고정 액션 바 (보관함 + AI 채우기/Next) - V640: MyDeluHome 활성화시 숨김 */}
