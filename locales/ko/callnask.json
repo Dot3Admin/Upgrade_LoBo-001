@@ -591,7 +591,7 @@
       "school": "학원",
       "university": "캠퍼스",
       "entertainment": "연예계",
-      "fantasy": "판타지 세계"      
+      "fantasy": "판타지 세계"
     },
     "time": {
       "modern": "현대",
@@ -601,24 +601,23 @@
     "hook": {
       "regression": "회귀물",
       "possession": "빙의물",
-      "amnesia": "기억상실",
-      "isekai": "이세계물",
       "reincarnation": "환생물",
+      "isekai": "이세계물",
       "time_slip": "타임슬립",
+      "amnesia": "기억상실",
+      "terminal": "시한부",
+      "prophecy": "예언",
       "superpower": "초능력 각성",
       "overpowered": "먼치킨",
-      "disguise": "위장 잠입",
-      "terminal": "시한부",
-      "prophecy": "예언"
+      "disguise": "위장 잠입"
     },
     "trope": {
       "fake_dating": "가짜 연애",
-      "love_triangle": "삼각관계",
       "contract": "계약 관계",
-      "alpha_omega": "알파오메가",
+      "love_triangle": "삼각관계",
+            "alpha_omega": "알파오메가",
       "guideverse": "가이드버스",
-      "nameverse": "네임버스",
-      "overpowered": "먼치킨"
+      "nameverse": "네임버스", 
     },
     "tone": {
       "sweet": "달달한",
