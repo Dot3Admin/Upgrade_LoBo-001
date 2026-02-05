@@ -531,31 +531,27 @@ export function MyDeluHome({
             className="h-full flex flex-col relative"
             style={{ 
               background: (isGenreExpanded || isPlotExpanded) 
-                ? "linear-gradient(180deg, #3A0F2E 0%, #2A1028 100%)"
-                : "linear-gradient(180deg, rgba(30,27,46,0.92) 0%, rgba(16,18,43,0.92) 100%)",
+                ? "rgba(78,36,60,0.92)"
+                : "rgba(64,28,50,0.86)",
+              backgroundImage: (isGenreExpanded || isPlotExpanded)
+                ? "linear-gradient(180deg, rgba(255,255,255,0.10) 0%, rgba(255,255,255,0.00) 55%)"
+                : "none",
               borderRadius: "0",
               boxShadow: (isGenreExpanded || isPlotExpanded) 
-                ? "0 22px 60px rgba(0,0,0,0.55), 0 0 0 1px rgba(181,107,255,0.18)"
-                : "0 12px 30px rgba(0,0,0,0.35)",
+                ? "0 18px 44px rgba(0,0,0,0.50)"
+                : "0 10px 28px rgba(0,0,0,0.40)",
               transition: "all 0.2s ease-out"
             }}
           >
-            {/* 열린 상태 핑크 하이라이트 라인 */}
-            {(isGenreExpanded || isPlotExpanded) && (
-              <div 
-                className="absolute top-0 left-0 right-0 z-10"
-                style={{ 
-                  height: "2px",
-                  background: "linear-gradient(90deg, rgba(255,45,141,0), rgba(255,45,141,0.9), rgba(255,45,141,0))"
-                }}
-              />
-            )}
             {/* 상단 고정 헤더 - 세부 설정 모드 또는 장르 선택 모드 */}
             {isSettingsOpen ? (
               /* 세부 설정 헤더 */
               <div 
-                className="flex items-center justify-between px-4 py-3 bg-[#10122B]"
-                style={{ boxShadow: "0 1px 0 rgba(255,255,255,0.05)" }}
+                className="flex items-center justify-between px-4 py-3"
+                style={{ 
+                  background: "rgba(181,107,255,0.16)",
+                  boxShadow: "inset 0 -1px 0 linear-gradient(90deg, rgba(255,255,255,0.08), rgba(255,255,255,0.02))" 
+                }}
               >
                 <button
                   type="button"
@@ -578,10 +574,14 @@ export function MyDeluHome({
             ) : (
               /* 장르 선택 헤더 */
               <div 
-                className={`flex items-center justify-between px-4 py-3 bg-[#10122B] ${
+                className={`flex items-center justify-between px-4 py-3 ${
                   hasMinCharacters ? "cursor-pointer" : "cursor-not-allowed"
                 }`}
-                style={{ boxShadow: "0 1px 0 rgba(255,255,255,0.05)" }}
+                style={{ 
+                  background: (isGenreExpanded || isPlotExpanded) 
+                    ? "rgba(181,107,255,0.16)" 
+                    : "rgba(181,107,255,0.10)"
+                }}
                 onClick={handleGenreCardClick}
                 data-testid="button-genre-header"
               >
@@ -761,12 +761,12 @@ export function MyDeluHome({
                       className="w-full px-4 py-3 text-left transition-all"
                       style={{
                         background: selectedPreset?.id === preset.id 
-                          ? "rgba(90,30,60,0.85)" 
+                          ? "rgba(255,255,255,0.08)" 
                           : "transparent"
                       }}
                       onMouseEnter={(e) => {
                         if (selectedPreset?.id !== preset.id) {
-                          e.currentTarget.style.background = "rgba(70,20,50,0.6)";
+                          e.currentTarget.style.background = "rgba(255,255,255,0.06)";
                         }
                       }}
                       onMouseLeave={(e) => {
@@ -778,11 +778,11 @@ export function MyDeluHome({
                     >
                       <div 
                         className="font-medium text-base"
-                        style={{ color: selectedPreset?.id === preset.id ? "#F6C177" : "#F5F1FF" }}
+                        style={{ color: selectedPreset?.id === preset.id ? "#FFCC00" : "#F5F1FF" }}
                       >
                         {correctParticlesForNames(t(`callnask:${preset.labelKey}`, { 인물1: characters[0] || "{{인물1}}", 인물2: characters[1] || "{{인물2}}", n: getNValueForPreset(preset.id) }), characters.filter(Boolean))}
                       </div>
-                      <div className="text-sm text-[#B8AFD1] mt-0.5">
+                      <div className="text-sm mt-0.5" style={{ color: "rgba(245,241,255,0.65)" }}>
                         {getPresetDescription(preset, t)}
                       </div>
                     </button>
