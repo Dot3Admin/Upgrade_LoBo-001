@@ -5,6 +5,7 @@
 
 import type { CharacterMetadata, GenderType, AgeGroupType, OccupationType, CharacterRelationshipType, GroupMemberInfo } from './schema';
 import { isKpopGroupName, getGroupMembers, findKpopGroup, mapMembersToNewGroup, MAX_STORY_MEMBERS } from './kpopGroups';
+import { hydrateWithParticles } from './koreanParticles';
 
 // 성별 감지 키워드 맵
 const GENDER_KEYWORDS: Record<string, GenderType> = {
@@ -633,14 +634,9 @@ export function hydrateStoryTemplate(
   templateText: string,
   nameMap: Record<string, string>
 ): string {
-  let result = templateText;
-  
-  for (const [charKey, newName] of Object.entries(nameMap)) {
-    const regex = new RegExp(`\\{\\{${charKey}\\}\\}`, 'g');
-    result = result.replace(regex, newName);
-  }
-  
-  return result;
+  // V653: 한글 조사(와/과, 이/가 등) 자동 처리
+  // {{CHAR_1}}와 → 민지와 (받침 없음) / 정국과 (받침 있음)
+  return hydrateWithParticles(templateText, nameMap);
 }
 
 // ============================================================
@@ -793,11 +789,14 @@ export function hydrateStoryWithSpecialHandling(
         }
       }
     } else {
-      // 일반 캐릭터: {{CHAR_N}} 플레이스홀더 치환
-      const regex = new RegExp(`\\{\\{${char.charKey}\\}\\}`, 'g');
-      result = result.replace(regex, readerInput);
+      // 일반 캐릭터는 hydrateWithParticles에서 처리하므로 여기서는 스킵
+      // (조사 처리를 위해 마지막에 hydrateWithParticles로 일괄 처리)
     }
   }
+  
+  // V653: 마지막에 hydrateWithParticles로 남은 플레이스홀더 + 조사 처리
+  // 일반 캐릭터의 {{CHAR_N}}과 조사가 붙은 {{CHAR_N}}와/과 등 모두 처리
+  result = hydrateWithParticles(result, nameMap);
   
   return result;
 }
