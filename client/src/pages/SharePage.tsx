@@ -14,6 +14,7 @@ import { getDisclaimerContent } from '@/lib/disclaimerTerms';
 import { SummonBridge } from '@/components/SummonBridge';
 import { hydrateStoryTemplate, hydrateStoryWithSpecialHandling } from '@shared/characterAnonymizer';
 import { isKpopGroupName, getGroupMembers } from '@shared/kpopGroups';
+import { forceUnlockScroll } from '@shared/scrollLock';
 import type { CharacterMetadata } from '@shared/schema';
 import { motion } from 'framer-motion';
 import myDeluTextLogo from "@/assets/mydelu-text.png";
@@ -47,56 +48,9 @@ interface SnapshotData {
   characterMetadata?: any[] | null;
 }
 
-// 🔓 V654.2: 강제 스크롤 언락 유틸 - SharePage 진입 시 모든 스크롤 락을 해제
+// 🔓 V656: SharePage 진입 시 스크롤 락 해제 - 단일 관리자 사용
 function hardUnlockDocumentScroll(tag = "SHAREPAGE") {
-  const html = document.documentElement;
-  const body = document.body;
-  const root = document.getElementById("root");
-
-  // class 기반 락 제거
-  html.classList.remove("callnask-scroll-lock");
-  body.classList.remove("callnask-scroll-lock");
-
-  // inline style 기반 락 제거 (강제 초기화)
-  body.style.overflow = "";
-  body.style.position = "";
-  body.style.height = "";
-  body.style.width = "";
-  body.style.top = "";
-  body.style.left = "";
-  body.style.right = "";
-  body.style.bottom = "";
-
-  html.style.overflow = "";
-  html.style.position = "";
-
-  if (root) {
-    root.style.overflow = "";
-    root.style.height = "";
-    root.style.position = "";
-  }
-
-  // 진단용 로그 (computed)
-  console.log(`[${tag}] hardUnlockDocumentScroll`, {
-    body: {
-      style: body.getAttribute("style"),
-      overflow: getComputedStyle(body).overflow,
-      position: getComputedStyle(body).position,
-    },
-    html: {
-      style: html.getAttribute("style"),
-      overflow: getComputedStyle(html).overflow,
-      position: getComputedStyle(html).position,
-    },
-    root: root
-      ? {
-          style: root.getAttribute("style"),
-          overflow: getComputedStyle(root).overflow,
-          height: getComputedStyle(root).height,
-          position: getComputedStyle(root).position,
-        }
-      : null,
-  });
+  forceUnlockScroll(tag);
 }
 
 // 📖 V165.6: CallNAskUnified와 동일한 NOVEL_STYLE 적용

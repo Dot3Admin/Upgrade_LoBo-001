@@ -1,6 +1,7 @@
 import { useMemo, useCallback, useEffect, useState } from 'react';
 import { motion, useMotionValue, useTransform, AnimatePresence, MotionValue } from 'framer-motion';
 import { MessageCircleQuestion, X, Loader2, PenLine, UserPlus, Search } from 'lucide-react';
+import { lockScroll, unlockScroll } from '@shared/scrollLock';
 
 interface Persona {
   name: string;
@@ -188,11 +189,11 @@ export function MessageSummonDial({
 
   useEffect(() => {
     if (isOpen) {
-      document.body.style.overflow = 'hidden';
+      lockScroll('MessageSummonDial');
       document.body.style.touchAction = 'none';
     }
     return () => {
-      document.body.style.overflow = '';
+      unlockScroll('MessageSummonDial');
       document.body.style.touchAction = '';
     };
   }, [isOpen]);
