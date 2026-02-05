@@ -769,15 +769,91 @@ export default function SharePage() {
   const shareWrapperRef = useRef<HTMLDivElement>(null);
   const [mountTimestamp] = useState(() => Date.now());
   
-  // 🔍 V654.3: SharePage 마운트 확정 로그 (console.error로 눈에 띄게)
+  // 🔍 V654.4: SharePage 마운트 + 스크롤 원인 분석용 종합 진단
   useLayoutEffect(() => {
+    const html = document.documentElement;
+    const body = document.body;
+    const root = document.getElementById("root");
+    const wrapper = shareWrapperRef.current;
+    
+    // (A) document scroll lock 확인
+    const htmlStyle = getComputedStyle(html);
+    const bodyStyle = getComputedStyle(body);
+    const rootStyle = root ? getComputedStyle(root) : null;
+    const wrapperStyle = wrapper ? getComputedStyle(wrapper) : null;
+    
     console.error("[SHAREPAGE:ENTRY]", { 
       href: window.location.href, 
       shareId,
       ts: Date.now() 
     });
+    
+    // 🔍 (1) Computed Style 덤프
+    console.error("[SHAREPAGE:STYLE_DUMP]", {
+      html: {
+        overflow: htmlStyle.overflow,
+        position: htmlStyle.position,
+        height: htmlStyle.height,
+      },
+      body: {
+        overflow: bodyStyle.overflow,
+        position: bodyStyle.position,
+        height: bodyStyle.height,
+        width: bodyStyle.width,
+      },
+      root: rootStyle ? {
+        overflow: rootStyle.overflow,
+        position: rootStyle.position,
+        height: rootStyle.height,
+      } : null,
+      wrapper: wrapperStyle ? {
+        overflow: wrapperStyle.overflow,
+        overflowY: wrapperStyle.overflowY,
+        height: wrapperStyle.height,
+        maxHeight: wrapperStyle.maxHeight,
+        minHeight: wrapperStyle.minHeight,
+      } : "not mounted yet",
+    });
+    
+    // 스크롤 언락 실행
     hardUnlockDocumentScroll("SHAREPAGE:ENTRY");
+    
+    // 언락 후 재확인
+    setTimeout(() => {
+      const htmlAfter = getComputedStyle(html);
+      const bodyAfter = getComputedStyle(body);
+      console.error("[SHAREPAGE:AFTER_UNLOCK]", {
+        html: { overflow: htmlAfter.overflow, position: htmlAfter.position },
+        body: { overflow: bodyAfter.overflow, position: bodyAfter.position },
+        scrollHeight: document.documentElement.scrollHeight,
+        clientHeight: document.documentElement.clientHeight,
+        canScroll: document.documentElement.scrollHeight > document.documentElement.clientHeight,
+      });
+    }, 50);
   }, [shareId]);
+  
+  // 🔍 V654.4: (2) Wheel 이벤트 캡처링 단계 로깅 - 이벤트 차단 여부 확인
+  useEffect(() => {
+    let wheelLogCount = 0;
+    const wheelHandler = (e: WheelEvent) => {
+      if (wheelLogCount < 3) {
+        console.error("[SHAREPAGE:WHEEL_EVENT]", {
+          target: (e.target as HTMLElement)?.tagName,
+          targetClass: (e.target as HTMLElement)?.className?.slice?.(0, 50),
+          defaultPrevented: e.defaultPrevented,
+          deltaY: e.deltaY,
+          cancelable: e.cancelable,
+        });
+        wheelLogCount++;
+      }
+    };
+    
+    window.addEventListener("wheel", wheelHandler, { capture: true, passive: true });
+    
+    return () => {
+      window.removeEventListener("wheel", wheelHandler, { capture: true });
+    };
+  }, []);
   
   // 🔍 V654.2: 2차 진단 - 200ms/1000ms 후 다시 락이 걸리는지 확인
   useEffect(() => {
