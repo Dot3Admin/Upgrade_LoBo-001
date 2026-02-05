@@ -332,10 +332,10 @@ export function MyDeluHome({
   }, []);
 
   return (
-    <div className="relative flex flex-col h-full overflow-hidden bg-[#000000]" style={{ overscrollBehavior: 'contain' }}>
+    <div className="relative flex flex-col h-full bg-[#0F1020]" style={{ overscrollBehavior: 'contain' }}>
       
       {/* 스택 레이아웃 컨테이너 */}
-      <div className="flex-1 relative overflow-hidden">
+      <div className="flex-1 relative overflow-visible">
         {/* 인물 입력 카드 (가장 아래 레이어 - z-10) - 항상 전체 높이 유지 */}
         <div 
           className="absolute inset-x-0 z-10 mx-4"
