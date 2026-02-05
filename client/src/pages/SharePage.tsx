@@ -100,9 +100,13 @@ function hardUnlockDocumentScroll(tag = "SHAREPAGE") {
 }
 
 // 📖 V165.6: CallNAskUnified와 동일한 NOVEL_STYLE 적용
+// 🔧 V654.5: wrapper를 전용 스크롤 컨테이너로 변경 (전략 A)
+// - h-[100dvh]: 동적 뷰포트 높이 (iOS safe area 대응)
+// - overflow-y-auto: 내부 스크롤 활성화
+// - overscroll-contain: 스크롤 체이닝 방지
 const NOVEL_STYLE = {
-  wrapper: 'bg-[#0a1929] min-h-screen',
-  container: 'max-w-3xl mx-auto px-6 sm:px-10 py-5',
+  wrapper: 'bg-[#0a1929] h-[100dvh] overflow-y-auto overscroll-contain',
+  container: 'max-w-3xl mx-auto px-6 sm:px-10 py-5 pt-20',
   sceneHeader: 'text-center mb-6',
   sceneTitle: 'text-lg font-bold text-slate-100 tracking-widest mb-4',
   sceneMeta: 'bg-[#0a1929]/80 border border-slate-700/50 rounded-lg px-5 py-4 mb-4 text-center',
@@ -769,100 +773,54 @@ export default function SharePage() {
   const shareWrapperRef = useRef<HTMLDivElement>(null);
   const [mountTimestamp] = useState(() => Date.now());
   
-  // 🔍 V654.4: SharePage 마운트 + 스크롤 원인 분석용 종합 진단
+  // 🔍 V654.5: SharePage 마운트 + 스크롤 컨테이너 진단 (전략 A: wrapper 기반)
   useLayoutEffect(() => {
-    const html = document.documentElement;
-    const body = document.body;
-    const root = document.getElementById("root");
-    const wrapper = shareWrapperRef.current;
-    
-    // (A) document scroll lock 확인
-    const htmlStyle = getComputedStyle(html);
-    const bodyStyle = getComputedStyle(body);
-    const rootStyle = root ? getComputedStyle(root) : null;
-    const wrapperStyle = wrapper ? getComputedStyle(wrapper) : null;
-    
     console.error("[SHAREPAGE:ENTRY]", { 
       href: window.location.href, 
       shareId,
       ts: Date.now() 
     });
     
-    // 🔍 (1) Computed Style 덤프
-    console.error("[SHAREPAGE:STYLE_DUMP]", {
-      html: {
-        overflow: htmlStyle.overflow,
-        position: htmlStyle.position,
-        height: htmlStyle.height,
-      },
-      body: {
-        overflow: bodyStyle.overflow,
-        position: bodyStyle.position,
-        height: bodyStyle.height,
-        width: bodyStyle.width,
-      },
-      root: rootStyle ? {
-        overflow: rootStyle.overflow,
-        position: rootStyle.position,
-        height: rootStyle.height,
-      } : null,
-      wrapper: wrapperStyle ? {
-        overflow: wrapperStyle.overflow,
-        overflowY: wrapperStyle.overflowY,
-        height: wrapperStyle.height,
-        maxHeight: wrapperStyle.maxHeight,
-        minHeight: wrapperStyle.minHeight,
-      } : "not mounted yet",
-    });
-    
-    // 스크롤 언락 실행
+    // 스크롤 언락 실행 (보조)
     hardUnlockDocumentScroll("SHAREPAGE:ENTRY");
-    
-    // 언락 후 재확인
-    setTimeout(() => {
-      const htmlAfter = getComputedStyle(html);
-      const bodyAfter = getComputedStyle(body);
-      console.error("[SHAREPAGE:AFTER_UNLOCK]", {
-        html: { overflow: htmlAfter.overflow, position: htmlAfter.position },
-        body: { overflow: bodyAfter.overflow, position: bodyAfter.position },
-        scrollHeight: document.documentElement.scrollHeight,
-        clientHeight: document.documentElement.clientHeight,
-        canScroll: document.documentElement.scrollHeight > document.documentElement.clientHeight,
-      });
-    }, 50);
   }, [shareId]);
   
-  // 🔍 V654.4: (2) Wheel 이벤트 캡처링 단계 로깅 - 이벤트 차단 여부 확인
+  // 🔍 V654.5: 500ms 후 wrapper 스크롤 검증 (콘텐츠 로드 후)
   useEffect(() => {
-    let wheelLogCount = 0;
-    const wheelHandler = (e: WheelEvent) => {
-      if (wheelLogCount < 3) {
-        console.error("[SHAREPAGE:WHEEL_EVENT]", {
-          target: (e.target as HTMLElement)?.tagName,
-          targetClass: (e.target as HTMLElement)?.className?.slice?.(0, 50),
-          defaultPrevented: e.defaultPrevented,
-          deltaY: e.deltaY,
-          cancelable: e.cancelable,
-        });
-        wheelLogCount++;
+    const verifyScroll = () => {
+      const wrapper = shareWrapperRef.current;
+      if (!wrapper) {
+        console.error("[SHAREPAGE:SCROLL_VERIFY] wrapper not mounted");
+        return;
       }
+      
+      const wrapperStyle = getComputedStyle(wrapper);
+      const canScroll = wrapper.scrollHeight > wrapper.clientHeight;
+      
+      console.error("[SHAREPAGE:SCROLL_VERIFY]", {
+        canScroll,
+        wrapperScrollHeight: wrapper.scrollHeight,
+        wrapperClientHeight: wrapper.clientHeight,
+        wrapperScrollTop: wrapper.scrollTop,
+        wrapperOverflowY: wrapperStyle.overflowY,
+        wrapperHeight: wrapperStyle.height,
+        docScrollHeight: document.documentElement.scrollHeight,
+        docClientHeight: document.documentElement.clientHeight,
+      });
     };
     
-    window.addEventListener("wheel", wheelHandler, { capture: true, passive: true });
-    
-    return () => {
-      window.removeEventListener("wheel", wheelHandler, { capture: true });
-    };
-  }, []);
+    // 500ms 후 검증 (콘텐츠 렌더링 완료 후)
+    const t = window.setTimeout(verifyScroll, 500);
+    return () => clearTimeout(t);
+  }, [sharedData]);
   
-  // 🔍 V654.2: 2차 진단 - 200ms/1000ms 후 다시 락이 걸리는지 확인
+  // 🔧 V654.5: iOS 터치 스크롤 지원 - WebkitOverflowScrolling
   useEffect(() => {
-    const t1 = window.setTimeout(() => hardUnlockDocumentScroll("SHAREPAGE:T+200ms"), 200);
-    const t2 = window.setTimeout(() => hardUnlockDocumentScroll("SHAREPAGE:T+1000ms"), 1000);
-    return () => {
-      clearTimeout(t1);
-      clearTimeout(t2);
-    };
+    const wrapper = shareWrapperRef.current;
+    if (wrapper) {
+      // iOS 부드러운 스크롤 지원
+      (wrapper.style as unknown as Record<string, string>).webkitOverflowScrolling = 'touch';
+    }
   }, []);
   
   // 🚀 GA4: reader_finished_story 스크롤 + IntersectionObserver 추적 (모바일 robust)
