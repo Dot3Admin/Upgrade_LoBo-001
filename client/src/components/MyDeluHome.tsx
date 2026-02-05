@@ -698,23 +698,23 @@ export function MyDeluHome({
           <div 
             className={`h-full flex flex-col shadow-lg transition-all ${
               hasMinCharacters 
-                ? "bg-[#2A243E] cursor-pointer" 
-                : "bg-[#2A243E]/70 cursor-not-allowed"
+                ? "bg-[#151733] cursor-pointer" 
+                : "bg-[#151733]/70 cursor-not-allowed"
             }`}
             onClick={handlePlotCardClick}
             data-testid="button-plot-card"
           >
             {/* 헤더 - 새로고침 버튼 포함 */}
-            <div className="flex items-center justify-between px-4 py-3 border-b border-[#d4708a]/30">
+            <div className="flex items-center justify-between px-4 py-3 border-b border-white/10">
               <div className="w-10" /> {/* 좌측 여백 */}
               <div className="flex items-center gap-2">
                 <h2 className={`text-lg font-bold ${hasMinCharacters ? "text-[#F5F1FF]" : "text-[#F5F1FF]/50"}`}>
                   {t("callnask:myDeluHome.plotTitle")}
                 </h2>
                 {isPlotExpanded ? (
-                  <ChevronDown className={`w-5 h-5 ${hasMinCharacters ? "text-[#8a4060]" : "text-[#F5F1FF]/50"}`} />
+                  <ChevronDown className={`w-5 h-5 ${hasMinCharacters ? "text-[#B56BFF]" : "text-[#B8AFD1]/50"}`} />
                 ) : (
-                  <ChevronUp className={`w-5 h-5 ${hasMinCharacters ? "text-[#8a4060]" : "text-[#F5F1FF]/50"}`} />
+                  <ChevronUp className={`w-5 h-5 ${hasMinCharacters ? "text-[#B8AFD1]" : "text-[#B8AFD1]/50"}`} />
                 )}
               </div>
               {/* 새로고침 버튼 - 타이틀 바 우측 */}
@@ -810,25 +810,25 @@ export function MyDeluHome({
 
       {/* 하단 고정 프레임 (최상위 레이어 - z-40) - 상단 헤더와 동일한 라벤더 배경 (#D8D0F0) */}
       <div className="relative z-40 bg-[#151733] px-4 py-3 pb-safe flex-shrink-0 flex gap-3">
-        {/* 보관함 버튼 - 필명 설정 버튼 스타일 (흰색/보라색 pill) */}
+        {/* 보관함 버튼 - 톤 통일 스타일 */}
         <button
           type="button"
           onClick={onOpenStorage}
-          className="flex-shrink-0 px-6 py-3 bg-[#22C55E] text-[#05210E] border-none font-medium rounded-lg hover:bg-white hover:border-purple-400 transition-all"
+          className="flex-shrink-0 px-6 py-3 bg-[#10122B] text-[#F5F1FF] border border-[#22C55E66] font-medium rounded-lg hover:border-[#22C55E] hover:bg-[#22C55E]/10 transition-all"
           data-testid="button-storage"
         >
           {t("callnask:myDeluHome.storageButton")}
         </button>
         
-        {/* 나만의 소설 만들기 버튼 - 이어쓰기 버튼 스타일 (보라-핑크 그라데이션) */}
+        {/* 나만의 소설 만들기 버튼 */}
         <button
           type="button"
           onClick={handleCreateNovel}
           disabled={!hasMinCharacters || isGenerating}
           className={`flex-1 py-3 font-bold rounded-lg transition-all ${
             hasMinCharacters && !isGenerating
-              ? "bg-[#FF2D8D] hover:bg-[#FF4D9D] text-white"
-              : "bg-slate-400 text-slate-600 cursor-not-allowed"
+              ? "bg-[#FF2D8D] hover:bg-[#E5267D] text-white shadow-[0_0_12px_#FF2D8D33]"
+              : "bg-[#B8AFD133] text-[#B8AFD1] cursor-not-allowed"
           }`}
           data-testid="button-create-novel"
         >
