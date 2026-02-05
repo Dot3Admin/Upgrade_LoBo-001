@@ -235,7 +235,7 @@
     "shareStatusFailed": "공유 상태 변경 실패",
     "shareStatusFailedDesc": "공유 상태 변경에 실패했습니다",
     "shareRequired": "공유 필요",
-    "shareRequiredDesc": "먼��� 공유하기 버튼을 눌러 공유해주세요",
+    "shareRequiredDesc": "먼����� 공유하기 버튼을 눌러 공유해주세요",
     "sceneRegenerating": "Scene {{number}} 재생성 중...",
     "sceneRegeneratingDesc": "설정이 변경되어 대화를 다시 생성합니다",
     "deleteConfirm": "삭제하시겠습니까?",
@@ -416,7 +416,7 @@
     "loadError": "공유된 대화를 불러올 수 없습니다",
     "summonChat": "SUMMON 대화",
     "disclaimerTitle": "면책 조항 및 이용약관",
-    "disclaimerText": "myDelu는 AI 기반 창작 글쓰기 플랫폼입니다. 생성된 모든 캐릭터와 스토리는 허구이며 실제 인물이나 단체의 견해나 정체성을 나타내지 않습니다.",
+    "disclaimerText": "myDelu는 AI 기반 창작 글쓰기 플랫폼입니다. 생성된 모든 캐릭터와 스토리는 허구이며 실n�� 인물이나 단체의 견해나 정체성을 나타내지 않습니다.",
     "natureOfContent": "콘텐츠의 성격",
     "natureOfContentDesc": "myDelu는 AI 기반 창작 글쓰기 플랫폼입니다. 이 서비스를 통해 생성된 모든 캐릭터, 스토리, 대화, 시나리오는 전적으로 허구이며 오직 엔터테인먼트와 창작 목적으로만 제작됩니다.",
     "noRealPerson": "실제 인물 표현 없음",
@@ -577,19 +577,20 @@
       "other": "기타"
     },
     "relationship": {
-      "hatred": "혐오하는 관계",
-      "first_love": "첫사랑",
-      "ex": "전 애인",
-      "unrequited": "짝사랑",
-      "arranged_marriage": "정략 결혼",
-      "mentor_student": "스승과 제자",
-      "rivals": "경쟁 상대",
-      "lifesaver": "생명의 은인"
+      "hatred": "혐관의",
+      "first_love": "첫사랑의",
+      "ex": "전 연인의",
+      "unrequited": "짝사랑의",
+      "lifesaver": "생명의 은인과",
+      "arranged_marriage": "정략결혼의",
+      "mentor_student": "스승과 제자의",
+      "rivals": "경쟁 관계의"
     },
     "location": {
       "office": "오피스",
       "school": "학원",
-      "fantasy": "판타지",
+      "university": "캠퍼스",
+      "fantasy": "판타지 세계",
       "entertainment": "연예계"
     },
     "time": {
@@ -598,21 +599,21 @@
       "future": "미래"
     },
     "hook": {
-      "regression": "회귀",
-      "possession": "빙의",
-      "reincarnation": "환생",
-      "time_slip": "타임슬립",
-      "isekai": "이세계 소환",
-      "superpower": "초능력",
-      "overpowered": "먼치킨",
-      "disguise": "신분 위장",
-      "terminal": "시한부",
+      "regression": "회귀물",
+      "possession": "빙의물",
       "amnesia": "기억상실",
+      "isekai": "이세계물",
+      "reincarnation": "환생물",
+      "time_slip": "타임슬립",
+      "superpower": "초능력 각성",
+      "overpowered": "먼치킨",
+      "disguise": "위장 잠입",
+      "terminal": "시한부",
       "prophecy": "예언"
     },
     "trope": {
-      "love_triangle": "삼각관계",
       "fake_dating": "가짜 연애",
+      "love_triangle": "삼각관계",
       "contract": "계약 관계",
       "alpha_omega": "알파오메가",
       "guideverse": "가이드버스",
@@ -624,8 +625,8 @@
       "angsty": "피폐한",
       "lighthearted": "유쾌한",
       "absurd": "병맛",
-      "tense": "긴장감",
-      "dreamy": "몽환적"
+      "tense": "긴장감 넘치는",
+      "dreamy": "몽환적인"
     },
     "style": {
       "descriptive": "묘사 중심",
