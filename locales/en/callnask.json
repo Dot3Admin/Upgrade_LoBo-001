@@ -492,12 +492,12 @@
   "myDeluHome": {
     "cardTitle": "Enter character names<sup>*</sup>",
     "inputPlaceholder": "e.g., Minji, Alex, Dr. Chen",
-    "inputHelperText": "💡 Need 2+ · Comma or enter to add more",
-    "genreTitle": "Pick your vibe",
+    "inputHelperText": "💡 Need 2+ · Comma or Enter to add more",
+    "genreTitle": "Pick a vibe",
     "genreDetailTitle": "Fine-tune your story",
-    "plotTitle": "Sneak peek",
+    "plotTitle": "Want a sneak peek?",
     "storageButton": "My fics",
-    "createButton": "Make this fic happen",
+    "createButton": "Turn my delulu into a fic",
     "creatingButton": "Creating your fic...",
     "onboarding": {
       "noCharacters": "Who lives rent-free in your head?\nType their names,\nand your <span class=\"font-bold text-purple-300\">delulu</span> becomes a fic.",

@@ -459,12 +459,12 @@ export function MyDeluHome({
           }}
         >
           <div 
-            className="h-full flex flex-col shadow-lg transition-all bg-[#581436]"
+            className="h-full flex flex-col shadow-lg transition-all bg-[#10122B]"
           >
             {/* 상단 고정 헤더 - 세부 설정 모드 또는 장르 선택 모드 */}
             {isSettingsOpen ? (
               /* 세부 설정 헤더 */
-              <div className="flex items-center justify-between px-4 py-3 border-b border-white/15 bg-[#3d0f26]">
+              <div className="flex items-center justify-between px-4 py-3 border-b border-white/15 bg-[#10122B]">
                 <button
                   type="button"
                   onClick={handleSettingsClose}
