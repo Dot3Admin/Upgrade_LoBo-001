@@ -140,23 +140,13 @@ export function MyDeluHome({
         setIsGenreExpanded(false);
         setIsPlotExpanded(false);
         // 줄거리 정보도 초기화
-        onPlotChange?.({
-          summary: "",
-          scenes: "",
-          tension: "",
-          genre: "romance"
-        });
+        setPlotFields({ plotSummary: "", keyScenes: "", mainTension: "" });
       } else if (selectedPreset && index <= 1) {
         // 3명 이상이고 프리셋에 사용된 캐릭터(인덱스 0 또는 1)가 삭제된 경우
         // 남은 캐릭터로 대체됨 - 줄거리 재설정 필요
         setIsPlotExpanded(false);
         // 줄거리 정보 초기화하여 재설정 유도
-        onPlotChange?.({
-          summary: "",
-          scenes: "",
-          tension: "",
-          genre: selectedPreset.genre || "romance"
-        });
+        setPlotFields({ plotSummary: "", keyScenes: "", mainTension: "" });
       }
       
       return newCharacters;
