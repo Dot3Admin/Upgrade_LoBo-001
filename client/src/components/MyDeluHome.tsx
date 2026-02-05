@@ -1072,8 +1072,34 @@ function SettingDropdown({
   const isOpen = openDropdown === dropdownId;
   const isCustom = value === 'custom' || (value?.startsWith('[직접]') ?? false);
   const [customText, setCustomText] = useState(value?.startsWith('[직접]') ? value.replace('[직접]', '') : '');
+  const [openUpward, setOpenUpward] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const menuRef = useRef<HTMLDivElement>(null);
+  
+  // 외부 클릭 시 드롭다운 닫기
+  useEffect(() => {
+    if (!isOpen) return;
+    
+    const handleClickOutside = (e: MouseEvent) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
+        setOpenDropdown(null);
+      }
+    };
+    
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [isOpen, setOpenDropdown]);
+  
+  // 드롭다운 방향 결정 (위/아래)
+  useEffect(() => {
+    if (isOpen && dropdownRef.current) {
+      const rect = dropdownRef.current.getBoundingClientRect();
+      const spaceBelow = window.innerHeight - rect.bottom;
+      const menuHeight = 200; // 예상 메뉴 높이
+      setOpenUpward(spaceBelow < menuHeight && rect.top > menuHeight);
+    }
+  }, [isOpen]);
   
   const selectedOption = options.find(o => o.value === value);
   
@@ -1216,10 +1242,14 @@ function SettingDropdown({
         
         {isOpen && (
           <div 
-            className="absolute top-full left-0 right-0 z-50 mt-1 rounded-lg max-h-48 overflow-y-auto"
+            ref={menuRef}
+            className={`absolute left-0 right-0 rounded-lg max-h-48 overflow-y-auto ${
+              openUpward ? 'bottom-full mb-1' : 'top-full mt-1'
+            }`}
             style={{ 
               background: "#151733",
-              boxShadow: "0 16px 40px rgba(0,0,0,0.55)"
+              boxShadow: "0 16px 40px rgba(0,0,0,0.55)",
+              zIndex: 9999
             }}
           >
             {options.filter(o => o.value !== 'custom').map((option) => {
