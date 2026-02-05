@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, type KeyboardEvent, type ChangeEvent } from "react";
+import { useState, useEffect, useRef, useCallback, type KeyboardEvent, type ChangeEvent } from "react";
 import { useTranslation } from "react-i18next";
 import i18n from "i18next";
 import { X, User, Edit3, RefreshCw, Settings2, ChevronUp, ChevronDown, Check } from "lucide-react";
@@ -15,6 +15,53 @@ import {
 } from "@shared/scenarioOptionsV2";
 import { correctParticlesForNames } from "@shared/koreanParticles";
 import { lockScroll, unlockScroll } from "@shared/scrollLock";
+
+// V656: 브레이크포인트 타입
+type Breakpoint = 'compact' | 'phone' | 'large' | 'wide';
+
+// V656: 브레이크포인트 감지 훅
+function useBreakpoint(): Breakpoint {
+  const [breakpoint, setBreakpoint] = useState<Breakpoint>('phone');
+  
+  useEffect(() => {
+    const getBreakpoint = (): Breakpoint => {
+      const width = window.innerWidth;
+      if (width <= 390) return 'compact';
+      if (width <= 480) return 'phone';
+      if (width <= 720) return 'large';
+      return 'wide';
+    };
+    
+    setBreakpoint(getBreakpoint());
+    
+    const handleResize = () => setBreakpoint(getBreakpoint());
+    window.addEventListener('resize', handleResize);
+    return () => window.removeEventListener('resize', handleResize);
+  }, []);
+  
+  return breakpoint;
+}
+
+// V656: 키보드 감지 훅
+function useKeyboardVisible(): boolean {
+  const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
+  
+  useEffect(() => {
+    const handleVisualViewport = () => {
+      if (window.visualViewport) {
+        const keyboardHeight = window.innerHeight - window.visualViewport.height;
+        setIsKeyboardVisible(keyboardHeight > 150);
+      }
+    };
+    
+    if (window.visualViewport) {
+      window.visualViewport.addEventListener('resize', handleVisualViewport);
+      return () => window.visualViewport?.removeEventListener('resize', handleVisualViewport);
+    }
+  }, []);
+  
+  return isKeyboardVisible;
+}
 
 export interface MyDeluStorySettings {
   location: string | null;
@@ -48,6 +95,12 @@ export function MyDeluHome({
   onAdultToggle,
 }: MyDeluHomeProps) {
   const { t, i18n } = useTranslation();
+  
+  // V656: 반응형 훅
+  const breakpoint = useBreakpoint();
+  const isKeyboardVisible = useKeyboardVisible();
+  const isSingleOpenMode = breakpoint === 'compact' || breakpoint === 'phone';
+  
   const [characters, setCharacters] = useState<string[]>([]);
   const [inputValue, setInputValue] = useState("");
   const [inputFocused, setInputFocused] = useState(false);
@@ -56,7 +109,24 @@ export function MyDeluHome({
   const [selectedPreset, setSelectedPreset] = useState<GenrePreset | null>(null);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [openDropdown, setOpenDropdown] = useState<string | null>(null);
+  const [isBottomSheetOpen, setIsBottomSheetOpen] = useState(false);
+  const [bottomSheetOptions, setBottomSheetOptions] = useState<{options: any[], value: string | null, onChange: (v: string) => void, label: string} | null>(null);
   const settingsScrollRef = useRef<HTMLDivElement>(null);
+  
+  // V656: 아코디언 정책 - 싱글 오픈 모드에서 카드 열기
+  const openCard = useCallback((card: 'genre' | 'plot' | 'settings') => {
+    if (isSingleOpenMode) {
+      // 싱글 오픈: 하나만 열림
+      setIsGenreExpanded(card === 'genre');
+      setIsPlotExpanded(card === 'plot');
+      setIsSettingsOpen(card === 'settings');
+    } else {
+      // 멀티 오픈: 개별 토글
+      if (card === 'genre') setIsGenreExpanded(prev => !prev);
+      if (card === 'plot') setIsPlotExpanded(prev => !prev);
+      if (card === 'settings') setIsSettingsOpen(prev => !prev);
+    }
+  }, [isSingleOpenMode]);
   
   // V643: 기본값을 null로 설정 - 사용자가 명시적으로 선택하지 않으면 AI가 장르에 맞게 창의적으로 채움
   const [detailSettings, setDetailSettings] = useState<{
@@ -1004,21 +1074,30 @@ export function MyDeluHome({
         </div>
       </div>
 
-      {/* 하단 고정 프레임 (최상위 레이어 - z-40) - 상단 헤더와 동일한 라벤더 배경 (#D8D0F0) */}
-      <div className="relative z-40 bg-[#151733] px-4 py-3 pb-safe flex-shrink-0 flex gap-3">
-        {/* 보관함 버튼 */}
+      {/* V656: 하단 CTA - 키보드 열리면 축소 */}
+      <div 
+        className={`relative z-40 bg-[#151733] px-card flex-shrink-0 flex gap-token-sm transition-all duration-200 ${
+          isKeyboardVisible ? 'py-1 opacity-80' : 'py-3'
+        }`}
+        style={{ 
+          paddingBottom: isKeyboardVisible ? '4px' : 'max(12px, env(safe-area-inset-bottom))'
+        }}
+      >
+        {/* 보관함 버튼 - 키보드 열리면 아이콘만 */}
         <button
           type="button"
           onClick={onOpenStorage}
-          className="flex-shrink-0 px-6 py-3 text-[#07210F] font-medium transition-all"
+          className={`flex-shrink-0 text-[#07210F] font-medium transition-all h-cta text-cta ${
+            isKeyboardVisible ? 'px-3' : 'px-6'
+          }`}
           style={{ 
             background: "#22C55E",
-            borderRadius: "16px",
-            boxShadow: "0 10px 24px rgba(0,0,0,0.45)"
+            borderRadius: "var(--radius-lg)",
+            boxShadow: isKeyboardVisible ? "none" : "0 10px 24px rgba(0,0,0,0.45)"
           }}
           data-testid="button-storage"
         >
-          {t("callnask:myDeluHome.storageButton")}
+          {isKeyboardVisible ? "📚" : t("callnask:myDeluHome.storageButton")}
         </button>
         
         {/* 나만의 소설 만들기 버튼 */}
@@ -1026,12 +1105,12 @@ export function MyDeluHome({
           type="button"
           onClick={handleCreateNovel}
           disabled={!hasMinCharacters || isGenerating}
-          className="flex-1 py-3 font-bold transition-all"
+          className="flex-1 font-bold transition-all h-cta text-cta"
           style={{ 
-            borderRadius: "16px",
+            borderRadius: "var(--radius-lg)",
             background: hasMinCharacters && !isGenerating ? "#FF2D8D" : "rgba(245,241,255,0.12)",
             color: hasMinCharacters && !isGenerating ? "#FFFFFF" : "rgba(245,241,255,0.35)",
-            boxShadow: hasMinCharacters && !isGenerating 
+            boxShadow: hasMinCharacters && !isGenerating && !isKeyboardVisible
               ? "0 10px 28px rgba(255,45,141,0.25), 0 10px 24px rgba(0,0,0,0.45)" 
               : "none",
             cursor: hasMinCharacters && !isGenerating ? "pointer" : "not-allowed"
@@ -1041,6 +1120,55 @@ export function MyDeluHome({
           {isGenerating ? t("callnask:myDeluHome.creatingButton") : t("callnask:myDeluHome.createButton")}
         </button>
       </div>
+      
+      {/* V656: Bottom Sheet for dropdown (compact/phone) */}
+      {isBottomSheetOpen && bottomSheetOptions && (
+        <div 
+          className="fixed inset-0 z-[99999] flex items-end"
+          onClick={() => setIsBottomSheetOpen(false)}
+        >
+          <div className="absolute inset-0 bg-black/60" />
+          <div 
+            className="relative w-full bg-[#1A1D35] rounded-t-3xl max-h-[60vh] overflow-hidden animate-slide-up"
+            onClick={(e) => e.stopPropagation()}
+            style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
+          >
+            <div className="p-4 border-b border-white/10">
+              <div className="w-10 h-1 bg-white/30 rounded-full mx-auto mb-3" />
+              <h3 className="text-white text-lg font-medium text-center">{bottomSheetOptions.label}</h3>
+            </div>
+            <div className="overflow-y-auto max-h-[45vh] p-2">
+              {bottomSheetOptions.options.filter(o => o.value !== 'custom').map((option) => {
+                const isSelected = option.value === bottomSheetOptions.value;
+                return (
+                  <button
+                    key={option.value}
+                    type="button"
+                    onClick={() => {
+                      bottomSheetOptions.onChange(option.value);
+                      setIsBottomSheetOpen(false);
+                    }}
+                    className="w-full px-4 py-3 text-left text-base rounded-xl mb-1 transition-colors"
+                    style={{
+                      background: isSelected ? "rgba(181,107,255,0.2)" : "transparent",
+                      color: isSelected ? "#FFCC00" : "#F5F1FF"
+                    }}
+                  >
+                    {(() => {
+                      const searchOrder = ['trope', 'location', 'time', 'hook', 'tone', 'relationship'];
+                      for (const category of searchOrder) {
+                        const key = `callnask:myDeluHome.settingsOptions.${category}.${option.value}`;
+                        if (i18n.exists(key)) return t(key);
+                      }
+                      return t(option.labelKey);
+                    })()}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
