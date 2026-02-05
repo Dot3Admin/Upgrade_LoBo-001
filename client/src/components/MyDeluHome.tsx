@@ -379,11 +379,11 @@ export function MyDeluHome({
                   onClick={handleAddMe}
                   className="flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium transition-all"
                   style={{ 
-                    background: hasMe ? "rgba(255,255,255,0.03)" : "rgba(255,255,255,0.06)",
-                    border: hasMe ? "1px solid rgba(255,255,255,0.06)" : "1px solid rgba(255,255,255,0.12)",
+                    background: hasMe ? "rgba(255,255,255,0.03)" : "rgba(255,255,255,0.08)",
                     borderRadius: "999px",
                     color: hasMe ? "#64748b" : "#F5F1FF",
-                    cursor: hasMe ? "not-allowed" : "pointer"
+                    cursor: hasMe ? "not-allowed" : "pointer",
+                    boxShadow: "0 2px 8px rgba(0,0,0,0.25)"
                   }}
                   onMouseEnter={(e) => {
                     if (!hasMe) {
@@ -412,10 +412,10 @@ export function MyDeluHome({
                     onClick={onOpenPersonaModal}
                     className="flex items-center justify-center w-8 h-8 transition-all"
                     style={{ 
-                      background: "rgba(255,255,255,0.06)",
-                      border: "1px solid rgba(255,255,255,0.12)",
+                      background: "rgba(255,255,255,0.08)",
                       borderRadius: "999px",
-                      color: "#F5F1FF"
+                      color: "#F5F1FF",
+                      boxShadow: "0 2px 8px rgba(0,0,0,0.25)"
                     }}
                     onMouseEnter={(e) => {
                       e.currentTarget.style.background = "rgba(255,255,255,0.10)";
@@ -1100,12 +1100,11 @@ function SettingDropdown({
               placeholder={t("callnask:myDeluHome.settings.customInputPlaceholder")}
               className="flex-1 px-4 text-sm font-medium focus:outline-none placeholder:text-[rgba(245,241,255,0.45)]"
               style={{ 
-                background: "rgba(255,255,255,0.06)",
+                background: "rgba(255,255,255,0.08)",
                 color: "#F5F1FF",
                 height: "48px",
                 borderRadius: "16px",
-                border: "1px solid #B56BFF",
-                boxShadow: "0 0 0 4px rgba(181,107,255,0.18)"
+                boxShadow: "0 0 0 2px #B56BFF, 0 0 0 6px rgba(181,107,255,0.18), 0 4px 12px rgba(0,0,0,0.30)"
               }}
               data-testid={`input-custom-${dropdownId}`}
               autoFocus
@@ -1115,13 +1114,12 @@ function SettingDropdown({
               onClick={handleToggle}
               className="w-12 flex items-center justify-center transition-all"
               style={{
-                background: "rgba(255,255,255,0.06)",
+                background: "rgba(255,255,255,0.08)",
                 height: "48px",
                 borderRadius: "16px",
-                border: isOpen ? "1px solid #B56BFF" : "1px solid rgba(255,255,255,0.10)",
                 boxShadow: isOpen 
-                  ? "0 0 0 4px rgba(181,107,255,0.18)"
-                  : "none",
+                  ? "0 0 0 2px #B56BFF, 0 0 0 6px rgba(181,107,255,0.18), 0 4px 12px rgba(0,0,0,0.30)"
+                  : "0 4px 12px rgba(0,0,0,0.30)",
                 color: isOpen ? "#B56BFF" : "rgba(245,241,255,0.70)"
               }}
               data-testid={`dropdown-${dropdownId}-toggle`}
@@ -1138,10 +1136,9 @@ function SettingDropdown({
               background: "rgba(255,255,255,0.06)",
               height: "48px",
               borderRadius: "16px",
-              border: isOpen ? "1px solid #B56BFF" : "1px solid rgba(255,255,255,0.10)",
               boxShadow: isOpen 
-                ? "0 0 0 4px rgba(181,107,255,0.18)"
-                : "none"
+                ? "0 0 0 2px #B56BFF, 0 0 0 6px rgba(181,107,255,0.18), 0 4px 12px rgba(0,0,0,0.30)"
+                : "0 0 0 1px rgba(255,255,255,0.04), 0 4px 12px rgba(0,0,0,0.30)"
             }}
             data-testid={`dropdown-${dropdownId}`}
           >
@@ -1163,7 +1160,6 @@ function SettingDropdown({
             className="absolute top-full left-0 right-0 z-50 mt-1 rounded-lg max-h-48 overflow-y-auto"
             style={{ 
               background: "#151733",
-              border: "1px solid rgba(255,255,255,0.10)",
               boxShadow: "0 16px 40px rgba(0,0,0,0.55)"
             }}
           >
@@ -1200,7 +1196,6 @@ function SettingDropdown({
               onClick={handleCustomSelect}
               className="w-full px-3 py-2.5 text-left text-sm transition-colors flex items-center gap-2"
               style={{
-                borderTop: "1px solid rgba(255,255,255,0.10)",
                 background: isCustom ? "rgba(181,107,255,0.18)" : "transparent",
                 color: isCustom ? "#FFCC00" : "#F5F1FF"
               }}
