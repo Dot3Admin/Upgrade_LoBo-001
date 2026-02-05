@@ -814,33 +814,23 @@ export function MyDeluHome({
             }`}
             style={{ 
               background: hasMinCharacters 
-                ? "linear-gradient(180deg, rgba(30,27,46,0.92) 0%, rgba(16,18,43,0.92) 100%)" 
-                : "rgba(16,18,43,0.70)",
+                ? "rgba(96,52,78,0.94)" 
+                : "rgba(64,28,50,0.70)",
+              backgroundImage: isPlotExpanded
+                ? "linear-gradient(180deg, rgba(255,255,255,0.12) 0%, rgba(255,255,255,0.00) 55%)"
+                : "none",
               borderRadius: "0 0 24px 24px",
-              boxShadow: isPlotExpanded 
-                ? "0 22px 60px rgba(0,0,0,0.55), 0 0 0 1px rgba(181,107,255,0.18)"
-                : "0 12px 30px rgba(0,0,0,0.35)",
+              boxShadow: "0 22px 56px rgba(0,0,0,0.55)",
               transition: "all 0.2s ease-out"
             }}
             onClick={handlePlotCardClick}
             data-testid="button-plot-card"
           >
-            {/* 열린 상태 핑크 하이라이트 라인 */}
-            {isPlotExpanded && (
-              <div 
-                className="absolute top-0 left-0 right-0 z-10"
-                style={{ 
-                  height: "2px",
-                  background: "linear-gradient(90deg, rgba(255,45,141,0), rgba(255,45,141,0.9), rgba(255,45,141,0))"
-                }}
-              />
-            )}
             {/* 헤더 - 새로고침 버튼 포함 */}
             <div 
               className="flex items-center justify-between px-4 py-3"
               style={{ 
-                background: "linear-gradient(180deg, rgba(21,23,51,0.95) 0%, rgba(21,23,51,0.70) 100%)",
-                boxShadow: "0 1px 0 rgba(255,255,255,0.05)" 
+                background: "rgba(246,193,119,0.12)"
               }}
             >
               <div className="w-10" /> {/* 좌측 여백 */}
@@ -900,23 +890,23 @@ export function MyDeluHome({
                         value={plotFields.plotSummary}
                         onChange={(e) => setPlotFields(prev => ({ ...prev, plotSummary: e.target.value }))}
                         placeholder={t("callnask:myDeluHome.plot.summaryPlaceholder")}
-                        className="w-full text-sm resize-none outline-none focus:outline-none"
+                        className="w-full text-sm resize-none outline-none focus:outline-none placeholder:text-[#1E1B2E]/50"
                         style={{
-                          background: "#1E1B2E",
+                          background: "rgba(255,255,255,0.92)",
                           borderRadius: "16px",
                           padding: "12px 16px",
                           minHeight: "96px",
-                          color: "#F5F1FF",
-                          border: "1px solid rgba(181,107,255,0.22)",
-                          boxShadow: "inset 0 1px 0 rgba(255,255,255,0.06)"
+                          color: "#1E1B2E",
+                          border: "1px solid rgba(0,0,0,0.08)",
+                          boxShadow: "0 8px 20px rgba(0,0,0,0.25)"
                         }}
                         onFocus={(e) => {
                           e.currentTarget.style.border = "1px solid #B56BFF";
-                          e.currentTarget.style.boxShadow = "0 0 0 3px rgba(181,107,255,0.22), inset 0 1px 0 rgba(255,255,255,0.06)";
+                          e.currentTarget.style.boxShadow = "0 0 0 4px rgba(181,107,255,0.18), 0 8px 20px rgba(0,0,0,0.25)";
                         }}
                         onBlur={(e) => {
-                          e.currentTarget.style.border = "1px solid rgba(181,107,255,0.22)";
-                          e.currentTarget.style.boxShadow = "inset 0 1px 0 rgba(255,255,255,0.06)";
+                          e.currentTarget.style.border = "1px solid rgba(0,0,0,0.08)";
+                          e.currentTarget.style.boxShadow = "0 8px 20px rgba(0,0,0,0.25)";
                         }}
                         rows={3}
                         data-testid="input-plot-summary"
@@ -930,23 +920,23 @@ export function MyDeluHome({
                         value={plotFields.keyScene}
                         onChange={(e) => setPlotFields(prev => ({ ...prev, keyScene: e.target.value }))}
                         placeholder={t("callnask:myDeluHome.plot.keyScenePlaceholder")}
-                        className="w-full text-sm resize-none outline-none focus:outline-none"
+                        className="w-full text-sm resize-none outline-none focus:outline-none placeholder:text-[#1E1B2E]/50"
                         style={{
-                          background: "#1E1B2E",
+                          background: "rgba(255,255,255,0.92)",
                           borderRadius: "16px",
                           padding: "12px 16px",
                           minHeight: "96px",
-                          color: "#F5F1FF",
-                          border: "1px solid rgba(181,107,255,0.22)",
-                          boxShadow: "inset 0 1px 0 rgba(255,255,255,0.06)"
+                          color: "#1E1B2E",
+                          border: "1px solid rgba(0,0,0,0.08)",
+                          boxShadow: "0 8px 20px rgba(0,0,0,0.25)"
                         }}
                         onFocus={(e) => {
                           e.currentTarget.style.border = "1px solid #B56BFF";
-                          e.currentTarget.style.boxShadow = "0 0 0 3px rgba(181,107,255,0.22), inset 0 1px 0 rgba(255,255,255,0.06)";
+                          e.currentTarget.style.boxShadow = "0 0 0 4px rgba(181,107,255,0.18), 0 8px 20px rgba(0,0,0,0.25)";
                         }}
                         onBlur={(e) => {
-                          e.currentTarget.style.border = "1px solid rgba(181,107,255,0.22)";
-                          e.currentTarget.style.boxShadow = "inset 0 1px 0 rgba(255,255,255,0.06)";
+                          e.currentTarget.style.border = "1px solid rgba(0,0,0,0.08)";
+                          e.currentTarget.style.boxShadow = "0 8px 20px rgba(0,0,0,0.25)";
                         }}
                         rows={3}
                         data-testid="input-key-scene"
@@ -960,23 +950,23 @@ export function MyDeluHome({
                         value={plotFields.tension}
                         onChange={(e) => setPlotFields(prev => ({ ...prev, tension: e.target.value }))}
                         placeholder={t("callnask:myDeluHome.plot.tensionPlaceholder")}
-                        className="w-full text-sm resize-none outline-none focus:outline-none"
+                        className="w-full text-sm resize-none outline-none focus:outline-none placeholder:text-[#1E1B2E]/50"
                         style={{
-                          background: "#1E1B2E",
+                          background: "rgba(255,255,255,0.92)",
                           borderRadius: "16px",
                           padding: "12px 16px",
                           minHeight: "72px",
-                          color: "#F5F1FF",
-                          border: "1px solid rgba(181,107,255,0.22)",
-                          boxShadow: "inset 0 1px 0 rgba(255,255,255,0.06)"
+                          color: "#1E1B2E",
+                          border: "1px solid rgba(0,0,0,0.08)",
+                          boxShadow: "0 8px 20px rgba(0,0,0,0.25)"
                         }}
                         onFocus={(e) => {
                           e.currentTarget.style.border = "1px solid #B56BFF";
-                          e.currentTarget.style.boxShadow = "0 0 0 3px rgba(181,107,255,0.22), inset 0 1px 0 rgba(255,255,255,0.06)";
+                          e.currentTarget.style.boxShadow = "0 0 0 4px rgba(181,107,255,0.18), 0 8px 20px rgba(0,0,0,0.25)";
                         }}
                         onBlur={(e) => {
-                          e.currentTarget.style.border = "1px solid rgba(181,107,255,0.22)";
-                          e.currentTarget.style.boxShadow = "inset 0 1px 0 rgba(255,255,255,0.06)";
+                          e.currentTarget.style.border = "1px solid rgba(0,0,0,0.08)";
+                          e.currentTarget.style.boxShadow = "0 8px 20px rgba(0,0,0,0.25)";
                         }}
                         rows={2}
                         data-testid="input-tension"
