@@ -11301,9 +11301,9 @@ ${searchContext}
         console.log(`[FIC_GEN:LLM_CALL] fn=generateContentStream provider=gemini streaming=true`);
         
         // 🔍 V656: BE_STREAM:START 로그
-        const beReqId = options?.requestId || `be_${Date.now()}`;
+        const beReqId = `be_${Date.now()}`;
         (global as any).__currentStreamRequestId = beReqId;
-        console.log(`[BE_STREAM:START] requestId=${beReqId} groupChatId=${groupChatId} provider=gemini mode=stream`);
+        console.log(`[BE_STREAM:START] requestId=${beReqId} provider=gemini mode=stream`);
         
         for (let attempt = 1; attempt <= apiMaxRetries; attempt++) {
           try {
@@ -11336,7 +11336,7 @@ ${searchContext}
                   firstChunkTime = Date.now() - streamStartTime;
                   console.log(`[🚀 V620.2] 🎯 TTFT (Time To First Token): ${firstChunkTime}ms`);
                   // 🔍 V620 진단 로그: 첫 번째 청크
-                  console.log(`[FIC_GEN:CHUNK_FIRST] requestId=${options?.requestId || 'unknown'} chars=${chunkText.length}`);
+                  console.log(`[FIC_GEN:CHUNK_FIRST] requestId=${beReqId} chars=${chunkText.length}`);
                 } else if (chunkCount % 10 === 0) {
                   // 🔍 V620 진단 로그: N번째 청크 (10개마다)
                   console.log(`[FIC_GEN:CHUNK_N] n=${chunkCount} totalChars=${creativeResponseText.length}`);
@@ -11392,7 +11392,7 @@ ${searchContext}
             console.log(`[✅ V620.2] 스트리밍 완료: ${chunkCount}청크, ${totalTime}ms (TTFT: ${firstChunkTime}ms), 길이: ${creativeResponseText.length}자`);
             
             // 🔍 V656: BE_STREAM:FINAL 로그
-            console.log(`[BE_STREAM:FINAL] requestId=${beReqId} groupChatId=${groupChatId} finalLen=${creativeResponseText.length} chunkCount=${chunkCount}`);
+            console.log(`[BE_STREAM:FINAL] requestId=${beReqId} finalLen=${creativeResponseText.length} chunkCount=${chunkCount}`);
             
             logGeminiUsage({
               model: 'gemini-2.0-flash',
