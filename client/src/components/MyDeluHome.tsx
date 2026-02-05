@@ -558,7 +558,7 @@ export function MyDeluHome({
               </div>
               
               <p className="text-[#B8AFD1] text-sm text-center mt-2 flex items-center justify-center gap-1">
-                <span className="text-[#F6C177]">💡</span>
+                <span className="text-[#F6C177]"></span>
                 {t("callnask:myDeluHome.inputHelperText")}
               </p>
               
