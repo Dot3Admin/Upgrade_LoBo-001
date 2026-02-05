@@ -344,7 +344,10 @@ export function MyDeluHome({
             bottom: "55px"
           }}
         >
-          <div className="bg-[#1E1B2E] rounded-t-2xl h-full flex flex-col overflow-hidden shadow-lg border border-slate-700/50">
+          <div 
+            className="bg-[#1E1B2E] rounded-t-2xl h-full flex flex-col overflow-hidden"
+            style={{ boxShadow: "0 10px 30px #00000055, inset 0 1px 0 #FFFFFF10" }}
+          >
             {/* 카드 헤더 - 클릭하면 장르/줄거리 카드 닫힘 */}
             <div 
               className="flex items-center justify-center px-4 py-3 border-b border-slate-700/50 cursor-pointer relative bg-[#10122B]"
