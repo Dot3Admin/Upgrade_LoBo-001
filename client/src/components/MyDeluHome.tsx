@@ -1184,20 +1184,26 @@ function SettingDropdown({
       </div>
       <div className="relative">
         {isCustom ? (
-          <div className="flex gap-1">
-            <input
-              ref={inputRef}
-              type="text"
+          <div className="flex gap-1 items-start">
+            <textarea
+              ref={inputRef as React.RefObject<HTMLTextAreaElement>}
               value={customText}
               onChange={handleCustomInput}
               placeholder={t("callnask:myDeluHome.settings.customInputPlaceholder")}
-              className="flex-1 px-4 text-sm font-medium focus:outline-none placeholder:text-[rgba(245,241,255,0.45)]"
+              className="flex-1 px-4 py-3 text-sm font-medium focus:outline-none placeholder:text-[rgba(245,241,255,0.45)] resize-none"
               style={{ 
                 background: "rgba(255,255,255,0.08)",
                 color: "#F5F1FF",
-                height: "48px",
+                minHeight: "48px",
+                maxHeight: "96px",
                 borderRadius: "16px",
                 boxShadow: "0 0 0 2px #B56BFF, 0 0 0 6px rgba(181,107,255,0.18), 0 4px 12px rgba(0,0,0,0.30)"
+              }}
+              rows={1}
+              onInput={(e) => {
+                const target = e.target as HTMLTextAreaElement;
+                target.style.height = "48px";
+                target.style.height = Math.min(target.scrollHeight, 96) + "px";
               }}
               data-testid={`input-custom-${dropdownId}`}
               autoFocus
@@ -1205,10 +1211,11 @@ function SettingDropdown({
             <button
               type="button"
               onClick={handleToggle}
-              className="w-12 flex items-center justify-center transition-all"
+              className="w-12 flex items-center justify-center transition-all flex-shrink-0"
               style={{
                 background: "rgba(255,255,255,0.08)",
-                height: "48px",
+                minHeight: "48px",
+                alignSelf: "stretch",
                 borderRadius: "16px",
                 boxShadow: isOpen 
                   ? "0 0 0 2px #B56BFF, 0 0 0 6px rgba(181,107,255,0.18), 0 4px 12px rgba(0,0,0,0.30)"
@@ -1227,7 +1234,8 @@ function SettingDropdown({
             className="w-full px-4 text-sm font-medium flex items-center justify-between transition-all"
             style={{
               background: "rgba(255,255,255,0.06)",
-              height: "48px",
+              minHeight: "48px",
+              padding: "12px 16px",
               borderRadius: "16px",
               boxShadow: isOpen 
                 ? "0 0 0 2px #B56BFF, 0 0 0 6px rgba(181,107,255,0.18), 0 4px 12px rgba(0,0,0,0.30)"
@@ -1236,13 +1244,17 @@ function SettingDropdown({
             data-testid={`dropdown-${dropdownId}`}
           >
             <span 
-              className="truncate"
-              style={{ color: hasSelectedValue ? "#F5F1FF" : "rgba(245,241,255,0.45)" }}
+              className={isCustom && customText ? "text-left break-words whitespace-pre-wrap" : "truncate"}
+              style={{ 
+                color: hasSelectedValue ? "#F5F1FF" : "rgba(245,241,255,0.45)",
+                flex: 1,
+                marginRight: "8px"
+              }}
             >
               {displayValue}
             </span>
             <ChevronDown 
-              className={`w-4 h-4 transition-transform flex-shrink-0 ${isOpen ? 'rotate-180' : ''}`}
+              className={`w-4 h-4 transition-transform flex-shrink-0 self-start mt-0.5 ${isOpen ? 'rotate-180' : ''}`}
               style={{ color: isOpen ? "#B56BFF" : "rgba(245,241,255,0.70)" }}
             />
           </button>
