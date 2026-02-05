@@ -1037,7 +1037,10 @@ function SettingDropdown({
   const dropdownRef = useRef<HTMLDivElement>(null);
   
   const selectedOption = options.find(o => o.value === value);
-  const displayValue = isCustom ? (customText || t("callnask:myDeluHome.settings.customInput")) : (selectedOption ? t(selectedOption.labelKey) : value);
+  const displayValue = isCustom 
+    ? (customText || t("callnask:myDeluHome.settings.customInput")) 
+    : (selectedOption ? t(selectedOption.labelKey) : t("callnask:myDeluHome.settings.selectPlaceholder"));
+  const hasSelectedValue = !!selectedOption || isCustom;
   
   const handleToggle = () => {
     if (isOpen) {
@@ -1078,8 +1081,6 @@ function SettingDropdown({
       onChange('custom');
     }
   };
-  
-  const hasValue = value && value !== 'custom' && !value.startsWith('[직접]');
   
   return (
     <div className="space-y-1.5" ref={dropdownRef}>
@@ -1145,7 +1146,7 @@ function SettingDropdown({
           >
             <span 
               className="truncate"
-              style={{ color: hasValue ? "#F5F1FF" : "#B8AFD1" }}
+              style={{ color: hasSelectedValue ? "#F5F1FF" : "rgba(184,175,209,0.75)" }}
             >
               {displayValue}
             </span>
@@ -1176,10 +1177,10 @@ function SettingDropdown({
                     setOpenDropdown(null);
                     setCustomText('');
                   }}
-                  className="w-full px-3 py-2.5 text-left text-sm transition-colors flex items-center justify-between"
+                  className="w-full px-3 py-2.5 text-left text-sm transition-colors flex items-center gap-2"
                   style={{
-                    background: isSelected ? "rgba(255,45,141,0.22)" : "transparent",
-                    color: "#F5F1FF"
+                    background: isSelected ? "rgba(181,107,255,0.18)" : "transparent",
+                    color: isSelected ? "#FFCC00" : "#F5F1FF"
                   }}
                   onMouseEnter={(e) => {
                     if (!isSelected) e.currentTarget.style.background = "rgba(181,107,255,0.18)";
@@ -1188,19 +1189,19 @@ function SettingDropdown({
                     if (!isSelected) e.currentTarget.style.background = "transparent";
                   }}
                 >
+                  {isSelected && <span style={{ color: "#FFCC00", fontSize: "10px" }}>●</span>}
                   <span>{t(option.labelKey)}</span>
-                  {isSelected && <Check className="w-4 h-4" style={{ color: "#FF2D8D" }} />}
                 </button>
               );
             })}
             <button
               type="button"
               onClick={handleCustomSelect}
-              className="w-full px-3 py-2.5 text-left text-sm transition-colors flex items-center justify-between"
+              className="w-full px-3 py-2.5 text-left text-sm transition-colors flex items-center gap-2"
               style={{
                 borderTop: "1px solid rgba(184,175,209,0.12)",
-                background: isCustom ? "rgba(255,45,141,0.22)" : "transparent",
-                color: "#F5F1FF"
+                background: isCustom ? "rgba(181,107,255,0.18)" : "transparent",
+                color: isCustom ? "#FFCC00" : "#F5F1FF"
               }}
               onMouseEnter={(e) => {
                 if (!isCustom) e.currentTarget.style.background = "rgba(181,107,255,0.18)";
@@ -1209,8 +1210,8 @@ function SettingDropdown({
                 if (!isCustom) e.currentTarget.style.background = "transparent";
               }}
             >
+              {isCustom && <span style={{ color: "#FFCC00", fontSize: "10px" }}>●</span>}
               <span>✏️ {t("callnask:myDeluHome.settings.customInput")}</span>
-              {isCustom && <Check className="w-4 h-4" style={{ color: "#FF2D8D" }} />}
             </button>
           </div>
         )}
