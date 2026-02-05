@@ -807,12 +807,12 @@ export function MyDeluHome({
             }`}
             style={{ 
               background: hasMinCharacters 
-                ? "#3A3050" 
+                ? (isPlotExpanded ? "#4A3D65" : "#3A3050")
                 : "rgba(58,48,80,0.70)",
               borderRadius: "0 0 24px 24px",
               boxShadow: isPlotExpanded 
-                ? "0 16px 40px rgba(0,0,0,0.50)"
-                : "0 4px 12px rgba(0,0,0,0.25)",
+                ? "0 18px 48px rgba(0,0,0,0.55)"
+                : "0 2px 8px rgba(0,0,0,0.15)",
               transition: "all 0.2s ease-out"
             }}
             onClick={handlePlotCardClick}
@@ -822,7 +822,7 @@ export function MyDeluHome({
             <div 
               className="flex items-center justify-between px-4 py-3"
               style={{ 
-                background: "#463860"
+                background: isPlotExpanded ? "#564570" : "#463860"
               }}
             >
               <div className="w-10" /> {/* 좌측 여백 */}
