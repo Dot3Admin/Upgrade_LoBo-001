@@ -535,11 +535,11 @@ export function MyDeluHome({
                 : "rgba(64,28,50,0.86)",
               backgroundImage: (isGenreExpanded || isPlotExpanded)
                 ? "linear-gradient(180deg, rgba(255,255,255,0.10) 0%, rgba(255,255,255,0.00) 55%)"
-                : "none",
+                : "linear-gradient(180deg, rgba(255,255,255,0.06) 0%, rgba(255,255,255,0.00) 55%)",
               borderRadius: "0",
               boxShadow: (isGenreExpanded || isPlotExpanded) 
                 ? "0 18px 44px rgba(0,0,0,0.50)"
-                : "0 10px 28px rgba(0,0,0,0.40)",
+                : "0 12px 32px rgba(0,0,0,0.42)",
               transition: "all 0.2s ease-out"
             }}
           >
@@ -818,9 +818,11 @@ export function MyDeluHome({
                 : "rgba(64,28,50,0.70)",
               backgroundImage: isPlotExpanded
                 ? "linear-gradient(180deg, rgba(255,255,255,0.12) 0%, rgba(255,255,255,0.00) 55%)"
-                : "none",
+                : "linear-gradient(180deg, rgba(255,255,255,0.08) 0%, rgba(255,255,255,0.00) 55%)",
               borderRadius: "0 0 24px 24px",
-              boxShadow: "0 22px 56px rgba(0,0,0,0.55)",
+              boxShadow: isPlotExpanded 
+                ? "0 24px 60px rgba(0,0,0,0.58)"
+                : "0 16px 40px rgba(0,0,0,0.48)",
               transition: "all 0.2s ease-out"
             }}
             onClick={handlePlotCardClick}
