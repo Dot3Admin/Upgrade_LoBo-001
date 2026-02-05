@@ -21965,26 +21965,6 @@ Output only valid JSON, no additional text.`;
       clearInterval(heartbeat);
     });
   });
-    const heartbeat = setInterval(() => {
-      try {
-        res.write(':heartbeat\n\n');
-        if (res.flush) {
-          res.flush();
-        }
-      } catch (error) {
-        console.log('[💔 HEARTBEAT] 하트비트 실패 - 연결 종료');
-        clearInterval(heartbeat);
-        sseClients.delete(client);
-      }
-    }, 15000);
-
-    // Handle client disconnect
-    req.on('close', () => {
-      sseClients.delete(client);
-      console.log('SSE client disconnected, remaining clients:', sseClients.size);
-      clearInterval(heartbeat);
-    });
-  });
 
   // 🧪 TEST: Gemini Function Calling Test Endpoint
   app.post('/api/test/gemini-function-calling', isAuthenticated, async (req: any, res) => {

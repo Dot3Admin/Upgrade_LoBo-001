@@ -121,6 +121,62 @@ export function closeGlobalEventSource(reason: string): void {
 let _lastServerMessageTime: number = 0;
 const SSE_STALE_THRESHOLD_MS = 30000; // 30초 동안 메시지 없으면 연결 stale로 간주
 
+// 🔧 V655: 구독 ACK 기반 시스템
+let _clientId: string = '';
+let _serverInstanceId: string = '';
+let _subscribedRooms: Set<string> = new Set();
+let _pendingAckCallbacks: Map<string, { resolve: () => void; reject: (err: Error) => void }> = new Map();
+let _activeRequestId: string = ''; // 현재 활성 requestId (이벤트 드롭용)
+let _activeRoomKey: string = ''; // 현재 활성 roomKey (이벤트 드롭용)
+
+// 🔧 V655: 클라이언트 ID 조회
+export function getSSEClientId(): string {
+  return _clientId;
+}
+
+// 🔧 V655: 서버 인스턴스 ID 조회
+export function getServerInstanceId(): string {
+  return _serverInstanceId;
+}
+
+// 🔧 V655: 활성 requestId 설정 (콘텐츠 생성 시 호출)
+export function setActiveRequestId(requestId: string, roomKey: string): void {
+  _activeRequestId = requestId;
+  _activeRoomKey = roomKey;
+  console.log(`[🔧 V655] setActiveRequestId: requestId=${requestId}, roomKey=${roomKey}`);
+}
+
+// 🔧 V655: 활성 requestId 초기화
+export function clearActiveRequestId(): void {
+  _activeRequestId = '';
+  _activeRoomKey = '';
+}
+
+// 🔧 V655: 이벤트 드롭 규칙 검사
+export function shouldDropEvent(eventRoomKey: string | undefined, eventRequestId: string | undefined): { drop: boolean; reason: string } {
+  // roomKey가 없는 이벤트는 글로벌 이벤트로 간주하고 허용
+  if (!eventRoomKey) {
+    return { drop: false, reason: '' };
+  }
+  
+  // 활성 roomKey가 없으면 모든 이벤트 허용
+  if (!_activeRoomKey) {
+    return { drop: false, reason: '' };
+  }
+  
+  // roomKey 불일치 - 드롭
+  if (eventRoomKey !== _activeRoomKey) {
+    return { drop: true, reason: `roomKey mismatch: expected=${_activeRoomKey}, got=${eventRoomKey}` };
+  }
+  
+  // requestId가 있고 불일치하면 드롭
+  if (_activeRequestId && eventRequestId && eventRequestId !== _activeRequestId) {
+    return { drop: true, reason: `requestId mismatch: expected=${_activeRequestId}, got=${eventRequestId}` };
+  }
+  
+  return { drop: false, reason: '' };
+}
+
 export function updateLastServerMessageTime(): void {
   _lastServerMessageTime = Date.now();
 }
@@ -142,8 +198,140 @@ export function isSSEConnectionStale(): boolean {
 // 🔧 V654.6: 강제 SSE 재연결 함수 (외부에서 호출 가능)
 export function forceSSEReconnect(reason: string): void {
   console.log(`[🔄 V654.6 FORCE_RECONNECT] reason=${reason}`);
+  // 🔧 V655: 재연결 시 구독 상태 초기화
+  _subscribedRooms.clear();
+  _pendingAckCallbacks.clear();
   closeGlobalEventSource(`force_reconnect:${reason}`);
   // useSSE의 effect가 다시 실행되어 재연결됨
+}
+
+// 🔧 V655: ACK 기반 구독 보장 함수 - 콘텐츠 생성 전 호출 필수
+export async function ensureSSESubscribed(roomKey: string, timeoutMs: number = 2000): Promise<boolean> {
+  console.log(`[🔧 V655] ensureSSESubscribed: roomKey=${roomKey}, hasGlobalES=${!!_globalEventSource}, stale=${isSSEConnectionStale()}`);
+  
+  const maxRetries = 2;
+  
+  for (let attempt = 0; attempt < maxRetries; attempt++) {
+    try {
+      // 1. SSE가 없거나 stale이면 재연결
+      if (!_globalEventSource || isSSEConnectionStale()) {
+        console.log(`[🔧 V655] SSE 재연결 필요 (attempt ${attempt + 1}/${maxRetries})`);
+        forceSSEReconnect('ensureSSESubscribed');
+        
+        // 재연결 대기 (최대 1초)
+        await new Promise<void>((resolve) => {
+          let waited = 0;
+          const checkInterval = setInterval(() => {
+            waited += 100;
+            if (_globalEventSource && _globalEventSource.readyState === EventSource.OPEN) {
+              clearInterval(checkInterval);
+              resolve();
+            } else if (waited >= 1000) {
+              clearInterval(checkInterval);
+              resolve(); // 타임아웃 시에도 진행
+            }
+          }, 100);
+        });
+      }
+      
+      // 2. 이미 해당 room을 구독 중이면 성공
+      if (_subscribedRooms.has(roomKey)) {
+        console.log(`[🔧 V655] 이미 구독 중: roomKey=${roomKey}`);
+        return true;
+      }
+      
+      // 3. 구독 요청 (새 SSE 연결 with subscribe param)
+      const result = await requestSubscribeWithAck(roomKey, timeoutMs);
+      
+      if (result) {
+        _subscribedRooms.add(roomKey);
+        console.log(`[✅ V655] 구독 성공: roomKey=${roomKey}, clientId=${_clientId}`);
+        return true;
+      }
+      
+      console.log(`[⚠️ V655] ACK 타임아웃, 재시도... (attempt ${attempt + 1}/${maxRetries})`);
+    } catch (error) {
+      console.log(`[❌ V655] 구독 오류 (attempt ${attempt + 1}/${maxRetries}):`, error);
+    }
+    
+    // 재시도 전 기존 연결 닫기
+    if (attempt < maxRetries - 1) {
+      forceSSEReconnect('retry_subscribe');
+      await new Promise(r => setTimeout(r, 300));
+    }
+  }
+  
+  console.log(`[❌ V655] 구독 실패: roomKey=${roomKey}, maxRetries=${maxRetries}`);
+  return false;
+}
+
+// 🔧 V655: 구독 요청 및 ACK 대기 (내부 함수)
+async function requestSubscribeWithAck(roomKey: string, timeoutMs: number): Promise<boolean> {
+  return new Promise<boolean>((resolve) => {
+    // 기존 콜백 제거
+    _pendingAckCallbacks.delete(roomKey);
+    
+    // ACK 대기 콜백 등록
+    const timer = setTimeout(() => {
+      _pendingAckCallbacks.delete(roomKey);
+      console.log(`[⚠️ V655] ACK 타임아웃: roomKey=${roomKey}, timeout=${timeoutMs}ms`);
+      resolve(false);
+    }, timeoutMs);
+    
+    _pendingAckCallbacks.set(roomKey, {
+      resolve: () => {
+        clearTimeout(timer);
+        _pendingAckCallbacks.delete(roomKey);
+        resolve(true);
+      },
+      reject: () => {
+        clearTimeout(timer);
+        _pendingAckCallbacks.delete(roomKey);
+        resolve(false);
+      }
+    });
+    
+    // SSE 재연결 with subscribe query param
+    if (_globalEventSource) {
+      closeGlobalEventSource('subscribe_request');
+    }
+    
+    const subscribeUrl = `/events?subscribe=${encodeURIComponent(roomKey)}&clientId=${encodeURIComponent(_clientId || '')}`;
+    console.log(`[🔧 V655] 구독 요청: ${subscribeUrl}`);
+    
+    const es = new EventSource(subscribeUrl);
+    
+    _globalEventSource = es;
+    _globalEsId = ++_esIdCounter;
+    incrementActiveEs();
+    
+    es.onerror = () => {
+      const callback = _pendingAckCallbacks.get(roomKey);
+      if (callback) {
+        callback.reject(new Error('SSE connection error'));
+      }
+    };
+  });
+}
+
+// 🔧 V655: ACK 이벤트 핸들러 (onmessage에서 호출)
+export function handleSSESubscribedAck(data: { roomKey: string; serverInstanceId: string; clientId: string; ts: number }): void {
+  console.log(`[🔧 V655] ACK 수신: roomKey=${data.roomKey}, clientId=${data.clientId}, serverInstanceId=${data.serverInstanceId}`);
+  
+  // 서버 인스턴스 ID 및 클라이언트 ID 업데이트
+  _serverInstanceId = data.serverInstanceId;
+  if (data.clientId) {
+    _clientId = data.clientId;
+  }
+  
+  // 구독 확인
+  _subscribedRooms.add(data.roomKey);
+  
+  // 대기 중인 콜백 해제
+  const callback = _pendingAckCallbacks.get(data.roomKey);
+  if (callback) {
+    callback.resolve();
+  }
 }
 
 export function resetSeqForStream(streamKey: string): void {
@@ -396,6 +584,24 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
         const data = JSON.parse(event.data);
         // console.log(`[📨 SSE RECEIVED] Type: ${data.type}, Event ID: ${data.eventId}`);
         
+        // 🔧 V655: connected 이벤트에서 clientId, serverInstanceId 추출
+        if (data.type === 'connected') {
+          if (data.clientId) {
+            _clientId = data.clientId;
+          }
+          if (data.serverInstanceId) {
+            _serverInstanceId = data.serverInstanceId;
+          }
+          console.log(`[🔧 V655] SSE connected: clientId=${_clientId}, serverInstanceId=${_serverInstanceId}`);
+          return;
+        }
+        
+        // 🔧 V655: sse_subscribed_ack 이벤트 처리
+        if (data.type === 'sse_subscribed_ack') {
+          handleSSESubscribedAck(data);
+          return;
+        }
+        
         // 🎯 추천 질문 전용 로그 (파란색 큰 글씨)
         if (data.type === 'suggested_questions') {
           console.log("%c[🎯 SUGGESTED QUESTIONS ARRIVED]", "color: blue; font-size: 16px; font-weight: bold;", data);
@@ -418,6 +624,15 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
           // 🎯 Step 225: 시스템 태그만 남은 이름이면 스킵
           if (!isValidAgentName(agentName)) {
             console.log(`[🚫 SSE SKIP] 시스템 태그 이름 스킵: ${data.agentName}`);
+            return;
+          }
+          
+          // 🔧 V655: roomKey + requestId 기반 드롭 규칙
+          const eventRoomKey = data.roomKey as string | undefined;
+          const eventRequestId = data.requestId as string | undefined;
+          const dropCheck = shouldDropEvent(eventRoomKey, eventRequestId);
+          if (dropCheck.drop) {
+            console.log(`[🚫 V655 DROP] ${dropCheck.reason}`);
             return;
           }
           
