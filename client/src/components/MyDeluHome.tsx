@@ -510,7 +510,7 @@ export function MyDeluHome({
               className="absolute bottom-0 left-0 right-0 h-[10px] pointer-events-none z-10"
               style={{ background: "linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.35) 100%)" }}
             />
-            {/* 카드 헤더 - 클릭하면 장르/줄거리 카드 닫힘 */}
+            {/* 카드 헤더 - 클릭하면 장르/줄거리 카드 닫힘 - V658.2: 타이틀 중앙 정렬 */}
             <div 
               className="flex items-center justify-between px-4 py-3 cursor-pointer"
               style={{ 
@@ -520,77 +520,81 @@ export function MyDeluHome({
               onClick={handleCharacterCardClick}
               data-testid="button-character-header"
             >
-              {/* 왼쪽: 프로필 수정 아이콘 버튼 */}
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onOpenPersonaModal();
-                }}
-                className="flex items-center justify-center w-8 h-8 transition-all"
-                style={{ 
-                  background: "rgba(255,255,255,0.08)",
-                  borderRadius: "999px",
-                  color: "#F5F1FF",
-                  boxShadow: "0 2px 8px rgba(0,0,0,0.25)"
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.background = "rgba(255,255,255,0.10)";
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.background = "rgba(255,255,255,0.06)";
-                }}
-                title={t("callnask:characters.editProfile")}
-                data-testid="button-edit-profile-home"
-              >
-                <Edit3 className="w-3.5 h-3.5" />
-              </button>
+              {/* 왼쪽: 프로필 수정 아이콘 버튼 - 동일 너비 컨테이너 */}
+              <div className="min-w-[80px] flex justify-start">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onOpenPersonaModal();
+                  }}
+                  className="flex items-center justify-center w-8 h-8 transition-all"
+                  style={{ 
+                    background: "rgba(255,255,255,0.08)",
+                    borderRadius: "999px",
+                    color: "#F5F1FF",
+                    boxShadow: "0 2px 8px rgba(0,0,0,0.25)"
+                  }}
+                  onMouseEnter={(e) => {
+                    e.currentTarget.style.background = "rgba(255,255,255,0.10)";
+                  }}
+                  onMouseLeave={(e) => {
+                    e.currentTarget.style.background = "rgba(255,255,255,0.06)";
+                  }}
+                  title={t("callnask:characters.editProfile")}
+                  data-testid="button-edit-profile-home"
+                >
+                  <Edit3 className="w-3.5 h-3.5" />
+                </button>
+              </div>
               
-              {/* 중앙: 타이틀 */}
+              {/* 중앙: 타이틀 - flex-1로 가운데 정렬 */}
               <h2 
-                className="text-lg font-bold text-[#F5F1FF]"
+                className="flex-1 text-center text-lg font-bold text-[#F5F1FF]"
                 dangerouslySetInnerHTML={{ __html: t("callnask:myDeluHome.cardTitle") }}
               />
               
-              {/* 오른쪽: 나 추가 버튼 - Small 화면에서는 원형 아이콘 */}
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  if (hasPersona && !hasMe) {
-                    handleAddMe();
-                  } else if (!hasPersona) {
-                    onOpenPersonaModal();
-                  }
-                }}
-                className={`flex items-center justify-center font-medium transition-all ${
-                  viewport.level === 'small' ? 'w-9 h-9' : 'gap-1.5 px-3 py-1.5'
-                }`}
-                style={{ 
-                  background: hasMe ? "rgba(255,255,255,0.03)" : "rgba(255,255,255,0.08)",
-                  borderRadius: "999px",
-                  color: hasMe ? "#64748b" : "#F5F1FF",
-                  cursor: hasMe ? "not-allowed" : "pointer",
-                  boxShadow: "0 2px 8px rgba(0,0,0,0.25)",
-                  minWidth: viewport.level === 'small' ? "36px" : undefined,
-                  minHeight: viewport.level === 'small' ? "36px" : undefined
-                }}
-                onMouseEnter={(e) => {
-                  if (!hasMe) {
-                    e.currentTarget.style.background = "rgba(255,255,255,0.10)";
-                  }
-                }}
-                onMouseLeave={(e) => {
-                  if (!hasMe) {
-                    e.currentTarget.style.background = "rgba(255,255,255,0.06)";
-                  }
-                }}
-                disabled={hasMe}
-                data-testid="button-add-me-home"
-              >
-                <User className={viewport.level === 'small' ? 'w-5 h-5' : 'w-3.5 h-3.5'} style={{ color: hasMe ? "#64748b" : "#B56BFF" }} />
-                {viewport.level !== 'small' && <span className="text-sm">{t("callnask:characters.addMe")}</span>}
-              </button>
+              {/* 오른쪽: 나 추가 버튼 - 동일 너비 컨테이너 */}
+              <div className="min-w-[80px] flex justify-end">
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    if (hasPersona && !hasMe) {
+                      handleAddMe();
+                    } else if (!hasPersona) {
+                      onOpenPersonaModal();
+                    }
+                  }}
+                  className={`flex items-center justify-center font-medium transition-all ${
+                    viewport.level === 'small' ? 'w-9 h-9' : 'gap-1.5 px-3 py-1.5'
+                  }`}
+                  style={{ 
+                    background: hasMe ? "rgba(255,255,255,0.03)" : "rgba(255,255,255,0.08)",
+                    borderRadius: "999px",
+                    color: hasMe ? "#64748b" : "#F5F1FF",
+                    cursor: hasMe ? "not-allowed" : "pointer",
+                    boxShadow: "0 2px 8px rgba(0,0,0,0.25)",
+                    minWidth: viewport.level === 'small' ? "36px" : undefined,
+                    minHeight: viewport.level === 'small' ? "36px" : undefined
+                  }}
+                  onMouseEnter={(e) => {
+                    if (!hasMe) {
+                      e.currentTarget.style.background = "rgba(255,255,255,0.10)";
+                    }
+                  }}
+                  onMouseLeave={(e) => {
+                    if (!hasMe) {
+                      e.currentTarget.style.background = "rgba(255,255,255,0.06)";
+                    }
+                  }}
+                  disabled={hasMe}
+                  data-testid="button-add-me-home"
+                >
+                  <User className={viewport.level === 'small' ? 'w-5 h-5' : 'w-3.5 h-3.5'} style={{ color: hasMe ? "#64748b" : "#B56BFF" }} />
+                  {viewport.level !== 'small' && <span className="text-sm">{t("callnask:characters.addMe")}</span>}
+                </button>
+              </div>
             </div>
 
             {/* 입력 필드 */}
