@@ -374,13 +374,12 @@ export function MyDeluHome({
                 <button
                   type="button"
                   onClick={handleAddMe}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${
+                  className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium transition-all ${
                     hasMe
-                      ? "bg-[#10122B]/50 text-slate-500 cursor-not-allowed"
-                      : hasPersona
-                        ? "bg-[#10122B] text-[#F5F1FF] border border-[#B56BFF66] hover:bg-[#B56BFF]/20"
-                        : "bg-[#10122B] text-[#F5F1FF] border border-[#B56BFF66] hover:bg-[#B56BFF]/20"
+                      ? "text-slate-500 cursor-not-allowed"
+                      : "text-[#F5F1FF] hover:bg-[rgba(245,241,255,0.10)]"
                   }`}
+                  style={{ background: hasMe ? "rgba(245,241,255,0.03)" : "rgba(245,241,255,0.06)" }}
                   disabled={hasMe}
                   data-testid="button-add-me-home"
                 >
@@ -396,7 +395,8 @@ export function MyDeluHome({
                   <button
                     type="button"
                     onClick={onOpenPersonaModal}
-                    className="flex items-center justify-center w-8 h-8 rounded-lg bg-[#10122B] text-[#F5F1FF] border border-[#B56BFF66] hover:bg-[#B56BFF]/20 transition-all"
+                    className="flex items-center justify-center w-8 h-8 rounded-full text-[#B8AFD1] hover:bg-[rgba(245,241,255,0.10)] transition-all"
+                    style={{ background: "rgba(245,241,255,0.06)" }}
                     title={t("callnask:characters.editProfile")}
                     data-testid="button-edit-profile-home"
                   >
