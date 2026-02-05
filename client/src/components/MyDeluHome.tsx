@@ -1112,14 +1112,14 @@ function SettingDropdown({
               value={customText}
               onChange={handleCustomInput}
               placeholder={t("callnask:myDeluHome.settings.customInputPlaceholder")}
-              className="flex-1 px-4 text-sm font-medium focus:outline-none"
+              className="flex-1 px-4 text-sm font-medium focus:outline-none placeholder:text-[rgba(245,241,255,0.45)]"
               style={{ 
-                background: "#1E1B2E",
+                background: "rgba(255,255,255,0.06)",
                 color: "#F5F1FF",
                 height: "48px",
                 borderRadius: "16px",
                 border: "1px solid #B56BFF",
-                boxShadow: "0 0 0 3px rgba(181,107,255,0.22), inset 0 1px 0 rgba(255,255,255,0.06)"
+                boxShadow: "0 0 0 4px rgba(181,107,255,0.18)"
               }}
               data-testid={`input-custom-${dropdownId}`}
               autoFocus
@@ -1129,14 +1129,14 @@ function SettingDropdown({
               onClick={handleToggle}
               className="w-12 flex items-center justify-center transition-all"
               style={{
-                background: "#1E1B2E",
+                background: "rgba(255,255,255,0.06)",
                 height: "48px",
                 borderRadius: "16px",
-                border: isOpen ? "1px solid #B56BFF" : "1px solid rgba(181,107,255,0.22)",
+                border: isOpen ? "1px solid #B56BFF" : "1px solid rgba(255,255,255,0.10)",
                 boxShadow: isOpen 
-                  ? "0 0 0 3px rgba(181,107,255,0.22), inset 0 1px 0 rgba(255,255,255,0.06)"
-                  : "inset 0 1px 0 rgba(255,255,255,0.06)",
-                color: isOpen ? "#B56BFF" : "#B8AFD1"
+                  ? "0 0 0 4px rgba(181,107,255,0.18)"
+                  : "none",
+                color: isOpen ? "#B56BFF" : "rgba(245,241,255,0.70)"
               }}
               data-testid={`dropdown-${dropdownId}-toggle`}
             >
@@ -1149,25 +1149,25 @@ function SettingDropdown({
             onClick={handleToggle}
             className="w-full px-4 text-sm font-medium flex items-center justify-between transition-all"
             style={{
-              background: "#1E1B2E",
+              background: "rgba(255,255,255,0.06)",
               height: "48px",
               borderRadius: "16px",
-              border: isOpen ? "1px solid #B56BFF" : "1px solid rgba(181,107,255,0.22)",
+              border: isOpen ? "1px solid #B56BFF" : "1px solid rgba(255,255,255,0.10)",
               boxShadow: isOpen 
-                ? "0 0 0 3px rgba(181,107,255,0.22), inset 0 1px 0 rgba(255,255,255,0.06)"
-                : "inset 0 1px 0 rgba(255,255,255,0.06)"
+                ? "0 0 0 4px rgba(181,107,255,0.18)"
+                : "none"
             }}
             data-testid={`dropdown-${dropdownId}`}
           >
             <span 
               className="truncate"
-              style={{ color: hasSelectedValue ? "#F5F1FF" : "rgba(184,175,209,0.75)" }}
+              style={{ color: hasSelectedValue ? "#F5F1FF" : "rgba(245,241,255,0.45)" }}
             >
               {displayValue}
             </span>
             <ChevronDown 
               className={`w-4 h-4 transition-transform flex-shrink-0 ${isOpen ? 'rotate-180' : ''}`}
-              style={{ color: isOpen ? "#B56BFF" : "#B8AFD1" }}
+              style={{ color: isOpen ? "#B56BFF" : "rgba(245,241,255,0.70)" }}
             />
           </button>
         )}
@@ -1177,7 +1177,7 @@ function SettingDropdown({
             className="absolute top-full left-0 right-0 z-50 mt-1 rounded-lg max-h-48 overflow-y-auto"
             style={{ 
               background: "#151733",
-              border: "1px solid rgba(181,107,255,0.35)",
+              border: "1px solid rgba(255,255,255,0.10)",
               boxShadow: "0 16px 40px rgba(0,0,0,0.55)"
             }}
           >
@@ -1198,10 +1198,10 @@ function SettingDropdown({
                     color: isSelected ? "#FFCC00" : "#F5F1FF"
                   }}
                   onMouseEnter={(e) => {
-                    if (!isSelected) e.currentTarget.style.background = "rgba(181,107,255,0.18)";
+                    if (!isSelected) e.currentTarget.style.background = "rgba(181,107,255,0.12)";
                   }}
                   onMouseLeave={(e) => {
-                    if (!isSelected) e.currentTarget.style.background = "transparent";
+                    if (!isSelected) e.currentTarget.style.background = isSelected ? "rgba(181,107,255,0.18)" : "transparent";
                   }}
                 >
                   {isSelected && <span style={{ color: "#FFCC00", fontSize: "10px" }}>●</span>}
@@ -1214,15 +1214,15 @@ function SettingDropdown({
               onClick={handleCustomSelect}
               className="w-full px-3 py-2.5 text-left text-sm transition-colors flex items-center gap-2"
               style={{
-                borderTop: "1px solid rgba(184,175,209,0.12)",
+                borderTop: "1px solid rgba(255,255,255,0.10)",
                 background: isCustom ? "rgba(181,107,255,0.18)" : "transparent",
                 color: isCustom ? "#FFCC00" : "#F5F1FF"
               }}
               onMouseEnter={(e) => {
-                if (!isCustom) e.currentTarget.style.background = "rgba(181,107,255,0.18)";
+                if (!isCustom) e.currentTarget.style.background = "rgba(181,107,255,0.12)";
               }}
               onMouseLeave={(e) => {
-                if (!isCustom) e.currentTarget.style.background = "transparent";
+                if (!isCustom) e.currentTarget.style.background = isCustom ? "rgba(181,107,255,0.18)" : "transparent";
               }}
             >
               {isCustom && <span style={{ color: "#FFCC00", fontSize: "10px" }}>●</span>}
