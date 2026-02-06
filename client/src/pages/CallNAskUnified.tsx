@@ -4457,10 +4457,17 @@ export default function CallNAskUnified({
       console.log(`[🔍 V662 DIAG:FIRST_CHUNK] latestStreamingKey=${latestStreamingKeyRef.current} completedHas=${completedKeysRef.current.has(latestStreamingKeyRef.current || "")} streamingByKeyLen=${Object.keys(streamingByKey).length} isStartingNewSession=${false} isWaitingForResponse=${false}`);
       }
 
-      // 🔧 V665: 서버 key 변경 시 initialStreamingKeyRef 리셋 (키 충돌 방지)
+      // 🔧 V667: 스트리밍 key 전환 시 깜빡임 방지 (FLICKER 1 FIX)
+      // anchor_teaser 등으로 서버가 새 key를 보내면, latestStreamingKey를 변경하지 않음
+      // 기존 콘텐츠(old key) 계속 표시 + 새 key 콘텐츠는 streamingByKey에 축적만 (렌더링 X)
+      // → DB 확정 메시지 도착 시 V646.6에서 원자적으로 전환
       if (initialStreamingKeyRef.current && initialStreamingKeyRef.current !== key) {
-        console.log(`[🔧 V665] Key changed: ${initialStreamingKeyRef.current} → ${key}, resetting initialStreamingKeyRef`);
-        initialStreamingKeyRef.current = null;
+        console.log(`[🔧 V667] Key changed: ${initialStreamingKeyRef.current} → ${key}, keeping old key for display (silent accumulation)`);
+        setStreamingByKey((prev) => {
+          const current = prev[key] ?? "";
+          return { ...prev, [key]: current + incoming };
+        });
+        return;
       }
       // 🎬 V641.14: 스트리밍 시작 시 초기 key 저장 (깜빡임 방지)
       // 서버에서 새 key가 와도 초기 key를 계속 사용하여 React key 안정화
@@ -4658,15 +4665,11 @@ export default function CallNAskUnified({
             console.log(`[🧹 V666 HARD TIMEOUT] 10초 경과 - hasFirstStreamChunk 강제 리셋`);
             setHasFirstStreamChunk(false);
             if (p.streamingKey) {
-              setStreamingByKey((prev) => {
-                if (p.streamingKey! in prev) {
-                  const ns = { ...prev };
-                  delete ns[p.streamingKey!];
-                  return ns;
-                }
-                return prev;
+              setStreamingByKey(() => {
+                console.log(`[🧹 V666 V667 HARD TIMEOUT] streamingByKey 전체 정리`);
+                return {};
               });
-              setLatestStreamingKey((prev) => prev === p.streamingKey ? null : prev);
+              setLatestStreamingKey(() => null);
             }
             pendingStreamCleanupRef.current = null;
           }
@@ -4693,27 +4696,26 @@ export default function CallNAskUnified({
       const wasTimedOut = pending.timedOut ? ' (after soft timeout)' : '';
       console.log(`[🧹 V646.6 FINAL CLEANUP] displayedMessages에 msgId=${pending.messageId} 확인됨${wasTimedOut}`);
       
-      // 1) streamingByKey 정리 (타임아웃에서 이미 삭제됐을 수 있지만 안전하게 다시 시도)
-      if (pending.streamingKey) {
-        setStreamingByKey((prev) => {
-          if (pending.streamingKey! in prev) {
-            const newState = { ...prev };
-            delete newState[pending.streamingKey!];
-            console.log(`[🧹 V646.6 FINAL CLEANUP] streamingByKey 삭제: ${pending.streamingKey}`);
-            return newState;
-          }
-          return prev; // 이미 삭제됨
-        });
-        
-        // 2) latestStreamingKey 정리 (여기서 비로소 null로! - 이것이 핵심)
-        setLatestStreamingKey((prev) => {
-          if (prev === pending.streamingKey) {
-            console.log(`[🧹 V646.6 FINAL CLEANUP] latestStreamingKey null 처리: ${prev}`);
-            return null;
-          }
-          return prev;
-        });
-      }
+      // 1) 🔧 V667: 모든 streamingByKey 정리 (orphaned new-key 포함)
+      // V667에서 key 전환 시 새 key 콘텐츠가 silent accumulation으로 남아있을 수 있음
+      // 개별 key 삭제 대신 전체 초기화로 확실한 정리
+      setStreamingByKey((prev) => {
+        const keys = Object.keys(prev);
+        if (keys.length > 0) {
+          console.log(`[🧹 V646.6 V667 FINAL CLEANUP] streamingByKey 전체 정리: ${keys.join(", ")}`);
+          return {};
+        }
+        return prev;
+      });
+      
+      // 2) latestStreamingKey 정리 (여기서 비로소 null로! - 이것이 핵심)
+      setLatestStreamingKey((prev) => {
+        if (prev !== null) {
+          console.log(`[🧹 V646.6 FINAL CLEANUP] latestStreamingKey null 처리: ${prev}`);
+          return null;
+        }
+        return prev;
+      });
       
       // 🎬 V666: hasFirstStreamChunk도 여기서 한 번에 리셋 (agentStreamingComplete에서 이동)
       // React 18 자동 배칭으로 streamingByKey 삭제 + latestStreamingKey null + hasFirstStreamChunk false가
