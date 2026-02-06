@@ -38,8 +38,10 @@ The backend uses Node.js, Express.js (TypeScript), and Replit Auth.
 -   **MyDelu Home Redesign**: Introduces a new stacked card interface for story creation with improved UX, including character input, genre selection, and plot preview.
 -   **Special Character Handling System**: Enhances character replacement for self-insert ("나") and K-POP group characters, utilizing a K-POP database for member mapping and auto-expansion of group names.
 -   **AI-Generated Title System**: Allows AI to generate titles with character placeholders that are replaced with actual names for personalization. Includes robust title policy enforcement and Korean particle system for grammatical correctness.
--   **SSE Subscription ACK System**: Implements a room-based SSE subscription model with ACK handshake for guaranteed content streaming, addressing issues with server restarts and ensuring chunk delivery.
+-   **SSE Subscription ACK System (V661)**: Room-based SSE subscription using HTTP POST `/events/subscribe` endpoint (no EventSource replacement). Includes `waitForClientId()` and `waitForSSEReady()` guards to ensure connected state before subscribing. ACK flows through existing `onmessage` pipeline.
 -   **Content Disappearance Prevention System**: Three-layer defense including deferred library protection, useEffect recovery, and SSE failure fallback to prevent blank screens after content generation.
+-   **First Chunk Fallback Timer (V661)**: 8-second safety timeout that forces `isStartingNewSession=false` and triggers refetch if no streaming chunk arrives, preventing permanent blank screens when SSE fails.
+-   **Essential Cleanup Before Guards (V661)**: `scenarioMutation.onSuccess` always executes critical state cleanup (isStartingNewSession, pendingSessionType, isWaitingForResponse) before `isResettingRef` guard, preventing UI lockups.
 
 ### System Design Choices
 The project uses PostgreSQL (Neon serverless) with Drizzle ORM. The database schema supports users, agents, conversations, messages, documents, card folders, card layouts, guest sessions, and guest analytics, including document embeddings and structured timeline data.

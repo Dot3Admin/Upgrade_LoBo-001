@@ -27,7 +27,7 @@ import {
 } from "./ai-services";
 import { messageQueue } from "./messageQueue";
 import { AgentOrchestrator } from "./agentOrchestrator";
-import { sseClients, getNextEventId, broadcastGroupChatMessage, broadcastMessageSourcesUpdate, registerWatchCancelCallback, getSseClientCount, type SSEClient } from "./broadcast";
+import { sseClients, getNextEventId, broadcastGroupChatMessage, broadcastMessageSourcesUpdate, registerWatchCancelCallback, getSseClientCount, subscribeClientToRoom, type SSEClient } from "./broadcast";
 import { generateRelationshipMatrix, CharacterInfo } from "./relationshipMatrix";
 import { createAssistantForRoom, appendMessageToThread } from "./assistantManager";
 import { createHash } from 'crypto';
@@ -21854,6 +21854,22 @@ Output only valid JSON, no additional text.`;
   });
   
   // ==================== END CallNAsk 임베드 API ====================
+
+  // 🔧 V661: POST subscribe endpoint - EventSource를 교체하지 않고 기존 SSE 연결에 room 구독 추가
+  app.post('/events/subscribe', (req: any, res) => {
+    const { clientId, roomKey } = req.body;
+    if (!clientId || !roomKey) {
+      return res.status(400).json({ success: false, message: 'clientId and roomKey are required' });
+    }
+    const result = subscribeClientToRoom(clientId, roomKey);
+    if (result) {
+      console.log(`[V661] POST /events/subscribe OK: clientId=${clientId}, roomKey=${roomKey}`);
+      res.json({ success: true, clientId, roomKey });
+    } else {
+      console.log(`[V661] POST /events/subscribe FAIL: clientId=${clientId} not found`);
+      res.status(404).json({ success: false, message: `SSE client not found: ${clientId}` });
+    }
+  });
 
   // 🔓 SSE endpoint for real-time updates (authentication removed to allow guest/embed connections)
   // Guest users on /callnask and /embed paths need SSE for suggested questions broadcasts

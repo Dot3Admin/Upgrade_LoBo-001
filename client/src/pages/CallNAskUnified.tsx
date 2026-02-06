@@ -5960,6 +5960,7 @@ export default function CallNAskUnified({
   const [pendingSessionType, setPendingSessionType] = useState<"new" | "continue" | null>(null);
   const pendingSessionTypeRef = useRef<"new" | "continue" | null>(null);
   const [isStartingNewSession, setIsStartingNewSession] = useState<boolean>(false);
+  const firstChunkFallbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // 🎬 V660: 첫 스트리밍 청크 도착 시 isStartingNewSession 해제 (렌더 안에서 state 변경 방지)
   useEffect(() => {
     if (isStartingNewSession && hasFirstStreamChunk && pendingSessionTypeRef.current === "new") {
@@ -5967,6 +5968,11 @@ export default function CallNAskUnified({
       setIsStartingNewSession(false);
       pendingSessionTypeRef.current = null;
       setPendingSessionType(null);
+      if (firstChunkFallbackTimerRef.current) {
+        clearTimeout(firstChunkFallbackTimerRef.current);
+        firstChunkFallbackTimerRef.current = null;
+        console.log("[🔧 V661] First chunk arrived - fallback timer cancelled");
+      }
     }
   }, [isStartingNewSession, hasFirstStreamChunk]);
   // 🎬 V599.5: 상세 설정 AI 자동 채우기용 pending 캐릭터
@@ -13699,11 +13705,7 @@ export default function CallNAskUnified({
       // 🎬 V659: 서버 응답 성공 후 라이브러리 보호 해제 (이어쓰기 시 즉시 해제하지 않았던 것을 여기서 수행)
       loadedDisplayedMessagesLengthRef.current = 0;
       console.log("[🎬 V659] scenarioMutation onSuccess - library protection cleared (server confirmed)");
-      // 🎬 V660: 세션 타입 정리 + 새 세션 플래그 해제
-      pendingSessionTypeRef.current = null;
-      setPendingSessionType(null);
-      setIsStartingNewSession(false);
-      console.log("[🎬 V660] Session type cleared on success");
+      // 🔧 V661: 세션 타입 정리는 이미 위에서 수행됨 (guards 전에 필수 정리)
 
       // 🛡️ V593.0: refetchQueries로 변경 - invalidateQueries는 즉시 refetch를 보장하지 않음
       queryClient.refetchQueries({
@@ -13898,10 +13900,21 @@ export default function CallNAskUnified({
       viewModeRef.current = "CHAT";
       regenerationStartIndexRef.current = null;
       console.log(`[✅ V596] All guards cleared: viewMode=${prevViewMode}->CHAT, regeneration=${prevRegeneration}->null`);
+      // 🔧 V661: 필수 정리 - isResettingRef와 무관하게 항상 실행 (빈 화면 방지)
+      setIsStartingNewSession(false);
+      pendingSessionTypeRef.current = null;
+      setPendingSessionType(null);
+      setIsWaitingForResponse(false);
+      isWaitingForResponseRef.current = false;
+      if (firstChunkFallbackTimerRef.current) {
+        clearTimeout(firstChunkFallbackTimerRef.current);
+        firstChunkFallbackTimerRef.current = null;
+      }
+      console.log("[🔧 V661] Essential cleanup done (always runs before guards)");
       // 🛑 Step 122: "홈으로" 버튼 클릭 후에는 캐시 업데이트 차단
       if (isResettingRef.current) {
         console.log(
-          "[🛑 Step 122] scenarioMutation.onSuccess blocked by isResettingRef",
+          "[🛑 Step 122] scenarioMutation.onSuccess blocked by isResettingRef (after essential cleanup)",
         );
         return;
       }
@@ -14400,24 +14413,44 @@ export default function CallNAskUnified({
         genreLabel: genreLabel 
       });
       
-      // 🎬 V660: 새 팬픽 생성 - 세션 타입 설정 + SSE 룸 구독
+      // 🎬 V661: 새 팬픽 생성 - 세션 타입 설정 + SSE 룸 구독 + 폴백 타이머
       pendingSessionTypeRef.current = "new";
       setPendingSessionType("new");
       setIsStartingNewSession(true);
-      console.log("[🎬 V660] New session started - isStartingNewSession=true, hiding previous messages");
+      console.log("[🎬 V661] New session started - isStartingNewSession=true, hiding previous messages");
       
-      // 🎬 V660: SSE 룸 구독 보장 (V655 패턴) - await로 구독 후 mutation 실행
+      // 🔧 V661: 8초 폴백 타이머 시작 - SSE 실패해도 콘텐츠 표시 보장
+      if (firstChunkFallbackTimerRef.current) {
+        clearTimeout(firstChunkFallbackTimerRef.current);
+      }
+      firstChunkFallbackTimerRef.current = setTimeout(() => {
+        firstChunkFallbackTimerRef.current = null;
+        if (pendingSessionTypeRef.current === "new") {
+          console.log("[🔧 V661 FALLBACK] No first chunk within 8s - forcing recovery");
+          setIsStartingNewSession(false);
+          pendingSessionTypeRef.current = null;
+          setPendingSessionType(null);
+          setIsWaitingForResponse(false);
+          isWaitingForResponseRef.current = false;
+          queryClient.refetchQueries({
+            queryKey: ["embed", embedCode, "messages", chatSessionIdRef.current],
+          });
+        }
+      }, 8000);
+      
+      // 🎬 V661: SSE 룸 구독 (HTTP POST 방식 - EventSource 교체 없음)
+      let sseSubscribed = false;
       if (groupChatId) {
         const roomKey = `gc_${groupChatId}`;
         try {
-          const subscribed = await ensureSSESubscribed(roomKey);
-          if (subscribed) {
-            console.log(`[🎬 V660] SSE subscribed to ${roomKey} before scenarioMutation`);
+          sseSubscribed = await ensureSSESubscribed(roomKey);
+          if (sseSubscribed) {
+            console.log(`[🎬 V661] SSE subscribed to ${roomKey} before scenarioMutation`);
           } else {
-            console.warn(`[🎬 V660] SSE subscription failed for ${roomKey} - will rely on API refetch`);
+            console.warn(`[🎬 V661] SSE subscription failed for ${roomKey} - fallback mode active`);
           }
         } catch (e) {
-          console.warn(`[🎬 V660] SSE subscription error for ${roomKey}:`, e);
+          console.warn(`[🎬 V661] SSE subscription error for ${roomKey}:`, e);
         }
       }
       

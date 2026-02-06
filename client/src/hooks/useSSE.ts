@@ -205,76 +205,100 @@ export function forceSSEReconnect(reason: string): void {
   // useSSE의 effect가 다시 실행되어 재연결됨
 }
 
-// 🔧 V655: ACK 기반 구독 보장 함수 - 콘텐츠 생성 전 호출 필수
-export async function ensureSSESubscribed(roomKey: string, timeoutMs: number = 2000): Promise<boolean> {
-  console.log(`[🔧 V655] ensureSSESubscribed: roomKey=${roomKey}, hasGlobalES=${!!_globalEventSource}, stale=${isSSEConnectionStale()}`);
-  
-  const maxRetries = 2;
-  
-  for (let attempt = 0; attempt < maxRetries; attempt++) {
-    try {
-      // 1. SSE가 없거나 stale이면 재연결
-      if (!_globalEventSource || isSSEConnectionStale()) {
-        console.log(`[🔧 V655] SSE 재연결 필요 (attempt ${attempt + 1}/${maxRetries})`);
-        forceSSEReconnect('ensureSSESubscribed');
-        
-        // 재연결 대기 (최대 1초)
-        await new Promise<void>((resolve) => {
-          let waited = 0;
-          const checkInterval = setInterval(() => {
-            waited += 100;
-            if (_globalEventSource && _globalEventSource.readyState === EventSource.OPEN) {
-              clearInterval(checkInterval);
-              resolve();
-            } else if (waited >= 1000) {
-              clearInterval(checkInterval);
-              resolve(); // 타임아웃 시에도 진행
-            }
-          }, 100);
-        });
+// 🔧 V661: clientId가 할당될 때까지 대기 (connected 이벤트 수신 보장)
+async function waitForClientId(timeoutMs: number = 5000): Promise<boolean> {
+  if (_clientId) return true;
+  return new Promise<boolean>((resolve) => {
+    let waited = 0;
+    const interval = setInterval(() => {
+      waited += 50;
+      if (_clientId) {
+        clearInterval(interval);
+        resolve(true);
+      } else if (waited >= timeoutMs) {
+        clearInterval(interval);
+        console.log(`[⚠️ V661] waitForClientId 타임아웃 (${timeoutMs}ms)`);
+        resolve(false);
       }
-      
-      // 2. 이미 해당 room을 구독 중이면 성공
-      if (_subscribedRooms.has(roomKey)) {
-        console.log(`[🔧 V655] 이미 구독 중: roomKey=${roomKey}`);
-        return true;
-      }
-      
-      // 3. 구독 요청 (새 SSE 연결 with subscribe param)
-      const result = await requestSubscribeWithAck(roomKey, timeoutMs);
-      
-      if (result) {
-        _subscribedRooms.add(roomKey);
-        console.log(`[✅ V655] 구독 성공: roomKey=${roomKey}, clientId=${_clientId}`);
-        return true;
-      }
-      
-      console.log(`[⚠️ V655] ACK 타임아웃, 재시도... (attempt ${attempt + 1}/${maxRetries})`);
-    } catch (error) {
-      console.log(`[❌ V655] 구독 오류 (attempt ${attempt + 1}/${maxRetries}):`, error);
+    }, 50);
+  });
+}
+
+// 🔧 V661: SSE 연결이 OPEN이고 clientId가 확보될 때까지 대기
+async function waitForSSEReady(timeoutMs: number = 5000): Promise<boolean> {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    if (_globalEventSource && _globalEventSource.readyState === EventSource.OPEN && _clientId) {
+      return true;
     }
-    
-    // 재시도 전 기존 연결 닫기
-    if (attempt < maxRetries - 1) {
-      forceSSEReconnect('retry_subscribe');
-      await new Promise(r => setTimeout(r, 300));
-    }
+    await new Promise(r => setTimeout(r, 100));
   }
-  
-  console.log(`[❌ V655] 구독 실패: roomKey=${roomKey}, maxRetries=${maxRetries}`);
+  console.log(`[⚠️ V661] waitForSSEReady 타임아웃: hasES=${!!_globalEventSource}, readyState=${_globalEventSource?.readyState}, clientId=${_clientId ? 'set' : 'empty'}`);
   return false;
 }
 
-// 🔧 V655: 구독 요청 및 ACK 대기 (내부 함수)
-async function requestSubscribeWithAck(roomKey: string, timeoutMs: number): Promise<boolean> {
-  return new Promise<boolean>((resolve) => {
-    // 기존 콜백 제거
-    _pendingAckCallbacks.delete(roomKey);
-    
-    // ACK 대기 콜백 등록
+// 🔧 V661: ACK 기반 구독 보장 함수 - 콘텐츠 생성 전 호출 필수
+// ❌ 금지: EventSource를 직접 생성/교체하지 않음 (hook만 ES lifecycle 소유)
+export async function ensureSSESubscribed(roomKey: string, timeoutMs: number = 3000): Promise<boolean> {
+  console.log(`[🔧 V661] ensureSSESubscribed: roomKey=${roomKey}, hasGlobalES=${!!_globalEventSource}, clientId=${_clientId ? 'set' : 'empty'}, stale=${isSSEConnectionStale()}`);
+  
+  // 1. SSE가 없거나 stale이면 재연결 요청 (hook이 재연결 수행)
+  if (!_globalEventSource || isSSEConnectionStale() || _globalEventSource.readyState === EventSource.CLOSED) {
+    console.log(`[🔧 V661] SSE 재연결 필요, forceSSEReconnect 호출`);
+    forceSSEReconnect('ensureSSESubscribed');
+    const ready = await waitForSSEReady(5000);
+    if (!ready) {
+      console.log(`[❌ V661] SSE 재연결 실패 - 폴백 모드`);
+      return false;
+    }
+  }
+  
+  // 2. clientId 대기 (connected 이벤트에서 할당됨)
+  if (!_clientId) {
+    const hasId = await waitForClientId(3000);
+    if (!hasId) {
+      console.log(`[❌ V661] clientId 미확보 - 폴백 모드`);
+      return false;
+    }
+  }
+  
+  // 3. 이미 구독 중이면 성공
+  if (_subscribedRooms.has(roomKey)) {
+    console.log(`[✅ V661] 이미 구독 중: roomKey=${roomKey}`);
+    return true;
+  }
+  
+  // 4. HTTP POST로 구독 요청 (기존 EventSource 유지)
+  const maxRetries = 2;
+  for (let attempt = 0; attempt < maxRetries; attempt++) {
+    try {
+      const result = await requestSubscribeViaHTTP(roomKey, timeoutMs);
+      if (result) {
+        _subscribedRooms.add(roomKey);
+        console.log(`[✅ V661] 구독 성공: roomKey=${roomKey}, clientId=${_clientId}`);
+        return true;
+      }
+      console.log(`[⚠️ V661] 구독 실패, 재시도... (attempt ${attempt + 1}/${maxRetries})`);
+    } catch (error) {
+      console.log(`[❌ V661] 구독 오류 (attempt ${attempt + 1}/${maxRetries}):`, error);
+    }
+    if (attempt < maxRetries - 1) {
+      await new Promise(r => setTimeout(r, 500));
+    }
+  }
+  
+  console.log(`[❌ V661] 구독 최종 실패: roomKey=${roomKey}`);
+  return false;
+}
+
+// 🔧 V661: HTTP POST로 구독 요청 + 기존 onmessage 파이프라인으로 ACK 대기
+async function requestSubscribeViaHTTP(roomKey: string, timeoutMs: number): Promise<boolean> {
+  _pendingAckCallbacks.delete(roomKey);
+  
+  const ackPromise = new Promise<boolean>((resolve) => {
     const timer = setTimeout(() => {
       _pendingAckCallbacks.delete(roomKey);
-      console.log(`[⚠️ V655] ACK 타임아웃: roomKey=${roomKey}, timeout=${timeoutMs}ms`);
+      console.log(`[⚠️ V661] ACK 타임아웃: roomKey=${roomKey}, timeout=${timeoutMs}ms`);
       resolve(false);
     }, timeoutMs);
     
@@ -290,28 +314,31 @@ async function requestSubscribeWithAck(roomKey: string, timeoutMs: number): Prom
         resolve(false);
       }
     });
+  });
+  
+  try {
+    console.log(`[🔧 V661] HTTP POST subscribe: clientId=${_clientId}, roomKey=${roomKey}`);
+    const resp = await fetch('/events/subscribe', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ clientId: _clientId, roomKey }),
+    });
     
-    // SSE 재연결 with subscribe query param
-    if (_globalEventSource) {
-      closeGlobalEventSource('subscribe_request');
+    if (!resp.ok) {
+      const err = await resp.json().catch(() => ({}));
+      console.log(`[❌ V661] HTTP subscribe 실패: ${resp.status}`, err);
+      _pendingAckCallbacks.delete(roomKey);
+      return false;
     }
     
-    const subscribeUrl = `/events?subscribe=${encodeURIComponent(roomKey)}&clientId=${encodeURIComponent(_clientId || '')}`;
-    console.log(`[🔧 V655] 구독 요청: ${subscribeUrl}`);
-    
-    const es = new EventSource(subscribeUrl);
-    
-    _globalEventSource = es;
-    _globalEsId = ++_esIdCounter;
-    incrementActiveEs();
-    
-    es.onerror = () => {
-      const callback = _pendingAckCallbacks.get(roomKey);
-      if (callback) {
-        callback.reject(new Error('SSE connection error'));
-      }
-    };
-  });
+    console.log(`[🔧 V661] HTTP subscribe 성공, ACK 대기 중...`);
+  } catch (error) {
+    console.log(`[❌ V661] HTTP subscribe fetch 오류:`, error);
+    _pendingAckCallbacks.delete(roomKey);
+    return false;
+  }
+  
+  return ackPromise;
 }
 
 // 🔧 V655: ACK 이벤트 핸들러 (onmessage에서 호출)
