@@ -12098,11 +12098,21 @@ export default function CallNAskUnified({
       guestToken: guestToken ? 'exists' : 'null'
     });
     */
-    // 🏠 Step 123 + V659 + V664: HOME 모드일 때는 displayedMessages 업데이트 차단
-    // V664: 리셋 중이거나 NEW 세션 전환 중이면 이전 메시지 복구 금지
+    // 🔧 V665 BUG2_GUARD: 리셋 중이면 viewMode와 무관하게 최상단에서 차단
+    // old gid 메시지가 1프레임이라도 렌더링되는 것을 방지
+    if (isResettingRef.current) {
+      console.log("[BUG2_GUARD] suppress recovery while resetting", {
+        gid: localGroupChatId,
+        viewMode: viewModeRef.current,
+        pending: pendingSessionTypeRef.current,
+      });
+      return;
+    }
+
+    // 🏠 Step 123 + V659: HOME 모드일 때는 displayedMessages 업데이트 차단
     if (viewModeRef.current === "HOME") {
-      if (isResettingRef.current || pendingSessionTypeRef.current === "new") {
-        console.log(`[🎬 V664] HOME mode + resetting/NEW session - blocking old message recovery (resetting=${isResettingRef.current}, pending=${pendingSessionTypeRef.current})`);
+      if (pendingSessionTypeRef.current === "new") {
+        console.log(`[🎬 V664] HOME mode + NEW session - blocking old message recovery (pending=${pendingSessionTypeRef.current})`);
         return;
       }
       if (messages && messages.length > 0 && displayedMessages.length === 0) {
