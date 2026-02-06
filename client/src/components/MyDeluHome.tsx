@@ -769,7 +769,7 @@ export function MyDeluHome({
                 {/* 중앙: 타이틀 */}
                 <div className="flex items-center gap-2">
                   <h2 className={`text-lg font-bold ${hasMinCharacters ? "text-[#F5F1FF]" : "text-[#F5F1FF]/40"}`}>
-                    {selectedPreset ? correctParticlesForNames(t(`callnask:${selectedPreset.labelKey}`, { 인물1: characters[0] || "{{인물1}}", 인물2: characters[1] || "{{인물2}}", n: getNValueForPreset(selectedPreset.id) }), characters.filter(Boolean)) : t("callnask:myDeluHome.genreTitle")}
+                    {(selectedPreset && !isSingleOpenMode) ? correctParticlesForNames(t(`callnask:${selectedPreset.labelKey}`, { 인물1: characters[0] || "{{인물1}}", 인물2: characters[1] || "{{인물2}}", n: getNValueForPreset(selectedPreset.id) }), characters.filter(Boolean)) : t("callnask:myDeluHome.genreTitle")}
                   </h2>
                   {isGenreExpanded ? (
                     <ChevronDown className={`w-5 h-5 ${hasMinCharacters ? "text-[#B56BFF]" : "text-[#B8AFD1]/40"}`} />
