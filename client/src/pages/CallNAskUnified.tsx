@@ -8166,12 +8166,12 @@ export default function CallNAskUnified({
     const hasNewCoreSituation = directorsNoteFields.coreSituation.trim();
     const isActuallyNewSceneMode = focusedSceneIndex === null; // 더 신뢰할 수 있는 기준
 
-    // 🎬 V161.7: Director's Note 생성 시 라이브러리 보호 해제
-    // 새 메시지가 서버에서 도착할 수 있도록 loadedDisplayedMessagesLengthRef 초기화
-    // 이렇게 해야 V161.7 가드가 새 메시지를 차단하지 않음
-    loadedDisplayedMessagesLengthRef.current = 0;
+    // 🎬 V659: 라이브러리 보호 해제를 즉시 하지 않음
+    // SSE가 실패하면 기존 콘텐츠가 사라지는 문제 방지
+    // 보호 해제는 scenarioMutation onSuccess에서 서버 응답 확인 후 수행
+    // loadedDisplayedMessagesLengthRef.current = 0; // ❌ V659: 즉시 해제 제거
     console.log(
-      "[🎬 V161.7] Director's Note generation started - library protection cleared",
+      "[🎬 V659] Director's Note generation started - library protection DEFERRED (cleared on success only)",
     );
 
     if (hasNewCoreSituation) {
@@ -12023,11 +12023,14 @@ export default function CallNAskUnified({
       guestToken: guestToken ? 'exists' : 'null'
     });
     */
-    // 🏠 Step 123: HOME 모드일 때는 displayedMessages 업데이트 차단
-    // 백그라운드에서 메시지가 들어와도 UI가 변경되지 않음
+    // 🏠 Step 123 + V659: HOME 모드일 때는 displayedMessages 업데이트 차단
+    // 단, messages가 있고 displayedMessages가 비어있으면 표시 허용 (HMR 리마운트 복구)
     if (viewModeRef.current === "HOME") {
-      // console.log('[🔍 V594.2] EARLY RETURN #1: viewMode=HOME');
-      return;
+      if (messages && messages.length > 0 && displayedMessages.length === 0) {
+        console.log("[🎬 V659] HOME mode but messages exist with empty display - allowing render for recovery");
+      } else {
+        return;
+      }
     }
 
     // 🛡️ V592.8: 최상위 중앙 보호 - displayedMessages가 있고 서버 메시지가 없으면 모든 로직 건너뜀
@@ -12422,7 +12425,7 @@ export default function CallNAskUnified({
         processNext();
       }
     }
-  }, [messages]);
+  }, [messages, viewMode]);
 
   // 🎭 Perspectives fetch 함수
   const fetchPerspectives = async (
@@ -13669,6 +13672,10 @@ export default function CallNAskUnified({
         return;
       }
       setMessageInput("");
+      // 🎬 V659: 서버 응답 성공 후 라이브러리 보호 해제 (이어쓰기 시 즉시 해제하지 않았던 것을 여기서 수행)
+      loadedDisplayedMessagesLengthRef.current = 0;
+      console.log("[🎬 V659] scenarioMutation onSuccess - library protection cleared (server confirmed)");
+
       // 🛡️ V593.0: refetchQueries로 변경 - invalidateQueries는 즉시 refetch를 보장하지 않음
       queryClient.refetchQueries({
         queryKey: ["embed", embedCode, "messages", chatSessionIdRef.current],
@@ -13946,8 +13953,7 @@ export default function CallNAskUnified({
         queryKey: ["embed", embedCode, "messages", chatSessionIdRef.current],
       });
 
-      // 🎬 V639: Scene 2+ 로딩 오버레이 강제 숨김 (24초 후)
-      // Scene 2+ 생성 완료 후 콘텐츠가 렌더링될 충분한 시간을 확보한 뒤 강제 클리어
+      // 🎬 V639 + V659: Scene 2+ 로딩 오버레이 강제 숨김 (24초 후) + SSE 실패 폴백
       if (generatingSceneNumber !== null && generatingSceneNumber >= 2) {
         setTimeout(() => {
           console.log("[V639] Force clearing Scene 2+ loading state after 24s");
@@ -13957,6 +13963,12 @@ export default function CallNAskUnified({
           setGeneratingSceneNumber(null);
           indicatorHideTriggeredRef.current = true;
           generationStartCountRef.current = 0;
+
+          // 🎬 V659: SSE 실패 폴백 - 강제 클리어 시점에 displayedMessages가 비어있으면 API refetch로 복구
+          console.log("[SSE_FAIL_FALLBACK] V639 timeout reached - forcing API refetch for recovery");
+          queryClient.refetchQueries({
+            queryKey: ["embed", embedCode, "messages", chatSessionIdRef.current],
+          });
         }, 24000);
       }
 
@@ -15147,12 +15159,19 @@ export default function CallNAskUnified({
     setActiveDeepDive(null);
 
     const currentGroupChatId = groupChatIdRef.current;
-    // 🔧 V655: SSE 구독 확인 (서버 재시작 후 스트리밍 보장)
+    // 🔧 V655 + V659: SSE 구독 확인 + 실패 시 폴백
     if (currentGroupChatId) {
       const roomKey = `gc_${currentGroupChatId}`;
       ensureSSESubscribed(roomKey).then(subscribed => {
         if (!subscribed) {
-          console.warn(`[V655] SSE subscription failed for ${roomKey}`);
+          console.warn(`[SSE_FAIL_FALLBACK] SSE subscription failed for ${roomKey} - will rely on API refetch`);
+          // V659: SSE 실패해도 기존 displayedMessages 유지, 8초 후 강제 refetch
+          setTimeout(() => {
+            console.log('[SSE_FAIL_FALLBACK] Delayed refetch triggered after SSE failure');
+            queryClient.refetchQueries({
+              queryKey: ['embed', embedCode, 'messages', chatSessionIdRef.current],
+            });
+          }, 8000);
         }
       });
     }
@@ -15949,12 +15968,19 @@ export default function CallNAskUnified({
     const fullQuestion = `${characterName}에게: ${question}`;
 
     const currentGroupChatId = groupChatIdRef.current;
-    // 🔧 V655: SSE 구독 확인 (서버 재시작 후 스트리밍 보장)
+    // 🔧 V655 + V659: SSE 구독 확인 + 실패 시 폴백
     if (currentGroupChatId) {
       const roomKey = `gc_${currentGroupChatId}`;
       ensureSSESubscribed(roomKey).then(subscribed => {
         if (!subscribed) {
-          console.warn(`[V655] SSE subscription failed for ${roomKey}`);
+          console.warn(`[SSE_FAIL_FALLBACK] SSE subscription failed for ${roomKey} - will rely on API refetch`);
+          // V659: SSE 실패해도 기존 displayedMessages 유지, 8초 후 강제 refetch
+          setTimeout(() => {
+            console.log('[SSE_FAIL_FALLBACK] Delayed refetch triggered after SSE failure');
+            queryClient.refetchQueries({
+              queryKey: ['embed', embedCode, 'messages', chatSessionIdRef.current],
+            });
+          }, 8000);
         }
       });
     }
