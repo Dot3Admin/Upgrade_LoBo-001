@@ -28,6 +28,7 @@ import {
 import { messageQueue } from "./messageQueue";
 import { AgentOrchestrator } from "./agentOrchestrator";
 import { sseClients, getNextEventId, broadcastGroupChatMessage, broadcastMessageSourcesUpdate, registerWatchCancelCallback, getSseClientCount, subscribeClientToRoom, type SSEClient } from "./broadcast";
+import { generateTitle } from "./services/titleGenerator";
 import { generateRelationshipMatrix, CharacterInfo } from "./relationshipMatrix";
 import { createAssistantForRoom, appendMessageToThread } from "./assistantManager";
 import { createHash } from 'crypto';
@@ -8581,20 +8582,17 @@ Respond in JSON format:
         shouldGenerateTitle = true;
       }
       
-      // V648.1: Build jsonKeys with conditional title
+      // V648.1 + V670: title은 generateTitle()로 별도 생성 → 기존 프롬프트에서 제거
       const baseEmptyFields = (emptyFields || []).filter((f: string) => f !== 'title');
       const jsonKeys: string[] = [
         ...baseEmptyFields,
-        ...(shouldGenerateTitle ? ['title'] : []),
         ...(emptyDropdowns || []).map((d: string) => `${d}Custom`)
       ];
       
       console.log(`[SUGGEST] title_generated=${shouldGenerateTitle}, reason=${titleGenerationReason}, isContentCreation=${!!isContentCreation}, skipTitleIfProvided=${!!skipTitleIfProvided}`);
       
-      // 생성할 필드 목록 구성 (V648.1: title 조건부 포함)
-      const fieldsForPrompt = shouldGenerateTitle 
-        ? [...baseEmptyFields, 'title'] 
-        : baseEmptyFields;
+      // V670: title은 generateTitle()로 별도 생성 → fieldsForPrompt에서 항상 제외
+      const fieldsForPrompt = baseEmptyFields;
       const fieldsToGenerate = fieldsForPrompt
         .map((f: string) => fieldDescriptions[f] || f)
         .join('\n');
@@ -8671,6 +8669,28 @@ ${jsonKeys.map((k: string) => `  "${k}": "..."`).join(',\n')}
       }
       
       const scenarioData = JSON.parse(jsonMatch[0]);
+      
+      // V670: title을 generateTitle()로 별도 생성 (내부 폴백 포함 - 외부 catch 불필요)
+      if (shouldGenerateTitle) {
+        const existingContext = Object.entries(existingFields || {})
+          .filter(([_, v]) => v)
+          .map(([k, v]) => `${k}: ${v}`)
+          .join('. ');
+        const newFieldsContext = Object.entries(scenarioData)
+          .filter(([k, v]) => v && k !== 'title')
+          .map(([k, v]) => `${k}: ${v}`)
+          .join('. ');
+        const storyContext = [topicDesc, existingContext, newFieldsContext].filter(Boolean).join('. ');
+        
+        const titleResult = await generateTitle({
+          characters: characters,
+          storyContent: storyContext,
+          genre: genre || 'general',
+          languageCode: 'ko'
+        });
+        scenarioData.title = titleResult.finalTitle;
+        console.log(`[V670 TitleGenerator] finalTitle="${titleResult.finalTitle}", anchor=${titleResult.titleAnchor.type}:${titleResult.titleAnchor.value}, safety=${JSON.stringify(titleResult.safety)}, version=V670`);
+      }
       
       console.log(`[🎬 V126.0 + V521.3] Scenario suggest success:`, {
         filledFields: Object.keys(scenarioData)
