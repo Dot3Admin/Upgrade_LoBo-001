@@ -117,7 +117,7 @@ import { TeaserCarousel, type TeaserCard } from "@/components/TeaserCarousel";
 import { COUNTRY_CONFIGS, type CountryCode } from "@/lib/countryConfig";
 import { getDisclaimerContent } from "@/lib/disclaimerTerms";
 import { useToast } from "@/hooks/use-toast";
-import { useSSE, initDuptraceRunId, getCurrentRunId, ensureSSESubscribed } from "@/hooks/useSSE";
+import { useSSE, initDuptraceRunId, getCurrentRunId, ensureSSESubscribed, resetAllStreamStates } from "@/hooks/useSSE";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import type {
@@ -4412,7 +4412,7 @@ export default function CallNAskUnified({
       const d = e?.detail;
       if (!d) return;
 
-      const { groupChatId, userTurnId, partialContent } = d;
+      const { groupChatId, userTurnId, partialContent, isAccumulative } = d;
 
       // ✅ 충돌 방지 키
       const key = `${groupChatId ?? "nogroup"}:${userTurnId ?? "noturn"}`;
@@ -4438,8 +4438,23 @@ export default function CallNAskUnified({
       console.log(`[📥 V641.31 UI RECEIVED] gid=${groupChatId} chunkLen=${incoming.length} accumulatedLen=${accLen}`);
       console.log(`[🎬 V641.1 SSE] agentStreaming: key=${key}, len=${incoming.length}`);
 
-      // 🎬 V641.12: 첫 chunk 수신 → 인디케이터 숨김 (PREPARING → STREAMING 전환)
+      // 🔧 V662: 첫 chunk 수신 즉시 - 인디케이터 OFF + isStartingNewSession 해제 (useEffect 대기 없이)
       setHasFirstStreamChunk(true);
+      if (pendingSessionTypeRef.current === "new") {
+        setIsStartingNewSession(false);
+        pendingSessionTypeRef.current = null;
+        setPendingSessionType(null);
+        console.log("[🔧 V662] FIRST_CHUNK: isStartingNewSession=false (immediate, no useEffect delay)");
+      }
+      setIsWaitingForResponse(false);
+      isWaitingForResponseRef.current = false;
+      if (firstChunkFallbackTimerRef.current) {
+        clearTimeout(firstChunkFallbackTimerRef.current);
+        firstChunkFallbackTimerRef.current = null;
+        console.log("[🔧 V662] FIRST_CHUNK: fallback timer cancelled");
+      // 🔍 V662 DIAGNOSTIC: FIRST_CHUNK 직후 렌더링 키 상태 진단
+      console.log(`[🔍 V662 DIAG:FIRST_CHUNK] latestStreamingKey=${latestStreamingKeyRef.current} completedHas=${completedKeysRef.current.has(latestStreamingKeyRef.current || "")} streamingByKeyLen=${Object.keys(streamingByKey).length} isStartingNewSession=${false} isWaitingForResponse=${false}`);
+      }
 
       // 🎬 V641.14: 스트리밍 시작 시 초기 key 저장 (깜빡임 방지)
       // 서버에서 새 key가 와도 초기 key를 계속 사용하여 React key 안정화
@@ -4462,7 +4477,7 @@ export default function CallNAskUnified({
         const chunkCount = ((window as any).__chunkCount || 0) + 1;
         (window as any).__chunkCount = chunkCount;
         if (chunkCount % 50 === 0 || chunkCount <= 3) {
-          console.log(`[🔧 V641.33 APPEND] key=${stableKey} prevLen=${current.length} deltaLen=${incoming.length} totalLen=${next.length}`);
+          console.log(`[🔧 V662 APPEND] key=${stableKey} prevLen=${current.length} deltaLen=${incoming.length} totalLen=${next.length} isAccum=${isAccumulative ?? "unknown"}`);
         }
 
         return { ...prev, [stableKey]: next };
@@ -5964,7 +5979,7 @@ export default function CallNAskUnified({
   // 🎬 V660: 첫 스트리밍 청크 도착 시 isStartingNewSession 해제 (렌더 안에서 state 변경 방지)
   useEffect(() => {
     if (isStartingNewSession && hasFirstStreamChunk && pendingSessionTypeRef.current === "new") {
-      console.log("[🎬 V660] First streaming chunk detected via useEffect - clearing isStartingNewSession");
+      console.log("[🔧 V662 FALLBACK] useEffect backup - clearing isStartingNewSession (should rarely fire)");
       setIsStartingNewSession(false);
       pendingSessionTypeRef.current = null;
       setPendingSessionType(null);
@@ -8822,6 +8837,25 @@ export default function CallNAskUnified({
     lastDisplayedIdRef.current = 0;
     setIsWaitingForResponse(false);
     isWaitingForResponseRef.current = false;
+    // 🔧 V662: 스트리밍 상태 완전 초기화 (이전 세션 잔여 상태가 새 세션 간섭 방지)
+    setStreamingByKey({});
+    setLatestStreamingKey(null);
+    latestStreamingKeyRef.current = null;
+    initialStreamingKeyRef.current = null;
+    completedKeysRef.current = new Set();
+    streamingKeyForCompletionRef.current = null;
+    setHasFirstStreamChunk(false);
+    setIsStartingNewSession(false);
+    pendingSessionTypeRef.current = null;
+    setPendingSessionType(null);
+    resetAllStreamStates();
+    // 🔧 V662: window 글로벌 카운터도 초기화
+    Object.keys(window).forEach(k => {
+      if (k.startsWith("__streamTotalLen_") || k.startsWith("__streamDeltaTotal_") || k.startsWith("__streamCount_")) delete (window as any)[k];
+    });
+    (window as any).__streamAccLen = 0;
+    (window as any).__chunkCount = 0;
+    console.log("[🔧 V662] handleGoHome: all streaming state reset");
     setLoadingPerspectives(false);
     setExpandingSpeaker(null);
     setSpeakerChips([]);
@@ -14413,6 +14447,21 @@ export default function CallNAskUnified({
         genreLabel: genreLabel 
       });
       
+      // 🔧 V662: 새 세션 시작 전 이전 스트리밍 상태 완전 초기화 (new session only)
+      setStreamingByKey({});
+      setLatestStreamingKey(null);
+      latestStreamingKeyRef.current = null;
+      initialStreamingKeyRef.current = null;
+      completedKeysRef.current = new Set();
+      streamingKeyForCompletionRef.current = null;
+      setHasFirstStreamChunk(false);
+      resetAllStreamStates();
+      Object.keys(window).forEach(k => {
+        if (k.startsWith("__streamTotalLen_") || k.startsWith("__streamDeltaTotal_") || k.startsWith("__streamCount_")) delete (window as any)[k];
+      });
+      (window as any).__streamAccLen = 0;
+      (window as any).__chunkCount = 0;
+      console.log("[🔧 V662] New session: streaming state fully reset before scenario start");
       // 🎬 V661: 새 팬픽 생성 - 세션 타입 설정 + SSE 룸 구독 + 폴백 타이머
       pendingSessionTypeRef.current = "new";
       setPendingSessionType("new");

@@ -38,6 +38,13 @@ export function resetStreamState(streamKey: string): void {
   console.log(`[🔧 V641.33] Stream state reset: ${streamKey}`);
 }
 
+export function resetAllStreamStates(): void {
+  _streamStateMap.clear();
+  _lastSeqMap.clear();
+  _recentChunkSigs.clear();
+  console.log(`[🔧 V662] All stream states reset (new session)`);
+}
+
 // 🎯 V641.33: 누적/델타 판별 및 정규화 - 실제 "추가된 내용"만 반환
 export function normalizeStreamingContent(
   streamKey: string, 
@@ -688,44 +695,41 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
           // 🔍 V656: 스트리밍 판정 로그 - requestId 연동
           const reqId = (window as any).__streamRequestId || 'unknown';
           const startTs = (window as any).__streamStartTime || 0;
-          const chunkLen = (partialContent as string)?.length || 0;
-          const totalLen = ((window as any)[`__streamTotalLen_${gid}`] || 0) + chunkLen;
-          (window as any)[`__streamTotalLen_${gid}`] = totalLen;
-          
-          if (newCount === 1) {
-            const ttft = startTs ? Date.now() - startTs : 0;
-            console.log(`[FE_STREAM:FIRST_CHUNK] requestId=${reqId} roomKey=${eventRoomKey || 'unknown'} gid=${gid} chars=${chunkLen}`);
-            console.log(`[FE_STREAM:TTFT_UI] requestId=${reqId} msFromStart=${ttft}`);
-          } else if (newCount % 10 === 0) {
-            console.log(`[FE_STREAM:CHUNK] requestId=${reqId} groupChatId=${gid} chunkLen=${chunkLen} totalLen=${totalLen} ts=${Date.now()}`);
-          }
-          // UI_LEN 로그: 1, 10, 50번째 청크에서 출력
-          if (newCount === 1 || newCount === 10 || newCount === 50) {
-            console.log(`[FE_STREAM:UI_LEN] requestId=${reqId} visibleTextLen=${totalLen} ts=${Date.now()}`);
-          }
           
           // 🎯 세팅 후에도 이번 chunk를 정상 처리 (return 없음, 바로 이어서 처리)
           
           // 🔍 DUPTRACE: chunk 지문 로깅
           const streamKey = `${groupChatId}:${userTurnId}`;
           const currentEsId = (eventSourceRef.current as any)?._esId || 'unknown';
-          const seq = data.seq as number | undefined; // 🔧 V641.21: 서버에서 전송된 seq
+          const seq = data.seq as number | undefined;
           
           // 🔧 V641.33: 누적/델타 자동 판별 + 중복 방지
           const { delta, isAccumulative, shouldDrop } = normalizeStreamingContent(streamKey, partialContent, seq);
           
           if (shouldDrop) {
-            // 이미 normalizeStreamingContent에서 로그 출력됨
             return;
           }
           
-          // 로그 최소화 (매 50번째만)
-          if (seq === undefined || seq % 50 === 0 || seq <= 3) {
-            console.log(`[🎬 V641.33] ${agentName} mode=${isAccumulative ? 'ACCUM' : 'DELTA'} deltaLen=${delta.length} incomingLen=${partialContent.length} seq=${seq ?? 'N/A'}`);
+          // 🔧 V662: delta 기준으로 로그 출력 (서버 누적형이므로 partialContent.length 사용 금지)
+          const deltaLen = delta.length;
+          const accDeltaLen = ((window as any)[`__streamDeltaTotal_${gid}`] || 0) + deltaLen;
+          (window as any)[`__streamDeltaTotal_${gid}`] = accDeltaLen;
+          
+          if (newCount === 1) {
+            const ttft = startTs ? Date.now() - startTs : 0;
+            console.log(`[FE_STREAM:FIRST_CHUNK] requestId=${reqId} roomKey=${eventRoomKey || 'unknown'} gid=${gid} deltaChars=${deltaLen} mode=${isAccumulative ? 'ACCUM' : 'DELTA'}`);
+            console.log(`[FE_STREAM:TTFT_UI] requestId=${reqId} msFromStart=${ttft}`);
+          } else if (newCount % 10 === 0) {
+            console.log(`[FE_STREAM:CHUNK] requestId=${reqId} gid=${gid} deltaLen=${deltaLen} totalDelta=${accDeltaLen} mode=${isAccumulative ? 'ACCUM' : 'DELTA'} ts=${Date.now()}`);
+          }
+          if (newCount === 1 || newCount === 10 || newCount === 50) {
+            console.log(`[FE_STREAM:UI_LEN] requestId=${reqId} visibleDeltaTotal=${accDeltaLen} ts=${Date.now()}`);
           }
           
-          // 🎯 (3) dispatch 직전 로그
-          console.log(`[📤 V641.33 DISPATCH] gid=${gid} deltaLen=${delta.length} seq=${seq ?? 'N/A'} mode=${isAccumulative ? 'ACCUM' : 'DELTA'}`);
+          // 🎯 (3) dispatch 직전 로그 (매 50번째만)
+          if (seq === undefined || seq % 50 === 0 || seq <= 3) {
+            console.log(`[📤 V662 DISPATCH] gid=${gid} deltaLen=${deltaLen} seq=${seq ?? 'N/A'} mode=${isAccumulative ? 'ACCUM' : 'DELTA'}`);
+          }
           
           // 커스텀 이벤트로 컴포넌트에 전달 (실시간 업데이트)
           // 🔧 V641.33: delta만 전송 (누적 모드에서도 추가된 부분만)
