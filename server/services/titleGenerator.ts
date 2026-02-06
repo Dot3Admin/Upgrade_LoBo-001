@@ -148,14 +148,17 @@ function createFallbackOutput(characters: string[]): TitleGeneratorOutput {
   };
 }
 
-async function generateTitle(input: TitleGeneratorInput): Promise<TitleGeneratorOutput> {
+async function generateTitle(input: TitleGeneratorInput & { reqId?: string }): Promise<TitleGeneratorOutput> {
+  const reqId = input.reqId || Date.now().toString();
   const prompt = buildTitlePrompt(input);
 
   const { GoogleGenerativeAI } = await import('@google/generative-ai');
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     console.error('[TitleGenerator] GEMINI_API_KEY 없음 - 폴백 제목 사용');
-    return createFallbackOutput(input.characters);
+    const fb = createFallbackOutput(input.characters);
+    console.log(`[TITLEGEN_USED] reqId=${reqId} finalTitle="${fb.finalTitle}" titleAnchor="${fb.titleAnchor.type}:${fb.titleAnchor.value}" generatorVersion="TG_v1"`);
+    return fb;
   }
 
   try {
@@ -170,14 +173,14 @@ async function generateTitle(input: TitleGeneratorInput): Promise<TitleGenerator
     ]);
 
     const responseText = result.response.text();
-    console.log('[TitleGenerator] AI 응답 수신 완료');
-
     const output = parseTitleResponse(responseText, input.characters);
-    console.log(`[TitleGenerator] finalTitle="${output.finalTitle}", anchor=${output.titleAnchor.type}:${output.titleAnchor.value}, candidates=${output.titleCandidates.length}`);
+    console.log(`[TITLEGEN_USED] reqId=${reqId} finalTitle="${output.finalTitle}" titleAnchor="${output.titleAnchor.type}:${output.titleAnchor.value}" generatorVersion="TG_v1"`);
     return output;
   } catch (error: any) {
     console.error('[TitleGenerator] 생성 실패 - 폴백 제목 사용:', error?.message || error);
-    return createFallbackOutput(input.characters);
+    const fb = createFallbackOutput(input.characters);
+    console.log(`[TITLEGEN_USED] reqId=${reqId} finalTitle="${fb.finalTitle}" titleAnchor="${fb.titleAnchor.type}:${fb.titleAnchor.value}" generatorVersion="TG_v1"`);
+    return fb;
   }
 }
 

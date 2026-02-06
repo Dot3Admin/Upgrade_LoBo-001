@@ -8682,14 +8682,16 @@ ${jsonKeys.map((k: string) => `  "${k}": "..."`).join(',\n')}
           .join('. ');
         const storyContext = [topicDesc, existingContext, newFieldsContext].filter(Boolean).join('. ');
         
+        const titleReqId = `tg_${Date.now()}`;
         const titleResult = await generateTitle({
           characters: characters,
           storyContent: storyContext,
           genre: genre || 'general',
-          languageCode: 'ko'
+          languageCode: 'ko',
+          reqId: titleReqId
         });
         scenarioData.title = titleResult.finalTitle;
-        console.log(`[V670 TitleGenerator] finalTitle="${titleResult.finalTitle}", anchor=${titleResult.titleAnchor.type}:${titleResult.titleAnchor.value}, safety=${JSON.stringify(titleResult.safety)}, version=V670`);
+        console.log(`[SUGGEST_TITLE_SET] finalTitle="${titleResult.finalTitle}" source="titleGenerator" reqId=${titleReqId}`);
       }
       
       console.log(`[🎬 V126.0 + V521.3] Scenario suggest success:`, {
