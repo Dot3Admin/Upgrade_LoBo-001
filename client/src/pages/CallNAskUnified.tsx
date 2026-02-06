@@ -4470,9 +4470,14 @@ export default function CallNAskUnified({
 
       // 🔧 V641.33: useSSE에서 이미 delta만 전송하므로 단순 append만 수행
       // 누적/델타 판별은 useSSE의 normalizeStreamingContent에서 처리됨
+      const _uiDiagSig = incoming.slice(0, 50).replace(/\n/g, '\\n') + `|len=${incoming.length}`;
+      const _uiBindId = (window as any).__agentStreamingBindId || 'unknown';
+      const _uiEpoch = sessionEpochRef.current;
       setStreamingByKey((prev) => {
         const current = prev[stableKey] ?? "";
         const next = current + incoming; // 🔧 V641.33: 항상 append (incoming은 이미 delta)
+        
+        console.log(`[UI_DIAG] gid=${groupChatId} epochToken=${_uiEpoch} bindId=${_uiBindId} chunkSig="${_uiDiagSig}" prevLen=${current.length} nextLen=${next.length}`);
         
         // 🔍 V641.33: 간소화된 로그 (매 50번째만)
         const chunkCount = ((window as any).__chunkCount || 0) + 1;
@@ -4487,6 +4492,7 @@ export default function CallNAskUnified({
 
     // 🔍 DUPTRACE: 리스너 등록 시 bindCount 추적
     const bindId = Date.now();
+    (window as any).__agentStreamingBindId = bindId;
     (window as any).__agentStreamingBindCount = ((window as any).__agentStreamingBindCount || 0) + 1;
     console.log(`[DUPTRACE_BIND] type=agentStreaming action=ADD bindId=${bindId} bindCount=${(window as any).__agentStreamingBindCount} ts=${Date.now()}`);
     

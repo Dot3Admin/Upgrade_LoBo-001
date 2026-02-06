@@ -758,6 +758,9 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
             console.log(`[📤 V662 DISPATCH] gid=${gid} deltaLen=${deltaLen} seq=${seq ?? 'N/A'} mode=${isAccumulative ? 'ACCUM' : 'DELTA'}`);
           }
           
+          const _diagSig = delta.slice(0, 50).replace(/\n/g, '\\n') + `|len=${delta.length}`;
+          console.log(`[SSE_DIAG] gid=${gid} esId=${currentEsId} seq=${seq ?? 'N/A'} chunkSig="${_diagSig}" deltaLen=${deltaLen}`);
+
           // 커스텀 이벤트로 컴포넌트에 전달 (실시간 업데이트)
           // 🔧 V641.33: delta만 전송 (누적 모드에서도 추가된 부분만)
           const streamingEvent = new CustomEvent('agentStreaming', {
