@@ -4584,9 +4584,10 @@ export default function CallNAskUnified({
       setTypingState({ speakerIds: [], speakerLabels: [], visible: false });
       console.log(`[SET @${t()}] setTypingState(visible=false)`);
       
-      // 🎬 V641.12: 상태 머신 리셋
-      setHasFirstStreamChunk(false);
-      console.log(`[SET @${t()}] setHasFirstStreamChunk(false)`);
+      // 🎬 V666: hasFirstStreamChunk 리셋을 V646.6 FINAL CLEANUP으로 이동
+      // DB 확정 메시지가 displayedMessages에 나타날 때까지 스트리밍 콘텐츠 유지
+      // setHasFirstStreamChunk(false); // V666: moved to V646.6
+      console.log(`[SET @${t()}] hasFirstStreamChunk KEEP-ALIVE (V666: deferred to V646.6)`);
 
       // 🎬 V641.17: latestStreamingKey 유지 - DB 메시지 도착 시점까지 스트리밍 메시지 표시
       // 이전: setLatestStreamingKey((prev) => (prev === stableKey ? null : prev));
@@ -4649,8 +4650,27 @@ export default function CallNAskUnified({
           }
         }, 3000);
         
-        // 🎯 V646.7: HARD TIMEOUT 제거 - displayedMessages useEffect가 유일한 cleanup 경로
-        // DB 메시지가 늦게 도착해도 pending ref가 남아있어서 cleanup 가능
+        // 🎯 V666: HARD TIMEOUT 추가 - hasFirstStreamChunk 안전장치
+        // V646.6가 실행되지 않는 극단적 경우 (SSE 끊김 등)에도 hasFirstStreamChunk=false 보장
+        setTimeout(() => {
+          const p = pendingStreamCleanupRef.current;
+          if (p?.messageId === messageId) {
+            console.log(`[🧹 V666 HARD TIMEOUT] 10초 경과 - hasFirstStreamChunk 강제 리셋`);
+            setHasFirstStreamChunk(false);
+            if (p.streamingKey) {
+              setStreamingByKey((prev) => {
+                if (p.streamingKey! in prev) {
+                  const ns = { ...prev };
+                  delete ns[p.streamingKey!];
+                  return ns;
+                }
+                return prev;
+              });
+              setLatestStreamingKey((prev) => prev === p.streamingKey ? null : prev);
+            }
+            pendingStreamCleanupRef.current = null;
+          }
+        }, 10000);
       }
     };
     
@@ -4694,6 +4714,12 @@ export default function CallNAskUnified({
           return prev;
         });
       }
+      
+      // 🎬 V666: hasFirstStreamChunk도 여기서 한 번에 리셋 (agentStreamingComplete에서 이동)
+      // React 18 자동 배칭으로 streamingByKey 삭제 + latestStreamingKey null + hasFirstStreamChunk false가
+      // 단일 렌더 사이클에서 처리되어 깜빡임 0회 달성
+      setHasFirstStreamChunk(false);
+      console.log(`[🧹 V646.6 V666 FINAL CLEANUP] hasFirstStreamChunk=false (atomic with streamingByKey+latestStreamingKey)`);
       
       pendingStreamCleanupRef.current = null;
       console.log(`[🧹 V646.6 FINAL CLEANUP] pending 클리어 완료`);
@@ -20869,8 +20895,10 @@ export default function CallNAskUnified({
                       },
                     );
 
-                    // 🎬 V641.2: 스트리밍 중인 텍스트를 임시 메시지로 렌더링용으로만 추가
-                    const streamingText = latestStreamingKey && !completedKeysRef.current.has(latestStreamingKey)
+                    // 🎬 V641.2 V666: 스트리밍 중인 텍스트를 임시 메시지로 렌더링용으로만 추가
+                    // V666: completedKeysRef 체크 제거 - DB 확정 메시지가 displayedMessages에 도착하여
+                    // V646.6에서 latestStreamingKey를 null로 설정할 때까지 스트리밍 콘텐츠 유지 (깜빡임 방지)
+                    const streamingText = latestStreamingKey
                       ? (streamingByKey[latestStreamingKey] ?? "")
                       : "";
                     // 🎬 V641.4: metadata 주입으로 V520 분기 지원 + uniqueKey로 key 충돌 방지
