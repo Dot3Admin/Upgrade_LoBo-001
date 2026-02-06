@@ -1,0 +1,194 @@
+interface TitleGeneratorInput {
+  characters: string[];
+  storyContent: string;
+  genre?: string;
+  languageCode?: string;
+}
+
+interface TitleAnchor {
+  type: 'place' | 'time' | 'object' | 'event';
+  value: string;
+}
+
+interface TitleGeneratorOutput {
+  titleCandidates: string[];
+  finalTitle: string;
+  titleAnchor: TitleAnchor;
+  safety: { addedRealPersonName: boolean };
+}
+
+const TITLE_SYSTEM_PROMPT = `당신은 소설 제목 전문가입니다. 아래 규칙을 반드시 지키세요.
+
+[제목 생성 규칙]
+- 제목은 본문에 실제로 등장한 요소만 사용한다.
+- 구성: (주요 인물 1~2) + (관계/긴장) + (구체 앵커 1개).
+- 구체 앵커는 장소, 시간, 오브젝트, 사건 중 하나여야 한다.
+- 감정어 단독 사용 금지. 반드시 '구체 앵커'로 변별력을 만든다.
+- 결말을 직접 드러내지 말고, 상황의 시작이나 긴장 상태까지만 표현한다.
+
+[번역 안전 규칙 – 중요]
+- 특정 언어·문화에만 통하는 말장난, 관용구, 시적 은유 사용 금지.
+- 한 문장 구조로 끝낼 것 (부제, 콜론 남용 금지).
+- 번역 시 의미가 유지되도록 주어·행위·대상을 명확히 포함한다.
+- 한글 기준 18~28자를 목표로 하고, 의미 유지가 어려우면 더 짧게 만든다.
+
+[이름 규칙]
+- 입력에 없는 실존 유명인 이름을 새로 생성하지 않는다.
+- 입력에 포함된 이름은 그대로 사용 가능하다.
+- 조연은 무작위 일반 이름 사용 가능.
+
+[출력 규칙]
+- 제목 후보(titleCandidates) 3개 생성.
+- 각 후보는 서로 다른 앵커를 사용.
+- 번역 안정성이 가장 높은 제목을 finalTitle로 선택.
+- JSON 외 다른 텍스트 출력 금지.
+
+[출력 형식]
+{
+  "titleCandidates": ["후보1", "후보2", "후보3"],
+  "finalTitle": "선택된 제목",
+  "titleAnchor": { "type": "place|time|object|event", "value": "앵커값" },
+  "safety": { "addedRealPersonName": false }
+}`;
+
+function buildTitlePrompt(input: TitleGeneratorInput): string {
+  const { characters, storyContent, genre, languageCode } = input;
+  const charList = characters.length > 0 ? characters.join(', ') : '등장인물 미정';
+  const lang = languageCode || 'ko';
+  const genreLabel = genre || 'general';
+
+  const contentPreview = storyContent.length > 3000
+    ? storyContent.slice(0, 1500) + '\n...\n' + storyContent.slice(-1500)
+    : storyContent;
+
+  return `${TITLE_SYSTEM_PROMPT}
+
+[입력 정보]
+등장인물: ${charList}
+장르: ${genreLabel}
+
+[언어 지시]
+제목은 반드시 ${lang === 'ko' ? '한국어' : lang === 'en' ? '영어' : lang === 'ja' ? '일본어' : lang}로 작성하세요.
+캐릭터 이름은 원어 그대로 유지하되, 제목의 나머지 부분은 지정된 언어로 작성하세요.
+
+[본문 내용]
+${contentPreview}
+
+위 본문을 읽고, 규칙에 따라 제목을 생성하세요.
+JSON만 출력하세요.`;
+}
+
+function buildFallbackTitle(characters: string[]): string {
+  if (characters.length >= 2) {
+    return `${characters[0]}와(과) ${characters[1]}의 이야기`;
+  }
+  if (characters.length === 1) {
+    return `${characters[0]}의 이야기`;
+  }
+  return '제목 없는 이야기';
+}
+
+function parseTitleResponse(responseText: string, characters: string[]): TitleGeneratorOutput {
+  const jsonMatch = responseText.match(/\{[\s\S]*\}/);
+  if (!jsonMatch) {
+    console.warn('[TitleGenerator] JSON 파싱 실패 - 폴백 제목 사용');
+    return createFallbackOutput(characters);
+  }
+
+  try {
+    const parsed = JSON.parse(jsonMatch[0]);
+
+    let titleCandidates = Array.isArray(parsed.titleCandidates)
+      ? parsed.titleCandidates.filter((t: unknown) => typeof t === 'string' && t.trim().length > 0)
+      : [];
+
+    if (titleCandidates.length === 0) {
+      console.warn('[TitleGenerator] titleCandidates 비어있음 - 폴백 제목 사용');
+      return createFallbackOutput(characters);
+    }
+
+    while (titleCandidates.length < 3) {
+      titleCandidates.push(titleCandidates[titleCandidates.length - 1]);
+    }
+
+    const finalTitle = (typeof parsed.finalTitle === 'string' && parsed.finalTitle.trim().length > 0)
+      ? parsed.finalTitle.trim()
+      : titleCandidates[0];
+
+    const validAnchorTypes = ['place', 'time', 'object', 'event'];
+    const titleAnchor: TitleAnchor = (
+      parsed.titleAnchor &&
+      validAnchorTypes.includes(parsed.titleAnchor.type) &&
+      typeof parsed.titleAnchor.value === 'string'
+    )
+      ? { type: parsed.titleAnchor.type, value: parsed.titleAnchor.value }
+      : { type: 'event', value: 'unknown' };
+
+    const addedRealPersonName = parsed.safety?.addedRealPersonName === true;
+
+    return {
+      titleCandidates,
+      finalTitle,
+      titleAnchor,
+      safety: { addedRealPersonName }
+    };
+  } catch (e) {
+    console.warn('[TitleGenerator] JSON.parse 실패 - 폴백 제목 사용', e);
+    return createFallbackOutput(characters);
+  }
+}
+
+function createFallbackOutput(characters: string[]): TitleGeneratorOutput {
+  const fallback = buildFallbackTitle(characters);
+  return {
+    titleCandidates: [fallback, fallback, fallback],
+    finalTitle: fallback,
+    titleAnchor: { type: 'event', value: 'fallback' },
+    safety: { addedRealPersonName: false }
+  };
+}
+
+async function generateTitle(input: TitleGeneratorInput): Promise<TitleGeneratorOutput> {
+  const prompt = buildTitlePrompt(input);
+
+  const { GoogleGenerativeAI } = await import('@google/generative-ai');
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey) {
+    console.error('[TitleGenerator] GEMINI_API_KEY 없음 - 폴백 제목 사용');
+    return createFallbackOutput(input.characters);
+  }
+
+  try {
+    const genAI = new GoogleGenerativeAI(apiKey);
+    const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash-lite' });
+
+    const result = await Promise.race([
+      model.generateContent(prompt),
+      new Promise<never>((_, reject) =>
+        setTimeout(() => reject(new Error('TITLE_GENERATION_TIMEOUT')), 15000)
+      )
+    ]);
+
+    const responseText = result.response.text();
+    console.log('[TitleGenerator] AI 응답 수신 완료');
+
+    const output = parseTitleResponse(responseText, input.characters);
+    console.log(`[TitleGenerator] finalTitle="${output.finalTitle}", anchor=${output.titleAnchor.type}:${output.titleAnchor.value}, candidates=${output.titleCandidates.length}`);
+    return output;
+  } catch (error: any) {
+    console.error('[TitleGenerator] 생성 실패 - 폴백 제목 사용:', error?.message || error);
+    return createFallbackOutput(input.characters);
+  }
+}
+
+export {
+  TitleGeneratorInput,
+  TitleGeneratorOutput,
+  TitleAnchor,
+  TITLE_SYSTEM_PROMPT,
+  generateTitle,
+  buildTitlePrompt,
+  buildFallbackTitle,
+  parseTitleResponse,
+  createFallbackOutput
+};
