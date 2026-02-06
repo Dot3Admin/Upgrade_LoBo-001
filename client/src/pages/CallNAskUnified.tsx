@@ -11347,7 +11347,7 @@ export default function CallNAskUnified({
       setIsWaitingForResponse(false);
       isWaitingForResponseRef.current = false;
       setHasFirstStreamChunk(false);
-      setIsQuestionSubmitted(false);
+      // 🔧 V665: setIsQuestionSubmitted 제거 (미정의 함수 - ReferenceError 원인)
       setSceneNumber(1);
       previousFetchedIdsRef.current = new Set();
       // 🎯 Step 127: speakerChips도 초기화 (useEffect에서 localGroupChatId 변경 감지)
