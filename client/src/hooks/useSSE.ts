@@ -215,10 +215,17 @@ export function createAndBindEventSource(url: string): EventSource {
   incrementActiveEs();
   const room = _hookEventSourceRef?.current ? 'reconnect' : 'unknown';
 
-  console.log(`[SSE_OPEN] esId=${esId} reason=createAndBind`);
-  console.log(`[ES_LIFECYCLE] runId=${getCurrentRunId()} OPEN esId=${esId} room=${room} activeEsCount=${getActiveEsCount()} url=${url} ts=${Date.now()}`);
+  // 🔧 V664: pre-generate clientId and include in URL so server uses it
+  // This ensures clientId is known even if the 'connected' event is lost
+  const preGenClientId = `cli_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+  _clientId = preGenClientId;
+  const separator = url.includes('?') ? '&' : '?';
+  const urlWithClientId = `${url}${separator}clientId=${encodeURIComponent(preGenClientId)}`;
 
-  const es = new EventSource(url);
+  console.log(`[SSE_OPEN] esId=${esId} reason=createAndBind preClientId=${preGenClientId}`);
+  console.log(`[ES_LIFECYCLE] runId=${getCurrentRunId()} OPEN esId=${esId} room=${room} activeEsCount=${getActiveEsCount()} url=${urlWithClientId} ts=${Date.now()}`);
+
+  const es = new EventSource(urlWithClientId);
   _globalEventSource = es;
   _globalEsId = esId;
   _connectInFlight = false;
@@ -315,11 +322,11 @@ export async function ensureSSESubscribed(roomKey: string, timeoutMs: number = 3
     }
   }
 
-  // 2. clientId 대기 (connected 이벤트에서 할당됨)
+  // 2. clientId 확인 (V664: createAndBindEventSource에서 이미 pre-generate됨)
   if (!_clientId) {
-    const hasId = await waitForClientId(5000);
+    const hasId = await waitForClientId(3000);
     if (!hasId) {
-      console.log(`[❌ V663] clientId 미확보 - 폴백 모드`);
+      console.log(`[⚠️ V664] clientId still empty after pre-generation - SSE may not be connected`);
       return false;
     }
   }

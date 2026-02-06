@@ -11333,7 +11333,9 @@ export default function CallNAskUnified({
       queuedIdsRef.current.clear();
       isProcessingQueueRef.current = false;
       lastDisplayedIdRef.current = 0;
-      setIsStreaming(false);
+      setIsWaitingForResponse(false);
+      isWaitingForResponseRef.current = false;
+      setHasFirstStreamChunk(false);
       setIsQuestionSubmitted(false);
       setSceneNumber(1);
       previousFetchedIdsRef.current = new Set();
@@ -11351,9 +11353,13 @@ export default function CallNAskUnified({
         });
 
       }
+      // 🔧 V664: handleGoHome에서 호출 시 isResettingRef 항상 해제
+      isResettingRef.current = false;
     },
     onError: (error, variables) => {
       console.error("Reset chat error:", error);
+      // 🔧 V664: 에러 발생 시에도 isResettingRef 해제
+      isResettingRef.current = false;
       // 🏠 V576: handleGoHome 호출 시 에러 토스트 숨김 (세션 전환 중 실패는 정상)
       if (variables?.showToast === false) {
         console.log("[🏠 V576] Suppressing error toast - home navigation in progress");
@@ -12081,9 +12087,13 @@ export default function CallNAskUnified({
       guestToken: guestToken ? 'exists' : 'null'
     });
     */
-    // 🏠 Step 123 + V659: HOME 모드일 때는 displayedMessages 업데이트 차단
-    // 단, messages가 있고 displayedMessages가 비어있으면 표시 허용 (HMR 리마운트 복구)
+    // 🏠 Step 123 + V659 + V664: HOME 모드일 때는 displayedMessages 업데이트 차단
+    // V664: 리셋 중이거나 NEW 세션 전환 중이면 이전 메시지 복구 금지
     if (viewModeRef.current === "HOME") {
+      if (isResettingRef.current || pendingSessionTypeRef.current === "new") {
+        console.log(`[🎬 V664] HOME mode + resetting/NEW session - blocking old message recovery (resetting=${isResettingRef.current}, pending=${pendingSessionTypeRef.current})`);
+        return;
+      }
       if (messages && messages.length > 0 && displayedMessages.length === 0) {
         console.log("[🎬 V659] HOME mode but messages exist with empty display - allowing render for recovery");
       } else {
@@ -12174,8 +12184,19 @@ export default function CallNAskUnified({
         // V592.2: return 제거 - 아래 로직 계속 진행
       }
     } else {
-      // 🛡️ V592.10: displayedMessages=0이고 sessionFilteredMessages>0인 경우 즉시 표시
-      console.log(`[🔍 V594.6 V592.10] displayedMessages 없음, sessionFilteredMessages ${sessionFilteredMessages.length}개 즉시 표시`);
+      // 🛡️ V592.10 + V664: displayedMessages=0이고 sessionFilteredMessages>0인 경우
+      // V664: NEW 세션에서는 현재 groupChatId에 속하는 메시지만 표시 (이전 세션 누출 차단)
+      const currentGid = groupChatIdRef.current;
+      const gidFilteredMessages = pendingSessionTypeRef.current === "new" && currentGid
+        ? sessionFilteredMessages.filter((m) => m.groupChatId === currentGid || m.groupChatId == null)
+        : sessionFilteredMessages;
+      
+      if (gidFilteredMessages.length === 0 && pendingSessionTypeRef.current === "new") {
+        console.log(`[🎬 V664] NEW session: ${sessionFilteredMessages.length} old messages filtered out (currentGid=${currentGid}) - showing loading only`);
+        return;
+      }
+      
+      console.log(`[🔍 V594.6 V592.10] displayedMessages 없음, gidFilteredMessages ${gidFilteredMessages.length}개 즉시 표시`);
       // 🎬 V660: 새 세션 첫 refetch 도착 시 isStartingNewSession 해제
       if (pendingSessionTypeRef.current === "new") {
         setIsStartingNewSession(false);
@@ -12183,9 +12204,9 @@ export default function CallNAskUnified({
         setPendingSessionType(null);
         console.log("[🎬 V660] New session first messages arrived via refetch - clearing isStartingNewSession");
       }
-      setDisplayedMessages(sessionFilteredMessages);
-      lastMessageIdsRef.current = sessionFilteredMessages.map((m) => m.id).join(",");
-      lastDisplayedIdRef.current = sessionFilteredMessages[sessionFilteredMessages.length - 1]?.id || 0;
+      setDisplayedMessages(gidFilteredMessages);
+      lastMessageIdsRef.current = gidFilteredMessages.map((m) => m.id).join(",");
+      lastDisplayedIdRef.current = gidFilteredMessages[gidFilteredMessages.length - 1]?.id || 0;
       return;
     }
 
@@ -14498,6 +14519,15 @@ export default function CallNAskUnified({
             console.log(`[🎬 V661] SSE subscribed to ${roomKey} before scenarioMutation`);
           } else {
             console.warn(`[🎬 V661] SSE subscription failed for ${roomKey} - fallback mode active`);
+            // 🔧 V664: SSE 구독 실패 시 3초 후 refetch 폴백 시작
+            setTimeout(() => {
+              if (pendingSessionTypeRef.current === 'new' && !hasFirstStreamChunk) {
+                console.log('[🔧 V664 SSE_FAIL_FALLBACK] 3s after SSE fail - refetching messages');
+                queryClient.refetchQueries({
+                  queryKey: ['embed', embedCode, 'messages', chatSessionIdRef.current],
+                });
+              }
+            }, 3000);
           }
         } catch (e) {
           console.warn(`[🎬 V661] SSE subscription error for ${roomKey}:`, e);
