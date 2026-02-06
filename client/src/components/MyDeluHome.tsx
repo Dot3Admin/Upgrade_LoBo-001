@@ -778,18 +778,41 @@ export function MyDeluHome({
                   )}
                 </div>
                 
-                {/* 우측: +18 토글 버튼 */}
+                {/* 우측: 18+ 토글 스위치 */}
                 <button
                   type="button"
                   onClick={handleAdultToggleClick}
-                  className={`w-8 h-8 flex items-center justify-center rounded-full font-bold text-xs transition-all ${
-                    isAdultOn
-                      ? "bg-red-500 text-white"
-                      : "bg-white/15 text-white/60 hover:bg-white/25"
-                  }`}
+                  className="relative flex items-center transition-all"
+                  style={{
+                    width: "64px",
+                    height: "32px",
+                    borderRadius: "999px",
+                    background: "rgba(255,255,255,0.95)",
+                    padding: "3px",
+                    cursor: "pointer",
+                  }}
                   data-testid="button-adult-toggle"
                 >
-                  {adultLabel}
+                  {!isAdultOn && (
+                    <span className="absolute left-[26px] text-xs font-bold flex items-center gap-0.5" style={{ color: "#2D8A4E" }}>
+                      18<span style={{ fontSize: "10px" }}>↓</span>
+                    </span>
+                  )}
+                  {isAdultOn && (
+                    <span className="absolute left-[8px] text-xs font-bold" style={{ color: "#E84C88" }}>
+                      18+
+                    </span>
+                  )}
+                  <div
+                    className="transition-all duration-200"
+                    style={{
+                      width: "26px",
+                      height: "26px",
+                      borderRadius: "50%",
+                      background: isAdultOn ? "#E84C88" : "#2D8A4E",
+                      transform: isAdultOn ? "translateX(32px)" : "translateX(0px)",
+                    }}
+                  />
                 </button>
               </div>
             )}
