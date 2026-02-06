@@ -15146,6 +15146,7 @@ export default function CallNAskUnified({
     hasFetchedTeaserRef.current = false;
     setActiveDeepDive(null);
 
+    const currentGroupChatId = groupChatIdRef.current;
     // 🔧 V655: SSE 구독 확인 (서버 재시작 후 스트리밍 보장)
     if (currentGroupChatId) {
       const roomKey = `gc_${currentGroupChatId}`;
@@ -15947,6 +15948,7 @@ export default function CallNAskUnified({
     // 전체 질문 포맷: "인물에게: 질문"
     const fullQuestion = `${characterName}에게: ${question}`;
 
+    const currentGroupChatId = groupChatIdRef.current;
     // 🔧 V655: SSE 구독 확인 (서버 재시작 후 스트리밍 보장)
     if (currentGroupChatId) {
       const roomKey = `gc_${currentGroupChatId}`;
