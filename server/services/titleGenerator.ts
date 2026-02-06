@@ -17,35 +17,46 @@ interface TitleGeneratorOutput {
   safety: { addedRealPersonName: boolean };
 }
 
-const TITLE_SYSTEM_PROMPT = `당신은 소설 제목 전문가입니다. 아래 규칙을 반드시 지키세요.
+const TITLE_SYSTEM_PROMPT = `당신은 소설 제목 전문가입니다. 아래 규칙을 **모두** 반드시 지키세요.
+
+[템플릿 – 3개 후보는 반드시 서로 다른 템플릿을 사용]
+T1 = "(인물) + (행위/사건) + (앵커)"  예: "민수가 떠난 새벽 기차"
+T2 = "(앵커) + 속(의/에서) + (관계/긴장)"  예: "오래된 편지 속 비밀"
+T3 = "(시간/조건절) + (인물) + (상태변화)"  예: "비 오는 밤, 지은이 돌아오다"
+
+[앵커 카테고리 – 후보 3개는 서로 다른 카테고리를 사용]
+A = 소품/오브젝트 (편지, 반지, 시계, 앨범, 열쇠, 우산, 일기장 등)
+B = 시간대/날씨/계절 (새벽, 한여름, 장마, 눈보라, 자정, 석양 등)
+C = 사건/행위 (재회, 고백, 이별, 약속, 도주, 다툼, 키스 등)
+D = 추상공간/비유적 장소 (꿈, 기억, 그림자, 미로, 끝자락, 교차로 등)
+
+[절대 금지어 – 아래 단어가 제목에 1글자라도 포함되면 실패]
+카페, 창가, 구석, 대기실, 조명
 
 [제목 생성 규칙]
-- 제목은 본문에 실제로 등장한 요소만 사용한다.
-- 구성: (주요 인물 1~2) + (관계/긴장) + (구체 앵커 1개).
-- 구체 앵커는 장소, 시간, 오브젝트, 사건 중 하나여야 한다.
-- 감정어 단독 사용 금지. 반드시 '구체 앵커'로 변별력을 만든다.
+- 제목은 본문에 실제로 등장하거나 합리적으로 유추 가능한 요소만 사용한다.
+- 감정어 단독 사용 금지. 반드시 구체 앵커와 결합한다.
 - 결말을 직접 드러내지 말고, 상황의 시작이나 긴장 상태까지만 표현한다.
+- 한글 기준 공백 제외 14~22자를 목표로 한다.
 
-[번역 안전 규칙 – 중요]
+[번역 안전 규칙]
 - 특정 언어·문화에만 통하는 말장난, 관용구, 시적 은유 사용 금지.
 - 한 문장 구조로 끝낼 것 (부제, 콜론 남용 금지).
 - 번역 시 의미가 유지되도록 주어·행위·대상을 명확히 포함한다.
-- 한글 기준 18~28자를 목표로 하고, 의미 유지가 어려우면 더 짧게 만든다.
 
 [이름 규칙]
 - 입력에 없는 실존 유명인 이름을 새로 생성하지 않는다.
 - 입력에 포함된 이름은 그대로 사용 가능하다.
-- 조연은 무작위 일반 이름 사용 가능.
 
 [출력 규칙]
-- 제목 후보(titleCandidates) 3개 생성.
-- 각 후보는 서로 다른 앵커를 사용.
+- titleCandidates 3개: 각각 서로 다른 템플릿(T1/T2/T3) + 서로 다른 앵커 카테고리(A/B/C/D 중 3개).
+- 금지어가 포함된 후보는 즉시 폐기하고 다시 생성.
 - 번역 안정성이 가장 높은 제목을 finalTitle로 선택.
 - JSON 외 다른 텍스트 출력 금지.
 
 [출력 형식]
 {
-  "titleCandidates": ["후보1", "후보2", "후보3"],
+  "titleCandidates": ["후보1(T1)", "후보2(T2)", "후보3(T3)"],
   "finalTitle": "선택된 제목",
   "titleAnchor": { "type": "place|time|object|event", "value": "앵커값" },
   "safety": { "addedRealPersonName": false }
@@ -152,12 +163,14 @@ async function generateTitle(input: TitleGeneratorInput & { reqId?: string }): P
   const reqId = input.reqId || Date.now().toString();
   const prompt = buildTitlePrompt(input);
 
+  console.log(`[TITLEGEN_PROMPT_HASH] ${prompt.length}:${prompt.slice(0, 40)} ver=TG_v2`);
+
   const { GoogleGenerativeAI } = await import('@google/generative-ai');
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     console.error('[TitleGenerator] GEMINI_API_KEY 없음 - 폴백 제목 사용');
     const fb = createFallbackOutput(input.characters);
-    console.log(`[TITLEGEN_USED] reqId=${reqId} finalTitle="${fb.finalTitle}" titleAnchor="${fb.titleAnchor.type}:${fb.titleAnchor.value}" generatorVersion="TG_v1"`);
+    console.log(`[TITLEGEN_USED] reqId=${reqId} finalTitle="${fb.finalTitle}" titleAnchor="${fb.titleAnchor.type}:${fb.titleAnchor.value}" generatorVersion="TG_v2"`);
     return fb;
   }
 
@@ -174,12 +187,12 @@ async function generateTitle(input: TitleGeneratorInput & { reqId?: string }): P
 
     const responseText = result.response.text();
     const output = parseTitleResponse(responseText, input.characters);
-    console.log(`[TITLEGEN_USED] reqId=${reqId} finalTitle="${output.finalTitle}" titleAnchor="${output.titleAnchor.type}:${output.titleAnchor.value}" generatorVersion="TG_v1"`);
+    console.log(`[TITLEGEN_USED] reqId=${reqId} finalTitle="${output.finalTitle}" titleAnchor="${output.titleAnchor.type}:${output.titleAnchor.value}" generatorVersion="TG_v2"`);
     return output;
   } catch (error: any) {
     console.error('[TitleGenerator] 생성 실패 - 폴백 제목 사용:', error?.message || error);
     const fb = createFallbackOutput(input.characters);
-    console.log(`[TITLEGEN_USED] reqId=${reqId} finalTitle="${fb.finalTitle}" titleAnchor="${fb.titleAnchor.type}:${fb.titleAnchor.value}" generatorVersion="TG_v1"`);
+    console.log(`[TITLEGEN_USED] reqId=${reqId} finalTitle="${fb.finalTitle}" titleAnchor="${fb.titleAnchor.type}:${fb.titleAnchor.value}" generatorVersion="TG_v2"`);
     return fb;
   }
 }
