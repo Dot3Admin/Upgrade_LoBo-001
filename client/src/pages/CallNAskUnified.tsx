@@ -11319,53 +11319,53 @@ export default function CallNAskUnified({
       return { ...data, showToast: options?.showToast ?? true };
     },
     onSuccess: (data) => {
-      // 🎯 Step 127+128: 서버에서 새 groupChatId가 반환됨
-      // 로컬 상태 업데이트 -> useEffect가 트리거되어 speakerChips 자동 초기화
-      // 🎬 V562: Scene 재생성 중일 때는 groupChatId 변경 무시 - 기존 메시지 보존
-      if (data?.newGroupChatId) {
-        if (regenerationStartIndexRef.current !== null) {
-          console.log(
-            `[🎬 V562] Scene regeneration in progress - SKIPPING groupChatId update: ${localGroupChatId} -> ${data.newGroupChatId} (blocked)`,
-          );
-        } else {
-          console.log(
-            `[🎯 Step 128+154] Updating localGroupChatId: ${localGroupChatId} -> ${data.newGroupChatId}`,
-          );
-          setLocalGroupChatId(data.newGroupChatId);
-          // 🎯 Step 154: ref도 동기적으로 업데이트 (SSE 이벤트 필터링용)
-          // useEffect는 비동기이므로, SSE 이벤트가 먼저 도착하면 이전 값으로 필터링됨
-          groupChatIdRef.current = data.newGroupChatId;
+      // 🔧 V665.2: 안전장치 - onSuccess 진입 시 isResettingRef 보장
+      isResettingRef.current = true;
+      try {
+        // 🎯 Step 127+128: 서버에서 새 groupChatId가 반환됨
+        if (data?.newGroupChatId) {
+          if (regenerationStartIndexRef.current !== null) {
+            console.log(
+              `[🎬 V562] Scene regeneration in progress - SKIPPING groupChatId update: ${localGroupChatId} -> ${data.newGroupChatId} (blocked)`,
+            );
+          } else {
+            console.log(
+              `[🎯 Step 128+154] Updating localGroupChatId: ${localGroupChatId} -> ${data.newGroupChatId}`,
+            );
+            setLocalGroupChatId(data.newGroupChatId);
+            groupChatIdRef.current = data.newGroupChatId;
+          }
         }
-      }
 
-      // 클라이언트 상태 초기화
-      setDisplayedMessages([]);
-      messageQueueRef.current = [];
-      queuedIdsRef.current.clear();
-      isProcessingQueueRef.current = false;
-      lastDisplayedIdRef.current = 0;
-      setIsWaitingForResponse(false);
-      isWaitingForResponseRef.current = false;
-      setHasFirstStreamChunk(false);
-      // 🔧 V665: setIsQuestionSubmitted 제거 (미정의 함수 - ReferenceError 원인)
-      setSceneNumber(1);
-      previousFetchedIdsRef.current = new Set();
-      // 🎯 Step 127: speakerChips도 초기화 (useEffect에서 localGroupChatId 변경 감지)
-      // setSpeakerChips([]);  // useEffect가 자동 초기화
-      pendingAgentIdsRef.current = null;
-      cardClickedAgentIdsRef.current = [];
-      setPendingDirectorsNote(null);
-      regenerationStartIndexRef.current = null;
-      // 🎯 Step 211: handleGoHome에서 호출 시에는 토스트 표시 안함
-      if (data.showToast !== false) {
-        toast({
-          title: "새 대화 시작",
-          description: "대화가 초기화되었습니다. 새로운 질문을 입력해보세요!",
-        });
-
+        // 클라이언트 상태 초기화
+        setDisplayedMessages([]);
+        messageQueueRef.current = [];
+        queuedIdsRef.current.clear();
+        isProcessingQueueRef.current = false;
+        lastDisplayedIdRef.current = 0;
+        setIsWaitingForResponse(false);
+        isWaitingForResponseRef.current = false;
+        setHasFirstStreamChunk(false);
+        // 🔧 V665.2: setIsQuestionSubmitted, setSceneNumber, setPendingDirectorsNote 제거
+        // (미정의 함수 - ReferenceError 원인이었음)
+        previousFetchedIdsRef.current = new Set();
+        pendingAgentIdsRef.current = null;
+        cardClickedAgentIdsRef.current = [];
+        regenerationStartIndexRef.current = null;
+        // 🎯 Step 211: handleGoHome에서 호출 시에는 토스트 표시 안함
+        if (data.showToast !== false) {
+          toast({
+            title: "새 대화 시작",
+            description: "대화가 초기화되었습니다. 새로운 질문을 입력해보세요!",
+          });
+        }
+      } catch (e) {
+        console.error("[RESET_ONSUCCESS_ERR]", e);
+      } finally {
+        // 🔧 V665.2: 어떤 예외가 나도 반드시 실행
+        isResettingRef.current = false;
+        console.log("[RESET_ONSUCCESS_DONE] isResettingRef released");
       }
-      // 🔧 V664: handleGoHome에서 호출 시 isResettingRef 항상 해제
-      isResettingRef.current = false;
     },
     onError: (error, variables) => {
       console.error("Reset chat error:", error);
