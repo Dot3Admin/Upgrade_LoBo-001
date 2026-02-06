@@ -4610,7 +4610,7 @@ export default function CallNAskUnified({
 
   // 🔧 V646.3: 스트리밍 콘텐츠 보존 - displayedMessages에 DB 메시지가 나타날 때까지 유지
   // → 깜빡임 방지: streamingByKey를 즉시 삭제하지 않고, 실제 메시지 렌더링 후 삭제
-  const pendingStreamCleanupRef = useRef<{ groupChatId: number; messageId: number; timestamp: number; streamingKey: string | null; timedOut?: boolean } | null>(null);
+  const pendingStreamCleanupRef = useRef<{ groupChatId: number; messageId: number; timestamp: number; streamingKey: string | null; timedOut?: boolean; finalReceivedAt?: number } | null>(null);
   
   useEffect(() => {
     const handleFinalMessage = (e: CustomEvent<{ groupChatId: number; messageId: number; userTurnId?: string }>) => {
@@ -4618,60 +4618,72 @@ export default function CallNAskUnified({
       const activeId = window.__activeGroupChatIdRef?.current;
       
       if (activeId && Number(activeId) === Number(groupChatId)) {
+        const finalReceivedAt = Date.now();
         console.log(`[🧹 V646.3] finalMessageReceived: gid=${groupChatId} msgId=${messageId} - 지연 정리 예약`);
+        console.log(`[🧹 V669 DIAG] finalMessageReceived ts=${finalReceivedAt} msgId=${messageId}`);
         
-        // 🎯 V646.5: 스트리밍 key 캡처 - 나중에 cleanup할 때 사용
-        // ❌ setLatestStreamingKey(null) 호출 제거 - 여기서 null로 만들면 즉시 화면 깜빡임!
         const capturedStreamingKey = latestStreamingKeyRef.current;
         const isRelevantKey = capturedStreamingKey && capturedStreamingKey.startsWith(`${groupChatId}:`);
         console.log(`[🧹 V646.5] finalMessageReceived: streamingKey 캡처 = ${capturedStreamingKey} (relevant=${isRelevantKey})`);
         
-        // 🎯 V646.2: isWaitingForResponse 즉시 해제
         setIsWaitingForResponse(false);
         isWaitingForResponseRef.current = false;
         console.log(`[🧹 V646.2] isWaitingForResponse 즉시 해제 (finalMessageReceived)`);
         
-        // 🎯 V646.5: pending cleanup 예약 - streamingKey 포함 (displayedMessages에 메시지 나타날 때 정리)
         pendingStreamCleanupRef.current = { 
           groupChatId, 
           messageId, 
-          timestamp: Date.now(),
-          streamingKey: isRelevantKey ? capturedStreamingKey : null
+          timestamp: finalReceivedAt,
+          streamingKey: isRelevantKey ? capturedStreamingKey : null,
+          finalReceivedAt
         };
         
-        // 🎯 V646.7: 타임아웃 폴백 - 마킹만! 아무것도 삭제하지 않음
-        // UI 깜빡임 완벽 방지: streamingByKey도 건드리지 않음 (render에서 사용 중이므로)
-        // displayedMessages에 DB 메시지가 나타날 때만 모든 cleanup 수행
+        // 🎯 V669 STEP 3-2: 즉시 messages query refetch 트리거
+        // hasFirstStreamChunk=true → refetchInterval=false 상태에서도 DB 메시지를 displayedMessages에 강제 주입
+        // V646.6가 HARD TIMEOUT 전에 실행되도록 보장
+        const currentSessionId = chatSessionIdRef.current;
+        const refetchKey = ["embed", embedCode, "messages", currentSessionId];
+        console.log(`[🧹 V669 STEP 3-2] 즉시 refetch 트리거: key=${JSON.stringify(refetchKey)}`);
+        queryClient.refetchQueries({ queryKey: refetchKey }).then(() => {
+          console.log(`[🧹 V669 STEP 3-2] refetch 완료 ts=${Date.now()} (elapsed=${Date.now() - finalReceivedAt}ms)`);
+        }).catch((err) => {
+          console.warn(`[🧹 V669 STEP 3-2] refetch 실패:`, err);
+        });
+        
         setTimeout(() => {
           const pending = pendingStreamCleanupRef.current;
           if (pending?.messageId === messageId && !pending.timedOut) {
             console.log(`[🧹 V646.7 SOFT TIMEOUT] 3초 경과 - 마킹만: msgId=${messageId}, key=${pending.streamingKey}`);
-            
-            // 🎯 V646.7: 아무것도 삭제하지 않음! UI 렌더링 유지!
-            // streamingByKey[latestStreamingKey] 가 렌더링에 사용되므로 삭제 불가
-            // latestStreamingKey 도 건드리지 않음
             console.log(`[🧹 V646.7 SOFT TIMEOUT] 모든 상태 유지 (streamingByKey + latestStreamingKey) - displayedMessages 대기`);
-            
-            // timedOut 마킹만 - displayedMessages useEffect에서 최종 정리
             pending.timedOut = true;
           }
         }, 3000);
         
-        // 🎯 V666: HARD TIMEOUT 추가 - hasFirstStreamChunk 안전장치
-        // V646.6가 실행되지 않는 극단적 경우 (SSE 끊김 등)에도 hasFirstStreamChunk=false 보장
+        // 🎯 V669 STEP 3-3: HARD TIMEOUT 조건 완화
+        // finalMessageReceived를 수신한 상태면 UI를 비우지 않고 스트리밍 콘텐츠 유지
+        // hasFirstStreamChunk만 false로 전환 (refetch 재활성화) + 스트리밍 콘텐츠는 보존
         setTimeout(() => {
           const p = pendingStreamCleanupRef.current;
           if (p?.messageId === messageId) {
-            console.log(`[🧹 V666 HARD TIMEOUT] 10초 경과 - hasFirstStreamChunk 강제 리셋`);
-            setHasFirstStreamChunk(false);
-            if (p.streamingKey) {
-              setStreamingByKey(() => {
-                console.log(`[🧹 V666 V667 HARD TIMEOUT] streamingByKey 전체 정리`);
-                return {};
-              });
-              setLatestStreamingKey(() => null);
+            console.log(`[🧹 V669 HARD TIMEOUT] 10초 경과 ts=${Date.now()}`);
+            
+            if (p.finalReceivedAt) {
+              console.log(`[🧹 V669 HARD TIMEOUT] finalMessageReceived 수신 완료 상태 - UI 보존, hasFirstStreamChunk만 리셋`);
+              setHasFirstStreamChunk(false);
+              const retryKey = ["embed", embedCode, "messages", chatSessionIdRef.current];
+              queryClient.refetchQueries({ queryKey: retryKey }).catch(() => {});
+            } else {
+              console.log(`[🧹 V669 HARD TIMEOUT] finalMessageReceived 미수신 - 전체 정리 (SSE 실패 케이스)`);
+              setHasFirstStreamChunk(false);
+              if (p.streamingKey) {
+                setStreamingByKey(() => {
+                  console.log(`[🧹 V669 HARD TIMEOUT] streamingByKey 전체 정리 (SSE 실패)`);
+                  return {};
+                });
+                setLatestStreamingKey(() => null);
+              }
+              pendingStreamCleanupRef.current = null;
             }
-            pendingStreamCleanupRef.current = null;
           }
         }, 10000);
       }
@@ -4694,7 +4706,9 @@ export default function CallNAskUnified({
     // (타임아웃 폴백에서는 latestStreamingKey를 건드리지 않음)
     if (hasMessage) {
       const wasTimedOut = pending.timedOut ? ' (after soft timeout)' : '';
+      const elapsedFromFinal = pending.finalReceivedAt ? Date.now() - pending.finalReceivedAt : -1;
       console.log(`[🧹 V646.6 FINAL CLEANUP] displayedMessages에 msgId=${pending.messageId} 확인됨${wasTimedOut}`);
+      console.log(`[🧹 V669 DIAG] DB msg in displayedMessages ts=${Date.now()} msgId=${pending.messageId} elapsedFromFinal=${elapsedFromFinal}ms`);
       
       // 1) 🔧 V667: 모든 streamingByKey 정리 (orphaned new-key 포함)
       // V667에서 key 전환 시 새 key 콘텐츠가 silent accumulation으로 남아있을 수 있음
