@@ -7739,7 +7739,13 @@ export default function CallNAskUnified({
     // 🔍 V656: window 객체에 저장 (useSSE에서 접근용)
     (window as any).__streamRequestId = newStreamRequestId;
     (window as any).__streamStartTime = streamStartTimeRef.current;
-    console.log(`[FE_STREAM:START] requestId=${newStreamRequestId} roomKey=gc_${activeGroupChatId || "unknown"} groupChatId=${activeGroupChatId} sceneIndex=${sceneHistory.length + 1} ts=${Date.now()}`);
+    const activeGroupChatId = (window as any).__activeGroupChatIdRef?.current ?? groupChatId ?? null;
+    try {
+      const gid = activeGroupChatId ?? "unknown";
+      console.log(`[FE_STREAM:START] requestId=${newStreamRequestId} roomKey=gc_${gid} groupChatId=${gid} sceneIndex=${sceneHistory.length + 1} ts=${Date.now()}`);
+    } catch (e) {
+      console.warn("[FE_STREAM:START] log failed", e);
+    }
 
     // 🎬 V623.1: Scene 2+ 생성 시 로딩 오버레이 표시
     const initialExpectedTurns = 6;
