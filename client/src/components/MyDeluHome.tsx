@@ -996,7 +996,7 @@ export function MyDeluHome({
           className="absolute inset-x-0 z-30 mx-4 overflow-visible"
           style={{ 
             bottom: "0px", 
-            top: isPlotExpanded ? "128px" : "auto",
+            top: isPlotExpanded ? "118px" : "auto",
             height: isPlotExpanded ? "auto" : "55px",
             transition: "all 0.2s ease-out",
             borderRadius: "0 0 24px 24px",
