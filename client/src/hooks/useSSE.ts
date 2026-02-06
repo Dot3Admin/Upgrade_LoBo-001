@@ -126,7 +126,10 @@ export function closeGlobalEventSource(reason: string): void {
 
 // 🔧 V654.6: 마지막으로 서버로부터 메시지를 받은 시간 추적
 let _lastServerMessageTime: number = 0;
-const SSE_STALE_THRESHOLD_MS = 30000; // 30초 동안 메시지 없으면 연결 stale로 간주
+
+// 🔧 V663: createAndBindEventSource용 - hook에서 설정한 onmessage 핸들러 참조
+let _currentOnMessageHandler: ((event: MessageEvent) => void) | null = null;
+let _hookEventSourceRef: { current: EventSource | null } | null = null;
 
 // 🔧 V655: 구독 ACK 기반 시스템
 let _clientId: string = '';
@@ -188,28 +191,72 @@ export function updateLastServerMessageTime(): void {
   _lastServerMessageTime = Date.now();
 }
 
+// 🔧 V663: Stale 판정 - OPEN이면 무조건 정상, CONNECTING 20초+ or CLOSED만 stale
 export function isSSEConnectionStale(): boolean {
-  if (!_globalEventSource) return true;
-  if (_globalEventSource.readyState === EventSource.CLOSED) return true;
-  
-  // 서버로부터 30초 이상 메시지가 없으면 stale로 간주
-  const timeSinceLastMessage = Date.now() - _lastServerMessageTime;
-  if (_lastServerMessageTime > 0 && timeSinceLastMessage > SSE_STALE_THRESHOLD_MS) {
-    console.log(`[⚠️ V654.6 STALE] SSE 연결 stale 감지: ${timeSinceLastMessage}ms since last message`);
+  const es = _globalEventSource;
+  if (!es) return true;
+
+  if (es.readyState === EventSource.OPEN) return false;
+
+  if (es.readyState === EventSource.CLOSED) return true;
+
+  const age = _lastServerMessageTime ? Date.now() - _lastServerMessageTime : Infinity;
+  if (es.readyState === EventSource.CONNECTING && age > 20000) {
+    console.log(`[⚠️ V663 STALE] CONNECTING 상태 ${age}ms 지속 - stale 처리`);
     return true;
   }
-  
+
   return false;
 }
 
-// 🔧 V654.6: 강제 SSE 재연결 함수 (외부에서 호출 가능)
+// 🔧 V663: 공용 ES 생성 + 바인딩 함수 (hook effect와 forceSSEReconnect 모두 사용)
+export function createAndBindEventSource(url: string): EventSource {
+  const esId = ++_esIdCounter;
+  incrementActiveEs();
+  const room = _hookEventSourceRef?.current ? 'reconnect' : 'unknown';
+
+  console.log(`[SSE_OPEN] esId=${esId} reason=createAndBind`);
+  console.log(`[ES_LIFECYCLE] runId=${getCurrentRunId()} OPEN esId=${esId} room=${room} activeEsCount=${getActiveEsCount()} url=${url} ts=${Date.now()}`);
+
+  const es = new EventSource(url);
+  _globalEventSource = es;
+  _globalEsId = esId;
+  _connectInFlight = false;
+  (es as any)._esId = esId;
+
+  if (_hookEventSourceRef) {
+    _hookEventSourceRef.current = es;
+  }
+
+  es.onopen = () => {
+    _lastServerMessageTime = Date.now();
+    _connectInFlight = false;
+    console.log(`[SSE_OPEN] esId=${esId} readyState=OPEN connected`);
+    console.log(`[ES_LIFECYCLE] runId=${getCurrentRunId()} CONNECTED esId=${esId} readyState=${es.readyState}`);
+  };
+
+  es.onerror = () => {
+    _connectInFlight = false;
+    console.log(`[ES_LIFECYCLE] runId=${getCurrentRunId()} ERROR esId=${esId} readyState=${es.readyState}`);
+  };
+
+  if (_currentOnMessageHandler) {
+    es.onmessage = _currentOnMessageHandler;
+  } else {
+    console.warn(`[⚠️ V663] createAndBindEventSource: _currentOnMessageHandler is null - ES created without onmessage handler`);
+  }
+
+  return es;
+}
+
+// 🔧 V663: 강제 SSE 재연결 - 즉시 새 ES 생성 (React effect 불필요)
 export function forceSSEReconnect(reason: string): void {
-  console.log(`[🔄 V654.6 FORCE_RECONNECT] reason=${reason}`);
-  // 🔧 V655: 재연결 시 구독 상태 초기화
+  console.log(`[SSE_RECONNECT] reason=${reason}`);
   _subscribedRooms.clear();
   _pendingAckCallbacks.clear();
+  _clientId = '';
   closeGlobalEventSource(`force_reconnect:${reason}`);
-  // useSSE의 effect가 다시 실행되어 재연결됨
+  createAndBindEventSource('/events');
 }
 
 // 🔧 V661: clientId가 할당될 때까지 대기 (connected 이벤트 수신 보장)
@@ -231,70 +278,78 @@ async function waitForClientId(timeoutMs: number = 5000): Promise<boolean> {
   });
 }
 
-// 🔧 V661: SSE 연결이 OPEN이고 clientId가 확보될 때까지 대기
-async function waitForSSEReady(timeoutMs: number = 5000): Promise<boolean> {
+// 🔧 V663: SSE 연결 OPEN + clientId 확보 대기 (타임아웃 8초 - 모바일 대비)
+async function waitForSSEReady(timeoutMs: number = 8000): Promise<boolean> {
   const start = Date.now();
   while (Date.now() - start < timeoutMs) {
     if (_globalEventSource && _globalEventSource.readyState === EventSource.OPEN && _clientId) {
+      console.log(`[SSE_OPEN] waitForSSEReady OK in ${Date.now() - start}ms, clientId=${_clientId}`);
       return true;
     }
     await new Promise(r => setTimeout(r, 100));
   }
-  console.log(`[⚠️ V661] waitForSSEReady 타임아웃: hasES=${!!_globalEventSource}, readyState=${_globalEventSource?.readyState}, clientId=${_clientId ? 'set' : 'empty'}`);
+  console.log(`[⚠️ V663] waitForSSEReady 타임아웃 ${timeoutMs}ms: hasES=${!!_globalEventSource}, readyState=${_globalEventSource?.readyState}, clientId=${_clientId ? 'set' : 'empty'}`);
   return false;
 }
 
-// 🔧 V661: ACK 기반 구독 보장 함수 - 콘텐츠 생성 전 호출 필수
-// ❌ 금지: EventSource를 직접 생성/교체하지 않음 (hook만 ES lifecycle 소유)
+// 🔧 V663: ACK 기반 구독 보장 함수 - 콘텐츠 생성 전 호출 필수
 export async function ensureSSESubscribed(roomKey: string, timeoutMs: number = 3000): Promise<boolean> {
-  console.log(`[🔧 V661] ensureSSESubscribed: roomKey=${roomKey}, hasGlobalES=${!!_globalEventSource}, clientId=${_clientId ? 'set' : 'empty'}, stale=${isSSEConnectionStale()}`);
-  
-  // 1. SSE가 없거나 stale이면 재연결 요청 (hook이 재연결 수행)
-  if (!_globalEventSource || isSSEConnectionStale() || _globalEventSource.readyState === EventSource.CLOSED) {
-    console.log(`[🔧 V661] SSE 재연결 필요, forceSSEReconnect 호출`);
+  const es = _globalEventSource;
+  const readyState = es?.readyState;
+  const lastMsgAge = _lastServerMessageTime ? Date.now() - _lastServerMessageTime : -1;
+
+  // 📊 필수 로그 1: 구독 전 상태
+  console.log(`[SSE_STATUS_BEFORE_SUBSCRIBE]`, { readyState, lastMsgAge, clientId: _clientId ? 'set' : 'empty', roomKey });
+
+  // 1. OPEN이면 stale 체크 없이 바로 subscribe 단계로
+  const isOpen = es && readyState === EventSource.OPEN;
+
+  if (!isOpen) {
+    // OPEN이 아닌 경우만 재연결
+    console.log(`[SSE_RECONNECT] reason=notOpen readyState=${readyState ?? 'null'}`);
     forceSSEReconnect('ensureSSESubscribed');
-    const ready = await waitForSSEReady(5000);
+    const ready = await waitForSSEReady(8000);
     if (!ready) {
-      console.log(`[❌ V661] SSE 재연결 실패 - 폴백 모드`);
+      console.log(`[❌ V663] SSE 재연결 실패 - 폴백 모드`);
       return false;
     }
   }
-  
+
   // 2. clientId 대기 (connected 이벤트에서 할당됨)
   if (!_clientId) {
-    const hasId = await waitForClientId(3000);
+    const hasId = await waitForClientId(5000);
     if (!hasId) {
-      console.log(`[❌ V661] clientId 미확보 - 폴백 모드`);
+      console.log(`[❌ V663] clientId 미확보 - 폴백 모드`);
       return false;
     }
   }
-  
+
   // 3. 이미 구독 중이면 성공
   if (_subscribedRooms.has(roomKey)) {
-    console.log(`[✅ V661] 이미 구독 중: roomKey=${roomKey}`);
+    console.log(`[SUBSCRIBE_ACK_OK] roomKey=${roomKey} (already subscribed)`);
     return true;
   }
-  
-  // 4. HTTP POST로 구독 요청 (기존 EventSource 유지)
+
+  // 4. HTTP POST로 구독 요청
   const maxRetries = 2;
   for (let attempt = 0; attempt < maxRetries; attempt++) {
     try {
       const result = await requestSubscribeViaHTTP(roomKey, timeoutMs);
       if (result) {
         _subscribedRooms.add(roomKey);
-        console.log(`[✅ V661] 구독 성공: roomKey=${roomKey}, clientId=${_clientId}`);
+        console.log(`[SUBSCRIBE_ACK_OK] roomKey=${roomKey} clientId=${_clientId}`);
         return true;
       }
-      console.log(`[⚠️ V661] 구독 실패, 재시도... (attempt ${attempt + 1}/${maxRetries})`);
+      console.log(`[⚠️ V663] 구독 실패, 재시도... (attempt ${attempt + 1}/${maxRetries})`);
     } catch (error) {
-      console.log(`[❌ V661] 구독 오류 (attempt ${attempt + 1}/${maxRetries}):`, error);
+      console.log(`[❌ V663] 구독 오류 (attempt ${attempt + 1}/${maxRetries}):`, error);
     }
     if (attempt < maxRetries - 1) {
       await new Promise(r => setTimeout(r, 500));
     }
   }
-  
-  console.log(`[❌ V661] 구독 최종 실패: roomKey=${roomKey}`);
+
+  console.log(`[❌ V663] 구독 최종 실패: roomKey=${roomKey}`);
   return false;
 }
 
@@ -559,58 +614,23 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
       return;
     }
 
-    // 🔧 V654.6: stale 체크 추가 - 서버 재시작 후 끊어진 연결 감지
-    // 단순히 readyState만 체크하면 서버 측에서 끊어진 연결을 감지하지 못함
+    // 🔧 V663: OPEN이고 stale 아니면 재사용
     if (_globalEventSource && _globalEventSource.readyState !== EventSource.CLOSED && !isSSEConnectionStale()) {
       console.log(`[♻️ SSE REUSE] effectRunId=${effectRunId} esId=${_globalEsId} - 기존 글로벌 ES 재사용 (room 변경만)`);
       eventSourceRef.current = _globalEventSource;
+      // 🔧 V663: onmessage 핸들러 + ref 등록 (forceSSEReconnect가 재사용할 수 있도록)
+      _hookEventSourceRef = eventSourceRef;
       return;
     }
     
-    // 🔧 V654.6: stale 연결이면 닫고 재연결
-    if (_globalEventSource && isSSEConnectionStale()) {
-      console.log(`[🔄 V654.6] Stale SSE 연결 감지, 강제 재연결`);
-      closeGlobalEventSource('stale_connection');
-    }
-
-    // 🔧 V641.32: 기존 글로벌 ES가 있으면 먼저 닫기
+    // stale 또는 CLOSED면 닫고 재연결
     if (_globalEventSource) {
-      closeGlobalEventSource('new_connect_needed');
+      closeGlobalEventSource('stale_or_closed');
     }
 
-    // 🔧 V641.32: 연결 시작 - 락 설정
-    _connectInFlight = true;
-
-    const esId = ++_esIdCounter;
-    incrementActiveEs();
-    const room = activeGroupChatIdRef.current || 'unknown';
-    console.log('[🚀 SSE] 새 EventSource 연결 시작...');
-    console.log(`[ES_LIFECYCLE] runId=${getCurrentRunId()} OPEN esId=${esId} room=${room} activeEsCount=${getActiveEsCount()} url=/events ts=${Date.now()}`);
-    
-    const eventSource = new EventSource('/events');
-    
-    // 🔧 V641.32: 글로벌 및 로컬 ref 모두 업데이트
-    _globalEventSource = eventSource;
-    _globalEsId = esId;
-    eventSourceRef.current = eventSource;
-    (eventSource as any)._esId = esId;
-
-    eventSource.onopen = () => {
-      console.log('[🔗 SSE OPENED] Connection established for real-time updates');
-      console.log(`[ES_LIFECYCLE] runId=${getCurrentRunId()} CONNECTED esId=${esId} room=${room} readyState=${eventSource.readyState}`);
-      // 🔧 V654.6: 연결 성공 시 stale 타이머 초기화
-      updateLastServerMessageTime();
-      // 🔧 V641.32: 연결 완료 - 락 해제
-      _connectInFlight = false;
-    };
-    
-    eventSource.onerror = (err) => {
-      console.log(`[ES_LIFECYCLE] runId=${getCurrentRunId()} ERROR esId=${esId} room=${room} readyState=${eventSource.readyState}`);
-      // 🔧 V641.32: 에러 시에도 락 해제
-      _connectInFlight = false;
-    };
-
-    eventSource.onmessage = (event) => {
+    // 🔧 V663: onmessage 핸들러를 먼저 정의하고 module-level에 저장
+    // createAndBindEventSource와 hook effect 모두 이 핸들러를 사용
+    const onMessageHandler = (event: MessageEvent) => {
       try {
         // 🔧 V654.6: 서버 메시지 수신 시간 업데이트 (stale 감지용)
         updateLastServerMessageTime();
@@ -1035,12 +1055,19 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
       }
     };
 
+    // 🔧 V663: module-level에 핸들러와 ref 저장
+    _currentOnMessageHandler = onMessageHandler;
+    _hookEventSourceRef = eventSourceRef;
+
+    // 🔧 V663: createAndBindEventSource 사용하여 ES 생성 (공용 함수)
+    const eventSource = createAndBindEventSource('/events');
+    const esId = (eventSource as any)._esId;
+
     eventSource.onerror = (error) => {
       console.error('[❌ SSE ERROR] 연결 오류:', error);
       console.error('[❌ SSE ERROR] ReadyState:', eventSource.readyState);
       console.error('[❌ SSE ERROR] URL:', eventSource.url);
       
-      // ReadyState: 0 = CONNECTING, 1 = OPEN, 2 = CLOSED
       if (eventSource.readyState === EventSource.CLOSED) {
         console.error('[❌ SSE ERROR] 연결이 서버에 의해 닫혔습니다');
       } else if (eventSource.readyState === EventSource.CONNECTING) {

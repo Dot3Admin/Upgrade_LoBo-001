@@ -4445,6 +4445,7 @@ export default function CallNAskUnified({
         pendingSessionTypeRef.current = null;
         setPendingSessionType(null);
         console.log("[🔧 V662] FIRST_CHUNK: isStartingNewSession=false (immediate, no useEffect delay)");
+        console.log("[FIRST_CHUNK_UI_VISIBLE]", { ts: Date.now() });
       }
       setIsWaitingForResponse(false);
       isWaitingForResponseRef.current = false;
