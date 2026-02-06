@@ -6314,41 +6314,47 @@ export default function CallNAskUnified({
   const [showFanficLibrary, setShowFanficLibrary] = useState(false);
   const [editingFanficId, setEditingFanficId] = useState<string | null>(null); // 현재 편집 중인 팬픽 ID
 
-  // V405: Adult consent dialog state
+  // V405: Adult consent dialog state - 2-step confirmation
   const [showAdultConsentDialog, setShowAdultConsentDialog] = useState(false);
+  const [adultConsentStep, setAdultConsentStep] = useState<1 | 2>(1);
   const ADULT_CONSENT_KEY = "mydelu_adult_consent";
 
-  // V405: Adult label based on language (KR: +19, others: +18)
-
-  // V405: Handler for adult toggle with one-time consent
+  // V405: Handler for adult toggle with cookie-based consent
   const handleAdultToggle = useCallback(() => {
     console.log("[V405 DEBUG] handleAdultToggle called, current adultContent:", fanficOptions.adultContent);
     if (fanficOptions.adultContent) {
-      // Turning OFF - no consent needed
       setFanficOptions((prev) => ({ ...prev, adultContent: false }));
       setScenarioOptionsV2((prev) => ({ ...prev, adultContent: false }));
     } else {
-      // Turning ON - check for consent
       const hasConsent = localStorage.getItem(ADULT_CONSENT_KEY) === "true";
       if (hasConsent) {
         setFanficOptions((prev) => ({ ...prev, adultContent: true }));
         setScenarioOptionsV2((prev) => ({ ...prev, adultContent: true }));
         console.log("[V405 DEBUG] Already has consent, turning ON");
       } else {
-        console.log("[V405 DEBUG] No consent yet, showing dialog");
+        console.log("[V405 DEBUG] No consent yet, showing 2-step dialog");
+        setAdultConsentStep(1);
         setShowAdultConsentDialog(true);
       }
     }
   }, [fanficOptions.adultContent]);
 
-  // V405: Handle consent confirmation
-  const handleAdultConsentConfirm = useCallback(() => {
+  const handleAdultConsentStep1Yes = useCallback(() => {
+    setAdultConsentStep(2);
+  }, []);
+
+  const handleAdultConsentStep2Yes = useCallback(() => {
     localStorage.setItem(ADULT_CONSENT_KEY, "true");
     setFanficOptions((prev) => ({ ...prev, adultContent: true }));
-    // V405: Also update scenarioOptionsV2 to keep UI in sync
     setScenarioOptionsV2((prev) => ({ ...prev, adultContent: true }));
     setShowAdultConsentDialog(false);
-    console.log("[V405 DEBUG] Consent confirmed, adultContent set to true in both fanficOptions and scenarioOptionsV2");
+    setAdultConsentStep(1);
+    console.log("[V405 DEBUG] Consent confirmed via 2-step flow");
+  }, []);
+
+  const handleAdultConsentCancel = useCallback(() => {
+    setShowAdultConsentDialog(false);
+    setAdultConsentStep(1);
   }, []);
 
   // 🚨 V533: 차단 안내 및 소명 모달 상태
@@ -18909,32 +18915,65 @@ export default function CallNAskUnified({
       </AlertDialog>
 
 
-      {/* V405: Adult Consent Dialog - 일회성 성인 인증 */}
-      <AlertDialog open={showAdultConsentDialog} onOpenChange={setShowAdultConsentDialog}>
+      {/* V405: Adult Consent Dialog - 2-step 성인 인증 */}
+      <AlertDialog open={showAdultConsentDialog} onOpenChange={(open) => { if (!open) handleAdultConsentCancel(); }}>
         <AlertDialogContent className="bg-slate-900 border-slate-700 max-w-md">
-          <AlertDialogHeader>
-            <AlertDialogTitle className="text-white flex items-center gap-2">
-              🔞 {t("callnask:adult_mode.label")}
-            </AlertDialogTitle>
-            <AlertDialogDescription className="text-slate-300">
-              {t("callnask:adult_mode.consent")}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter className="flex gap-2 mt-4">
-            <AlertDialogCancel 
-              className="bg-slate-700 text-white hover:bg-slate-600 border-slate-600"
-              data-testid="button-adult-consent-cancel"
-            >
-              {t("callnask:adult_mode.cancel")}
-            </AlertDialogCancel>
-            <AlertDialogAction
-              className="bg-red-600 hover:bg-red-700 text-white"
-              onClick={handleAdultConsentConfirm}
-              data-testid="button-adult-consent-confirm"
-            >
-              {t("callnask:adult_mode.confirm")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
+          {adultConsentStep === 1 ? (
+            <>
+              <AlertDialogHeader>
+                <AlertDialogTitle className="text-white flex items-center gap-2">
+                  🔞 {t("callnask:adult_mode.consent_step1_title")}
+                </AlertDialogTitle>
+                <AlertDialogDescription className="text-slate-300 text-base">
+                  {t("callnask:adult_mode.consent_step1_question")}
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter className="flex gap-2 mt-4">
+                <AlertDialogCancel
+                  className="bg-slate-700 text-white hover:bg-slate-600 border-slate-600"
+                  onClick={handleAdultConsentCancel}
+                  data-testid="button-adult-consent-cancel"
+                >
+                  {t("callnask:adult_mode.consent_step1_no")}
+                </AlertDialogCancel>
+                <button
+                  type="button"
+                  className="inline-flex items-center justify-center rounded-md text-sm font-medium bg-pink-600 hover:bg-pink-700 text-white h-10 px-4 py-2"
+                  onClick={handleAdultConsentStep1Yes}
+                  data-testid="button-adult-consent-step1-yes"
+                >
+                  {t("callnask:adult_mode.consent_step1_yes")}
+                </button>
+              </AlertDialogFooter>
+            </>
+          ) : (
+            <>
+              <AlertDialogHeader>
+                <AlertDialogTitle className="text-white flex items-center gap-2">
+                  🔞 {t("callnask:adult_mode.consent_step2_title")}
+                </AlertDialogTitle>
+                <AlertDialogDescription className="text-slate-300 text-base whitespace-pre-line">
+                  {t("callnask:adult_mode.consent_step2_question")}
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter className="flex gap-2 mt-4">
+                <AlertDialogCancel
+                  className="bg-slate-700 text-white hover:bg-slate-600 border-slate-600"
+                  onClick={handleAdultConsentCancel}
+                  data-testid="button-adult-consent-step2-no"
+                >
+                  {t("callnask:adult_mode.consent_step2_no")}
+                </AlertDialogCancel>
+                <AlertDialogAction
+                  className="bg-pink-600 hover:bg-pink-700 text-white"
+                  onClick={handleAdultConsentStep2Yes}
+                  data-testid="button-adult-consent-step2-yes"
+                >
+                  {t("callnask:adult_mode.consent_step2_yes")}
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </>
+          )}
         </AlertDialogContent>
       </AlertDialog>
       {/* 📜 V530 + V577: {t('callnask:footer.disclaimer_terms')} Modal - 10개국어 지원 */}
