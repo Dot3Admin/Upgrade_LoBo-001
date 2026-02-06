@@ -4457,6 +4457,11 @@ export default function CallNAskUnified({
       console.log(`[🔍 V662 DIAG:FIRST_CHUNK] latestStreamingKey=${latestStreamingKeyRef.current} completedHas=${completedKeysRef.current.has(latestStreamingKeyRef.current || "")} streamingByKeyLen=${Object.keys(streamingByKey).length} isStartingNewSession=${false} isWaitingForResponse=${false}`);
       }
 
+      // 🔧 V665: 서버 key 변경 시 initialStreamingKeyRef 리셋 (키 충돌 방지)
+      if (initialStreamingKeyRef.current && initialStreamingKeyRef.current !== key) {
+        console.log(`[🔧 V665] Key changed: ${initialStreamingKeyRef.current} → ${key}, resetting initialStreamingKeyRef`);
+        initialStreamingKeyRef.current = null;
+      }
       // 🎬 V641.14: 스트리밍 시작 시 초기 key 저장 (깜빡임 방지)
       // 서버에서 새 key가 와도 초기 key를 계속 사용하여 React key 안정화
       if (!initialStreamingKeyRef.current) {
