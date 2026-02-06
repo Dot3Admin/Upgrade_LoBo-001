@@ -5987,6 +5987,8 @@ export default function CallNAskUnified({
   const [pendingSessionType, setPendingSessionType] = useState<"new" | "continue" | null>(null);
   const pendingSessionTypeRef = useRef<"new" | "continue" | null>(null);
   const [isStartingNewSession, setIsStartingNewSession] = useState<boolean>(false);
+  // 🔧 V665.3: Reset 진행 중 messages query 차단용 state (ref는 React Query enabled에 반영 안됨)
+  const [isResetInProgress, setIsResetInProgress] = useState<boolean>(false);
   const firstChunkFallbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // 🎬 V660: 첫 스트리밍 청크 도착 시 isStartingNewSession 해제 (렌더 안에서 state 변경 방지)
   useEffect(() => {
@@ -8675,6 +8677,7 @@ export default function CallNAskUnified({
 
     // 2. 리셋 플래그 설정
     isResettingRef.current = true;
+    setIsResetInProgress(true);
 
     // 3. 세션 epoch 증가 + 새 세션 ID + 시작 시간 생성
     sessionEpochRef.current += 1;
@@ -8746,6 +8749,7 @@ export default function CallNAskUnified({
     } finally {
       // 8. 리셋 플래그 해제 (mutation 완료 후)
       isResettingRef.current = false;
+      setIsResetInProgress(false);
     }
   };
 
@@ -8825,6 +8829,7 @@ export default function CallNAskUnified({
     abortAllRequests();
     // 3. 리셋 플래그 설정
     isResettingRef.current = true;
+    setIsResetInProgress(true);
 
     // 4. 🔑 Step 126: 세션 epoch 증가 + 새 세션 ID + 시작 시간 생성
     // - epoch 증가로 이전 세션의 늦게 도착하는 mutation 응답 폐기
@@ -8910,6 +8915,8 @@ export default function CallNAskUnified({
     queryClient.setQueryData(newQueryKey, []);
     console.log("[🛡️ Step 126] New session cache initialized to empty array");
 
+    // 🔧 V665.3: messages query 차단 (React state로 React Query enabled 반영)
+    setIsResetInProgress(true);
     // 8. 서버 측 메시지 삭제 (백그라운드) - 🎯 Step 211: 홈 이동 시 토스트 표시 안함
     resetChatMutation.mutate({ showToast: false });
   };
@@ -8935,6 +8942,7 @@ export default function CallNAskUnified({
 
       try {
         // 세션 갱신: 서버 리셋 API 호출
+        setIsResetInProgress(true);
         await resetChatMutation.mutateAsync({ showToast: false });
         console.log(
           `[✅ V62.1 BLOCK E] Session refresh successful - retry will happen automatically via React Query`,
@@ -11361,13 +11369,16 @@ export default function CallNAskUnified({
       } finally {
         // 🔧 V665.2: 어떤 예외가 나도 반드시 실행
         isResettingRef.current = false;
-        console.log("[RESET_ONSUCCESS_DONE] isResettingRef released");
+        // 🔧 V665.3: messages query 재활성화 (React state)
+        setIsResetInProgress(false);
+        console.log("[RESET_ONSUCCESS_DONE] isResettingRef released, query re-enabled");
       }
     },
     onError: (error, variables) => {
       console.error("Reset chat error:", error);
       // 🔧 V664: 에러 발생 시에도 isResettingRef 해제
       isResettingRef.current = false;
+      setIsResetInProgress(false);
       // 🏠 V576: handleGoHome 호출 시 에러 토스트 숨김 (세션 전환 중 실패는 정상)
       if (variables?.showToast === false) {
         console.log("[🏠 V576] Suppressing error toast - home navigation in progress");
@@ -11674,8 +11685,8 @@ export default function CallNAskUnified({
     // 🔥 Step 125: HOME 모드에서는 쿼리 비활성화 - refetch로 인한 메시지 중첩 방지
     // 🛡️ V593.2: viewMode 조건 제거 - 순환 의존성 해결 (HOME에서도 초기 fetch 허용)
     // 🛡️ V593.3: HOME에서도 첫 fetch 허용하되, Step 123이 CHAT 전환 처리
-    // viewMode가 HOME이고 초기화되지 않았으면 첫 fetch 허용, 이후에는 CHAT에서만 refetch
-    enabled: !!guestToken,
+    // 🔧 V665.3: reset 진행 중에는 query 비활성화 - 이전 세션 메시지 refetch 차단
+    enabled: !!guestToken && !isResetInProgress,
     // 🎬 V612.3: Zero Latency UX - 응답 대기 중 폴링 0.5초로 단축
     // 🎬 V641.12: STREAMING 동안 폴링 중지 (hasFirstStreamChunk가 true이면 false)
     refetchInterval: viewMode === "CHAT" ? (hasFirstStreamChunk ? false : (isWaitingForResponse ? 500 : 3000)) : false,
