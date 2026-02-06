@@ -5956,6 +5956,19 @@ export default function CallNAskUnified({
   const [pendingStorySettings, setPendingStorySettings] = useState<MyDeluStorySettings | null>(null);
   // 🎬 V601.11: 무한 루프 방지용 처리 플래그 ref
   const onboardingProcessingRef = useRef<boolean>(false);
+  // 🎬 V660: 세션 타입 분기 (new=새 팬픽, continue=이어쓰기)
+  const [pendingSessionType, setPendingSessionType] = useState<"new" | "continue" | null>(null);
+  const pendingSessionTypeRef = useRef<"new" | "continue" | null>(null);
+  const [isStartingNewSession, setIsStartingNewSession] = useState<boolean>(false);
+  // 🎬 V660: 첫 스트리밍 청크 도착 시 isStartingNewSession 해제 (렌더 안에서 state 변경 방지)
+  useEffect(() => {
+    if (isStartingNewSession && hasFirstStreamChunk && pendingSessionTypeRef.current === "new") {
+      console.log("[🎬 V660] First streaming chunk detected via useEffect - clearing isStartingNewSession");
+      setIsStartingNewSession(false);
+      pendingSessionTypeRef.current = null;
+      setPendingSessionType(null);
+    }
+  }, [isStartingNewSession, hasFirstStreamChunk]);
   // 🎬 V599.5: 상세 설정 AI 자동 채우기용 pending 캐릭터
   const [pendingDetailedSetupChars, setPendingDetailedSetupChars] = useState<string[] | null>(null);
   // V600: 선택된 장르 프리셋 (Hard-binding용)
@@ -7714,6 +7727,10 @@ export default function CallNAskUnified({
 
   // 🎬 V115.2 + V117.0: Director's Note - 진행 (모드별 분기)
   const handleDirectorsNoteSubmit = useCallback(async () => {
+    // 🎬 V660: 이어쓰기 - 세션 타입을 continue로 설정 (기존 메시지 보호)
+    pendingSessionTypeRef.current = "continue";
+    setPendingSessionType("continue");
+    console.log("[🎬 V660] Continue session - pendingSessionType=continue, preserving existing messages");
     // 🎬 V161.3 DEBUG: 함수 호출 확인 - 모든 관련 상태값 로깅
     console.log("[🎬 V161.3 DEBUG] handleDirectorsNoteSubmit 호출됨:", {
       directorsNoteMode,
@@ -12118,6 +12135,13 @@ export default function CallNAskUnified({
     } else {
       // 🛡️ V592.10: displayedMessages=0이고 sessionFilteredMessages>0인 경우 즉시 표시
       console.log(`[🔍 V594.6 V592.10] displayedMessages 없음, sessionFilteredMessages ${sessionFilteredMessages.length}개 즉시 표시`);
+      // 🎬 V660: 새 세션 첫 refetch 도착 시 isStartingNewSession 해제
+      if (pendingSessionTypeRef.current === "new") {
+        setIsStartingNewSession(false);
+        pendingSessionTypeRef.current = null;
+        setPendingSessionType(null);
+        console.log("[🎬 V660] New session first messages arrived via refetch - clearing isStartingNewSession");
+      }
       setDisplayedMessages(sessionFilteredMessages);
       lastMessageIdsRef.current = sessionFilteredMessages.map((m) => m.id).join(",");
       lastDisplayedIdRef.current = sessionFilteredMessages[sessionFilteredMessages.length - 1]?.id || 0;
@@ -13675,6 +13699,11 @@ export default function CallNAskUnified({
       // 🎬 V659: 서버 응답 성공 후 라이브러리 보호 해제 (이어쓰기 시 즉시 해제하지 않았던 것을 여기서 수행)
       loadedDisplayedMessagesLengthRef.current = 0;
       console.log("[🎬 V659] scenarioMutation onSuccess - library protection cleared (server confirmed)");
+      // 🎬 V660: 세션 타입 정리 + 새 세션 플래그 해제
+      pendingSessionTypeRef.current = null;
+      setPendingSessionType(null);
+      setIsStartingNewSession(false);
+      console.log("[🎬 V660] Session type cleared on success");
 
       // 🛡️ V593.0: refetchQueries로 변경 - invalidateQueries는 즉시 refetch를 보장하지 않음
       queryClient.refetchQueries({
@@ -13689,6 +13718,10 @@ export default function CallNAskUnified({
         console.log(
           "[🛑 ABORTED] sendMessageMutation cancelled by user navigation",
         );
+        // 🎬 V660: AbortError에서도 세션 타입 정리 (UI 고착 방지)
+        pendingSessionTypeRef.current = null;
+        setPendingSessionType(null);
+        setIsStartingNewSession(false);
         return;
       }
       if (!isComponentMountedRef.current) return;
@@ -13696,6 +13729,11 @@ export default function CallNAskUnified({
       setIsWaitingForResponse(false);
       isWaitingForResponseRef.current = false;
       lastMessageIdWhenSent.current = -1;
+      // 🎬 V660: 에러 시 세션 타입 정리
+      pendingSessionTypeRef.current = null;
+      setPendingSessionType(null);
+      setIsStartingNewSession(false);
+      console.log("[🎬 V660] Session type cleared on error");
       toast({
         title: "오류",
         description: error.message || "메시지 전송에 실패했습니다.",
@@ -14361,6 +14399,27 @@ export default function CallNAskUnified({
         characters: capturedChars,
         genreLabel: genreLabel 
       });
+      
+      // 🎬 V660: 새 팬픽 생성 - 세션 타입 설정 + SSE 룸 구독
+      pendingSessionTypeRef.current = "new";
+      setPendingSessionType("new");
+      setIsStartingNewSession(true);
+      console.log("[🎬 V660] New session started - isStartingNewSession=true, hiding previous messages");
+      
+      // 🎬 V660: SSE 룸 구독 보장 (V655 패턴) - await로 구독 후 mutation 실행
+      if (groupChatId) {
+        const roomKey = `gc_${groupChatId}`;
+        try {
+          const subscribed = await ensureSSESubscribed(roomKey);
+          if (subscribed) {
+            console.log(`[🎬 V660] SSE subscribed to ${roomKey} before scenarioMutation`);
+          } else {
+            console.warn(`[🎬 V660] SSE subscription failed for ${roomKey} - will rely on API refetch`);
+          }
+        } catch (e) {
+          console.warn(`[🎬 V660] SSE subscription error for ${roomKey}:`, e);
+        }
+      }
       
       scenarioMutation.mutate({
         question: safeQuestionTitle,
@@ -20696,7 +20755,15 @@ export default function CallNAskUnified({
                       if (!Array.isArray(msgs)) return msgs;
                       return msgs.map(m => m.content?.includes('[[나:') ? { ...m, content: sanitizeSelfInsertMarker(m.content || '')} : m);
                     };
-                    const messagesForRenderRaw = streamingMessage
+                    // 🎬 V660: 새 팬픽 생성 중이면 이전 메시지 숨김 (V659 보호와 분리)
+                    const messagesForRenderRaw = isStartingNewSession && pendingSessionTypeRef.current === "new"
+                      ? (() => {
+                          if (streamingMessage) {
+                            return [streamingMessage];
+                          }
+                          return [];
+                        })()
+                      : streamingMessage
                       ? [...displayedMessages, streamingMessage]
                       : (() => {
                           // 스트리밍 완료 직후: 마지막 메시지에 streamingKey 기반 uniqueKey 적용
