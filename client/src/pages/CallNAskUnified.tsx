@@ -11346,11 +11346,8 @@ export default function CallNAskUnified({
         setIsWaitingForResponse(false);
         isWaitingForResponseRef.current = false;
         setHasFirstStreamChunk(false);
-        // 🔧 V665.2: setIsQuestionSubmitted, setSceneNumber, setPendingDirectorsNote 제거
-        // (미정의 함수 - ReferenceError 원인이었음)
-        previousFetchedIdsRef.current = new Set();
-        pendingAgentIdsRef.current = null;
-        cardClickedAgentIdsRef.current = [];
+        // 🔧 V665.3: 미정의 ref 3개 제거 (previousFetchedIdsRef, pendingAgentIdsRef, cardClickedAgentIdsRef)
+        // 컴포넌트에 useRef 선언이 없어 ReferenceError 원인이었음
         regenerationStartIndexRef.current = null;
         // 🎯 Step 211: handleGoHome에서 호출 시에는 토스트 표시 안함
         if (data.showToast !== false) {
