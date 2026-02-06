@@ -436,6 +436,8 @@
     "processing": "प्रोसेसिंग..."
   },
   "myDeluHome": {
+    "cardTitle": "पात्रों के नाम दर्ज करें<sup>*</sup>",
+    "cardTitleShort": "पात्र<sup>*</sup>",
     "inputHelperText": "💡 2명 이상 필수 · 쉼표(,)나 엔터로 구분"
   }
 }

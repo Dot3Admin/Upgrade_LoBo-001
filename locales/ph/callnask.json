@@ -436,6 +436,8 @@
     "processing": "Nagpoproseso..."
   },
   "myDeluHome": {
+    "cardTitle": "Ilagay ang mga pangalan ng karakter<sup>*</sup>",
+    "cardTitleShort": "Mga Karakter<sup>*</sup>",
     "inputHelperText": "💡 2명 이상 필수 · 쉼표(,)나 엔터로 구분"
   }
 }

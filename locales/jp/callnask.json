@@ -437,6 +437,8 @@
     "processing": "処理中..."
   },
   "myDeluHome": {
+    "cardTitle": "キャラクター名を入力<sup>*</sup>",
+    "cardTitleShort": "キャラクター<sup>*</sup>",
     "inputHelperText": "💡 2명 이상 필수 · 쉼표(,)나 엔터로 구분"
   }
 }

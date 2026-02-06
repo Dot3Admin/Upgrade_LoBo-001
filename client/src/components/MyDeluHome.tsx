@@ -551,7 +551,7 @@ export function MyDeluHome({
               {/* 중앙: 타이틀 - flex-1로 가운데 정렬 */}
               <h2 
                 className="flex-1 text-center text-lg font-bold text-[#F5F1FF]"
-                dangerouslySetInnerHTML={{ __html: t("callnask:myDeluHome.cardTitle") }}
+                dangerouslySetInnerHTML={{ __html: isSingleOpenMode ? t("callnask:myDeluHome.cardTitleShort") : t("callnask:myDeluHome.cardTitle") }}
               />
               
               {/* 오른쪽: 나 추가 버튼 - 동일 너비 컨테이너 */}

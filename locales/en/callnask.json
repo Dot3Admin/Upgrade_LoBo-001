@@ -499,6 +499,7 @@
   },
   "myDeluHome": {
     "cardTitle": "Enter character names<sup>*</sup>",
+    "cardTitleShort": "Characters<sup>*</sup>",
     "inputPlaceholder": "e.g., Minji, Alex, Dr. Chen",
     "inputHelperText": "💡 Need 2+ · Comma or Enter to add more",
     "genreTitle": "Pick a vibe",

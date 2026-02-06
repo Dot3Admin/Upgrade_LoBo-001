@@ -436,6 +436,8 @@
     "processing": "Processando..."
   },
   "myDeluHome": {
+    "cardTitle": "Digite nomes dos personagens<sup>*</sup>",
+    "cardTitleShort": "Personagens<sup>*</sup>",
     "inputHelperText": "💡 2명 이상 필수 · 쉼표(,)나 엔터로 구분"
   }
 }
