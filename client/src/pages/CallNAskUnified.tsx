@@ -20897,12 +20897,16 @@ export default function CallNAskUnified({
                       },
                     );
 
-                    // 🎬 V641.2 V666: 스트리밍 중인 텍스트를 임시 메시지로 렌더링용으로만 추가
-                    // V666: completedKeysRef 체크 제거 - DB 확정 메시지가 displayedMessages에 도착하여
-                    // V646.6에서 latestStreamingKey를 null로 설정할 때까지 스트리밍 콘텐츠 유지 (깜빡임 방지)
-                    const streamingText = latestStreamingKey
+                    // 🎬 V641.2 V668: 스트리밍 중인 텍스트를 임시 메시지로 렌더링용으로만 추가
+                    // V668: DB 확정 메시지가 displayedMessages에 이미 도착했으면 스트리밍 메시지 즉시 억제
+                    // → V646.6 useEffect를 기다리지 않고 렌더 단계에서 바로 중복 방지 (깜빡임 0프레임)
+                    const pendingCleanup668 = pendingStreamCleanupRef.current;
+                    const dbMessageAlreadyRendered = pendingCleanup668 && displayedMessages.some(m => m.id === pendingCleanup668.messageId);
+                    if (dbMessageAlreadyRendered && latestStreamingKey) { console.log(`[🛡️ V668] Render-phase duplicate suppression: DB msgId=${pendingCleanup668?.messageId} already in displayedMessages, suppressing streamingMessage (key=${latestStreamingKey})`); }
+                    const streamingText = (latestStreamingKey && !dbMessageAlreadyRendered)
                       ? (streamingByKey[latestStreamingKey] ?? "")
                       : "";
+
                     // 🎬 V641.4: metadata 주입으로 V520 분기 지원 + uniqueKey로 key 충돌 방지
                     const streamingMessage: any = streamingText
                       ? {
