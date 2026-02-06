@@ -790,11 +790,15 @@ export function MyDeluHome({
                     background: "rgba(255,255,255,0.95)",
                     padding: "3px",
                     cursor: "pointer",
+                    border: "none",
+                    outline: "none",
+                    boxShadow: "none",
+                    WebkitAppearance: "none",
                   }}
                   data-testid="button-adult-toggle"
                 >
                   {!isAdultOn && (
-                    <span className="absolute flex items-center gap-0.5 text-xs font-bold" style={{ color: "#2D8A4E", left: "50%", transform: "translateX(-4px)" }}>
+                    <span className="absolute flex items-center gap-0.5 text-xs font-bold" style={{ color: "#2D8A4E", right: "8px" }}>
                       17<span style={{ fontSize: "10px" }}>↓</span>
                     </span>
                   )}
