@@ -8363,6 +8363,12 @@ ${creativeFreedomDirective}
       const selectedPersona = genrePersonas[genre] || genrePersonas.default;
       const selectedDNA = creativeDNA[genre] || creativeDNA.default;
       const presetDirective = buildPresetHardBindingDirective(fanficOptions, languageCode || 'ko');
+
+      const languageNamesAR: Record<string, string> = {
+        ko: 'Korean', en: 'English', jp: 'Japanese', es: 'Spanish',
+        pt: 'Portuguese', ph: 'Filipino', zh: 'Chinese', th: 'Thai', hi: 'Hindi', ru: 'Russian'
+      };
+      const outputLanguageAR = languageNamesAR[languageCode] || 'Korean';
       
       // ═══════════════════════════════════════════════════════════════
       // V680 PREVIEW BLUEPRINT SYSTEM - 2-Phase Generation
@@ -8456,6 +8462,11 @@ ${JSON.stringify(blueprint, null, 2)}
 
       const prompt = `${selectedPersona}
 
+[⚠️ CRITICAL LANGUAGE REQUIREMENT]
+You MUST write ALL responses in ${outputLanguageAR} language ONLY.
+Character names can remain in their original language, but ALL descriptions, situations, worldview, and plot MUST be written in ${outputLanguageAR}.
+This is a strict requirement - do NOT use any other language for the content.
+
 ${selectedDNA}
 ${factGuardRule}
 ${smartCleanDirective}
@@ -8503,6 +8514,8 @@ Write each of the following 4 items in 1-2 sentences:
    - Use conflictAxis="${blueprint.variationAxes.conflictAxis}" as conflict seed.
    - Use riskAxis="${blueprint.variationAxes.riskAxis}" as the risk dimension.
    - Use focusAxis="${blueprint.variationAxes.focusAxis}" as the narrative lens.
+
+[⚠️ REMINDER] Write ALL field values in ${outputLanguageAR}. Character names stay as-is, but ALL descriptions MUST be in ${outputLanguageAR}. Do NOT output placeholder text like "(in Korean)" - write actual content.
 
 Respond in JSON format:
 {
