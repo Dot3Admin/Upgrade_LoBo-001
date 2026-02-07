@@ -8473,15 +8473,36 @@ Respond in JSON format:
         }
       }
 
-      // [V2] LOCATION: must appear in output
+      // [V2] LOCATION: must appear in output (V680.DETAILLOCK3 expanded)
       if (c.location) {
         const locLower = c.location.toLowerCase();
-        const locVariants = [locLower];
         const locSynonyms: Record<string, string[]> = {
           '학원': ['학교', '교실', '학원', '캠퍼스', '자습실', '강의실', '복도', '시험', '수업', '과외', '등교', '하교', '교문', '운동장', 'school', 'academy', 'classroom'],
-          '카페': ['카페', '커피숍', 'cafe', 'coffee'],
-          '병원': ['병원', '의원', 'hospital', 'clinic'],
-          '회사': ['회사', '사무실', '오피스', 'office', 'company'],
+          '학교': ['학교', '교실', '학원', '캠퍼스', '강의실', '복도', '수업', 'school', 'academy', 'classroom'],
+          '카페': ['카페', '커피숍', '커피', 'cafe', 'coffee'],
+          '병원': ['병원', '의원', '응급실', '진료실', '수술실', 'hospital', 'clinic'],
+          '회사': ['회사', '사무실', '오피스', '직장', '출근', '퇴근', '팀장', 'office', 'company', 'workplace'],
+          '오피스': ['오피스', '사무실', '회사', '직장', '출근', '퇴근', '책상', '회의실', 'office', 'company', 'workplace'],
+          '사무실': ['사무실', '오피스', '회사', '직장', 'office', 'company'],
+          '집': ['집', '자택', '거실', '방', '침대', '부엌', '현관', '아파트', '원룸', 'home', 'house', 'apartment'],
+          '자취방': ['자취방', '자취', '원룸', '방', '집', '부엌', '냉장고', '침대', '현관문'],
+          '기숙사': ['기숙사', '기숙', '방', '룸메이트', '공용', 'dorm', 'dormitory'],
+          '궁전': ['궁전', '궁', '왕궁', '대전', '후궁', '내전', 'palace', 'castle'],
+          '성': ['성', '성벽', '탑', '왕성', '요새', 'castle', 'fortress'],
+          '섬': ['섬', '해변', '바다', '모래', '항구', '등대', 'island'],
+          '도시': ['도시', '거리', '빌딩', '네온', '골목', '교차로', 'city', 'urban', 'street'],
+          '시골': ['시골', '마을', '논', '밭', '들판', '시냇물', 'rural', 'village', 'countryside'],
+          '바다': ['바다', '해변', '파도', '모래', '갯바람', '항구', '등대', 'sea', 'ocean', 'beach'],
+          '숲': ['숲', '나무', '이끼', '덤불', '산길', '계곡', 'forest', 'woods'],
+          '지하철': ['지하철', '전철', '역', '플랫폼', '열차', '환승', 'subway', 'metro', 'station'],
+          '호텔': ['호텔', '객실', '로비', '투숙', '체크인', 'hotel', 'room'],
+          '클럽': ['클럽', 'DJ', '플로어', '바', '음악', '춤', 'club', 'dance'],
+          '바': ['바', '술집', '칵테일', '위스키', '카운터', '바텐더', 'bar', 'pub'],
+          '도서관': ['도서관', '책', '서가', '열람실', '사서', 'library'],
+          '연습실': ['연습실', '연습', '댄스', '거울', '스튜디오', 'practice room', 'studio'],
+          '무대': ['무대', '공연', '콘서트', '조명', '관객', '백스테이지', 'stage', 'concert'],
+          '전장': ['전장', '전쟁', '전투', '진지', '참호', 'battlefield', 'war'],
+          '우주': ['우주', '우주선', '행성', '궤도', '무중력', 'space', 'spaceship'],
         };
         const synonyms = locSynonyms[locLower] || [locLower];
         const locFound = synonyms.some((s: string) => combined.includes(s.toLowerCase()));
@@ -8503,6 +8524,26 @@ Respond in JSON format:
           '회사물': ['회사', '사무실', '직장', '상사', '부하', '출근', '퇴근', 'office', 'company'],
           '병원물': ['병원', '의사', '간호사', '환자', '진료', 'hospital', 'doctor'],
           '군대물': ['군대', '군인', '부대', '훈련', '전역', 'military', 'army'],
+          '라이벌': ['라이벌', '경쟁', '적수', '맞수', '대결', '대립', '견제', '승부', 'rival', 'competition', 'compete'],
+          '삼각관계': ['삼각', '세 사람', '질투', '양다리', '사이에서', '선택', '제3자', '셋', '다른 사람', '좋아하는 사람', '다른 여자', '다른 남자', '선배', '지연', 'triangle', 'love triangle', 'three', 'jealous', 'another'],
+          '재회': ['재회', '다시 만', '돌아오', '돌아왔', '오랜만', '그리움', '다시 보', 'reunion', 'meet again', 'return'],
+          '금지된 사랑': ['금지', '허락', '안 되는', '불가능', '위험한 사랑', '넘어서', 'forbidden', 'taboo', 'prohibited'],
+          '집착': ['집착', '놓지 못', '놓을 수', '강박', '독점', '소유', '매달', '쫓아', '감시', '확인', '스토킹', '벗어나', '잡아', '붙잡', '통제', '스케줄', 'obsession', 'obsess', 'possess', 'stalk', 'control'],
+          '대리연애': ['대리', '대신', '가짜', '역할', '연기', 'proxy', 'substitute', 'surrogate'],
+          '짝사랑': ['짝사랑', '일방', '몰래 좋아', '바라보', '혼자', '마음을 숨', '좋아하', '고백하지', '고백', '멀리서', '숨겨', 'unrequited', 'one-sided', 'crush', 'secret love'],
+          '불륜': ['불륜', '바람', '외도', '금지된', '비밀', '숨기', '들통', 'affair', 'infidelity', 'cheat'],
+          '동거': ['동거', '함께 살', '같이 살', '한집', '룸메이트', '공간', 'living together', 'cohabit', 'roommate'],
+          '시간여행': ['시간여행', '시간', '과거', '미래', '타임', '되돌', '이동', 'time travel', 'time slip', 'temporal'],
+          '환생': ['환생', '전생', '다시 태어', '윤회', '기억', '전세', 'reincarnation', 'rebirth', 'past life'],
+          '능력자물': ['능력', '초능력', '힘', '각성', '특수', '마법', '파워', 'ability', 'power', 'superpower'],
+          '복수극': ['복수', '보복', '앙갚음', '되갚', '원한', '은원', 'revenge', 'vengeance', 'payback'],
+          '신분차이': ['신분', '계급', '격차', '지위', '귀족', '평민', '가문', 'class difference', 'status', 'nobility'],
+          '정략결혼': ['정략', '결혼', '약혼', '혼약', '집안', '가문', '합의', 'arranged marriage', 'political marriage'],
+          '후회남': ['후회', '놓친', '뒤늦게', '알아차', '그때', '돌이킬', 'regret', 'too late', 'realize'],
+          '계약결혼': ['계약', '결혼', '합의', '조건', '기간', '위장', 'contract marriage', 'fake marriage'],
+          '빙의': ['빙의', '몸이 바뀌', '다른 사람', '영혼', '깨어나', '낯선 몸', 'possession', 'body swap', 'soul'],
+          '폭군': ['폭군', '독재', '잔인', '두려움', '공포', '지배', 'tyrant', 'tyranny', 'despot'],
+          '선결혼후사랑': ['결혼 후', '사랑이 싹', '처음엔 무관심', '서서히', '점점', 'marriage first', 'love after marriage'],
         };
         const tropeLower = c.trope.toLowerCase();
         const keywords = tropeKeywordMap[tropeLower] || tropeLower.split(/[,/\s]+/).filter((w: string) => w.length > 1);
@@ -8539,11 +8580,25 @@ Respond in JSON format:
       if (c.relationship) {
         const relLower = c.relationship.toLowerCase();
         const relKeywordMap: Record<string, string[]> = {
-          '라이벌': ['라이벌', '경쟁', '맞수', '대립', '견제', '순위', '시험', '평가', '대결', 'rival', 'competition'],
-          '선후배': ['선배', '후배', 'senior', 'junior'],
-          '소꿉친구': ['소꿉', '어릴 적', '유치원', '오랜 친구'],
-          '동료': ['동료', '같은 팀', '파트너', 'colleague'],
-          '상사부하': ['상사', '부하', '팀장', '사원'],
+          '라이벌': ['라이벌', '경쟁', '맞수', '대립', '견제', '순위', '시험', '평가', '대결', '적수', '승부', 'rival', 'competition', 'compete'],
+          '선후배': ['선배', '후배', '학번', '기수', 'senior', 'junior'],
+          '소꿉친구': ['소꿉', '어릴 적', '유치원', '오랜 친구', '어린 시절', '같이 자란', 'childhood friend'],
+          '동료': ['동료', '같은 팀', '파트너', '동기', 'colleague', 'coworker', 'partner'],
+          '상사부하': ['상사', '부하', '팀장', '사원', '부장', '과장', '대리', '인턴', 'boss', 'subordinate'],
+          '짝사랑': ['짝사랑', '일방', '몰래 좋아', '바라보', '혼자', '마음을 숨', '좋아하', '고백', '멀리서', '숨겨', '몰래', 'unrequited', 'one-sided', 'crush', 'secret love'],
+          '연인': ['연인', '사귀', '커플', '남친', '여친', '애인', '교제', '사랑', '키스', '손잡', '포옹', '그녀', '그의', '연애', '데이트', 'lover', 'couple', 'dating', 'boyfriend', 'girlfriend', 'love', 'kiss'],
+          '부부': ['부부', '남편', '아내', '결혼', '배우자', '신혼', '이혼', '가정', '반지', 'husband', 'wife', 'married', 'spouse', 'wedding'],
+          '불륜': ['불륜', '바람', '외도', '금지된', '비밀', '숨기', 'affair', 'infidelity'],
+          '원나잇': ['원나잇', '하룻밤', '우연', '실수', '모르는 사이', 'one night', 'one-night'],
+          '형제자매': ['형제', '자매', '오빠', '언니', '동생', '누나', '형', 'sibling', 'brother', 'sister'],
+          '친구': ['친구', '우정', '베프', '단짝', '절친', 'friend', 'friendship', 'bestie', 'BFF'],
+          '약혼자': ['약혼', '약혼자', '결혼 예정', '청혼', '반지', 'fiance', 'engaged', 'engagement'],
+          '주종': ['주종', '주인', '하인', '충성', '종', '시중', '시종', 'master', 'servant', 'lord'],
+          '스승제자': ['스승', '제자', '사부', '배우', '가르치', '수련', 'master', 'disciple', 'teacher', 'student'],
+          '의뢰인': ['의뢰', '고객', '클라이언트', '의뢰인', '계약', 'client', 'commission'],
+          '적': ['적', '원수', '복수', '증오', '앙숙', '적대', 'enemy', 'nemesis', 'foe'],
+          '이웃': ['이웃', '옆집', '같은 동네', '같은 층', 'neighbor', 'next door'],
+          '동거인': ['동거', '함께 살', '같이 살', '한집', '룸메이트', 'roommate', 'housemate', 'living together'],
         };
         const keywords = relKeywordMap[relLower] || [relLower];
         const relFound = keywords.some((kw: string) => combined.includes(kw.toLowerCase()));
@@ -8572,6 +8627,8 @@ Respond in JSON format:
     let scenarioData: any = null;
     let lastViolations: string[] = [];
     let retryCount = 0;
+    let bestCandidate: { data: any; violationCount: number; violations: string[] } | null = null;
+    let lines_validationPassed = false;
 
     for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
       const currentPrompt = attempt === 0 ? prompt : `${prompt}
@@ -8599,17 +8656,25 @@ Fix ALL violations above. Strictly adhere to the blueprint constraints.`;
 
       if (validation.valid) {
         scenarioData = parsed;
+        lines_validationPassed = true;
         console.log(`[V680.8 ${callerEndpoint}] Constraint validation PASSED on attempt ${attempt + 1}`);
         retryCount = attempt;
         break;
       } else {
         console.warn(`[V680.8 ${callerEndpoint}] Constraint validation FAILED on attempt ${attempt + 1}:`, validation.violations);
         lastViolations = validation.violations;
+        if (!bestCandidate || validation.violations.length < bestCandidate.violationCount) {
+          bestCandidate = { data: parsed, violationCount: validation.violations.length, violations: validation.violations };
+        }
         scenarioData = parsed;
         retryCount = attempt + 1;
       }
     }
 
+    if (bestCandidate && !lines_validationPassed) {
+      scenarioData = bestCandidate.data;
+      console.warn(`[V680.8 ${callerEndpoint}] All retries failed. Using best candidate with ${bestCandidate.violationCount} violation(s): ${bestCandidate.violations.join(', ')}`);
+    }
     if (!scenarioData) {
       throw new Error('[V680.8] Failed to generate valid preview after retries');
     }
