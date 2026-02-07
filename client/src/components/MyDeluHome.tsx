@@ -215,6 +215,7 @@ export function MyDeluHome({
     keyScene: "",
     tension: "",
   });
+  const [v680Debug, setV680Debug] = useState<{ engineVersion?: string; debugEndpoint?: string; promptFingerprint?: string } | null>(null);
   
   // AI 자동 생성 관련 상태
   const [isAiGenerating, setIsAiGenerating] = useState(false);
@@ -430,6 +431,12 @@ export function MyDeluHome({
           keyScene: data.keyScene || "",
           tension: data.tension || "",
         });
+        setV680Debug({
+          engineVersion: data.engineVersion,
+          debugEndpoint: data.debugEndpoint,
+          promptFingerprint: data.promptFingerprint,
+        });
+        console.log(`[V680.UI] Engine: ${data.engineVersion}, Endpoint: ${data.debugEndpoint}, Fingerprint: ${data.promptFingerprint}`);
         setLastGeneratedHash(currentHash);
       }
     } catch (error) {
@@ -1188,6 +1195,11 @@ export function MyDeluHome({
                         data-testid="input-tension"
                       />
                     </div>
+                    {v680Debug && import.meta.env.DEV && (
+                      <div className="mt-2 px-3 py-1.5 rounded-lg text-[10px] font-mono text-[#B8AFD1]/60 bg-[#1A1A2E]/50" data-testid="v680-debug-badge">
+                        {v680Debug.engineVersion} | {v680Debug.debugEndpoint} | {v680Debug.promptFingerprint}
+                      </div>
+                    )}
                   </div>
                 )}
               </div>
