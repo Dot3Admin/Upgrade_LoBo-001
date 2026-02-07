@@ -1,5 +1,12 @@
 import { storage } from "./storage";
-import bcrypt from "bcrypt";
+let _bcryptSeed: typeof import("bcrypt").default | null = null;
+const getBcryptSeed = async () => {
+  if (_bcryptSeed === null) {
+    try { _bcryptSeed = (await import("bcrypt")).default; }
+    catch { _bcryptSeed = null as any; }
+  }
+  return _bcryptSeed;
+};
 
 interface TestUser {
   username: string;
@@ -215,7 +222,7 @@ export async function seedTestUsers() {
       }
       
       // 비밀번호 해시
-      const hashedPassword = await bcrypt.hash(user.password, 10);
+      const bcryptMod = await getBcryptSeed(); if (!bcryptMod) throw new Error("bcrypt not available"); const hashedPassword = await bcryptMod.hash(user.password, 10);
       
       // 사용자 생성
       await storage.createUser({

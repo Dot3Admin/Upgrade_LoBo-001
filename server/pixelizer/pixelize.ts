@@ -1,4 +1,10 @@
-import sharp from 'sharp';
+let _sharpModule: typeof import("sharp") | null = null;
+const getSharp = async () => {
+  if (!_sharpModule) {
+    try { _sharpModule = await import("sharp"); } catch { _sharpModule = null; }
+  }
+  return _sharpModule?.default ?? null;
+};
 
 export interface PixelizeOptions {
   targetSize?: number;
@@ -16,6 +22,8 @@ export async function pixelize(
   inputBuffer: Buffer,
   options: PixelizeOptions = {}
 ): Promise<Buffer> {
+  const sharp = await getSharp();
+  if (!sharp) throw new Error("sharp not available");
   const opts = { ...DEFAULT_OPTIONS, ...options };
   
   let image = sharp(inputBuffer);
@@ -30,8 +38,9 @@ export async function pixelize(
   if (opts.centerContent) {
     image = await centerAndCrop(image, opts.targetSize);
   } else {
+    const sharpMod = await getSharp();
     image = image.resize(opts.targetSize, opts.targetSize, {
-      kernel: sharp.kernel.nearest,
+      kernel: sharpMod!.kernel.nearest,
       fit: 'contain',
       background: { r: 0, g: 0, b: 0, alpha: 0 },
     });
@@ -45,9 +54,11 @@ export async function pixelize(
 }
 
 async function removeNearWhiteBackground(
-  image: sharp.Sharp,
+  image: any,
   threshold: number
-): Promise<sharp.Sharp> {
+): Promise<any> {
+  const sharp = await getSharp();
+  if (!sharp) throw new Error("sharp not available");
   const { data, info } = await image
     .raw()
     .ensureAlpha()
@@ -76,9 +87,11 @@ async function removeNearWhiteBackground(
 }
 
 async function centerAndCrop(
-  image: sharp.Sharp,
+  image: any,
   targetSize: number
-): Promise<sharp.Sharp> {
+): Promise<any> {
+  const sharp = await getSharp();
+  if (!sharp) throw new Error("sharp not available");
   const { data, info } = await image
     .raw()
     .ensureAlpha()
@@ -147,6 +160,8 @@ export async function savePixelizedAsset(
   outputPath: string,
   options: PixelizeOptions = {}
 ): Promise<string> {
+  const sharp = await getSharp();
+  if (!sharp) throw new Error("sharp not available");
   const pixelized = await pixelize(inputBuffer, options);
   
   await sharp(pixelized).toFile(outputPath);

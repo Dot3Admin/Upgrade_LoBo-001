@@ -2,7 +2,14 @@ import passport from "passport";
 import { Strategy as LocalStrategy } from "passport-local";
 import { Express } from "express";
 import session from "express-session";
-import bcrypt from "bcrypt";
+let _bcrypt: typeof import("bcrypt").default | null = null;
+const getBcrypt = async () => {
+  if (_bcrypt === null) {
+    try { _bcrypt = (await import("bcrypt")).default; }
+    catch { console.warn("[NATIVE] bcrypt not available - password hashing disabled"); _bcrypt = null as any; }
+  }
+  return _bcrypt;
+};
 import { storage } from "./storage";
 import { User as SelectUser } from "@shared/schema";
 import connectPg from "connect-pg-simple";
@@ -15,10 +22,14 @@ declare global {
 }
 
 async function hashPassword(password: string) {
+  const bcrypt = await getBcrypt();
+  if (!bcrypt) throw new Error("bcrypt not available");
   return await bcrypt.hash(password, 10);
 }
 
 async function comparePasswords(supplied: string, stored: string) {
+  const bcrypt = await getBcrypt();
+  if (!bcrypt) throw new Error("bcrypt not available");
   return await bcrypt.compare(supplied, stored);
 }
 

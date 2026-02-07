@@ -5,7 +5,13 @@ import multer from "multer";
 import path from "path";
 import { fileURLToPath } from "url";
 import fs from "fs";
-import sharp from "sharp";
+let _sharpModule: typeof import("sharp") | null = null;
+const getSharp = async () => {
+  if (!_sharpModule) {
+    try { _sharpModule = await import("sharp"); } catch { _sharpModule = null; }
+  }
+  return _sharpModule?.default ?? null;
+};
 import { storage } from "./storage";
 import { cache } from "./cache";
 import { setupAuth, isAuthenticated } from "./auth";
@@ -4879,7 +4885,7 @@ Respond with pure JSON only. No other text, just pure JSON.`;
       }
 
       // Process and resize image to 64x64 pixels using Sharp
-      await sharp(req.file.path)
+      const _sharp = await getSharp(); if (!_sharp) throw new Error("sharp not available"); await _sharp(req.file.path)
         .resize(64, 64, {
           fit: 'cover',
           position: 'center'
