@@ -8109,10 +8109,10 @@ BBC, NHK, KBS 스페셜급의 심층 다큐멘터리를 제작해온 경력 20�
 • 예상치 못한 동맹/배신: 진영 논리를 깨는 반전`,
         
         fanfic: `[Creative DNA - 팬픽 흥행 요소]
-• 운명적 만남/재회: 시공을 초월한 인연의 끈
-• 밀당과 케미: 긴장감 있는 신경전과 설렘
-• 갭 모에: 공식 이미지와 반대되는 숨겨진 면모
-• 상황극: "만약 둘이 ~한다면?" 설정의 매력`,
+• 감정의 긴장: 캐릭터 간 해소되지 않은 감정선
+• 밀당과 케미: 서로를 의식하는 미묘한 신경전
+• 갭 모에: 겉과 속이 다른 의외의 면모 발견
+• 유저 프리셋을 기반으로 상황을 구체화할 것`,
         
         comedy: `[Creative DNA - 코미디 흥행 요소]
 • 허세와 추락: 뻔뻔함이 무너지는 순간의 카타르시스
@@ -8316,12 +8316,13 @@ Do NOT use generic or default values. Instead:
 3. Be BOLD and INVENTIVE - surprise the reader with creative choices.
 4. Ensure the creative elements ENHANCE the story's emotional impact.
 
-Examples of creative interpretation:
-• If Location is null → Choose a visually striking, emotionally resonant setting (e.g., "rain-soaked rooftop at midnight", "abandoned greenhouse", "neon-lit underground club")
-• If Era is null → Select a time period that maximizes dramatic tension for the story
-• If Trope is null → Weave in compelling narrative devices that fit the characters' dynamics
+Rules for unspecified fields:
+• Derive settings from the LOCKED fields above and the genre context. Do NOT invent settings that contradict locked values.
+• Vary your choices across generations — avoid repeating the same era, location, or trope pattern.
+• If modern/daily-life genre is set, use contemporary everyday settings (school, office, café, apartment, etc.).
+• NEVER default to fantasy, historical war, or abandoned/ruined settings unless the genre explicitly requires it.
 
-Remember: Empty fields are an INVITATION for your creative brilliance, not a limitation.
+Remember: Empty fields must be CONSISTENT with locked presets, not an excuse to override them.
 ` : '';
 
         const lockedFields = [];
@@ -8391,29 +8392,35 @@ This content is for adults only. Actively reflect the following elements in core
 - Suppressed emotions → Express through delicate physical contact or explosive actions
 - Adult web novel grammar: Metaphorical yet vivid sensory descriptions
 
-Example settings:
-- "Body heat and fragrance felt in a cramped space where two people are accidentally trapped alone"
-- "The wall of reason collapsed by alcohol, subtle trembling transmitted through every touch"
-- "Dangerous physical contact that started from misunderstanding, desire that cannot be hidden in roughening breath"
+Generation rules:
+- Derive the sensual scenario from the LOCKED preset fields (era, location, trope, relationship).
+- Vary the sensory focus (smell, touch, sound) and psychological trigger each time — never repeat the same pattern.
+- The setting must be consistent with the selected genre and era. Do NOT default to generic tropes.
 
-Suggest thrilling and stimulating settings characteristic of adult web novels.` : ''}
+Generate a unique, preset-consistent adult scenario.` : ''}
 ───────────────────────────────
 
-Based on the above information 흥미진진한 시나리오의 세부 설정을 생성하세요.
+Based on the above information, generate scenario details.
+
+⚠️ CRITICAL CONSTRAINT: All generated fields MUST be 100% consistent with the LOCKED WORLD SETTINGS above.
+- If Era is locked to a modern period → Time/Location/Worldview MUST be contemporary. NEVER use historical, fantasy, or war settings.
+- If Location is locked → The generated location must be a specific variant within that constraint, not a completely different place.
+- If Trope is locked → The plot must organically incorporate that trope as its central device.
+- ANTI-REPETITION: Vary your output each time. Do NOT converge on the same patterns across multiple generations.
 
 Write each of the following 4 items in 1-2 sentences:
 
 1. **Time (시간)**: 시나리오가 발생하는 시간적 배경
-   - Stage Direction을 포함하세요: "(어떤 분위기의 공간에서...)"
+   - Must match the LOCKED era/time preset. Stage Direction을 포함하세요: "(어떤 분위기의 공간에서...)"
    
 2. **Location (장소)**: 대화가 이루어지는 장소
-   - 구체적이고 시각적인 묘사를 포함하세요
+   - Must match the LOCKED location preset. 구체적이고 시각적인 묘사를 포함하세요.
    
 3. **Worldview (세계관)**: 시나리오의 배경이 되는 세계 상황
-   - 핵심 상황이 왜 갈등이 되는지 맥락을 제공하세요
+   - Must be grounded in the LOCKED genre/era. 핵심 상황이 왜 갈등이 되는지 맥락을 제공하세요.
    
 4. **Plot (플롯)**: 기승전결 구조로 대화 전개를 설계하세요
-   - Dialogue Beats 예시를 포함하세요: "A가 '...'라고 말하자 B는..."
+   - Must incorporate the LOCKED trope. A와 B의 행동/대사로 전개를 구체적으로 설계하세요.
 
 Respond in JSON format:
 {
@@ -8549,18 +8556,18 @@ Respond in JSON format:
         worldview: 'Worldview: The world situation and context of conflict that serves as the background of the scenario. Write 1-2 sentences.',
         plot: 'Plot: Design the dialogue progression with a beginning-development-climax-conclusion structure. Write 2-3 sentences.',
         // V648.1 + V651: Title with {{CHAR_N}} placeholders - NEVER use actual character names (including romanized/English forms)
-        title: 'Title: Create a creative story title. ⚠️ CRITICAL RULES: (1) You MUST use {{CHAR_1}}, {{CHAR_2}}, etc. placeholders instead of actual character names. (2) NEVER write actual character names in any language (Korean, English, romanized, etc.). (3) FORBIDDEN examples: "MINSOO", "민수", "Minsoo", "ミンス" - use {{CHAR_1}} instead. (4) SPECIAL RULE: If a character is "나" (self-insert), write "나" directly WITHOUT any placeholder or parentheses - e.g., "나와 {{CHAR_2}}의 로맨스" NOT "{{CHAR_1}}와 {{CHAR_2}}의 로맨스". (5) Example: "나와 {{CHAR_2}}의 위험한 동거" or "{{CHAR_1}}의 비밀". Write 1 sentence.'
+        title: 'Title: Create a creative story title. ⚠️ CRITICAL RULES: (1) You MUST use {{CHAR_1}}, {{CHAR_2}}, etc. placeholders instead of actual character names. (2) NEVER write actual character names in any language (Korean, English, romanized, etc.). (3) SPECIAL RULE: If a character is "나" (self-insert), write "나" directly WITHOUT any placeholder. (4) Format: {{CHAR_1}}와/과 {{CHAR_2}}의 [keyword] — vary the keyword each time. Write 1 sentence.'
       };
       
       // V521.3 + V575: Dropdown custom field descriptions in English
       const dropdownDescriptions: Record<string, string> = {
-        relationship: 'relationshipCustom: A unique and specific relationship between two characters. Example: "Raised together in the same orphanage", "A prince hiding his identity and a maid who does not know him". Write 1 sentence.',
-        location: 'locationCustom: The specific background location where the story unfolds. Example: "A ruined magic academy", "A secret underground laboratory". Write 1 sentence.',
-        time: 'timeCustom: The temporal setting of the story. Example: "1000 years in the future after magic disappeared", "Late Joseon era secret inspector period". Write 1 sentence.',
-        hook: 'hookCustom: A unique setting or trigger that captivates readers. Example: "A fairy who grants one last wish before death", "A curse that allows reading enemy memories". Write 1 sentence.',
-        trope: 'tropeCustom: Clichés or devices to use in the story. Example: "Soul swap", "Memory manipulation", "Red thread of fate". Write 1 sentence.',
-        tone: 'toneCustom: The overall atmosphere of the story. Example: "Calm but heartbreaking", "Cheerful and chaotic", "Dark and sorrowful". Write 1-2 words.',
-        style: 'styleCustom: Narrative style. Example: "Poetic and sensory", "Fast-paced action-focused", "Delicate psychological description". Write 1-2 words.'
+        relationship: 'relationshipCustom: A unique and specific relationship between two characters. Must directly reflect the user-selected preset genre/era/trope. Write 1 sentence.',
+        location: 'locationCustom: The specific background location where the story unfolds. Must be consistent with the selected era and genre. Write 1 sentence.',
+        time: 'timeCustom: The temporal setting of the story. Must match the user-selected era preset exactly. Write 1 sentence.',
+        hook: 'hookCustom: A unique setting or trigger that captivates readers. Must fit naturally within the selected genre and trope constraints. Write 1 sentence.',
+        trope: 'tropeCustom: A narrative device to use in the story. Must align with the user-selected trope preset. Write 1 sentence.',
+        tone: 'toneCustom: The overall atmosphere of the story. Must match the user-selected tone preset. Write 1-2 words.',
+        style: 'styleCustom: Narrative style. Must complement the selected genre and tone. Write 1-2 words.'
       };
       
       // JSON 응답 키 구성
@@ -8626,16 +8633,21 @@ This is adult-only content. Actively reflect the following elements in coreSitua
 - Suppressed emotions → Delicate physical contact or explosive actions
 - Adult web novel style: Metaphorical yet vivid sensory descriptions
 
-Example settings:
-- "Body heat and fragrance felt trapped alone together in cramped space"
-- "Wall of reason collapsed by alcohol, subtle trembling through every touch"
-- "Dangerous physical contact from misunderstanding, desire in roughening breath"
+Generation rules:
+- Derive the sensual scenario from the LOCKED preset fields (era, location, trope, relationship).
+- Vary the sensory focus and psychological trigger each time — never repeat the same pattern.
+- The setting must be consistent with the selected genre and era.
 
-Suggest thrilling settings characteristic of adult web novels.` : ''}
+Generate a unique, preset-consistent adult scenario.` : ''}
 ${existingInfo ? `\n[USER ALREADY PROVIDED SETTINGS - Connect coherently with this content]\n${existingInfo}` : ''}
 
-[WRITING REQUEST]
-Please fill in only the following empty fields. Write content that naturally connects with what the user has already entered.
+[WRITING REQUEST - PRESET BINDING]
+Please fill in only the following empty fields.
+⚠️ CRITICAL: All generated content MUST be 100% consistent with the user's LOCKED preset fields above.
+- If the user selected a modern era → NEVER generate historical/fantasy/war settings.
+- If the user selected a specific location type → generate a variant within that type.
+- If the user selected a trope → the coreSituation/plot MUST center on that trope.
+- ANTI-REPETITION: Each generation must produce distinctly different content. Vary settings, conflicts, and emotional angles.
 Suggest creative and interesting settings that fit the genre (${genre}).
 
 ${fieldsToGenerate}
@@ -8948,12 +8960,12 @@ This is adult-only content. Actively reflect the following elements in coreSitua
 - Suppressed emotions → Delicate physical contact or explosive actions
 - Adult web novel style: Metaphorical yet vivid sensory descriptions
 
-Example settings:
-- "Body heat and fragrance felt trapped alone together in cramped space"
-- "Wall of reason collapsed by alcohol, subtle trembling through every touch"
-- "Dangerous physical contact from misunderstanding, desire in roughening breath"
+Generation rules:
+- Derive the sensual scenario from the LOCKED preset fields (era, location, trope, relationship).
+- Vary the sensory focus and psychological trigger each time — never repeat the same pattern.
+- The setting must be consistent with the selected genre and era.
 
-Suggest thrilling settings characteristic of adult web novels.` : ''}
+Generate a unique, preset-consistent adult scenario.` : ''}
 주제: ${topic || 'Free conversation'}
 배경 설정:
 - 시간: ${currentSettings?.time || 'TBD'}
@@ -9542,7 +9554,7 @@ Based on the above information and the **${modeConfigEn.name}** development mode
 Write ALL content in ${outputLanguage}:
 
 {
-  "title": "Creative title using {{CHAR_1}}, {{CHAR_2}} placeholders - EXCEPTION: If character is 나 (self-insert), write 나 directly without placeholder. Example: 나와 {{CHAR_2}}의 로맨스",
+  "title": "Creative title using {{CHAR_1}}, {{CHAR_2}} placeholders. If character is 나 (self-insert), write 나 directly. Format: {{CHAR_1}}와/과 {{CHAR_2}}의 [keyword]",
   "coreSituation": "The core situation to portray in this Scene (1-2 sentences, reflecting ${modeConfigEn.name} approach, in ${outputLanguage})",
   "time": "Specific time setting",
   "location": "Atmospheric location setting",
