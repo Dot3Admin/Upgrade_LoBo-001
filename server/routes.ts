@@ -8111,6 +8111,61 @@ export async function setupDocumentFix(app: Express) {
     return fallback;
   };
 
+  // ═══════════════════════════════════════════════════════════════
+  // V680.4: User Profile Bias Weighting System
+  // Profile info → directional bias (NOT deterministic settings)
+  // ProfileBiasWeight: 0.0~0.5, never overrides variationAxes
+  // ═══════════════════════════════════════════════════════════════
+  const buildProfileBias = (userProfile?: { age?: number; gender?: string; occupation?: string }): {
+    weight: number;
+    preferredDirections: string[];
+    forbiddenDecisions: string;
+  } => {
+    if (!userProfile) return { weight: 0.0, preferredDirections: [], forbiddenDecisions: 'none' };
+
+    const { age, gender, occupation } = userProfile;
+    const filledCount = [age, gender, occupation].filter(v => v != null && v !== '').length;
+
+    if (filledCount === 0) return { weight: 0.0, preferredDirections: [], forbiddenDecisions: 'none' };
+
+    const weight = filledCount === 1 ? 0.3 : Math.min(0.5, 0.3 + (filledCount - 1) * 0.1);
+    const directions: string[] = [];
+
+    if (age != null) {
+      if (age >= 30) {
+        const pool30 = ['reunion', 'past-connection', 'late-choice', 'lost-opportunity', 'second-chance', 'regret-revisited'];
+        directions.push(pool30[Math.floor(Math.random() * pool30.length)]);
+      } else {
+        const poolUnder30 = ['first-experience', 'impulsive-choice', 'ongoing-tension', 'youthful-recklessness', 'forbidden-curiosity'];
+        directions.push(poolUnder30[Math.floor(Math.random() * poolUnder30.length)]);
+      }
+    }
+
+    if (occupation && typeof occupation === 'string' && occupation.trim()) {
+      const occLower = occupation.toLowerCase();
+      const pressureMap: Record<string, string[]> = {
+        office: ['responsibility-pressure', 'reputation-stake', 'hierarchy-tension'],
+        artist: ['reputation-exposure', 'talent-drain', 'public-scrutiny'],
+        student: ['time-pressure', 'exam-crisis', 'guardian-gaze'],
+        teacher: ['duty-conflict', 'boundary-blur', 'authority-weight'],
+        doctor: ['life-stakes', 'ethical-boundary', 'exhaustion-pressure'],
+        engineer: ['deadline-crunch', 'precision-obsession', 'team-friction'],
+        writer: ['creative-block', 'public-exposure', 'identity-blur'],
+        default: ['professional-pressure', 'work-life-tension', 'status-anxiety']
+      };
+      const matchedKey = Object.keys(pressureMap).find(k => k !== 'default' && occLower.includes(k)) || 'default';
+      const pressures = pressureMap[matchedKey];
+      directions.push(pressures[Math.floor(Math.random() * pressures.length)]);
+    }
+
+    if (gender && typeof gender === 'string' && gender.trim()) {
+      directions.push('power-dynamics-aware');
+    }
+
+    console.log(`[V680.4] ProfileBias built: weight=${weight}, directions=[${directions.join(', ')}], fields=${filledCount}`);
+    return { weight, preferredDirections: directions.slice(0, 3), forbiddenDecisions: 'none' };
+  };
+
     // 🎬 V140.0: Ultimate Creator Engine with 5-Tier Fanfic Options
   // Genre Persona + Creative DNA + Smart Clean + Professional Finishing + 기승전결 Output
   // + Dynamic Prompt Assembly based on Tone/Style/Plot/Genre/Trope
@@ -8123,7 +8178,8 @@ export async function setupDocumentFix(app: Express) {
         embedCode,
         // 📖 V140.0: 5-Tier Fanfic Options
         fanficOptions,
-        languageCode 
+        languageCode,
+        userProfile: rawUserProfile
       } = req.body;
       
       console.log(`[🎬 V104.0] Scenario auto-recommend request:`, { characters, topic: topic?.substring(0, 50), genre });
@@ -8471,6 +8527,11 @@ ${creativeFreedomDirective}
           is18Plus: !!adultContent
         },
         variationAxes: selectedAxes,
+        profileBias: buildProfileBias(rawUserProfile ? {
+          age: typeof rawUserProfile.age === 'number' ? rawUserProfile.age : undefined,
+          gender: typeof rawUserProfile.gender === 'string' ? rawUserProfile.gender : undefined,
+          occupation: typeof rawUserProfile.occupation === 'string' ? rawUserProfile.occupation : undefined
+        } : undefined),
         preview: {
           opening: {
             mustMention: ['era', 'location', 'inciting'].filter(k => {
@@ -8495,6 +8556,7 @@ ${creativeFreedomDirective}
       console.log(`[V680 Blueprint] Generated:`, {
         lockedConstraints: Object.entries(blueprint.constraints).filter(([_, v]) => v).map(([k]) => k),
         variationAxes: blueprint.variationAxes,
+        profileBias: blueprint.profileBias,
         mustMention: blueprint.preview.opening.mustMention
       });
 
@@ -8528,6 +8590,15 @@ ${JSON.stringify(blueprint, null, 2)}
 - Each generation must explore a DIFFERENT facet of the variationAxes combination.
 - If constraints allow multiple interpretations, ALWAYS choose the least obvious one.
 - Vary sentence structure, opening phrases, and descriptive vocabulary every time.
+
+[PROFILE BIAS RULES - V680.4]
+- profileBias.weight indicates how much to consider the preferred directions (0.0 = ignore, 0.5 = moderate consideration).
+- profileBias.preferredDirections are SOFT HINTS only. They suggest narrative flavor, NOT specific plot points.
+- NEVER let profileBias override constraints or variationAxes.
+- NEVER force specific settings, era changes, or genre changes based on profile.
+- NEVER generate example sentences or specific dialogue from profile data.
+- Use profileBias as a tiebreaker when multiple creative choices are equally valid.
+- If profileBias.weight is 0.0, completely ignore the profileBias section.
 
 ═══════════════════════════════════════════════════════════════`;
 
