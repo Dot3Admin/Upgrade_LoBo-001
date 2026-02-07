@@ -6283,6 +6283,11 @@ export default function CallNAskUnified({
   // 🛡️ V673: 스트리밍 중 mutation 방지 가드 - 저장/공유/편집/이어쓰기/홈/보관함 비활성화
   const isStreamingActive = !!(hasFirstStreamChunk || isWaitingForResponse || latestStreamingKey);
 
+  // 🛡️ V673.2: useRef로 최신 isStreamingActive 값 동기화 - useCallback stale closure 방지
+  const isStreamingActiveRef = useRef(isStreamingActive);
+  useEffect(() => {
+    isStreamingActiveRef.current = isStreamingActive;
+  }, [isStreamingActive]);
 
   const deletedFanficIdsRef = useRef<Set<string>>(new Set());
 
@@ -6602,9 +6607,9 @@ export default function CallNAskUnified({
 
   // 수동 저장 함수 - watchModeTurns 또는 displayedMessages 사용
   const handleManualSave = useCallback(() => {
-    // 🛡️ V673: 스트리밍 중 저장 차단
-    if (isStreamingActive) {
-      console.log("[🛡️ V673] handleManualSave blocked - streaming active");
+    // 🛡️ V673.2: useRef 기반 스트리밍 가드 (stale closure 방지)
+    if (isStreamingActiveRef.current) {
+      console.log("[🛡️ V673] handleManualSave blocked - streaming active (ref)", { refValue: isStreamingActiveRef.current, closureValue: isStreamingActive });
       return false;
     }
     if (!selectedGenre) return false;
@@ -6828,8 +6833,8 @@ export default function CallNAskUnified({
   // 이전: hasUnsavedChanges && hasContent 둘 다 필요 -> 씬 생성 후 hasUnsavedChanges=false면 바로 리셋되는 버그
   const handleGoHomeWithCheck = useCallback(() => {
     // 🛡️ V673: 스트리밍 중 홈 이동 차단
-    if (isStreamingActive) {
-      console.log("[🛡️ V673] handleGoHomeWithCheck blocked - streaming active");
+    if (isStreamingActiveRef.current) {
+      console.log("[🛡️ V673] handleGoHomeWithCheck blocked - streaming active (ref)", { refValue: isStreamingActiveRef.current, closureValue: isStreamingActive });
       return;
     }
     const hasContent =
