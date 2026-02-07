@@ -8212,6 +8212,280 @@ export async function setupDocumentFix(app: Express) {
     return { weight, preferredDirections: directions.slice(0, 3), forbiddenDecisions: 'none' };
   };
 
+  // ═══════════════════════════════════════════════════════════════
+  // V680.8: Shared generateV680Preview() — Blueprint-driven preview
+  // Called by both /api/scenario/auto-recommend and /api/mydelu/ai-fields
+  // ═══════════════════════════════════════════════════════════════
+  const SERVER_START_TS = new Date().toISOString();
+
+  interface V680PreviewInput {
+    characters: string[];
+    genre?: string;
+    relationship?: string | null;
+    location?: string | null;
+    era?: string | null;
+    trigger?: string | null;
+    trope?: string | null;
+    mood?: string | null;
+    style?: string | null;
+    languageCode?: string;
+    userProfile?: { age?: number; gender?: string; occupation?: string };
+  }
+
+  interface V680PreviewResult {
+    opening: string;
+    mustSeeScene: string;
+    moodIntensity: string;
+    _blueprint: any;
+    engineVersion: string;
+    debugEndpoint: string;
+    debugBuild: {
+      gitLikeTag: string;
+      serverStartTs: string;
+      nodeEnv: string;
+      commitHint: string;
+    };
+  }
+
+  const generateV680Preview = async (input: V680PreviewInput, callerEndpoint: string): Promise<V680PreviewResult> => {
+    const {
+      characters, genre, relationship, location, era, trigger, trope, mood, style,
+      languageCode, userProfile
+    } = input;
+
+    const characterList = characters?.length > 0 ? characters.join(', ') : '등장인물 미정';
+    const langNames: Record<string, string> = {
+      ko: 'Korean', en: 'English', ja: 'Japanese', es: 'Spanish',
+      pt: 'Portuguese', ph: 'Filipino', zh: 'Chinese', th: 'Thai', hi: 'Hindi', ru: 'Russian'
+    };
+    const outputLanguage = langNames[languageCode || 'ko'] || 'Korean';
+
+    const conflictAxesList = ['misunderstanding', 'secret', 'contract', 'timeLimit', 'betrayal', 'rivalry', 'forbidden', 'sacrifice', 'identity', 'powerStruggle'];
+    const riskAxesList = ['relationshipBreak', 'socialRisk', 'selfConflict', 'exposure', 'loss', 'isolation', 'moral', 'trust'];
+    const focusAxesList = ['emotion', 'psychology', 'pressure', 'desire', 'guilt', 'obsession', 'loyalty', 'jealousy'];
+
+    const axesCacheKey = getBlueprintCacheKey(characters, genre);
+    const selectedAxes = pickUniqueAxes(conflictAxesList, riskAxesList, focusAxesList, axesCacheKey);
+
+    const blueprint = {
+      constraints: {
+        era: era || null,
+        location: location || null,
+        trope: trope || null,
+        relationship: relationship || null,
+        inciting: trigger || null,
+        tone: mood || null,
+        style: style || null,
+        genre: genre || null,
+        is18Plus: false
+      },
+      variationAxes: selectedAxes,
+      profileBias: buildProfileBias(userProfile),
+      preview: {
+        opening: {
+          mustMention: (['era', 'location', 'inciting'] as const).filter(k => {
+            const map: Record<string, any> = { era, location, inciting: trigger };
+            return map[k];
+          }),
+          avoid: [] as string[]
+        },
+        mustSeeScene: {
+          powerShift: 'A와 B의 관계 주도권이 뒤집히는 순간',
+          riskFlag: '이 장면이 실패하면 무엇을 잃는가',
+          sensoryFocus: '감각적으로 가장 강렬한 디테일 1개'
+        },
+        moodIntensity: {
+          moodBase: mood || 'dramatic',
+          intensityCurve: 'gradual-escalation',
+          afterEffect: '장면이 끝난 후 남는 감정의 여운'
+        }
+      }
+    };
+
+    console.log(`[V680.8 ${callerEndpoint}] Blueprint generated:`, {
+      lockedConstraints: Object.entries(blueprint.constraints).filter(([_, v]) => v).map(([k]) => k),
+      variationAxes: blueprint.variationAxes,
+      profileBias: { weight: blueprint.profileBias.weight }
+    });
+
+    const blueprintPromptSection = `
+═══════════════════════════════════════════════════════════════
+V680 PREVIEW BLUEPRINT (미리보기 설계도)
+═══════════════════════════════════════════════════════════════
+
+[BLUEPRINT JSON]
+${JSON.stringify(blueprint, null, 2)}
+
+[BLUEPRINT INTERPRETATION RULES]
+1. **constraints**: These are ABSOLUTE. Every generated field must conform to these values.
+   - If constraints.era is set -> time field MUST match this era exactly.
+   - If constraints.location is set -> location field MUST be within this setting.
+   - If constraints.trope is set -> plot MUST use this trope as the central device.
+   - If constraints.relationship is set -> character dynamics must reflect this relationship.
+
+2. **variationAxes**: Use these as creative variation seeds.
+   - conflictAxis="${blueprint.variationAxes.conflictAxis}" -> Build the central conflict around this axis.
+   - riskAxis="${blueprint.variationAxes.riskAxis}" -> The stakes/risk should revolve around this.
+   - focusAxis="${blueprint.variationAxes.focusAxis}" -> The narrative focus/lens should emphasize this.
+
+3. **preview.opening**: The opening sentence must naturally mention any constrained era, location, and inciting event.
+4. **preview.mustSeeScene**: Design the climactic moment with a power shift, clear risk, and one vivid sensory detail.
+5. **preview.moodIntensity**: Follow the mood base and escalation curve for emotional pacing.
+
+[ANTI-REPETITION RULES]
+- NEVER reuse the same conflict pattern, location detail, or plot structure across consecutive generations.
+- Each generation must explore a DIFFERENT facet of the variationAxes combination.
+- If constraints allow multiple interpretations, ALWAYS choose the least obvious one.
+- Vary sentence structure, opening phrases, and descriptive vocabulary every time.
+
+[PROFILE BIAS RULES - V680.4]
+- profileBias.weight indicates how much to consider preferred directions (0.0 = ignore, 0.5 = moderate).
+- preferredDirections are SOFT HINTS only.
+- NEVER let profileBias override constraints or variationAxes.
+═══════════════════════════════════════════════════════════════`;
+
+    const prompt = `You are a creative fiction writing assistant specializing in ${genre || 'romance'} stories.
+
+[⚠️ CRITICAL LANGUAGE REQUIREMENT]
+You MUST write ALL responses in ${outputLanguage} language ONLY.
+Character names can remain in their original language, but ALL descriptions MUST be in ${outputLanguage}.
+
+${blueprintPromptSection}
+
+[INPUT INFORMATION]
+Characters: ${characterList}
+Genre: ${genre || 'romance'}
+
+[OUTPUT FORMAT - Generate exactly 3 fields]
+
+1. **opening** (2~3 sentences):
+   - Introduce the initial situation: who, where, when, and the atmosphere.
+   - Use conflictAxis="${blueprint.variationAxes.conflictAxis}" as the tension seed.
+   - MUST incorporate any constrained era, location, and inciting event naturally.
+
+2. **mustSeeScene** (2~3 sentences):
+   - The ONE climactic moment the reader cannot miss.
+   - MUST include: a power shift between characters, the core risk/stakes, and one vivid sensory detail.
+   - Use riskAxis="${blueprint.variationAxes.riskAxis}" for stakes, focusAxis="${blueprint.variationAxes.focusAxis}" for the narrative lens.
+
+3. **moodIntensity** (exactly 1 line, compact format):
+   - Format: "기조(강도) / 서브톤(강도) / 여운: 한 단어"
+   - 강도 levels: 상(high), 중(mid), 하(low)
+
+[⚠️ ABSOLUTE PROHIBITIONS]
+- Do NOT insert example dialogue or sample sentences.
+- Do NOT generate overly specific historical clichés (e.g. specific war eras, orphanages).
+- Keep descriptions evocative but not overly specific with dates/historical events unless explicitly constrained.
+- If constraints allow multiple interpretations, choose the LEAST cliché option.
+- Do NOT default to amnesia, fake_dating, or other overused tropes unless explicitly requested.
+
+[⚠️ REMINDER] Write ALL field values in ${outputLanguage}. Character names stay as-is.
+
+Respond in JSON format:
+{
+  "opening": "...",
+  "mustSeeScene": "...",
+  "moodIntensity": "..."
+}`;
+
+    const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
+    const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash-lite' });
+
+    const v680ValidateConstraints = (data: any, bp: typeof blueprint): { valid: boolean; violations: string[] } => {
+      const violations: string[] = [];
+      const c = bp.constraints;
+      const combined = `${data.opening || ''} ${data.mustSeeScene || ''} ${data.moodIntensity || ''}`.toLowerCase();
+
+      if (c.era) {
+        const eraLower = c.era.toLowerCase();
+        const isModern = /현대|modern|daily|일상|contemporary|2020|2021|2022|2023|2024|2025|2026/.test(eraLower);
+        if (isModern) {
+          const historicalTerms = /조선|joseon|전쟁|war|battlefield|중세|medieval|고대|ancient|마법|magic|왕국|kingdom|왕자|prince|공주|princess|제국|empire/i;
+          if (historicalTerms.test(combined)) {
+            violations.push(`ERA_VIOLATION: Modern era "${c.era}" but output contains historical/fantasy terms`);
+          }
+        }
+      }
+
+      if (c.genre) {
+        const genreLower = c.genre.toLowerCase();
+        const isRomance = /로맨스|romance|연애/.test(genreLower);
+        if (isRomance && /전쟁|war|battle|살인|murder|좀비|zombie|공포|horror/.test(combined)) {
+          violations.push(`GENRE_VIOLATION: Romance genre but output contains war/horror terms`);
+        }
+      }
+
+      if (c.trope && (data.opening || data.mustSeeScene)) {
+        const tropeLower = c.trope.toLowerCase();
+        const tropeKeywords = tropeLower.split(/[,/\s]+/).filter((w: string) => w.length > 1);
+        const tropePresent = tropeKeywords.some((kw: string) => combined.includes(kw));
+        if (!tropePresent) {
+          violations.push(`TROPE_VIOLATION: Trope "${c.trope}" not reflected in output`);
+        }
+      }
+
+      return { valid: violations.length === 0, violations };
+    };
+
+    const MAX_RETRIES = 2;
+    let scenarioData: any = null;
+    let lastViolations: string[] = [];
+
+    for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+      const currentPrompt = attempt === 0 ? prompt : `${prompt}
+
+⚠️ RETRY ATTEMPT ${attempt}/${MAX_RETRIES} - PREVIOUS OUTPUT VIOLATED CONSTRAINTS:
+${lastViolations.map(v => '❌ ' + v).join('\n')}
+Fix ALL violations above. Strictly adhere to the blueprint constraints.`;
+
+      console.log(`[V680.8 ${callerEndpoint}] Gemini API call attempt ${attempt + 1}/${MAX_RETRIES + 1}`);
+      const result = await withTimeout(
+        model.generateContent(currentPrompt),
+        GEMINI_API_TIMEOUT,
+        `V680Preview/${callerEndpoint}`
+      );
+      const responseText = result.response.text();
+
+      const jsonMatch = responseText.match(/\{[\s\S]*\}/);
+      if (!jsonMatch) {
+        console.warn(`[V680.8] Attempt ${attempt + 1}: Failed to parse JSON, retrying...`);
+        continue;
+      }
+
+      const parsed = JSON.parse(jsonMatch[0]);
+      const validation = v680ValidateConstraints(parsed, blueprint);
+
+      if (validation.valid) {
+        scenarioData = parsed;
+        console.log(`[V680.8 ${callerEndpoint}] Constraint validation PASSED on attempt ${attempt + 1}`);
+        break;
+      } else {
+        console.warn(`[V680.8 ${callerEndpoint}] Constraint validation FAILED on attempt ${attempt + 1}:`, validation.violations);
+        lastViolations = validation.violations;
+        scenarioData = parsed;
+      }
+    }
+
+    if (!scenarioData) {
+      throw new Error('[V680.8] Failed to generate valid preview after retries');
+    }
+
+    return {
+      opening: scenarioData.opening || '',
+      mustSeeScene: scenarioData.mustSeeScene || '',
+      moodIntensity: scenarioData.moodIntensity || '',
+      _blueprint: blueprint,
+      engineVersion: 'V680.8-PREVIEW',
+      debugEndpoint: callerEndpoint,
+      debugBuild: {
+        gitLikeTag: 'V680.8-bridge',
+        serverStartTs: SERVER_START_TS,
+        nodeEnv: process.env.NODE_ENV || 'unknown',
+        commitHint: 'V680.8-generateV680Preview-shared'
+      }
+    };
+  };
+
     // 🎬 V140.0: Ultimate Creator Engine with 5-Tier Fanfic Options
   // Genre Persona + Creative DNA + Smart Clean + Professional Finishing + 기승전결 Output
   // + Dynamic Prompt Assembly based on Tone/Style/Plot/Genre/Trope
@@ -25977,12 +26251,12 @@ ${message || `Tell me about ${ticker}.`}
   });
 
 
-  // 🎨 V640: MyDelu Home - AI 필드 자동 생성 API
+  // 🎨 V680.8: MyDelu Home - AI 필드 자동 생성 API (V680 Blueprint 브릿지)
   app.post('/api/mydelu/ai-fields', async (req: any, res) => {
     try {
       const { characters, genre, relationship, location, era, trigger, trope, mood, style, languageCode } = req.body;
       
-      console.log(`[🎨 MyDelu] AI Fields generation:`, {
+      console.log(`[🎨 MyDelu V680.8] AI Fields generation via V680 Blueprint:`, {
         characters: characters?.length,
         genre,
         relationship,
@@ -25990,70 +26264,45 @@ ${message || `Tell me about ${ticker}.`}
         era,
         languageCode: languageCode || 'ko'
       });
-      
-      const apiKey = process.env.GEMINI_API_KEY;
-      if (!apiKey) {
+
+      if (!process.env.GEMINI_API_KEY) {
         return res.status(500).json({ success: false, error: 'GEMINI_API_KEY not configured' });
       }
-      
-      const genAI = new GoogleGenerativeAI(apiKey);
-      const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash-lite' });
-      
-      const characterList = characters?.length > 0 ? characters.join(', ') : '등장인물 미정';
-      const lang = languageCode === 'en' ? 'English' : languageCode === 'ja' ? 'Japanese' : 'Korean';
-      const prompt = `You are a creative fiction writing assistant. Generate three fields for a story setup.
 
-## Context
-- Characters: ${characterList}
-- Genre: ${genre ? genre : '(not specified - creatively choose based on characters)'}
-- Relationship: ${relationship ? relationship : '(not specified - creatively determine based on genre and characters)'}
-- Location: ${location ? location : '(not specified - creatively set an appropriate location for the genre)'}
-- Era: ${era ? era : '(not specified - choose an era that fits the genre and trope)'}
-- Trigger: ${trigger ? trigger : '(not specified - invent a compelling inciting incident)'}
-- Trope: ${trope ? trope : '(not specified - select an engaging trope that fits the genre)'}
-- Mood: ${mood ? mood : '(not specified - determine mood from genre context)'}
-- Style: ${style ? style : '(not specified - choose a fitting narrative style)'}
+      const v680Result = await generateV680Preview({
+        characters: characters || [],
+        genre: genre || 'romance',
+        relationship,
+        location,
+        era,
+        trigger,
+        trope,
+        mood,
+        style,
+        languageCode: languageCode || 'ko',
+      }, 'mydelu/ai-fields');
 
-## Important Instructions
-- For any field marked "(not specified)", use your creative judgment based on the genre and character context.
-- Do NOT default to amnesia, fake_dating, or other clichéd tropes unless explicitly requested.
-- Be original and diverse in your story setups.
+      console.log(`[🎨 MyDelu V680.8] V680 Preview generated successfully:`, {
+        engine: v680Result.engineVersion,
+        axes: v680Result._blueprint?.variationAxes,
+        openingHead: v680Result.opening?.substring(0, 40)
+      });
 
-## Output Requirements
-Generate exactly 3 fields in ${lang}. Be creative and original - do NOT copy any example patterns.
-
-1. **plotSummary**: A 1-2 sentence summary describing the starting situation and background of the story, combining the characters, genre, and location.
-
-2. **keyScene**: A vivid description of the most anticipated emotional/physical highlight moment. Include sensory details (visual, tactile descriptions).
-
-3. **tension**: Define the emotional temperature of the story - the dominant feeling and intensity level.
-
-## Response Format
-Return ONLY valid JSON with these exact keys:
-{
-  "plotSummary": "...",
-  "keyScene": "...",
-  "tension": "..."
-}`;
-      const result = await model.generateContent(prompt);
-      const text = result.response.text();
-      
-      // JSON 파싱
-      const jsonMatch = text.match(/\{[\s\S]*\}/);
-      if (jsonMatch) {
-        const parsed = JSON.parse(jsonMatch[0]);
-        console.log(`[🎨 MyDelu] AI Fields generated successfully`);
-        return res.json({
-          success: true,
-          plotSummary: parsed.plotSummary || '',
-          keyScene: parsed.keyScene || '',
-          tension: parsed.tension || ''
-        });
-      }
-      
-      res.status(500).json({ success: false, error: 'Failed to parse AI response' });
+      return res.json({
+        success: true,
+        plotSummary: v680Result.opening,
+        keyScene: v680Result.mustSeeScene,
+        tension: v680Result.moodIntensity,
+        engineVersion: v680Result.engineVersion,
+        debugEndpoint: v680Result.debugEndpoint,
+        debugBuild: v680Result.debugBuild,
+        _blueprint: {
+          variationAxes: v680Result._blueprint?.variationAxes,
+          constraints: v680Result._blueprint?.constraints
+        }
+      });
     } catch (error: any) {
-      console.error('[🎨 MyDelu] AI Fields generation failed:', error);
+      console.error('[🎨 MyDelu V680.8] AI Fields generation failed:', error);
       res.status(500).json({ success: false, error: error.message });
     }
   });
