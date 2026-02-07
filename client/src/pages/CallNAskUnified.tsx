@@ -6280,6 +6280,9 @@ export default function CallNAskUnified({
       overlayVisible,
     });
   }, [hasFirstStreamChunk, generationProgress, isWaitingForResponse, latestStreamingKey, streamingByKey, displayedMessages.length]);
+  // 🛡️ V673: 스트리밍 중 mutation 방지 가드 - 저장/공유/편집/이어쓰기/홈/보관함 비활성화
+  const isStreamingActive = !!(hasFirstStreamChunk || isWaitingForResponse || latestStreamingKey);
+
 
   const deletedFanficIdsRef = useRef<Set<string>>(new Set());
 
@@ -6599,6 +6602,11 @@ export default function CallNAskUnified({
 
   // 수동 저장 함수 - watchModeTurns 또는 displayedMessages 사용
   const handleManualSave = useCallback(() => {
+    // 🛡️ V673: 스트리밍 중 저장 차단
+    if (isStreamingActive) {
+      console.log("[🛡️ V673] handleManualSave blocked - streaming active");
+      return false;
+    }
     if (!selectedGenre) return false;
 
     // 🎬 V162.2: Director's Note 병합 후 저장 시 displayedMessages 우선 사용
@@ -6819,6 +6827,11 @@ export default function CallNAskUnified({
   // 🐛 V589: hasContent가 있으면 hasUnsavedChanges와 관계없이 확인 다이얼로그 표시
   // 이전: hasUnsavedChanges && hasContent 둘 다 필요 -> 씬 생성 후 hasUnsavedChanges=false면 바로 리셋되는 버그
   const handleGoHomeWithCheck = useCallback(() => {
+    // 🛡️ V673: 스트리밍 중 홈 이동 차단
+    if (isStreamingActive) {
+      console.log("[🛡️ V673] handleGoHomeWithCheck blocked - streaming active");
+      return;
+    }
     const hasContent =
       watchModeTurns.length >= 1 || displayedMessages.length >= 1;
     console.log(`[🐛 V589 DEBUG] handleGoHomeWithCheck: hasContent=${hasContent}, hasUnsavedChanges=${hasUnsavedChanges}, selectedGenre=${selectedGenre}, sceneHistory.length=${sceneHistory.length}`);
@@ -6833,6 +6846,7 @@ export default function CallNAskUnified({
       handleGoHome();
     }
   }, [
+    isStreamingActive,
     hasUnsavedChanges,
     watchModeTurns.length,
     displayedMessages.length,
@@ -17055,7 +17069,8 @@ export default function CallNAskUnified({
         <button
           type="button"
           onClick={() => setShowFanficLibrary(true)}
-          className="flex items-center justify-center gap-2 px-4 py-3 rounded-lg font-medium transition-all bg-white/80 border border-pink-400 text-pink-600 hover:bg-white hover:border-pink-500 flex-shrink-0"
+          disabled={isStreamingActive}
+          className={`flex items-center justify-center gap-2 px-4 py-3 rounded-lg font-medium transition-all flex-shrink-0 disabled:opacity-50 disabled:cursor-not-allowed ${isStreamingActive ? "bg-slate-200 border border-slate-300 text-slate-400" : "bg-white/80 border border-pink-400 text-pink-600 hover:bg-white hover:border-pink-500"}`}
           data-testid="button-fanfic-library-footer"
         >
           <Heart className="w-4 h-4" />
@@ -19658,7 +19673,7 @@ export default function CallNAskUnified({
                     {/* 🎬 V531: 좌측 - myDelu 로고 (클릭 시 홈으로 이동) - V551: 돌아가는 별 애니메이션 */}
                     <button
                       onClick={handleGoHomeWithCheck}
-                      disabled={resetChatMutation.isPending || isDirectorMode}
+                      disabled={resetChatMutation.isPending || isDirectorMode || isStreamingActive}
                       className="flex-shrink-0 flex items-center transition-opacity hover:opacity-80 disabled:opacity-50 disabled:cursor-not-allowed"
                       data-testid="button-logo-home"
                     >
@@ -19705,7 +19720,8 @@ export default function CallNAskUnified({
                       savedFanficsList.length > 0 && (
                         <button
                           onClick={() => setShowFanficLibrary(true)}
-                          className="flex-shrink-0 flex items-center gap-1 px-2 sm:px-3 py-2 text-sm font-medium text-purple-700 bg-white border border-purple-300 rounded-lg hover:bg-purple-100 hover:border-purple-400 transition-colors"
+                          disabled={isStreamingActive}
+                          className={`flex-shrink-0 flex items-center gap-1 px-2 sm:px-3 py-2 text-sm font-medium rounded-lg transition-colors disabled:opacity-50 disabled:cursor-not-allowed ${isStreamingActive ? "text-slate-400 bg-slate-200 border border-slate-300" : "text-purple-700 bg-white border border-purple-300 hover:bg-purple-100 hover:border-purple-400"}`}
                           data-testid="button-fanfic-library"
                         >
                           <FolderOpen className="w-4 h-4" />
@@ -19739,9 +19755,9 @@ export default function CallNAskUnified({
 
                             }
                           }}
-                          disabled={!hasUnsavedChanges}
+                          disabled={!hasUnsavedChanges || isStreamingActive}
                           className={`flex-shrink-0 flex items-center gap-1.5 px-2 sm:px-3 py-2 text-sm font-medium rounded-lg transition-colors ${
-                            hasUnsavedChanges
+                            hasUnsavedChanges && !isStreamingActive
                               ? "text-white bg-emerald-500 border border-emerald-500 hover:bg-emerald-600 hover:border-emerald-600 shadow-md shadow-emerald-500/30"
                               : "text-slate-400 bg-slate-200 border border-slate-300 cursor-not-allowed opacity-60"
                           }`}
@@ -19758,7 +19774,7 @@ export default function CallNAskUnified({
                     <button
                       onClick={enterDirectorMode}
                       disabled={
-                        isWaitingForResponse ||
+                        isStreamingActive ||
                         (displayedMessages.length === 0 &&
                           watchModeTurns.length === 0)
                       }
@@ -20043,7 +20059,7 @@ export default function CallNAskUnified({
                         }
                       }}
                       disabled={
-                        isWaitingForResponse || displayedMessages.length === 0
+                        isStreamingActive || displayedMessages.length === 0
                       }
                       className="flex-shrink-0 flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-fuchsia-600 bg-white border border-fuchsia-300 rounded-lg hover:bg-fuchsia-100 hover:border-fuchsia-400 active:bg-fuchsia-200 active:scale-95 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
                       data-testid="button-share"
@@ -24400,7 +24416,7 @@ export default function CallNAskUnified({
                     <button
                       onClick={handleOpenDirectorsNote}
                       disabled={
-                        sendMessageMutation.isPending || isWaitingForResponse
+                        sendMessageMutation.isPending || isStreamingActive
                       }
                       className="flex-1 py-3 bg-gradient-to-r from-purple-600 to-fuchsia-500 hover:from-purple-500 hover:to-fuchsia-400 rounded-xl text-white font-medium disabled:opacity-50 disabled:cursor-not-allowed transition-all text-sm flex items-center justify-center gap-2"
                       data-testid="button-directors-note"
