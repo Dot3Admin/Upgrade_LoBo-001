@@ -1,3 +1,13 @@
+process.on('uncaughtException', (err) => {
+  console.error('[FATAL] Uncaught Exception:', err.message);
+  console.error('[FATAL] Stack:', err.stack);
+});
+process.on('unhandledRejection', (reason) => {
+  console.error('[FATAL] Unhandled Rejection:', reason);
+});
+
+console.log(`[BOOT] Server starting... pid=${process.pid}, node=${process.version}, env=${process.env.NODE_ENV || 'unset'}`);
+
 import express, { type Request, Response, NextFunction } from "express";
 import compression from "compression";
 import cron from "node-cron";
@@ -167,13 +177,19 @@ const server = app.listen({
   console.log("LoBo AI messenger now using admin center managed database files");
 });
 
-// importantly only setup vite in development and after
-// setting up all the other routes so the catch-all route
-// doesn't interfere with the other routes
+console.log(`[DEPLOY] NODE_ENV=${process.env.NODE_ENV}, app.env=${app.get("env")}, cwd=${process.cwd()}`);
+
 if (app.get("env") === "development") {
   await setupVite(app, server);
 } else {
-  serveStatic(app);
+  console.log('[DEPLOY] Production mode - setting up static file serving...');
+  try {
+    serveStatic(app);
+    console.log('[DEPLOY] ✅ Static file serving configured successfully');
+  } catch (err) {
+    console.error('[DEPLOY] ❌ serveStatic failed:', err);
+    console.error('[DEPLOY] Server will continue running without frontend');
+  }
 }
 
 // Skip all sample data initialization - using admin center managed database files only
