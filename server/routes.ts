@@ -1385,6 +1385,12 @@ const imageUpload = multer({
 });
 
 export async function registerRoutes(app: Express): Promise<Server> {
+  const BUILD_TIMESTAMP = new Date().toISOString();
+  const BUILD_VERSION = "V680.6";
+  app.get('/api/version', (_req, res) => {
+    res.json({ version: BUILD_VERSION, buildTime: BUILD_TIMESTAMP, nodeEnv: process.env.NODE_ENV || 'unknown' });
+  });
+
   // Auth middleware
   await setupAuth(app);
 
