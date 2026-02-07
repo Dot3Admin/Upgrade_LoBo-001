@@ -8243,7 +8243,9 @@ export async function setupDocumentFix(app: Express) {
         // 📖 V140.0: 5-Tier Fanfic Options
         fanficOptions,
         languageCode,
-        userProfile: rawUserProfile
+        userProfile: rawUserProfile,
+        adultContent,
+        adultIntensity
       } = req.body;
       
       console.log(`[🎬 V104.0] Scenario auto-recommend request:`, { characters, topic: topic?.substring(0, 50), genre });
@@ -8897,6 +8899,8 @@ Fix ALL violations above. Strictly adhere to the blueprint constraints.`;
       }
       
       scenarioData._blueprint = blueprint;
+      scenarioData.engineVersion = "V680";
+      scenarioData.debugEndpoint = "auto-recommend";
       
       console.log(`[V680.5] Scenario auto-recommend success:`, {
         opening: scenarioData.opening?.substring(0, 50),
@@ -9056,12 +9060,41 @@ Fix ALL violations above. Strictly adhere to the blueprint constraints.`;
         .map((d: string) => dropdownDescriptions[d] || d)
         .join('\n');
       
+      // V680 Blueprint: variationAxes injection for anti-repetition
+      const v680ConflictAxes = ['misunderstanding', 'secret', 'contract', 'timeLimit', 'betrayal', 'rivalry', 'forbidden', 'sacrifice', 'identity', 'powerStruggle'];
+      const v680RiskAxes = ['relationshipBreak', 'socialRisk', 'selfConflict', 'exposure', 'loss', 'isolation', 'moral', 'trust'];
+      const v680FocusAxes = ['emotion', 'psychology', 'pressure', 'desire', 'guilt', 'obsession', 'loyalty', 'jealousy'];
+      const v680CacheKey = getBlueprintCacheKey(characters, genre);
+      const v680Axes = pickUniqueAxes(v680ConflictAxes, v680RiskAxes, v680FocusAxes, v680CacheKey);
+      console.log(`[V680.SUGGEST] Axes injected: ${v680Axes.conflictAxis}/${v680Axes.riskAxis}/${v680Axes.focusAxis}, cacheKey=${v680CacheKey}`);
+      
+      // V680 Anti-cliché banned settings list
+      const v680BannedSettings = [
+        '1950년대/전쟁/고아원', '전쟁고아', '군인간호사', '폐허학교',
+        '카페에서 우연히 만남', '빗속 우산 장면', '병원 간호 로맨스',
+        '왕궁 정략결혼', '기억상실', '교통사고',
+        '1950s/war/orphanage', 'war orphan', 'cafe meet-cute', 'amnesia plot',
+        'arranged royal marriage', 'rain umbrella scene'
+      ];
+      
       const prompt = `${selectedPersona}
 
 [⚠️ CRITICAL LANGUAGE REQUIREMENT]
 You MUST write ALL responses in ${outputLanguage} language ONLY.
 Character names can remain in their original language, but ALL descriptions, situations, worldview, and plot MUST be written in ${outputLanguage}.
 This is a strict requirement - do NOT use any other language for the content.
+
+[🎯 V680 VARIATION AXES - MANDATORY]
+You MUST build your scenario around these SPECIFIC thematic axes:
+- Conflict axis: ${v680Axes.conflictAxis}
+- Risk axis: ${v680Axes.riskAxis}
+- Focus axis: ${v680Axes.focusAxis}
+These axes define the core emotional and narrative direction. Do NOT ignore them.
+
+[🚫 V680 ANTI-CLICHÉ FILTER - BANNED SETTINGS]
+The following settings/scenarios are BANNED. Do NOT use any of them:
+${v680BannedSettings.map((s: string) => '- ❌ ' + s).join('\n')}
+If your generated scenario resembles any banned setting, REGENERATE with a completely different approach.
 
 [INPUT INFORMATION]
 Characters: ${characterList}
@@ -9198,6 +9231,8 @@ ${jsonKeys.map((k: string) => `  "${k}": "..."`).join(',\n')}
         console.log(`[SUGGEST_TITLE_SET] finalTitle="${titleResult.finalTitle}" source="titleGenerator" reqId=${titleReqId}`);
       }
       
+      scenarioData.engineVersion = "V680.SUGGEST";
+      scenarioData.debugEndpoint = "suggest";
       console.log(`[🎬 V126.0 + V521.3] Scenario suggest success:`, {
         filledFields: Object.keys(scenarioData)
       });
