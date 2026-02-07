@@ -26499,16 +26499,6 @@ export default function CallNAskUnified({
                           handleLoadFanfic(fanfic);
                         }
                       }}
-                      onTouchEnd={(e) => {
-                        e.stopPropagation();
-                        console.log("[📂 VAULT CARD] Touch detected:", fanfic.id, fanfic.title);
-                        if (fanfic.isBlocked) {
-                          setBlockedFanficModal({ open: true, fanfic });
-                          setAppealText("");
-                        } else {
-                          handleLoadFanfic(fanfic);
-                        }
-                      }}
                       role="button"
                       tabIndex={0}
                       onKeyDown={(e) => {
