@@ -8642,29 +8642,41 @@ Generation rules:
 - The setting must be consistent with the selected genre and era.` : ''}
 ───────────────────────────────
 
-Based on the BLUEPRINT above, generate scenario details that STRICTLY follow the blueprint constraints.
+Based on the BLUEPRINT above, generate a 3-paragraph PREVIEW that STRICTLY follows the blueprint constraints.
 
-Write each of the following 4 items in 1-2 sentences:
+[V680.5 PREVIEW FORMAT - 3 Paragraphs Only]
 
-1. **Time**: MUST match blueprint.constraints.era. Stage Direction 포함: "(어떤 분위기의 공간에서...)"
-   
-2. **Location**: MUST match blueprint.constraints.location. 구체적이고 시각적인 묘사를 포함하세요.
-   
-3. **Worldview**: MUST be grounded in blueprint.constraints. 핵심 상황이 왜 갈등이 되는지 맥락을 제공하세요.
-   
-4. **Plot**: MUST incorporate blueprint.constraints.trope and variationAxes.
-   - Use conflictAxis="${blueprint.variationAxes.conflictAxis}" as conflict seed.
-   - Use riskAxis="${blueprint.variationAxes.riskAxis}" as the risk dimension.
-   - Use focusAxis="${blueprint.variationAxes.focusAxis}" as the narrative lens.
+1. **opening** (1~2 sentences):
+   - Set the scene: era/time + location + atmosphere. Stage direction style: "(공간의 분위기 묘사)"
+   - Naturally introduce the inciting event/hook if constrained.
+   - MUST incorporate blueprint.constraints (era, location).
+   - Use conflictAxis="${blueprint.variationAxes.conflictAxis}" as the tension seed.
+
+2. **mustSeeScene** (2~3 sentences):
+   - The ONE climactic moment the reader cannot miss.
+   - MUST include: a power shift between characters, the core risk/stakes, and one vivid sensory detail.
+   - Use riskAxis="${blueprint.variationAxes.riskAxis}" for stakes, focusAxis="${blueprint.variationAxes.focusAxis}" for the narrative lens.
+   - MUST incorporate blueprint.constraints.trope and relationship.
+
+3. **moodIntensity** (exactly 1 line, compact format):
+   - Format: "기조(강도) / 서브톤(강도) / 여운: 한 단어"
+   - Example format: "몽환적(중) / 긴장감(상) / 여운: 씁쓸함"
+   - 강도 levels: 상(high), 중(mid), 하(low)
+   - Follow blueprint.preview.moodIntensity.moodBase for the primary mood.
+
+[⚠️ ABSOLUTE PROHIBITIONS]
+- Do NOT insert example dialogue or sample sentences.
+- Do NOT generate strong clichés like "1950년대 부산/전쟁 고아원" (overly specific historical clichés).
+- Keep descriptions evocative but not overly specific with dates/historical events unless explicitly constrained.
+- If constraints allow multiple interpretations, choose the LEAST cliché option.
 
 [⚠️ REMINDER] Write ALL field values in ${outputLanguageAR}. Character names stay as-is, but ALL descriptions MUST be in ${outputLanguageAR}. Do NOT output placeholder text like "(in Korean)" - write actual content.
 
 Respond in JSON format:
 {
-  "time": "...",
-  "location": "...",
-  "worldview": "...",
-  "plot": "..."
+  "opening": "...",
+  "mustSeeScene": "...",
+  "moodIntensity": "..."
 }`;
 
       // V680 Phase 3: LLM Call + Constraint Validation with Retry
@@ -8675,7 +8687,7 @@ Respond in JSON format:
       const validateConstraints = (data: any, bp: typeof blueprint): { valid: boolean; violations: string[] } => {
         const violations: string[] = [];
         const c = bp.constraints;
-        const combined = `${data.time || ''} ${data.location || ''} ${data.worldview || ''} ${data.plot || ''}`.toLowerCase();
+        const combined = `${data.opening || ''} ${data.mustSeeScene || ''} ${data.moodIntensity || ''}`.toLowerCase();
         
         // Era validation
         if (c.era) {
@@ -8712,9 +8724,9 @@ Respond in JSON format:
         }
         
         // Trope validation - ensure trope keyword appears in plot
-        if (c.trope && data.plot) {
+        if (c.trope && (data.opening || data.mustSeeScene)) {
           const tropeLower = c.trope.toLowerCase();
-          const plotLower = (data.plot || '').toLowerCase();
+          const plotLower = (data.mustSeeScene || '').toLowerCase();
           const tropeKeywords = tropeLower.split(/[,/\s]+/).filter((w: string) => w.length > 1);
           const tropePresent = tropeKeywords.some((kw: string) => plotLower.includes(kw) || combined.includes(kw));
           if (!tropePresent) {
@@ -8723,7 +8735,7 @@ Respond in JSON format:
         }
         
         // Relationship validation - ensure relationship context appears
-        if (c.relationship && data.plot) {
+        if (c.relationship && (data.opening || data.mustSeeScene)) {
           const relLower = c.relationship.toLowerCase();
           const relKeywords = relLower.split(/[,/\s]+/).filter((w: string) => w.length > 1);
           const relPresent = relKeywords.some((kw: string) => combined.includes(kw));
@@ -8822,9 +8834,10 @@ Fix ALL violations above. Strictly adhere to the blueprint constraints.`;
       
       scenarioData._blueprint = blueprint;
       
-      console.log(`[V680] Scenario auto-recommend success:`, {
-        time: scenarioData.time?.substring(0, 30),
-        location: scenarioData.location?.substring(0, 30),
+      console.log(`[V680.5] Scenario auto-recommend success:`, {
+        opening: scenarioData.opening?.substring(0, 50),
+        mustSeeScene: scenarioData.mustSeeScene?.substring(0, 50),
+        moodIntensity: scenarioData.moodIntensity?.substring(0, 50),
         blueprintAxes: blueprint.variationAxes,
         constraintViolations: lastViolations.length
       });
@@ -8834,10 +8847,9 @@ Fix ALL violations above. Strictly adhere to the blueprint constraints.`;
       console.error("[🎬 V98.7] Scenario auto-recommend error:", error);
       // 에러 시에도 200으로 fallback 값 반환 (UX 유지)
       res.json({ 
-        time: "현재 시점",
-        location: "토론의 장",
-        worldview: "다양한 입장이 충돌하는 상황",
-        plot: "각자의 관점에서 주장을 펼치며 논쟁이 시작된다"
+        opening: "낯선 공간, 긴장이 감도는 첫 만남이 시작된다.",
+        mustSeeScene: "두 사람 사이의 관계가 뒤집히는 순간, 숨겨왔던 진심이 드러난다.",
+        moodIntensity: "긴장감(중) / 설렘(중) / 여운: 아련함"
       });
     }
   });
