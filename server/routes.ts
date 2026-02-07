@@ -8355,6 +8355,18 @@ ${JSON.stringify(blueprint, null, 2)}
     if (c.tone) hardLockLines.push(`- mood="${c.tone}" → 전체 분위기가 반드시 "${c.tone}"이어야 합니다. moodIntensity의 기조도 이에 맞춰야 합니다.`);
     if (c.style) hardLockLines.push(`- style="${c.style}" → 서술 방식이 반드시 "${c.style}"을 따라야 합니다. "대화중심"이면 대사(따옴표 대화)가 반드시 포함되어야 합니다.`);
 
+    const isDialogueStyle = c.style && /대화중심|대화 중심|dialogue|dialog/i.test(c.style);
+    const formatLockBlock = isDialogueStyle ? `
+FORMAT LOCK (when style=대화중심):
+- opening과 mustSeeScene의 내용은 대사(dialogue) 중심으로 구성하세요.
+- 대사는 반드시 "이름: 대사내용" 형태로 작성합니다 (예: 민수: 뭐야 이게? 민지: 네가 알 바 아니야.)
+- opening에 최소 4개, mustSeeScene에 최소 4개의 대사가 포함되어야 합니다 (합계 8개 이상).
+- 대사 사이에 짧은 서술(1~2문장)을 넣을 수 있지만, 서술만으로 된 긴 단락은 금지합니다.
+- ⚠️ JSON 안에서 줄바꿈은 넣지 마세요. 대사를 한 문자열 안에 이어서 쓰되, 각 대사는 반드시 "이름:" 형태로 시작하세요.
+- 예시: "민수: 뭐야 이게? 민지: 네가 알 바 아니야. 민수는 눈살을 찌푸렸다. 민지: 싫으면 그만둬."
+- CRITICAL: "이름:" 패턴이 opening+mustSeeScene 합쳐서 최소 8번 이상 등장해야 합니다.` : '';
+    if (formatLockBlock) hardLockLines.push(formatLockBlock);
+
     const isModernEra = c.era && /현대|modern|daily|일상|contemporary|202\d/.test(c.era.toLowerCase());
     const bannedTermsBlock = isModernEra ? `
 [🚫 BANNED TERMS (era=현대 absolute prohibition)]
@@ -8389,15 +8401,17 @@ Genre: ${genre || 'romance'}
 
 [OUTPUT FORMAT - Generate exactly 3 fields]
 
-1. **opening** (2~3 sentences):
+1. **opening** (2~3 sentences, or dialogue equivalent):
    - Introduce the initial situation: who, where, when, and the atmosphere.
    - Use conflictAxis="${blueprint.variationAxes.conflictAxis}" as the tension seed.
    - MUST incorporate any constrained era, location, and inciting event naturally.
+   ${isDialogueStyle ? '- ⚠️ style=대화중심: opening 안에 "이름: 대사" 형태의 대사 태그가 최소 4개 이상 있어야 합니다. 예: 민수: 뭐야? 민지: 알 바 아니야.' : ''}
 
-2. **mustSeeScene** (2~3 sentences):
+2. **mustSeeScene** (2~3 sentences, or dialogue equivalent):
    - The ONE climactic moment the reader cannot miss.
    - MUST include: a power shift between characters, the core risk/stakes, and one vivid sensory detail.
    - Use riskAxis="${blueprint.variationAxes.riskAxis}" for stakes, focusAxis="${blueprint.variationAxes.focusAxis}" for the narrative lens.
+   ${isDialogueStyle ? '- ⚠️ style=대화중심: mustSeeScene 안에 "이름: 대사" 형태의 대사 태그가 최소 4개 이상 있어야 합니다.' : ''}
 
 3. **moodIntensity** (exactly 1 line, compact format):
    - Format: "기조(강도) / 서브톤(강도) / 여운: 한 단어"
@@ -8475,15 +8489,16 @@ Respond in JSON format:
         }
       }
 
-      // [V4] STYLE: dialogue-centric check
+      // [V4] STYLE: dialogue-centric quantitative check (V680.HARDLOCK2)
       if (c.style) {
         const styleLower = c.style.toLowerCase();
         const isDialogueCentric = /대화중심|대화 중심|dialogue|dialog/.test(styleLower);
         if (isDialogueCentric) {
-          const dialogueMarkers = (combined.match(/["""''「」『』]/g) || []).length;
-          const colonMarkers = (combined.match(/:\s/g) || []).length;
-          if (dialogueMarkers < 2 && colonMarkers < 2) {
-            violations.push(`STYLE_VIOLATION: style="${c.style}" but no dialogue markers found (quotes=${dialogueMarkers}, colons=${colonMarkers})`);
+          const dialogueText = `${data.opening || ''} ${data.mustSeeScene || ''}`;
+          const speakerMatches = dialogueText.match(/[가-힣]{1,4}:\s/g) || [];
+          const dialogueCount = speakerMatches.length;
+          if (dialogueCount < 4) {
+            violations.push(`STYLE_VIOLATION: style="${c.style}" requires >=4 speaker dialogue tags but found ${dialogueCount} (matches: ${speakerMatches.slice(0,5).join(', ')})`);
           }
         }
       }
@@ -8517,7 +8532,7 @@ Respond in JSON format:
       return { valid: violations.length === 0, violations };
     };
 
-    const MAX_RETRIES = 3;
+    const MAX_RETRIES = 4;
     let scenarioData: any = null;
     let lastViolations: string[] = [];
     let retryCount = 0;
