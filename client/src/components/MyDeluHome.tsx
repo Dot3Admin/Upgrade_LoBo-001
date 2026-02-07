@@ -1012,7 +1012,7 @@ export function MyDeluHome({
             height: isPlotExpanded ? "auto" : "55px",
             transition: "all 0.2s ease-out",
             borderRadius: "0 0 24px 24px",
-            transform: isPlotExpanded ? "translateY(0)" : "translateY(10px)",
+            transform: isPlotExpanded ? "translateY(0)" : "translateY(0px)",
             opacity: 1
           }}
         >
