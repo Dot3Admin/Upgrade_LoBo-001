@@ -10024,8 +10024,9 @@ export default function CallNAskUnified({
         const genreLabel = selectedGenre
           ? genreLabelMap[selectedGenre] || genreLabelMap["fanfic"] || "팬픽"
           : "";
-        // 🎬 V648.1: 공유 시 자동 title 생성 제거 - 제목 필수
-        const shareTitle = scenarioFields.title;
+        // 🎬 V648.1 + V671: 공유 시 제목 fallback - scenarioFields.title 없으면 첫 사용자 메시지 사용
+        const userFirstMessage = displayedMessages?.find(m => m.senderName === 'Guest' || m.role === 'user');
+        const shareTitle = scenarioFields.title || userFirstMessage?.content || "";
         if (!shareTitle) {
           console.error("[⚠️ V648.1] Cannot share without a title");
           toast({
