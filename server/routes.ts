@@ -26475,14 +26475,60 @@ ${message || `Tell me about ${ticker}.`}
   app.post('/api/mydelu/ai-fields', async (req: any, res) => {
     try {
       const { characters, genre, relationship, location, era, trigger, trope, mood, style, languageCode } = req.body;
-      
+
+      // V680.SANITIZE: Allowlist-based detail settings sanitizer
+      const DETAIL_ALLOWLISTS: Record<string, Set<string>> = {
+        genre: new Set(['romance', 'possession', 'regression', 'office', 'school', 'fantasy', 'comedy', 'other']),
+        relationship: new Set(['hatred', 'rivals', 'ex', 'unrequited', 'first_love', 'arranged_marriage', 'mentor_student', 'lifesaver', 'custom']),
+        location: new Set(['office', 'school', 'fantasy', 'entertainment', 'custom']),
+        era: new Set(['modern', 'past', 'future', 'custom']),
+        trigger: new Set(['regression', 'possession', 'amnesia', 'isekai', 'reincarnation', 'time_slip', 'superpower', 'overpowered', 'disguise', 'terminal', 'prophecy', 'custom']),
+        trope: new Set(['fake_dating', 'love_triangle', 'contract', 'alpha_omega', 'guideverse', 'nameverse', 'custom']),
+        mood: new Set(['sweet', 'angsty', 'lighthearted', 'absurd', 'tense', 'dreamy', 'custom']),
+        style: new Set(['descriptive', 'dialogue', 'inner_monologue', 'cinematic', 'first_person', 'omniscient', 'custom']),
+      };
+
+      const sanitizeFlags: string[] = [];
+
+      const sanitizeDetail = (field: string, value: any, allowlist: Set<string>): string | null => {
+        if (value === null || value === undefined || value === '' || value === 'none') return null;
+        const v = String(value).trim();
+        if (!v) return null;
+        if (v.startsWith('[직접]')) return v;
+        if (allowlist.has(v)) return v;
+        sanitizeFlags.push(`DROP_INTERNAL_${field.toUpperCase()}:${v}`);
+        return null;
+      };
+
+      const debugRawPayload = { genre, era, location, relationship, trope, mood, style, trigger };
+
+      const sGenre = (() => {
+        const raw = genre;
+        if (!raw || raw === '' || raw === 'none') return 'romance';
+        const v = String(raw).trim();
+        if (DETAIL_ALLOWLISTS.genre.has(v)) return v;
+        sanitizeFlags.push(`COERCE_GENRE:${v}->romance`);
+        return 'romance';
+      })();
+
+      const sRelationship = sanitizeDetail('relationship', relationship, DETAIL_ALLOWLISTS.relationship);
+      const sLocation = sanitizeDetail('location', location, DETAIL_ALLOWLISTS.location);
+      const sEra = sanitizeDetail('era', era, DETAIL_ALLOWLISTS.era);
+      const sTrigger = sanitizeDetail('trigger', trigger, DETAIL_ALLOWLISTS.trigger);
+      const sTrope = sanitizeDetail('trope', trope, DETAIL_ALLOWLISTS.trope);
+      const sMood = sanitizeDetail('mood', mood, DETAIL_ALLOWLISTS.mood);
+      const sStyle = sanitizeDetail('style', style, DETAIL_ALLOWLISTS.style);
+
+      const debugSanitized = { genre: sGenre, era: sEra, location: sLocation, relationship: sRelationship, trope: sTrope, mood: sMood, style: sStyle, trigger: sTrigger };
+
       console.log(`[🎨 MyDelu V680.8] AI Fields generation via V680 Blueprint:`, {
         characters: characters?.length,
-        genre,
-        relationship,
-        location,
-        era,
-        languageCode: languageCode || 'ko'
+        genre: sGenre,
+        relationship: sRelationship,
+        location: sLocation,
+        era: sEra,
+        languageCode: languageCode || 'ko',
+        sanitizeFlags: sanitizeFlags.length > 0 ? sanitizeFlags : 'none'
       });
 
       if (!process.env.GEMINI_API_KEY) {
@@ -26491,14 +26537,14 @@ ${message || `Tell me about ${ticker}.`}
 
       const v680Result = await generateV680Preview({
         characters: characters || [],
-        genre: genre || 'romance',
-        relationship,
-        location,
-        era,
-        trigger,
-        trope,
-        mood,
-        style,
+        genre: sGenre,
+        relationship: sRelationship,
+        location: sLocation,
+        era: sEra,
+        trigger: sTrigger,
+        trope: sTrope,
+        mood: sMood,
+        style: sStyle,
         languageCode: languageCode || 'ko',
       }, 'mydelu/ai-fields');
 
@@ -26519,6 +26565,9 @@ ${message || `Tell me about ${ticker}.`}
         debugConstraints: v680Result.debugConstraints,
         debugInferred: v680Result.debugInferred || {},
         debugBuild: v680Result.debugBuild,
+        debugRawPayload,
+        debugSanitized,
+        debugSanitizeFlags: sanitizeFlags,
         _blueprint: {
           variationAxes: v680Result._blueprint?.variationAxes,
           constraints: v680Result._blueprint?.constraints
