@@ -8037,7 +8037,81 @@ export async function setupDocumentFix(app: Express) {
     }
   });
   
-  // 🎬 V140.0: Ultimate Creator Engine with 5-Tier Fanfic Options
+  // V680.3: Blueprint variationAxes anti-repetition cache
+  const BLUEPRINT_CACHE_SIZE = 5;
+  const BLUEPRINT_CACHE_MAX_KEYS = 200;
+  const BLUEPRINT_CACHE_TTL_MS = 30 * 60 * 1000; // 30 minutes
+  const blueprintAxesCache = new Map<string, { entries: Array<{ conflict: string; risk: string; focus: string }>; lastAccess: number }>();
+
+  const getBlueprintCacheKey = (characters: string[], genre?: string): string => {
+    const normalized = (characters || []).filter(c => c && typeof c === 'string').map(c => c.trim().toLowerCase()).sort().join('|');
+    return `${normalized || '_empty_'}__${(genre || 'default').toLowerCase()}`;
+  };
+
+  const cleanBlueprintCache = () => {
+    const now = Date.now();
+    for (const [key, val] of blueprintAxesCache) {
+      if (now - val.lastAccess > BLUEPRINT_CACHE_TTL_MS) {
+        blueprintAxesCache.delete(key);
+      }
+    }
+    if (blueprintAxesCache.size > BLUEPRINT_CACHE_MAX_KEYS) {
+      const sorted = [...blueprintAxesCache.entries()].sort((a, b) => a[1].lastAccess - b[1].lastAccess);
+      const toRemove = sorted.slice(0, sorted.length - BLUEPRINT_CACHE_MAX_KEYS);
+      for (const [key] of toRemove) {
+        blueprintAxesCache.delete(key);
+      }
+    }
+  };
+
+  const pickUniqueAxes = (
+    conflictAxes: string[],
+    riskAxes: string[],
+    focusAxes: string[],
+    cacheKey: string
+  ): { conflictAxis: string; riskAxis: string; focusAxis: string } => {
+    cleanBlueprintCache();
+    const cached = blueprintAxesCache.get(cacheKey);
+    const history = cached ? cached.entries : [];
+    const randomPick = (arr: string[]) => arr[Math.floor(Math.random() * arr.length)];
+
+    const historySet = new Set(history.map(h => `${h.conflict}|${h.risk}|${h.focus}`));
+    const totalCombinations = conflictAxes.length * riskAxes.length * focusAxes.length;
+    const isExhausted = historySet.size >= totalCombinations;
+
+    if (isExhausted) {
+      console.log(`[V680.3] All ${totalCombinations} possible combos exhausted. Clearing history to allow fresh picks.`);
+      history.length = 0;
+      historySet.clear();
+    }
+
+    const maxAttempts = Math.min(totalCombinations, 50);
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
+      const candidate = {
+        conflictAxis: randomPick(conflictAxes),
+        riskAxis: randomPick(riskAxes),
+        focusAxis: randomPick(focusAxes)
+      };
+      const candidateKey = `${candidate.conflictAxis}|${candidate.riskAxis}|${candidate.focusAxis}`;
+
+      if (!historySet.has(candidateKey)) {
+        history.push({ conflict: candidate.conflictAxis, risk: candidate.riskAxis, focus: candidate.focusAxis });
+        if (history.length > BLUEPRINT_CACHE_SIZE) history.shift();
+        blueprintAxesCache.set(cacheKey, { entries: history, lastAccess: Date.now() });
+        console.log(`[V680.3] Axes selected (attempt ${attempt + 1}): ${candidate.conflictAxis}/${candidate.riskAxis}/${candidate.focusAxis}, history=${history.length}/${BLUEPRINT_CACHE_SIZE}`);
+        return candidate;
+      }
+    }
+
+    const fallback = { conflictAxis: randomPick(conflictAxes), riskAxis: randomPick(riskAxes), focusAxis: randomPick(focusAxes) };
+    history.push({ conflict: fallback.conflictAxis, risk: fallback.riskAxis, focus: fallback.focusAxis });
+    if (history.length > BLUEPRINT_CACHE_SIZE) history.shift();
+    blueprintAxesCache.set(cacheKey, { entries: history, lastAccess: Date.now() });
+    console.log(`[V680.3] Axes final fallback: ${fallback.conflictAxis}/${fallback.riskAxis}/${fallback.focusAxis}`);
+    return fallback;
+  };
+
+    // 🎬 V140.0: Ultimate Creator Engine with 5-Tier Fanfic Options
   // Genre Persona + Creative DNA + Smart Clean + Professional Finishing + 기승전결 Output
   // + Dynamic Prompt Assembly based on Tone/Style/Plot/Genre/Trope
   app.post('/api/scenario/auto-recommend', async (req: any, res) => {
@@ -8377,11 +8451,12 @@ ${creativeFreedomDirective}
       // Phase 3: Validate output against constraints, retry if violated
       // ═══════════════════════════════════════════════════════════════
       
-      const conflictAxes = ['misunderstanding', 'secret', 'contract', 'timeLimit', 'betrayal', 'rivalry', 'forbidden', 'sacrifice', 'identity', 'powerStruggle'];
-      const riskAxes = ['relationshipBreak', 'socialRisk', 'selfConflict', 'exposure', 'loss', 'isolation', 'moral', 'trust'];
-      const focusAxes = ['emotion', 'psychology', 'pressure', 'desire', 'guilt', 'obsession', 'loyalty', 'jealousy'];
+      const conflictAxesList = ['misunderstanding', 'secret', 'contract', 'timeLimit', 'betrayal', 'rivalry', 'forbidden', 'sacrifice', 'identity', 'powerStruggle'];
+      const riskAxesList = ['relationshipBreak', 'socialRisk', 'selfConflict', 'exposure', 'loss', 'isolation', 'moral', 'trust'];
+      const focusAxesList = ['emotion', 'psychology', 'pressure', 'desire', 'guilt', 'obsession', 'loyalty', 'jealousy'];
       
-      const randomPick = (arr: string[]) => arr[Math.floor(Math.random() * arr.length)];
+      const axesCacheKey = getBlueprintCacheKey(characters, genre);
+      const selectedAxes = pickUniqueAxes(conflictAxesList, riskAxesList, focusAxesList, axesCacheKey);
       
       const blueprint = {
         constraints: {
@@ -8395,11 +8470,7 @@ ${creativeFreedomDirective}
           genre: fanficOptions?.genre || genre || null,
           is18Plus: !!adultContent
         },
-        variationAxes: {
-          conflictAxis: randomPick(conflictAxes),
-          riskAxis: randomPick(riskAxes),
-          focusAxis: randomPick(focusAxes)
-        },
+        variationAxes: selectedAxes,
         preview: {
           opening: {
             mustMention: ['era', 'location', 'inciting'].filter(k => {
