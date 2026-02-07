@@ -108,6 +108,7 @@ import {
   FileText,
   FolderOpen,
   Eye,
+  Calendar,
 } from "lucide-react";
 import { Switch } from "@/components/ui/switch";
 // NodeBar removed - replaced by inline TeaserCarousel (Step 16)
@@ -26426,22 +26427,28 @@ export default function CallNAskUnified({
 
                   }
 
-                  // 트로프를 번역된 이름으로 변환하여 조합
-                  const combinedGenre =
-                    selectedTropes.length > 0
-                      ? selectedTropes
-                          .map((tr) => t(`callnask:trope.${tr}`, tr))
-                          .join(" · ")
-                      : t("callnask:archive.other");
+                  const genreParts = [];
+                  if (opts?.genre) {
+                    genreParts.push(t(`callnask:scenarioOptions.genre.${opts.genre}`, opts.genre));
+                  } else if (fanfic.genre && fanfic.genre !== 'other') {
+                    genreParts.push(t(`callnask:scenarioOptions.genre.${fanfic.genre}`, fanfic.genre));
+                  }
+                  if (opts?.relationship && opts.relationship !== 'custom') {
+                    genreParts.push(t(`callnask:scenarioOptions.relationship.${opts.relationship}`, opts.relationship));
+                  }
+                  if (opts?.location && opts.location !== 'custom') {
+                    genreParts.push(t(`callnask:scenarioOptions.location.${opts.location}`, opts.location));
+                  }
+                  if (selectedTropes.length > 0) {
+                    selectedTropes.forEach((tr) => {
+                      genreParts.push(t(`callnask:trope.${tr}`, tr));
+                    });
+                  }
+                  const combinedGenre = genreParts.length > 0
+                    ? genreParts.join(" · ")
+                    : t("callnask:archive.other");
 
-                  // V536: 파일 크기 계산 (JSON 문자열 기준 추정)
-                  const estimatedSize = JSON.stringify(fanfic).length;
-                  const fileSizeStr =
-                    estimatedSize < 1024
-                      ? `${estimatedSize} B`
-                      : estimatedSize < 1024 * 1024
-                        ? `${(estimatedSize / 1024).toFixed(1)} KB`
-                        : `${(estimatedSize / (1024 * 1024)).toFixed(1)} MB`;
+                  const previewScene = fanfic.scenarioFields?.coreSituation || "";
 
                   // V536: 최종 수정일 (updatedAt 또는 createdAt)
                   const lastModified = fanfic.updatedAt || fanfic.createdAt;
@@ -26455,10 +26462,10 @@ export default function CallNAskUnified({
                   return (
                     <div
                       key={fanfic.id}
-                      className={`relative border-2 rounded-xl p-4 transition-all cursor-pointer group select-none touch-manipulation ${
+                      className={`relative rounded-2xl p-4 transition-all cursor-pointer group select-none touch-manipulation ${
                         isCurrentlyEditing
-                          ? "bg-emerald-900/40 border-emerald-500 ring-2 ring-emerald-400/50 shadow-lg shadow-emerald-500/20 hover:bg-emerald-900/50"
-                          : "bg-slate-800/60 border-slate-700 hover:bg-slate-800 hover:border-pink-700/50"
+                          ? "bg-emerald-900/30 shadow-lg shadow-emerald-500/15 ring-1 ring-emerald-500/40"
+                          : "bg-slate-800/50 shadow-md shadow-black/20 hover:bg-slate-800/70 hover:shadow-lg hover:shadow-pink-900/15 hover:brightness-110"
                       }`}
                       onClick={(e) => {
                         e.stopPropagation();
@@ -26495,12 +26502,11 @@ export default function CallNAskUnified({
                       }}
                       data-testid={`fanfic-card-${fanfic.id}`}
                     >
-                      {/* V536: 수직 레이아웃 리뉴얼 */}
-                      <div className="flex flex-col gap-2">
-                        {/* 1. 제목 + 차단/편집중 뱃지 */}
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <h4 className="font-medium text-white text-base leading-tight flex items-center gap-1.5 pointer-events-auto">
-                            <span>{fanfic.title}</span>
+                      <div className="flex flex-col gap-2.5">
+                        {/* A. 제목 + 편집 아이콘 + 뱃지 */}
+                        <div className="flex items-start gap-2">
+                          <h4 className="font-semibold text-white text-[15px] leading-snug flex-1 pointer-events-auto flex items-center gap-1.5 flex-wrap">
+                            <span className="line-clamp-2">{fanfic.title}</span>
                             <button
                               onClick={(e) => {
                                 e.stopPropagation();
@@ -26513,64 +26519,73 @@ export default function CallNAskUnified({
                                     fanficId: fanfic.id,
                                     newTitle: newTitle.trim()
                                   });
-
                                   setShowCopyrightWarning(true);
                                 }
                               }}
-                              className="p-1 text-slate-400 hover:text-cyan-400 transition-colors"
+                              className="p-1 text-slate-500 hover:text-pink-400 transition-colors flex-shrink-0"
                               title={t("callnask:title.editTitle") || "제목 편집"}
                               data-testid={`edit-title-${fanfic.id}`}
                             >
                               <Edit3 className="w-3.5 h-3.5" />
                             </button>
+                            {fanfic.isBlocked && (
+                              <Badge className="bg-red-600 text-white text-[10px] px-1.5 py-0.5 flex-shrink-0">
+                                {t("callnask:archive.blocked")}
+                              </Badge>
+                            )}
+                            {isCurrentlyEditing && (
+                              <Badge className="bg-emerald-600 text-white text-[10px] px-1.5 py-0.5 flex-shrink-0">
+                                {t("callnask:archive.editing")}
+                              </Badge>
+                            )}
+                            {fanfic.scenarioFields?.isAdult && (
+                              <Badge className="bg-red-600/80 text-white text-[10px] px-1.5 py-0.5 font-bold flex-shrink-0">
+                                🔞 19+
+                              </Badge>
+                            )}
                           </h4>
-                          {fanfic.isBlocked && (
-                            <Badge className="bg-red-600 text-white text-[10px] px-1.5 py-0.5 flex-shrink-0">
-                              {t("callnask:archive.blocked")}
-                            </Badge>
-                          )}
-                          {isCurrentlyEditing && (
-                            <Badge className="bg-emerald-600 text-white text-[10px] px-1.5 py-0.5 flex-shrink-0">
-                              {t("callnask:archive.editing")}
-                            </Badge>
-                          )}
-                          {fanfic.scenarioFields?.isAdult && (
-                            <Badge className="bg-red-600/80 text-white text-[10px] px-1.5 py-0.5 font-bold flex-shrink-0">
-                              🔞 19+
-                            </Badge>
-                          )}
                         </div>
 
-                        {/* 2. 등장인물 태그 (캡슐형) */}
+                        {/* B. 등장인물 - 역할별 색상 칩 */}
                         <div className="flex items-center gap-1.5 flex-wrap">
-                          {fanfic.characters.map((char, i) => (
-                            <Badge
-                              key={i}
-                              variant="outline"
-                              className="text-xs border-cyan-700/50 text-cyan-400 px-2 py-0.5"
-                            >
-                              {char}
-                            </Badge>
-                          ))}
+                          {fanfic.characters.map((char, i) => {
+                            const chipStyle = i === 0
+                              ? "bg-pink-500/20 text-pink-300"
+                              : i === 1
+                                ? "bg-purple-500/20 text-purple-300"
+                                : "bg-slate-600/30 text-slate-400";
+                            return (
+                              <span
+                                key={i}
+                                className={`text-xs px-2.5 py-1 rounded-full font-medium ${chipStyle}`}
+                                data-testid={`chip-character-${i}`}
+                              >
+                                {char}
+                              </span>
+                            );
+                          })}
                         </div>
 
-                        {/* 3. 조합형 장르 라인 */}
-                        <p className="text-xs text-pink-400">
-                          📚 {combinedGenre}
+                        {/* C. 복합 장르 설명 */}
+                        <p className="text-xs text-pink-400/80 leading-relaxed">
+                          {combinedGenre}
                         </p>
 
-                        {/* 4. 파일 크기 + 수정일 + 뷰 + 좋아요 (i18n 라벨) */}
-                        <div className="flex items-center gap-3 text-[11px] text-slate-500 flex-wrap">
-                          <span>
-                            💾 {t("callnask:archive.fileSize")}: {fileSizeStr}
-                          </span>
+                        {/* D. 미리보기 - coreSituation (보고싶은 장면) */}
+                        {previewScene && (
+                          <p className="text-[13px] text-slate-300/70 leading-relaxed line-clamp-2 italic">
+                            "{previewScene}"
+                          </p>
+                        )}
+
+                        {/* E. 메타 정보 - 날짜 · 조회수 · 좋아요 */}
+                        <div className="flex items-center gap-3 text-[11px] text-slate-500">
                           {lastModifiedStr && (
-                            <span>
-                              📅 {t("callnask:archive.lastModified")}:{" "}
+                            <span className="flex items-center gap-1">
+                              <Calendar className="w-3 h-3" />
                               {lastModifiedStr}
                             </span>
                           )}
-                          {/* V564: 뷰와 좋아요 정보 표시 */}
                           <span className="flex items-center gap-1">
                             <Eye className="w-3 h-3" />
                             {fanfic.viewCount || 0}
@@ -26583,7 +26598,7 @@ export default function CallNAskUnified({
 
                         {/* 5. 하단 액션 바 (공개토글 | URL복사 | 삭제) */}
                         <div
-                          className="flex items-center gap-3 pt-3 mt-1 border-t border-slate-700/50 pointer-events-auto"
+                          className="flex items-center gap-3 pt-2 mt-1 pointer-events-auto"
                           onClick={(e) => e.stopPropagation()}
                         >
                           {/* 공개/비공개 토글 (V536.1: 모바일 터치 영역 36px 보장) */}
@@ -26626,7 +26641,7 @@ export default function CallNAskUnified({
                                 await handleCopyShareUrl(fanfic.shareId!);
                                 setTimeout(() => btn.classList.remove('bg-cyan-500/30'), 300);
                               }}
-                              className="flex items-center gap-1.5 px-3 py-2 text-xs text-cyan-400 hover:text-cyan-300 hover:bg-cyan-900/30 rounded-lg transition-all min-h-[36px] border border-cyan-500/50"
+                              className="flex items-center gap-1.5 px-3 py-2 text-xs text-cyan-400 hover:text-cyan-300 hover:bg-cyan-900/30 rounded-lg transition-all min-h-[36px]"
                               data-testid={`button-copy-url-${fanfic.id}`}
                             >
                               <Copy className="w-4 h-4" />
