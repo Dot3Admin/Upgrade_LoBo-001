@@ -8364,6 +8364,96 @@ ${creativeFreedomDirective}
       const selectedDNA = creativeDNA[genre] || creativeDNA.default;
       const presetDirective = buildPresetHardBindingDirective(fanficOptions, languageCode || 'ko');
       
+      // ═══════════════════════════════════════════════════════════════
+      // V680 PREVIEW BLUEPRINT SYSTEM - 2-Phase Generation
+      // Phase 1: Build Blueprint JSON from presets (server-side, no LLM)
+      // Phase 2: Pass Blueprint to LLM for constrained preview generation
+      // Phase 3: Validate output against constraints, retry if violated
+      // ═══════════════════════════════════════════════════════════════
+      
+      const conflictAxes = ['misunderstanding', 'secret', 'contract', 'timeLimit', 'betrayal', 'rivalry', 'forbidden', 'sacrifice', 'identity', 'powerStruggle'];
+      const riskAxes = ['relationshipBreak', 'socialRisk', 'selfConflict', 'exposure', 'loss', 'isolation', 'moral', 'trust'];
+      const focusAxes = ['emotion', 'psychology', 'pressure', 'desire', 'guilt', 'obsession', 'loyalty', 'jealousy'];
+      
+      const randomPick = (arr: string[]) => arr[Math.floor(Math.random() * arr.length)];
+      
+      const blueprint = {
+        constraints: {
+          era: fanficOptions?.time || null,
+          location: fanficOptions?.location || null,
+          trope: fanficOptions?.trope || null,
+          relationship: fanficOptions?.relationship || null,
+          inciting: fanficOptions?.hook || null,
+          tone: fanficOptions?.tone || null,
+          style: fanficOptions?.style || null,
+          genre: fanficOptions?.genre || genre || null,
+          is18Plus: !!adultContent
+        },
+        variationAxes: {
+          conflictAxis: randomPick(conflictAxes),
+          riskAxis: randomPick(riskAxes),
+          focusAxis: randomPick(focusAxes)
+        },
+        preview: {
+          opening: {
+            mustMention: ['era', 'location', 'inciting'].filter(k => {
+              const key = k === 'era' ? 'time' : k === 'inciting' ? 'hook' : k;
+              return fanficOptions?.[key];
+            }),
+            avoid: [] as string[]
+          },
+          mustSeeScene: {
+            powerShift: 'A와 B의 관계 주도권이 뒤집히는 순간',
+            riskFlag: '이 장면이 실패하면 무엇을 잃는가',
+            sensoryFocus: '감각적으로 가장 강렬한 디테일 1개'
+          },
+          moodIntensity: {
+            moodBase: fanficOptions?.tone || 'dramatic',
+            intensityCurve: 'gradual-escalation',
+            afterEffect: '장면이 끝난 후 남는 감정의 여운'
+          }
+        }
+      };
+      
+      console.log(`[V680 Blueprint] Generated:`, {
+        lockedConstraints: Object.entries(blueprint.constraints).filter(([_, v]) => v).map(([k]) => k),
+        variationAxes: blueprint.variationAxes,
+        mustMention: blueprint.preview.opening.mustMention
+      });
+
+      // V680 Phase 2: Blueprint-Guided LLM Prompt
+      const blueprintPromptSection = `
+═══════════════════════════════════════════════════════════════
+V680 PREVIEW BLUEPRINT (미리보기 설계도)
+═══════════════════════════════════════════════════════════════
+
+[BLUEPRINT JSON - This is your creative constraint system]
+${JSON.stringify(blueprint, null, 2)}
+
+[BLUEPRINT INTERPRETATION RULES]
+1. **constraints**: These are ABSOLUTE. Every generated field must conform to these values.
+   - If constraints.era is set -> time field MUST match this era exactly.
+   - If constraints.location is set -> location field MUST be within this setting.
+   - If constraints.trope is set -> plot MUST use this trope as the central device.
+   - If constraints.relationship is set -> character dynamics must reflect this relationship.
+   
+2. **variationAxes**: Use these as creative variation seeds.
+   - conflictAxis="${blueprint.variationAxes.conflictAxis}" -> Build the central conflict around this axis.
+   - riskAxis="${blueprint.variationAxes.riskAxis}" -> The stakes/risk should revolve around this.
+   - focusAxis="${blueprint.variationAxes.focusAxis}" -> The narrative focus/lens should emphasize this.
+   
+3. **preview.opening**: The opening sentence must naturally mention the constrained era, location, and inciting event.
+4. **preview.mustSeeScene**: Design the climactic moment with a power shift, clear risk, and one vivid sensory detail.
+5. **preview.moodIntensity**: Follow the mood base and escalation curve for emotional pacing.
+
+[ANTI-REPETITION RULES]
+- NEVER reuse the same conflict pattern, location detail, or plot structure across consecutive generations.
+- Each generation must explore a DIFFERENT facet of the variationAxes combination.
+- If constraints allow multiple interpretations, ALWAYS choose the least obvious one.
+- Vary sentence structure, opening phrases, and descriptive vocabulary every time.
+
+═══════════════════════════════════════════════════════════════`;
+
       const prompt = `${selectedPersona}
 
 ${selectedDNA}
@@ -8371,6 +8461,7 @@ ${factGuardRule}
 ${smartCleanDirective}
 ${professionalFinishing}
 ${presetDirective}
+${blueprintPromptSection}
 ${outputFormatGuide}
 
 ───────────────────────────────
@@ -8379,48 +8470,39 @@ Characters: ${characterList}
 핵심 상황 (=갈등의 핵심): ${topicDesc}
 Genre: ${genre || 'General'}
 ${adultContent ? `
-[🔞 V300 ADULT MODE ACTIVATED${adultIntensity === 'v300' ? ' - High Intensity (Sensory Description 300%)' : ''}]
+[V300 ADULT MODE ACTIVATED${adultIntensity === 'v300' ? ' - High Intensity (Sensory Description 300%)' : ''}]
 This content is for adults only. Actively reflect the following elements in coreSituation and plot:
 
 **[V300 Sensory Logic - 5 Senses Description 300% Enhanced]**
-1. 👃 **Smell (Body scent)**: Partner's fragrance, sweat, shampoo scent, subtle body odor from skin
-2. ✋ **Touch (Heat/Friction)**: Skin heat, trembling fingertips, fabric friction, breath touching sensation
-3. 👂 **Sound (Breathing)**: Rough breathing, small moans, heartbeat sound, clothes rustling
+1. Smell (Body scent): Partner's fragrance, sweat, shampoo scent, subtle body odor from skin
+2. Touch (Heat/Friction): Skin heat, trembling fingertips, fabric friction, breath touching sensation
+3. Sound (Breathing): Rough breathing, small moans, heartbeat sound, clothes rustling
 
-**[Psychological→Physical Transition Law]**
-- Psychological pressure/tension → Immediately connect to physical reactions (trembling, heat, breathing changes)
-- Suppressed emotions → Express through delicate physical contact or explosive actions
+**[Psychological->Physical Transition Law]**
+- Psychological pressure/tension -> Immediately connect to physical reactions (trembling, heat, breathing changes)
+- Suppressed emotions -> Express through delicate physical contact or explosive actions
 - Adult web novel grammar: Metaphorical yet vivid sensory descriptions
 
 Generation rules:
 - Derive the sensual scenario from the LOCKED preset fields (era, location, trope, relationship).
-- Vary the sensory focus (smell, touch, sound) and psychological trigger each time — never repeat the same pattern.
-- The setting must be consistent with the selected genre and era. Do NOT default to generic tropes.
-
-Generate a unique, preset-consistent adult scenario.` : ''}
+- Vary the sensory focus (smell, touch, sound) and psychological trigger each time.
+- The setting must be consistent with the selected genre and era.` : ''}
 ───────────────────────────────
 
-Based on the above information, generate scenario details.
-
-⚠️ CRITICAL CONSTRAINT: All generated fields MUST be 100% consistent with the LOCKED WORLD SETTINGS above.
-- If Era is locked to a modern period → Time/Location/Worldview MUST be contemporary. NEVER use historical, fantasy, or war settings.
-- If Location is locked → The generated location must be a specific variant within that constraint, not a completely different place.
-- If Trope is locked → The plot must organically incorporate that trope as its central device.
-- ANTI-REPETITION: Vary your output each time. Do NOT converge on the same patterns across multiple generations.
+Based on the BLUEPRINT above, generate scenario details that STRICTLY follow the blueprint constraints.
 
 Write each of the following 4 items in 1-2 sentences:
 
-1. **Time (시간)**: 시나리오가 발생하는 시간적 배경
-   - Must match the LOCKED era/time preset. Stage Direction을 포함하세요: "(어떤 분위기의 공간에서...)"
+1. **Time**: MUST match blueprint.constraints.era. Stage Direction 포함: "(어떤 분위기의 공간에서...)"
    
-2. **Location (장소)**: 대화가 이루어지는 장소
-   - Must match the LOCKED location preset. 구체적이고 시각적인 묘사를 포함하세요.
+2. **Location**: MUST match blueprint.constraints.location. 구체적이고 시각적인 묘사를 포함하세요.
    
-3. **Worldview (세계관)**: 시나리오의 배경이 되는 세계 상황
-   - Must be grounded in the LOCKED genre/era. 핵심 상황이 왜 갈등이 되는지 맥락을 제공하세요.
+3. **Worldview**: MUST be grounded in blueprint.constraints. 핵심 상황이 왜 갈등이 되는지 맥락을 제공하세요.
    
-4. **Plot (플롯)**: 기승전결 구조로 대화 전개를 설계하세요
-   - Must incorporate the LOCKED trope. A와 B의 행동/대사로 전개를 구체적으로 설계하세요.
+4. **Plot**: MUST incorporate blueprint.constraints.trope and variationAxes.
+   - Use conflictAxis="${blueprint.variationAxes.conflictAxis}" as conflict seed.
+   - Use riskAxis="${blueprint.variationAxes.riskAxis}" as the risk dimension.
+   - Use focusAxis="${blueprint.variationAxes.focusAxis}" as the narrative lens.
 
 Respond in JSON format:
 {
@@ -8430,31 +8512,166 @@ Respond in JSON format:
   "plot": "..."
 }`;
 
-      // 🔧 V621: Gemini API 호출 with timeout
+      // V680 Phase 3: LLM Call + Constraint Validation with Retry
       const { GoogleGenerativeAI } = await import('@google/generative-ai');
       const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
       const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash-lite' });
       
-      console.log('[🔧 V621] Calling Gemini API for scenario suggest with 30s timeout');
-      const result = await withTimeout(
-        model.generateContent(prompt),
-        GEMINI_API_TIMEOUT,
-        'scenario/suggest generateContent'
-      );
-      const responseText = result.response.text();
-      console.log('[🔧 V621] Gemini API response received successfully');
+      const validateConstraints = (data: any, bp: typeof blueprint): { valid: boolean; violations: string[] } => {
+        const violations: string[] = [];
+        const c = bp.constraints;
+        const combined = `${data.time || ''} ${data.location || ''} ${data.worldview || ''} ${data.plot || ''}`.toLowerCase();
+        
+        // Era validation
+        if (c.era) {
+          const eraLower = c.era.toLowerCase();
+          const isModern = /현대|modern|daily|일상|contemporary|2020|2021|2022|2023|2024|2025|2026/.test(eraLower);
+          if (isModern) {
+            const historicalTerms = /조선|joseon|chosun|전쟁|war|battlefield|중세|medieval|고대|ancient|삼국|마법|magic|왕국|kingdom|왕자|prince|공주|princess|제국|empire|dynasty|왕조/i;
+            if (historicalTerms.test(combined)) {
+              violations.push(`ERA_VIOLATION: Modern era "${c.era}" but output contains historical/fantasy terms`);
+            }
+          }
+          const isHistorical = /조선|중세|medieval|고대|ancient|전국|에도|빅토리안|victorian/.test(eraLower);
+          if (isHistorical && /현대|스마트폰|smartphone|인터넷|internet|SNS|앱|app|컴퓨터|computer/.test(combined)) {
+            violations.push(`ERA_VIOLATION: Historical era "${c.era}" but output contains modern technology terms`);
+          }
+        }
+        
+        // Location validation
+        if (c.location) {
+          const locLower = c.location.toLowerCase();
+          const isOffice = /오피스|office|회사|직장|workplace/.test(locLower);
+          const isSchool = /학교|school|학원|campus|academy/.test(locLower);
+          const isCafe = /카페|cafe|coffee/.test(locLower);
+          
+          if (isOffice && /학교|school|campus|학원|academy|마법|magic|던전|dungeon/.test(combined)) {
+            violations.push('LOCATION_VIOLATION: Office preset but output references school/fantasy settings');
+          }
+          if (isSchool && /오피스|office|회사|직장|workplace|마법|magic|던전|dungeon/.test(combined)) {
+            violations.push('LOCATION_VIOLATION: School preset but output references office/fantasy settings');
+          }
+          if (isCafe && /학교|school|오피스|office|마법|magic|전장|battlefield/.test(combined)) {
+            violations.push('LOCATION_VIOLATION: Cafe preset but output references school/office/fantasy settings');
+          }
+        }
+        
+        // Trope validation - ensure trope keyword appears in plot
+        if (c.trope && data.plot) {
+          const tropeLower = c.trope.toLowerCase();
+          const plotLower = (data.plot || '').toLowerCase();
+          const tropeKeywords = tropeLower.split(/[,/\s]+/).filter((w: string) => w.length > 1);
+          const tropePresent = tropeKeywords.some((kw: string) => plotLower.includes(kw) || combined.includes(kw));
+          if (!tropePresent) {
+            violations.push(`TROPE_VIOLATION: Trope "${c.trope}" not reflected in plot output`);
+          }
+        }
+        
+        // Relationship validation - ensure relationship context appears
+        if (c.relationship && data.plot) {
+          const relLower = c.relationship.toLowerCase();
+          const relKeywords = relLower.split(/[,/\s]+/).filter((w: string) => w.length > 1);
+          const relPresent = relKeywords.some((kw: string) => combined.includes(kw));
+          if (!relPresent) {
+            violations.push(`RELATIONSHIP_VIOLATION: Relationship "${c.relationship}" not reflected in output`);
+          }
+        }
+        
+        // Genre consistency validation
+        if (c.genre) {
+          const genreLower = c.genre.toLowerCase();
+          const isRomance = /로맨스|romance|연애/.test(genreLower);
+          const isOfficeGenre = /오피스|office|직장/.test(genreLower);
+          const isSchoolGenre = /학원|school|학교/.test(genreLower);
+          
+          if (isRomance && /전쟁|war|battle|살인|murder|좀비|zombie|공포|horror/.test(combined)) {
+            violations.push(`GENRE_VIOLATION: Romance genre but output contains war/horror terms`);
+          }
+          if (isOfficeGenre && /학교|school|학원|campus|마법|magic/.test(combined)) {
+            violations.push(`GENRE_VIOLATION: Office genre but output references school/fantasy`);
+          }
+          if (isSchoolGenre && /회사|office|직장|workplace/.test(combined)) {
+            violations.push(`GENRE_VIOLATION: School genre but output references office settings`);
+          }
+        }
+        
+        // Inciting event/hook validation - ensure hook context is reflected
+        if (c.inciting) {
+          const hookLower = c.inciting.toLowerCase();
+          const hookKeywords = hookLower.split(/[,/\s]+/).filter((w: string) => w.length > 1);
+          const hookPresent = hookKeywords.some((kw: string) => combined.includes(kw));
+          if (!hookPresent) {
+            violations.push(`HOOK_VIOLATION: Inciting event "${c.inciting}" not reflected in output`);
+          }
+        }
+        
+        // Tone/mood consistency - check for contradictory tones
+        if (c.tone) {
+          const toneLower = c.tone.toLowerCase();
+          const isDark = /어두운|dark|무거운|heavy|비극|tragic|공포|horror|스릴/.test(toneLower);
+          const isBright = /밝은|bright|유쾌|cheerful|코믹|comic|따뜻|warm|훈훈/.test(toneLower);
+          
+          if (isDark && /유쾌|cheerful|밝은|bright|코믹|comic|웃음|laugh|장난|playful/.test(combined)) {
+            violations.push(`TONE_VIOLATION: Dark tone "${c.tone}" but output is cheerful/comic`);
+          }
+          if (isBright && /어두운|dark|잔혹|cruel|피|blood|죽음|death|공포|horror|절망|despair/.test(combined)) {
+            violations.push(`TONE_VIOLATION: Bright tone "${c.tone}" but output is dark/horror`);
+          }
+        }
+        
+        return { valid: violations.length === 0, violations };
+      };
       
-      // JSON 추출
-      const jsonMatch = responseText.match(/\{[\s\S]*\}/);
-      if (!jsonMatch) {
-        throw new Error('Failed to parse AI response');
+      const MAX_RETRIES = 2;
+      let scenarioData: any = null;
+      let lastViolations: string[] = [];
+      
+      for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
+        const currentPrompt = attempt === 0 ? prompt : `${prompt}
+
+⚠️ RETRY ATTEMPT ${attempt}/${MAX_RETRIES} - PREVIOUS OUTPUT VIOLATED CONSTRAINTS:
+${lastViolations.map(v => '❌ ' + v).join('\n')}
+Fix ALL violations above. Strictly adhere to the blueprint constraints.`;
+        
+        console.log(`[V680] Gemini API call attempt ${attempt + 1}/${MAX_RETRIES + 1}`);
+        const result = await withTimeout(
+          model.generateContent(currentPrompt),
+          GEMINI_API_TIMEOUT,
+          'scenario/suggest generateContent'
+        );
+        const responseText = result.response.text();
+        
+        const jsonMatch = responseText.match(/\{[\s\S]*\}/);
+        if (!jsonMatch) {
+          console.warn(`[V680] Attempt ${attempt + 1}: Failed to parse JSON, retrying...`);
+          continue;
+        }
+        
+        const parsed = JSON.parse(jsonMatch[0]);
+        const validation = validateConstraints(parsed, blueprint);
+        
+        if (validation.valid) {
+          scenarioData = parsed;
+          console.log(`[V680] Constraint validation PASSED on attempt ${attempt + 1}`);
+          break;
+        } else {
+          console.warn(`[V680] Constraint validation FAILED on attempt ${attempt + 1}:`, validation.violations);
+          lastViolations = validation.violations;
+          scenarioData = parsed;
+        }
       }
       
-      const scenarioData = JSON.parse(jsonMatch[0]);
+      if (!scenarioData) {
+        throw new Error('Failed to generate valid scenario after retries');
+      }
       
-      console.log(`[🎬 V98.7] Scenario auto-recommend success:`, {
+      scenarioData._blueprint = blueprint;
+      
+      console.log(`[V680] Scenario auto-recommend success:`, {
         time: scenarioData.time?.substring(0, 30),
         location: scenarioData.location?.substring(0, 30),
+        blueprintAxes: blueprint.variationAxes,
+        constraintViolations: lastViolations.length
       });
       
       res.json(scenarioData);
@@ -8680,7 +8897,51 @@ ${jsonKeys.map((k: string) => `  "${k}": "..."`).join(',\n')}
         throw new Error('Failed to parse AI response');
       }
       
-      const scenarioData = JSON.parse(jsonMatch[0]);
+      let scenarioData = JSON.parse(jsonMatch[0]);
+      
+      // V680: Constraint validation for suggest endpoint
+      const suggestConstraintEra = existingFields?.time || existingFields?.era || null;
+      const suggestConstraintLoc = existingFields?.location || null;
+      if (suggestConstraintEra || suggestConstraintLoc) {
+        const suggestCombined = Object.values(scenarioData).filter(v => typeof v === 'string').join(' ').toLowerCase();
+        const suggestViolations: string[] = [];
+        
+        if (suggestConstraintEra) {
+          const eraLower = String(suggestConstraintEra).toLowerCase();
+          const isModernSuggest = /현대|modern|daily|일상|contemporary|2020|2021|2022|2023|2024|2025|2026/.test(eraLower);
+          if (isModernSuggest) {
+            const historicalCheck = /조선|joseon|전쟁|war|battlefield|중세|medieval|고대|ancient|마법|magic|왕국|kingdom|왕자|prince|공주|princess|제국|empire/i;
+            if (historicalCheck.test(suggestCombined)) {
+              suggestViolations.push('ERA_VIOLATION in suggest: modern era but historical/fantasy terms found');
+            }
+          }
+        }
+        
+        if (suggestConstraintLoc) {
+          const locLower = String(suggestConstraintLoc).toLowerCase();
+          const isOfficeSuggest = /오피스|office|회사|직장|workplace/.test(locLower);
+          if (isOfficeSuggest && /학교|school|campus|마법|magic|던전|dungeon/.test(suggestCombined)) {
+            suggestViolations.push('LOCATION_VIOLATION in suggest: office preset but wrong setting found');
+          }
+        }
+        
+        if (suggestViolations.length > 0) {
+          console.warn('[V680 suggest] Constraint violations detected:', suggestViolations);
+          // Retry once with violation feedback
+          const retryPrompt = prompt + '\n\n⚠️ RETRY: Previous output violated constraints: ' + suggestViolations.join('; ') + '. Fix immediately.';
+          try {
+            const retryResult = await withTimeout(model.generateContent(retryPrompt), GEMINI_API_TIMEOUT, 'suggest-retry');
+            const retryText = retryResult.response.text();
+            const retryJson = retryText.match(/\{[\s\S]*\}/);
+            if (retryJson) {
+              scenarioData = JSON.parse(retryJson[0]);
+              console.log('[V680 suggest] Retry succeeded');
+            }
+          } catch (retryErr) {
+            console.warn('[V680 suggest] Retry failed, using original result');
+          }
+        }
+      }
       
       // V670: title을 generateTitle()로 별도 생성 (내부 폴백 포함 - 외부 catch 불필요)
       if (shouldGenerateTitle) {
