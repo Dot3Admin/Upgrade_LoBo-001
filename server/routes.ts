@@ -5,13 +5,7 @@ import multer from "multer";
 import path from "path";
 import { fileURLToPath } from "url";
 import fs from "fs";
-let _sharpModule: typeof import("sharp") | null = null;
-const getSharp = async () => {
-  if (!_sharpModule) {
-    try { _sharpModule = await import("sharp"); } catch { _sharpModule = null; }
-  }
-  return _sharpModule?.default ?? null;
-};
+import sharp from "sharp";
 import { storage } from "./storage";
 import { cache } from "./cache";
 import { setupAuth, isAuthenticated } from "./auth";
@@ -4885,7 +4879,7 @@ Respond with pure JSON only. No other text, just pure JSON.`;
       }
 
       // Process and resize image to 64x64 pixels using Sharp
-      const _sharp = await getSharp(); if (!_sharp) throw new Error("sharp not available"); await _sharp(req.file.path)
+      await sharp(req.file.path)
         .resize(64, 64, {
           fit: 'cover',
           position: 'center'
@@ -8243,9 +8237,7 @@ export async function setupDocumentFix(app: Express) {
         // 📖 V140.0: 5-Tier Fanfic Options
         fanficOptions,
         languageCode,
-        userProfile: rawUserProfile,
-        adultContent,
-        adultIntensity
+        userProfile: rawUserProfile
       } = req.body;
       
       console.log(`[🎬 V104.0] Scenario auto-recommend request:`, { characters, topic: topic?.substring(0, 50), genre });
@@ -8899,8 +8891,6 @@ Fix ALL violations above. Strictly adhere to the blueprint constraints.`;
       }
       
       scenarioData._blueprint = blueprint;
-      scenarioData.engineVersion = "V680";
-      scenarioData.debugEndpoint = "auto-recommend";
       
       console.log(`[V680.5] Scenario auto-recommend success:`, {
         opening: scenarioData.opening?.substring(0, 50),
@@ -9060,41 +9050,12 @@ Fix ALL violations above. Strictly adhere to the blueprint constraints.`;
         .map((d: string) => dropdownDescriptions[d] || d)
         .join('\n');
       
-      // V680 Blueprint: variationAxes injection for anti-repetition
-      const v680ConflictAxes = ['misunderstanding', 'secret', 'contract', 'timeLimit', 'betrayal', 'rivalry', 'forbidden', 'sacrifice', 'identity', 'powerStruggle'];
-      const v680RiskAxes = ['relationshipBreak', 'socialRisk', 'selfConflict', 'exposure', 'loss', 'isolation', 'moral', 'trust'];
-      const v680FocusAxes = ['emotion', 'psychology', 'pressure', 'desire', 'guilt', 'obsession', 'loyalty', 'jealousy'];
-      const v680CacheKey = getBlueprintCacheKey(characters, genre);
-      const v680Axes = pickUniqueAxes(v680ConflictAxes, v680RiskAxes, v680FocusAxes, v680CacheKey);
-      console.log(`[V680.SUGGEST] Axes injected: ${v680Axes.conflictAxis}/${v680Axes.riskAxis}/${v680Axes.focusAxis}, cacheKey=${v680CacheKey}`);
-      
-      // V680 Anti-cliché banned settings list
-      const v680BannedSettings = [
-        '1950년대/전쟁/고아원', '전쟁고아', '군인간호사', '폐허학교',
-        '카페에서 우연히 만남', '빗속 우산 장면', '병원 간호 로맨스',
-        '왕궁 정략결혼', '기억상실', '교통사고',
-        '1950s/war/orphanage', 'war orphan', 'cafe meet-cute', 'amnesia plot',
-        'arranged royal marriage', 'rain umbrella scene'
-      ];
-      
       const prompt = `${selectedPersona}
 
 [⚠️ CRITICAL LANGUAGE REQUIREMENT]
 You MUST write ALL responses in ${outputLanguage} language ONLY.
 Character names can remain in their original language, but ALL descriptions, situations, worldview, and plot MUST be written in ${outputLanguage}.
 This is a strict requirement - do NOT use any other language for the content.
-
-[🎯 V680 VARIATION AXES - MANDATORY]
-You MUST build your scenario around these SPECIFIC thematic axes:
-- Conflict axis: ${v680Axes.conflictAxis}
-- Risk axis: ${v680Axes.riskAxis}
-- Focus axis: ${v680Axes.focusAxis}
-These axes define the core emotional and narrative direction. Do NOT ignore them.
-
-[🚫 V680 ANTI-CLICHÉ FILTER - BANNED SETTINGS]
-The following settings/scenarios are BANNED. Do NOT use any of them:
-${v680BannedSettings.map((s: string) => '- ❌ ' + s).join('\n')}
-If your generated scenario resembles any banned setting, REGENERATE with a completely different approach.
 
 [INPUT INFORMATION]
 Characters: ${characterList}
@@ -9231,8 +9192,6 @@ ${jsonKeys.map((k: string) => `  "${k}": "..."`).join(',\n')}
         console.log(`[SUGGEST_TITLE_SET] finalTitle="${titleResult.finalTitle}" source="titleGenerator" reqId=${titleReqId}`);
       }
       
-      scenarioData.engineVersion = "V680.SUGGEST";
-      scenarioData.debugEndpoint = "suggest";
       console.log(`[🎬 V126.0 + V521.3] Scenario suggest success:`, {
         filledFields: Object.keys(scenarioData)
       });
@@ -26035,12 +25994,13 @@ ${message || `Tell me about ${ticker}.`}
     try {
       const { characters, genre, relationship, location, era, trigger, trope, mood, style, languageCode } = req.body;
       
-      // V680 TRACE_PREVIEW logging
-      console.log(`[TRACE_PREVIEW] /api/mydelu/ai-fields called:`, {
+      console.log(`[🎨 MyDelu] AI Fields generation:`, {
         characters: characters?.length,
-        genre, era, location, trope, relationship, mood, style, trigger,
-        languageCode: languageCode || 'ko',
-        ts: new Date().toISOString()
+        genre,
+        relationship,
+        location,
+        era,
+        languageCode: languageCode || 'ko'
       });
       
       const apiKey = process.env.GEMINI_API_KEY;
@@ -26048,174 +26008,64 @@ ${message || `Tell me about ${ticker}.`}
         return res.status(500).json({ success: false, error: 'GEMINI_API_KEY not configured' });
       }
       
-      const { GoogleGenerativeAI } = await import('@google/generative-ai');
       const genAI = new GoogleGenerativeAI(apiKey);
       const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash-lite' });
       
       const characterList = characters?.length > 0 ? characters.join(', ') : '등장인물 미정';
       const lang = languageCode === 'en' ? 'English' : languageCode === 'ja' ? 'Japanese' : 'Korean';
-      
-      // V680 Blueprint: variationAxes for anti-repetition
-      const conflictAxesList = ['misunderstanding', 'secret', 'contract', 'timeLimit', 'betrayal', 'rivalry', 'forbidden', 'sacrifice', 'identity', 'powerStruggle'];
-      const riskAxesList = ['relationshipBreak', 'socialRisk', 'selfConflict', 'exposure', 'loss', 'isolation', 'moral', 'trust'];
-      const focusAxesList = ['emotion', 'psychology', 'pressure', 'desire', 'guilt', 'obsession', 'loyalty', 'jealousy'];
-      const axesCacheKey = getBlueprintCacheKey(characters || [], genre);
-      const selectedAxes = pickUniqueAxes(conflictAxesList, riskAxesList, focusAxesList, axesCacheKey);
-      
-      console.log(`[V680.PREVIEW] Axes: ${selectedAxes.conflictAxis}/${selectedAxes.riskAxis}/${selectedAxes.focusAxis}, cacheKey=${axesCacheKey}`);
-      
-      // V680 Anti-cliché: banned tokens/patterns
-      const bannedPatterns = [
-        '1950', '전쟁', '고아원', '피난', '폐허', '한국전쟁', '6.25', '6·25',
-        '부산', '피란', '전쟁고아', '군인간호사', '폐허학교', '수용소',
-        'war orphan', 'orphanage', '1950s', 'Korean War', 'refugee',
-        '기억상실', 'amnesia', '교통사고', 'car accident',
-        '정략결혼', 'arranged marriage', '빗속 우산', 'rain umbrella'
-      ];
-      
-      // Check if user explicitly set era/location to war-related (exception case)
-      const userExplicitlySetWar = (era && /1950|전쟁|war|한국전/i.test(era)) || 
-                                    (location && /고아원|orphan|폐허|피난|refugee/i.test(location));
-      
-      const bannedSection = userExplicitlySetWar ? '' : `
-[🚫 ABSOLUTE BAN LIST - V680 Anti-Cliché Filter]
-The following words/concepts are COMPLETELY BANNED in your output:
-${bannedPatterns.map(p => `- ❌ "${p}"`).join('\n')}
-If your response contains ANY of these banned words, it will be rejected and regenerated.
-Do NOT set stories in wartime, post-war, or historical crisis periods unless the user explicitly specified them.
-Default to MODERN or CONTEMPORARY settings when era is not specified.`;
-      
-      // Preset binding rules
-      const presetBindingRules = [];
-      if (era) presetBindingRules.push(`- Era is LOCKED to "${era}". Do NOT change or ignore this.`);
-      if (location) presetBindingRules.push(`- Location is LOCKED to "${location}". Story MUST take place here.`);
-      if (trope) presetBindingRules.push(`- Trope is LOCKED to "${trope}". Plot MUST center on this trope.`);
-      if (relationship) presetBindingRules.push(`- Relationship is LOCKED to "${relationship}". Characters MUST have this relationship.`);
-      if (mood) presetBindingRules.push(`- Mood is LOCKED to "${mood}". Overall atmosphere MUST match.`);
-      if (trigger) presetBindingRules.push(`- Inciting incident is LOCKED to "${trigger}".`);
-      
-      const presetSection = presetBindingRules.length > 0 
-        ? `\n[🔒 PRESET BINDING - MANDATORY CONSTRAINTS]\nThese are NOT suggestions - they are HARD CONSTRAINTS that cannot be violated:\n${presetBindingRules.join('\n')}\nAny output that contradicts these constraints will be REJECTED.`
-        : `\n[📝 NO PRESETS LOCKED]\nUser did not specify era/location/trope. Use MODERN/CONTEMPORARY settings by default.\nBe creative and diverse. Avoid historical war settings, orphanages, and refugee scenarios.`;
-      
-      const prompt = `You are a creative fiction writing assistant specializing in diverse, original story setups.
+      const prompt = `You are a creative fiction writing assistant. Generate three fields for a story setup.
 
-[⚠️ LANGUAGE] Write ALL content in ${lang}. Character names stay as-is.
-
-[🎯 V680 THEMATIC DIRECTION - MANDATORY]
-Build your story around these specific thematic axes:
-- Conflict type: ${selectedAxes.conflictAxis} (the core tension driver)
-- Risk element: ${selectedAxes.riskAxis} (what's at stake)
-- Emotional focus: ${selectedAxes.focusAxis} (the dominant feeling)
-These axes MUST be reflected in your output. Do NOT ignore them.
-${bannedSection}
-${presetSection}
-
-[📋 CONTEXT]
+## Context
 - Characters: ${characterList}
-- Genre: ${genre || 'romance'}
-${era ? `- Era: ${era}` : '- Era: (not set → use MODERN/CONTEMPORARY)'}
-${location ? `- Location: ${location}` : '- Location: (not set → choose a fresh, creative location)'}
-${trope ? `- Trope: ${trope}` : '- Trope: (not set → derive from axes above)'}
-${relationship ? `- Relationship: ${relationship}` : ''}
-${mood ? `- Mood: ${mood}` : ''}
-${style ? `- Style: ${style}` : ''}
-${trigger ? `- Trigger: ${trigger}` : ''}
+- Genre: ${genre ? genre : '(not specified - creatively choose based on characters)'}
+- Relationship: ${relationship ? relationship : '(not specified - creatively determine based on genre and characters)'}
+- Location: ${location ? location : '(not specified - creatively set an appropriate location for the genre)'}
+- Era: ${era ? era : '(not specified - choose an era that fits the genre and trope)'}
+- Trigger: ${trigger ? trigger : '(not specified - invent a compelling inciting incident)'}
+- Trope: ${trope ? trope : '(not specified - select an engaging trope that fits the genre)'}
+- Mood: ${mood ? mood : '(not specified - determine mood from genre context)'}
+- Style: ${style ? style : '(not specified - choose a fitting narrative style)'}
 
-[📝 OUTPUT RULES]
-Generate exactly 3 fields. Be ORIGINAL - never use war/orphanage/refugee as defaults.
+## Important Instructions
+- For any field marked "(not specified)", use your creative judgment based on the genre and character context.
+- Do NOT default to amnesia, fake_dating, or other clichéd tropes unless explicitly requested.
+- Be original and diverse in your story setups.
 
-1. **plotSummary**: 1-2 sentence opening situation. Must reflect the thematic axes above.
-2. **keyScene**: The most anticipated emotional highlight moment with sensory details (sight, touch, sound).
-3. **tension**: The emotional temperature - dominant feeling and intensity level.
+## Output Requirements
+Generate exactly 3 fields in ${lang}. Be creative and original - do NOT copy any example patterns.
 
-[📦 RESPONSE FORMAT]
-Return ONLY valid JSON:
-{"plotSummary": "...", "keyScene": "...", "tension": "..."}`;
+1. **plotSummary**: A 1-2 sentence summary describing the starting situation and background of the story, combining the characters, genre, and location.
 
-      // V680: Retry logic with anti-cliché validation
-      const maxRetries = userExplicitlySetWar ? 1 : 3;
-      let lastResult = null;
-      let retryReason = '';
-      const promptFingerprint = `ban=${!userExplicitlySetWar}|axes=${selectedAxes.conflictAxis}/${selectedAxes.riskAxis}/${selectedAxes.focusAxis}|presetCount=${presetBindingRules.length}`;
+2. **keyScene**: A vivid description of the most anticipated emotional/physical highlight moment. Include sensory details (visual, tactile descriptions).
+
+3. **tension**: Define the emotional temperature of the story - the dominant feeling and intensity level.
+
+## Response Format
+Return ONLY valid JSON with these exact keys:
+{
+  "plotSummary": "...",
+  "keyScene": "...",
+  "tension": "..."
+}`;
+      const result = await model.generateContent(prompt);
+      const text = result.response.text();
       
-      for (let attempt = 1; attempt <= maxRetries; attempt++) {
-        const result = await model.generateContent(prompt);
-        const text = result.response.text();
-        const jsonMatch = text.match(/\{[\s\S]*\}/);
-        
-        if (!jsonMatch) {
-          console.log(`[V680.PREVIEW] Attempt ${attempt}: JSON parse failed`);
-          retryReason = 'json_parse_fail';
-          continue;
-        }
-        
+      // JSON 파싱
+      const jsonMatch = text.match(/\{[\s\S]*\}/);
+      if (jsonMatch) {
         const parsed = JSON.parse(jsonMatch[0]);
-        lastResult = parsed;
-        
-        // V680: Anti-cliché validation (skip if user explicitly set war era)
-        if (!userExplicitlySetWar) {
-          const outputText = `${parsed.plotSummary || ''} ${parsed.keyScene || ''} ${parsed.tension || ''}`;
-          const hitBanned = bannedPatterns.filter(p => outputText.includes(p));
-          
-          if (hitBanned.length > 0) {
-            console.log(`[V680.PREVIEW] Attempt ${attempt}: BANNED hit detected: [${hitBanned.join(', ')}], retrying...`);
-            retryReason = `banned_hit:${hitBanned.join(',')}`;
-            lastResult = null;
-            continue;
-          }
-        }
-        
-        // Passed all checks
-        console.log(`[V680.PREVIEW] Attempt ${attempt}: PASSED all checks`);
-        retryReason = '';
-        break;
-      }
-      
-      if (lastResult) {
-        console.log(`[🎨 MyDelu] AI Fields V680 generated successfully`);
+        console.log(`[🎨 MyDelu] AI Fields generated successfully`);
         return res.json({
           success: true,
-          plotSummary: lastResult.plotSummary || '',
-          keyScene: lastResult.keyScene || '',
-          tension: lastResult.tension || '',
-          engineVersion: 'V680.PREVIEW',
-          debugEndpoint: 'mydelu/ai-fields',
-          promptFingerprint
+          plotSummary: parsed.plotSummary || '',
+          keyScene: parsed.keyScene || '',
+          tension: parsed.tension || ''
         });
       }
       
-      // All retries failed - return generic fallback
-      console.log(`[V680.PREVIEW] All ${maxRetries} retries failed. Reason: ${retryReason}`);
-      const fallbacks: Record<string, { plotSummary: string; keyScene: string; tension: string }> = {
-        ko: {
-          plotSummary: '현대 도시를 배경으로, 예상치 못한 만남이 두 사람의 일상을 뒤흔든다.',
-          keyScene: '도시의 불빛 아래, 두 사람의 시선이 마주치는 순간 시간이 멈춘 듯한 긴장감이 흐른다.',
-          tension: '설렘과 불안이 교차하는 팽팽한 긴장감'
-        },
-        en: {
-          plotSummary: 'In a modern city, an unexpected encounter shakes up two people\'s everyday lives.',
-          keyScene: 'Under the city lights, time seems to freeze as their eyes meet, tension crackling in the air.',
-          tension: 'A taut mix of excitement and anxiety'
-        },
-        ja: {
-          plotSummary: '現代の都市を舞台に、予期せぬ出会いが二人の日常を揺るがす。',
-          keyScene: '街の灯りの下、二人の視線が交わる瞬間、時が止まったような緊張感が流れる。',
-          tension: 'ときめきと不安が交差する張り詰めた緊張感'
-        }
-      };
-      const fb = fallbacks[languageCode] || fallbacks.ko;
-      return res.json({
-        success: true,
-        ...fb,
-        engineVersion: 'V680.PREVIEW.FALLBACK',
-        debugEndpoint: 'mydelu/ai-fields',
-        promptFingerprint,
-        _retryExhausted: true,
-        _lastRetryReason: retryReason
-      });
+      res.status(500).json({ success: false, error: 'Failed to parse AI response' });
     } catch (error: any) {
-      console.error('[🎨 MyDelu] AI Fields V680 generation failed:', error);
+      console.error('[🎨 MyDelu] AI Fields generation failed:', error);
       res.status(500).json({ success: false, error: error.message });
     }
   });

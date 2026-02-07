@@ -1,13 +1,7 @@
 import { GoogleAuth } from "google-auth-library";
 import OpenAI from "openai";
 import { GoogleGenAI } from "@google/genai";
-let _sharpModule: typeof import("sharp") | null = null;
-const getSharp = async () => {
-  if (!_sharpModule) {
-    try { _sharpModule = await import("sharp"); } catch { _sharpModule = null; }
-  }
-  return _sharpModule?.default ?? null;
-};
+import sharp from "sharp";
 import fs from "fs";
 import path from "path";
 import { storage } from "./storage";
@@ -625,7 +619,7 @@ async function generate4x4GridWithImagen3(physicalDescription: string, character
 // 강화된 검증: 에지 감지 + 셀 간 유사도 분석 + 그리드라인 검출
 async function validateGridImage(imageBuffer: Buffer): Promise<{ isGrid: boolean; confidence: number; reason: string }> {
   try {
-    const _s = await getSharp(); if (!_s) throw new Error("sharp not available"); const metadata = await _s(imageBuffer).metadata();
+    const metadata = await sharp(imageBuffer).metadata();
     const width = metadata.width || 1024;
     const height = metadata.height || 1024;
     const cellWidth = Math.floor(width / 4);
@@ -638,7 +632,7 @@ async function validateGridImage(imageBuffer: Buffer): Promise<{ isGrid: boolean
     for (let row = 0; row < 4; row++) {
       for (let col = 0; col < 4; col++) {
         // 셀 중앙의 작은 영역 추출
-        const _s2 = await getSharp(); if (!_s2) throw new Error("sharp not available"); const sampleBuffer = await _s2(imageBuffer)
+        const sampleBuffer = await sharp(imageBuffer)
           .extract({
             left: col * cellWidth + Math.floor(cellWidth * 0.25),
             top: row * cellHeight + Math.floor(cellHeight * 0.25),
@@ -674,7 +668,7 @@ async function validateGridImage(imageBuffer: Buffer): Promise<{ isGrid: boolean
     // 수직 그리드라인 검출 (3개 위치)
     for (let lineIdx = 1; lineIdx <= 3; lineIdx++) {
       const x = lineIdx * cellWidth;
-      const _sL = await getSharp(); if (!_sL) throw new Error("sharp not available"); const lineBuffer = await _sL(imageBuffer)
+      const lineBuffer = await sharp(imageBuffer)
         .extract({ left: Math.max(0, x - 2), top: 0, width: 4, height: height })
         .greyscale()
         .raw()
@@ -697,7 +691,7 @@ async function validateGridImage(imageBuffer: Buffer): Promise<{ isGrid: boolean
     // 수평 그리드라인 검출 (3개 위치)
     for (let lineIdx = 1; lineIdx <= 3; lineIdx++) {
       const y = lineIdx * cellHeight;
-      const _sL = await getSharp(); if (!_sL) throw new Error("sharp not available"); const lineBuffer = await _sL(imageBuffer)
+      const lineBuffer = await sharp(imageBuffer)
         .extract({ left: 0, top: Math.max(0, y - 2), width: width, height: 4 })
         .greyscale()
         .raw()
@@ -792,7 +786,7 @@ async function slice4x4GridToEmotions(
     flustered: "", confident: "", arrogant: "", tired: ""
   };
 
-  const _s = await getSharp(); if (!_s) throw new Error("sharp not available"); const metadata = await _s(imageBuffer).metadata();
+  const metadata = await sharp(imageBuffer).metadata();
   const width = metadata.width || 1024;
   const height = metadata.height || 1024;
   const cellWidth = Math.floor(width / 4);
@@ -804,7 +798,7 @@ async function slice4x4GridToEmotions(
     const col = i % 4;
     
     try {
-      const _sS = await getSharp(); if (!_sS) throw new Error("sharp not available"); const slicedBuffer = await _sS(imageBuffer)
+      const slicedBuffer = await sharp(imageBuffer)
         .extract({
           left: col * cellWidth,
           top: row * cellHeight,
@@ -955,7 +949,7 @@ async function generateAllEmotionsForCharacter(
     
     if (imageBuffer) {
       // 이미지를 128x128로 리사이즈 후 저장
-      const _sR = await getSharp(); if (!_sR) throw new Error("sharp not available"); const resizedBuffer = await _sR(imageBuffer)
+      const resizedBuffer = await sharp(imageBuffer)
         .resize(AVATAR_SIZE, AVATAR_SIZE, { fit: "cover", position: "center" })
         .png()
         .toBuffer();

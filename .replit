@@ -38,18 +38,10 @@ externalPort = 80
 localPort = 8099
 externalPort = 8099
 
-[[ports]]
-localPort = 9998
-externalPort = 3001
-
-[[ports]]
-localPort = 9999
-externalPort = 3000
-
 [deployment]
 deploymentTarget = "autoscale"
-build = ["bash", "-c", "npm run build && node build-server.mjs"]
-run = ["node", "dist/index.js"]
+build = ["npm", "run", "build"]
+run = ["npm", "run", "start"]
 
 [userenv]
 
