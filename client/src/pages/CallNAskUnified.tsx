@@ -799,6 +799,19 @@ const NOVEL_STYLE = {
   webNovelDialogue: "text-slate-100 font-medium",
 } as const;
 
+
+// 📖 V670: stripWebNovelHeader - DB 저장 시 추가되는 speaker 헤더를 렌더 시점에 제거
+// 서버 routes.ts에서 turnContent = `**icon name**\n\n${content}` 형태로 저장하지만
+// 스트리밍은 raw content만 전송하므로, DB 메시지 렌더 시 헤더를 strip하여 일관성 유지
+function stripWebNovelHeader(content: string): string {
+  if (!content) return content;
+  const match = content.match(/^\*\*[^\n*]{1,60}\*\*\s*\n\s*\n/);
+  if (match) {
+    const stripped = content.slice(match[0].length);
+    if (stripped.length >= 10) return stripped;
+  }
+  return content;
+}
 // 📖 V136.0: 웹소설 콘텐츠 렌더러 - 서술문과 대사를 구분하여 스타일링
 // 서술문: 일반 텍스트 (화자 행동/표정/심리 묘사)
 // 대사: 따옴표로 감싸진 텍스트 (강조 + 스피커 색상)
@@ -22041,7 +22054,7 @@ export default function CallNAskUnified({
                                               content={
                                                 directorEditedMessages[
                                                   message.id
-                                                ]?.content ?? cleanContent
+                                                ]?.content ?? (!(cleanedMessage as any)._isStreaming ? stripWebNovelHeader(cleanContent) : cleanContent)
                                               }
                                               speakerColor={
                                                 directorEditedMessages[
@@ -23688,7 +23701,7 @@ export default function CallNAskUnified({
                                           content={
                                             directorEditedMessages[
                                               watchMessageId
-                                            ]?.content ?? watchContent
+                                            ]?.content ?? stripWebNovelHeader(watchContent)
                                           }
                                           speakerColor={
                                             directorEditedMessages[
