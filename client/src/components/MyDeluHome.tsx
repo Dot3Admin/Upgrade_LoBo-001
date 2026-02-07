@@ -631,10 +631,12 @@ export function MyDeluHome({
                 />
               </div>
               
-              <p className="text-[#B8AFD1] text-sm text-center mt-2 flex items-center justify-center gap-1">
-                <span className="text-[#F6C177]"></span>
-                {t("callnask:myDeluHome.inputHelperText")}
-              </p>
+              <div className="text-[#B8AFD1] text-sm text-center mt-2 leading-relaxed">
+                <p>처음 적은 이름이 이야기의 주인공이에요.</p>
+                <p>두 번째는 그와 마주할 상대,</p>
+                <p>이후의 이름들은 이야기를 채우는 조연이 됩니다.</p>
+                <p className="text-xs text-[#8B7FA8] mt-1">(2명 이상 필수 · 쉼표 또는 엔터로 구분)</p>
+              </div>
               
               {/* 캐릭터 칩들 - 입력 필드 아래 왼쪽 정렬 */}
               {characters.length > 0 && (
