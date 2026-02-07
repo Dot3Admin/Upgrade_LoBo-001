@@ -639,12 +639,16 @@ export function MyDeluHome({
               {/* 캐릭터 칩들 - 입력 필드 아래 왼쪽 정렬 */}
               {characters.length > 0 && (
                 <div className="flex items-center gap-2 flex-wrap mt-3 px-1">
-                  {characters.map((char, idx) => (
+                  {[...characters].reverse().map((char, visualIdx) => {
+                    const originalIdx = characters.length - 1 - visualIdx;
+                    const chipBg = originalIdx === 0 ? "#EC4899" : originalIdx === 1 ? "#8B5CF6" : "#334155";
+                    const chipHoverBg = originalIdx === 0 ? "#DB2777" : originalIdx === 1 ? "#7C3AED" : "#475569";
+                    return (
                     <div
-                      key={`char-${idx}`}
+                      key={`char-${originalIdx}`}
                       className="flex items-center gap-1.5 transition-all cursor-default touch-target"
                       style={{ 
-                        background: "#2C2E5A",
+                        background: chipBg,
                         border: "none",
                         borderRadius: "var(--radius-full)",
                         color: "#FFFFFF",
@@ -654,29 +658,30 @@ export function MyDeluHome({
                         paddingRight: "var(--chip-px)",
                         fontSize: "var(--text-sm)"
                       }}
-                      onMouseEnter={(e) => { e.currentTarget.style.background = "#363870"; }}
-                      onMouseLeave={(e) => { e.currentTarget.style.background = "#2C2E5A"; }}
-                      data-testid={`chip-character-${idx}`}
+                      onMouseEnter={(e) => { e.currentTarget.style.background = chipHoverBg; }}
+                      onMouseLeave={(e) => { e.currentTarget.style.background = chipBg; }}
+                      data-testid={`chip-character-${originalIdx}`}
                     >
                       <span>{char}</span>
                       <button
                         type="button"
-                        onClick={() => handleRemoveCharacter(idx)}
+                        onClick={() => handleRemoveCharacter(originalIdx)}
                         className="relative flex items-center justify-center transition-colors ml-1"
                         style={{ 
-                          color: "#B8AFD1",
+                          color: "rgba(255,255,255,0.7)",
                           width: "16px",
                           height: "16px"
                         }}
-                        onMouseEnter={(e) => { e.currentTarget.style.color = "#FF2D8D"; }}
-                        onMouseLeave={(e) => { e.currentTarget.style.color = "#B8AFD1"; }}
-                        data-testid={`button-remove-character-${idx}`}
+                        onMouseEnter={(e) => { e.currentTarget.style.color = "#FFFFFF"; }}
+                        onMouseLeave={(e) => { e.currentTarget.style.color = "rgba(255,255,255,0.7)"; }}
+                        data-testid={`button-remove-character-${originalIdx}`}
                       >
                         <X className="w-3 h-3" />
                         <span className="absolute inset-0 -m-3.5" style={{ minWidth: "44px", minHeight: "44px" }} />
                       </button>
                     </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>
@@ -824,24 +829,29 @@ export function MyDeluHome({
             {/* 줄거리 미리보기 열렸을 때만 캐릭터 칩 영역 표시 */}
             {isPlotExpanded && characters.length > 0 && (
               <div className="bg-[#F27F90] px-4 py-2 flex items-center gap-2 flex-wrap">
-                {characters.map((char, idx) => (
+                {[...characters].reverse().map((char, visualIdx) => {
+                  const originalIdx = characters.length - 1 - visualIdx;
+                  const chipBg = originalIdx === 0 ? "#EC4899" : originalIdx === 1 ? "#8B5CF6" : "#334155";
+                  return (
                   <div
-                    key={`genre-char-${idx}`}
-                    className="flex items-center gap-1.5 px-3 py-1 bg-[#7a2d5b]/80 rounded-full text-sm text-white"
+                    key={`genre-char-${originalIdx}`}
+                    className="flex items-center gap-1.5 px-3 py-1 rounded-full text-sm text-white"
+                    style={{ background: chipBg }}
                   >
                     <span>{char}</span>
                     <button
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
-                        handleRemoveCharacter(idx);
+                        handleRemoveCharacter(originalIdx);
                       }}
                       className="w-4 h-4 flex items-center justify-center hover:bg-white/20 rounded-full transition-colors"
                     >
                       <X className="w-3 h-3" />
                     </button>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             )}
             
