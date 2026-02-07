@@ -7747,18 +7747,12 @@ export default function CallNAskUnified({
             plot,
             worldview,
           });
-
-          // V648.1 + V651: 최초 생성 우선 정책 - rawTitle 존재 시 title 생성 스킵
-          // V651: AI가 {{CHAR_N}} 없이 실제 이름(영어/한글)을 사용한 경우 거부
+          // V672: AI 제목은 플레이스홀더 유무 관계없이 항상 저장
+          // 플레이스홀더 유무는 익명화 가능 여부에만 영향
           if (title && !generatedTitle) {
             const hasPlaceholders = /\{\{CHAR_\d+\}\}/.test(title);
-            if (hasPlaceholders) {
-              setGeneratedTitle(title);
-              console.log(`[🏷️ V648.1] AI-generated title stored (first-wins): ${title}`);
-            } else {
-              console.warn(`[⚠️ V651] AI title rejected - no placeholders found: ${title}`);
-              // 플레이스홀더 없으면 rawTitle null 유지 → 익명화 불가능 경고
-            }
+            setGeneratedTitle(title);
+            console.log(`[🏷️ V672] AI-generated title stored (first-wins, placeholders=${hasPlaceholders}): ${title}`);
           } else if (title && generatedTitle) {
             console.log(`[🏷️ V648.1] Skipping AI title - already exists: ${generatedTitle}`);
           }
@@ -14451,16 +14445,12 @@ export default function CallNAskUnified({
           // 🔧 V648.1 HOTFIX: 레이스 컨디션 방지 - suggestData.title을 local로 캡처
           const suggestedRawTitle = suggestData?.title ?? "";
           
-          // V648.1 + V651: 최초 생성 우선 정책 - rawTitle 존재 시 title 생성 스킵
-          // V651: AI가 {{CHAR_N}} 없이 실제 이름(영어/한글)을 사용한 경우 거부
+          // V672: AI 제목은 플레이스홀더 유무 관계없이 항상 저장
+          // 플레이스홀더 유무는 익명화 가능 여부에만 영향
           if (suggestedRawTitle && !generatedTitle) {
             const hasPlaceholders = /\{\{CHAR_\d+\}\}/.test(suggestedRawTitle);
-            if (hasPlaceholders) {
-              setGeneratedTitle(suggestedRawTitle);
-              console.log(`[🏷️ V648.1] AI title from suggest (first-wins): ${suggestedRawTitle}`);
-            } else {
-              console.warn(`[⚠️ V651] Suggested title rejected - no placeholders found: ${suggestedRawTitle}`);
-            }
+            setGeneratedTitle(suggestedRawTitle);
+            console.log(`[🏷️ V672] AI title from suggest (first-wins, placeholders=${hasPlaceholders}): ${suggestedRawTitle}`);
           } else if (suggestedRawTitle && generatedTitle) {
             console.log(`[🏷️ V648.1] Skipping suggest title - already exists: ${generatedTitle}`);
           }
