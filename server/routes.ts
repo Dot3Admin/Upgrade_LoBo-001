@@ -8237,6 +8237,7 @@ export async function setupDocumentFix(app: Express) {
     mustSeeScene: string;
     moodIntensity: string;
     _blueprint: any;
+    retryCount: number;
     engineVersion: string;
     debugEndpoint: string;
     debugBuild: {
@@ -8344,11 +8345,41 @@ ${JSON.stringify(blueprint, null, 2)}
 - NEVER let profileBias override constraints or variationAxes.
 ═══════════════════════════════════════════════════════════════`;
 
+    // V680.HARDLOCK1: Build dynamic HARD LOCK directives from non-null constraints
+    const hardLockLines: string[] = [];
+    const c = blueprint.constraints;
+    if (c.era) hardLockLines.push(`- era="${c.era}" → opening과 mustSeeScene은 반드시 이 시대 배경이어야 합니다. 다른 시대 요소를 절대 포함하지 마세요.`);
+    if (c.location) hardLockLines.push(`- location="${c.location}" → opening과 mustSeeScene에 "${c.location}" 또는 그와 명백히 동일한 장소가 반드시 직접 언급되어야 합니다.`);
+    if (c.relationship) hardLockLines.push(`- relationship="${c.relationship}" → 두 캐릭터의 관계는 반드시 "${c.relationship}"이어야 합니다. 다른 관계 설정 금지.`);
+    if (c.trope) hardLockLines.push(`- trope="${c.trope}" → 이야기의 핵심 장치(core mechanism)로 "${c.trope}"이(가) 반드시 사용되어야 합니다. 단순 언급이 아닌, 플롯의 중심이어야 합니다.`);
+    if (c.tone) hardLockLines.push(`- mood="${c.tone}" → 전체 분위기가 반드시 "${c.tone}"이어야 합니다. moodIntensity의 기조도 이에 맞춰야 합니다.`);
+    if (c.style) hardLockLines.push(`- style="${c.style}" → 서술 방식이 반드시 "${c.style}"을 따라야 합니다. "대화중심"이면 대사(따옴표 대화)가 반드시 포함되어야 합니다.`);
+
+    const isModernEra = c.era && /현대|modern|daily|일상|contemporary|202\d/.test(c.era.toLowerCase());
+    const bannedTermsBlock = isModernEra ? `
+[🚫 BANNED TERMS (era=현대 absolute prohibition)]
+The following words/phrases are ABSOLUTELY FORBIDDEN in ALL output fields:
+1950, 1950년대, 부산, 전쟁, 고아원, 경성, 조선, 임진왜란, war, orphanage, battlefield, 중세, medieval, 고대, ancient, 왕국, kingdom, 제국, empire
+If ANY of these appear in your output, it will be rejected and regenerated.` : '';
+
+    const hardLockBlock = hardLockLines.length > 0 ? `
+═══════════════════════════════════════════════════════════════
+🔒 HARD LOCK — MUST FOLLOW (violation = auto-reject & regenerate)
+═══════════════════════════════════════════════════════════════
+${hardLockLines.join('\n')}
+
+These are NON-NEGOTIABLE constraints from the user's explicit selections.
+They take HIGHEST PRIORITY over variationAxes, profileBias, and creative freedom.
+If any HARD LOCK is violated, the output will be automatically rejected.
+${bannedTermsBlock}
+═══════════════════════════════════════════════════════════════` : '';
+
     const prompt = `You are a creative fiction writing assistant specializing in ${genre || 'romance'} stories.
 
 [⚠️ CRITICAL LANGUAGE REQUIREMENT]
 You MUST write ALL responses in ${outputLanguage} language ONLY.
 Character names can remain in their original language, but ALL descriptions MUST be in ${outputLanguage}.
+${hardLockBlock}
 
 ${blueprintPromptSection}
 
@@ -8396,17 +8427,68 @@ Respond in JSON format:
       const c = bp.constraints;
       const combined = `${data.opening || ''} ${data.mustSeeScene || ''} ${data.moodIntensity || ''}`.toLowerCase();
 
+      // [V1] ERA: modern era banned terms
       if (c.era) {
         const eraLower = c.era.toLowerCase();
-        const isModern = /현대|modern|daily|일상|contemporary|2020|2021|2022|2023|2024|2025|2026/.test(eraLower);
+        const isModern = /현대|modern|daily|일상|contemporary|202\d/.test(eraLower);
         if (isModern) {
-          const historicalTerms = /조선|joseon|전쟁|war|battlefield|중세|medieval|고대|ancient|마법|magic|왕국|kingdom|왕자|prince|공주|princess|제국|empire/i;
-          if (historicalTerms.test(combined)) {
-            violations.push(`ERA_VIOLATION: Modern era "${c.era}" but output contains historical/fantasy terms`);
+          const bannedTerms = /1950|부산|전쟁|고아원|경성|조선|임진왜란|war|orphanage|battlefield|중세|medieval|고대|ancient|왕국|kingdom|제국|empire|joseon|왕자|prince|공주|princess|마법|magic/i;
+          if (bannedTerms.test(combined)) {
+            const matched = combined.match(bannedTerms);
+            violations.push(`ERA_BANNED: era="${c.era}" but output contains banned term "${matched?.[0]}"`);
           }
         }
       }
 
+      // [V2] LOCATION: must appear in output
+      if (c.location) {
+        const locLower = c.location.toLowerCase();
+        const locVariants = [locLower];
+        const locSynonyms: Record<string, string[]> = {
+          '학원': ['학교', '교실', '학원', '캠퍼스', 'school', 'academy', 'classroom'],
+          '카페': ['카페', '커피숍', 'cafe', 'coffee'],
+          '병원': ['병원', '의원', 'hospital', 'clinic'],
+          '회사': ['회사', '사무실', '오피스', 'office', 'company'],
+        };
+        const synonyms = locSynonyms[locLower] || [locLower];
+        const locFound = synonyms.some((s: string) => combined.includes(s.toLowerCase()));
+        if (!locFound) {
+          violations.push(`LOCATION_MISSING: location="${c.location}" not found in output (checked: ${synonyms.join(', ')})`);
+        }
+      }
+
+      // [V3] TROPE: keyword family must appear
+      if (c.trope) {
+        const tropeKeywordMap: Record<string, string[]> = {
+          '계약관계': ['계약', '계약서', '조건', '기간', '위약', '합의', '서명', 'contract'],
+          '가짜연인': ['가짜', '연기', '속이', '연인 행세', 'fake', 'pretend'],
+          '기억상실': ['기억', '잊', '망각', 'amnesia', 'memory'],
+          '첫사랑': ['첫사랑', '첫', '어릴 적', 'first love'],
+          '원수': ['원수', '복수', '증오', '앙숙', 'enemy', 'revenge'],
+          '비밀연애': ['비밀', '숨기', '몰래', '들키', 'secret'],
+        };
+        const tropeLower = c.trope.toLowerCase();
+        const keywords = tropeKeywordMap[tropeLower] || tropeLower.split(/[,/\s]+/).filter((w: string) => w.length > 1);
+        const tropeFound = keywords.some((kw: string) => combined.includes(kw.toLowerCase()));
+        if (!tropeFound) {
+          violations.push(`TROPE_MISSING: trope="${c.trope}" keywords not found (checked: ${keywords.join(', ')})`);
+        }
+      }
+
+      // [V4] STYLE: dialogue-centric check
+      if (c.style) {
+        const styleLower = c.style.toLowerCase();
+        const isDialogueCentric = /대화중심|대화 중심|dialogue|dialog/.test(styleLower);
+        if (isDialogueCentric) {
+          const dialogueMarkers = (combined.match(/["""''「」『』]/g) || []).length;
+          const colonMarkers = (combined.match(/:\s/g) || []).length;
+          if (dialogueMarkers < 2 && colonMarkers < 2) {
+            violations.push(`STYLE_VIOLATION: style="${c.style}" but no dialogue markers found (quotes=${dialogueMarkers}, colons=${colonMarkers})`);
+          }
+        }
+      }
+
+      // [V5] GENRE (existing)
       if (c.genre) {
         const genreLower = c.genre.toLowerCase();
         const isRomance = /로맨스|romance|연애/.test(genreLower);
@@ -8415,21 +8497,30 @@ Respond in JSON format:
         }
       }
 
-      if (c.trope && (data.opening || data.mustSeeScene)) {
-        const tropeLower = c.trope.toLowerCase();
-        const tropeKeywords = tropeLower.split(/[,/\s]+/).filter((w: string) => w.length > 1);
-        const tropePresent = tropeKeywords.some((kw: string) => combined.includes(kw));
-        if (!tropePresent) {
-          violations.push(`TROPE_VIOLATION: Trope "${c.trope}" not reflected in output`);
+      // [V6] RELATIONSHIP: must be reflected
+      if (c.relationship) {
+        const relLower = c.relationship.toLowerCase();
+        const relKeywordMap: Record<string, string[]> = {
+          '라이벌': ['라이벌', '경쟁', '맞수', '대립', 'rival'],
+          '선후배': ['선배', '후배', 'senior', 'junior'],
+          '소꿉친구': ['소꿉', '어릴 적', '유치원', '오랜 친구'],
+          '동료': ['동료', '같은 팀', '파트너', 'colleague'],
+          '상사부하': ['상사', '부하', '팀장', '사원'],
+        };
+        const keywords = relKeywordMap[relLower] || [relLower];
+        const relFound = keywords.some((kw: string) => combined.includes(kw.toLowerCase()));
+        if (!relFound) {
+          violations.push(`RELATIONSHIP_MISSING: relationship="${c.relationship}" keywords not found (checked: ${keywords.join(', ')})`);
         }
       }
 
       return { valid: violations.length === 0, violations };
     };
 
-    const MAX_RETRIES = 2;
+    const MAX_RETRIES = 3;
     let scenarioData: any = null;
     let lastViolations: string[] = [];
+    let retryCount = 0;
 
     for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
       const currentPrompt = attempt === 0 ? prompt : `${prompt}
@@ -8458,11 +8549,13 @@ Fix ALL violations above. Strictly adhere to the blueprint constraints.`;
       if (validation.valid) {
         scenarioData = parsed;
         console.log(`[V680.8 ${callerEndpoint}] Constraint validation PASSED on attempt ${attempt + 1}`);
+        retryCount = attempt;
         break;
       } else {
         console.warn(`[V680.8 ${callerEndpoint}] Constraint validation FAILED on attempt ${attempt + 1}:`, validation.violations);
         lastViolations = validation.violations;
         scenarioData = parsed;
+        retryCount = attempt + 1;
       }
     }
 
@@ -8475,10 +8568,11 @@ Fix ALL violations above. Strictly adhere to the blueprint constraints.`;
       mustSeeScene: scenarioData.mustSeeScene || '',
       moodIntensity: scenarioData.moodIntensity || '',
       _blueprint: blueprint,
-      engineVersion: 'V680.8-PREVIEW',
+      engineVersion: 'V680.PREVIEW.HARDLOCK1',
       debugEndpoint: callerEndpoint,
+      retryCount,
       debugBuild: {
-        gitLikeTag: 'V680.8-bridge',
+        gitLikeTag: 'V680.HARDLOCK1',
         serverStartTs: SERVER_START_TS,
         nodeEnv: process.env.NODE_ENV || 'unknown',
         commitHint: 'V680.8-generateV680Preview-shared'
@@ -26295,6 +26389,7 @@ ${message || `Tell me about ${ticker}.`}
         tension: v680Result.moodIntensity,
         engineVersion: v680Result.engineVersion,
         debugEndpoint: v680Result.debugEndpoint,
+        retryCount: v680Result.retryCount,
         debugBuild: v680Result.debugBuild,
         _blueprint: {
           variationAxes: v680Result._blueprint?.variationAxes,
