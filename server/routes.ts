@@ -8268,10 +8268,28 @@ export async function setupDocumentFix(app: Express) {
     const axesCacheKey = getBlueprintCacheKey(characters, genre);
     const selectedAxes = pickUniqueAxes(conflictAxesList, riskAxesList, focusAxesList, axesCacheKey);
 
+    // V680.DETAILLOCK2: Trope→Location auto-inference when location is empty
+    const tropeLocationMap: Record<string, string> = {
+      '학원물': '학원',
+      '학원': '학원',
+      'school': '학원',
+      '회사물': '회사',
+      '오피스물': '회사',
+      '병원물': '병원',
+      '군대물': '군대',
+    };
+    const inferredLocation = !location && trope ? tropeLocationMap[trope.toLowerCase()] || null : null;
+    const effectiveLocation = location || inferredLocation;
+    const debugInferred: Record<string, boolean> = {};
+    if (inferredLocation) {
+      debugInferred.locationInferredFromTrope = true;
+      console.log(`[V680.DETAILLOCK2] Location inferred from trope: trope="${trope}" → location="${inferredLocation}"`);
+    }
+
     const blueprint = {
       constraints: {
         era: era || null,
-        location: location || null,
+        location: effectiveLocation,
         trope: trope || null,
         relationship: relationship || null,
         inciting: trigger || null,
@@ -8460,7 +8478,7 @@ Respond in JSON format:
         const locLower = c.location.toLowerCase();
         const locVariants = [locLower];
         const locSynonyms: Record<string, string[]> = {
-          '학원': ['학교', '교실', '학원', '캠퍼스', 'school', 'academy', 'classroom'],
+          '학원': ['학교', '교실', '학원', '캠퍼스', '자습실', '강의실', '복도', '시험', '수업', '과외', '등교', '하교', '교문', '운동장', 'school', 'academy', 'classroom'],
           '카페': ['카페', '커피숍', 'cafe', 'coffee'],
           '병원': ['병원', '의원', 'hospital', 'clinic'],
           '회사': ['회사', '사무실', '오피스', 'office', 'company'],
@@ -8481,6 +8499,10 @@ Respond in JSON format:
           '첫사랑': ['첫사랑', '첫', '어릴 적', 'first love'],
           '원수': ['원수', '복수', '증오', '앙숙', 'enemy', 'revenge'],
           '비밀연애': ['비밀', '숨기', '몰래', '들키', 'secret'],
+          '학원물': ['학원', '학교', '교실', '수업', '시험', '선생', '학생', '등교', '하교', '복도', '급식', '체육', 'school', 'academy', 'class'],
+          '회사물': ['회사', '사무실', '직장', '상사', '부하', '출근', '퇴근', 'office', 'company'],
+          '병원물': ['병원', '의사', '간호사', '환자', '진료', 'hospital', 'doctor'],
+          '군대물': ['군대', '군인', '부대', '훈련', '전역', 'military', 'army'],
         };
         const tropeLower = c.trope.toLowerCase();
         const keywords = tropeKeywordMap[tropeLower] || tropeLower.split(/[,/\s]+/).filter((w: string) => w.length > 1);
@@ -8597,7 +8619,7 @@ Fix ALL violations above. Strictly adhere to the blueprint constraints.`;
       mustSeeScene: scenarioData.mustSeeScene || '',
       moodIntensity: scenarioData.moodIntensity || '',
       _blueprint: blueprint,
-      engineVersion: 'V680.PREVIEW.DETAILLOCK1',
+      engineVersion: 'V680.PREVIEW.DETAILLOCK2',
       debugEndpoint: callerEndpoint,
       retryCount,
       debugConstraints: {
@@ -8609,8 +8631,9 @@ Fix ALL violations above. Strictly adhere to the blueprint constraints.`;
         style: c.style || null,
         trigger: c.inciting || null,
       },
+      debugInferred,
       debugBuild: {
-        gitLikeTag: 'V680.DETAILLOCK1',
+        gitLikeTag: 'V680.DETAILLOCK2',
         serverStartTs: SERVER_START_TS,
         nodeEnv: process.env.NODE_ENV || 'unknown',
         commitHint: 'V680.8-generateV680Preview-shared'
@@ -26429,6 +26452,7 @@ ${message || `Tell me about ${ticker}.`}
         debugEndpoint: v680Result.debugEndpoint,
         retryCount: v680Result.retryCount,
         debugConstraints: v680Result.debugConstraints,
+        debugInferred: v680Result.debugInferred || {},
         debugBuild: v680Result.debugBuild,
         _blueprint: {
           variationAxes: v680Result._blueprint?.variationAxes,
