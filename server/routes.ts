@@ -1386,21 +1386,9 @@ const imageUpload = multer({
 
 export async function registerRoutes(app: Express): Promise<Server> {
   const BUILD_TIMESTAMP = new Date().toISOString();
-  const BUILD_VERSION = "V680.8";
-
-  app.get('/api/_ping', (_req, res) => {
-    res.status(200).json({ status: 'ok', ts: Date.now() });
-  });
-
+  const BUILD_VERSION = "V680.7";
   app.get('/api/version', (_req, res) => {
-    res.json({
-      version: BUILD_VERSION,
-      buildTime: BUILD_TIMESTAMP,
-      nodeEnv: process.env.NODE_ENV || 'unknown',
-      port: process.env.PORT || '5000',
-      pid: process.pid,
-      uptime: Math.floor(process.uptime()),
-    });
+    res.json({ version: BUILD_VERSION, buildTime: BUILD_TIMESTAMP, nodeEnv: process.env.NODE_ENV || 'unknown' });
   });
 
   app.get('/api/debug/static', async (_req, res) => {

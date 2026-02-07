@@ -147,16 +147,15 @@ app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
   throw err;
 });
 
-const port = parseInt(process.env.PORT || "5000", 10);
-console.log(`[BOOT] Binding to 0.0.0.0:${port} (PORT env=${process.env.PORT || 'unset'})`);
+// ALWAYS serve the app on port 5000
+// this serves both the API and the client.
+// It is the only port that is not firewalled.
+const port = 5000;
 const server = app.listen({
   port,
   host: "0.0.0.0",
   reusePort: true,
 }, async () => {
-  console.log(`[BOOT] ✅ Server listening on http://0.0.0.0:${port}`);
-  console.log(`[BOOT] NODE_ENV=${process.env.NODE_ENV || 'unset'}, cwd=${process.cwd()}`);
-  console.log(`[BOOT] import.meta.url=${import.meta.url}`);
   log(`serving on port ${port}`);
 
   // 🕐 멀티-에이전트 처리를 위한 HTTP 타임아웃 증가 (기본 2분 → 10분)
