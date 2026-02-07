@@ -1386,9 +1386,49 @@ const imageUpload = multer({
 
 export async function registerRoutes(app: Express): Promise<Server> {
   const BUILD_TIMESTAMP = new Date().toISOString();
-  const BUILD_VERSION = "V680.6";
+  const BUILD_VERSION = "V680.7";
   app.get('/api/version', (_req, res) => {
     res.json({ version: BUILD_VERSION, buildTime: BUILD_TIMESTAMP, nodeEnv: process.env.NODE_ENV || 'unknown' });
+  });
+
+  app.get('/api/debug/static', async (_req, res) => {
+    const path = await import('path');
+    const fs_mod = await import('fs');
+    const { fileURLToPath } = await import('url');
+
+    const cwd = process.cwd();
+    const metaDirname = import.meta.dirname || 'undefined';
+    const metaUrl = import.meta.url || 'undefined';
+
+    const candidatePaths = [
+      path.default.resolve(metaDirname, 'public'),
+      path.default.resolve(cwd, 'dist', 'public'),
+      path.default.resolve(cwd, 'public'),
+      path.default.resolve(cwd, 'dist'),
+    ];
+
+    const results: Record<string, any> = {
+      cwd,
+      metaDirname,
+      metaUrl,
+      nodeEnv: process.env.NODE_ENV || 'unknown',
+      version: BUILD_VERSION,
+      candidates: {},
+    };
+
+    for (const p of candidatePaths) {
+      const exists = fs_mod.default.existsSync(p);
+      const hasIndex = exists && fs_mod.default.existsSync(path.default.join(p, 'index.html'));
+      let files: string[] = [];
+      if (exists) {
+        try {
+          files = fs_mod.default.readdirSync(p).slice(0, 20);
+        } catch {}
+      }
+      results.candidates[p] = { exists, hasIndexHtml: hasIndex, files };
+    }
+
+    res.json(results);
   });
 
   // Auth middleware
