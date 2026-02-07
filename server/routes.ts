@@ -8381,7 +8381,8 @@ If ANY of these appear in your output, it will be rejected and regenerated.` : '
 ${hardLockLines.join('\n')}
 
 These are NON-NEGOTIABLE constraints from the user's explicit selections.
-They take HIGHEST PRIORITY over variationAxes, profileBias, and creative freedom.
+They take HIGHEST PRIORITY over variationAxes, profileBias, preset, and creative freedom.
+⚠️ preset(제목/프리셋 톤/프리셋 장르)은 참고일 뿐이며, detailSettings(HARD LOCK)가 우선입니다. 충돌 시 반드시 detailSettings를 따르세요.
 If any HARD LOCK is violated, the output will be automatically rejected.
 ${bannedTermsBlock}
 ═══════════════════════════════════════════════════════════════` : '';
@@ -8516,7 +8517,7 @@ Respond in JSON format:
       if (c.relationship) {
         const relLower = c.relationship.toLowerCase();
         const relKeywordMap: Record<string, string[]> = {
-          '라이벌': ['라이벌', '경쟁', '맞수', '대립', 'rival'],
+          '라이벌': ['라이벌', '경쟁', '맞수', '대립', '견제', '순위', '시험', '평가', '대결', 'rival', 'competition'],
           '선후배': ['선배', '후배', 'senior', 'junior'],
           '소꿉친구': ['소꿉', '어릴 적', '유치원', '오랜 친구'],
           '동료': ['동료', '같은 팀', '파트너', 'colleague'],
@@ -8526,6 +8527,19 @@ Respond in JSON format:
         const relFound = keywords.some((kw: string) => combined.includes(kw.toLowerCase()));
         if (!relFound) {
           violations.push(`RELATIONSHIP_MISSING: relationship="${c.relationship}" keywords not found (checked: ${keywords.join(', ')})`);
+        }
+      }
+
+      // [V7] MOOD: check for tone-violating keywords
+      if (c.tone) {
+        const toneLower = c.tone.toLowerCase();
+        const isLight = /유쾌|코믹|밝|가벼|lighthearted|fun|comedy|cheerful/.test(toneLower);
+        if (isLight) {
+          const heavyTerms = /죽음|사망|살인|학살|참사|피난|전쟁|자살|시체|장례|funeral|death|murder|massacre|suicide/i;
+          if (heavyTerms.test(combined)) {
+            const matched = combined.match(heavyTerms);
+            violations.push(`MOOD_VIOLATION: mood="${c.tone}" but output contains heavy term "${matched?.[0]}"`);
+          }
         }
       }
 
@@ -8583,11 +8597,20 @@ Fix ALL violations above. Strictly adhere to the blueprint constraints.`;
       mustSeeScene: scenarioData.mustSeeScene || '',
       moodIntensity: scenarioData.moodIntensity || '',
       _blueprint: blueprint,
-      engineVersion: 'V680.PREVIEW.HARDLOCK1',
+      engineVersion: 'V680.PREVIEW.DETAILLOCK1',
       debugEndpoint: callerEndpoint,
       retryCount,
+      debugConstraints: {
+        era: c.era || null,
+        location: c.location || null,
+        relationship: c.relationship || null,
+        trope: c.trope || null,
+        mood: c.tone || null,
+        style: c.style || null,
+        trigger: c.inciting || null,
+      },
       debugBuild: {
-        gitLikeTag: 'V680.HARDLOCK1',
+        gitLikeTag: 'V680.DETAILLOCK1',
         serverStartTs: SERVER_START_TS,
         nodeEnv: process.env.NODE_ENV || 'unknown',
         commitHint: 'V680.8-generateV680Preview-shared'
@@ -26405,6 +26428,7 @@ ${message || `Tell me about ${ticker}.`}
         engineVersion: v680Result.engineVersion,
         debugEndpoint: v680Result.debugEndpoint,
         retryCount: v680Result.retryCount,
+        debugConstraints: v680Result.debugConstraints,
         debugBuild: v680Result.debugBuild,
         _blueprint: {
           variationAxes: v680Result._blueprint?.variationAxes,
