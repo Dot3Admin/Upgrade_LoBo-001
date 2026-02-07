@@ -7562,6 +7562,7 @@ export default function CallNAskUnified({
     pendingSceneSummary,
     guestToken,
     objectiveSummary,
+    isStreamingActive,
   ]);
 
   // 🎬 V115.2: Director's Note - 설정 해시 생성 (변경 감지용)
