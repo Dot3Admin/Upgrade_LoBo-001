@@ -8321,8 +8321,27 @@ export async function setupDocumentFix(app: Express) {
       }
     };
 
+    // V680.DETAILLOCK3: Build explicit lockedConstraints from non-null sanitized values only
+    const detailFieldMap: Record<string, any> = {
+      genre: blueprint.constraints.genre,
+      era: blueprint.constraints.era,
+      location: blueprint.constraints.location,
+      relationship: blueprint.constraints.relationship,
+      trope: blueprint.constraints.trope,
+      mood: blueprint.constraints.tone,
+      style: blueprint.constraints.style,
+      trigger: blueprint.constraints.inciting,
+    };
+    const lockedConstraints: Record<string, string> = {};
+    for (const [k, v] of Object.entries(detailFieldMap)) {
+      if (v !== null && v !== undefined && v !== '') {
+        lockedConstraints[k] = String(v);
+      }
+    }
+
     console.log(`[V680.8 ${callerEndpoint}] Blueprint generated:`, {
-      lockedConstraints: Object.entries(blueprint.constraints).filter(([_, v]) => v).map(([k]) => k),
+      lockedConstraints: Object.keys(lockedConstraints),
+      lockedCount: Object.keys(lockedConstraints).length,
       variationAxes: blueprint.variationAxes,
       profileBias: { weight: blueprint.profileBias.weight }
     });
@@ -8363,17 +8382,18 @@ ${JSON.stringify(blueprint, null, 2)}
 - NEVER let profileBias override constraints or variationAxes.
 ═══════════════════════════════════════════════════════════════`;
 
-    // V680.HARDLOCK1: Build dynamic HARD LOCK directives from non-null constraints
+    // V680.HARDLOCK1: Build dynamic HARD LOCK directives from lockedConstraints only
     const hardLockLines: string[] = [];
     const c = blueprint.constraints;
-    if (c.era) hardLockLines.push(`- era="${c.era}" → opening과 mustSeeScene은 반드시 이 시대 배경이어야 합니다. 다른 시대 요소를 절대 포함하지 마세요.`);
-    if (c.location) hardLockLines.push(`- location="${c.location}" → opening과 mustSeeScene에 "${c.location}" 또는 그와 명백히 동일한 장소가 반드시 직접 언급되어야 합니다.`);
-    if (c.relationship) hardLockLines.push(`- relationship="${c.relationship}" → 두 캐릭터의 관계는 반드시 "${c.relationship}"이어야 합니다. 다른 관계 설정 금지.`);
-    if (c.trope) hardLockLines.push(`- trope="${c.trope}" → 이야기의 핵심 장치(core mechanism)로 "${c.trope}"이(가) 반드시 사용되어야 합니다. 단순 언급이 아닌, 플롯의 중심이어야 합니다.`);
-    if (c.tone) hardLockLines.push(`- mood="${c.tone}" → 전체 분위기가 반드시 "${c.tone}"이어야 합니다. moodIntensity의 기조도 이에 맞춰야 합니다.`);
-    if (c.style) hardLockLines.push(`- style="${c.style}" → 서술 방식이 반드시 "${c.style}"을 따라야 합니다. "대화중심"이면 대사(따옴표 대화)가 반드시 포함되어야 합니다.`);
+    if (lockedConstraints.genre && lockedConstraints.genre !== 'romance') hardLockLines.push(`- genre="${lockedConstraints.genre}" → 이야기의 장르는 반드시 "${lockedConstraints.genre}"이어야 합니다. 다른 장르의 톤이나 전개 금지.`);
+    if (lockedConstraints.era) hardLockLines.push(`- era="${lockedConstraints.era}" → opening과 mustSeeScene은 반드시 이 시대 배경이어야 합니다. 다른 시대 요소를 절대 포함하지 마세요.`);
+    if (lockedConstraints.location) hardLockLines.push(`- location="${lockedConstraints.location}" → opening과 mustSeeScene에 "${lockedConstraints.location}" 또는 그와 명백히 동일한 장소가 반드시 직접 언급되어야 합니다.`);
+    if (lockedConstraints.relationship) hardLockLines.push(`- relationship="${lockedConstraints.relationship}" → 두 캐릭터의 관계는 반드시 "${lockedConstraints.relationship}"이어야 합니다. 다른 관계 설정 금지.`);
+    if (lockedConstraints.trope) hardLockLines.push(`- trope="${lockedConstraints.trope}" → 이야기의 핵심 장치(core mechanism)로 "${lockedConstraints.trope}"이(가) 반드시 사용되어야 합니다. 단순 언급이 아닌, 플롯의 중심이어야 합니다.`);
+    if (lockedConstraints.mood) hardLockLines.push(`- mood="${lockedConstraints.mood}" → 전체 분위기가 반드시 "${lockedConstraints.mood}"이어야 합니다. moodIntensity의 기조도 이에 맞춰야 합니다.`);
+    if (lockedConstraints.style) hardLockLines.push(`- style="${lockedConstraints.style}" → 서술 방식이 반드시 "${lockedConstraints.style}"을 따라야 합니다. "대화중심"이면 대사(따옴표 대화)가 반드시 포함되어야 합니다.`);
 
-    const isDialogueStyle = c.style && /대화중심|대화 중심|dialogue|dialog/i.test(c.style);
+    const isDialogueStyle = lockedConstraints.style && /대화중심|대화 중심|dialogue|dialog/i.test(lockedConstraints.style);
     const formatLockBlock = isDialogueStyle ? `
 FORMAT LOCK (when style=대화중심):
 - opening과 mustSeeScene의 내용은 대사(dialogue) 중심으로 구성하세요.
@@ -8385,7 +8405,7 @@ FORMAT LOCK (when style=대화중심):
 - CRITICAL: "이름:" 패턴이 opening+mustSeeScene 합쳐서 최소 8번 이상 등장해야 합니다.` : '';
     if (formatLockBlock) hardLockLines.push(formatLockBlock);
 
-    const isModernEra = c.era && /현대|modern|daily|일상|contemporary|202\d/.test(c.era.toLowerCase());
+    const isModernEra = lockedConstraints.era && /현대|modern|daily|일상|contemporary|202\d/.test(lockedConstraints.era.toLowerCase());
     const bannedTermsBlock = isModernEra ? `
 [🚫 BANNED TERMS (era=현대 absolute prohibition)]
 The following words/phrases are ABSOLUTELY FORBIDDEN in ALL output fields:
@@ -8615,7 +8635,7 @@ Respond in JSON format:
           const heavyTerms = /죽음|사망|살인|학살|참사|피난|전쟁|자살|시체|장례|funeral|death|murder|massacre|suicide/i;
           if (heavyTerms.test(combined)) {
             const matched = combined.match(heavyTerms);
-            violations.push(`MOOD_VIOLATION: mood="${c.tone}" but output contains heavy term "${matched?.[0]}"`);
+            violations.push(`MOOD_VIOLATION: mood="${lockedConstraints.mood}" but output contains heavy term "${matched?.[0]}"`);
           }
         }
       }
@@ -8684,7 +8704,7 @@ Fix ALL violations above. Strictly adhere to the blueprint constraints.`;
       mustSeeScene: scenarioData.mustSeeScene || '',
       moodIntensity: scenarioData.moodIntensity || '',
       _blueprint: blueprint,
-      engineVersion: 'V680.PREVIEW.DETAILLOCK2',
+      engineVersion: 'V680.PREVIEW.DETAILLOCK3',
       debugEndpoint: callerEndpoint,
       retryCount,
       debugConstraints: {
@@ -8695,6 +8715,8 @@ Fix ALL violations above. Strictly adhere to the blueprint constraints.`;
         mood: c.tone || null,
         style: c.style || null,
         trigger: c.inciting || null,
+        lockedConstraints,
+        lockedCount: Object.keys(lockedConstraints).length,
       },
       debugInferred,
       debugBuild: {
