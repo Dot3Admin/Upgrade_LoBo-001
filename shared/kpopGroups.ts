@@ -11,11 +11,12 @@ import type { GenderType } from './schema';
 export const MAX_STORY_MEMBERS = 4;
 
 export type KpopMember = {
-  name: string;           // 한글 이름
+  name: string;           // 무대명/대표명 (예: "V", "RM", "진")
   nameEn?: string;        // 영어 이름
   nameJa?: string;        // 일본어 이름
   gender: GenderType;     // 성별
   position: number;       // 그룹 내 순서 (데뷔순 또는 나이순)
+  aliases?: string[];     // 본명/애칭/풀네임/로마자 등 (예: ["김태형", "태형", "Taehyung"])
 };
 
 export type KpopGroup = {
@@ -50,15 +51,15 @@ export const KPOP_GROUPS: KpopGroup[] = [
     gender: 'female',
     active: true,
     members: [
-      { name: '나연', nameEn: 'Nayeon', gender: 'female', position: 1 },
-      { name: '정연', nameEn: 'Jeongyeon', gender: 'female', position: 2 },
-      { name: '모모', nameEn: 'Momo', gender: 'female', position: 3 },
-      { name: '사나', nameEn: 'Sana', gender: 'female', position: 4 },
-      { name: '지효', nameEn: 'Jihyo', gender: 'female', position: 5 },
-      { name: '미나', nameEn: 'Mina', gender: 'female', position: 6 },
-      { name: '다현', nameEn: 'Dahyun', gender: 'female', position: 7 },
-      { name: '채영', nameEn: 'Chaeyoung', gender: 'female', position: 8 },
-      { name: '쯔위', nameEn: 'Tzuyu', gender: 'female', position: 9 },
+      { name: '나연', nameEn: 'Nayeon', gender: 'female', position: 1, aliases: ['임나연', 'Nayeon'] },
+      { name: '정연', nameEn: 'Jeongyeon', gender: 'female', position: 2, aliases: ['유정연', 'Jeongyeon'] },
+      { name: '모모', nameEn: 'Momo', gender: 'female', position: 3, aliases: ['히라이 모모', 'Momo'] },
+      { name: '사나', nameEn: 'Sana', gender: 'female', position: 4, aliases: ['미나토자키 사나', 'Sana'] },
+      { name: '지효', nameEn: 'Jihyo', gender: 'female', position: 5, aliases: ['박지효', 'Jihyo'] },
+      { name: '미나', nameEn: 'Mina', gender: 'female', position: 6, aliases: ['묘이 미나', 'Mina'] },
+      { name: '다현', nameEn: 'Dahyun', gender: 'female', position: 7, aliases: ['김다현', 'Dahyun'] },
+      { name: '채영', nameEn: 'Chaeyoung', gender: 'female', position: 8, aliases: ['손채영', 'Chaeyoung'] },
+      { name: '쯔위', nameEn: 'Tzuyu', gender: 'female', position: 9, aliases: ['저우쯔위', 'Tzuyu'] },
     ],
   },
   {
@@ -197,13 +198,13 @@ export const KPOP_GROUPS: KpopGroup[] = [
     gender: 'male',
     active: true,
     members: [
-      { name: 'RM', nameEn: 'RM', gender: 'male', position: 1 },
-      { name: '진', nameEn: 'Jin', gender: 'male', position: 2 },
-      { name: '슈가', nameEn: 'Suga', gender: 'male', position: 3 },
-      { name: '제이홉', nameEn: 'J-Hope', gender: 'male', position: 4 },
-      { name: '지민', nameEn: 'Jimin', gender: 'male', position: 5 },
-      { name: '뷔', nameEn: 'V', gender: 'male', position: 6 },
-      { name: '정국', nameEn: 'Jungkook', gender: 'male', position: 7 },
+      { name: 'RM', nameEn: 'RM', gender: 'male', position: 1, aliases: ['남준', '김남준', 'Namjoon', '랩몬스터'] },
+      { name: '진', nameEn: 'Jin', gender: 'male', position: 2, aliases: ['석진', '김석진', 'Seokjin'] },
+      { name: '슈가', nameEn: 'Suga', gender: 'male', position: 3, aliases: ['윤기', '민윤기', 'Yoongi', '어거스트디'] },
+      { name: '제이홉', nameEn: 'J-Hope', gender: 'male', position: 4, aliases: ['호석', '정호석', 'Hoseok'] },
+      { name: '지민', nameEn: 'Jimin', gender: 'male', position: 5, aliases: ['박지민', 'Jimin'] },
+      { name: '뷔', nameEn: 'V', gender: 'male', position: 6, aliases: ['태형', '김태형', 'Taehyung'] },
+      { name: '정국', nameEn: 'Jungkook', gender: 'male', position: 7, aliases: ['전정국', 'JK', 'Jungkook'] },
     ],
   },
   {
@@ -517,15 +518,47 @@ export function getGroupNameVariations(groupKeyOrDisplayName: string): string[] 
 }
 
 /**
+ * V680.3: 그룹의 모든 멤버에 대해 (name + nameEn + aliases) 후보를 반환
+ * 본문 전체에서 멤버 감지에 사용
+ */
+export function getAllMemberCandidates(groupName: string): Array<{ member: KpopMember; candidates: string[] }> {
+  const group = findKpopGroup(groupName);
+  if (!group) return [];
+  
+  return group.members.map(member => {
+    const candidates = new Set<string>();
+    candidates.add(member.name);
+    if (member.nameEn) candidates.add(member.nameEn);
+    if (member.aliases) {
+      for (const alias of member.aliases) {
+        candidates.add(alias);
+      }
+    }
+    return {
+      member,
+      candidates: Array.from(candidates),
+    };
+  });
+}
+
+/**
  * V680: 멤버 이름으로 소속 그룹 찾기 (역방향 조회)
  * 개별 멤버 이름이 characterMetadata에 저장된 경우 그룹 정보 복원용
  */
 export function findGroupByMemberName(memberName: string): { group: KpopGroup; member: KpopMember } | null {
   const normalized = memberName.trim();
+  const normalizedLower = normalized.toLowerCase();
   for (const group of KPOP_GROUPS) {
     for (const member of group.members) {
-      if (member.name === normalized || member.nameEn?.toLowerCase() === normalized.toLowerCase()) {
+      if (member.name === normalized || member.nameEn?.toLowerCase() === normalizedLower) {
         return { group, member };
+      }
+      if (member.aliases) {
+        for (const alias of member.aliases) {
+          if (alias === normalized || alias.toLowerCase() === normalizedLower) {
+            return { group, member };
+          }
+        }
       }
     }
   }

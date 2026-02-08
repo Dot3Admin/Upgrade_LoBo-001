@@ -4,7 +4,7 @@
 // 인물 정보에서 메타데이터 추출 및 익명화 템플릿 생성
 
 import type { CharacterMetadata, GenderType, AgeGroupType, OccupationType, CharacterRelationshipType, GroupMemberInfo } from './schema';
-import { isKpopGroupName, getGroupMembers, findKpopGroup, findGroupByMemberName, mapMembersToNewGroup, getGroupNameVariations, MAX_STORY_MEMBERS } from './kpopGroups';
+import { isKpopGroupName, getGroupMembers, findKpopGroup, findGroupByMemberName, mapMembersToNewGroup, getGroupNameVariations, getAllMemberCandidates, MAX_STORY_MEMBERS } from './kpopGroups';
 import { hydrateWithParticles } from './koreanParticles';
 
 // 성별 감지 키워드 맵
@@ -637,23 +637,81 @@ function buildNameToCharKeyMap(characterMetadata: CharacterMetadata[]): Array<{ 
 }
 
 /**
- * V680: 한글 1~2글자 이름의 오치환 방지를 위한 경계 체크 정규식 생성
- * "진" → "붉어진" 속에서 치환되지 않도록 한글 음절 앞뒤 경계를 확인
+ * V680.3: 허용 조사/호칭 목록 (1~2글자 이름 뒤에 붙어도 치환 허용)
+ * "진아", "진이", "진은" 등은 허용하되, "진실", "진행" 등은 차단
+ */
+const ALLOWED_SUFFIXES = '은|는|이|가|을|를|아|야|님|씨|의|도|만|에게|한테|께|와|과|랑|이랑|에|서|로|으로|부터|까지|처럼|보다|마저|조차|요|이요';
+
+/**
+ * V680.3: 한글/영어 이름의 오치환 방지를 위한 경계 체크 정규식 생성
+ * 
+ * 1~2글자 이름 (예: "진", "뷔", "V"):
+ *   - 앞: 한글/영숫자 앞에서는 매칭 금지 (단어 내부 방지)
+ *   - 뒤: 한글이 오면 허용 조사/호칭 목록에 있을 때만 허용, 그 외 한글이면 금지
+ *   → "진실" 차단, "진아/진은" 허용
+ * 
+ * 3글자 이상 이름 (예: "김태형", "정국"):
+ *   - 앞: 영숫자 경계만 체크 (한글 복합어는 드물므로 완화)
+ *   - 뒤: 조사 허용 (완화)
  */
 function buildMemberRegex(memberName: string): RegExp {
   const escaped = memberName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const isKorean = /[가-힣]/.test(memberName);
+  
   if (memberName.length <= 2) {
-    return new RegExp(`(?<![가-힣])${escaped}`, 'g');
+    return new RegExp(
+      `(?<![가-힣A-Za-z0-9_])${escaped}(?=(?:${ALLOWED_SUFFIXES})?(?![가-힣A-Za-z0-9_]))`,
+      'g'
+    );
   }
-  return new RegExp(escaped, 'g');
+  
+  if (isKorean) {
+    return new RegExp(
+      `(?<![A-Za-z0-9_])${escaped}`,
+      'g'
+    );
+  }
+  return new RegExp(`(?<![A-Za-z0-9_])${escaped}(?![A-Za-z0-9_])`, 'g');
 }
 
 /**
- * V680: 멤버 이름이 텍스트에 실제 등장하는지 확인 (경계 체크 포함)
+ * V680.3: 멤버 이름(또는 별칭)이 텍스트에 실제 등장하는지 확인 (경계 체크 포함)
  */
 function memberExistsInText(text: string, memberName: string): boolean {
   const regex = buildMemberRegex(memberName);
   return regex.test(text);
+}
+
+/**
+ * V680.3: 그룹의 모든 멤버를 본문 전체에서 감지 (스피커 태그뿐 아니라 나레이션도)
+ * name + nameEn + aliases 전체를 후보로 사용하여 등장 멤버를 찾음
+ * @returns 감지된 멤버의 GroupMemberInfo[] (각 멤버의 모든 별칭 포함)
+ */
+function detectMembersFromFullText(
+  text: string,
+  groupName: string
+): Array<GroupMemberInfo & { detectedAliases: string[] }> {
+  const memberCandidates = getAllMemberCandidates(groupName);
+  const detected: Array<GroupMemberInfo & { detectedAliases: string[] }> = [];
+  
+  for (const { member, candidates } of memberCandidates) {
+    const foundAliases: string[] = [];
+    for (const candidate of candidates) {
+      if (memberExistsInText(text, candidate)) {
+        foundAliases.push(candidate);
+      }
+    }
+    if (foundAliases.length > 0) {
+      detected.push({
+        name: member.name,
+        gender: member.gender,
+        position: member.position,
+        detectedAliases: foundAliases,
+      });
+    }
+  }
+  
+  return detected;
 }
 
 /**
@@ -676,46 +734,55 @@ export function anonymizeStoryText(text: string, characterMetadata: CharacterMet
   
   for (const char of characterMetadata) {
     if (char.isGroup && char.groupName) {
+      // 1단계: 그룹명 변형 치환 (방탄소년단, BTS, 방탄 등 → {{CHAR_N}})
       const groupVariations = char.nameVariations && char.nameVariations.length > 0
         ? char.nameVariations
         : [char.groupName];
       const sortedGroupVariations = [...groupVariations].sort((a, b) => b.length - a.length);
       for (const variation of sortedGroupVariations) {
-        const escapedVariation = variation.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-        const groupRegex = new RegExp(escapedVariation, 'g');
+        const groupRegex = buildMemberRegex(variation);
         result = result.replace(groupRegex, `{{${char.charKey}}}`);
       }
       
-      if (char.usedMembers && char.usedMembers.length > 0) {
-        const detectedMembers: GroupMemberInfo[] = [];
-        for (const member of char.usedMembers) {
-          if (memberExistsInText(result, member.name)) {
-            detectedMembers.push(member);
-          }
-        }
+      // 2단계: 본문 전체에서 멤버 감지 (스피커 태그 + 나레이션 모두)
+      // name, nameEn, aliases 모든 후보를 사용
+      const detectedFromText = detectMembersFromFullText(result, char.groupName);
+      
+      const finalMembers = detectedFromText.length > 0
+        ? detectedFromText.slice(0, MAX_STORY_MEMBERS)
+        : (char.usedMembers || []).slice(0, MAX_STORY_MEMBERS).map(m => ({
+            ...m,
+            detectedAliases: [m.name],
+          }));
+      
+      // usedMembers 업데이트 (감지된 멤버로)
+      char.usedMembers = finalMembers.map(m => ({
+        name: m.name,
+        gender: m.gender,
+        position: m.position,
+      }));
+      
+      // 3단계: 감지된 멤버의 모든 별칭을 경계 체크 정규식으로 치환
+      // 긴 이름부터 먼저 치환 (부분 매칭 방지)
+      for (const member of finalMembers) {
+        const memberIdx = finalMembers.indexOf(member);
+        const placeholder = `{{${char.charKey}_MEMBER_${memberIdx + 1}}}`;
         
-        const finalMembers = detectedMembers.length > 0
-          ? detectedMembers.slice(0, MAX_STORY_MEMBERS)
-          : char.usedMembers.slice(0, MAX_STORY_MEMBERS);
+        // name + detectedAliases를 합쳐서 길이순 정렬
+        const allNames = new Set<string>([member.name, ...member.detectedAliases]);
+        const sortedNames = Array.from(allNames).sort((a, b) => b.length - a.length);
         
-        char.usedMembers = finalMembers;
-        
-        const sortedMembers = [...finalMembers].sort((a, b) => b.name.length - a.name.length);
-        for (const member of sortedMembers) {
-          const memberIdx = finalMembers.indexOf(member);
-          const memberRegex = buildMemberRegex(member.name);
-          result = result.replace(memberRegex, `{{${char.charKey}_MEMBER_${memberIdx + 1}}}`);
+        for (const nameVariant of sortedNames) {
+          const memberRegex = buildMemberRegex(nameVariant);
+          result = result.replace(memberRegex, placeholder);
         }
       }
     }
   }
   
+  // 일반 캐릭터 이름 치환 (경계 체크 정규식 사용)
   for (const { name, charKey } of nameMappings) {
-    // 정규식 특수문자 이스케이프
-    const escapedName = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    
-    // 단어 경계를 고려한 치환 (한글은 단어 경계가 없으므로 간단히 처리)
-    const regex = new RegExp(escapedName, 'g');
+    const regex = buildMemberRegex(name);
     result = result.replace(regex, `{{${charKey}}}`);
   }
   
@@ -884,19 +951,29 @@ export function hydrateStoryWithSpecialHandling(
       }
       
       if (char.groupName) {
-        const allMembers = getGroupMembers(char.groupName);
-        if (allMembers.length > 0) {
+        // V680.3: 모든 멤버의 name + aliases를 사용하여 backward compat 치환
+        const memberCandidates = getAllMemberCandidates(char.groupName);
+        if (memberCandidates.length > 0) {
           const allMemberMapping = mapMembersToNewGroup(
-            allMembers.map(m => ({ name: m.name, gender: m.gender, position: m.position })),
+            memberCandidates.map(mc => ({ name: mc.member.name, gender: mc.member.gender, position: mc.member.position })),
             readerInput
           );
-          const sortedByLength = [...allMembers].sort((a, b) => b.name.length - a.name.length);
-          for (const member of sortedByLength) {
+          
+          // 모든 멤버의 모든 별칭을 길이순으로 정렬하여 치환
+          const allReplacements: Array<{ from: string; to: string }> = [];
+          for (const { member, candidates } of memberCandidates) {
             const newName = allMemberMapping[member.name];
             if (newName && newName !== member.name) {
-              const memberRegex = buildMemberRegex(member.name);
-              result = result.replace(memberRegex, newName);
+              for (const candidate of candidates) {
+                allReplacements.push({ from: candidate, to: newName });
+              }
             }
+          }
+          // 긴 이름부터 치환
+          allReplacements.sort((a, b) => b.from.length - a.from.length);
+          for (const { from, to } of allReplacements) {
+            const memberRegex = buildMemberRegex(from);
+            result = result.replace(memberRegex, to);
           }
         }
         
@@ -908,8 +985,8 @@ export function hydrateStoryWithSpecialHandling(
         const groupVariations = getGroupNameVariations(char.groupName);
         for (const variation of groupVariations) {
           if (variation !== readerInput) {
-            const escapedVariation = variation.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-            result = result.replace(new RegExp(escapedVariation, 'g'), readerInput);
+            const groupRegex = buildMemberRegex(variation);
+            result = result.replace(groupRegex, readerInput);
           }
         }
       }
