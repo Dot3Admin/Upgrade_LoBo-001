@@ -594,7 +594,7 @@
     "relationship": {
       "hatred": "Enemies-to-Lovers",
       "rivals": "Rivals",
-      "ex": "Former Lovers/Exes",
+      "ex": "Former Lovers",
       "unrequited": "Unrequited Love",
       "first_love": "First Love",
       "arranged_marriage": "Arranged Marriage",
@@ -669,19 +669,19 @@
     },
     "tone": {
       "sweet": "Fluff",
-      "lighthearted": "Humor/Lighthearted",
+      "lighthearted": "Lighthearted",
       "absurd": "Crack",
-      "tense": "Tense/Suspenseful",
+      "tense": "Tense",
       "dreamy": "Dreamy",
       "angsty": "Angst"
     },
     "style": {
       "descriptive": "Descriptive",
-      "dialogue": "Dialogue-heavy",
+      "dialogue": "Dialogue-Driven",
       "inner_monologue": "Internal Monologue",
       "cinematic": "Cinematic",
       "first_person": "First-Person POV",
-      "omniscient": "Third Person POV"
+      "omniscient": "Third-Person POV"
     }
   },
   "genrePresets": {

@@ -1,7 +1,7 @@
 import { useState, useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
-import { Heart, Search, Plus, Flame, Clock, Filter } from "lucide-react";
+import { Heart, Search, Flame, Clock } from "lucide-react";
 import myDeluTextLogo from "@/assets/mydelu-text.png";
 import myDeluStarsLogo from "@/assets/mydelu-stars.png";
 
@@ -147,88 +147,87 @@ export default function DeluFeed() {
             델루 메이커
           </button>
         </div>
-      </header>
-
-      <div className="px-4 pt-3 pb-2">
-        <div className="relative">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-purple-400/60" />
-          <input
-            data-testid="input-search"
-            type="text"
-            placeholder="들러보기"
-            value={searchQuery}
-            onChange={(e) => {
-              setSearchQuery(e.target.value);
-              setPage(1);
-            }}
-            className="w-full pl-10 pr-10 py-2.5 rounded-xl bg-purple-950/40 border border-purple-800/30 text-purple-100 placeholder-purple-500/50 text-sm focus:outline-none focus:border-purple-500/50 focus:ring-1 focus:ring-purple-500/30"
-          />
-          {searchQuery && (
-            <button
-              data-testid="button-clear-search"
-              onClick={() => { setSearchQuery(''); setPage(1); }}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-purple-400/60 hover:text-purple-300"
-            >
-              ✕
-            </button>
-          )}
+        <div className="px-4 pt-3 pb-2">
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-purple-400/60" />
+            <input
+              data-testid="input-search"
+              type="text"
+              placeholder="들러보기"
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setPage(1);
+              }}
+              className="w-full pl-10 pr-10 py-2.5 rounded-xl bg-purple-950/40 border border-purple-800/30 text-purple-100 placeholder-purple-500/50 text-sm focus:outline-none focus:border-purple-500/50 focus:ring-1 focus:ring-purple-500/30"
+            />
+            {searchQuery && (
+              <button
+                data-testid="button-clear-search"
+                onClick={() => { setSearchQuery(''); setPage(1); }}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-purple-400/60 hover:text-purple-300"
+              >
+                ✕
+              </button>
+            )}
+          </div>
         </div>
-      </div>
 
-      <div className="px-4 pb-3 flex items-center gap-2 overflow-x-auto scrollbar-hide">
-        <button
-          data-testid="filter-all"
-          onClick={() => { setFilter('all'); setPage(1); }}
-          className={`flex-shrink-0 px-3 py-1.5 rounded-full text-xs font-medium transition-all ${
-            filter === 'all'
-              ? 'bg-purple-600/30 text-purple-200 border border-purple-400/40'
-              : 'text-purple-400/50 border border-transparent hover:text-purple-300'
-          }`}
-        >
-          ○ 전체
-        </button>
-        <button
-          data-testid="filter-trending"
-          onClick={() => { setFilter('trending'); setPage(1); }}
-          className={`flex-shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition-all flex items-center gap-1 ${
-            filter === 'trending'
-              ? 'bg-purple-600/30 text-purple-200 border border-purple-400/40'
-              : 'text-purple-400/50 border border-transparent hover:text-purple-300'
-          }`}
-        >
-          <Flame className="w-3 h-3" /> 인기 급상승
-        </button>
-        <button
-          data-testid="filter-latest"
-          onClick={() => { setFilter('latest'); setPage(1); }}
-          className={`flex-shrink-0 px-3 py-1.5 rounded-full text-xs font-medium transition-all flex items-center gap-1 ${
-            filter === 'latest'
-              ? 'bg-purple-600/30 text-purple-200 border border-purple-400/40'
-              : 'text-purple-400/50 border border-transparent hover:text-purple-300'
-          }`}
-        >
-          <Clock className="w-3 h-3" /> 최신
-        </button>
-
-        <div className="flex-shrink-0 ml-auto flex items-center gap-1.5">
-          <span className="text-[11px] text-purple-400/50">18+</span>
+        <div className="px-4 pb-3 flex items-center gap-2 overflow-x-auto scrollbar-hide">
           <button
-            data-testid="toggle-adult"
-            onClick={() => setShowAdult(!showAdult)}
-            className={`relative w-9 h-5 rounded-full transition-colors ${
-              showAdult ? 'bg-purple-500' : 'bg-purple-900/50 border border-purple-700/30'
+            data-testid="filter-all"
+            onClick={() => { setFilter('all'); setPage(1); }}
+            className={`flex-shrink-0 px-3 py-1.5 rounded-full text-xs font-medium transition-all ${
+              filter === 'all'
+                ? 'bg-purple-600/30 text-purple-200 border border-purple-400/40'
+                : 'text-purple-400/50 border border-transparent hover:text-purple-300'
             }`}
           >
-            <span
-              className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform ${
-                showAdult ? 'translate-x-4' : 'translate-x-0.5'
-              }`}
-            />
+            ○ 전체
           </button>
-        </div>
-      </div>
+          <button
+            data-testid="filter-trending"
+            onClick={() => { setFilter('trending'); setPage(1); }}
+            className={`flex-shrink-0 px-3 py-1.5 rounded-full text-xs font-semibold transition-all flex items-center gap-1 ${
+              filter === 'trending'
+                ? 'bg-purple-600/30 text-purple-200 border border-purple-400/40'
+                : 'text-purple-400/50 border border-transparent hover:text-purple-300'
+            }`}
+          >
+            <Flame className="w-3 h-3" /> 인기 급상승
+          </button>
+          <button
+            data-testid="filter-latest"
+            onClick={() => { setFilter('latest'); setPage(1); }}
+            className={`flex-shrink-0 px-3 py-1.5 rounded-full text-xs font-medium transition-all flex items-center gap-1 ${
+              filter === 'latest'
+                ? 'bg-purple-600/30 text-purple-200 border border-purple-400/40'
+                : 'text-purple-400/50 border border-transparent hover:text-purple-300'
+            }`}
+          >
+            <Clock className="w-3 h-3" /> 최신
+          </button>
 
-      <div className="flex-1 px-4 pb-24 space-y-3 overflow-y-auto">
+          <div className="flex-shrink-0 ml-auto flex items-center gap-1.5">
+            <span className="text-[11px] text-purple-400/50">18+</span>
+            <button
+              data-testid="toggle-adult"
+              onClick={() => setShowAdult(!showAdult)}
+              className={`relative w-9 h-5 rounded-full transition-colors ${
+                showAdult ? 'bg-purple-500' : 'bg-purple-900/50 border border-purple-700/30'
+              }`}
+            >
+              <span
+                className={`absolute top-0.5 w-4 h-4 rounded-full bg-white shadow transition-transform ${
+                  showAdult ? 'translate-x-4' : 'translate-x-0.5'
+                }`}
+              />
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <div className="flex-1 px-4 pb-4 space-y-3 overflow-y-auto">
         {isLoading ? (
           <div className="space-y-3">
             {[...Array(5)].map((_, i) => (
@@ -307,16 +306,6 @@ export default function DeluFeed() {
         )}
       </div>
 
-      <div className="fixed bottom-0 left-0 right-0 z-50 px-4 pb-4 pt-2 bg-gradient-to-t from-[#0B0E14] via-[#0B0E14]/95 to-transparent">
-        <button
-          data-testid="button-cta-maker"
-          onClick={handleMakerTab}
-          className="w-full py-3.5 rounded-xl bg-purple-900/50 border border-purple-700/40 text-purple-200 text-sm font-semibold hover:bg-purple-800/50 hover:border-purple-600/50 transition-all active:scale-[0.98] flex items-center justify-center gap-2 shadow-lg shadow-purple-900/30"
-        >
-          <Plus className="w-4 h-4" />
-          지금 떠오르는 망상 이어쓰기
-        </button>
-      </div>
     </div>
   );
 }
