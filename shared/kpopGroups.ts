@@ -465,17 +465,22 @@ export function mapMembersToNewGroup(
       }
     }
   } else {
-    // 새 그룹을 찾지 못하면 모두 익명 이름으로
     let anonymousMaleIndex = 0;
     let anonymousFemaleIndex = 0;
     
-    for (const original of sortedOriginal) {
-      if (original.gender === 'female') {
-        mapping[original.name] = ANONYMOUS_NAMES.female[anonymousFemaleIndex % ANONYMOUS_NAMES.female.length];
-        anonymousFemaleIndex++;
+    for (let i = 0; i < sortedOriginal.length; i++) {
+      const original = sortedOriginal[i];
+      
+      if (i === 0) {
+        mapping[original.name] = newGroupName;
       } else {
-        mapping[original.name] = ANONYMOUS_NAMES.male[anonymousMaleIndex % ANONYMOUS_NAMES.male.length];
-        anonymousMaleIndex++;
+        if (original.gender === 'female') {
+          mapping[original.name] = ANONYMOUS_NAMES.female[anonymousFemaleIndex % ANONYMOUS_NAMES.female.length];
+          anonymousFemaleIndex++;
+        } else {
+          mapping[original.name] = ANONYMOUS_NAMES.male[anonymousMaleIndex % ANONYMOUS_NAMES.male.length];
+          anonymousMaleIndex++;
+        }
       }
     }
   }
