@@ -499,6 +499,24 @@ export function getAnonymousName(gender: GenderType, index: number): string {
 }
 
 /**
+ * V680.2: 그룹명의 모든 변형(풀네임, 영문, aliases)을 중복 제거 + 길이 내림차순 정렬해서 반환
+ * 예: "BTS" → ["방탄소년단", "BTS", "bts", "방탄", "탄이들"]
+ */
+export function getGroupNameVariations(groupKeyOrDisplayName: string): string[] {
+  const group = findKpopGroup(groupKeyOrDisplayName);
+  if (!group) return [groupKeyOrDisplayName];
+
+  const variations = new Set<string>();
+  variations.add(group.name);
+  if (group.nameEn) variations.add(group.nameEn);
+  for (const alias of group.aliases) {
+    variations.add(alias);
+  }
+
+  return Array.from(variations).sort((a, b) => b.length - a.length);
+}
+
+/**
  * V680: 멤버 이름으로 소속 그룹 찾기 (역방향 조회)
  * 개별 멤버 이름이 characterMetadata에 저장된 경우 그룹 정보 복원용
  */
