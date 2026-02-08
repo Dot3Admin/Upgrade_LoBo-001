@@ -208,7 +208,7 @@ const STYLE_DIRECTIVES: Record<FanficStyle, string> = {
 - 운율감 있는 문장, 여운 있는 마무리
 - 감정을 직접 말하지 않고 상징으로
 - 자연물, 날씨, 계절을 감정에 연결
-- "벚꽃이 흩날리듯, 마음도 어딘가로 사라져갔다."`,
+- 특정 소품/장소에 편중하지 말 것 (V682)`,
 
   minimalist: `【서술방식: 미니멀리스트】
 간결하게, 여백을 남겨라!
@@ -512,7 +512,7 @@ const STYLE_DIRECTIVES_EN: Record<FanficStyle, string> = {
 - Rhythmic sentences, lingering endings
 - Express emotions through symbols, not directly
 - Connect nature, weather, seasons to emotions
-- "Like cherry blossoms scattering, feelings drifted somewhere far away."`,
+- Avoid bias toward specific props/locations (V682)`,
 
   minimalist: `【Narrative Style: Minimalist】
 Leave space with brevity!
