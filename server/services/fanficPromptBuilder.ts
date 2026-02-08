@@ -95,16 +95,14 @@ const TONE_DIRECTIVES: Record<FanficTone, string> = {
 - 캐릭터들 사이에 자연스러운 애정과 배려가 흐르도록
 - 소소한 행복, 웃음, 포근한 감정을 강조
 - 갈등은 가볍고 금방 해결되는 수준으로
-- 독자가 "심장이 녹는다"고 느끼게 하라
-- 예시 어조: "그의 미소에 괜스레 볼이 달아올랐다."`,
+- 독자가 "심장이 녹는다"고 느끼게 하라`,
 
   angst: `【톤: 앙스트 (Angst)】
 💔 슬프고 아픈 감정을 깊이 파고들어라!
 - 캐릭터의 내면 고통, 후회, 그리움을 섬세하게 묘사
 - 해결되지 않는 갈등, 어긋난 마음을 강조
 - 눈물을 자아내는 장면 구성
-- 희망이 보이다가도 무너지는 전개
-- 예시 어조: "그가 떠난 자리에서, 그녀는 소리 없이 무너졌다."`,
+- 희망이 보이다가도 무너지는 전개`,
 
   crack: `【톤: 크랙 (Crack) - V156.0 섹시 코미디 텐션 극대화】
 🤣 황당하고 웃긴 상황을 과감하게 밀어붙여라!
@@ -121,48 +119,31 @@ const TONE_DIRECTIVES: Record<FanficTone, string> = {
 - "이건 그냥 숨느라 그런 거야!"라는 변명이 전혀 안 먹히는 구도
 
 【V156.0 발칵 뒤집히는 대사 스타일】
-- 병맛 주인공 (당황+멘붕):
-  ✅ "아 이거 그, 그러니까... 하 씨발 진짜..."
-  ✅ "잠깐 이건 오해야! 아니 그러니까... 아 미치겠네..."
-  ✅ "나 꿈꾸고 있는 거지? 이건 분명 꿈이야. 일어나면 괜찮아..."
-  
-- 발칙한 도발자 (상황 즐기기):
-  ✅ "뭐야~ 심장 뛰는 거 다 느껴지는데? 어디 보자~"
-  ✅ "어머, 이 상황에서 그... 반응이 정직하시네~?"
-  ✅ "숨느라 그런 거라고? ㅋㅋㅋ 손 위치 좀 봐바"
-  
-- Savage 독설 (멘붕 유발):
-  ✅ "둘이 거기서 뭐 하는지는 안 물을게. 눈에 다 보이니까~"
-  ✅ "와 진짜... 이게 변명이야 자수야?"
-  ✅ "숨바꼭질? 둘이서? 벽장 안에서? 저자세로? ㅋㅋㅋ 창의적이다~"
-  ✅ "아~ 그래서 옷이 그렇게 흐트러진 거구나? 이해했어~"
+- 병맛 주인공 (당황+멘붕): 말더듬기, 현실부정, 자기합리화 대사
+- 발칙한 도발자 (상황 즐기기): 약올리기, 상황 즐기기, 도발적 지적 대사
+- Savage 독설 (멘붕 유발): 정곡을 찌르는 한마디, 목격자의 냉소적 관찰 대사
 
-❌ "몰래카메라"나 "꿈" 결말 금지! 민망한 상황을 끝까지 밀어붙여라!
-- 예시 어조: "뭐?! 이게... 아니 잠깐! 이건 진짜 오해인데...! 하 씨... 미치겠네 진짜..."`,
+❌ "몰래카메라"나 "꿈" 결말 금지! 민망한 상황을 끝까지 밀어붙여라!`,
 
   dark: `【톤: 다크 (Dark)】
 🌑 어둡고 무거운 분위기를 조성하라!
 - 복잡한 도덕적 딜레마, 회색지대의 선택
 - 캐릭터의 어두운 면, 집착, 광기 묘사 가능
 - 긴장감과 불안감을 유지
-- 해피엔딩을 보장하지 않음
-- 예시 어조: "그의 눈빛에서 마지막 온기가 사라졌다."`,
+- 해피엔딩을 보장하지 않음`,
 
   romantic: `【톤: 로맨틱 (Romantic)】
 💗 설렘과 두근거림을 극대화하라!
 - 시선 교환, 우연한 접촉, 말없는 교감
 - 밀당의 긴장감, 고백 전의 떨림
-- 분위기 있는 배경 (비 오는 밤, 석양, 별빛)
-- 운명적인 느낌의 만남과 순간
-- 예시 어조: "그녀의 손끝이 닿는 순간, 심장이 멈추는 것 같았다."`,
+- 운명적인 느낌의 만남과 순간`,
 
   dramatic: `【톤: 드라마틱 (Dramatic)】
 🎭 극적인 전개와 감정 폭발을 연출하라!
 - 격렬한 감정 대립, 충격적인 반전
 - 긴장감 고조 → 폭발 → 여운의 구조
 - 대사 하나하나에 무게를 실어
-- 영화의 클라이맥스처럼 연출
-- 예시 어조: "네가 나한테 그럴 자격이 있어?!"`,
+- 영화의 클라이맥스처럼 연출`,
 
   sensual: `【톤: 센슈얼 (Sensual) - V156.0 성인용 웹소설 수준】
 🔥 관능적이고 도발적인 묘사를 성인용 웹소설 수준으로 끌어올려라!
@@ -186,7 +167,7 @@ const TONE_DIRECTIVES: Record<FanficTone, string> = {
 - 땀에 젖어 살에 달라붙는 옷감의 촉감
 - 좁은 공간에서 더 예민해지는 모든 감각
 
-- 예시 어조: "좁은 벽장 안, 허벅지가 닿았다. 얇은 옷감 너머로 상대의 심장 박동이 느껴졌고, 퀴퀴한 먼지 냄새 사이로 그녀의 체취가 코를 찔렀다. 귓가에 닿는 숨결의 습기에 전신에 소름이 돋았다. 숨을 참으려 했지만 입술을 깨무는 것 외에는 아무것도 할 수 없었다."`
+- 감각 묘사는 최대 1개, 1문장 이내로 절제. 특정 소품/장소에 편중하지 말 것`
 };
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -412,7 +393,7 @@ const TONE_DIRECTIVES_EN: Record<FanficTone, string> = {
 - Emphasize small joys, laughter, cozy feelings
 - Conflicts should be light and quickly resolved
 - Make the reader feel their heart is melting
-- Example tone: "His smile made her cheeks flush without reason."`,
+`,
 
   angst: `【Tone: Angst】
 💔 Dig deep into sad, painful emotions!
@@ -420,7 +401,7 @@ const TONE_DIRECTIVES_EN: Record<FanficTone, string> = {
 - Emphasize unresolved conflicts, misaligned hearts
 - Compose tear-inducing scenes
 - Hope appears then crumbles
-- Example tone: "In the place where he left, she collapsed without a sound."`,
+`,
 
   crack: `【Tone: Crack Comedy - V156.0 Sexy Comedy Tension Max】
 🤣 Push absurd, hilarious situations boldly!
@@ -459,24 +440,20 @@ const TONE_DIRECTIVES_EN: Record<FanficTone, string> = {
 - Complex moral dilemmas, choices in gray areas
 - Portray characters' dark sides, obsession, madness
 - Maintain tension and unease
-- No guarantee of a happy ending
-- Example tone: "The last warmth disappeared from his eyes."`,
+- No guarantee of a happy ending`,
 
   romantic: `【Tone: Romantic】
 💗 Maximize excitement and heart-fluttering moments!
 - Eye contact, accidental touch, wordless connection
 - Push-pull tension, trembling before a confession
-- Atmospheric settings (rainy nights, sunsets, starlight)
-- Fateful encounters and moments
-- Example tone: "The moment her fingertips touched his, it felt like his heart stopped."`,
+- Fateful encounters and moments`,
 
   dramatic: `【Tone: Dramatic】
 🎭 Direct dramatic developments and emotional explosions!
 - Intense emotional confrontations, shocking twists
 - Structure: tension building → explosion → lingering aftermath
 - Put weight into every line of dialogue
-- Direct like a movie's climax
-- Example tone: "Do you even have the right to say that to me?!"`,
+- Direct like a movie's climax`,
 
   sensual: `【Tone: Sensual - V156.0 Adult Web Novel Level】
 🔥 Elevate sensual, provocative descriptions to adult web novel standards!
@@ -1277,17 +1254,10 @@ ${userSettings.join('\n')}
 - 시점/시간 변화 시 빈 줄 삽입
 - 긴 지문은 3-4문장마다 빈 줄로 분리
 
-✅ **올바른 예시:**
-눈물이 볼을 타고 흘렀다.
-
-[윤아] "미안해... 내가 그때 말하지 못했어."
-
-그녀의 목소리가 떨렸다. 나는 아무 말도 할 수 없었다.
-
-창밖으로 비가 내리기 시작했다. 오랫동안 기다려온 빗소리였다.
-
-❌ **잘못된 예시 (빽빽한 벽돌 텍스트):**
-눈물이 볼을 타고 흘렀다. [윤아] "미안해... 내가 그때 말하지 못했어." 그녀의 목소리가 떨렸다. 나는 아무 말도 할 수 없었다. 창밖으로 비가 내리기 시작했다.
+✅ **규칙:**
+- 대사 앞뒤에 반드시 빈 줄 삽입
+- 지문과 대사를 같은 줄에 붙이지 말 것
+- 장면 전환/분위기 변화 시 빈 줄로 구분
 
 🔴 **핵심**: 대사 = 독립 문단! 대사 앞뒤로 반드시 빈 줄!
 
@@ -1433,17 +1403,10 @@ Verify before finalizing output:
 - Insert blank lines at viewpoint/time changes
 - Break long narration into paragraphs every 3-4 sentences
 
-✅ **Correct example:**
-Tears rolled down her cheek.
-
-[Yuna] "I'm sorry... I couldn't say it back then."
-
-Her voice trembled. I couldn't say a word.
-
-Rain began to fall outside the window. It was a sound I had waited for a long time.
-
-❌ **Wrong example (dense brick text):**
-Tears rolled down her cheek. [Yuna] "I'm sorry... I couldn't say it back then." Her voice trembled. I couldn't say a word. Rain began to fall outside the window.
+✅ **Rules:**
+- Always insert blank lines before and after dialogue
+- Never combine narration and dialogue on the same line
+- Separate scene/mood transitions with blank lines
 
 🔴 **Key**: Dialogue = independent paragraph! Blank lines before and after dialogue!
 

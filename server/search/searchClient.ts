@@ -248,13 +248,11 @@ ${context || '(검색 결과 없음)'}
 - ⚠️ 페르소나 규칙: CEO/정치인/교수 → 공적 어조 유지
 - 시민/일반인은 반말/슬랭 허용
 
-🔥 **예시 (${targetTurnCount}턴 필수!):**
-[Stage Direction] (긴장감이 감도는 회의실. 창밖으로 도시 야경이 보인다.)
-턴1 (CEO): "자리에 앉으시죠. (서류를 내려놓으며) 오늘 할 얘기가 많습니다." |||
-턴2 (시민): "뭘 더 해명하시려고요? 이미 다 나왔는데." |||
-턴3 (CEO): "언론에 나온 것이 전부가 아닙니다." |||
-... (턴4~${targetTurnCount-1} 생략) ...
-턴${targetTurnCount} (시민): "결국 책임질 사람이 필요하다는 거죠?" |||`
+🔥 **형식 규칙 (${targetTurnCount}턴 필수!):**
+[Stage Direction] (장면의 공간과 분위기를 1문장으로 설정. 특정 장소에 편중하지 말 것.)
+턴1 (역할A): "대사" |||
+턴2 (역할B): "대사" |||
+... (턴3~${targetTurnCount} 까지 반복) |||`
   },
   en: {
     anchorPromptSimulation: (question, protagonists, conflictA, conflictB, context) => `[V49.0 Zone A: The Librarian] Write a concise news briefing.
@@ -392,13 +390,11 @@ ${context || '(検索結果なし)'}
 - ⚠️ ペルソナルール: CEO/政治家/教授 → 公式スタイル維持
 - 一般市民のみ タメ口/スラング許可
 
-🔥 **例 (${targetTurnCount}ターン必須！):**
-[Stage Direction] (緊張感漂う会議室。窓の外には都会の夜景が見える。)
-ターン1 (CEO): 「おかけください。(書類を置きながら) 今日は話すことが多いです。」 |||
-ターン2 (市民): 「これ以上何を説明するんですか？もう全部出てますけど。」 |||
-ターン3 (CEO): 「報道されていることが全てではありません。」 |||
-... (ターン4~${targetTurnCount-1}省略) ...
-ターン${targetTurnCount} (市民): 「結局、誰かが責任を取る必要があるってことですよね？」 |||`
+🔥 **形式ルール (${targetTurnCount}ターン必須！):**
+[Stage Direction] (シーンの空間と雰囲気を1文で設定。特定の場所に偏らないこと。)
+ターン1 (役割A): 「セリフ」 |||
+ターン2 (役割B): 「セリフ」 |||
+... (ターン3~${targetTurnCount} まで繰り返し) |||`
   },
 };
 
@@ -8498,7 +8494,7 @@ export async function generateDebateScenario(
 **분위기 지침:**
 ✅ "너 언제부터 이렇게 컸어?" 성장 인식 순간
 ✅ 등하굣길 동행, 책상 짝꿍
-✅ 고백 쪽지, 우산 나눠쓰기 등 클래식 연출
+✅ 클래식 청춘 연출 (특정 소품에 편중하지 말 것)
 
 **금지 사항:**
 ❌ 학생에게 어울리지 않는 성인향 묘사
@@ -9679,24 +9675,20 @@ ${Object.entries(narrativeState.characterStates).map(([pair, state]) => `- ${pai
   • 대사만 나열하는 '핑퐁 현상'을 절대 금지!
   • 모든 대사 전후에 반드시 1-2문장의 서술문 삽입!
 
-📚 **Few-Shot 문학 스타일 (이 기법을 적용하라!):**
+📚 **문학 스타일 규칙:**
 
-【서술형 지문 Standard】
-✅ "[캐릭터]는 장난스레 웃었지만, 창문에 비친 눈동자는 진심을 담은 듯 깊게 가라앉아 있었다."
-✅ "[캐릭터]는 입술을 깨물며 고개를 돌렸다. 쏟아지는 빗줄기가 복잡한 심경을 대변하는 듯했다."
-✅ "그가 말을 멈추자, 침묵이 방 안을 가득 채웠다. 시계 초침 소리만이 두 사람 사이를 오갔다."
+【서술형 지문 규칙】
+- 대사 전후에 캐릭터의 표정, 행동, 심리를 서술문으로 묘사할 것
+- 감각 묘사는 최대 1개, 1문장 이내로 절제
+- 배경/날씨를 특정 패턴에 편중하지 말 것
 
-【내적 독백 Format】 - 반드시 작은따옴표('...')로 구분!
-✅ '이 장난이 진심이라면 어쩌지?' 그녀는 속으로 자문했다.
-✅ '왜 이렇게 가슴이 뛰는 거야...' 그는 애써 시선을 피했다.
-✅ 그의 마음 한편에서 작은 목소리가 속삭였다. '지금 아니면 영원히 후회할 거야.'
+【내적 독백 규칙】 - 반드시 작은따옴표('...')로 구분!
+- 캐릭터의 속마음은 작은따옴표 안에 배치
+- 독백과 서술을 자연스럽게 교차 배치
 
-【대사 + 서술 통합 예시】
-✅ [캐릭터A]: "대사 내용"
-   서술문으로 감정/행동 묘사 추가
-   '내적 독백' 으로 심리 표현
-✅ [캐릭터B]: "응답 대사"
-   짧은 대답이었지만, 그 안에 담긴 무게는 결코 가볍지 않았다.
+【대사 + 서술 통합 규칙】
+- [캐릭터]: "대사" 형식 사용
+- 대사 후 반드시 1~2문장의 감정/행동 서술 또는 '내적 독백' 추가
 
 🚨 **V560.0 플롯 독창성 필수:**
 - 위 예시는 **문체 기법** 안내일 뿐, 구체적 상황/대사를 복사하지 마라!
@@ -9732,15 +9724,8 @@ ${Object.entries(narrativeState.characterStates).map(([pair, state]) => `- ${pai
 🔴 대사와 지문을 각각 **다른 줄**에 배치!
 🔴 대사 전후로 **줄바꿈**하여 시각적 여백 확보!
 
-✅ 올바른 예시:
-그는 고개를 돌려 창밖을 바라보았다.
-
-"오늘도 비가 오네. 이 비가 그치면 우리도 헤어질 시간이겠지."
-
-그녀는 말없이 고개를 끄덕였다.
-
-❌ 잘못된 예시:
-이름: "대사"  ← 이름표 금지!
+✅ 규칙: 지문과 대사를 각각 다른 줄에 배치, 대사 전후 줄바꿈으로 시각적 여백 확보
+❌ 금지: "이름: 대사" 형식 사용 금지
 
 【2. 화자 식별 3가지 기술】
 🔴 "이름:" 형식 금지! 대신:
@@ -9753,8 +9738,7 @@ ${Object.entries(narrativeState.characterStates).map(([pair, state]) => `- ${pai
 "지현 씨, 어제 그 자료 정리됐나요?"
 
 **기술 3: 캐릭터 고유 행동**
-그녀가 창가에 기대어 한숨을 내쉬었다.
-"왜 이렇게 복잡한 거야..."
+지문에 캐릭터 고유의 행동/습관을 묘사하여 화자를 암시
 
 【3. 스타일 가이드】
 📝 지문: 2~3줄, 따옴표 없이, 압축적 묘사
@@ -9769,24 +9753,20 @@ ${Object.entries(narrativeState.characterStates).map(([pair, state]) => `- ${pai
   • Absolutely FORBID the 'ping-pong phenomenon' of only listing dialogues!
   • Every dialogue MUST have 1-2 sentences of narration before/after!
 
-📚 **Few-Shot Literary Style Guide (Apply these techniques!):**
+📚 **Literary Style Rules (Apply these techniques!):**
 
-【Narrative Standard】
-✅ "[Character] smiled playfully, but their eyes reflected in the window seemed to hold a deep sincerity."
-✅ "[Character] bit their lip and turned away. The pouring rain seemed to speak for their complicated feelings."
-✅ "When they stopped speaking, silence filled the room. Only the ticking of the clock passed between them."
+【Narrative Rules】
+- Add facial expressions, actions, and psychological descriptions before/after dialogue
+- Limit sensory descriptions to 1 per scene, max 1 sentence each
+- Do NOT default to any specific weather/setting pattern
 
-【Internal Monologue Format】 - Use single quotes ('...')!
-✅ 'What if this joke is actually serious?' she asked herself.
-✅ 'Why is my heart racing like this...' he averted his gaze.
-✅ A small voice whispered in his heart. 'If not now, you'll regret it forever.'
+【Internal Monologue Rules】 - Use single quotes ('...')!
+- Place character inner thoughts inside single quotes
+- Naturally alternate monologue with narration
 
-【Dialogue + Narration Integration】
-✅ [CharacterA]: "dialogue content"
-   Add emotional/action description in narration
-   'Internal monologue' for psychology
-✅ [CharacterB]: "response dialogue"
-   It was a short answer, but the weight within it was not light at all.
+【Dialogue + Narration Integration Rules】
+- Use [Character]: "dialogue" format
+- Always add 1-2 sentences of emotion/action narration or 'internal monologue' after dialogue
 
 🚨 **V560.0 Plot Originality Required:**
 - Above are STYLE examples only - DO NOT copy specific situations/dialogues!
@@ -9811,8 +9791,7 @@ ${Object.entries(narrativeState.characterStates).map(([pair, state]) => `- ${pai
 ❌ NEVER write [씬 전환], [Scene Transition], [장면 전환], [시간 경과] etc.!
 ❌ NEVER use ANY bracketed meta-tags like [캐릭터명], [독백], [회상] etc.!
 ❌ Scene changes must be expressed through NATURAL PROSE (atmosphere, time, location descriptions)!
-✅ Instead of "[씬 전환]", write: "어느덧 날이 밝았다. 창밖으로 아침 햇살이 비쳐 들어왔다."
-✅ Instead of "[시간 경과]", write: "그로부터 한 달이 지났다. 계절은 여름에서 가을로 바뀌어 있었다."
+✅ 씬 전환은 시간/분위기/공간 변화를 자연스러운 서술문으로 표현 (특정 배경에 편중하지 말 것)
 ✅ After Stage Direction, jump straight into dialogue/action! Show core situation through dialogue and behavior only!
 
 💡 **Core: Make readers feel they're reading a real NOVEL, not just dialogue!**
@@ -9828,15 +9807,8 @@ ${Object.entries(narrativeState.characterStates).map(([pair, state]) => `- ${pai
 🔴 Place dialogue and narration on **separate lines**!
 🔴 Add **line breaks** before/after dialogue for visual spacing!
 
-✅ Correct:
-He turned and looked out the window. The rain had begun to fall.
-
-"It's raining again today. When this rain stops, it'll be time for us to part."
-
-She nodded silently at his words.
-
-❌ Wrong:
-Name: "dialogue"  ← No name labels!
+✅ Rule: Place dialogue and narration on separate lines, with blank lines before/after dialogue for visual spacing
+❌ Forbidden: "Name: dialogue" format
 
 【2. 3 Speaker Identification Techniques】
 🔴 NO "Name:" format! Instead use:
@@ -10900,16 +10872,13 @@ ${scenarioCharacters.map((c: string) => `- ${c}`).join('\n')}
 - ❌ 문단/대사 앞에 숫자 붙이기 금지!
 - ✅ 자연스럽게 흐르는 줄글 소설처럼 작성!
 
-✅ **올바른 형식 예시 (V520.4 + V608):**
-[서술] 비 내리는 거리. 가로등 불빛이 젖은 아스팔트 위로 길게 늘어졌다. 그의 심장이 요동쳤다. '이게 맞는 걸까.' 주먹을 꽉 쥐었다.
-[캐릭터A] "기다렸어?"
-[캐릭터A] "오래 기다렸으면... 미안해."
-[서술] 그녀는 대답 대신 고개를 돌렸다. 빗방울이 뺨을 적셨다. 아니, 어쩌면 눈물이었을지도.
-[캐릭터B] "괜찮아. 익숙해졌어, 이제."
-[서술] 침묵이 흘렀다. 저 멀리 택시 한 대가 물보라를 일으키며 지나갔다. 그가 한 발 다가섰다. 그녀의 어깨가 굳었다. 둘 사이에 우산 하나만이 덩그러니 놓여 있었다.
-[캐릭터A] "나... 할 말이 있어."
-[캐릭터B] "듣고 싶지 않아."
-[캐릭터B] "진작에 들었어야 할 말이었잖아."
+✅ **형식 규칙 (V520.4 + V608):**
+[서술] 장면의 공간/분위기를 1~2문장으로 설정. 감각 묘사 최대 1개. 내적 독백은 작은따옴표 사용.
+[캐릭터A] "대사"
+[캐릭터A] "연속 대사 가능"
+[서술] 캐릭터의 표정/행동/심리를 서술. 특정 날씨나 소품에 편중하지 말 것.
+[캐릭터B] "대사"
+[서술] 지문은 1줄~여러 줄 자유. 감정과 행동 중심 묘사.
 
 📌 **V608 형식 자유도:**
 - 지문은 한 줄~여러 줄 자유롭게 (분위기, 감정, 행동 묘사)
