@@ -8472,6 +8472,58 @@ Respond in JSON format:
   "moodIntensity": "..."
 }`;
 
+    // ═══════════════════════════════════════════════════════════════
+    // V680.DIAG: Prompt Component Diagnostic Dump (dev-only)
+    // ═══════════════════════════════════════════════════════════════
+    if (process.env.NODE_ENV !== 'production') {
+      const diagPayload = {
+        _tag: 'V680_PROMPT_DIAG',
+        ts: new Date().toISOString(),
+        caller: callerEndpoint,
+        languageCode: languageCode || 'ko',
+        outputLanguage,
+        effectiveSettings: {
+          genre: genre || null,
+          era: era || null,
+          location: effectiveLocation,
+          relationship: relationship || null,
+          trope: trope || null,
+          mood: mood || null,
+          style: style || null,
+          trigger: trigger || null,
+        },
+        lockedConstraints,
+        variationAxes: selectedAxes,
+        profileBias: blueprint.profileBias,
+        promptBlocks: {
+          hardLockBlock: hardLockBlock.length > 0,
+          hardLockLineCount: hardLockLines.length,
+          bannedTermsBlock: bannedTermsBlock.length > 0,
+          isDialogueStyle: !!isDialogueStyle,
+          formatLockBlock: formatLockBlock.length > 0,
+          blueprintPromptSection: blueprintPromptSection.length > 0,
+          blueprintPromptSectionLen: blueprintPromptSection.length,
+        },
+        koreanTextInPrompt: {
+          moodIntensityFormatKorean: prompt.includes('기조(강도)'),
+          hardLockKoreanExplanation: prompt.includes('제목/프리셋 톤/프리셋 장르'),
+          dialogueExampleKorean: prompt.includes('민수: 뭐야'),
+          stageDirectionKorean: prompt.includes('공간의 분위기 묘사'),
+          characterFallbackKorean: characterList === '등장인물 미정',
+        },
+        llmParams: {
+          model: 'gemini-2.0-flash-lite',
+          temperature: 'default',
+          topP: 'default',
+          presencePenalty: 'default',
+        },
+        promptLength: prompt.length,
+        characterCount: characters?.length || 0,
+        characters: characters?.slice(0, 5) || [],
+      };
+      console.log('[V680.DIAG] ' + JSON.stringify(diagPayload));
+    }
+
     const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
     const model = genAI.getGenerativeModel({ model: 'gemini-2.0-flash-lite' });
 
@@ -9240,6 +9292,54 @@ Respond in JSON format:
   "mustSeeScene": "...",
   "moodIntensity": "..."
 }`;
+
+      // ═══════════════════════════════════════════════════════════════
+      // V680.DIAG Phase2: Prompt Component Diagnostic Dump (dev-only)
+      // ═══════════════════════════════════════════════════════════════
+      if (process.env.NODE_ENV !== 'production') {
+        const diagPayloadP2 = {
+          _tag: 'V680_PROMPT_DIAG_PHASE2',
+          ts: new Date().toISOString(),
+          caller: 'auto-recommend-phase2',
+          languageCode: languageCode || 'ko',
+          outputLanguageAR,
+          effectiveSettings: {
+            genre: genre || null,
+            era: blueprint.constraints.era || null,
+            location: blueprint.constraints.location || null,
+            relationship: blueprint.constraints.relationship || null,
+            trope: blueprint.constraints.trope || null,
+            mood: blueprint.constraints.tone || null,
+            style: blueprint.constraints.style || null,
+            trigger: blueprint.constraints.inciting || null,
+          },
+          lockedConstraints,
+          variationAxes: blueprint.variationAxes,
+          promptBlocks: {
+            selectedPersona: (selectedPersona || '').substring(0, 80),
+            selectedDNA: (selectedDNA || '').substring(0, 80),
+            factGuardRule: factGuardRule.length > 0,
+            smartCleanDirective: smartCleanDirective.length > 0,
+            presetDirective: presetDirective.length > 0,
+            blueprintPromptSection: blueprintPromptSection.length > 0,
+            adultContent: !!adultContent,
+          },
+          koreanTextInPrompt: {
+            moodIntensityFormatKorean: prompt.includes('기조(강도)'),
+            stageDirectionKorean: prompt.includes('공간의 분위기 묘사'),
+            coreSituationKoreanLabel: prompt.includes('핵심 상황 (=갈등의 핵심)'),
+          },
+          llmParams: {
+            model: 'gemini-2.0-flash-lite',
+            temperature: 'default',
+            topP: 'default',
+          },
+          promptLength: prompt.length,
+          characterCount: characters?.length || 0,
+          characters: characters?.slice(0, 5) || [],
+        };
+        console.log('[V680.DIAG.P2] ' + JSON.stringify(diagPayloadP2));
+      }
 
       // V680 Phase 3: LLM Call + Constraint Validation with Retry
       const { GoogleGenerativeAI } = await import('@google/generative-ai');
@@ -26555,6 +26655,19 @@ ${message || `Tell me about ${ticker}.`}
 
       if (!process.env.GEMINI_API_KEY) {
         return res.status(500).json({ success: false, error: 'GEMINI_API_KEY not configured' });
+      }
+
+      // V680.DIAG: ai-fields input diagnostic (dev-only)
+      if (process.env.NODE_ENV !== 'production') {
+        console.log('[V680.DIAG.AI_FIELDS] ' + JSON.stringify({
+          _tag: 'V680_AI_FIELDS_INPUT',
+          ts: new Date().toISOString(),
+          rawPayload: { genre, era, location, relationship, trope, mood, style, trigger },
+          sanitized: { sGenre, sEra, sLocation, sRelationship, sTrope, sMood, sStyle, sTrigger },
+          sanitizeFlags: sanitizeFlags.length > 0 ? sanitizeFlags : [],
+          languageCode: languageCode || 'ko',
+          characterCount: characters?.length || 0,
+        }));
       }
 
       const v680Result = await generateV680Preview({
