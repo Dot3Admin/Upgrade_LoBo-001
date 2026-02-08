@@ -819,39 +819,40 @@ export function MyDeluHome({
                 <button
                   type="button"
                   onClick={handleAdultToggleClick}
-                  className="relative flex items-center transition-all"
+                  className="relative transition-all"
                   style={{
                     width: "64px",
                     height: "32px",
                     borderRadius: "999px",
                     background: "rgba(255,255,255,0.95)",
-                    padding: "3px",
                     cursor: "pointer",
                     border: "none",
                     outline: "none",
                     boxShadow: "none",
                     WebkitAppearance: "none",
+                    flexShrink: 0,
                   }}
                   data-testid="button-adult-toggle"
                 >
                   {!isAdultOn && (
-                    <span className="absolute flex items-center gap-0.5 text-xs font-bold" style={{ color: "#2D8A4E", right: "8px" }}>
+                    <span className="absolute flex items-center gap-0.5 text-xs font-bold" style={{ color: "#2D8A4E", right: "10px", top: "50%", transform: "translateY(-50%)", zIndex: 1 }}>
                       17<span style={{ fontSize: "10px" }}>↓</span>
                     </span>
                   )}
                   {isAdultOn && (
-                    <span className="absolute left-[8px] text-xs font-bold" style={{ color: "#E84C88" }}>
+                    <span className="absolute text-xs font-bold" style={{ color: "#E84C88", left: "10px", top: "50%", transform: "translateY(-50%)", zIndex: 1 }}>
                       18+
                     </span>
                   )}
                   <div
-                    className="transition-all duration-200"
+                    className="absolute transition-all duration-200"
                     style={{
                       width: "26px",
                       height: "26px",
                       borderRadius: "50%",
                       background: isAdultOn ? "#E84C88" : "#2D8A4E",
-                      transform: isAdultOn ? "translateX(32px)" : "translateX(0px)",
+                      top: "3px",
+                      left: isAdultOn ? "35px" : "3px",
                     }}
                   />
                 </button>
