@@ -914,11 +914,20 @@ export function hydrateStoryWithSpecialHandling(
   characterMetadata: CharacterMetadata[],
   nameMap: Record<string, string>
 ): string {
+  const placeholderMatches = templateText.match(/\{\{CHAR_[^}]+\}\}/g) || [];
+  console.log('[HYDRATE_ENTER] placeholdersTotal=' + placeholderMatches.length, 'metaChars=' + characterMetadata.length, 'textLen=' + templateText.length);
+  for (let hi = 0; hi < characterMetadata.length; hi++) {
+    const hc = characterMetadata[hi];
+    console.log('[HYDRATE_META] idx=' + hi, 'charKey=' + hc.charKey, 'isGroup=' + hc.isGroup, 'groupName=' + (hc.groupName || 'N/A'), 'usedMembersLen=' + (hc.usedMembers?.length ?? 0), 'isSelfInsert=' + hc.isSelfInsert);
+  }
   let result = templateText;
   
   for (const char of characterMetadata) {
     const readerInput = nameMap[char.charKey];
-    if (!readerInput) continue;
+    if (!readerInput) {
+      console.log('[HYDRATE_SKIP] reason=NO_READER_INPUT charKey=' + char.charKey);
+      continue;
+    }
     
     if (char.isSelfInsert) {
       // V645: "나" 캐릭터 특별 처리
@@ -936,18 +945,23 @@ export function hydrateStoryWithSpecialHandling(
       const selfInsertTitlePatternEn = /\bme\(([^)]+)\)/gi;
       result = result.replace(selfInsertTitlePatternEn, `me(${readerInput})`);
     } else if (char.isGroup) {
+      console.log('[HYDRATE_GROUP] charKey=' + char.charKey, 'readerInput=' + readerInput, 'groupName=' + (char.groupName || 'N/A'));
       const groupPlaceholderRegex = new RegExp(`\\{\\{${char.charKey}\\}\\}`, 'g');
       result = result.replace(groupPlaceholderRegex, readerInput);
       
       if (char.usedMembers && char.usedMembers.length > 0) {
         const memberMapping = mapMembersToNewGroup(char.usedMembers, readerInput);
+        console.log('[HYDRATE_MEMBER_LOOP] charKey=' + char.charKey, 'usedMembersLen=' + char.usedMembers.length, 'memberMapping=', JSON.stringify(memberMapping));
         
         for (let i = 0; i < char.usedMembers.length; i++) {
           const memberPlaceholder = `{{${char.charKey}_MEMBER_${i + 1}}}`;
           const originalMemberName = char.usedMembers[i].name;
           const newMemberName = memberMapping[originalMemberName] || originalMemberName;
+          console.log('[HYDRATE_MEMBER_REPLACE] placeholder=' + memberPlaceholder, 'original=' + originalMemberName, 'new=' + newMemberName);
           result = result.replace(new RegExp(memberPlaceholder.replace(/[{}]/g, '\\$&'), 'g'), newMemberName);
         }
+      } else {
+        console.log('[HYDRATE_SKIP] reason=USED_MEMBERS_EMPTY charKey=' + char.charKey);
       }
       
       if (char.groupName) {
@@ -999,6 +1013,13 @@ export function hydrateStoryWithSpecialHandling(
   // V653: 마지막에 hydrateWithParticles로 남은 플레이스홀더 + 조사 처리
   // 일반 캐릭터의 {{CHAR_N}}과 조사가 붙은 {{CHAR_N}}와/과 등 모두 처리
   result = hydrateWithParticles(result, nameMap);
+  
+  const remainingPlaceholders = result.match(/\{\{CHAR_[^}]+\}\}/g) || [];
+  console.log('[HYDRATE_RESULT] remainingPlaceholders=' + remainingPlaceholders.length);
+  if (remainingPlaceholders.length > 0) {
+    const unique = [...new Set(remainingPlaceholders)];
+    console.log('[HYDRATE_RESULT] remainingExamples=', JSON.stringify(unique.slice(0, 10)));
+  }
   
   return result;
 }
