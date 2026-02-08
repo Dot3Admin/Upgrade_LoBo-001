@@ -570,6 +570,41 @@ export function getAllMemberCandidates(groupName: string): Array<{ member: KpopM
 }
 
 /**
+ * V681.3: 전체 K-POP 그룹/멤버 이름 수집 (cross-group 누수 방지용)
+ * excludeGroups에 포함된 그룹은 제외 (이미 처리된 그룹)
+ */
+export function getAllKpopNamesForScrubbing(excludeGroupNames: string[]): Array<{ from: string; groupName: string }> {
+  const excludeSet = new Set<string>();
+  for (const name of excludeGroupNames) {
+    const g = findKpopGroup(name);
+    if (g) {
+      excludeSet.add(g.name);
+    }
+  }
+
+  const names: Array<{ from: string; groupName: string }> = [];
+  for (const group of KPOP_GROUPS) {
+    if (excludeSet.has(group.name)) continue;
+    names.push({ from: group.name, groupName: group.name });
+    if (group.nameEn) names.push({ from: group.nameEn, groupName: group.name });
+    for (const alias of group.aliases) {
+      names.push({ from: alias, groupName: group.name });
+    }
+    for (const member of group.members) {
+      names.push({ from: member.name, groupName: group.name });
+      if (member.nameEn) names.push({ from: member.nameEn, groupName: group.name });
+      if (member.aliases) {
+        for (const alias of member.aliases) {
+          names.push({ from: alias, groupName: group.name });
+        }
+      }
+    }
+  }
+  names.sort((a, b) => b.from.length - a.from.length);
+  return names;
+}
+
+/**
  * V680: 멤버 이름으로 소속 그룹 찾기 (역방향 조회)
  * 개별 멤버 이름이 characterMetadata에 저장된 경우 그룹 정보 복원용
  */

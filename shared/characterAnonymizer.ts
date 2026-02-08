@@ -4,7 +4,7 @@
 // 인물 정보에서 메타데이터 추출 및 익명화 템플릿 생성
 
 import type { CharacterMetadata, GenderType, AgeGroupType, OccupationType, CharacterRelationshipType, GroupMemberInfo } from './schema';
-import { isKpopGroupName, getGroupMembers, findKpopGroup, findGroupByMemberName, mapMembersToNewGroup, getGroupNameVariations, getAllMemberCandidates, ANONYMOUS_NAMES, MAX_STORY_MEMBERS } from './kpopGroups';
+import { isKpopGroupName, getGroupMembers, findKpopGroup, findGroupByMemberName, mapMembersToNewGroup, getGroupNameVariations, getAllMemberCandidates, getAllKpopNamesForScrubbing, ANONYMOUS_NAMES, MAX_STORY_MEMBERS } from './kpopGroups';
 import { hydrateWithParticles } from './koreanParticles';
 
 // 성별 감지 키워드 맵
@@ -796,6 +796,23 @@ export function anonymizeStoryText(text: string, characterMetadata: CharacterMet
           result = result.replace(memberRegex, placeholder);
         }
       }
+
+      // V681.3: 미감지 멤버(MAX_STORY_MEMBERS 초과분)의 raw 이름도 제거
+      const group = findKpopGroup(char.groupName);
+      if (group) {
+        const detectedNames = new Set(finalMembers.map(m => m.name));
+        for (const member of group.members) {
+          if (detectedNames.has(member.name)) continue;
+          const allNames: string[] = [member.name];
+          if (member.nameEn) allNames.push(member.nameEn);
+          if (member.aliases) allNames.push(...member.aliases);
+          allNames.sort((a, b) => b.length - a.length);
+          for (const nameVariant of allNames) {
+            const memberRegex = buildMemberRegex(nameVariant);
+            result = result.replace(memberRegex, `{{${char.charKey}}}`);
+          }
+        }
+      }
     }
   }
   
@@ -803,6 +820,17 @@ export function anonymizeStoryText(text: string, characterMetadata: CharacterMet
   for (const { name, charKey } of nameMappings) {
     const regex = buildMemberRegex(name);
     result = result.replace(regex, `{{${charKey}}}`);
+  }
+
+  // V681.3: Cross-group 이름 누수 방지 (다른 그룹명이 본문에 남아있을 경우)
+  const processedGroupNames = characterMetadata
+    .filter(c => c.isGroup && c.groupName)
+    .map(c => c.groupName!);
+  const crossGroupNames = getAllKpopNamesForScrubbing(processedGroupNames);
+  for (const { from } of crossGroupNames) {
+    if (from.length < 2) continue;
+    const regex = buildMemberRegex(from);
+    result = result.replace(regex, '');
   }
   
   return result;
@@ -1028,42 +1056,18 @@ export function hydrateStoryWithSpecialHandling(
     console.log(`[V681] charKey=${char.charKey} requiredCount=${requiredMemberCount} usedMembersBefore=${usedMembersBefore} usedMembersAfter=${fullMemberNames.length} isGroup=${!!char.isGroup} readerGroupFound=${!!readerGroup} originalGroup=${originalGroup?.name ?? 'none'}`);
 
     // === PHASE 3: Raw 멤버 실명 후처리 (isGroup 여부 무관) ===
-    // V681.2: usedMembers 순서 = MEMBER placeholder 순서로 통일
+    // V681.3: position-based 매핑 (MEMBER 플레이스홀더와 동일 순서 보장)
+    // 익명화 단계에서 MEMBER_N은 position 순서로 감지된 멤버에 할당됨
+    // → Phase 2와 Phase 3 모두 position 순서 기준으로 매핑하면 일관성 보장
     if (originalGroup && sortedOriginalMembers.length > 0) {
-      const memberNameMap = new Map<string, string>();
-      const usedMemberNames = new Set<string>();
-
-      // 1) usedMembers[i] → fullMemberNames[i] (MEMBER_{i+1} 플레이스홀더와 동일)
-      if (char.usedMembers && char.usedMembers.length > 0) {
-        for (let i = 0; i < char.usedMembers.length; i++) {
-          const um = char.usedMembers[i];
-          const newName = fullMemberNames[i];
-          if (newName) {
-            memberNameMap.set(um.name, newName);
-            usedMemberNames.add(um.name);
-          }
-        }
-      }
-
-      // 2) 나머지 원본 멤버 → 남은 fullMemberNames 슬롯에 DB position 순서대로 배정
-      const startIdx = Math.max(char.usedMembers?.length || 0, requiredMemberCount);
-      let nextIdx = startIdx;
-      for (const member of sortedOriginalMembers) {
-        if (!usedMemberNames.has(member.name) && !memberNameMap.has(member.name)) {
-          const newName = fullMemberNames[nextIdx] || fullMemberNames[fullMemberNames.length - 1] || readerInput;
-          memberNameMap.set(member.name, newName);
-          nextIdx++;
-        }
-      }
-
-      // 3) replacements 생성 (이름 + aliases)
       const replacements: Array<{ from: string; to: string }> = [];
-      for (const member of sortedOriginalMembers) {
-        const newName = memberNameMap.get(member.name);
-        if (newName && member.name !== newName) {
+      for (let i = 0; i < sortedOriginalMembers.length; i++) {
+        const member = sortedOriginalMembers[i];
+        const newName = fullMemberNames[i] || fullMemberNames[fullMemberNames.length - 1] || readerInput;
+        if (member.name !== newName) {
           replacements.push({ from: member.name, to: newName });
         }
-        if (member.aliases && newName) {
+        if (member.aliases) {
           for (const alias of member.aliases) {
             if (alias !== newName && alias !== member.name) {
               replacements.push({ from: alias, to: newName });
@@ -1088,6 +1092,31 @@ export function hydrateStoryWithSpecialHandling(
       const escapedOriginal = char.originalName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       result = result.replace(new RegExp(escapedOriginal, 'g'), readerInput);
     }
+  }
+
+  // === PHASE 4: Cross-group 이름 누수 방지 (V681.3) ===
+  // LLM이 메타데이터와 다른 그룹명을 사용한 경우 대비
+  // 이미 처리된 그룹은 제외하고, 나머지 모든 K-POP 그룹/멤버명 스캔
+  const processedGroupNames = characterMetadata
+    .filter(c => c.groupName || c.originalName)
+    .map(c => c.groupName || c.originalName);
+  const crossGroupNames = getAllKpopNamesForScrubbing(processedGroupNames);
+  const crossGroupReplacements: Array<{ from: string; to: string }> = [];
+  const defaultAnonymousReplacer = '그룹';
+  for (const { from } of crossGroupNames) {
+    if (from.length < 2) continue;
+    const regex = buildHydrationRegex(from);
+    if (regex.test(result)) {
+      crossGroupReplacements.push({ from, to: defaultAnonymousReplacer });
+    }
+  }
+  if (crossGroupReplacements.length > 0) {
+    crossGroupReplacements.sort((a, b) => b.from.length - a.from.length);
+    for (const { from, to } of crossGroupReplacements) {
+      const regex = buildHydrationRegex(from);
+      result = result.replace(regex, to);
+    }
+    console.log(`[V681.3] cross-group scrub: ${crossGroupReplacements.length} names replaced`);
   }
 
   result = hydrateWithParticles(result, nameMap);
