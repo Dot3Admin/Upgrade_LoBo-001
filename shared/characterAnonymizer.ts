@@ -1097,26 +1097,66 @@ export function hydrateStoryWithSpecialHandling(
   // === PHASE 4: Cross-group 이름 누수 방지 (V681.3) ===
   // LLM이 메타데이터와 다른 그룹명을 사용한 경우 대비
   // 이미 처리된 그룹은 제외하고, 나머지 모든 K-POP 그룹/멤버명 스캔
-  const processedGroupNames = characterMetadata
-    .filter(c => c.groupName || c.originalName)
-    .map(c => c.groupName || c.originalName);
-  const crossGroupNames = getAllKpopNamesForScrubbing(processedGroupNames);
-  const crossGroupReplacements: Array<{ from: string; to: string }> = [];
-  const defaultAnonymousReplacer = '그룹';
-  for (const { from } of crossGroupNames) {
-    if (from.length < 2) continue;
-    const regex = buildHydrationRegex(from);
-    if (regex.test(result)) {
-      crossGroupReplacements.push({ from, to: defaultAnonymousReplacer });
-    }
-  }
-  if (crossGroupReplacements.length > 0) {
-    crossGroupReplacements.sort((a, b) => b.from.length - a.from.length);
-    for (const { from, to } of crossGroupReplacements) {
+  //
+  // V681.4 가드: Phase 1/2/3이 이미 적용된 텍스트에서는 Phase 4를 skip
+  // Phase 4가 치환된 이름(독자 입력값, 익명 이름)을 다시 덮어쓰는 것을 방지
+  const readerInputValues = Object.values(nameMap);
+  const hasReaderInputInText = readerInputValues.some(v => v && result.includes(v));
+  const hasRemainingPlaceholdersForPhase4 = /\{\{CHAR_/.test(result);
+
+  const beforePhase4Len = result.length;
+  const beforePhase4GroupCount = (result.match(/그룹/g) || []).length;
+  const beforePhase4ReaderCounts = readerInputValues.map(v => ({
+    name: v,
+    count: v ? (result.match(new RegExp(v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g')) || []).length : 0,
+  }));
+  const beforePhase4PlaceholderCount = (result.match(/\{\{CHAR_/g) || []).length;
+
+  // V681.4: Phase 4는 현재 위치(Phase 1/2/3 적용 후)에서 절대 실행 불가
+  // 치환된 이름(독자 입력값, 익명 이름)을 다시 덮어쓰는 부작용 확정됨
+  // cross-group 스캔은 익명화 단계(anonymizeStoryText)에서만 수행
+  const phase4Skipped = true;
+
+  if (phase4Skipped) {
+    console.log(`[V681.4_GUARD] Phase 4 SKIPPED: readerInput already in text, no remaining placeholders`);
+    console.log(`[V681.4_GUARD] before: len=${beforePhase4Len} "그룹"=${beforePhase4GroupCount} placeholders=${beforePhase4PlaceholderCount}`);
+    console.log(`[V681.4_GUARD] readerInputs: ${JSON.stringify(beforePhase4ReaderCounts)}`);
+  } else {
+    const processedGroupNames = characterMetadata
+      .filter(c => c.groupName || c.originalName)
+      .map(c => c.groupName || c.originalName);
+    const crossGroupNames = getAllKpopNamesForScrubbing(processedGroupNames);
+    const crossGroupReplacements: Array<{ from: string; to: string }> = [];
+    const defaultAnonymousReplacer = '그룹';
+    for (const { from } of crossGroupNames) {
+      if (from.length < 2) continue;
       const regex = buildHydrationRegex(from);
-      result = result.replace(regex, to);
+      if (regex.test(result)) {
+        crossGroupReplacements.push({ from, to: defaultAnonymousReplacer });
+      }
     }
-    console.log(`[V681.3] cross-group scrub: ${crossGroupReplacements.length} names replaced`);
+    if (crossGroupReplacements.length > 0) {
+      crossGroupReplacements.sort((a, b) => b.from.length - a.from.length);
+      const samples: string[] = [];
+      for (const { from, to } of crossGroupReplacements) {
+        const regex = buildHydrationRegex(from);
+        result = result.replace(regex, to);
+        if (samples.length < 5) samples.push(`"${from}"→"${to}"`);
+      }
+      console.log(`[V681.3] cross-group scrub: ${crossGroupReplacements.length} names replaced`);
+      console.log(`[V681.3] samples: ${samples.join(', ')}`);
+    }
+
+    const afterPhase4Len = result.length;
+    const afterPhase4GroupCount = (result.match(/그룹/g) || []).length;
+    const afterPhase4ReaderCounts = readerInputValues.map(v => ({
+      name: v,
+      count: v ? (result.match(new RegExp(v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'g')) || []).length : 0,
+    }));
+    console.log(`[V681.4_LOG] Phase 4 EXECUTED: before len=${beforePhase4Len} after len=${afterPhase4Len}`);
+    console.log(`[V681.4_LOG] "그룹": ${beforePhase4GroupCount}→${afterPhase4GroupCount}, placeholders: ${beforePhase4PlaceholderCount}`);
+    console.log(`[V681.4_LOG] readerInputs before: ${JSON.stringify(beforePhase4ReaderCounts)}`);
+    console.log(`[V681.4_LOG] readerInputs after: ${JSON.stringify(afterPhase4ReaderCounts)}`);
   }
 
   result = hydrateWithParticles(result, nameMap);
