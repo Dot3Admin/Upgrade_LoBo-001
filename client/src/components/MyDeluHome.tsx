@@ -903,7 +903,7 @@ export function MyDeluHome({
                         icon="💕"
                         label={t("callnask:myDeluHome.settings.relationship")}
                         dropdownId="relationship"
-                        value={detailSettings.relationship}
+                        value={effectiveSettings.relationship}
                         options={RELATIONSHIP_OPTIONS}
                         onChange={(v) => updateDetailSetting('relationship', v)}
                         openDropdown={openDropdown}
@@ -914,7 +914,7 @@ export function MyDeluHome({
                         icon="📍"
                         label={t("callnask:myDeluHome.settings.location")}
                         dropdownId="location"
-                        value={detailSettings.location}
+                        value={effectiveSettings.location}
                         options={LOCATION_OPTIONS}
                         onChange={(v) => updateDetailSetting('location', v)}
                         openDropdown={openDropdown}
@@ -929,7 +929,7 @@ export function MyDeluHome({
                         icon="🌏"
                         label={t("callnask:myDeluHome.settings.era")}
                         dropdownId="era"
-                        value={detailSettings.era}
+                        value={effectiveSettings.era}
                         options={TIME_OPTIONS}
                         onChange={(v) => updateDetailSetting('era', v)}
                         openDropdown={openDropdown}
@@ -940,7 +940,7 @@ export function MyDeluHome({
                         icon="🔗"
                         label={t("callnask:myDeluHome.settings.trigger")}
                         dropdownId="trigger"
-                        value={detailSettings.trigger}
+                        value={effectiveSettings.trigger}
                         options={HOOK_OPTIONS}
                         onChange={(v) => updateDetailSetting('trigger', v)}
                         openDropdown={openDropdown}
@@ -955,7 +955,7 @@ export function MyDeluHome({
                         icon="🎭"
                         label={t("callnask:myDeluHome.settings.trope")}
                         dropdownId="trope"
-                        value={detailSettings.trope}
+                        value={effectiveSettings.trope}
                         options={TROPE_OPTIONS}
                         onChange={(v) => updateDetailSetting('trope', v)}
                         openDropdown={openDropdown}
@@ -966,7 +966,7 @@ export function MyDeluHome({
                         icon="🎨"
                         label={t("callnask:myDeluHome.settings.mood")}
                         dropdownId="mood"
-                        value={detailSettings.mood}
+                        value={effectiveSettings.mood}
                         options={TONE_OPTIONS}
                         onChange={(v) => updateDetailSetting('mood', v)}
                         openDropdown={openDropdown}
@@ -981,7 +981,7 @@ export function MyDeluHome({
                         icon="✍️"
                         label={t("callnask:myDeluHome.settings.style")}
                         dropdownId="style"
-                        value={detailSettings.style}
+                        value={effectiveSettings.style}
                         options={STYLE_OPTIONS}
                         onChange={(v) => updateDetailSetting('style', v)}
                         openDropdown={openDropdown}
