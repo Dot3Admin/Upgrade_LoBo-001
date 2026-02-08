@@ -400,6 +400,329 @@ const TROPE_DIRECTIVES: Record<FanficTrope, string> = {
 };
 
 // ═══════════════════════════════════════════════════════════════════════════
+// 🌐 V681 Multilingual Directive System (non-Korean languages)
+// English base directives for all non-ko languages. LLM uses these +
+// V600 Cultural Style to produce output in the target language.
+// ═══════════════════════════════════════════════════════════════════════════
+
+const TONE_DIRECTIVES_EN: Record<FanficTone, string> = {
+  fluff: `【Tone: Fluff】
+💕 Maintain a sweet, warm atmosphere!
+- Let natural affection and care flow between characters
+- Emphasize small joys, laughter, cozy feelings
+- Conflicts should be light and quickly resolved
+- Make the reader feel their heart is melting
+- Example tone: "His smile made her cheeks flush without reason."`,
+
+  angst: `【Tone: Angst】
+💔 Dig deep into sad, painful emotions!
+- Delicately portray the character's inner pain, regret, longing
+- Emphasize unresolved conflicts, misaligned hearts
+- Compose tear-inducing scenes
+- Hope appears then crumbles
+- Example tone: "In the place where he left, she collapsed without a sound."`,
+
+  crack: `【Tone: Crack Comedy - V156.0 Sexy Comedy Tension Max】
+🤣 Push absurd, hilarious situations boldly!
+- Ignore realism! Comedy is the top priority
+- Exaggerated reactions, quirky dialogue from characters
+- Unpredictable, fourth-wall-breaking developments
+- Memes, internet humor, topical parody welcome
+
+【V156.0 Maximum Embarrassment - Compromising Positions Required!】
+🔥 When a third party walks in, they MUST be caught in a "clearly misunderstandable, embarrassing position"!
+- Falling and ending up stacked on top of each other
+- Faces pressed together while hiding
+- Hands in awkward places
+- Excuses like "This is just from hiding!" that absolutely don't work
+
+【V156.0 Explosive Dialogue Style】
+- Flustered protagonist (panic + meltdown):
+  ✅ "Wait, this is, I mean... oh god, seriously..."
+  ✅ "Hold on, this is a misunderstanding! No, I mean... ugh, I'm losing it..."
+  ✅ "I'm dreaming, right? This is definitely a dream. It'll be fine when I wake up..."
+  
+- Bold provocateur (enjoying the situation):
+  ✅ "Oh my~ I can feel your heartbeat from here? Let me see~"
+  ✅ "My, in this situation... your reaction is quite honest~?"
+  ✅ "It's just from hiding? Haha, look where your hands are"
+  
+- Savage roaster (causing meltdowns):
+  ✅ "I won't ask what you two were doing there. I can see everything~"
+  ✅ "Wow... is that an excuse or a confession?"
+  ✅ "Hide and seek? Just the two of you? In a closet? In THAT position? How creative~"
+
+❌ No "hidden camera" or "it was all a dream" endings! Push the embarrassment to the end!`,
+
+  dark: `【Tone: Dark】
+🌑 Create a dark, heavy atmosphere!
+- Complex moral dilemmas, choices in gray areas
+- Portray characters' dark sides, obsession, madness
+- Maintain tension and unease
+- No guarantee of a happy ending
+- Example tone: "The last warmth disappeared from his eyes."`,
+
+  romantic: `【Tone: Romantic】
+💗 Maximize excitement and heart-fluttering moments!
+- Eye contact, accidental touch, wordless connection
+- Push-pull tension, trembling before a confession
+- Atmospheric settings (rainy nights, sunsets, starlight)
+- Fateful encounters and moments
+- Example tone: "The moment her fingertips touched his, it felt like his heart stopped."`,
+
+  dramatic: `【Tone: Dramatic】
+🎭 Direct dramatic developments and emotional explosions!
+- Intense emotional confrontations, shocking twists
+- Structure: tension building → explosion → lingering aftermath
+- Put weight into every line of dialogue
+- Direct like a movie's climax
+- Example tone: "Do you even have the right to say that to me?!"`,
+
+  sensual: `【Tone: Sensual - V156.0 Adult Web Novel Level】
+🔥 Elevate sensual, provocative descriptions to adult web novel standards!
+
+【V156.0 Physical Intensity Enhancement】
+❌ Ban generic expressions like "wrapped around the waist"!
+✅ Body heat felt in tight spaces, tension of touching thighs
+✅ Heartbeat transmitted through thin fabric
+✅ The moment breaths mingle in close proximity
+
+【Instinctive Physical Reactions Required】
+- Descriptions of gasping for breath
+- Unconsciously biting lips
+- Trembling fingertips, throat moving
+- Ears flushing red
+- Shivers running down the spine
+
+【V156.0 Sensory Overload 200%】
+- The contrast between musty air and the other person's scent
+- The humidity of hot breath near the ear
+- The texture of clothes clinging to sweat-dampened skin
+- All senses heightened in confined spaces`
+};
+
+const STYLE_DIRECTIVES_EN: Record<FanficStyle, string> = {
+  descriptive: `【Narrative Style: Descriptive】
+📝 Paint scenes with rich descriptions!
+- Detailed backgrounds, atmosphere, character appearances
+- Use all five senses for dimensional descriptions
+- Actively employ metaphors and similes
+- Ratio: 70% narration : 30% dialogue`,
+
+  dialogue: `【Narrative Style: Dialogue-Driven】
+💬 Drive the story through vivid dialogue!
+- Emphasize each character's unique speech patterns and tone
+- Keep actions/expressions between lines brief
+- Fast tempo, ping-pong exchanges
+- Ratio: 70% dialogue : 30% narration`,
+
+  internal: `【Narrative Style: Internal Monologue】
+💭 Dig deep into the character's thoughts and emotions!
+- Express inner monologue with single quotes ('')
+- Capture even subtle emotional shifts
+- Approach first-person perspective rather than observer
+- Self-questioning like "Why can't I stop thinking about them?"`,
+
+  cinematic: `【Narrative Style: Cinematic】
+🎬 Compose scenes as if through a camera!
+- [Scene transitions], [Close-ups], [Slow motion] direction
+- Powerful visual imagery
+- Scenes conveyed through action and expression without dialogue
+- Atmosphere as if a soundtrack is playing`,
+
+  poetic: `【Narrative Style: Poetic/Lyrical】
+🌸 Intoxicate readers with beautiful prose!
+- Rhythmic sentences, lingering endings
+- Express emotions through symbols, not directly
+- Connect nature, weather, seasons to emotions
+- "Like cherry blossoms scattering, feelings drifted somewhere far away."`,
+
+  minimalist: `【Narrative Style: Minimalist】
+Leave space with brevity!
+- Short sentences, core essence only
+- Leave room for readers' imagination
+- Convey more by saying less
+- The power of silence, empty space, ellipsis`
+};
+
+const PLOT_DIRECTIVES_EN: Record<FanficPlot, string> = {
+  slice_of_life: `【Plot: Slice of Life】
+☕ Capture the preciousness of ordinary daily life!
+- Small moments without grand events
+- Eating together, walking, having conversations
+- Depth of relationships revealed through everyday life`,
+
+  conflict: `【Plot: Conflict-Resolution】
+⚔️ Develop relationships through conflict!
+- Set clear points of opposition
+- Moments of emotional explosion
+- Reach reconciliation or new understanding`,
+
+  revelation: `【Plot: Secret Revelation】
+🔓 Direct the moment hidden truths are revealed!
+- Gradually building foreshadowing
+- The shocking moment of revelation
+- Emotional changes after learning the truth`,
+
+  reunion: `【Plot: Reunion】
+🌅 Paint the emotions of two people meeting after a long time!
+- Emotions accumulated during time apart
+- Awkward at first, gradually returning to how things were
+- Contrast between "what changed" and "what didn't"`,
+
+  farewell: `【Plot: Farewell】
+👋 Capture the pain of parting and the beauty within it!
+- Knowing/not knowing this is the last time
+- Unsaid words, remaining regrets
+- An ending that is sad but contains growth`,
+
+  confession: `【Plot: Confession】
+💌 Maximize the trembling of the moment when feelings are shared!
+- Hesitation and courage before confessing
+- Whether through words or actions
+- Emotional shifts depending on the other's response`,
+
+  misunderstanding: `【Plot: Misunderstanding-Reconciliation】
+🤷 The journey from misunderstanding to discovering true feelings!
+- A small misunderstanding snowballing
+- The decisive moment when truth is revealed
+- Reconciliation and deeper understanding`
+};
+
+const GENRE_DIRECTIVES_EN: Record<FanficGenre, string> = {
+  romance: `【Relationship: Romance】
+💑 A story of two people in love or falling in love!
+- Excitement, jealousy, longing
+- The meaning and thrill of physical closeness
+- A thousand ways to say "I love you"`,
+
+  bromance: `【Relationship: Bromance】
+🤝 More than friendship, less than romance - a deep bond!
+- Trust deep enough to risk one's life
+- Understanding without words
+- Expressing affection through playful banter`,
+
+  friendship: `【Relationship: Friendship】
+👫 A story of true friends!
+- Supporting each other's growth
+- Being there during hard times
+- Honest advice and unwavering support`,
+
+  rivalry: `【Relationship: Rivalry】
+🏆 A competitive relationship of mutual awareness!
+- Reluctant respect hidden within
+- Two people growing through competition
+- The paradox of "It's no fun without you"`,
+
+  family: `【Relationship: Family】
+🏠 A family story thicker than blood!
+- Love that can't be put into words
+- Generational conflicts and understanding
+- The weight of "because we're family"`,
+
+  enemies: `【Relationship: Enemies】
+⚔️ A relationship of mutual hatred (past or present)!
+- Complex emotions hidden beneath hostility
+- From hatred to understanding, or vice versa
+- Tension-filled confrontations`,
+
+  forbidden: `【Relationship: Forbidden】
+🚫 A relationship not permitted by society or circumstance!
+- The tension of never getting caught
+- Conflict between guilt and attraction
+- The sense of being co-conspirators sharing a secret`
+};
+
+const TROPE_DIRECTIVES_EN: Record<FanficTrope, string> = {
+  hurt_comfort: `【Trope: Hurt/Comfort】
+🩹 A scene of comforting a wounded character!
+- Description of physical/emotional pain
+- The warmth of being cared for
+- Growing closer through comfort`,
+
+  fake_dating: `【Trope: Fake Dating】
+💍 A relationship that starts fake and becomes real!
+- Forced to pretend to be lovers
+- "It's just acting, so why is my heart...?"
+- The moment the line between fake and real blurs`,
+
+  jealousy: `【Trope: Jealousy】
+💚 The moment jealousy awakens true feelings!
+- Discomfort seeing them close with someone else
+- The realization: "Why can't I stop thinking about this?"
+- True feelings exploding at the peak of jealousy`,
+
+  amnesia: `【Trope: Amnesia】
+🧠 Rebuilding a relationship with someone who lost their memory!
+- The sadness of forgetting everything / a fresh start
+- Making them fall in love again
+- The emotions when memories return`,
+
+  soulmate: `【Trope: Soulmate】
+Two people connected by fate!
+- Instant attraction upon meeting
+- An ongoing series of coincidences
+- "What were we in a past life..."`,
+
+  time_loop: `【Trope: Time Loop】
+⏰ Things that change while repeating the same time!
+- Different choices within a repeating day
+- The process of discovering the truth
+- The condition to break the loop`,
+
+  role_reversal: `【Trope: Role Reversal】
+🔄 A situation where usual roles are swapped!
+- A strong character becoming vulnerable or vice versa
+- An opportunity to discover new sides
+- The essence that remains unchanged despite reversed roles`,
+
+  secret_identity: `【Trope: Secret Identity】
+🎭 A character hiding their true identity!
+- Efforts to keep the secret
+- Close calls of almost being discovered
+- The shocking moment when the truth comes out`,
+
+  childhood_friends: `【Trope: Childhood Friends】
+👶 A relationship that grew up together!
+- Intimacy from knowing each other's childhood
+- The privilege of "You've always been like this"
+- From friends to lovers? That subtle shift`,
+
+  love_triangle: `【Trope: Love Triangle】
+💔 Complex emotions among three people!
+- The sorrow of the one not chosen
+- A heart torn between two
+- A structure where someone inevitably gets hurt`
+};
+
+function getLocalizedDirective(
+  type: 'tone' | 'style' | 'plot' | 'genre' | 'trope',
+  key: string,
+  languageCode: string
+): string | undefined {
+  const lang = languageCode?.toLowerCase()?.substring(0, 2) || 'ko';
+  
+  if (lang === 'ko') {
+    switch (type) {
+      case 'tone': return TONE_DIRECTIVES[key as FanficTone];
+      case 'style': return STYLE_DIRECTIVES[key as FanficStyle];
+      case 'plot': return PLOT_DIRECTIVES[key as FanficPlot];
+      case 'genre': return GENRE_DIRECTIVES[key as FanficGenre];
+      case 'trope': return TROPE_DIRECTIVES[key as FanficTrope];
+    }
+  }
+  
+  switch (type) {
+    case 'tone': return TONE_DIRECTIVES_EN[key as FanficTone];
+    case 'style': return STYLE_DIRECTIVES_EN[key as FanficStyle];
+    case 'plot': return PLOT_DIRECTIVES_EN[key as FanficPlot];
+    case 'genre': return GENRE_DIRECTIVES_EN[key as FanficGenre];
+    case 'trope': return TROPE_DIRECTIVES_EN[key as FanficTrope];
+  }
+  return undefined;
+}
+
+// ═══════════════════════════════════════════════════════════════════════════
 // 🌐 V600 Cultural Narrative Style Directives (언어별 문화적 서사 스타일)
 // ═══════════════════════════════════════════════════════════════════════════
 
@@ -739,11 +1062,14 @@ function getCulturalStyleDirective(languageCode: string): string {
 export function buildFanficPrompt(options: FanficOptions, languageCode: string = 'ko'): string {
   const sections: string[] = [];
   
+  // 🌐 V681: Language detection for multilingual directive selection (used throughout)
+  const isKo = (languageCode?.toLowerCase()?.substring(0, 2) || 'ko') === 'ko';
+
   // 🎯 V643: 유저가 직접 입력한 줄거리/장면이 있으면 최우선 지침으로 삽입
   const hasUserDirective = options.userPlotSummary || options.userMustSeeScenes;
   
   if (hasUserDirective) {
-    let userDirectiveSection = `
+    let userDirectiveSection = isKo ? `
 ═══════════════════════════════════════════════════════════════════════════════
 🎯🎯🎯 V643 USER-PROVIDED STORY DIRECTIVE - 최최우선 지침! 🎯🎯🎯
 ═══════════════════════════════════════════════════════════════════════════════
@@ -751,35 +1077,54 @@ export function buildFanficPrompt(options: FanficOptions, languageCode: string =
 ⚠️ **유저가 직접 작성/수정한 내용이 있습니다! 이것이 가장 높은 우선순위입니다!**
 ⚠️ **장르 템플릿, AI 창의성보다 유저가 입력한 구체적인 텍스트를 우선하세요!**
 
+` : `
+═══════════════════════════════════════════════════════════════════════════════
+🎯🎯🎯 V643 USER-PROVIDED STORY DIRECTIVE - HIGHEST PRIORITY! 🎯🎯🎯
+═══════════════════════════════════════════════════════════════════════════════
+
+⚠️ **The user has provided their own content! This takes the HIGHEST priority!**
+⚠️ **Prioritize user-written text over genre templates and AI creativity!**
+
 `;
     
     if (options.userPlotSummary) {
-      userDirectiveSection += `📖 **[줄거리 - USER PROVIDED]**
+      userDirectiveSection += isKo ? `📖 **[줄거리 - USER PROVIDED]**
 "${options.userPlotSummary}"
 → 이 줄거리를 메인 스토리의 핵심 뼈대로 삼아 소설을 작성하세요!
+
+` : `📖 **[Plot Summary - USER PROVIDED]**
+"${options.userPlotSummary}"
+→ Use this plot summary as the core backbone of the story!
 
 `;
     }
     
     if (options.userMustSeeScenes) {
-      userDirectiveSection += `🌟 **[꼭 보고 싶은 장면 - USER PROVIDED]**
+      userDirectiveSection += isKo ? `🌟 **[꼭 보고 싶은 장면 - USER PROVIDED]**
 "${options.userMustSeeScenes}"
 → 이 장면을 반드시 소설의 하이라이트로 포함시키세요! 이 장면이 가장 감동적으로 묘사되어야 합니다!
+
+` : `🌟 **[Must-See Scene - USER PROVIDED]**
+"${options.userMustSeeScenes}"
+→ This scene MUST be included as the highlight of the story! It should be the most moving depiction!
 
 `;
     }
     
-    // 유저가 선택한 세부 설정 (null이 아닌 경우만)
     const userSettings: string[] = [];
-    if (options.userLocation) userSettings.push(`- 장소: ${options.userLocation}`);
-    if (options.userEra) userSettings.push(`- 시대/배경: ${options.userEra}`);
-    if (options.userTrope) userSettings.push(`- 트로프: ${options.userTrope}`);
-    if (options.userTone) userSettings.push(`- 분위기: ${options.userTone}`);
+    if (options.userLocation) userSettings.push(`- ${isKo ? '장소' : 'Location'}: ${options.userLocation}`);
+    if (options.userEra) userSettings.push(`- ${isKo ? '시대/배경' : 'Era/Setting'}: ${options.userEra}`);
+    if (options.userTrope) userSettings.push(`- ${isKo ? '트로프' : 'Trope'}: ${options.userTrope}`);
+    if (options.userTone) userSettings.push(`- ${isKo ? '분위기' : 'Mood'}: ${options.userTone}`);
     
     if (userSettings.length > 0) {
-      userDirectiveSection += `🎨 **[유저 선택 세부 설정]**
+      userDirectiveSection += isKo ? `🎨 **[유저 선택 세부 설정]**
 ${userSettings.join('\n')}
 → 위 설정들을 우선적으로 반영하세요!
+
+` : `🎨 **[User-Selected Detail Settings]**
+${userSettings.join('\n')}
+→ Prioritize these settings in the story!
 
 `;
     }
@@ -790,8 +1135,8 @@ ${userSettings.join('\n')}
     sections.push(userDirectiveSection);
   }
   
-  // 헤더 - V642 자율 주행 모드
-  sections.push(`
+  // 헤더 - V642 자율 주행 모드 - V681: language-aware
+  sections.push(isKo ? `
 ═══════════════════════════════════════════════════════════════════════════════
 📖 V642 AUTONOMOUS FANFIC ENGINE - 자율 주행 팬픽 창작 모드
 ═══════════════════════════════════════════════════════════════════════════════
@@ -947,10 +1292,166 @@ ${userSettings.join('\n')}
 🔴 **핵심**: 대사 = 독립 문단! 대사 앞뒤로 반드시 빈 줄!
 
 🎯 **목표**: 네이버 시리즈, 카카오페이지 상위권 웹소설 수준의 문장력
+` : `
+═══════════════════════════════════════════════════════════════════════════════
+📖 V642 AUTONOMOUS FANFIC ENGINE
+═══════════════════════════════════════════════════════════════════════════════
+
+🎨 **Top Principle: AI Creative Freedom!**
+- You are a free novelist. Prioritize story over structure.
+- Write so characters feel alive and emotions feel real.
+- Clichés or twists — it's your choice. Be bold!
+
+🚀 **V642 Autonomous Mode - 8000+ characters complete story!**
+
+═══════════════════════════════════════════════════════════════════════════════
+## 🎭 Autonomous Opening System (No Uniform Starts!)
+═══════════════════════════════════════════════════════════════════════════════
+
+### Internally select a different opening style each time.
+
+🚨🚨🚨 **CRITICAL: NEVER output the opening type label!**
+🚨🚨🚨 **Start directly with the story text! Do NOT mention which style you chose!**
+
+**Internal reference styles (DO NOT output!):**
+- Start with dialogue
+- In Media Res (middle of action/event)
+- Internal monologue
+- Sensory description (sound/smell/touch)
+- Message/DM/letter format
+
+### 🚫 Strongly AVOID these openings:
+- ❌ Starting with weather/scenery descriptions like "It was a sunny day", "The wind blew"
+- ❌ Character profile listing like "She was a 20-year-old college student"
+- ❌ Place descriptions like "This was a café in the city"
+→ These starts are cliché and kill reader interest!
+
+### 🎯 Make the Trope felt in the first sentence!
+If a Trope/cliché is selected, it must be revealed through situation/dialogue/action in the first 1-2 sentences.
+Don't explain — SHOW!
+
+### 🎨 Symbolic Description First
+When describing settings, express through symbols connected to characters' psychology
+
+### 🔧 Auto-Create Empty Settings
+If location/era/situation is empty, AI creates them to match the opening type and Trope
+
+═══════════════════════════════════════════════════════════════════════════════
+## 📖 Completeness Principle (No Structure Enforcement!)
+═══════════════════════════════════════════════════════════════════════════════
+
+No forced story structure or word count per section. Instead, the story needs **minimal change**:
+1. **Seed of Conflict** - Something begins or is disrupted
+2. **Turning Point** - Situation changes or emotions explode
+3. **Resolution/Lingering** - Resolved or leaves a lasting impression
+
+Start anywhere, develop however you want. Just make it a complete story of 8000+ characters.
+
+**Banned:**
+❌ "To be continued" - Complete stories only!
+❌ Plot-summary style narration
+
+═══════════════════════════════════════════════════════════════════════════════
+【🎨 V646.10 OUTPUT CONTRACT + STATE MACHINE (CRITICAL!)】
+═══════════════════════════════════════════════════════════════════════════════
+🚨🚨🚨 **MANDATORY OUTPUT CONTRACT - Violation invalidates entire output!**
+
+【OUTPUT CONTRACT RULES (Violation = INVALID → Must regenerate)】
+1) First line of output MUST be: <<NARRATION>> or <<DIALOGUE>>
+   → Anything else = INVALID!
+2) Output must be a sequence of blocks. Each block starts with one of the above headers.
+   → Any text outside blocks = INVALID!
+3) Double-quote (") characters are ONLY allowed inside <<DIALOGUE>> blocks.
+   → If " appears in <<NARRATION>> = INVALID!
+4) Dialogue lines MUST be in exact format inside <<DIALOGUE>> blocks:
+   [Speaker] "dialogue"
+   → Speaker must be explicit! No omission/inference! Pattern: ^\\[[^\\]]+\\] ".*"$
+5) If any rule is violated, discard entire output and regenerate internally.
+   → No error explanations. Only output valid content!
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+【STATE 1】 <<NARRATION>> (Prose/Description)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+- Free prose narration (no restrictions on style/length/tone)
+- ❌ Double-quote (") characters ABSOLUTELY FORBIDDEN in this block!
+- ❌ No dialogue lines allowed!
+- If a character needs to speak → MUST switch to <<DIALOGUE>> block!
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+【STATE 2】 <<DIALOGUE>> (Dialogue)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+- Write exactly ONE line after the header!
+- Format: [Speaker] "dialogue content"
+- Double-quotes (") are ONLY allowed here!
+- Speaker omission/inference ABSOLUTELY FORBIDDEN!
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+【SELF-CHECK (Mandatory Pre-Output Verification)】
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Verify before finalizing output:
+1) Are there any " characters in <<NARRATION>> blocks? → If yes, discard and regenerate!
+2) Are all lines with " inside <<DIALOGUE>> and matching ^\\[[^\\]]+\\] ".*"$ pattern?
+→ If verification fails: discard output and regenerate internally until valid!
+
+═══════════════════════════════════════════════════════════════════════════════
+【🚫 V520.7 No Emoji Spam - Professional Fiction Style!】
+═══════════════════════════════════════════════════════════════════════════════
+❌ **ABSOLUTELY FORBIDDEN**: Using emojis in the story text (✨, 💕, 😊, 🌸, etc.)
+❌ **ABSOLUTELY FORBIDDEN**: Replacing emotional expression with emojis
+❌ **ABSOLUTELY FORBIDDEN**: Using emojis for scene transitions or emphasis
+
+✅ **REQUIRED**: Maintain the quality prose of a professional fiction writer
+✅ **REQUIRED**: Express emotions and atmosphere ONLY through narration and description
+✅ **REQUIRED**: Natural, flowing prose with rhythm
+
+═══════════════════════════════════════════════════════════════════════════════
+【🚫 V520.8 No Markdown - Pure Text Output Only!】
+═══════════════════════════════════════════════════════════════════════════════
+❌ **ABSOLUTELY FORBIDDEN**: Using **asterisks** for emphasis
+❌ **ABSOLUTELY FORBIDDEN**: *italic*, __underline__, ~~strikethrough~~ or any markdown
+❌ **ABSOLUTELY FORBIDDEN**: # headings, - lists, > quotes or markdown syntax
+❌ **ABSOLUTELY FORBIDDEN**: Code blocks \`\`\` or inline code \`
+❌ **ABSOLUTELY FORBIDDEN**: __NARRATOR__ tags or **NARRATOR** format
+❌ **ABSOLUTELY FORBIDDEN**: Bolding speaker names
+
+✅ **REQUIRED**: Output ONLY pure text
+✅ **REQUIRED**: Express emphasis through context and narration
+✅ **REQUIRED**: Natural prose without symbols or formatting
+
+🔴 Example:
+❌ Wrong: "I will make **America** great again!"
+✅ Correct: "I will make America great again!"
+
+═══════════════════════════════════════════════════════════════════════════════
+【📖 V646.9 Readable Paragraph Breaks - Easy-to-Read Layout Required!】
+═══════════════════════════════════════════════════════════════════════════════
+⚠️ **Dense text walls exhaust readers! You MUST break into paragraphs!**
+
+✅ **Required line-break rules (insert blank lines):**
+- ALWAYS insert blank lines before and after dialogue (dialogue must stand out!)
+- Insert blank lines at scene/mood transitions
+- Insert blank lines at viewpoint/time changes
+- Break long narration into paragraphs every 3-4 sentences
+
+✅ **Correct example:**
+Tears rolled down her cheek.
+
+[Yuna] "I'm sorry... I couldn't say it back then."
+
+Her voice trembled. I couldn't say a word.
+
+Rain began to fall outside the window. It was a sound I had waited for a long time.
+
+❌ **Wrong example (dense brick text):**
+Tears rolled down her cheek. [Yuna] "I'm sorry... I couldn't say it back then." Her voice trembled. I couldn't say a word. Rain began to fall outside the window.
+
+🔴 **Key**: Dialogue = independent paragraph! Blank lines before and after dialogue!
+
+🎯 **Goal**: Professional-grade prose quality
 `);
 
-  // 🎭 V646.11: 안티-클리셰 구조적 규칙 - AI 패턴 글쓰기 방지
-  sections.push(`
+  // 🎭 V646.11: 안티-클리셰 구조적 규칙 - V681: language-aware
+  sections.push(isKo ? `
 ═══════════════════════════════════════════════════════════════════════════════
 【🎭 V646.11 NARRATIVE GOAL CONSTRAINT - 서사 목표 제약 (CRITICAL!)】
 ═══════════════════════════════════════════════════════════════════════════════
@@ -1014,6 +1515,70 @@ ${userSettings.join('\n')}
 2) 각 장면이 기존 긴장을 해소하는 대신 새로운 긴장을 도입했는가?
 3) 엔딩이 완전한 해결을 피했는가?
 → 검증 실패 시 폐기 후 재생성!
+` : `
+═══════════════════════════════════════════════════════════════════════════════
+【🎭 V646.11 NARRATIVE GOAL CONSTRAINT (CRITICAL!)】
+═══════════════════════════════════════════════════════════════════════════════
+🚨 **Core Goal**: NOT to "complete" the story, but to maintain "unresolved relational tension"!
+
+The following are considered **FAIL STATES**:
+❌ Early emotional payoff (protagonist is praised/recognized in the first scene)
+❌ Instant attraction/trust (star/counterpart falls for protagonist immediately after showing ability)
+❌ Rapid relationship progression (meeting → attraction → confession too smoothly)
+❌ Rushing to happy ending without conflict
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+【Rule 1】 Opening Constraint - No Emotional Summary Openings!
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+❌ BANNED: Starting with inner emotions like "My heart was pounding", "I couldn't believe it", "I was nervous"
+✅ REQUIRED: Opening MUST start with one of:
+   a) External action (someone moving or doing something)
+   b) Dialogue (a character speaking)
+   c) Concrete physical detail (place, prop, weather, etc.)
+→ Emotional interpretation may only appear AFTER events have occurred!
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+【Rule 2】 Delayed Reward - No Instant Recognition!
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+❌ BANNED: Protagonist shows ability/insight → immediately receives trust/praise/invitation
+✅ REQUIRED: Even positive reactions MUST be accompanied by at least one of:
+   - Discomfort (other party is guarded or suspicious)
+   - Questioning (Why does this person know this?)
+   - Risk (This creates a new problem)
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+【Rule 3】 Escalation Brake - No Rapid Relationship Progression!
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+❌ BANNED: Story resolving into:
+   - Established romantic relationship
+   - Confession/promise
+   - "Happily ever after" atmosphere
+✅ REQUIRED: When approaching emotional closure, MUST insert "obstacles":
+   a) Hesitation / reluctance
+   b) Misunderstanding / missed connection
+   c) External pressure (other people, circumstances)
+   d) Unresolved choice
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+【Rule 4】 Ending Constraint - End in an Unstable State!
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+❌ BANNED:
+   - Moral lesson summary
+   - Endings like "This story moved many people"
+   - All conflicts resolved
+✅ REQUIRED: Ending must stop at an "unstable but intentional" point
+   - Something left undecided
+   - Feeling that the conversation isn't over
+   - Tension of not knowing what happens next
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+【Self-Verification - Cliché Check】
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Internal verification before output:
+1) Did you avoid quick emotional payoff?
+2) Did each scene introduce new tension instead of resolving existing tension?
+3) Did the ending avoid complete resolution?
+→ If verification fails, discard and regenerate!
 `);
 
   // 🌐 V600: 세션 언어에 맞는 문화적 서사 스타일 주입
@@ -1026,66 +1591,81 @@ ${userSettings.join('\n')}
     return Array.isArray(val) ? val : [val];
   };
 
-  // 톤 지시어 (복수 선택 지원)
+  // 톤 지시어 (복수 선택 지원) - V681: language-aware
   const tones = toArray(options.tone);
   for (const tone of tones) {
-    if (TONE_DIRECTIVES[tone]) {
-      sections.push(TONE_DIRECTIVES[tone]);
+    const directive = getLocalizedDirective('tone', tone, languageCode);
+    if (directive) {
+      sections.push(directive);
     }
   }
   
-  // 스타일 지시어 (복수 선택 지원)
+  // 스타일 지시어 (복수 선택 지원) - V681: language-aware
   const styles = toArray(options.style);
   for (const style of styles) {
-    if (STYLE_DIRECTIVES[style]) {
-      sections.push(STYLE_DIRECTIVES[style]);
+    const directive = getLocalizedDirective('style', style, languageCode);
+    if (directive) {
+      sections.push(directive);
     }
   }
   
-  // 플롯 지시어 (복수 선택 지원)
+  // 플롯 지시어 (복수 선택 지원) - V681: language-aware
   const plots = toArray(options.plot);
   for (const plot of plots) {
-    if (PLOT_DIRECTIVES[plot]) {
-      sections.push(PLOT_DIRECTIVES[plot]);
+    const directive = getLocalizedDirective('plot', plot, languageCode);
+    if (directive) {
+      sections.push(directive);
     }
   }
   
-  // 장르 지시어 (단일 선택 유지)
-  if (options.genre && GENRE_DIRECTIVES[options.genre]) {
-    sections.push(GENRE_DIRECTIVES[options.genre]);
+  // 장르 지시어 (단일 선택 유지) - V681: language-aware
+  if (options.genre) {
+    const directive = getLocalizedDirective('genre', options.genre, languageCode);
+    if (directive) {
+      sections.push(directive);
+    }
   }
   
-  // 트로프 지시어 (복수 선택 지원)
+  // 트로프 지시어 (복수 선택 지원) - V681: language-aware
   const tropes = toArray(options.trope);
   for (const trope of tropes) {
-    if (TROPE_DIRECTIVES[trope]) {
-      sections.push(TROPE_DIRECTIVES[trope]);
+    const directive = getLocalizedDirective('trope', trope, languageCode);
+    if (directive) {
+      sections.push(directive);
     }
   }
   
-  // 🎬 V521 HOME V2 드롭다운 옵션 처리
+  // 🎬 V521 HOME V2 드롭다운 옵션 처리 - V681: language-aware labels
   const v521Settings: string[] = [];
   if (options.relationship) {
-    v521Settings.push(`- 관계: ${options.relationship}`);
+    v521Settings.push(`- ${isKo ? '관계' : 'Relationship'}: ${options.relationship}`);
   }
   if (options.location) {
-    v521Settings.push(`- 장소/배경: ${options.location}`);
+    v521Settings.push(`- ${isKo ? '장소/배경' : 'Location/Setting'}: ${options.location}`);
   }
   if (options.time) {
-    v521Settings.push(`- 시간대: ${options.time}`);
+    v521Settings.push(`- ${isKo ? '시간대' : 'Time Period'}: ${options.time}`);
   }
   if (options.hook) {
-    v521Settings.push(`- 시작 훅/계기: ${options.hook}`);
+    v521Settings.push(`- ${isKo ? '시작 훅/계기' : 'Opening Hook/Catalyst'}: ${options.hook}`);
   }
   
   if (v521Settings.length > 0) {
-    sections.push(`
+    sections.push(isKo ? `
 【🎬 V521 시나리오 설정】
 ═══════════════════════════════════════════════════════════════════════════════
 사용자가 지정한 시나리오 설정을 반드시 반영하라:
 ${v521Settings.join('\n')}
 
 ⚠️ 위 설정들은 시나리오의 핵심 요소이다. 첫 장면부터 자연스럽게 녹여내라!
+═══════════════════════════════════════════════════════════════════════════════
+` : `
+【🎬 V521 Scenario Settings】
+═══════════════════════════════════════════════════════════════════════════════
+You MUST reflect the following user-specified scenario settings:
+${v521Settings.join('\n')}
+
+⚠️ These settings are core elements of the scenario. Weave them naturally from the very first scene!
 ═══════════════════════════════════════════════════════════════════════════════
 `);
   }
