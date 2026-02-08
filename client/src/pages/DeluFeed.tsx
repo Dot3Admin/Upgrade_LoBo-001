@@ -1,7 +1,7 @@
-import { useState, useCallback } from "react";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
-import { Heart, Search, Flame, Clock } from "lucide-react";
+import { Heart, Search, Flame, Clock, ArrowLeft } from "lucide-react";
 import myDeluTextLogo from "@/assets/mydelu-text.png";
 import myDeluStarsLogo from "@/assets/mydelu-stars.png";
 
@@ -31,7 +31,6 @@ type FilterType = 'all' | 'trending' | 'latest';
 
 export default function DeluFeed() {
   const [, setLocation] = useLocation();
-  const [activeTab, setActiveTab] = useState<'feed' | 'maker'>('feed');
   const [filter, setFilter] = useState<FilterType>('trending');
   const [searchQuery, setSearchQuery] = useState('');
   const [showAdult, setShowAdult] = useState(false);
@@ -56,6 +55,8 @@ export default function DeluFeed() {
       if (!res.ok) throw new Error('Failed to fetch feed');
       return res.json();
     },
+    refetchOnWindowFocus: false,
+    staleTime: 60 * 1000,
   });
 
   const items = (data?.items || []).map(item => ({
@@ -63,27 +64,6 @@ export default function DeluFeed() {
     title: item.title.replace(/\{\{[^}]+\}\}/g, '○○').replace(/\s+/g, ' ').trim(),
   }));
   const filteredItems = showAdult ? items : items.filter(item => !item.isAdult);
-
-  const handleMakerTab = useCallback(async () => {
-    setActiveTab('maker');
-    try {
-      const roomsResponse = await fetch('/api/callnask/rooms');
-      if (!roomsResponse.ok) throw new Error('Failed');
-      const rooms = await roomsResponse.json();
-      const templates = rooms.filter((room: any) => room.isCallnaskTemplate === true);
-      if (!templates || templates.length === 0) throw new Error('No templates');
-      const defaultTemplate = templates[0];
-      const cloneResponse = await fetch(`/api/callnask/rooms/${defaultTemplate.id}/clone`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-      });
-      if (!cloneResponse.ok) throw new Error('Clone failed');
-      const newRoom = await cloneResponse.json();
-      setLocation(`/callnask/${newRoom.embedCode}`);
-    } catch {
-      setActiveTab('feed');
-    }
-  }, [setLocation]);
 
   const handleCardClick = (shareId: string) => {
     setLocation(`/share/${shareId}`);
@@ -108,46 +88,36 @@ export default function DeluFeed() {
       data-testid="delu-feed-page"
     >
       <header className="sticky top-0 z-50 backdrop-blur-xl bg-[#1a0a2e]/80 border-b border-purple-900/30">
-        <div className="flex items-center justify-center pt-4 pb-2">
-          <div className="relative">
-            <img
-              src={myDeluStarsLogo}
-              alt=""
-              className="absolute -top-1 -right-3 w-6 h-6"
-            />
-            <img
-              src={myDeluTextLogo}
-              alt="myDelu"
-              className="h-10 object-contain"
-            />
+        <div className="flex items-center px-4 pt-4 pb-2">
+          <button
+            data-testid="button-back"
+            onClick={() => setLocation('/callnask')}
+            className="p-1.5 rounded-lg text-purple-400/60 hover:text-purple-300 hover:bg-purple-800/20 transition-all"
+          >
+            <ArrowLeft className="w-5 h-5" />
+          </button>
+          <div className="flex-1 flex justify-center">
+            <div className="relative">
+              <img
+                src={myDeluStarsLogo}
+                alt=""
+                className="absolute -top-1 -right-3 w-6 h-6"
+              />
+              <img
+                src={myDeluTextLogo}
+                alt="myDelu"
+                className="h-10 object-contain"
+              />
+            </div>
           </div>
+          <div className="w-8" />
         </div>
 
-        <div className="flex justify-center gap-1 px-4 pb-3">
-          <button
-            data-testid="tab-feed"
-            onClick={() => setActiveTab('feed')}
-            className={`px-6 py-2 rounded-full text-sm font-semibold transition-all ${
-              activeTab === 'feed'
-                ? 'bg-purple-600/40 text-purple-200 border border-purple-400/50 shadow-lg shadow-purple-500/20'
-                : 'text-purple-400/60 hover:text-purple-300'
-            }`}
-          >
-            델루 피드
-          </button>
-          <button
-            data-testid="tab-maker"
-            onClick={handleMakerTab}
-            className={`px-6 py-2 rounded-full text-sm font-semibold transition-all ${
-              activeTab === 'maker'
-                ? 'bg-purple-600/40 text-purple-200 border border-purple-400/50 shadow-lg shadow-purple-500/20'
-                : 'text-purple-400/60 hover:text-purple-300'
-            }`}
-          >
-            델루 메이커
-          </button>
+        <div className="text-center pb-2">
+          <span className="text-purple-300/80 text-xs font-medium">델루 피드</span>
         </div>
-        <div className="px-4 pt-3 pb-2">
+
+        <div className="px-4 pt-2 pb-2">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-purple-400/60" />
             <input
@@ -229,7 +199,7 @@ export default function DeluFeed() {
 
       <div className="flex-1 px-4 pb-4 space-y-3 overflow-y-auto">
         {isLoading ? (
-          <div className="space-y-3">
+          <div className="space-y-3 pt-3">
             {[...Array(5)].map((_, i) => (
               <div
                 key={i}
@@ -305,7 +275,6 @@ export default function DeluFeed() {
           </div>
         )}
       </div>
-
     </div>
   );
 }

@@ -578,8 +578,9 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
     const pathToCheck = window.location.pathname;
     
     // 🎯 V66.1: 더 관대한 경로 인식 - /api/embed/, /embed/, /callnask 모든 변형 지원
-    // 🎯 V683: /callnask 정확 경로(DeluFeed)는 SSE 불필요 - /callnask/ 하위 경로만 연결
-    const isExactCallnaskFeed = pathToCheck === '/callnask' || pathToCheck === '/callnask/';
+    // 🎯 V684: /callnask 랜딩 + /callnask/feed 게시판은 SSE 불필요
+    const sseExclude = ['/callnask', '/callnask/', '/callnask/feed', '/callnask/feed/'];
+    const isExactCallnaskFeed = sseExclude.includes(pathToCheck);
     const isGuestEmbedPath = !isExactCallnaskFeed && (
                              pathToCheck.includes('/callnask/') || 
                              pathToCheck.includes('/embed/') ||

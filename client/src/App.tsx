@@ -106,10 +106,10 @@ function Router() {
   const isAdmin = user?.role === 'master_admin' || user?.role === 'operation_admin' || user?.role === 'agent_admin';
   
   // 🎯 V66.1: CallNAsk/embed 경로에서는 무조건 SSE 연결 강제
-  // 🎯 V683: /callnask 정확 경로(DeluFeed)는 SSE 불필요 - 하위 경로만
-  const exactFeed = location === '/callnask' || location === '/callnask/' ||
-                    window.location.pathname === '/callnask' || window.location.pathname === '/callnask/';
-  const isCallNAskOrEmbedPath = !exactFeed && (
+  // 🎯 V684: /callnask 정확 경로(랜딩)와 /callnask/feed(게시판)는 SSE 불필요
+  const sseExcludePaths = ['/callnask', '/callnask/', '/callnask/feed', '/callnask/feed/'];
+  const exactNoSSE = sseExcludePaths.includes(location) || sseExcludePaths.includes(window.location.pathname);
+  const isCallNAskOrEmbedPath = !exactNoSSE && (
                                  location.startsWith('/callnask') || 
                                  location.startsWith('/embed') || 
                                  location.startsWith('/api/embed') ||
@@ -184,7 +184,8 @@ function Router() {
         <Route path="/stock-debate">{() => <Suspense fallback={null}><StockDebate /></Suspense>}</Route>
         <Route path="/share/:shareId">{() => <SharePage />}</Route>
         <Route path="/profile/:uuid">{() => <ProfilePage />}</Route>
-        <Route path="/callnask">{() => <DeluFeed />}</Route>
+        <Route path="/callnask">{() => <CallNAskPage />}</Route>
+        <Route path="/callnask/feed">{() => <DeluFeed />}</Route>
         <Route path="/callnask/fork/:embedCode">{() => <CallNAskFork />}</Route>
         <Route path="/callnask/:embedCode">{() => <CallNAskEmbed />}</Route>
         <Route path="/callnask/:embedCode/*">{() => <CallNAskEmbed />}</Route>

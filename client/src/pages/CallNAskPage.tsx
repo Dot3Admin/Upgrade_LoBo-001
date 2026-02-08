@@ -1,76 +1,109 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useLocation } from "wouter";
+import myDeluTextLogo from "@/assets/mydelu-text.png";
+import myDeluStarsLogo from "@/assets/mydelu-stars.png";
+import { BookOpen, Sparkles } from "lucide-react";
 
 export default function CallNAskPage() {
   const [, setLocation] = useLocation();
+  const [isCreating, setIsCreating] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    const createNewSession = async () => {
-      try {
-        console.log('[CALLNASK] 새 세션 생성 시작...');
+  const handleStartMaker = async () => {
+    if (isCreating) return;
+    setIsCreating(true);
+    setError(null);
+    try {
+      const roomsResponse = await fetch('/api/callnask/rooms');
+      if (!roomsResponse.ok) throw new Error('템플릿 목록을 불러올 수 없습니다.');
+      const rooms = await roomsResponse.json();
+      const templates = rooms.filter((room: any) => room.isCallnaskTemplate === true);
+      if (!templates || templates.length === 0) throw new Error('사용 가능한 템플릿이 없습니다.');
+      const defaultTemplate = templates[0];
+      const cloneResponse = await fetch(`/api/callnask/rooms/${defaultTemplate.id}/clone`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+      });
+      if (!cloneResponse.ok) throw new Error('새 세션을 생성할 수 없습니다.');
+      const newRoom = await cloneResponse.json();
+      setLocation(`/callnask/${newRoom.embedCode}`);
+    } catch (err: any) {
+      setError(err.message || '오류가 발생했습니다.');
+      setIsCreating(false);
+    }
+  };
 
-        // 🚀 V584: 병렬 요청으로 속도 개선 - rooms 목록 가져오기
-        const roomsResponse = await fetch('/api/callnask/rooms');
-        if (!roomsResponse.ok) {
-          throw new Error('템플릿 목록을 불러올 수 없습니다.');
-        }
+  return (
+    <div
+      className="h-screen flex flex-col items-center justify-center"
+      style={{
+        background: 'linear-gradient(180deg, #1a0a2e 0%, #0d0618 40%, #0B0E14 100%)',
+      }}
+      data-testid="callnask-landing"
+    >
+      <div className="relative mb-8">
+        <img
+          src={myDeluStarsLogo}
+          alt=""
+          className="absolute -top-2 -right-4 w-8 h-8"
+        />
+        <img
+          src={myDeluTextLogo}
+          alt="myDelu"
+          className="h-14 object-contain"
+        />
+      </div>
 
-        const rooms = await roomsResponse.json();
-        const templates = rooms.filter((room: any) => room.isCallnaskTemplate === true);
+      <p className="text-purple-400/60 text-sm mb-10 text-center px-8">
+        나만의 이야기를 만들어보세요
+      </p>
 
-        if (!templates || templates.length === 0) {
-          throw new Error('사용 가능한 템플릿이 없습니다.');
-        }
+      <div className="flex flex-col gap-3 w-64">
+        <button
+          data-testid="button-start-maker"
+          onClick={handleStartMaker}
+          disabled={isCreating}
+          className="flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-purple-600/40 text-purple-100 border border-purple-400/50 font-semibold text-sm hover:bg-purple-600/60 transition-all shadow-lg shadow-purple-500/20 disabled:opacity-50"
+        >
+          {isCreating ? (
+            <>
+              <span className="flex gap-1">
+                <span className="w-1.5 h-1.5 bg-purple-300 rounded-full animate-pulse" style={{ animationDelay: '0ms' }} />
+                <span className="w-1.5 h-1.5 bg-purple-300 rounded-full animate-pulse" style={{ animationDelay: '150ms' }} />
+                <span className="w-1.5 h-1.5 bg-purple-300 rounded-full animate-pulse" style={{ animationDelay: '300ms' }} />
+              </span>
+              준비 중...
+            </>
+          ) : (
+            <>
+              <Sparkles className="w-4 h-4" />
+              델루 메이커
+            </>
+          )}
+        </button>
 
-        const defaultTemplate = templates[0];
+        <button
+          data-testid="button-open-feed"
+          onClick={() => setLocation('/callnask/feed')}
+          className="flex items-center justify-center gap-2 px-6 py-3.5 rounded-xl bg-purple-950/40 text-purple-300 border border-purple-800/30 font-medium text-sm hover:bg-purple-900/40 hover:border-purple-700/40 transition-all"
+        >
+          <BookOpen className="w-4 h-4" />
+          델루 피드
+        </button>
+      </div>
 
-        const cloneResponse = await fetch(`/api/callnask/rooms/${defaultTemplate.id}/clone`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-        });
-
-        if (!cloneResponse.ok) {
-          throw new Error('새 세션을 생성할 수 없습니다.');
-        }
-
-        const newRoom = await cloneResponse.json();
-        console.log('[CALLNASK] 새 세션 생성 완료, 리다이렉트:', `/callnask/${newRoom.embedCode}`);
-        
-        // 🚀 V584: React Router 사용으로 페이지 새로고침 없이 빠른 전환
-        setLocation(`/callnask/${newRoom.embedCode}`);
-      } catch (err: any) {
-        console.error('[CALLNASK] 세션 생성 실패:', err);
-        setError(err.message || '세션을 생성하는 중 오류가 발생했습니다.');
-      }
-    };
-
-    createNewSession();
-  }, [setLocation]);
-
-  if (error) {
-    return (
-      <div className="h-screen flex flex-col items-center justify-center" style={{ backgroundColor: '#0B0E14' }}>
-        <div className="text-center space-y-4 p-8">
-          <div className="text-red-400 text-lg font-medium">
-            오류가 발생했습니다
-          </div>
-          <div className="text-slate-400">
-            {error}
-          </div>
+      {error && (
+        <div className="mt-6 text-center">
+          <p className="text-red-400/80 text-xs mb-2">{error}</p>
           <button
-            onClick={() => window.location.reload()}
-            className="mt-4 px-6 py-2 bg-cyan-600 text-white rounded-lg hover:bg-cyan-500"
+            data-testid="button-retry"
+            onClick={() => { setError(null); handleStartMaker(); }}
+            className="text-purple-400 text-xs underline hover:text-purple-300"
           >
             다시 시도
           </button>
         </div>
-      </div>
-    );
-  }
-
-  // 🚀 V584: 로딩 중 빈 화면 - 배경색만 유지
-  return (
-    <div className="h-screen" style={{ backgroundColor: '#0B0E14' }} />
+      )}
+    </div>
   );
 }
