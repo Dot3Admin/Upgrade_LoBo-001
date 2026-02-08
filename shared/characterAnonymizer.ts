@@ -950,6 +950,24 @@ export function replaceGroupName(
 }
 
 /**
+ * V682 STEP2: 비 K-POP 입력 시 팀명 자동 생성
+ * 철수 → 철수팀, Alex → Team Alex
+ * {{CHAR_X}}(그룹 슬롯)를 readerInput과 분리하여 "철수 멤버들은" → "철수팀 멤버들은"
+ */
+function makeTeamName(name: string): string {
+  const trimmed = name.trim();
+  if (!trimmed) return trimmed;
+  const hasKorean = /[\uAC00-\uD7A3\u3131-\u3163\u1100-\u11FF]/.test(trimmed);
+  if (hasKorean) {
+    return (trimmed + '팀').slice(0, 20);
+  }
+  if (/\s/.test(trimmed)) {
+    return ('Team ' + trimmed).slice(0, 20);
+  }
+  return (trimmed + '팀').slice(0, 20);
+}
+
+/**
  * V682 POST-PROCESS (A): 연속 중복 토큰 제거
  * "철수 철수의 고백" → "철수의 고백"
  * "철수, 철수는" → "철수는"
@@ -1040,6 +1058,7 @@ export function hydrateStoryWithSpecialHandling(
 
   const processedGroupNames: string[] = [];
   const charGenderMap: Record<string, { gender: string; readerInput: string }> = {};
+  const charTeamNameMap: Record<string, string> = {};
 
   for (const char of characterMetadata) {
     const readerInput = nameMap[char.charKey];
@@ -1079,8 +1098,14 @@ export function hydrateStoryWithSpecialHandling(
     }
 
     // === PHASE 1: {{CHAR_N}} 그룹명/캐릭터명 플레이스홀더 치환 ===
+    // V682 STEP2: 비 K-POP이면 그룹 슬롯에 팀명 사용 (철수 → 철수팀)
+    // 조건: reader가 K-POP 아닌데, 멤버 슬롯이 있거나 원본이 K-POP 그룹이면 팀명 적용
+    const hasMembers = (requiredMembersMap[char.charKey] || 0) > 0;
+    const isNonKpopNeedingTeam = !readerGroup && (hasMembers || !!originalGroup);
+    const groupDisplayName = isNonKpopNeedingTeam ? makeTeamName(readerInput) : readerInput;
+    charTeamNameMap[char.charKey] = groupDisplayName;
     const charPlaceholderRegex = new RegExp(`\\{\\{${char.charKey}\\}\\}`, 'g');
-    result = result.replace(charPlaceholderRegex, readerInput);
+    result = result.replace(charPlaceholderRegex, groupDisplayName);
 
     // === PHASE 2: {{CHAR_N_MEMBER_M}} 멤버 플레이스홀더 치환 (V682 개선) ===
     // V682: 템플릿 기반 requiredN 사용 (result 스캔 대신)
@@ -1154,18 +1179,20 @@ export function hydrateStoryWithSpecialHandling(
       }
 
       // Phase 3: 그룹명 variations 치환 (원본 그룹 aliases)
+      // V682 STEP2: 비 K-POP이면 그룹명→팀명으로 치환
+      const phase3GroupTarget = charTeamNameMap[char.charKey] || readerInput;
       const groupVariations = getGroupNameVariations(originalGroup.name);
       for (const variation of groupVariations) {
-        if (variation !== readerInput) {
-          replacements.push({ from: variation, to: readerInput });
+        if (variation !== phase3GroupTarget) {
+          replacements.push({ from: variation, to: phase3GroupTarget });
         }
       }
 
       // V682 (4): 메타데이터 nameVariations도 포함 (Phase 3 안전망)
       if (char.nameVariations) {
         for (const v of char.nameVariations) {
-          if (v !== readerInput && !groupVariations.includes(v)) {
-            replacements.push({ from: v, to: readerInput });
+          if (v !== phase3GroupTarget && !groupVariations.includes(v)) {
+            replacements.push({ from: v, to: phase3GroupTarget });
           }
         }
       }
@@ -1191,7 +1218,8 @@ export function hydrateStoryWithSpecialHandling(
     const groupGender = group.gender === 'female' ? 'female' : 'male';
     const matchingChar = Object.entries(charGenderMap).find(([, v]) => v.gender === groupGender);
     if (!matchingChar) continue;
-    const targetReaderInput = matchingChar[1].readerInput;
+    const matchingCharKey = matchingChar[0];
+    const targetReaderInput = charTeamNameMap[matchingCharKey] || matchingChar[1].readerInput;
 
     const groupNameCandidates = [group.name];
     if (group.nameEn) groupNameCandidates.push(group.nameEn);
@@ -1293,11 +1321,13 @@ export function hydrateStoryWithSpecialHandling(
   result = collapseDuplicateTokens(result);
 
   // === V682 POST-PROCESS (B): 한국어 조사 교정 ===
-  // "철수과" → "철수와", "철수은" → "철수는" 등
+  // "철수팀과" 등 팀명 포함 조사도 교정
   const allHydratedNames: string[] = [];
   for (const char of characterMetadata) {
     const ri = nameMap[char.charKey];
     if (ri) allHydratedNames.push(ri);
+    const teamName = charTeamNameMap[char.charKey];
+    if (teamName && teamName !== ri) allHydratedNames.push(teamName);
   }
   result = fixPostHydrationParticles(result, allHydratedNames);
 
