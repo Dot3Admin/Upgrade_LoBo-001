@@ -509,6 +509,12 @@
         "nameverse": "ネームバーストロープ",
         "overpowered": "チートトロープ"
       }
+    },
+    "characterGuide": {
+      "firstIsProtagonist": "最初に入力した名前が主人公になります。",
+      "secondIsCounterpart": "2番目は主人公と対峙する相手、",
+      "restAreSupportingCast": "以降の名前は物語を彩る脇役になります。",
+      "minimumRequired": "（2名以上必須 · カンマまたはEnterで区切り）"
     }
   },
   "genrePresets": {

@@ -508,6 +508,12 @@
         "nameverse": "Tropo Nameverse",
         "overpowered": "Tropo de protagonista OP"
       }
+    },
+    "characterGuide": {
+      "firstIsProtagonist": "El primer nombre que ingreses será el protagonista.",
+      "secondIsCounterpart": "El segundo será su contraparte,",
+      "restAreSupportingCast": "y los demás serán personajes secundarios en la historia.",
+      "minimumRequired": "(Mínimo 2 requeridos · Separa con coma o Enter)"
     }
   },
   "genrePresets": {

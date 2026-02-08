@@ -508,6 +508,12 @@
         "nameverse": "Nameverse trope",
         "overpowered": "OP protagonist trope"
       }
+    },
+    "characterGuide": {
+      "firstIsProtagonist": "Ang unang pangalan na ilalagay mo ang magiging bida.",
+      "secondIsCounterpart": "Ang pangalawa ang magiging kalaban o katapat niya,",
+      "restAreSupportingCast": "at ang iba ay magiging mga suportang karakter sa kwento.",
+      "minimumRequired": "(Kailangan ng 2 o higit pa · Ihiwalay gamit ang comma o Enter)"
     }
   },
   "genrePresets": {

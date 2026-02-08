@@ -508,6 +508,12 @@
         "nameverse": "名字宇宙套路",
         "overpowered": "龙傲天套路"
       }
+    },
+    "characterGuide": {
+      "firstIsProtagonist": "你输入的第一个名字将成为主角。",
+      "secondIsCounterpart": "第二个是与主角对峙的人，",
+      "restAreSupportingCast": "之后的名字将成为故事中的配角。",
+      "minimumRequired": "（至少需要2人 · 用逗号或回车键分隔）"
     }
   },
   "genrePresets": {

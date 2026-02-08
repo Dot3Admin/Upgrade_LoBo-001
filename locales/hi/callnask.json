@@ -508,6 +508,12 @@
         "nameverse": "नेमवर्स ट्रोप",
         "overpowered": "OP नायक ट्रोप"
       }
+    },
+    "characterGuide": {
+      "firstIsProtagonist": "आप जो पहला नाम दर्ज करेंगे वह नायक बनेगा।",
+      "secondIsCounterpart": "दूसरा उसका प्रतिद्वंद्वी होगा,",
+      "restAreSupportingCast": "और बाकी कहानी में सहायक किरदार बनेंगे।",
+      "minimumRequired": "(कम से कम 2 आवश्यक · कॉमा या Enter से अलग करें)"
     }
   },
   "genrePresets": {

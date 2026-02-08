@@ -711,10 +711,10 @@ export function MyDeluHome({
               )}
               
               <div className="text-[#B8AFD1] text-sm text-center mt-2 leading-relaxed">
-                <p>처음 적은 이름이 이야기의 주인공이에요.</p>
-                <p>두 번째는 그와 마주할 상대,</p>
-                <p>이후의 이름들은 이야기를 채우는 조연이 됩니다.</p>
-                <p className="text-xs text-[#8B7FA8] mt-1">(2명 이상 필수 · 쉼표 또는 엔터로 구분)</p>
+                <p>{t("callnask:myDeluHome.characterGuide.firstIsProtagonist")}</p>
+                <p>{t("callnask:myDeluHome.characterGuide.secondIsCounterpart")}</p>
+                <p>{t("callnask:myDeluHome.characterGuide.restAreSupportingCast")}</p>
+                <p className="text-xs text-[#8B7FA8] mt-1">{t("callnask:myDeluHome.characterGuide.minimumRequired")}</p>
               </div>
             </div>
 

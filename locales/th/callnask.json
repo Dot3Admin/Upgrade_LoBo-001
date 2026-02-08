@@ -508,6 +508,12 @@
         "nameverse": "โทรปเนมเวิร์ส",
         "overpowered": "โทรปพระเอก OP"
       }
+    },
+    "characterGuide": {
+      "firstIsProtagonist": "ชื่อแรกที่คุณพิมพ์จะกลายเป็นตัวเอก",
+      "secondIsCounterpart": "ชื่อที่สองคือคู่ตรงข้ามของเขา,",
+      "restAreSupportingCast": "และชื่อที่เหลือจะเป็นตัวละครสมทบในเรื่อง",
+      "minimumRequired": "(ต้องมีอย่างน้อย 2 คน · คั่นด้วยคอมม่าหรือ Enter)"
     }
   },
   "genrePresets": {

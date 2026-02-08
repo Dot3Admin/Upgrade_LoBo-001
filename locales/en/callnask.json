@@ -569,6 +569,12 @@
         "nameverse": "네임버스 트롭",
         "overpowered": "먼치킨 트롭"
       }
+    },
+    "characterGuide": {
+      "firstIsProtagonist": "The first name you enter becomes the protagonist.",
+      "secondIsCounterpart": "The second is their counterpart,",
+      "restAreSupportingCast": "and the rest become supporting characters in the story.",
+      "minimumRequired": "(Minimum 2 required · Separate with comma or Enter)"
     }
   },
   "scenarioOptions": {
