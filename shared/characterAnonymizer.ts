@@ -4,7 +4,7 @@
 // 인물 정보에서 메타데이터 추출 및 익명화 템플릿 생성
 
 import type { CharacterMetadata, GenderType, AgeGroupType, OccupationType, CharacterRelationshipType, GroupMemberInfo } from './schema';
-import { isKpopGroupName, getGroupMembers, findKpopGroup, findGroupByMemberName, mapMembersToNewGroup, MAX_STORY_MEMBERS } from './kpopGroups';
+import { isKpopGroupName, getGroupMembers, findKpopGroup, findGroupByMemberName, mapMembersToNewGroup, getGroupNameVariations, MAX_STORY_MEMBERS } from './kpopGroups';
 import { hydrateWithParticles } from './koreanParticles';
 
 // 성별 감지 키워드 맵
@@ -135,6 +135,8 @@ export function extractCharacterMetadata(input: string, index: number): Characte
   let groupName: string | undefined;
   let usedMembers: GroupMemberInfo[] | undefined;
   
+  let nameVariations: string[] | undefined;
+
   if (isGroup) {
     groupName = displayName;
     const members = getGroupMembers(displayName);
@@ -145,6 +147,7 @@ export function extractCharacterMetadata(input: string, index: number): Characte
         position: m.position
       }));
     }
+    nameVariations = getGroupNameVariations(displayName);
   }
   
   return {
@@ -163,6 +166,7 @@ export function extractCharacterMetadata(input: string, index: number): Characte
     isGroup,
     groupName,
     usedMembers,
+    nameVariations,
   };
 }
 
