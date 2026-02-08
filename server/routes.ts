@@ -10576,34 +10576,256 @@ ${Object.entries(characterStates || {}).map(([pair, relation]) => `- ${pair}: ${
       const bridgeInstructionEn = sceneBridgeInstructionsEn[developmentMode || 'deepen'] || sceneBridgeInstructionsEn.deepen;
 
 
-      // 🎭 V647+V683: myDelu Narrative Architect - 안티-클리셰 줄거리 카드 생성 엔진
-      // 🎲 V683: Narrative Pressure Pool (24 pressures) with anti-repeat weighted sampling
-      const narrativePressures = [
-        { id: 'info_asymmetry', ko: '정보 비대칭: 한 명만 알고 있는 파괴적인 비밀 또는 정보 격차', en: 'Information Asymmetry: A destructive secret or information gap known only to one person' },
-        { id: 'spacetime_pressure', ko: '시공간 압박: 되돌릴 수 없는 마감, 격리된 장소, 물리적 제한', en: 'Spacetime Pressure: Irreversible deadline, isolated location, or physical restriction' },
-        { id: 'power_asymmetry', ko: '권력 비대칭: 계약, 소속, 평판에 의한 통제 구조', en: 'Power Asymmetry: Control structure through contract, affiliation, or reputation' },
-        { id: 'misunderstanding', ko: '오해 구조: 해명 불가능하거나 결정적 증거 부재', en: 'Misunderstanding Structure: Explanation impossible or lacking critical evidence' },
-        { id: 'debt_of_gratitude', ko: '은혜 부채: 갚을 수 없는 은혜가 관계를 왜곡', en: 'Debt of Gratitude: An unpayable favor distorts the relationship dynamic' },
-        { id: 'identity_concealment', ko: '정체 은닉: 본래 신분/정체를 숨기며 관계 유지', en: 'Identity Concealment: Maintaining a relationship while hiding true identity or status' },
-        { id: 'loyalty_conflict', ko: '충성 충돌: 두 소속/인물에 대한 의리가 양립 불가', en: 'Loyalty Conflict: Allegiance to two parties becomes mutually exclusive' },
-        { id: 'forced_proximity', ko: '강제 근접: 피할 수 없는 물리적/사회적 밀착 상황', en: 'Forced Proximity: Unavoidable physical or social closeness situation' },
-        { id: 'moral_compromise', ko: '도덕적 타협: 옳은 일을 하려면 다른 원칙을 깨야 함', en: 'Moral Compromise: Doing the right thing requires breaking another principle' },
-        { id: 'witness_burden', ko: '목격 부담: 말하면 자신이 파멸, 침묵하면 타인이 파멸', en: 'Witness Burden: Speaking destroys self, silence destroys others' },
-        { id: 'inherited_sin', ko: '물려받은 죄: 자신이 저지르지 않은 과거 잘못에 대한 대가', en: 'Inherited Sin: Paying for past wrongs one did not commit' },
-        { id: 'emotional_hostage', ko: '감정 인질: 상대의 감정/안전이 자신의 행동을 속박', en: 'Emotional Hostage: The other person\'s feelings or safety restricts one\'s own actions' },
-        { id: 'rival_mirror', ko: '라이벌 거울: 적대자가 자신의 어두운 가능성을 반영', en: 'Rival Mirror: The antagonist reflects a dark possibility of oneself' },
-        { id: 'forbidden_knowledge', ko: '금지된 앎: 알게 된 순간 관계가 돌이킬 수 없이 변질', en: 'Forbidden Knowledge: The moment of knowing irreversibly corrupts the relationship' },
-        { id: 'sacrifice_trap', ko: '희생 함정: 자기희생이 상대에게 더 큰 고통을 유발', en: 'Sacrifice Trap: Self-sacrifice causes even greater pain to the other person' },
-        { id: 'trust_erosion', ko: '신뢰 침식: 작은 거짓말의 누적이 관계 기반을 붕괴', en: 'Trust Erosion: Accumulated small lies collapse the foundation of the relationship' },
-        { id: 'role_reversal', ko: '역할 전복: 보호자가 보호받아야 하거나 강자가 무력해지는 반전', en: 'Role Reversal: The protector needs protection, or the strong becomes helpless' },
-        { id: 'public_private_split', ko: '공사 분리 붕괴: 공적 관계와 사적 감정이 충돌', en: 'Public-Private Collapse: Official relationship and private emotions clash, endangering both' },
-        { id: 'countdown_revelation', ko: '카운트다운 폭로: 숨긴 진실이 곧 외부에 의해 드러날 시한부 압박', en: 'Countdown Revelation: Hidden truth about to be exposed by external forces under time pressure' },
-        { id: 'sunk_cost_bond', ko: '매몰 비용 결속: 이미 너무 많이 투자하여 떠날 수도 머물 수도 없는 관계', en: 'Sunk Cost Bond: Too much invested to leave, too damaged to stay' },
-        { id: 'guardian_dilemma', ko: '보호자 딜레마: 지키려는 행동이 오히려 상대의 자율성을 침해', en: 'Guardian Dilemma: The act of protecting violates the other\'s autonomy' },
-        { id: 'phantom_choice', ko: '허상 선택: 선택지가 있는 것처럼 보이지만 실질적 탈출구 없음', en: 'Phantom Choice: Options appear to exist but there is no real escape' },
-        { id: 'taboo_desire', ko: '금기 욕망: 원하는 것 자체가 사회적/도덕적으로 허용되지 않음', en: 'Taboo Desire: What is wanted is itself socially or morally impermissible' },
-        { id: 'delayed_consequence', ko: '지연된 대가: 과거의 선택이 최악의 타이밍에 청구서를 보내옴', en: 'Delayed Consequence: A past choice sends its bill at the worst possible timing' },
+      // 🎭 V647+V683+V685: myDelu Narrative Architect
+      // 🎲 V685: Parameterized Narrative Pressure Pool with random origin/cause fields
+      const narrativePressureTemplates: Array<{
+        id: string; ko: string; en: string;
+        origins: { ko: string[]; en: string[] };
+        locationRole: { ko: string; en: string };
+      }> = [
+        { id: 'info_asymmetry',
+          ko: '정보 비대칭', en: 'Information Asymmetry',
+          origins: {
+            ko: ['우연히 목격한 현장', '타인의 고백을 엿들음', '유출된 문서 발견', '제3자의 밀고', '과거 기록의 발굴'],
+            en: ['an accidentally witnessed scene', 'overhearing someone else\'s confession', 'discovering a leaked document', 'a third party\'s tip-off', 'unearthing a past record']
+          },
+          locationRole: { ko: '비밀이 숨겨진 장소', en: 'place where the secret is hidden' }
+        },
+        { id: 'spacetime_pressure',
+          ko: '시공간 압박', en: 'Spacetime Pressure',
+          origins: {
+            ko: ['되돌릴 수 없는 계약 만료', '폭풍으로 고립된 상황', '마지막 열차의 출발 임박', '건물 폐쇄 직전의 시간', '통신이 두절된 오지'],
+            en: ['an irreversible contract expiration', 'isolation due to a storm', 'the last train about to depart', 'moments before building lockdown', 'a remote area with no communication']
+          },
+          locationRole: { ko: '도주 불가능한 밀폐 공간', en: 'sealed space from which escape is impossible' }
+        },
+        { id: 'power_asymmetry',
+          ko: '권력 비대칭', en: 'Power Asymmetry',
+          origins: {
+            ko: ['계약서에 묶인 종속 관계', '평판을 인질로 잡은 협박', '조직 내 서열에 의한 압력', '재정적 의존 구조', '추천서/보증을 쥔 상대'],
+            en: ['a contractual dependency', 'blackmail leveraging reputation', 'hierarchical pressure within an organization', 'financial dependence structure', 'the other party holding a reference or guarantee']
+          },
+          locationRole: { ko: '권력이 행사되는 장소', en: 'place where power is exercised' }
+        },
+        { id: 'misunderstanding',
+          ko: '오해 구조', en: 'Misunderstanding Structure',
+          origins: {
+            ko: ['결정적 증거의 소멸', '목격자의 침묵 선언', '맥락 없이 전달된 단편 정보', '의도적으로 편집된 녹취', '시차로 인한 정보 불일치'],
+            en: ['destruction of critical evidence', 'a witness declaring silence', 'fragmentary information delivered without context', 'an intentionally edited recording', 'information mismatch due to time lag']
+          },
+          locationRole: { ko: '해명이 차단되는 장소', en: 'place where clarification is blocked' }
+        },
+        { id: 'debt_of_gratitude',
+          ko: '은혜 부채', en: 'Debt of Gratitude',
+          origins: {
+            ko: ['목숨을 구해준 과거', '파산 위기에서의 구원', '가족을 대신 돌봐준 은인', '사회적 매장에서 건져준 손길', '비밀을 지켜준 대가 없는 희생'],
+            en: ['a past life-saving act', 'rescue from the brink of bankruptcy', 'a benefactor who cared for one\'s family', 'a hand that pulled one from social ruin', 'a selfless sacrifice of keeping a secret']
+          },
+          locationRole: { ko: '은혜가 발생했던 장소', en: 'place where the debt was incurred' }
+        },
+        { id: 'identity_concealment',
+          ko: '정체 은닉', en: 'Identity Concealment',
+          origins: {
+            ko: ['위조된 신분증으로 시작된 관계', '과거 경력의 의도적 삭제', '가명으로 활동 중인 상태', '성형/변장에 의한 외모 변경', '가문/혈통의 은폐'],
+            en: ['a relationship begun with forged identification', 'deliberate erasure of past career', 'operating under an alias', 'appearance altered through surgery or disguise', 'concealment of family lineage']
+          },
+          locationRole: { ko: '정체가 노출될 위험이 높은 장소', en: 'place with high risk of identity exposure' }
+        },
+        { id: 'loyalty_conflict',
+          ko: '충성 충돌', en: 'Loyalty Conflict',
+          origins: {
+            ko: ['두 은인의 상반된 요구', '조직과 가족 사이의 선택 강요', '친구와 연인의 이해관계 충돌', '스승과 동료의 적대적 대립', '과거의 맹세와 현재의 양심'],
+            en: ['conflicting demands from two benefactors', 'forced choice between organization and family', 'clash of interests between friend and lover', 'hostile confrontation between mentor and colleague', 'a past oath versus present conscience']
+          },
+          locationRole: { ko: '두 세계가 교차하는 장소', en: 'place where two worlds intersect' }
+        },
+        { id: 'forced_proximity',
+          ko: '강제 근접', en: 'Forced Proximity',
+          origins: {
+            ko: ['같은 부서 배정 발령', '불가피한 동거 상황', '공동 프로젝트 강제 편성', '피난/대피 중 합류', '좁은 공간에 갇힌 사고'],
+            en: ['reassignment to the same department', 'unavoidable cohabitation situation', 'forced joint project assignment', 'joining together during evacuation', 'an accident trapping both in a confined space']
+          },
+          locationRole: { ko: '벗어날 수 없는 밀착 공간', en: 'confined space that cannot be escaped' }
+        },
+        { id: 'moral_compromise',
+          ko: '도덕적 타협', en: 'Moral Compromise',
+          origins: {
+            ko: ['누군가를 구하려면 거짓말이 필요', '정의를 위해 불법을 감행', '약자를 보호하려면 강자에게 굴복', '진실을 말하면 무고한 자가 피해', '원칙을 지키면 사랑하는 사람이 위험'],
+            en: ['lying is needed to save someone', 'committing an illegal act for justice', 'submitting to the strong to protect the weak', 'telling the truth harms the innocent', 'keeping principles puts a loved one in danger']
+          },
+          locationRole: { ko: '결단이 강요되는 장소', en: 'place where a decision is forced' }
+        },
+        { id: 'witness_burden',
+          ko: '목격 부담', en: 'Witness Burden',
+          origins: {
+            ko: ['범행 현장의 우연한 목격', '내부 고발 자료의 입수', '동료의 배신 행위 포착', '권력자의 약점 발견', 'CCTV에 찍힌 결정적 장면'],
+            en: ['accidentally witnessing a crime scene', 'obtaining whistleblower materials', 'catching a colleague\'s act of betrayal', 'discovering a powerful person\'s weakness', 'a critical scene captured on CCTV']
+          },
+          locationRole: { ko: '감시당하는 장소', en: 'place of surveillance' }
+        },
+        { id: 'inherited_sin',
+          ko: '물려받은 죄', en: 'Inherited Sin',
+          origins: {
+            ko: ['부모의 사기 행각이 뒤늦게 발각', '가문의 역사적 과오', '전임자가 남긴 부정 계약', '혈연에 의한 연좌 책임', '물려받은 재산의 불법적 기원'],
+            en: ['a parent\'s fraud belatedly discovered', 'historical wrongdoing of the family', 'an illegitimate contract left by a predecessor', 'guilt by blood association', 'illegal origins of inherited wealth']
+          },
+          locationRole: { ko: '죄의 흔적이 남아있는 장소', en: 'place bearing traces of the sin' }
+        },
+        { id: 'emotional_hostage',
+          ko: '감정 인질', en: 'Emotional Hostage',
+          origins: {
+            ko: ['상대의 자해/자멸 위협', '아이의 안전을 방패로 삼음', '노부모의 건강을 지렛대로 사용', '상대의 정신적 붕괴 가능성', '연인의 극단적 의존 상태'],
+            en: ['the other\'s threat of self-harm', 'using a child\'s safety as a shield', 'leveraging elderly parent\'s health', 'the possibility of the other\'s mental breakdown', 'a lover\'s extreme dependence']
+          },
+          locationRole: { ko: '감정이 통제 수단이 되는 장소', en: 'place where emotion becomes a tool of control' }
+        },
+        { id: 'rival_mirror',
+          ko: '라이벌 거울', en: 'Rival Mirror',
+          origins: {
+            ko: ['같은 스승 밑에서 갈라진 길', '동일한 목표를 향한 상반된 방법론', '과거의 자신과 닮은 적대자', '성공한 자신의 대안적 버전', '같은 상처에서 다른 결론을 내린 존재'],
+            en: ['paths diverged under the same mentor', 'opposing methodologies toward the same goal', 'an antagonist resembling one\'s past self', 'an alternative version of one\'s successful self', 'someone who drew different conclusions from the same wound']
+          },
+          locationRole: { ko: '경쟁이 가시화되는 장소', en: 'place where competition becomes visible' }
+        },
+        { id: 'forbidden_knowledge',
+          ko: '금지된 앎', en: 'Forbidden Knowledge',
+          origins: {
+            ko: ['금고 속 편지의 발견', '유언장에 적힌 충격적 사실', 'DNA 검사 결과의 수령', '암호화된 일기의 해독', '사망자의 휴대폰 잠금 해제'],
+            en: ['discovering a letter in a safe', 'a shocking fact written in a will', 'receiving DNA test results', 'decoding an encrypted diary', 'unlocking a deceased person\'s phone']
+          },
+          locationRole: { ko: '진실이 봉인된 장소', en: 'place where the truth is sealed' }
+        },
+        { id: 'sacrifice_trap',
+          ko: '희생 함정', en: 'Sacrifice Trap',
+          origins: {
+            ko: ['자신의 꿈을 포기한 헌신', '건강을 해치면서까지 한 보호', '사회적 지위를 버린 선택', '자유를 대가로 치른 거래', '미래를 저당 잡힌 약속'],
+            en: ['devotion at the cost of one\'s own dreams', 'protection at the expense of health', 'a choice that abandoned social status', 'a deal paid for with freedom', 'a promise that mortgaged the future']
+          },
+          locationRole: { ko: '희생의 대가가 드러나는 장소', en: 'place where the cost of sacrifice is revealed' }
+        },
+        { id: 'trust_erosion',
+          ko: '신뢰 침식', en: 'Trust Erosion',
+          origins: {
+            ko: ['사소한 약속의 반복적 파기', '선의의 거짓말이 쌓인 결과', '검증되지 않은 변명의 축적', '숨겨온 연락처 목록 발각', '반복되는 늦은 귀가의 진실'],
+            en: ['repeated breaking of small promises', 'accumulated results of well-intentioned lies', 'buildup of unverified excuses', 'discovery of a hidden contact list', 'the truth behind repeated late returns']
+          },
+          locationRole: { ko: '거짓이 축적된 장소', en: 'place where lies have accumulated' }
+        },
+        { id: 'role_reversal',
+          ko: '역할 전복', en: 'Role Reversal',
+          origins: {
+            ko: ['보호자의 갑작스런 발병', '멘토의 도덕적 추락', '강자의 재정적 파산', '리더의 심리적 붕괴', '구원자가 구원받아야 할 처지'],
+            en: ['the protector\'s sudden illness', 'the mentor\'s moral downfall', 'the strong one\'s financial ruin', 'the leader\'s psychological collapse', 'the savior now needing to be saved']
+          },
+          locationRole: { ko: '역할이 뒤바뀌는 장소', en: 'place where roles are reversed' }
+        },
+        { id: 'public_private_split',
+          ko: '공사 분리 붕괴', en: 'Public-Private Collapse',
+          origins: {
+            ko: ['직장 상사와 사적 관계 중첩', '공식 석상에서의 사적 감정 폭발', '업무 파트너와의 금지된 감정', '공인의 사생활 유출 위기', '계약 관계 안에서 자라난 진심'],
+            en: ['overlapping work superior and personal relationship', 'private emotions erupting at an official event', 'forbidden feelings with a business partner', 'a public figure\'s privacy leak crisis', 'genuine feelings growing within a contractual relationship']
+          },
+          locationRole: { ko: '공적/사적 경계가 무너지는 장소', en: 'place where public/private boundaries collapse' }
+        },
+        { id: 'countdown_revelation',
+          ko: '카운트다운 폭로', en: 'Countdown Revelation',
+          origins: {
+            ko: ['기자의 취재 완료 임박', '법원 심리 날짜 확정', '내부 고발자의 공개 예고', '계약서 공증 기한 도래', 'SNS에 예약된 폭로 게시물'],
+            en: ['a journalist about to complete investigation', 'court hearing date confirmed', 'a whistleblower\'s public disclosure notice', 'notarization deadline approaching', 'a scheduled exposé post on social media']
+          },
+          locationRole: { ko: '폭로가 임박한 장소', en: 'place where revelation is imminent' }
+        },
+        { id: 'sunk_cost_bond',
+          ko: '매몰 비용 결속', en: 'Sunk Cost Bond',
+          origins: {
+            ko: ['수년간 쌓아온 공동 사업', '함께 견뎌온 시련의 무게', '서로의 비밀을 공유한 깊이', '포기하면 무의미해지는 과거의 희생', '이미 공표한 관계의 되돌릴 수 없음'],
+            en: ['years of joint business built together', 'the weight of hardships endured together', 'the depth of shared secrets', 'past sacrifices rendered meaningless by giving up', 'an already-publicized relationship that cannot be undone']
+          },
+          locationRole: { ko: '투자의 흔적이 가득한 장소', en: 'place filled with traces of investment' }
+        },
+        { id: 'guardian_dilemma',
+          ko: '보호자 딜레마', en: 'Guardian Dilemma',
+          origins: {
+            ko: ['과잉 보호로 인한 성장 저해', '안전을 위한 감시가 감옥이 됨', '선의의 거짓말이 자율성 침해', '위험 차단이 경험 차단으로 변질', '보호 명목의 통제가 반발을 유발'],
+            en: ['overprotection hindering growth', 'surveillance for safety becoming a prison', 'well-intentioned lies violating autonomy', 'blocking danger transforming into blocking experience', 'control under the guise of protection provoking rebellion']
+          },
+          locationRole: { ko: '보호와 억압이 공존하는 장소', en: 'place where protection and oppression coexist' }
+        },
+        { id: 'phantom_choice',
+          ko: '허상 선택', en: 'Phantom Choice',
+          origins: {
+            ko: ['모든 선택지가 같은 결과로 귀결', '탈출구처럼 보이는 더 깊은 함정', '자유의지라는 환상 속의 조종', '선택을 강요하는 시스템 자체가 덫', '거부 자체가 불가능한 구조'],
+            en: ['all options leading to the same outcome', 'a deeper trap disguised as an escape', 'manipulation within the illusion of free will', 'the system forcing the choice is itself a trap', 'a structure where refusal itself is impossible']
+          },
+          locationRole: { ko: '출구 없는 장소', en: 'place with no exit' }
+        },
+        { id: 'taboo_desire',
+          ko: '금기 욕망', en: 'Taboo Desire',
+          origins: {
+            ko: ['사회적 금기에 해당하는 감정', '도덕적 경계를 넘는 끌림', '입장상 절대 허용되지 않는 관계', '공동체가 용납하지 않는 야망', '자신조차 인정하기 두려운 본심'],
+            en: ['emotions that constitute a social taboo', 'attraction crossing moral boundaries', 'a relationship absolutely forbidden by one\'s position', 'ambition the community will not tolerate', 'a true desire one is afraid even to acknowledge']
+          },
+          locationRole: { ko: '금기가 유혹으로 변하는 장소', en: 'place where taboo turns into temptation' }
+        },
+        { id: 'delayed_consequence',
+          ko: '지연된 대가', en: 'Delayed Consequence',
+          origins: {
+            ko: ['과거에 묻어둔 사건의 재발', '잊혀진 약속의 이행 요구', '시효 만료 직전의 고발', '오래전 결정의 나비효과', '당시에는 무해했던 선택의 독성 발현'],
+            en: ['resurfacing of a buried past incident', 'demand to fulfill a forgotten promise', 'an accusation just before statute of limitations', 'the butterfly effect of a long-ago decision', 'toxic manifestation of a once-harmless choice']
+          },
+          locationRole: { ko: '과거가 현재를 침범하는 장소', en: 'place where the past invades the present' }
+        },
       ];
+
+      const buildPressureText = (pressure: typeof narrativePressureTemplates[0], lang: 'ko' | 'en') => {
+        const origins = pressure.origins[lang];
+        const randomOrigin = origins[Math.floor(Math.random() * origins.length)];
+        const label = pressure[lang];
+        const locRole = pressure.locationRole[lang];
+        if (lang === 'ko') {
+          return `• ${label} — 원인: ${randomOrigin} | 장소 역할: [${locRole}]`;
+        }
+        return `• ${label} — Origin: ${randomOrigin} | Location Role: [${locRole}]`;
+      };
+
+      const forbiddenNarrativePatterns = {
+        patterns: [
+          { id: 'direct_confession', ko: '직접적 감정 고백으로 갈등 해소', en: 'Resolving conflict through direct emotional confession' },
+          { id: 'convenient_amnesia', ko: '편의적 기억상실/기억 회복', en: 'Convenient amnesia or memory recovery' },
+          { id: 'deus_ex_machina', ko: '외부 개입에 의한 갑작스런 해결', en: 'Sudden resolution through external intervention (deus ex machina)' },
+          { id: 'instant_forgiveness', ko: '즉각적 용서/화해', en: 'Instant forgiveness or reconciliation' },
+          { id: 'love_conquers_all', ko: '"사랑이면 다 된다" 식의 단순 해결', en: '"Love conquers all" style simple resolution' },
+          { id: 'villain_monologue', ko: '악역의 자발적 진상 폭로', en: 'Villain voluntarily revealing the truth' },
+          { id: 'coincidental_rescue', ko: '우연한 타이밍의 구출/등장', en: 'Coincidental timing rescue or appearance' },
+          { id: 'moral_lecture', ko: '교훈적/설교조 대사로 정리', en: 'Wrapping up with a moralistic/preachy speech' },
+          { id: 'tears_solve_everything', ko: '눈물/감정 폭발로 상대가 즉시 변화', en: 'Tears or emotional outburst instantly changing someone' },
+          { id: 'perfect_misunderstanding_clear', ko: '완벽한 해명으로 오해가 깨끗이 해소', en: 'Misunderstanding perfectly cleared through explanation' },
+        ],
+        toPromptText: (lang: 'ko' | 'en') => {
+          const header = lang === 'ko'
+            ? '⛔ 금지된 서사 패턴 (이 패턴이 감지되면 즉시 재생성):'
+            : '⛔ FORBIDDEN NARRATIVE PATTERNS (if detected, immediately regenerate):';
+          const items = forbiddenNarrativePatterns.patterns.map(p => `  ✘ ${p[lang]}`).join('\n');
+          return `${header}\n${items}`;
+        },
+        validate: (text: string): string[] => {
+          const violations: string[] = [];
+          const lowerText = text.toLowerCase();
+          const confessionKw = ['사랑해', '좋아해', '고백', 'i love you', 'i like you', 'confess'];
+          const forgivenessKw = ['용서', '화해', '다행', '행복하게', 'forgive', 'reconcil', 'fortunately', 'happily'];
+          const moralKw = ['교훈', '깨달', '배웠', 'lesson', 'learned', 'moral of'];
+          if (confessionKw.some(kw => lowerText.includes(kw))) {
+            violations.push('FORBIDDEN_PATTERN: direct_confession detected');
+          }
+          if (forgivenessKw.some(kw => lowerText.includes(kw))) {
+            violations.push('FORBIDDEN_PATTERN: instant_forgiveness/moral_lecture detected');
+          }
+          if (moralKw.some(kw => lowerText.includes(kw))) {
+            violations.push('FORBIDDEN_PATTERN: moral_lecture detected');
+          }
+          return violations;
+        }
+      };
 
       // 🎲 V683: Anti-Repeat Weighted Sampling
       if (!(global as any).__recentPressureHistory) {
@@ -10613,7 +10835,7 @@ ${Object.entries(characterStates || {}).map(([pair, relation]) => `- ${pair}: ${
       const pressureHistoryKey = `pressure_${groupChatId || 'global'}`;
       const recentPressures = pressureHistory.get(pressureHistoryKey) || [];
 
-      const pressureWeights = narrativePressures.map(p => {
+      const pressureWeights = narrativePressureTemplates.map(p => {
         const recentIndex = recentPressures.lastIndexOf(p.id);
         if (recentIndex === -1) return 1.0;
         const recency = recentPressures.length - recentIndex;
@@ -10624,8 +10846,8 @@ ${Object.entries(characterStates || {}).map(([pair, relation]) => `- ${pair}: ${
       });
 
       const selectWeightedPressures = (count: number) => {
-        const available = narrativePressures.map((p, i) => ({ pressure: p, weight: pressureWeights[i] }));
-        const selected: typeof narrativePressures = [];
+        const available = narrativePressureTemplates.map((p, i) => ({ pressure: p, weight: pressureWeights[i] }));
+        const selected: typeof narrativePressureTemplates = [];
         for (let i = 0; i < count && available.length > 0; i++) {
           const totalWeight = available.reduce((sum, a) => sum + a.weight, 0);
           let rand = Math.random() * totalWeight;
@@ -10647,9 +10869,9 @@ ${Object.entries(characterStates || {}).map(([pair, relation]) => `- ${pair}: ${
       const updatedHistory = [...recentPressures, ...selectedIds].slice(-10);
       pressureHistory.set(pressureHistoryKey, updatedHistory);
 
-      const pressureTextKo = selectedPressures.map(p => `• ${p.ko}`).join('\n');
-      const pressureTextEn = selectedPressures.map(p => `• ${p.en}`).join('\n');
-      console.log(`[🎲 V683] Pressure selection: ${selectedIds.join(', ')} (history: ${updatedHistory.length} entries, pool: ${narrativePressures.length})`);
+      const pressureTextKo = selectedPressures.map(p => buildPressureText(p, 'ko')).join('\n');
+      const pressureTextEn = selectedPressures.map(p => buildPressureText(p, 'en')).join('\n');
+      console.log(`[🎲 V683] Pressure selection: ${selectedIds.join(', ')} (history: ${updatedHistory.length} entries, pool: ${narrativePressureTemplates.length})`);
 
       // 🎭 V647: myDelu Narrative Architect 시스템 프롬프트 (영어)
       const myDeluArchitectEn = `
@@ -10680,6 +10902,18 @@ ${pressureTextEn}
 ❌ If default tropes like 'Amnesia', 'Fake Dating' appear → DISCARD and REGENERATE immediately
 ❌ STRICTLY FORBIDDEN: Moralistic/wrap-up sentences like "they lived happily ever after", "they cleared the misunderstanding and grew closer"
 ❌ Self-check before output: If text contains comforting words like 'ending', 'reconciliation', 'fortunately' → REGENERATE
+
+${forbiddenNarrativePatterns.toPromptText('en')}
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🎭 EMOTION EXPRESSION RULES (V685)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+⚠️ NEVER express emotions directly through dialogue or narration (e.g. "she felt sad", "he was angry", "I love you").
+✅ Emotions MUST be implied through:
+  - Physical actions (clenching fists, avoiding eye contact, gripping the steering wheel harder)
+  - Decision-based behaviors (choosing to stay silent, walking away, breaking a promise)
+  - Environmental/sensory reactions (the room felt smaller, the coffee went cold untouched)
+  - Involuntary micro-expressions (a jaw tightening, fingers trembling, a breath held too long)
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 🛠 PLOT CARD STRUCTURE (3 Required Elements)
@@ -10723,6 +10957,18 @@ ${pressureTextKo}
 ❌ '기억상실(Amnesia)', '가짜 연애(Fake Dating)' 등 흔한 디폴트 트로프 등장 시 → 즉시 파기하고 재생성
 ❌ "행복하게 살았습니다", "오해를 풀고 가까워졌다" 같은 교훈적/정리형 문장은 엄격히 금지
 ❌ 출력 전 자기 검증: '결말', '화해', '다행히' 같은 안일한 단어가 포함되면 → 재생성
+
+${forbiddenNarrativePatterns.toPromptText('ko')}
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+🎭 감정 표현 규칙 (V685)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+⚠️ 감정을 대사나 서술로 직접 표현하지 마세요 (예: "슬펐다", "화가 났다", "사랑해").
+✅ 감정은 반드시 다음을 통해 암시해야 합니다:
+  - 신체적 행동 (주먹을 꽉 쥐기, 시선 회피, 핸들을 더 세게 잡기)
+  - 결정 기반 행위 (침묵을 선택하기, 뒤돌아 걸어가기, 약속을 깨기)
+  - 환경/감각 반응 (방이 더 좁아진 것 같은 느낌, 손대지 않아 식어버린 커피)
+  - 무의식적 미세 표현 (턱이 굳어지기, 손가락이 떨리기, 너무 오래 참은 숨)
 
 ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
 🛠 줄거리 카드 생성 구조 (3요소 필수)
@@ -10788,7 +11034,7 @@ Write ALL content in ${outputLanguage}:
   "title": "Creative title using {{CHAR_1}}, {{CHAR_2}} placeholders. If character is 나 (self-insert), write 나 directly. Format: {{CHAR_1}}와/과 {{CHAR_2}}의 [keyword]",
   "coreSituation": "The core situation to portray in this Scene (1-2 sentences, reflecting ${modeConfigEn.name} approach, in ${outputLanguage})",
   "time": "Specific time setting",
-  "location": "Atmospheric location setting",
+  "location": "Abstract location role matching the narrative function (e.g. 'place where the truth is sealed', 'space with no exit') — express as narrative function, not a concrete place name",
   "worldview": "Worldview/atmosphere for this Scene (1-2 sentences, in ${outputLanguage})",
   "plot": "Core plot development for this scene (${modeConfigEn.name} approach, including Scene Bridge phrase, in ${outputLanguage})"
 }
@@ -10844,7 +11090,7 @@ Based on the above information and **${modeConfig.name}** 전개 방식을 바�
   "title": "{{CHAR_1}}, {{CHAR_2}} 플레이스홀더 사용 - 단, 나(본인)는 플레이스홀더 없이 그대로 나로 표기. 예: 나와 {{CHAR_2}}의 로맨스",
   "coreSituation": "이번 Scene에서 연출하고 싶은 핵심 상황 (한두 문장, ${modeConfig.name} 방식 반영, 이전 씬과 중복되지 않게)",
   "time": "구체적인 시간대 ${modeConfig.timeHint}",
-  "location": "분위기를 살리는 장소 ${modeConfig.locationHint}",
+  "location": "장소 역할에 맞는 추상적 공간 (예: '진실이 봉인된 장소', '출구 없는 공간') — 구체적 장소명 대신 서사적 기능으로 표현 ${modeConfig.locationHint}",
   "worldview": "이 Scene의 세계관/분위기 설명 (한두 문장)",
   "plot": "이 장면에서 벌어질 핵심 전개 (${modeConfig.name} 방식, Scene Bridge 문구 포함)"
 }
@@ -10872,6 +11118,13 @@ Based on the above information and **${modeConfig.name}** 전개 방식을 바�
       }
       
       const recommendation = JSON.parse(jsonMatch[0]);
+
+      // V685: Validate against forbidden narrative patterns
+      const plotText = `${recommendation.coreSituation || ''} ${recommendation.plot || ''}`;
+      const patternViolations = forbiddenNarrativePatterns.validate(plotText);
+      if (patternViolations.length > 0) {
+        console.log(`[V685] Forbidden pattern violations detected: ${patternViolations.join(', ')}`);
+      }
       
       console.log(`[🎬 Step 2] AI Recommendation generated (${developmentMode || 'deepen'}):`, {
         coreSituation: recommendation.coreSituation?.substring(0, 30),
