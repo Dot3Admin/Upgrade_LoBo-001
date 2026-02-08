@@ -101,7 +101,7 @@ export default function DeluFeed() {
 
   return (
     <div
-      className="min-h-screen flex flex-col"
+      className="h-screen flex flex-col overflow-hidden"
       style={{
         background: 'linear-gradient(180deg, #1a0a2e 0%, #0d0618 30%, #0B0E14 100%)',
       }}
