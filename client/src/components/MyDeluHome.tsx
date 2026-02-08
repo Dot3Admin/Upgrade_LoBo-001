@@ -432,11 +432,10 @@ export function MyDeluHome({
   };
 
   // AI 필드 자동 생성
-  const generatePlotFields = async () => {
+  const generatePlotFields = async (forceRegenerate = false) => {
     const currentHash = getCurrentSettingsHash();
     
-    // 이미 같은 설정으로 생성했다면 스킵
-    if (lastGeneratedHash === currentHash && plotFields.plotSummary) {
+    if (!forceRegenerate && lastGeneratedHash === currentHash && plotFields.plotSummary) {
       return;
     }
     
@@ -1090,8 +1089,7 @@ export function MyDeluHome({
                   type="button"
                   onClick={(e) => {
                     e.stopPropagation();
-                    setLastGeneratedHash(null);
-                    generatePlotFields();
+                    generatePlotFields(true);
                   }}
                   disabled={isAiGenerating}
                   className="w-8 h-8 flex items-center justify-center transition-colors"
