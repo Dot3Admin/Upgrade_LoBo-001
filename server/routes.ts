@@ -8376,8 +8376,15 @@ Examples of good alternative locations:
 V680 PREVIEW BLUEPRINT
 ═══════════════════════════════════════════════════════════════
 
-[BLUEPRINT JSON]
-${JSON.stringify(blueprint, null, 2)}
+[BLUEPRINT STRUCTURE]
+{
+  "constraints": { "era": "<ERA>", "location": "<LOCATION>", "trope": "<TROPE>", "relationship": "<RELATIONSHIP>", "inciting": "<TRIGGER>", "tone": "<MOOD>", "style": "<STYLE>", "genre": "<GENRE>" },
+  "variationAxes": ${JSON.stringify(blueprint.variationAxes)},
+  "profileBias": ${JSON.stringify(blueprint.profileBias)}
+}
+
+[CONSTRAINTS SUMMARY in ${outputLanguage}]
+${Object.entries(blueprint.constraints).filter(([k,v]) => v !== null && v !== false && k !== 'is18Plus').map(([k,v]) => '- ' + k + ': ' + v).join('\n') || '- No specific constraints set. Use creative freedom.'}
 
 [BLUEPRINT INTERPRETATION RULES]
 1. **constraints**: These are ABSOLUTE. Every generated field must conform to these values.
@@ -8501,9 +8508,11 @@ ${hardLockBlock}
   1. a fictional name, or
   2. a neutral unnamed setting ("a private art university", "a riverside campus", "a rooftop studio").
 
-[🚫 INTERNAL CODE LEAK PREVENTION]
-- Values like "university", "campus", "modern", "rivals", "office" are internal codes. Never copy these codes into the output text.
-- Always express the setting/trope naturally in ${outputLanguage}.
+[🚫 ENUM / CODE ECHO PREVENTION]
+- Never echo constraint values as raw enum/code tokens (quoted enums, snake_case, raw internal values).
+- Always paraphrase constraints naturally in ${outputLanguage}.
+- If ${outputLanguage} is NOT English: do NOT use English code tokens like "university/campus/modern/rivals/office" anywhere in opening/mustSeeScene/moodIntensity.
+- If ${outputLanguage} is English: you MAY use normal words like "university/campus/modern" as natural English, BUT never present them as internal codes/enums (no "location=university", no copying from JSON, no quoted enum lists).
 
 [🎛 OPENING MODE PICKER — 1 of 6, MUST COMPLY]
 - Before writing "opening", silently choose exactly ONE opening mode from the list below.
