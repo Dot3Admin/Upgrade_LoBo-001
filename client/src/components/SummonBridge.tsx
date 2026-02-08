@@ -439,7 +439,14 @@ const MY_RELATIONSHIP_PREFIX: Record<string, { prefix: string; suffix: string }>
 const STORY_ROLE_LABELS: Record<string, Record<string, string>> = {
   ko: { protagonist: '주인공', love_interest: '상대역', rival: '라이벌', supporting: '조연', unknown: '' },
   en: { protagonist: 'Lead', love_interest: 'Love Interest', rival: 'Rival', supporting: 'Supporting', unknown: '' },
-  ja: { protagonist: '主人公', love_interest: '相手役', rival: 'ライバル', supporting: '脇役', unknown: '' },
+  jp: { protagonist: '主人公', love_interest: '相手役', rival: 'ライバル', supporting: '脇役', unknown: '' },
+  es: { protagonist: 'Protagonista', love_interest: 'Interés Amoroso', rival: 'Rival', supporting: 'Secundario', unknown: '' },
+  pt: { protagonist: 'Protagonista', love_interest: 'Par Romântico', rival: 'Rival', supporting: 'Coadjuvante', unknown: '' },
+  ph: { protagonist: 'Bida', love_interest: 'Kapareha', rival: 'Karibal', supporting: 'Suporta', unknown: '' },
+  zh: { protagonist: '主角', love_interest: '对手戏', rival: '竞争者', supporting: '配角', unknown: '' },
+  th: { protagonist: 'ตัวเอก', love_interest: 'คู่รัก', rival: 'คู่แข่ง', supporting: 'ตัวประกอบ', unknown: '' },
+  hi: { protagonist: 'नायक', love_interest: 'प्रेम रुचि', rival: 'प्रतिद्वंद्वी', supporting: 'सहायक', unknown: '' },
+  ru: { protagonist: 'Главный герой', love_interest: 'Любовный интерес', rival: 'Соперник', supporting: 'Второстепенный', unknown: '' },
 };
 
 // V645: "나" 캐릭터용 특별 설명 (다국어) - 완전한 문장으로 표시
@@ -540,15 +547,24 @@ function getCharacterDescription(char: CharacterMetadata, lang: string): string 
       if (char.occupation && char.occupation !== 'unknown') {
         roleLabel = OCCUPATION_LABELS[lang]?.[char.occupation] || OCCUPATION_LABELS['en'][char.occupation] || '';
       } else {
-        // 최종 폴백: 민간인
-        roleLabel = lang === 'ko' ? '민간인' : 'civilian';
+        const CIVILIAN_LABELS: Record<string, string> = {
+          ko: '민간인', en: 'civilian', jp: '民間人', es: 'civil', pt: 'civil',
+          ph: 'sibilyan', zh: '平民', th: 'พลเรือน', hi: 'नागरिक', ru: 'гражданский'
+        };
+        roleLabel = CIVILIAN_LABELS[lang] || CIVILIAN_LABELS['en'];
       }
     }
   }
   
   // V539.1: 성별, 연령대 추가
   const genderLabel = char.gender ? (GENDER_LABELS[lang]?.[char.gender] || GENDER_LABELS['en'][char.gender] || '') : '';
-  const ageGroupLabel = char.ageGroup || '';
+  const rawAge = char.ageGroup || '';
+  const AGE_KO_TO_KEY: Record<string, string> = {
+    '10대': 'teen', '20대': '20s', '30대': '30s', '40대': '40s', '50대': '50s', '60대': '60s',
+    '아이': 'child', '노인': 'elderly', '50대+': '50s'
+  };
+  const ageKey = AGE_KO_TO_KEY[rawAge] || rawAge;
+  const ageGroupLabel = rawAge ? (AGE_LABELS[lang]?.[ageKey] || AGE_LABELS['en']?.[ageKey] || rawAge) : '';
   const storyRoleLabel = char.storyRole ? (STORY_ROLE_LABELS[lang]?.[char.storyRole] || STORY_ROLE_LABELS['en'][char.storyRole] || '') : '';
   
   // V539.1: 조합 형식 - "[스토리역할] 연령대 성별 personaLabel"
