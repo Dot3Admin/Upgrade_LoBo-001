@@ -574,7 +574,7 @@
       "firstIsProtagonist": "첫 번째 이름은 주인공이 됩니다.",
       "secondIsCounterpart": "두 번째 이름은 주인공과 마주할 상대역이 되고,",
       "restAreSupportingCast": "그 이후 이름들은 이야기를 풍성하게 만드는 조연이 됩니다.",
-      "minimumRequired": "※최소 2명 이상 입력해 주세요. (쉼표나 엔터로 구분)"
+      "minimumRequired": "※ 최소 2명 이상 입력해 주세요. (쉼표나 엔터로 구분)"
     }
   },
   "scenarioOptions": {

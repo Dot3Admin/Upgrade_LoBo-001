@@ -106,11 +106,15 @@ function Router() {
   const isAdmin = user?.role === 'master_admin' || user?.role === 'operation_admin' || user?.role === 'agent_admin';
   
   // 🎯 V66.1: CallNAsk/embed 경로에서는 무조건 SSE 연결 강제
-  const isCallNAskOrEmbedPath = location.startsWith('/callnask') || 
+  // 🎯 V683: /callnask 정확 경로(DeluFeed)는 SSE 불필요 - 하위 경로만
+  const exactFeed = location === '/callnask' || location === '/callnask/' ||
+                    window.location.pathname === '/callnask' || window.location.pathname === '/callnask/';
+  const isCallNAskOrEmbedPath = !exactFeed && (
+                                 location.startsWith('/callnask') || 
                                  location.startsWith('/embed') || 
                                  location.startsWith('/api/embed') ||
                                  window.location.pathname.startsWith('/callnask') ||
-                                 window.location.pathname.startsWith('/embed');
+                                 window.location.pathname.startsWith('/embed'));
   
   // Setup SSE for real-time updates - connect when authenticated OR on guest embed paths OR forceConnect
   useSSE(isAuthenticated, user?.id, location, null, isCallNAskOrEmbedPath);

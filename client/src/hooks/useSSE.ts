@@ -578,13 +578,16 @@ export function useSSE(isAuthenticated: boolean, currentUserId?: string, current
     const pathToCheck = window.location.pathname;
     
     // 🎯 V66.1: 더 관대한 경로 인식 - /api/embed/, /embed/, /callnask 모든 변형 지원
-    const isGuestEmbedPath = pathToCheck.includes('/callnask/') || 
+    // 🎯 V683: /callnask 정확 경로(DeluFeed)는 SSE 불필요 - /callnask/ 하위 경로만 연결
+    const isExactCallnaskFeed = pathToCheck === '/callnask' || pathToCheck === '/callnask/';
+    const isGuestEmbedPath = !isExactCallnaskFeed && (
+                             pathToCheck.includes('/callnask/') || 
                              pathToCheck.includes('/embed/') ||
                              pathToCheck.includes('/api/embed/') ||
                              pathToCheck.includes('/callnask-guest') ||
                              pathToCheck.startsWith('/callnask') ||
                              pathToCheck.startsWith('/embed') ||
-                             pathToCheck.startsWith('/api/embed');
+                             pathToCheck.startsWith('/api/embed'));
     
     // 🎯 V66.1: forceConnect가 true이면 무조건 연결 (watchMode 활성화 시)
     const shouldConnect = isAuthenticated || isGuestEmbedPath || forceConnect;
