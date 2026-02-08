@@ -950,6 +950,70 @@ export function replaceGroupName(
 }
 
 /**
+ * V682 POST-PROCESS (A): 연속 중복 토큰 제거
+ * "철수 철수의 고백" → "철수의 고백"
+ * "철수, 철수는" → "철수는"
+ */
+function collapseDuplicateTokens(text: string): string {
+  let result = text;
+  for (let i = 0; i < 3; i++) {
+    const before = result;
+    result = result.replace(/([\p{L}\p{N}_]+)[,\s]+\1(?=[\s,.!?의에한도만은는이가을를과와]|$)/gu, '$1');
+    if (result === before) break;
+  }
+  return result;
+}
+
+/**
+ * V682 POST-PROCESS (B): 한국어 조사 교정 (hydration 후 텍스트 대상)
+ * "철수과 SES" → "철수와 SES", "철수은" → "철수는"
+ * correctParticlesForNames를 확장: 모든 hydrated 이름 + 익명 이름 포함
+ */
+function fixPostHydrationParticles(text: string, hydratedNames: string[]): string {
+  const allNames = [...new Set(hydratedNames)];
+  const anonNames = [...ANONYMOUS_NAMES.male, ...ANONYMOUS_NAMES.female];
+  for (const an of anonNames) {
+    if (!allNames.includes(an)) allNames.push(an);
+  }
+
+  let result = text;
+
+  const PARTICLE_MAP: Record<string, { type: string; withBatchim: string; withoutBatchim: string }> = {
+    '과': { type: 'wa_gwa', withBatchim: '과', withoutBatchim: '와' },
+    '와': { type: 'wa_gwa', withBatchim: '과', withoutBatchim: '와' },
+    '은': { type: 'eun_neun', withBatchim: '은', withoutBatchim: '는' },
+    '는': { type: 'eun_neun', withBatchim: '은', withoutBatchim: '는' },
+    '이': { type: 'i_ga', withBatchim: '이', withoutBatchim: '가' },
+    '가': { type: 'i_ga', withBatchim: '이', withoutBatchim: '가' },
+    '을': { type: 'eul_reul', withBatchim: '을', withoutBatchim: '를' },
+    '를': { type: 'eul_reul', withBatchim: '을', withoutBatchim: '를' },
+  };
+
+  const sortedNames = [...allNames].filter(n => n && n.length > 0).sort((a, b) => b.length - a.length);
+  const particles = ['과', '와', '은', '는', '이', '가', '을', '를'];
+
+  for (const name of sortedNames) {
+    const escapedName = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const lastChar = name.charAt(name.length - 1);
+    const lastCharCode = lastChar.charCodeAt(0);
+    const isHangul = lastCharCode >= 0xAC00 && lastCharCode <= 0xD7A3;
+    const hasBatchim = isHangul ? (lastCharCode - 0xAC00) % 28 !== 0 : false;
+
+    for (const particle of particles) {
+      const info = PARTICLE_MAP[particle];
+      if (!info) continue;
+      const correct = hasBatchim ? info.withBatchim : info.withoutBatchim;
+      if (particle === correct) continue;
+
+      const pattern = new RegExp(`${escapedName}${particle}(?=[\\s,\\.\\!\\?의에한도만]|$)`, 'g');
+      result = result.replace(pattern, `${name}${correct}`);
+    }
+  }
+
+  return result;
+}
+
+/**
  * V645+V681: 전체 hydration 처리 - "나" 캐릭터, 그룹, 일반 캐릭터 모두 처리
  * V681: 읽을 때 복구 방식 - isGroup:false old share도 raw 멤버 실명 0 보장
  */
@@ -1223,6 +1287,19 @@ export function hydrateStoryWithSpecialHandling(
     console.warn('[V681] remaining placeholders found, force-cleaning:', unique.slice(0, 10).join(', '));
     result = result.replace(/\{\{CHAR_[^}]+\}\}/g, '');
   }
+
+  // === V682 POST-PROCESS (A): 연속 중복 토큰 제거 ===
+  // "철수 철수의 고백" → "철수의 고백"
+  result = collapseDuplicateTokens(result);
+
+  // === V682 POST-PROCESS (B): 한국어 조사 교정 ===
+  // "철수과" → "철수와", "철수은" → "철수는" 등
+  const allHydratedNames: string[] = [];
+  for (const char of characterMetadata) {
+    const ri = nameMap[char.charKey];
+    if (ri) allHydratedNames.push(ri);
+  }
+  result = fixPostHydrationParticles(result, allHydratedNames);
 
   console.log('[V681_VERIFY] remaining_placeholders=' + remainingPlaceholders.length);
   const uniqueOriginalNames = [...new Set(allOriginalMemberNames)];
