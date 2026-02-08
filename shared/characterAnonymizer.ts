@@ -4,7 +4,7 @@
 // 인물 정보에서 메타데이터 추출 및 익명화 템플릿 생성
 
 import type { CharacterMetadata, GenderType, AgeGroupType, OccupationType, CharacterRelationshipType, GroupMemberInfo } from './schema';
-import { isKpopGroupName, getGroupMembers, findKpopGroup, findGroupByMemberName, mapMembersToNewGroup, getGroupNameVariations, getAllMemberCandidates, getAllKpopNamesForScrubbing, ANONYMOUS_NAMES, MAX_STORY_MEMBERS } from './kpopGroups';
+import { isKpopGroupName, getGroupMembers, findKpopGroup, findGroupByMemberName, mapMembersToNewGroup, getGroupNameVariations, getAllMemberCandidates, getAllKpopNamesForScrubbing, ANONYMOUS_NAMES, MAX_STORY_MEMBERS, KPOP_GROUPS } from './kpopGroups';
 import { hydrateWithParticles } from './koreanParticles';
 
 // 성별 감지 키워드 맵
@@ -961,6 +961,22 @@ export function hydrateStoryWithSpecialHandling(
   let result = templateText;
   const allOriginalMemberNames: string[] = [];
 
+  // === V682 STEP 0: 템플릿에서 각 charKey의 requiredMembers 사전 계산 ===
+  const requiredMembersMap: Record<string, number> = {};
+  for (const char of characterMetadata) {
+    const memberRegex = new RegExp(`\\{\\{${char.charKey}_MEMBER_(\\d+)\\}\\}`, 'g');
+    let maxIdx = 0;
+    let m: RegExpExecArray | null;
+    while ((m = memberRegex.exec(templateText)) !== null) {
+      const idx = parseInt(m[1], 10);
+      if (idx > maxIdx) maxIdx = idx;
+    }
+    requiredMembersMap[char.charKey] = maxIdx;
+  }
+
+  const processedGroupNames: string[] = [];
+  const charGenderMap: Record<string, { gender: string; readerInput: string }> = {};
+
   for (const char of characterMetadata) {
     const readerInput = nameMap[char.charKey];
     if (!readerInput) continue;
@@ -988,8 +1004,10 @@ export function hydrateStoryWithSpecialHandling(
 
     const readerGroup = findKpopGroup(readerInput);
     const gender = char.gender === 'female' ? 'female' : 'male';
+    charGenderMap[char.charKey] = { gender, readerInput };
 
     if (originalGroup) {
+      processedGroupNames.push(originalGroup.name);
       for (const m of originalGroup.members) {
         allOriginalMemberNames.push(m.name);
         if (m.aliases) allOriginalMemberNames.push(...m.aliases);
@@ -1000,16 +1018,9 @@ export function hydrateStoryWithSpecialHandling(
     const charPlaceholderRegex = new RegExp(`\\{\\{${char.charKey}\\}\\}`, 'g');
     result = result.replace(charPlaceholderRegex, readerInput);
 
-    // === PHASE 2: {{CHAR_N_MEMBER_M}} 멤버 플레이스홀더 치환 ===
-    const memberSlotScanRegex = new RegExp(`\\{\\{${char.charKey}_MEMBER_(\\d+)\\}\\}`, 'g');
-    let maxMemberIndex = 0;
-    let slotMatch: RegExpExecArray | null;
-    while ((slotMatch = memberSlotScanRegex.exec(result)) !== null) {
-      const idx = parseInt(slotMatch[1], 10);
-      if (idx > maxMemberIndex) maxMemberIndex = idx;
-    }
-
-    const requiredMemberCount = maxMemberIndex;
+    // === PHASE 2: {{CHAR_N_MEMBER_M}} 멤버 플레이스홀더 치환 (V682 개선) ===
+    // V682: 템플릿 기반 requiredN 사용 (result 스캔 대신)
+    const requiredMemberCount = requiredMembersMap[char.charKey] || 0;
     const sortedOriginalMembers = originalGroup
       ? [...originalGroup.members].sort((a, b) => a.position - b.position)
       : [];
@@ -1022,10 +1033,13 @@ export function hydrateStoryWithSpecialHandling(
         for (let i = 0; i < Math.min(targetCount, sortedNew.length); i++) {
           fullMemberNames.push(sortedNew[i].name);
         }
-      } else if (!char.isGroup) {
+      } else {
+        // V682: K-POP 그룹이 아닌 경우 → member[1]=readerInput, member[2..N]=익명
+        // isGroup 여부와 무관하게 첫 번째 멤버는 readerInput
         fullMemberNames.push(readerInput);
       }
 
+      // 나머지를 ANONYMOUS_NAMES 풀에서 채움 (readerInput 중복 방지)
       const pool = gender === 'female' ? ANONYMOUS_NAMES.female : ANONYMOUS_NAMES.male;
       const usedSet = new Set(fullMemberNames);
       usedSet.add(readerInput);
@@ -1043,22 +1057,21 @@ export function hydrateStoryWithSpecialHandling(
         }
       }
 
-      if (requiredMemberCount > 0) {
-        for (let i = 0; i < requiredMemberCount; i++) {
-          const placeholder = `{{${char.charKey}_MEMBER_${i + 1}}}`;
-          const escapedPlaceholder = placeholder.replace(/[{}]/g, '\\$&');
-          result = result.replace(new RegExp(escapedPlaceholder, 'g'), fullMemberNames[i]);
-        }
+      // V682: requiredN 기준 for 루프로 멤버 플레이스홀더 치환
+      for (let i = 1; i <= requiredMemberCount; i++) {
+        const placeholder = `{{${char.charKey}_MEMBER_${i}}}`;
+        const escapedPlaceholder = placeholder.replace(/[{}]/g, '\\$&');
+        result = result.replace(new RegExp(escapedPlaceholder, 'g'), fullMemberNames[i - 1] || readerInput);
       }
     }
 
+    const memberSlotDetail = requiredMemberCount > 0
+      ? fullMemberNames.slice(0, requiredMemberCount).map((n, i) => `M${i + 1}=${n}`).join(',')
+      : 'none';
     const usedMembersBefore = char.usedMembers?.length ?? 0;
-    console.log(`[V681] charKey=${char.charKey} requiredCount=${requiredMemberCount} usedMembersBefore=${usedMembersBefore} usedMembersAfter=${fullMemberNames.length} isGroup=${!!char.isGroup} readerGroupFound=${!!readerGroup} originalGroup=${originalGroup?.name ?? 'none'}`);
+    console.log(`[V682] charKey=${char.charKey} requiredN=${requiredMemberCount} filledN=${fullMemberNames.length} usedMembersBefore=${usedMembersBefore} isGroup=${!!char.isGroup} readerGroupFound=${!!readerGroup} originalGroup=${originalGroup?.name ?? 'none'} memberSlots=[${memberSlotDetail}]`);
 
     // === PHASE 3: Raw 멤버 실명 후처리 (isGroup 여부 무관) ===
-    // V681.3: position-based 매핑 (MEMBER 플레이스홀더와 동일 순서 보장)
-    // 익명화 단계에서 MEMBER_N은 position 순서로 감지된 멤버에 할당됨
-    // → Phase 2와 Phase 3 모두 position 순서 기준으로 매핑하면 일관성 보장
     if (originalGroup && sortedOriginalMembers.length > 0) {
       const replacements: Array<{ from: string; to: string }> = [];
       for (let i = 0; i < sortedOriginalMembers.length; i++) {
@@ -1076,10 +1089,20 @@ export function hydrateStoryWithSpecialHandling(
         }
       }
 
+      // Phase 3: 그룹명 variations 치환 (원본 그룹 aliases)
       const groupVariations = getGroupNameVariations(originalGroup.name);
       for (const variation of groupVariations) {
         if (variation !== readerInput) {
           replacements.push({ from: variation, to: readerInput });
+        }
+      }
+
+      // V682 (4): 메타데이터 nameVariations도 포함 (Phase 3 안전망)
+      if (char.nameVariations) {
+        for (const v of char.nameVariations) {
+          if (v !== readerInput && !groupVariations.includes(v)) {
+            replacements.push({ from: v, to: readerInput });
+          }
         }
       }
 
@@ -1092,6 +1115,39 @@ export function hydrateStoryWithSpecialHandling(
       const escapedOriginal = char.originalName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       result = result.replace(new RegExp(escapedOriginal, 'g'), readerInput);
     }
+  }
+
+  // === V682 (4): 고아 그룹명 국소 cleanup ===
+  // Phase 1/2/3에서 처리되지 않은 K-POP 그룹명만 스캔 (멤버 이름 제외)
+  // 성별 기준으로 가장 가까운 charKey의 readerInput으로 치환
+  const processedSet = new Set(processedGroupNames);
+  const orphanReplacements: Array<{ from: string; to: string }> = [];
+  for (const group of KPOP_GROUPS) {
+    if (processedSet.has(group.name)) continue;
+    const groupGender = group.gender === 'female' ? 'female' : 'male';
+    const matchingChar = Object.entries(charGenderMap).find(([, v]) => v.gender === groupGender);
+    if (!matchingChar) continue;
+    const targetReaderInput = matchingChar[1].readerInput;
+
+    const groupNameCandidates = [group.name];
+    if (group.nameEn) groupNameCandidates.push(group.nameEn);
+    for (const alias of group.aliases) groupNameCandidates.push(alias);
+
+    for (const candidate of groupNameCandidates) {
+      if (candidate.length < 2) continue;
+      const regex = buildHydrationRegex(candidate);
+      if (regex.test(result)) {
+        orphanReplacements.push({ from: candidate, to: targetReaderInput });
+      }
+    }
+  }
+  if (orphanReplacements.length > 0) {
+    orphanReplacements.sort((a, b) => b.from.length - a.from.length);
+    for (const { from, to } of orphanReplacements) {
+      const regex = buildHydrationRegex(from);
+      result = result.replace(regex, to);
+    }
+    console.log(`[V682_ORPHAN] ${orphanReplacements.length} orphan group names cleaned: ${orphanReplacements.slice(0, 5).map(r => '"' + r.from + '"→"' + r.to + '"').join(', ')}`);
   }
 
   // === PHASE 4: Cross-group 이름 누수 방지 (V681.3) ===
