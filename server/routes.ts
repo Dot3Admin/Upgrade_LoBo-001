@@ -26605,7 +26605,7 @@ ${message || `Tell me about ${ticker}.`}
         location: new Set(['office', 'school', 'fantasy', 'entertainment', 'custom']),
         era: new Set(['modern', 'past', 'future', 'custom']),
         trigger: new Set(['regression', 'possession', 'amnesia', 'isekai', 'reincarnation', 'time_slip', 'superpower', 'overpowered', 'disguise', 'terminal', 'prophecy', 'custom']),
-        trope: new Set(['fake_dating', 'love_triangle', 'contract', 'alpha_omega', 'guideverse', 'nameverse', 'custom']),
+        trope: new Set(['fake_dating', 'love_triangle', 'contract', 'alpha_omega', 'guideverse', 'nameverse', 'school', 'custom']),
         mood: new Set(['sweet', 'angsty', 'lighthearted', 'absurd', 'tense', 'dreamy', 'custom']),
         style: new Set(['descriptive', 'dialogue', 'inner_monologue', 'cinematic', 'first_person', 'omniscient', 'custom']),
       };
