@@ -903,11 +903,8 @@ export function replaceGroupName(
 }
 
 /**
- * V645: 전체 hydration 처리 - "나" 캐릭터, 그룹, 일반 캐릭터 모두 처리
- * @param templateText 익명화된 템플릿 또는 원본 텍스트
- * @param characterMetadata 캐릭터 메타데이터 배열
- * @param nameMap 캐릭터 키 → 독자 입력값 매핑
- * @returns 최종 치환된 텍스트
+ * V645+V681: 전체 hydration 처리 - "나" 캐릭터, 그룹, 일반 캐릭터 모두 처리
+ * V681: 읽을 때 복구 방식 - isGroup:false old share도 raw 멤버 실명 0 보장
  */
 export function hydrateStoryWithSpecialHandling(
   templateText: string,
@@ -915,132 +912,157 @@ export function hydrateStoryWithSpecialHandling(
   nameMap: Record<string, string>
 ): string {
   let result = templateText;
-  
+  const allOriginalMemberNames: string[] = [];
+
   for (const char of characterMetadata) {
     const readerInput = nameMap[char.charKey];
     if (!readerInput) continue;
-    
+
     if (char.isSelfInsert) {
-      // V645: "나" 캐릭터 특별 처리
       if (char.actualNameInStory) {
-        // actualNameInStory가 있으면 그 이름을 독자 입력값으로 치환
         result = replaceSelfInsertName(result, char.actualNameInStory, readerInput);
       }
-      
-      // V645: 제목의 "나(이름)" 패턴 처리 - "나" 유지, 괄호 안 이름만 교체
-      // 패턴: 나(임의이름) → 나(독자입력이름)
       const selfInsertTitlePattern = /나\(([^)]+)\)/g;
       result = result.replace(selfInsertTitlePattern, `나(${readerInput})`);
-      
-      // 영어 버전: me(name) → me(readerInput)
       const selfInsertTitlePatternEn = /\bme\(([^)]+)\)/gi;
       result = result.replace(selfInsertTitlePatternEn, `me(${readerInput})`);
-    } else if (char.isGroup) {
-      const groupPlaceholderRegex = new RegExp(`\\{\\{${char.charKey}\\}\\}`, 'g');
-      result = result.replace(groupPlaceholderRegex, readerInput);
-      
-      const memberSlotRegex = new RegExp(`\\{\\{${char.charKey}_MEMBER_(\\d+)\\}\\}`, 'g');
-      let maxMemberIndex = 0;
-      let slotMatch: RegExpExecArray | null;
-      while ((slotMatch = memberSlotRegex.exec(result)) !== null) {
-        const idx = parseInt(slotMatch[1], 10);
-        if (idx > maxMemberIndex) maxMemberIndex = idx;
+      continue;
+    }
+
+    // === V681: 원본 그룹 감지 (isGroup 여부와 무관) ===
+    let originalGroup = char.groupName ? findKpopGroup(char.groupName) : null;
+    if (!originalGroup && char.originalName) originalGroup = findKpopGroup(char.originalName);
+    if (!originalGroup && char.nameVariations) {
+      for (const v of char.nameVariations) {
+        originalGroup = findKpopGroup(v);
+        if (originalGroup) break;
       }
-      const requiredMemberCount = maxMemberIndex;
+    }
+
+    const readerGroup = findKpopGroup(readerInput);
+    const gender = char.gender === 'female' ? 'female' : 'male';
+
+    if (originalGroup) {
+      for (const m of originalGroup.members) {
+        allOriginalMemberNames.push(m.name);
+        if (m.aliases) allOriginalMemberNames.push(...m.aliases);
+      }
+    }
+
+    // === PHASE 1: {{CHAR_N}} 그룹명/캐릭터명 플레이스홀더 치환 ===
+    const charPlaceholderRegex = new RegExp(`\\{\\{${char.charKey}\\}\\}`, 'g');
+    result = result.replace(charPlaceholderRegex, readerInput);
+
+    // === PHASE 2: {{CHAR_N_MEMBER_M}} 멤버 플레이스홀더 치환 ===
+    const memberSlotScanRegex = new RegExp(`\\{\\{${char.charKey}_MEMBER_(\\d+)\\}\\}`, 'g');
+    let maxMemberIndex = 0;
+    let slotMatch: RegExpExecArray | null;
+    while ((slotMatch = memberSlotScanRegex.exec(result)) !== null) {
+      const idx = parseInt(slotMatch[1], 10);
+      if (idx > maxMemberIndex) maxMemberIndex = idx;
+    }
+
+    const requiredMemberCount = maxMemberIndex;
+    const sortedOriginalMembers = originalGroup
+      ? [...originalGroup.members].sort((a, b) => a.position - b.position)
+      : [];
+    const targetCount = Math.max(requiredMemberCount, sortedOriginalMembers.length);
+    const fullMemberNames: string[] = [];
+
+    if (targetCount > 0) {
+      if (readerGroup) {
+        const sortedNew = [...readerGroup.members].sort((a, b) => a.position - b.position);
+        for (let i = 0; i < Math.min(targetCount, sortedNew.length); i++) {
+          fullMemberNames.push(sortedNew[i].name);
+        }
+      } else if (!char.isGroup) {
+        fullMemberNames.push(readerInput);
+      }
+
+      const pool = gender === 'female' ? ANONYMOUS_NAMES.female : ANONYMOUS_NAMES.male;
+      const usedSet = new Set(fullMemberNames);
+      usedSet.add(readerInput);
+      let poolIdx = 0;
+      while (fullMemberNames.length < targetCount) {
+        if (poolIdx < pool.length) {
+          const candidate = pool[poolIdx];
+          if (!usedSet.has(candidate)) {
+            fullMemberNames.push(candidate);
+            usedSet.add(candidate);
+          }
+          poolIdx++;
+        } else {
+          fullMemberNames.push('멤버' + (fullMemberNames.length + 1));
+        }
+      }
+
       if (requiredMemberCount > 0) {
-        const gender = char.gender === 'female' ? 'female' : 'male';
-        const memberNames: string[] = [];
-        
-        if (char.usedMembers && char.usedMembers.length > 0) {
-          const memberMapping = mapMembersToNewGroup(char.usedMembers, readerInput);
-          for (let i = 0; i < char.usedMembers.length; i++) {
-            const mapped = memberMapping[char.usedMembers[i].name] || char.usedMembers[i].name;
-            memberNames.push(mapped);
-          }
-        }
-        
-        if (memberNames.length < requiredMemberCount) {
-          const pool = gender === 'female' ? ANONYMOUS_NAMES.female : ANONYMOUS_NAMES.male;
-          const usedSet = new Set(memberNames);
-          let poolIdx = 0;
-          while (memberNames.length < requiredMemberCount) {
-            if (poolIdx < pool.length) {
-              const candidate = pool[poolIdx];
-              if (!usedSet.has(candidate)) {
-                memberNames.push(candidate);
-                usedSet.add(candidate);
-              }
-              poolIdx++;
-            } else {
-              memberNames.push(readerInput + '_' + (memberNames.length + 1));
-            }
-          }
-        }
-        
         for (let i = 0; i < requiredMemberCount; i++) {
           const placeholder = `{{${char.charKey}_MEMBER_${i + 1}}}`;
-          const replacement = memberNames[i] || readerInput;
           const escapedPlaceholder = placeholder.replace(/[{}]/g, '\\$&');
-          result = result.replace(new RegExp(escapedPlaceholder, 'g'), replacement);
+          result = result.replace(new RegExp(escapedPlaceholder, 'g'), fullMemberNames[i]);
         }
       }
-      
-      if (char.groupName) {
-        // V680.3: 모든 멤버의 name + aliases를 사용하여 backward compat 치환
-        const memberCandidates = getAllMemberCandidates(char.groupName);
-        if (memberCandidates.length > 0) {
-          const allMemberMapping = mapMembersToNewGroup(
-            memberCandidates.map(mc => ({ name: mc.member.name, gender: mc.member.gender, position: mc.member.position })),
-            readerInput
-          );
-          
-          // 모든 멤버의 모든 별칭을 길이순으로 정렬하여 치환
-          const allReplacements: Array<{ from: string; to: string }> = [];
-          for (const { member, candidates } of memberCandidates) {
-            const newName = allMemberMapping[member.name];
-            if (newName && newName !== member.name) {
-              for (const candidate of candidates) {
-                allReplacements.push({ from: candidate, to: newName });
-              }
+    }
+
+    const usedMembersBefore = char.usedMembers?.length ?? 0;
+    console.log(`[V681] charKey=${char.charKey} requiredCount=${requiredMemberCount} usedMembersBefore=${usedMembersBefore} usedMembersAfter=${fullMemberNames.length} isGroup=${!!char.isGroup} readerGroupFound=${!!readerGroup} originalGroup=${originalGroup?.name ?? 'none'}`);
+
+    // === PHASE 3: Raw 멤버 실명 후처리 (isGroup 여부 무관) ===
+    if (originalGroup && sortedOriginalMembers.length > 0) {
+      const replacements: Array<{ from: string; to: string }> = [];
+      for (let i = 0; i < sortedOriginalMembers.length; i++) {
+        const member = sortedOriginalMembers[i];
+        const newName = fullMemberNames[i] || fullMemberNames[fullMemberNames.length - 1] || readerInput;
+        if (member.name !== newName) {
+          replacements.push({ from: member.name, to: newName });
+        }
+        if (member.aliases) {
+          for (const alias of member.aliases) {
+            if (alias !== newName && alias !== member.name) {
+              replacements.push({ from: alias, to: newName });
             }
           }
-          // 긴 이름부터 치환
-          allReplacements.sort((a, b) => b.from.length - a.from.length);
-          for (const { from, to } of allReplacements) {
-            const memberRegex = buildMemberRegex(from);
-            result = result.replace(memberRegex, to);
-          }
-        }
-        
-        if (char.originalName && char.originalName !== readerInput) {
-          const escapedOriginal = char.originalName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-          result = result.replace(new RegExp(escapedOriginal, 'g'), readerInput);
-        }
-        
-        const groupVariations = getGroupNameVariations(char.groupName);
-        for (const variation of groupVariations) {
-          if (variation !== readerInput) {
-            const groupRegex = buildMemberRegex(variation);
-            result = result.replace(groupRegex, readerInput);
-          }
         }
       }
-    } else {
-      // 일반 캐릭터는 hydrateWithParticles에서 처리하므로 여기서는 스킵
-      // (조사 처리를 위해 마지막에 hydrateWithParticles로 일괄 처리)
+
+      const groupVariations = getGroupNameVariations(originalGroup.name);
+      for (const variation of groupVariations) {
+        if (variation !== readerInput) {
+          replacements.push({ from: variation, to: readerInput });
+        }
+      }
+
+      replacements.sort((a, b) => b.from.length - a.from.length);
+      for (const { from, to } of replacements) {
+        const regex = buildMemberRegex(from);
+        result = result.replace(regex, to);
+      }
+    } else if (char.originalName && char.originalName !== readerInput) {
+      const escapedOriginal = char.originalName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      result = result.replace(new RegExp(escapedOriginal, 'g'), readerInput);
     }
   }
-  
-  // V653: 마지막에 hydrateWithParticles로 남은 플레이스홀더 + 조사 처리
-  // 일반 캐릭터의 {{CHAR_N}}과 조사가 붙은 {{CHAR_N}}와/과 등 모두 처리
+
   result = hydrateWithParticles(result, nameMap);
-  
+
   const remainingPlaceholders = result.match(/\{\{CHAR_[^}]+\}\}/g) || [];
   if (remainingPlaceholders.length > 0) {
     const unique = [...new Set(remainingPlaceholders)];
-    console.warn('[HYDRATE] remaining placeholders found, force-cleaning:', unique.slice(0, 10).join(', '));
+    console.warn('[V681] remaining placeholders found, force-cleaning:', unique.slice(0, 10).join(', '));
     result = result.replace(/\{\{CHAR_[^}]+\}\}/g, '');
   }
-  
+
+  console.log('[V681_VERIFY] remaining_placeholders=' + remainingPlaceholders.length);
+  const uniqueOriginalNames = [...new Set(allOriginalMemberNames)];
+  let rawNameCount = 0;
+  for (const name of uniqueOriginalNames) {
+    if (name.length < 2) continue;
+    const regex = buildMemberRegex(name);
+    const matches = result.match(regex);
+    if (matches) rawNameCount += matches.length;
+  }
+  console.log('[V681_VERIFY] raw_original_name_count=' + rawNameCount);
+
   return result;
 }

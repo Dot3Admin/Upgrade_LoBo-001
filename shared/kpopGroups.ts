@@ -381,6 +381,34 @@ export const KPOP_GROUPS: KpopGroup[] = [
       { name: '한유진', nameEn: 'Han Yujin', gender: 'male', position: 9 },
     ],
   },
+  {
+    name: '갓세븐',
+    nameEn: 'GOT7',
+    aliases: ['got7', 'GOT7', '갓세'],
+    gender: 'male',
+    active: true,
+    members: [
+      { name: '재범', nameEn: 'JB', gender: 'male', position: 1, aliases: ['임재범', 'JB', 'Jaebeom', 'JAY B'] },
+      { name: '마크', nameEn: 'Mark', gender: 'male', position: 2, aliases: ['마크 투안', 'Mark Tuan'] },
+      { name: '잭슨', nameEn: 'Jackson', gender: 'male', position: 3, aliases: ['잭슨 왕', 'Jackson Wang'] },
+      { name: '진영', nameEn: 'Jinyoung', gender: 'male', position: 4, aliases: ['박진영', 'Park Jinyoung'] },
+      { name: '영재', nameEn: 'Youngjae', gender: 'male', position: 5, aliases: ['최영재', 'Choi Youngjae'] },
+      { name: '뱀뱀', nameEn: 'BamBam', gender: 'male', position: 6, aliases: ['뱀뱀'] },
+      { name: '유겸', nameEn: 'Yugyeom', gender: 'male', position: 7, aliases: ['김유겸', 'Kim Yugyeom'] },
+    ],
+  },
+  {
+    name: 'S.E.S.',
+    nameEn: 'S.E.S.',
+    aliases: ['SES', 'ses', 'S.E.S', '에스이에스'],
+    gender: 'female',
+    active: false,
+    members: [
+      { name: '바다', nameEn: 'Bada', gender: 'female', position: 1, aliases: ['최성희', 'Bada'] },
+      { name: '유진', nameEn: 'Eugene', gender: 'female', position: 2, aliases: ['김유진', 'Eugene'] },
+      { name: '슈', nameEn: 'Shoo', gender: 'female', position: 3, aliases: ['유수영', 'Shoo'] },
+    ],
+  },
 ];
 
 // 익명 이름 풀 (멤버 수 부족 시 사용)
