@@ -305,7 +305,8 @@ export function extractAllCharacterMetadata(characters: string[]): CharacterMeta
       }
       
       if (sameGroupIndices.length >= 2) {
-        const usedMembers: GroupMemberInfo[] = sameGroupIndices.map(idx => {
+        const cappedIndices = sameGroupIndices.slice(0, MAX_STORY_MEMBERS);
+        const usedMembers: GroupMemberInfo[] = cappedIndices.map(idx => {
           const ml = findGroupByMemberName(rawMetadata[idx].displayName);
           return {
             name: ml!.member.name,
