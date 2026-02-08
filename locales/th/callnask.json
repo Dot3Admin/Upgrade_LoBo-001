@@ -36,7 +36,8 @@
     "addMe": "เพิ่มฉัน",
     "setProfile": "ตั้งค่าโปรไฟล์ของฉัน",
     "noParticipants": "ไม่มีผู้เข้าร่วม",
-    "me": "ฉัน"
+    "me": "ฉัน",
+    "editProfile": "แก้ไขโปรไฟล์"
   },
   "options": {
     "relationship": "ความสัมพันธ์",
@@ -438,7 +439,76 @@
   "myDeluHome": {
     "cardTitle": "ใส่ชื่อตัวละคร<sup>*</sup>",
     "cardTitleShort": "ตัวละคร<sup>*</sup>",
-    "inputHelperText": "💡 2명 이상 필수 · 쉼표(,)나 엔터로 구분"
+    "inputPlaceholder": "เช่น มินจี, อเล็กซ์, ดร.เฉิน",
+    "inputHelperText": "💡 ต้องมี 2 ขึ้นไป · คอมม่าหรือ Enter เพื่อเพิ่ม",
+    "genreTitle": "เลือกบรรยากาศ",
+    "genreDetailTitle": "ปรับแต่งบรรยากาศ",
+    "plotTitle": "อยากดูตัวอย่างไหม?",
+    "storageButton": "ฟิคของฉัน",
+    "createButton": "เปลี่ยนจินตนาการเป็นฟิค",
+    "creatingButton": "กำลังสร้างฟิคของคุณ...",
+    "onboarding": {
+      "noCharacters": "ใครอยู่ในหัวคุณ?\nพิมพ์ชื่อพวกเขา\nแล้ว <span class=\"font-bold text-purple-300\">จินตนาการ</span> ของคุณจะกลายเป็นฟิค",
+      "hasCharacters": "บรรยากาศแบบไหน?\n<span class=\"font-bold text-purple-300\">เลือกแนว</span> แล้ว\nดูเรื่องราวของคุณเป็นรูปเป็นร่าง",
+      "hasCharactersWithMe": "<span class=\"font-bold text-purple-300\">เพิ่ม 'ฉัน'</span> เพื่อเข้าร่วมเรื่องราว\nแล้วทำให้เป็นเรื่องของคุณ",
+      "oneCharacterNoMe": "<span class=\"font-bold text-purple-300\">เพิ่ม 'ฉัน'</span> เพื่อเข้าร่วมเรื่องราว\nแล้วทำให้เป็นเรื่องของคุณ",
+      "oneCharacterWithMe": "คุณคือ<span class=\"font-bold text-purple-300\">ตัวเอก</span>!\nตอนนี้เพิ่มคนที่ทำให้\nหัวใจคุณเต้นแรง",
+      "inputPlaceholderOneChar": "ต้องมี 2 คนถึงจะเริ่มได้"
+    },
+    "settings": {
+      "relationship": "ความสัมพันธ์",
+      "location": "ฉาก",
+      "era": "ยุคสมัย",
+      "trigger": "จุดเริ่มต้น",
+      "trope": "โทรป",
+      "mood": "โทน",
+      "style": "สไตล์การเขียน",
+      "customInput": "กำหนดเอง",
+      "customInputPlaceholder": "พิมพ์ของคุณเอง..."
+    },
+    "plot": {
+      "generating": "กำลังสร้างพล็อต...",
+      "generatingStory": "กำลังสร้างเรื่องราวของ {{characters}}",
+      "summaryLabel": "เปิดเรื่อง",
+      "summaryPlaceholder": "สรุปจุดเริ่มต้นและฉากหลังของนิยายใน 1-2 ประโยค",
+      "keySceneLabel": "ช่วงเวลาสำคัญ",
+      "keyScenePlaceholder": "บรรยายไฮไลท์ทางอารมณ์/กายภาพที่น่าตื่นเต้นที่สุด",
+      "tensionLabel": "บรรยากาศและความร้อน",
+      "tensionPlaceholder": "กำหนดสีอารมณ์และความเข้มข้นที่ครอบงำเรื่องราวทั้งหมด"
+    },
+    "presetDescription": {
+      "relationship": {
+        "hatred": "เกลียดกันจนอยากกิน",
+        "rivals": "คู่แข่งกัน",
+        "first_love": "รักแรกของ",
+        "ex": "แฟนเก่าของ",
+        "unrequited": "รักข้างเดียวของ",
+        "lifesaver": "ผู้ช่วยชีวิตกับ",
+        "arranged_marriage": "คลุมถุงชนของ",
+        "mentor_student": "อาจารย์กับลูกศิษย์ของ"
+      },
+      "trigger": {
+        "regression": "เริ่มต้นด้วยการย้อนเวลา",
+        "possession": "เริ่มต้นด้วยการเข้าสิง",
+        "amnesia": "เริ่มต้นด้วยความจำเสื่อม",
+        "isekai": "เริ่มต้นด้วยข้ามโลก",
+        "time_slip": "เริ่มต้นด้วยไทม์สลิป",
+        "reincarnation": "เริ่มต้นด้วยเกิดใหม่",
+        "terminal": "เริ่มต้นด้วยป่วยหนัก",
+        "prophecy": "เริ่มต้นด้วยคำทำนาย",
+        "superpower": "เริ่มต้นด้วยพลังตื่น",
+        "disguise": "เริ่มต้นด้วยปลอมตัว"
+      },
+      "trope": {
+        "fake_dating": "โทรปแกล้งคบ",
+        "contract": "โทรปสัญญา",
+        "love_triangle": "โทรปรักสามเส้า",
+        "alpha_omega": "โทรปโอเมกาเวิร์ส",
+        "guideverse": "โทรปไกด์เวิร์ส",
+        "nameverse": "โทรปเนมเวิร์ส",
+        "overpowered": "โทรปพระเอก OP"
+      }
+    }
   },
   "genrePresets": {
     "genrePreset1": "โรแมนติกวัยเรียนสดใสของ {{인물1}} กับ {{인물2}}",
@@ -579,6 +649,113 @@
       "edo": "ยุคเอโดะ",
       "war": "สงคราม",
       "past": "อดีต"
+    }
+  },
+  "scenarioOptions": {
+    "common": {
+      "custom": "กำหนดเอง"
+    },
+    "genre": {
+      "romance": "โรแมนซ์",
+      "possession": "เข้าสิง / สลับร่าง",
+      "regression": "ย้อนเวลา / โอกาสที่สอง",
+      "office": "ออฟฟิศ / ที่ทำงาน",
+      "school": "โรงเรียน / สถาบัน",
+      "fantasy": "แฟนตาซี",
+      "comedy": "คอมเมดี้ / แครก",
+      "other": "อื่นๆ"
+    },
+    "relationship": {
+      "hatred": "จากศัตรูเป็นคนรัก",
+      "rivals": "คู่แข่ง",
+      "ex": "แฟนเก่า",
+      "unrequited": "รักข้างเดียว",
+      "first_love": "รักแรก",
+      "arranged_marriage": "คลุมถุงชน",
+      "mentor_student": "อาจารย์/ลูกศิษย์",
+      "lifesaver": "หนี้ชีวิต / ผู้ช่วยชีวิต"
+    },
+    "location": {
+      "office": "ออฟฟิศ",
+      "school": "โรงเรียน",
+      "university": "แคมปัสมหาวิทยาลัย",
+      "entertainment": "วงการบันเทิง",
+      "fantasy": "โลกแฟนตาซี",
+      "neighborhood": "เมืองเล็ก / ชานเมือง",
+      "studio": "สตูดิโอ",
+      "backstage": "หลังเวที",
+      "broadcast_station": "สถานีโทรทัศน์",
+      "concert_hall": "ห้องคอนเสิร์ต",
+      "mansion": "คฤหาสน์",
+      "palace": "วัง"
+    },
+    "time": {
+      "modern": "ยุคปัจจุบัน",
+      "past": "ย้อนยุค",
+      "future": "อนาคต / ไซไฟ"
+    },
+    "hook": {
+      "regression": "ย้อนเวลา / รีไวด์",
+      "possession": "เข้าสิงร่าง",
+      "reincarnation": "เกิดใหม่",
+      "isekai": "ข้ามโลก / อิเซไก",
+      "time_slip": "ไทม์สลิป",
+      "amnesia": "ความจำเสื่อม",
+      "terminal": "ป่วยระยะสุดท้าย",
+      "prophecy": "คำทำนาย",
+      "superpower": "พลังตื่น",
+      "overpowered": "ตัวเอก OP",
+      "disguise": "ปลอมตัว / แฝงตัว"
+    },
+    "trope": {
+      "love_triangle": "รักสามเส้า",
+      "fake_dating": "แกล้งคบ",
+      "contract": "สัญญา",
+      "alpha_omega": "อัลฟ่า/โอเมก้า",
+      "guideverse": "ไกด์เวิร์ส",
+      "nameverse": "เนมเวิร์ส",
+      "overpowered": "OP",
+      "school": "รักในโรงเรียน",
+      "campus": "แคมปัส",
+      "rivals": "คู่แข่ง",
+      "slice_of_life": "ชีวิตประจำวัน",
+      "melodrama": "เมโลดราม่า",
+      "childhood_friends": "เพื่อนสมัยเด็ก",
+      "mentor_student": "อาจารย์และลูกศิษย์",
+      "neighbor": "เพื่อนบ้าน",
+      "hatred": "จากศัตรูเป็นคนรัก",
+      "fate": "พรหมลิขิต",
+      "scandal": "สแกนดัล",
+      "disguise": "ปลอมตัว",
+      "possession": "เข้าสิง",
+      "isekai": "อิเซไก",
+      "regression": "ย้อนเวลา",
+      "unrequited": "รักข้างเดียว",
+      "secret_relationship": "ความสัมพันธ์ลับ",
+      "reincarnation": "เกิดใหม่",
+      "competition": "แข่งขัน",
+      "secret_identity": "ซ่อนตัวตน",
+      "virtual_reality": "โลกเสมือน",
+      "reunion": "พบกันอีกครั้ง",
+      "fan_and_star": "แฟนกับสตาร์",
+      "mystery": "ปริศนา",
+      "omegaverse": "โอเมกาเวิร์ส"
+    },
+    "tone": {
+      "sweet": "หวาน",
+      "angsty": "เจ็บปวด",
+      "lighthearted": "เบาสบาย",
+      "absurd": "ไร้สาระ",
+      "tense": "ตึงเครียด",
+      "dreamy": "เพ้อฝัน"
+    },
+    "style": {
+      "descriptive": "เน้นบรรยาย",
+      "dialogue": "เน้นบทสนทนา",
+      "inner_monologue": "บทพูดภายใน",
+      "cinematic": "แบบภาพยนตร์",
+      "first_person": "มุมมองบุคคลที่หนึ่ง",
+      "omniscient": "มุมมองรอบรู้"
     }
   }
 }

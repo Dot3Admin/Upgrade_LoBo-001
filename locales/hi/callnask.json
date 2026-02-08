@@ -36,7 +36,8 @@
     "addMe": "मुझे जोड़ें",
     "setProfile": "मेरी प्रोफाइल सेट करें",
     "noParticipants": "कोई प्रतिभागी नहीं",
-    "me": "मैं"
+    "me": "मैं",
+    "editProfile": "प्रोफ़ाइल संपादित करें"
   },
   "options": {
     "relationship": "संबंध",
@@ -436,9 +437,78 @@
     "processing": "प्रोसेसिंग..."
   },
   "myDeluHome": {
-    "cardTitle": "पात्रों के नाम दर्ज करें<sup>*</sup>",
-    "cardTitleShort": "पात्र<sup>*</sup>",
-    "inputHelperText": "💡 2명 이상 필수 · 쉼표(,)나 엔터로 구분"
+    "cardTitle": "कैरेक्टर के नाम दर्ज करें<sup>*</sup>",
+    "cardTitleShort": "कैरेक्टर<sup>*</sup>",
+    "inputPlaceholder": "जैसे, मिनजी, एलेक्स, डॉ. चेन",
+    "inputHelperText": "💡 कम से कम 2 · कॉमा या Enter से जोड़ें",
+    "genreTitle": "वाइब चुनें",
+    "genreDetailTitle": "वाइब को बेहतर करें",
+    "plotTitle": "एक झलक देखना चाहते हैं?",
+    "storageButton": "मेरी फिक्स",
+    "createButton": "मेरी कल्पना को फिक बनाओ",
+    "creatingButton": "आपकी फिक बनाई जा रही है...",
+    "onboarding": {
+      "noCharacters": "आपके दिमाग में कौन रहता है?\nउनके नाम लिखें,\nऔर आपकी <span class=\"font-bold text-purple-300\">कल्पना</span> फिक बन जाएगी।",
+      "hasCharacters": "वाइब क्या है?\n<span class=\"font-bold text-purple-300\">एक जॉनर चुनें</span> और\nअपनी कहानी को आकार लेते देखें।",
+      "hasCharactersWithMe": "<span class=\"font-bold text-purple-300\">'मैं' जोड़ें</span> कहानी में शामिल होने\nऔर इसे अपनी कहानी बनाने के लिए।",
+      "oneCharacterNoMe": "<span class=\"font-bold text-purple-300\">'मैं' जोड़ें</span> कहानी में शामिल होने\nऔर इसे अपनी कहानी बनाने के लिए।",
+      "oneCharacterWithMe": "आप <span class=\"font-bold text-purple-300\">मुख्य किरदार</span> हैं!\nअब उसे जोड़ें जो आपके\nदिल की धड़कन बढ़ाए।",
+      "inputPlaceholderOneChar": "असली बनाने के लिए 2 चाहिए"
+    },
+    "settings": {
+      "relationship": "रिश्ता",
+      "location": "सेटिंग",
+      "era": "समयरेखा",
+      "trigger": "हुक",
+      "trope": "ट्रोप्स",
+      "mood": "टोन",
+      "style": "लेखन शैली",
+      "customInput": "कस्टम",
+      "customInputPlaceholder": "अपना खुद का लिखें..."
+    },
+    "plot": {
+      "generating": "प्लॉट बनाया जा रहा है...",
+      "generatingStory": "{{characters}} की कहानी बनाई जा रही है",
+      "summaryLabel": "शुरुआत",
+      "summaryPlaceholder": "चयनित पात्रों, जॉनर और स्थान के आधार पर 1-2 वाक्यों में सारांशित करें।",
+      "keySceneLabel": "वो पल",
+      "keyScenePlaceholder": "सबसे प्रतीक्षित भावनात्मक/शारीरिक हाइलाइट का जीवंत वर्णन करें।",
+      "tensionLabel": "वाइब और हीट",
+      "tensionPlaceholder": "पूरी कहानी पर हावी भावनात्मक रंग और तीव्रता को परिभाषित करें।"
+    },
+    "presetDescription": {
+      "relationship": {
+        "hatred": "एक-दूसरे से नफरत करने वाले",
+        "rivals": "प्रतिद्वंद्वी",
+        "first_love": "पहले प्यार के",
+        "ex": "पूर्व प्रेमी/प्रेमिका के",
+        "unrequited": "एकतरफा प्यार के",
+        "lifesaver": "जान बचाने वाले के साथ",
+        "arranged_marriage": "अरेंज्ड मैरिज के",
+        "mentor_student": "गुरु और शिष्य के"
+      },
+      "trigger": {
+        "regression": "पुनरागमन से शुरू होने वाला",
+        "possession": "शरीर कब्ज़े से शुरू होने वाला",
+        "amnesia": "स्मृतिलोप से शुरू होने वाला",
+        "isekai": "इसेकाई से शुरू होने वाला",
+        "time_slip": "टाइम स्लिप से शुरू होने वाला",
+        "reincarnation": "पुनर्जन्म से शुरू होने वाला",
+        "terminal": "लाइलाज बीमारी से शुरू होने वाला",
+        "prophecy": "भविष्यवाणी से शुरू होने वाला",
+        "superpower": "शक्ति जागरण से शुरू होने वाला",
+        "disguise": "भेष बदलकर शुरू होने वाला"
+      },
+      "trope": {
+        "fake_dating": "नकली डेटिंग ट्रोप",
+        "contract": "अनुबंध ट्रोप",
+        "love_triangle": "लव ट्राइएंगल ट्रोप",
+        "alpha_omega": "ओमेगावर्स ट्रोप",
+        "guideverse": "गाइडवर्स ट्रोप",
+        "nameverse": "नेमवर्स ट्रोप",
+        "overpowered": "OP नायक ट्रोप"
+      }
+    }
   },
   "genrePresets": {
     "genrePreset1": "{{인물1}} और {{인물2}} का ताज़ा स्कूल रोमांस",
@@ -579,6 +649,113 @@
       "edo": "एदो काल",
       "war": "युद्ध काल",
       "past": "अतीत"
+    }
+  },
+  "scenarioOptions": {
+    "common": {
+      "custom": "कस्टम"
+    },
+    "genre": {
+      "romance": "रोमांस",
+      "possession": "बॉडी स्वैप / पोजेशन",
+      "regression": "टाइम ट्रैवल / दूसरा मौका",
+      "office": "ऑफिस / कार्यस्थल",
+      "school": "स्कूल / एकेडमी",
+      "fantasy": "फैंटेसी",
+      "comedy": "कॉमेडी / क्रैक",
+      "other": "अन्य"
+    },
+    "relationship": {
+      "hatred": "दुश्मन से प्रेमी",
+      "rivals": "प्रतिद्वंद्वी",
+      "ex": "एक्स",
+      "unrequited": "एकतरफा प्यार",
+      "first_love": "पहला प्यार",
+      "arranged_marriage": "अरेंज्ड मैरिज",
+      "mentor_student": "गुरु/शिष्य",
+      "lifesaver": "जान का कर्ज / रक्षक"
+    },
+    "location": {
+      "office": "ऑफिस",
+      "school": "स्कूल",
+      "university": "कॉलेज कैंपस",
+      "entertainment": "एंटरटेनमेंट इंडस्ट्री",
+      "fantasy": "फैंटेसी वर्ल्ड",
+      "neighborhood": "छोटा शहर / उपनगर",
+      "studio": "रिकॉर्डिंग स्टूडियो",
+      "backstage": "बैकस्टेज",
+      "broadcast_station": "टीवी स्टेशन / न्यूज़रूम",
+      "concert_hall": "कॉन्सर्ट वेन्यू",
+      "mansion": "हवेली / एस्टेट",
+      "palace": "राजमहल"
+    },
+    "time": {
+      "modern": "आधुनिक युग",
+      "past": "ऐतिहासिक",
+      "future": "भविष्यवादी / साइ-फाई"
+    },
+    "hook": {
+      "regression": "पुनरागमन / रिवाइंड",
+      "possession": "शरीर कब्ज़ा",
+      "reincarnation": "पुनर्जन्म",
+      "isekai": "पोर्टल फैंटेसी / इसेकाई",
+      "time_slip": "टाइम स्लिप",
+      "amnesia": "स्मृतिलोप",
+      "terminal": "लाइलाज बीमारी",
+      "prophecy": "भविष्यवाणी",
+      "superpower": "शक्ति जागरण",
+      "overpowered": "OP नायक",
+      "disguise": "भेषबदल / छद्मवेश"
+    },
+    "trope": {
+      "love_triangle": "लव ट्राइएंगल",
+      "fake_dating": "नकली डेटिंग",
+      "contract": "अनुबंध",
+      "alpha_omega": "अल्फा/ओमेगा",
+      "guideverse": "गाइडवर्स",
+      "nameverse": "नेमवर्स",
+      "overpowered": "OP",
+      "school": "स्कूल रोमांस",
+      "campus": "कैंपस",
+      "rivals": "प्रतिद्वंद्वी",
+      "slice_of_life": "रोज़मर्रा",
+      "melodrama": "मेलोड्रामा",
+      "childhood_friends": "बचपन के दोस्त",
+      "mentor_student": "गुरु और शिष्य",
+      "neighbor": "पड़ोसी",
+      "hatred": "दुश्मन से प्रेमी",
+      "fate": "किस्मत",
+      "scandal": "स्कैंडल",
+      "disguise": "भेषबदल",
+      "possession": "पोजेशन",
+      "isekai": "इसेकाई",
+      "regression": "पुनरागमन",
+      "unrequited": "एकतरफा प्यार",
+      "secret_relationship": "गुप्त संबंध",
+      "reincarnation": "पुनर्जन्म",
+      "competition": "प्रतियोगिता",
+      "secret_identity": "गुप्त पहचान",
+      "virtual_reality": "वर्चुअल रियलिटी",
+      "reunion": "पुनर्मिलन",
+      "fan_and_star": "फैन और स्टार",
+      "mystery": "रहस्य",
+      "omegaverse": "ओमेगावर्स"
+    },
+    "tone": {
+      "sweet": "मीठा",
+      "angsty": "पीड़ादायक",
+      "lighthearted": "हल्का-फुल्का",
+      "absurd": "बेतुका",
+      "tense": "तनावपूर्ण",
+      "dreamy": "स्वप्निल"
+    },
+    "style": {
+      "descriptive": "वर्णनात्मक",
+      "dialogue": "संवाद-केंद्रित",
+      "inner_monologue": "आंतरिक एकालाप",
+      "cinematic": "सिनेमाई",
+      "first_person": "प्रथम पुरुष",
+      "omniscient": "सर्वज्ञ"
     }
   }
 }

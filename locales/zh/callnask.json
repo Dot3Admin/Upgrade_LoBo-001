@@ -36,7 +36,8 @@
     "addMe": "添加我",
     "setProfile": "设置我的资料",
     "noParticipants": "暂无参与者",
-    "me": "我"
+    "me": "我",
+    "editProfile": "编辑资料"
   },
   "options": {
     "relationship": "关系设定",
@@ -436,9 +437,78 @@
     "processing": "处理中..."
   },
   "myDeluHome": {
-    "cardTitle": "输入角色名称<sup>*</sup>",
+    "cardTitle": "输入角色名<sup>*</sup>",
     "cardTitleShort": "角色<sup>*</sup>",
-    "inputHelperText": "💡 2명 이상 필수 · 쉼표(,)나 엔터로 구분"
+    "inputPlaceholder": "例如：敏智、Alex、陈博士",
+    "inputHelperText": "💡 至少2个 · 逗号或回车添加更多",
+    "genreTitle": "选择氛围",
+    "genreDetailTitle": "细化氛围",
+    "plotTitle": "想要预览吗？",
+    "storageButton": "我的作品",
+    "createButton": "把我的妄想变成小说",
+    "creatingButton": "正在创建你的小说...",
+    "onboarding": {
+      "noCharacters": "谁住在你脑海里？\n输入他们的名字，\n你的<span class=\"font-bold text-purple-300\">妄想</span>就会变成小说。",
+      "hasCharacters": "什么氛围？\n<span class=\"font-bold text-purple-300\">选择一个类型</span>\n看你的故事成形。",
+      "hasCharactersWithMe": "<span class=\"font-bold text-purple-300\">添加“我”</span>加入故事\n让它成为你的故事。",
+      "oneCharacterNoMe": "<span class=\"font-bold text-purple-300\">添加“我”</span>加入故事\n让它成为你的故事。",
+      "oneCharacterWithMe": "你是<span class=\"font-bold text-purple-300\">主角</span>！\n现在添加让你\n心跳加速的人。",
+      "inputPlaceholderOneChar": "需要2人才能开始"
+    },
+    "settings": {
+      "relationship": "关系",
+      "location": "场景",
+      "era": "时代",
+      "trigger": "触发",
+      "trope": "套路",
+      "mood": "基调",
+      "style": "写作风格",
+      "customInput": "自定义",
+      "customInputPlaceholder": "输入你的..."
+    },
+    "plot": {
+      "generating": "正在生成剧情...",
+      "generatingStory": "正在创建{{characters}}的故事",
+      "summaryLabel": "开篇",
+      "summaryPlaceholder": "根据选定的角色、类型和地点，用1-2句话概述小说的起点和背景。",
+      "keySceneLabel": "高潮时刻",
+      "keyScenePlaceholder": "生动描述最令人期待的情感/身体高光时刻。（肢体接触、对视、冲突顶点等）",
+      "tensionLabel": "氛围与热度",
+      "tensionPlaceholder": "定义贯穿整个故事的情感色彩和强度。（甜蜜、致命、危险等）"
+    },
+    "presetDescription": {
+      "relationship": {
+        "hatred": "恨不得把对方吃掉的",
+        "rivals": "竞争关系的",
+        "first_love": "初恋的",
+        "ex": "前任的",
+        "unrequited": "单恋的",
+        "lifesaver": "救命恩人与",
+        "arranged_marriage": "政治联姻的",
+        "mentor_student": "师徒关系的"
+      },
+      "trigger": {
+        "regression": "以回档开始的",
+        "possession": "以附身开始的",
+        "amnesia": "以失忆开始的",
+        "isekai": "以穿越开始的",
+        "time_slip": "以时间穿越开始的",
+        "reincarnation": "以转世开始的",
+        "terminal": "以绝症开始的",
+        "prophecy": "以预言开始的",
+        "superpower": "以超能力觉醒开始的",
+        "disguise": "以伪装潜入开始的"
+      },
+      "trope": {
+        "fake_dating": "假恋爱套路",
+        "contract": "契约关系套路",
+        "love_triangle": "三角关系套路",
+        "alpha_omega": "ABO套路",
+        "guideverse": "向导宇宙套路",
+        "nameverse": "名字宇宙套路",
+        "overpowered": "龙傲天套路"
+      }
+    }
   },
   "genrePresets": {
     "genrePreset1": "{{인물1}}和{{인물2}}的清新校园恋爱",
@@ -579,6 +649,113 @@
       "edo": "江户时代",
       "war": "战争年代",
       "past": "过去"
+    }
+  },
+  "scenarioOptions": {
+    "common": {
+      "custom": "自定义"
+    },
+    "genre": {
+      "romance": "言情",
+      "possession": "穿越/附身",
+      "regression": "重生/回档",
+      "office": "职场",
+      "school": "校园",
+      "fantasy": "玄幻",
+      "comedy": "搞笑/沙雕",
+      "other": "其他"
+    },
+    "relationship": {
+      "hatred": "仇人变恋人",
+      "rivals": "对手",
+      "ex": "前任",
+      "unrequited": "暗恋",
+      "first_love": "初恋",
+      "arranged_marriage": "政治联姻",
+      "mentor_student": "师徒",
+      "lifesaver": "救命之恩"
+    },
+    "location": {
+      "office": "办公室",
+      "school": "校园",
+      "university": "大学校园",
+      "entertainment": "娱乐圈",
+      "fantasy": "奇幻世界",
+      "neighborhood": "小镇/郊区",
+      "studio": "录音棚",
+      "backstage": "后台",
+      "broadcast_station": "电视台",
+      "concert_hall": "演唱会场",
+      "mansion": "庄园/豪宅",
+      "palace": "皇宫"
+    },
+    "time": {
+      "modern": "现代",
+      "past": "古代",
+      "future": "未来/科幻"
+    },
+    "hook": {
+      "regression": "回档/重生",
+      "possession": "附身",
+      "reincarnation": "转世",
+      "isekai": "穿越/异世界",
+      "time_slip": "时间穿越",
+      "amnesia": "失忆",
+      "terminal": "绝症",
+      "prophecy": "预言",
+      "superpower": "觉醒超能力",
+      "overpowered": "龙傲天主角",
+      "disguise": "伪装/潜入"
+    },
+    "trope": {
+      "love_triangle": "三角关系",
+      "fake_dating": "假恋爱",
+      "contract": "契约",
+      "alpha_omega": "ABO",
+      "guideverse": "向导宇宙",
+      "nameverse": "名字宇宙",
+      "overpowered": "龙傲天",
+      "school": "校园恋爱",
+      "campus": "大学",
+      "rivals": "对手",
+      "slice_of_life": "日常",
+      "melodrama": "虐恋",
+      "childhood_friends": "青梅竹马",
+      "mentor_student": "师徒",
+      "neighbor": "邻居",
+      "hatred": "仇人变恋人",
+      "fate": "命运",
+      "scandal": "丑闻",
+      "disguise": "伪装",
+      "possession": "附身",
+      "isekai": "穿越",
+      "regression": "重生",
+      "unrequited": "暗恋",
+      "secret_relationship": "秘密恋爱",
+      "reincarnation": "转世",
+      "competition": "竞争",
+      "secret_identity": "隐藏身份",
+      "virtual_reality": "虚拟现实",
+      "reunion": "重逢",
+      "fan_and_star": "粉丝与明星",
+      "mystery": "悬疑",
+      "omegaverse": "ABO世界观"
+    },
+    "tone": {
+      "sweet": "甜蜜",
+      "angsty": "虐心",
+      "lighthearted": "轻松",
+      "absurd": "沙雕",
+      "tense": "紧张",
+      "dreamy": "梦幻"
+    },
+    "style": {
+      "descriptive": "描写为主",
+      "dialogue": "对话为主",
+      "inner_monologue": "内心独白",
+      "cinematic": "电影风格",
+      "first_person": "第一人称",
+      "omniscient": "全知视角"
     }
   }
 }

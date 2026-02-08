@@ -36,7 +36,8 @@
     "addMe": "Agregarme",
     "setProfile": "Configurar mi perfil",
     "noParticipants": "Sin personajes",
-    "me": "Yo"
+    "me": "Yo",
+    "editProfile": "Editar perfil"
   },
   "options": {
     "relationship": "Relación",
@@ -438,7 +439,76 @@
   "myDeluHome": {
     "cardTitle": "Ingresa nombres de personajes<sup>*</sup>",
     "cardTitleShort": "Personajes<sup>*</sup>",
-    "inputHelperText": "💡 2명 이상 필수 · 쉼표(,)나 엔터로 구분"
+    "inputPlaceholder": "ej., Minji, Alex, Dr. Chen",
+    "inputHelperText": "💡 Mínimo 2 · Coma o Enter para agregar más",
+    "genreTitle": "Elige el ambiente",
+    "genreDetailTitle": "Refina el ambiente",
+    "plotTitle": "¿Quieres un adelanto?",
+    "storageButton": "Mis fics",
+    "createButton": "Convierte mi delulu en fic",
+    "creatingButton": "Creando tu fic...",
+    "onboarding": {
+      "noCharacters": "¿Quién vive gratis en tu mente?\nEscribe sus nombres,\ny tu <span class=\"font-bold text-purple-300\">delulu</span> se convierte en fic.",
+      "hasCharacters": "¿Cuál es el ambiente?\n<span class=\"font-bold text-purple-300\">Elige un género</span> y\nmira cómo tu historia toma forma.",
+      "hasCharactersWithMe": "<span class=\"font-bold text-purple-300\">Agrega 'Yo'</span> para unirte a la historia\ny hacerla sobre ti.",
+      "oneCharacterNoMe": "<span class=\"font-bold text-purple-300\">Agrega 'Yo'</span> para unirte a la historia\ny hacerla sobre ti.",
+      "oneCharacterWithMe": "¡Eres el/la <span class=\"font-bold text-purple-300\">protagonista</span>!\nAhora agrega quien hace\nque tu corazón se acelere.",
+      "inputPlaceholderOneChar": "Necesitas 2 para hacerlo real"
+    },
+    "settings": {
+      "relationship": "Relación",
+      "location": "Escenario",
+      "era": "Época",
+      "trigger": "Gancho",
+      "trope": "Tropos",
+      "mood": "Tono",
+      "style": "Estilo de escritura",
+      "customInput": "Personalizado",
+      "customInputPlaceholder": "Escribe el tuyo..."
+    },
+    "plot": {
+      "generating": "Generando la trama...",
+      "generatingStory": "Creando la historia de {{characters}}",
+      "summaryLabel": "Apertura",
+      "summaryPlaceholder": "Resume el punto de partida y el escenario de la novela en 1-2 oraciones.",
+      "keySceneLabel": "El momento",
+      "keyScenePlaceholder": "Describe vívidamente el clímax emocional/físico más esperado.",
+      "tensionLabel": "Ambiente y calor",
+      "tensionPlaceholder": "Define el color emocional y la intensidad que domina toda la historia."
+    },
+    "presetDescription": {
+      "relationship": {
+        "hatred": "Que se odian a muerte",
+        "rivals": "Rivales",
+        "first_love": "Del primer amor",
+        "ex": "De ex amantes",
+        "unrequited": "De amor no correspondido",
+        "lifesaver": "Con deuda de vida",
+        "arranged_marriage": "De matrimonio arreglado",
+        "mentor_student": "De mentor y aprendiz"
+      },
+      "trigger": {
+        "regression": "Que comienza con regresión",
+        "possession": "Que comienza con posesión",
+        "amnesia": "Que comienza con amnesia",
+        "isekai": "Que comienza con isekai",
+        "time_slip": "Que comienza con salto temporal",
+        "reincarnation": "Que comienza con reencarnación",
+        "terminal": "Que comienza con enfermedad terminal",
+        "prophecy": "Que comienza con una profecía",
+        "superpower": "Que comienza con despertar de poderes",
+        "disguise": "Que comienza con infiltración"
+      },
+      "trope": {
+        "fake_dating": "Tropo de relación falsa",
+        "contract": "Tropo de contrato",
+        "love_triangle": "Tropo de triángulo amoroso",
+        "alpha_omega": "Tropo Omegaverse",
+        "guideverse": "Tropo Guideverse",
+        "nameverse": "Tropo Nameverse",
+        "overpowered": "Tropo de protagonista OP"
+      }
+    }
   },
   "genrePresets": {
     "genrePreset1": "Un romance escolar refrescante con {{인물1}} y {{인물2}}",
@@ -579,6 +649,113 @@
       "edo": "Era Edo",
       "war": "Época de guerra",
       "past": "Pasado"
+    }
+  },
+  "scenarioOptions": {
+    "common": {
+      "custom": "Personalizado"
+    },
+    "genre": {
+      "romance": "Romance",
+      "possession": "Posesión / Cambio de cuerpo",
+      "regression": "Viaje en el tiempo / Segunda oportunidad",
+      "office": "Oficina / Trabajo",
+      "school": "Instituto / Academia",
+      "fantasy": "Fantasía",
+      "comedy": "Comedia / Crack",
+      "other": "Otro"
+    },
+    "relationship": {
+      "hatred": "De enemigos a amantes",
+      "rivals": "Rivales",
+      "ex": "Ex parejas",
+      "unrequited": "Amor no correspondido",
+      "first_love": "Primer amor",
+      "arranged_marriage": "Matrimonio arreglado",
+      "mentor_student": "Mentor/Aprendiz",
+      "lifesaver": "Deuda de vida / Salvador"
+    },
+    "location": {
+      "office": "La oficina",
+      "school": "Instituto",
+      "university": "Campus universitario",
+      "entertainment": "Industria del espectáculo",
+      "fantasy": "Mundo de fantasía",
+      "neighborhood": "Pueblo pequeño / Suburbios",
+      "studio": "Estudio de grabación",
+      "backstage": "Backstage",
+      "broadcast_station": "Estación de TV / Noticiero",
+      "concert_hall": "Sala de conciertos",
+      "mansion": "Mansión / Hacienda",
+      "palace": "Corte real"
+    },
+    "time": {
+      "modern": "Era moderna",
+      "past": "Histórico",
+      "future": "Futurista / Ciencia ficción"
+    },
+    "hook": {
+      "regression": "Regresión / Rebobinar",
+      "possession": "Posesión corporal",
+      "reincarnation": "Reencarnación",
+      "isekai": "Portal de fantasía / Isekai",
+      "time_slip": "Salto temporal",
+      "amnesia": "Amnesia",
+      "terminal": "Enfermedad terminal",
+      "prophecy": "La profecía",
+      "superpower": "Despertar de poderes",
+      "overpowered": "Protagonista OP",
+      "disguise": "Infiltración / Disfraz"
+    },
+    "trope": {
+      "love_triangle": "Triángulo amoroso",
+      "fake_dating": "Relación falsa",
+      "contract": "Contrato",
+      "alpha_omega": "Alfa/Omega",
+      "guideverse": "Guideverse",
+      "nameverse": "Nameverse",
+      "overpowered": "Protagonista OP",
+      "school": "Romance escolar",
+      "campus": "Campus",
+      "rivals": "Rivales",
+      "slice_of_life": "Vida cotidiana",
+      "melodrama": "Melodrama",
+      "childhood_friends": "Amigos de la infancia",
+      "mentor_student": "Mentor y estudiante",
+      "neighbor": "Vecino",
+      "hatred": "De enemigos a amantes",
+      "fate": "Destino",
+      "scandal": "Escándalo",
+      "disguise": "Disfraz",
+      "possession": "Posesión",
+      "isekai": "Isekai",
+      "regression": "Regresión",
+      "unrequited": "Amor no correspondido",
+      "secret_relationship": "Relación secreta",
+      "reincarnation": "Reencarnación",
+      "competition": "Competencia",
+      "secret_identity": "Identidad secreta",
+      "virtual_reality": "Realidad virtual",
+      "reunion": "Reencuentro",
+      "fan_and_star": "Fan y estrella",
+      "mystery": "Misterio",
+      "omegaverse": "Omegaverse"
+    },
+    "tone": {
+      "sweet": "Dulce",
+      "angsty": "Angustioso",
+      "lighthearted": "Ligero",
+      "absurd": "Absurdo",
+      "tense": "Tenso",
+      "dreamy": "Soñador"
+    },
+    "style": {
+      "descriptive": "Descriptivo",
+      "dialogue": "Centrado en diálogos",
+      "inner_monologue": "Monólogo interior",
+      "cinematic": "Cinematográfico",
+      "first_person": "Primera persona",
+      "omniscient": "Omnisciente"
     }
   }
 }

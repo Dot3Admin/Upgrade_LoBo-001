@@ -36,7 +36,8 @@
     "addMe": "Idagdag Ako",
     "setProfile": "I-set ang Aking Profile",
     "noParticipants": "Walang kalahok",
-    "me": "Ako"
+    "me": "Ako",
+    "editProfile": "I-edit ang Profile"
   },
   "options": {
     "relationship": "Relationship",
@@ -436,9 +437,78 @@
     "processing": "Nagpoproseso..."
   },
   "myDeluHome": {
-    "cardTitle": "Ilagay ang mga pangalan ng karakter<sup>*</sup>",
+    "cardTitle": "Ilagay ang pangalan ng karakter<sup>*</sup>",
     "cardTitleShort": "Mga Karakter<sup>*</sup>",
-    "inputHelperText": "💡 2명 이상 필수 · 쉼표(,)나 엔터로 구분"
+    "inputPlaceholder": "hal., Minji, Alex, Dr. Chen",
+    "inputHelperText": "💡 Kailangan 2+ · Comma o Enter para magdagdag",
+    "genreTitle": "Pumili ng vibe",
+    "genreDetailTitle": "I-refine ang vibe",
+    "plotTitle": "Gusto mo ng sneak peek?",
+    "storageButton": "Mga fic ko",
+    "createButton": "Gawing fic ang delulu ko",
+    "creatingButton": "Ginagawa ang fic mo...",
+    "onboarding": {
+      "noCharacters": "Sino ang nakatira sa isip mo?\nI-type ang pangalan nila,\nat ang iyong <span class=\"font-bold text-purple-300\">delulu</span> ay magiging fic.",
+      "hasCharacters": "Ano ang vibe?\n<span class=\"font-bold text-purple-300\">Pumili ng genre</span> at\npanoorin ang iyong kwento na humubog.",
+      "hasCharactersWithMe": "<span class=\"font-bold text-purple-300\">Idagdag ang 'Ako'</span> para sumali sa kwento\nat gawing tungkol sa iyo.",
+      "oneCharacterNoMe": "<span class=\"font-bold text-purple-300\">Idagdag ang 'Ako'</span> para sumali sa kwento\nat gawing tungkol sa iyo.",
+      "oneCharacterWithMe": "Ikaw ang <span class=\"font-bold text-purple-300\">bida</span>!\nNgayon idagdag kung sino ang\nnagpapatibok ng puso mo.",
+      "inputPlaceholderOneChar": "Kailangan ng 2 para maging totoo"
+    },
+    "settings": {
+      "relationship": "Relasyon",
+      "location": "Setting",
+      "era": "Panahon",
+      "trigger": "Hook",
+      "trope": "Mga Trope",
+      "mood": "Tono",
+      "style": "Istilo ng pagsulat",
+      "customInput": "Custom",
+      "customInputPlaceholder": "I-type ang sarili mo..."
+    },
+    "plot": {
+      "generating": "Ginagawa ang plot...",
+      "generatingStory": "Ginagawa ang kwento ni/nina {{characters}}",
+      "summaryLabel": "Simula",
+      "summaryPlaceholder": "I-summarize ang simula at setting ng nobela sa 1-2 pangungusap.",
+      "keySceneLabel": "Ang sandali",
+      "keyScenePlaceholder": "Ilarawan nang malinaw ang pinaka-inaasahang emosyonal/pisikal na highlight.",
+      "tensionLabel": "Vibe at init",
+      "tensionPlaceholder": "I-define ang kulay ng emosyon at intensity na naghahari sa buong kwento."
+    },
+    "presetDescription": {
+      "relationship": {
+        "hatred": "Magkagalit na",
+        "rivals": "Magka-rival na",
+        "first_love": "Unang pag-ibig na",
+        "ex": "Dating magkasintahan na",
+        "unrequited": "One-sided love na",
+        "lifesaver": "May utang na buhay na",
+        "arranged_marriage": "Arranged marriage na",
+        "mentor_student": "Guro at estudyante na"
+      },
+      "trigger": {
+        "regression": "Nagsisimula sa regression",
+        "possession": "Nagsisimula sa pagpasok sa katawan",
+        "amnesia": "Nagsisimula sa amnesia",
+        "isekai": "Nagsisimula sa isekai",
+        "time_slip": "Nagsisimula sa time slip",
+        "reincarnation": "Nagsisimula sa reincarnation",
+        "terminal": "Nagsisimula sa sakit na walang lunas",
+        "prophecy": "Nagsisimula sa propesiya",
+        "superpower": "Nagsisimula sa paggising ng kapangyarihan",
+        "disguise": "Nagsisimula sa pagbabalatkayo"
+      },
+      "trope": {
+        "fake_dating": "Fake dating trope",
+        "contract": "Contract trope",
+        "love_triangle": "Love triangle trope",
+        "alpha_omega": "Omegaverse trope",
+        "guideverse": "Guideverse trope",
+        "nameverse": "Nameverse trope",
+        "overpowered": "OP protagonist trope"
+      }
+    }
   },
   "genrePresets": {
     "genrePreset1": "Fresh na school romance nina {{인물1}} at {{인물2}}",
@@ -579,6 +649,113 @@
       "edo": "Panahon ng Edo",
       "war": "Panahon ng giyera",
       "past": "Nakaraan"
+    }
+  },
+  "scenarioOptions": {
+    "common": {
+      "custom": "Custom"
+    },
+    "genre": {
+      "romance": "Romance",
+      "possession": "Body Swap / Possession",
+      "regression": "Time Travel / Second Chance",
+      "office": "Workplace / Office",
+      "school": "High School / Academy",
+      "fantasy": "Fantasy",
+      "comedy": "Comedy / Crack",
+      "other": "Iba pa"
+    },
+    "relationship": {
+      "hatred": "Magkaaway na naging magkasintahan",
+      "rivals": "Mga Rival",
+      "ex": "Mga Ex",
+      "unrequited": "One-sided Love",
+      "first_love": "Unang Pag-ibig",
+      "arranged_marriage": "Arranged Marriage",
+      "mentor_student": "Mentor/Alagad",
+      "lifesaver": "Utang na Buhay / Tagapagligtas"
+    },
+    "location": {
+      "office": "Opisina",
+      "school": "High School",
+      "university": "Campus ng Kolehiyo",
+      "entertainment": "Industriya ng Entertainment",
+      "fantasy": "Fantasy World",
+      "neighborhood": "Maliit na Bayan / Suburbs",
+      "studio": "Recording Studio",
+      "backstage": "Backstage",
+      "broadcast_station": "TV Station / Newsroom",
+      "concert_hall": "Concert Venue",
+      "mansion": "Mansyon / Estate",
+      "palace": "Royal Court"
+    },
+    "time": {
+      "modern": "Modernong Panahon",
+      "past": "Makasaysayang Panahon",
+      "future": "Futuristic / Sci-Fi"
+    },
+    "hook": {
+      "regression": "Regression / Rewind",
+      "possession": "Body Possession",
+      "reincarnation": "Reincarnation",
+      "isekai": "Portal Fantasy / Isekai",
+      "time_slip": "Time Slip",
+      "amnesia": "Amnesia",
+      "terminal": "Terminal na Sakit",
+      "prophecy": "Propesiya",
+      "superpower": "Paggising ng Kapangyarihan",
+      "overpowered": "OP na Bida",
+      "disguise": "Pagbabalatkayo / Disguise"
+    },
+    "trope": {
+      "love_triangle": "Love Triangle",
+      "fake_dating": "Fake Dating",
+      "contract": "Kontrata",
+      "alpha_omega": "Alpha/Omega",
+      "guideverse": "Guideverse",
+      "nameverse": "Nameverse",
+      "overpowered": "Overpowered",
+      "school": "School Romance",
+      "campus": "Campus",
+      "rivals": "Mga Rival",
+      "slice_of_life": "Slice of Life",
+      "melodrama": "Melodrama",
+      "childhood_friends": "Kabataang Magkaibigan",
+      "mentor_student": "Mentor at Estudyante",
+      "neighbor": "Kapitbahay",
+      "hatred": "Magkaaway na Naging Magkasintahan",
+      "fate": "Tadhana",
+      "scandal": "Iskandalo",
+      "disguise": "Pagbabalatkayo",
+      "possession": "Possession",
+      "isekai": "Isekai",
+      "regression": "Regression",
+      "unrequited": "One-sided Love",
+      "secret_relationship": "Lihim na Relasyon",
+      "reincarnation": "Reincarnation",
+      "competition": "Kompetisyon",
+      "secret_identity": "Lihim na Pagkakakilanlan",
+      "virtual_reality": "Virtual Reality",
+      "reunion": "Muling Pagkikita",
+      "fan_and_star": "Fan at Bituin",
+      "mystery": "Misteryo",
+      "omegaverse": "Omegaverse"
+    },
+    "tone": {
+      "sweet": "Matamis",
+      "angsty": "Masakit",
+      "lighthearted": "Magaan",
+      "absurd": "Absurdo",
+      "tense": "Tensiyonado",
+      "dreamy": "Mapangarapin"
+    },
+    "style": {
+      "descriptive": "Deskriptibo",
+      "dialogue": "Diyalogong sentro",
+      "inner_monologue": "Inner Monologue",
+      "cinematic": "Cinematiko",
+      "first_person": "Unang Persona",
+      "omniscient": "Omniscient"
     }
   }
 }

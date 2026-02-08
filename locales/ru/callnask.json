@@ -36,7 +36,8 @@
     "addMe": "Добавить Меня",
     "setProfile": "Настроить Мой Профиль",
     "noParticipants": "Нет участников",
-    "me": "Я"
+    "me": "Я",
+    "editProfile": "Редактировать профиль"
   },
   "options": {
     "relationship": "Отношения",
@@ -438,7 +439,76 @@
   "myDeluHome": {
     "cardTitle": "Введите имена персонажей<sup>*</sup>",
     "cardTitleShort": "Персонажи<sup>*</sup>",
-    "inputHelperText": "💡 2명 이상 필수 · 쉼표(,)나 엔터로 구분"
+    "inputPlaceholder": "напр., Минджи, Алекс, Д-р Чен",
+    "inputHelperText": "💡 Минимум 2 · Запятая или Enter для добавления",
+    "genreTitle": "Выберите атмосферу",
+    "genreDetailTitle": "Настройте атмосферу",
+    "plotTitle": "Хотите превью?",
+    "storageButton": "Мои фики",
+    "createButton": "Превратить мечту в фик",
+    "creatingButton": "Создаём ваш фик...",
+    "onboarding": {
+      "noCharacters": "Кто живёт в вашей голове?\nВведите их имена,\nи ваша <span class=\"font-bold text-purple-300\">мечта</span> станет фиком.",
+      "hasCharacters": "Какая атмосфера?\n<span class=\"font-bold text-purple-300\">Выберите жанр</span> и\nсмотрите, как ваша история обретает форму.",
+      "hasCharactersWithMe": "<span class=\"font-bold text-purple-300\">Добавьте «Я»</span>, чтобы войти в историю\nи сделать её о себе.",
+      "oneCharacterNoMe": "<span class=\"font-bold text-purple-300\">Добавьте «Я»</span>, чтобы войти в историю\nи сделать её о себе.",
+      "oneCharacterWithMe": "Вы — <span class=\"font-bold text-purple-300\">главный герой</span>!\nТеперь добавьте того, от кого\nваше сердце бьётся чаще.",
+      "inputPlaceholderOneChar": "Нужно 2, чтобы начать"
+    },
+    "settings": {
+      "relationship": "Отношения",
+      "location": "Место",
+      "era": "Эпоха",
+      "trigger": "Завязка",
+      "trope": "Тропы",
+      "mood": "Тон",
+      "style": "Стиль письма",
+      "customInput": "Своё",
+      "customInputPlaceholder": "Напишите своё..."
+    },
+    "plot": {
+      "generating": "Генерация сюжета...",
+      "generatingStory": "Создаём историю {{characters}}",
+      "summaryLabel": "Завязка",
+      "summaryPlaceholder": "Кратко опишите начальную точку и обстановку романа в 1-2 предложениях.",
+      "keySceneLabel": "Ключевой момент",
+      "keyScenePlaceholder": "Ярко опишите самый ожидаемый эмоциональный/физический кульминационный момент.",
+      "tensionLabel": "Атмосфера и накал",
+      "tensionPlaceholder": "Определите эмоциональную окраску и интенсивность, пронизывающую всю историю."
+    },
+    "presetDescription": {
+      "relationship": {
+        "hatred": "Ненавидящих друг друга",
+        "rivals": "Соперников",
+        "first_love": "Первой любви",
+        "ex": "Бывших возлюбленных",
+        "unrequited": "Безответной любви",
+        "lifesaver": "Спасителя жизни и",
+        "arranged_marriage": "Брака по расчёту",
+        "mentor_student": "Наставника и ученика"
+      },
+      "trigger": {
+        "regression": "Начинающийся с регрессии",
+        "possession": "Начинающийся с вселения",
+        "amnesia": "Начинающийся с амнезии",
+        "isekai": "Начинающийся с попаданства",
+        "time_slip": "Начинающийся с временного сдвига",
+        "reincarnation": "Начинающийся с перерождения",
+        "terminal": "Начинающийся с неизлечимой болезни",
+        "prophecy": "Начинающийся с пророчества",
+        "superpower": "Начинающийся с пробуждения сил",
+        "disguise": "Начинающийся с маскировки"
+      },
+      "trope": {
+        "fake_dating": "Троп фальшивых отношений",
+        "contract": "Троп контракта",
+        "love_triangle": "Троп любовного треугольника",
+        "alpha_omega": "Троп омегаверса",
+        "guideverse": "Троп гайдверса",
+        "nameverse": "Троп неймверса",
+        "overpowered": "Троп ОП-героя"
+      }
+    }
   },
   "genrePresets": {
     "genrePreset1": "Свежий школьный роман {{인물1}} и {{인물2}}",
@@ -579,6 +649,113 @@
       "edo": "Эпоха Эдо",
       "war": "Военное время",
       "past": "Прошлое"
+    }
+  },
+  "scenarioOptions": {
+    "common": {
+      "custom": "Своё"
+    },
+    "genre": {
+      "romance": "Романтика",
+      "possession": "Вселение / Обмен телами",
+      "regression": "Путешествие во времени / Второй шанс",
+      "office": "Офис / Работа",
+      "school": "Школа / Академия",
+      "fantasy": "Фэнтези",
+      "comedy": "Комедия / Крэк",
+      "other": "Другое"
+    },
+    "relationship": {
+      "hatred": "Из врагов в любовники",
+      "rivals": "Соперники",
+      "ex": "Бывшие",
+      "unrequited": "Безответная любовь",
+      "first_love": "Первая любовь",
+      "arranged_marriage": "Брак по расчёту",
+      "mentor_student": "Наставник/Ученик",
+      "lifesaver": "Долг жизни / Спаситель"
+    },
+    "location": {
+      "office": "Офис",
+      "school": "Школа",
+      "university": "Университет",
+      "entertainment": "Шоу-бизнес",
+      "fantasy": "Мир фэнтези",
+      "neighborhood": "Маленький город / Пригород",
+      "studio": "Студия звукозаписи",
+      "backstage": "За кулисами",
+      "broadcast_station": "Телестудия / Редакция",
+      "concert_hall": "Концертный зал",
+      "mansion": "Поместье / Усадьба",
+      "palace": "Королевский двор"
+    },
+    "time": {
+      "modern": "Современность",
+      "past": "Историческая эпоха",
+      "future": "Будущее / Научная фантастика"
+    },
+    "hook": {
+      "regression": "Регрессия / Перемотка",
+      "possession": "Вселение в тело",
+      "reincarnation": "Перерождение",
+      "isekai": "Попаданство / Исекай",
+      "time_slip": "Временной сдвиг",
+      "amnesia": "Амнезия",
+      "terminal": "Неизлечимая болезнь",
+      "prophecy": "Пророчество",
+      "superpower": "Пробуждение сил",
+      "overpowered": "ОП-герой",
+      "disguise": "Маскировка / Инфильтрация"
+    },
+    "trope": {
+      "love_triangle": "Любовный треугольник",
+      "fake_dating": "Фальшивые отношения",
+      "contract": "Контракт",
+      "alpha_omega": "Альфа/Омега",
+      "guideverse": "Гайдверс",
+      "nameverse": "Неймверс",
+      "overpowered": "ОП-герой",
+      "school": "Школьный роман",
+      "campus": "Кампус",
+      "rivals": "Соперники",
+      "slice_of_life": "Повседневность",
+      "melodrama": "Мелодрама",
+      "childhood_friends": "Друзья детства",
+      "mentor_student": "Наставник и ученик",
+      "neighbor": "Сосед",
+      "hatred": "Из врагов в любовники",
+      "fate": "Судьба",
+      "scandal": "Скандал",
+      "disguise": "Маскировка",
+      "possession": "Вселение",
+      "isekai": "Попаданство",
+      "regression": "Регрессия",
+      "unrequited": "Безответная любовь",
+      "secret_relationship": "Тайные отношения",
+      "reincarnation": "Перерождение",
+      "competition": "Соревнование",
+      "secret_identity": "Скрытая личность",
+      "virtual_reality": "Виртуальная реальность",
+      "reunion": "Воссоединение",
+      "fan_and_star": "Фанат и звезда",
+      "mystery": "Детектив",
+      "omegaverse": "Омегаверс"
+    },
+    "tone": {
+      "sweet": "Сладкий",
+      "angsty": "Мучительный",
+      "lighthearted": "Лёгкий",
+      "absurd": "Абсурдный",
+      "tense": "Напряжённый",
+      "dreamy": "Мечтательный"
+    },
+    "style": {
+      "descriptive": "Описательный",
+      "dialogue": "Диалоговый",
+      "inner_monologue": "Внутренний монолог",
+      "cinematic": "Кинематографичный",
+      "first_person": "От первого лица",
+      "omniscient": "Всезнающий"
     }
   }
 }

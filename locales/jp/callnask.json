@@ -36,7 +36,8 @@
     "addMe": "自分を追加",
     "setProfile": "マイプロフィール設定",
     "noParticipants": "参加者がいません",
-    "me": "私"
+    "me": "私",
+    "editProfile": "プロフィール編集"
   },
   "options": {
     "relationship": "関係設定",
@@ -439,7 +440,76 @@
   "myDeluHome": {
     "cardTitle": "キャラクター名を入力<sup>*</sup>",
     "cardTitleShort": "キャラクター<sup>*</sup>",
-    "inputHelperText": "💡 2명 이상 필수 · 쉼표(,)나 엔터로 구분"
+    "inputPlaceholder": "例：ミンジ、アレックス、チェン先生",
+    "inputHelperText": "💡 2名以上必須 · カンマかEnterで追加",
+    "genreTitle": "雰囲気を選ぶ",
+    "genreDetailTitle": "雰囲気を調整",
+    "plotTitle": "ちょっと覚いてみる？",
+    "storageButton": "マイ作品",
+    "createButton": "妄想を小説にする",
+    "creatingButton": "あなたの小説を作成中...",
+    "onboarding": {
+      "noCharacters": "頭の中に住んでいるのは誰？\n名前を入力すると、\nあなたの<span class=\"font-bold text-purple-300\">妄想</span>が小説になります。",
+      "hasCharacters": "どんな雰囲気？\n<span class=\"font-bold text-purple-300\">ジャンルを選んで</span>\n物語を形にしましょう。",
+      "hasCharactersWithMe": "<span class=\"font-bold text-purple-300\">「私」を追加</span>して物語に参加し\n自分の物語にしましょう。",
+      "oneCharacterNoMe": "<span class=\"font-bold text-purple-300\">「私」を追加</span>して物語に参加し\n自分の物語にしましょう。",
+      "oneCharacterWithMe": "あなたが<span class=\"font-bold text-purple-300\">主人公</span>！\nさあ、胸をときめかせる\n相手を追加しましょう。",
+      "inputPlaceholderOneChar": "2人必要です"
+    },
+    "settings": {
+      "relationship": "関係性",
+      "location": "舞台",
+      "era": "時代",
+      "trigger": "きっかけ",
+      "trope": "トロープ",
+      "mood": "トーン",
+      "style": "文体",
+      "customInput": "カスタム",
+      "customInputPlaceholder": "自由に入力..."
+    },
+    "plot": {
+      "generating": "あらすじ生成中...",
+      "generatingStory": "{{characters}}の物語を作成中",
+      "summaryLabel": "冒頭",
+      "summaryPlaceholder": "選択したキャラクター、ジャンル、場所に基づいて、1〜2文で要約します。",
+      "keySceneLabel": "クライマックス",
+      "keyScenePlaceholder": "最も期待できる感情的・身体的ハイライトを生き生きと描写します。",
+      "tensionLabel": "雰囲気と熱量",
+      "tensionPlaceholder": "物語全体を支配する感情の色と強度を定義します。"
+    },
+    "presetDescription": {
+      "relationship": {
+        "hatred": "お互い喰らい合う仲の",
+        "rivals": "ライバル関係の",
+        "first_love": "初恋の",
+        "ex": "元恋人の",
+        "unrequited": "片想いの",
+        "lifesaver": "命の恩人との",
+        "arranged_marriage": "政略結婚の",
+        "mentor_student": "師弟関係の"
+      },
+      "trigger": {
+        "regression": "回帰から始まる",
+        "possession": "憑依から始まる",
+        "amnesia": "記憶喪失から始まる",
+        "isekai": "異世界転移から始まる",
+        "time_slip": "タイムスリップから始まる",
+        "reincarnation": "転生から始まる",
+        "terminal": "余命宣告から始まる",
+        "prophecy": "予言から始まる",
+        "superpower": "超能力覚醒から始まる",
+        "disguise": "偶装潜入から始まる"
+      },
+      "trope": {
+        "fake_dating": "偶装恋愛トロープ",
+        "contract": "契約関係トロープ",
+        "love_triangle": "三角関係トロープ",
+        "alpha_omega": "オメガバーストロープ",
+        "guideverse": "ガイドバーストロープ",
+        "nameverse": "ネームバーストロープ",
+        "overpowered": "チートトロープ"
+      }
+    }
   },
   "genrePresets": {
     "genrePreset1": "{{인물1}}と{{인물2}}の爽やかな学園ロマンス",
@@ -580,6 +650,113 @@
       "edo": "江戸時代",
       "war": "戦時",
       "past": "過去"
+    }
+  },
+  "scenarioOptions": {
+    "common": {
+      "custom": "自由入力"
+    },
+    "genre": {
+      "romance": "ロマンス",
+      "possession": "憑依物",
+      "regression": "回帰物",
+      "office": "オフィス物",
+      "school": "学園物",
+      "fantasy": "ファンタジー",
+      "comedy": "コメディ",
+      "other": "その他"
+    },
+    "relationship": {
+      "hatred": "犬猿の仲から恋人へ",
+      "rivals": "ライバル",
+      "ex": "元恋人",
+      "unrequited": "片想い",
+      "first_love": "初恋",
+      "arranged_marriage": "政略結婚",
+      "mentor_student": "師匠と弟子",
+      "lifesaver": "命の恩人"
+    },
+    "location": {
+      "office": "オフィス",
+      "school": "学園",
+      "university": "キャンパス",
+      "entertainment": "芸能界",
+      "fantasy": "ファンタジー世界",
+      "neighborhood": "近所",
+      "studio": "スタジオ",
+      "backstage": "バックステージ",
+      "broadcast_station": "放送局",
+      "concert_hall": "コンサートホール",
+      "mansion": "邸宅",
+      "palace": "宮殿"
+    },
+    "time": {
+      "modern": "現代",
+      "past": "過去",
+      "future": "未来 / SF"
+    },
+    "hook": {
+      "regression": "回帰 / リワインド",
+      "possession": "憑依",
+      "reincarnation": "転生",
+      "isekai": "異世界転移",
+      "time_slip": "タイムスリップ",
+      "amnesia": "記憶喪失",
+      "terminal": "余命宣告",
+      "prophecy": "予言",
+      "superpower": "超能力覚醒",
+      "overpowered": "チート主人公",
+      "disguise": "偶装 / 潜入"
+    },
+    "trope": {
+      "love_triangle": "三角関係",
+      "fake_dating": "偶装恋愛",
+      "contract": "契約",
+      "alpha_omega": "アルファ/オメガ",
+      "guideverse": "ガイドバース",
+      "nameverse": "ネームバース",
+      "overpowered": "チート",
+      "school": "学園ロマンス",
+      "campus": "キャンパス",
+      "rivals": "ライバル",
+      "slice_of_life": "日常系",
+      "melodrama": "メロドラマ",
+      "childhood_friends": "幼馴染",
+      "mentor_student": "師弟",
+      "neighbor": "隣人",
+      "hatred": "犬猿の仲から恋人へ",
+      "fate": "運命",
+      "scandal": "スキャンダル",
+      "disguise": "変装",
+      "possession": "憑依",
+      "isekai": "異世界",
+      "regression": "回帰",
+      "unrequited": "片想い",
+      "secret_relationship": "秘密の恋愛",
+      "reincarnation": "転生",
+      "competition": "競争",
+      "secret_identity": "正体隠し",
+      "virtual_reality": "仮想現実",
+      "reunion": "再会",
+      "fan_and_star": "ファンとスター",
+      "mystery": "ミステリー",
+      "omegaverse": "オメガバース"
+    },
+    "tone": {
+      "sweet": "甘い",
+      "angsty": "切ない",
+      "lighthearted": "軽快な",
+      "absurd": "ぶっ飛び",
+      "tense": "緊迫した",
+      "dreamy": "幻想的な"
+    },
+    "style": {
+      "descriptive": "描写中心",
+      "dialogue": "会話中心",
+      "inner_monologue": "内面独白",
+      "cinematic": "映画的",
+      "first_person": "一人称",
+      "omniscient": "全知視点"
     }
   }
 }
