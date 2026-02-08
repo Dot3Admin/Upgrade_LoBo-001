@@ -8505,10 +8505,24 @@ ${hardLockBlock}
 - Values like "university", "campus", "modern", "rivals", "office" are internal codes. Never copy these codes into the output text.
 - Always express the setting/trope naturally in ${outputLanguage}.
 
-[🎬 OPENING VARIATION RULE (NO WEATHER DEFAULT)]
-- Do not always start with weather/air/season clichés.
-- Start the opening using one of these modes you select yourself for maximum narrative tension:
-  dialogue, action, inner monologue, abrupt incident, sensory detail tied to emotion, or a flashback cut.
+[🎛 OPENING MODE PICKER — 1 of 6, MUST COMPLY]
+- Before writing "opening", silently choose exactly ONE opening mode from the list below.
+- The "opening" must clearly follow the chosen mode.
+- Do not mention the mode name in the output.
+- Never reuse the same mode in consecutive generations (best effort).
+
+Modes (choose one):
+  1. DIALOGUE-HOOK: Start with a line of dialogue that creates immediate tension or curiosity.
+  2. ACTION-IN: Start with an action beat (a mistake, interruption, pursuit, accident, unexpected arrival).
+  3. INNER-CONFESSION: Start with a first-person inner confession/secret thought that raises stakes.
+  4. INCIDENT-CUT: Start at the peak of a small incident, then reveal context in sentence 2–3.
+  5. SENSORY-SYMBOL: Start with a sensory detail that is symbolically tied to the protagonist's current emotion (not generic scenery).
+  6. FLASHBACK-SLASH: Start with a brief flashback fragment, then hard-cut to "now".
+
+Additional hard constraints:
+- Do not start with generic weather/season/air unless the chosen mode truly requires it.
+- Keep "opening" length as originally specified (2–3 sentences or dialogue equivalent).
+- Always obey the existing constraints (era/location/trope/etc.) and the proper-noun avoidance rules.
 
 ${blueprintPromptSection}
 ${locationDiversityHint}
