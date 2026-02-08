@@ -9323,10 +9323,13 @@ ${narrativeState?.sceneAnchor?.location ? `
 - 시간: ${narrativeState.sceneAnchor.time || '미지정'}
 - 잠금: ${narrativeState.sceneAnchor.isLocked ? '🔒 잠금됨' : '🔓 변경 가능'}
 
-${narrativeState.sceneAnchor.isLocked ? `❌ **장소 임의 변경 금지!**
-- 현재 장소는 "${narrativeState.sceneAnchor.location}"이다
-- 디렉터스 노트의 "장면 전환" 명령이 없는 한 다른 장소로 이동하지 마라
-- 갑자기 카페, 사무실, 다른 건물로 옮겨가면 안 된다` : ''}
+${narrativeState.sceneAnchor.isLocked ? `⚠️ **장면 배경 충돌 경고 (Setting Conflict Warning)**
+- 현재 물리적 장소는 "${narrativeState.sceneAnchor.location}"이다
+- 디렉터스 노트의 "장면 전환" 명령이 없는 한, 서술/지문에서 캐릭터가 다른 장소로 물리적으로 이동해서는 안 된다
+- 단, 대사나 회상/언급에서 다른 장소를 말하는 것은 자연스러우므로 허용!
+  예: 학교 배경에서 "아빠 회사에서 일이 생겨서..." 같은 대사는 OK
+  예: "지난번 카페에서 만났을 때..." 같은 회상 언급도 OK
+- ❌ 충돌: 서술 지문이 갑자기 다른 장소(카페, 사무실 등)로 씬 자체를 옮기는 것` : ''}
 ` : ''}
 ${narrativeState?.characterStates && Object.keys(narrativeState.characterStates).length > 0 ? `
 💕 **캐릭터 관계 상태 (CHARACTER STATES):**
@@ -9358,10 +9361,13 @@ ${narrativeState?.sceneAnchor?.location ? `
 - Time: ${narrativeState.sceneAnchor.time || 'unspecified'}
 - Locked: ${narrativeState.sceneAnchor.isLocked ? '🔒 LOCKED' : '🔓 Changeable'}
 
-${narrativeState.sceneAnchor.isLocked ? `❌ **DO NOT CHANGE LOCATION ARBITRARILY!**
-- Current location is "${narrativeState.sceneAnchor.location}"
-- Unless Director's Note explicitly requests "scene transition", stay in this location
-- Do NOT suddenly move to cafe, office, or other buildings` : ''}
+${narrativeState.sceneAnchor.isLocked ? `⚠️ **Setting Conflict Warning**
+- Current physical location is "${narrativeState.sceneAnchor.location}"
+- Unless Director's Note explicitly requests "scene transition", the narration must NOT physically move characters to a different location
+- However, characters MAY freely mention other places in dialogue or recall — this is natural and allowed!
+  e.g. In a school setting, dialogue like "Something happened at my dad's office..." is perfectly OK
+  e.g. Recalling "When we met at that café last time..." is also OK
+- ❌ Conflict: Narration/stage direction physically moving the scene to a different location (café, office, etc.)` : ''}
 ` : ''}
 ${narrativeState?.characterStates && Object.keys(narrativeState.characterStates).length > 0 ? `
 💕 **CHARACTER RELATIONSHIP STATES:**
