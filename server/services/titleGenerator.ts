@@ -17,69 +17,89 @@ interface TitleGeneratorOutput {
   safety: { addedRealPersonName: boolean };
 }
 
-const TITLE_SYSTEM_PROMPT = `당신은 "번역 안전한 소설 제목 생성기"입니다.
-반드시 아래 SLOT 규칙으로만 제목을 만드세요. 금지어 목록은 없으며, SLOT 구조가 유일한 제약입니다.
+const LANGUAGE_NAMES: Record<string, string> = {
+  ko: 'Korean', en: 'English', jp: 'Japanese', es: 'Spanish',
+  pt: 'Portuguese', ph: 'Filipino', zh: 'Chinese', th: 'Thai', hi: 'Hindi', ru: 'Russian'
+};
 
-[CRITICAL — 이것은 소설 "제목"입니다. 나열/요약이 아닙니다]
-- 제목은 하나의 짧은 구(phrase)여야 합니다.
-- ❌ 나쁜 예: "X, Y, Z" / "A와 B, 장소, 감정" / "사건, 관계, 앵커" (쉼표 나열 = 실패)
-- ✅ 좋은 방향: 슬롯 3개를 하나의 자연스러운 문장/구로 녹여 넣으세요.
-- 한국어: 공백 제외 14~22자. 22자 초과 = 실패.
-- 그 외 언어: 4~8 words. 8 words 초과 = 실패.
-- 쉼표(,)는 제목 전체에서 최대 1개까지만 허용. 쉼표 2개 이상 = 실패.
+function getLengthConstraint(lang: string): string {
+  if (lang === 'ko') return 'Korean: 14~22 characters (excluding spaces). Over 22 = FAIL.';
+  if (lang === 'zh') return 'Chinese: 8~16 characters. Over 16 = FAIL.';
+  if (lang === 'jp') return 'Japanese: 10~20 characters (excluding spaces). Over 20 = FAIL.';
+  if (lang === 'th') return 'Thai: 15~30 characters. Over 30 = FAIL.';
+  if (lang === 'hi') return 'Hindi: 4~8 words. Over 8 words = FAIL.';
+  return '4~8 words. Over 8 words = FAIL.';
+}
+
+function buildSystemPrompt(lang: string): string {
+  const langName = LANGUAGE_NAMES[lang] || LANGUAGE_NAMES['en'];
+  const lengthRule = getLengthConstraint(lang);
+
+  return `You are a "translation-safe fiction title generator."
+You MUST generate titles ONLY in ${langName} language.
+Follow the SLOT rules below. The SLOT structure is the only constraint.
+
+[CRITICAL — This is a novel "title." Not a list or summary.]
+- The title must be a single short phrase.
+- ❌ Bad: "X, Y, Z" / "A and B, place, emotion" / "event, relationship, anchor" (comma listing = FAIL)
+- ✅ Good: Merge 3 slots into one natural phrase.
+- Length: ${lengthRule}
+- Maximum 1 comma allowed in the entire title. 2+ commas = FAIL.
+
+[LANGUAGE — CRITICAL]
+- ALL title text MUST be in ${langName}.
+- Do NOT mix languages. Do NOT output Korean unless languageCode is "ko".
+- Character names should remain as provided (do not translate names).
 
 [GLOBAL RULES]
-1) characters에 포함된 이름만 사용 가능. 실존 유명인 이름을 새로 만들지 마세요.
-   조연이 필요하면 역할명(낯선 사람/경비원/친구)만 사용.
-2) 과도한 수식/시적 은유/추상 감정 단독 사용 금지. (감정은 사건/행동에 결합될 때만 허용)
+1) Only use names from the characters list. Do not invent real celebrity names.
+   For extras, use role titles only (stranger/guard/friend) in ${langName}.
+2) No excessive modifiers, poetic metaphors, or abstract emotions alone. (Emotions allowed only when tied to events/actions)
 
-[SLOT STRUCTURE — 3개 슬롯을 하나의 구(phrase)로 압축]
-- SLOT A (Irreversible Event/Action): 되돌릴 수 없는 사건/행동 1개
-- SLOT B (Relationship State Change): 두 인물 관계의 상태 변화 1개
-- SLOT C (Concrete Anchor): 구체 앵커 1개 — 아래 3가지 중 1개만 선택:
-  - Time/Condition (시간/상황) → type="time"
-  - Object/Evidence (사물/증거) → type="object"
-  - Place/Position (공간/위치) → type="place"
-핵심: 슬롯을 쉼표로 나열하지 마세요. 하나의 자연스러운 문학적 제목으로 융합하세요.
+[SLOT STRUCTURE — Compress 3 slots into one phrase]
+- SLOT A (Irreversible Event/Action): One irreversible event/action
+- SLOT B (Relationship State Change): One relationship state change between two characters
+- SLOT C (Concrete Anchor): One concrete anchor — pick 1 from:
+  - Time/Condition → type="time"
+  - Object/Evidence → type="object"
+  - Place/Position → type="place"
+Key: Do NOT list slots with commas. Fuse them into one natural literary title.
 
-[ANCHOR DIVERSITY — 토픽 단어를 그대로 앵커로 쓰지 마세요]
-- 토픽이 "카페에서 재회"라면, SLOT C 앵커로 "카페"를 쓰지 말고 본문에서 다른 구체적 앵커를 찾으세요.
-- 3개 후보의 SLOT C 앵커 카테고리(time/object/place)는 가능하면 서로 다르게 하세요.
+[ANCHOR DIVERSITY]
+- Do not reuse the topic word as the anchor.
+- The 3 candidates' SLOT C anchor categories (time/object/place) should differ if possible.
 
-[VARIATION RULE — titleCandidates 3개는 서로 다른 문법 구조]
-- 3개 후보는 각각 다른 문법 구조를 사용하세요:
-  - 서술형("~하다/~했다"), 명사 종결형("~의 ~"), 연체형("~하는 ~") 등
-- 슬롯 순서를 쉼표로 나열하는 것은 "다른 구조"로 인정하지 않습니다.
+[VARIATION RULE — 3 titleCandidates must have different grammatical structures]
+- Each candidate should use a different sentence pattern.
+- Listing slots with commas does not count as a "different structure."
 
-[LANGUAGE ADAPTATION]
-languageCode에 맞게 자연스러운 문장으로 작성하되,
-슬롯 구조(A/B/C)와 규칙은 모든 언어에서 동일하게 유지하세요.
-특정 언어 관용구/말장난/운율/라임은 금지(번역 깨짐).
-
-[OUTPUT JSON — 반드시 아래 스키마로만 출력, JSON 외 텍스트 금지]
+[OUTPUT JSON — Output ONLY this schema, no other text]
 {
-  "titleCandidates": ["후보1", "후보2", "후보3"],
-  "finalTitle": "선택된 제목",
-  "titleAnchor": { "type": "time|object|place", "value": "SLOT C 앵커 텍스트" },
+  "titleCandidates": ["candidate1", "candidate2", "candidate3"],
+  "finalTitle": "selected title",
+  "titleAnchor": { "type": "time|object|place", "value": "SLOT C anchor text" },
   "safety": { "addedRealPersonName": false }
 }
 
-finalTitle 선택 규칙:
-- 3개 중 가장 "직역이 쉽고(명사/동사 중심)", "슬롯이 명확"하고, "중복 패턴이 덜한" 후보를 선택.
-titleAnchor.value는 SLOT C에서 사용한 앵커 텍스트를 그대로 넣으세요.
-safety.addedRealPersonName은 characters 밖의 유명 인물을 새로 넣지 않았으면 false.`;
+REMEMBER: All titles MUST be written in ${langName}. This is non-negotiable.
+finalTitle selection: Pick the candidate that is most "natural in ${langName}", "clear in slots", and "least repetitive."
+titleAnchor.value: Use the exact anchor text from SLOT C.
+safety.addedRealPersonName: false if no real-world celebrity was added beyond the characters list.`;
+}
 
 function buildTitlePrompt(input: TitleGeneratorInput): string {
   const { characters, storyContent, genre, languageCode } = input;
-  const charList = characters.length > 0 ? characters.join(', ') : '등장인물 미정';
   const lang = languageCode || 'ko';
+  const charList = characters.length > 0 ? characters.join(', ') : (lang === 'ko' ? '등장인물 미정' : 'Characters TBD');
   const genreLabel = genre || 'general';
 
   const contentPreview = storyContent.length > 3000
     ? storyContent.slice(0, 1500) + '\n...\n' + storyContent.slice(-1500)
     : storyContent;
 
-  return `${TITLE_SYSTEM_PROMPT}
+  const systemPrompt = buildSystemPrompt(lang);
+
+  return `${systemPrompt}
 
 [INPUT]
 - languageCode: ${lang}
@@ -88,24 +108,39 @@ function buildTitlePrompt(input: TitleGeneratorInput): string {
 - storyContext:
 ${contentPreview}
 
-이제 위 규칙만으로 제목을 생성하세요. JSON만 출력하세요.`;
+Generate the title now following the rules above. Output JSON only.`;
 }
 
-function buildFallbackTitle(characters: string[]): string {
+const FALLBACK_TEMPLATES: Record<string, { duo: string; solo: string; none: string }> = {
+  ko: { duo: '{0}와(과) {1}의 이야기', solo: '{0}의 이야기', none: '제목 없는 이야기' },
+  en: { duo: 'A Story of {0} and {1}', solo: 'The Story of {0}', none: 'Untitled Story' },
+  jp: { duo: '{0}と{1}の物語', solo: '{0}の物語', none: '無題の物語' },
+  es: { duo: 'La historia de {0} y {1}', solo: 'La historia de {0}', none: 'Historia sin título' },
+  pt: { duo: 'A história de {0} e {1}', solo: 'A história de {0}', none: 'História sem título' },
+  ph: { duo: 'Ang kwento nina {0} at {1}', solo: 'Ang kwento ni {0}', none: 'Walang pamagat' },
+  zh: { duo: '{0}与{1}的故事', solo: '{0}的故事', none: '无题故事' },
+  th: { duo: 'เรื่องราวของ {0} และ {1}', solo: 'เรื่องราวของ {0}', none: 'เรื่องไม่มีชื่อ' },
+  hi: { duo: '{0} और {1} की कहानी', solo: '{0} की कहानी', none: 'बिना शीर्षक कहानी' },
+  ru: { duo: 'История {0} и {1}', solo: 'История {0}', none: 'История без названия' },
+};
+
+function buildFallbackTitle(characters: string[], languageCode?: string): string {
+  const lang = languageCode || 'ko';
+  const templates = FALLBACK_TEMPLATES[lang] || FALLBACK_TEMPLATES['en'];
   if (characters.length >= 2) {
-    return `${characters[0]}와(과) ${characters[1]}의 이야기`;
+    return templates.duo.replace('{0}', characters[0]).replace('{1}', characters[1]);
   }
   if (characters.length === 1) {
-    return `${characters[0]}의 이야기`;
+    return templates.solo.replace('{0}', characters[0]);
   }
-  return '제목 없는 이야기';
+  return templates.none;
 }
 
-function parseTitleResponse(responseText: string, characters: string[]): TitleGeneratorOutput {
+function parseTitleResponse(responseText: string, characters: string[], languageCode?: string): TitleGeneratorOutput {
   const jsonMatch = responseText.match(/\{[\s\S]*\}/);
   if (!jsonMatch) {
-    console.warn('[TitleGenerator] JSON 파싱 실패 - 폴백 제목 사용');
-    return createFallbackOutput(characters);
+    console.warn('[TitleGenerator] JSON parse failed - using fallback title');
+    return createFallbackOutput(characters, languageCode);
   }
 
   try {
@@ -116,8 +151,8 @@ function parseTitleResponse(responseText: string, characters: string[]): TitleGe
       : [];
 
     if (titleCandidates.length === 0) {
-      console.warn('[TitleGenerator] titleCandidates 비어있음 - 폴백 제목 사용');
-      return createFallbackOutput(characters);
+      console.warn('[TitleGenerator] titleCandidates empty - using fallback title');
+      return createFallbackOutput(characters, languageCode);
     }
 
     while (titleCandidates.length < 3) {
@@ -146,13 +181,13 @@ function parseTitleResponse(responseText: string, characters: string[]): TitleGe
       safety: { addedRealPersonName }
     };
   } catch (e) {
-    console.warn('[TitleGenerator] JSON.parse 실패 - 폴백 제목 사용', e);
-    return createFallbackOutput(characters);
+    console.warn('[TitleGenerator] JSON.parse failed - using fallback title', e);
+    return createFallbackOutput(characters, languageCode);
   }
 }
 
-function createFallbackOutput(characters: string[]): TitleGeneratorOutput {
-  const fallback = buildFallbackTitle(characters);
+function createFallbackOutput(characters: string[], languageCode?: string): TitleGeneratorOutput {
+  const fallback = buildFallbackTitle(characters, languageCode);
   return {
     titleCandidates: [fallback, fallback, fallback],
     finalTitle: fallback,
@@ -170,8 +205,8 @@ async function generateTitle(input: TitleGeneratorInput & { reqId?: string }): P
   const { GoogleGenerativeAI } = await import('@google/generative-ai');
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
-    console.error('[TitleGenerator] GEMINI_API_KEY 없음 - 폴백 제목 사용');
-    const fb = createFallbackOutput(input.characters);
+    console.error('[TitleGenerator] GEMINI_API_KEY missing - using fallback title');
+    const fb = createFallbackOutput(input.characters, input.languageCode);
     console.log(`[TITLEGEN_USED] reqId=${reqId} finalTitle="${fb.finalTitle}" titleAnchor="${fb.titleAnchor.type}:${fb.titleAnchor.value}" generatorVersion="TG_v3"`);
     return fb;
   }
@@ -188,12 +223,12 @@ async function generateTitle(input: TitleGeneratorInput & { reqId?: string }): P
     ]);
 
     const responseText = result.response.text();
-    const output = parseTitleResponse(responseText, input.characters);
+    const output = parseTitleResponse(responseText, input.characters, input.languageCode);
     console.log(`[TITLEGEN_USED] reqId=${reqId} finalTitle="${output.finalTitle}" titleAnchor="${output.titleAnchor.type}:${output.titleAnchor.value}" generatorVersion="TG_v3"`);
     return output;
   } catch (error: any) {
-    console.error('[TitleGenerator] 생성 실패 - 폴백 제목 사용:', error?.message || error);
-    const fb = createFallbackOutput(input.characters);
+    console.error('[TitleGenerator] Generation failed - using fallback title:', error?.message || error);
+    const fb = createFallbackOutput(input.characters, input.languageCode);
     console.log(`[TITLEGEN_USED] reqId=${reqId} finalTitle="${fb.finalTitle}" titleAnchor="${fb.titleAnchor.type}:${fb.titleAnchor.value}" generatorVersion="TG_v3"`);
     return fb;
   }
@@ -203,7 +238,6 @@ export {
   TitleGeneratorInput,
   TitleGeneratorOutput,
   TitleAnchor,
-  TITLE_SYSTEM_PROMPT,
   generateTitle,
   buildTitlePrompt,
   buildFallbackTitle,

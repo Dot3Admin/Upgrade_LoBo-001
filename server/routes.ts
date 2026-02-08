@@ -9775,7 +9775,7 @@ ${jsonKeys.map((k: string) => `  "${k}": "..."`).join(',\n')}
           characters: characters,
           storyContent: storyContext,
           genre: genre || 'general',
-          languageCode: 'ko',
+          languageCode: languageCode || 'ko',
           reqId: titleReqId
         });
         scenarioData.title = titleResult.finalTitle;
