@@ -451,6 +451,7 @@ export function MyDeluHome({
           genre: selectedPreset?.genre || "romance",
           ...effectiveSettings,
           languageCode: i18n.language,
+          source: selectedPreset ? "preset" : "manual",
         }),
       });
       

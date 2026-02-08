@@ -8480,7 +8480,9 @@ Respond in JSON format:
         _tag: 'V680_PROMPT_DIAG',
         ts: new Date().toISOString(),
         caller: callerEndpoint,
-        languageCode: languageCode || 'ko',
+        source: source || 'manual',
+          isPresetSource: source === 'preset',
+          languageCode: languageCode || 'ko',
         outputLanguage,
         effectiveSettings: {
           genre: genre || null,
@@ -9301,6 +9303,8 @@ Respond in JSON format:
           _tag: 'V680_PROMPT_DIAG_PHASE2',
           ts: new Date().toISOString(),
           caller: 'auto-recommend-phase2',
+          source: source || 'manual',
+          isPresetSource: source === 'preset',
           languageCode: languageCode || 'ko',
           outputLanguageAR,
           effectiveSettings: {
@@ -26596,7 +26600,7 @@ ${message || `Tell me about ${ticker}.`}
   // 🎨 V680.8: MyDelu Home - AI 필드 자동 생성 API (V680 Blueprint 브릿지)
   app.post('/api/mydelu/ai-fields', async (req: any, res) => {
     try {
-      const { characters, genre, relationship, location, era, trigger, trope, mood, style, languageCode } = req.body;
+      const { characters, genre, relationship, location, era, trigger, trope, mood, style, languageCode, source } = req.body;
 
       // V680.SANITIZE: Allowlist-based detail settings sanitizer
       const DETAIL_ALLOWLISTS: Record<string, Set<string>> = {
@@ -26633,11 +26637,21 @@ ${message || `Tell me about ${ticker}.`}
         return 'romance';
       })();
 
-      const sRelationship = sanitizeDetail('relationship', relationship, DETAIL_ALLOWLISTS.relationship);
-      const sLocation = sanitizeDetail('location', location, DETAIL_ALLOWLISTS.location);
-      const sEra = sanitizeDetail('era', era, DETAIL_ALLOWLISTS.era);
-      const sTrigger = sanitizeDetail('trigger', trigger, DETAIL_ALLOWLISTS.trigger);
-      const sTrope = sanitizeDetail('trope', trope, DETAIL_ALLOWLISTS.trope);
+      const isPresetSource = source === 'preset';
+
+      const presetPassthrough = (field: string, value: any): string | null => {
+        if (value === null || value === undefined || value === '' || value === 'none') return null;
+        const v = String(value).trim();
+        if (!v) return null;
+        sanitizeFlags.push(`PRESET_LOCK_${field.toUpperCase()}:${v}`);
+        return v;
+      };
+
+      const sRelationship = isPresetSource ? presetPassthrough('relationship', relationship) : sanitizeDetail('relationship', relationship, DETAIL_ALLOWLISTS.relationship);
+      const sLocation = isPresetSource ? presetPassthrough('location', location) : sanitizeDetail('location', location, DETAIL_ALLOWLISTS.location);
+      const sEra = isPresetSource ? presetPassthrough('era', era) : sanitizeDetail('era', era, DETAIL_ALLOWLISTS.era);
+      const sTrigger = isPresetSource ? presetPassthrough('trigger', trigger) : sanitizeDetail('trigger', trigger, DETAIL_ALLOWLISTS.trigger);
+      const sTrope = isPresetSource ? presetPassthrough('trope', trope) : sanitizeDetail('trope', trope, DETAIL_ALLOWLISTS.trope);
       const sMood = sanitizeDetail('mood', mood, DETAIL_ALLOWLISTS.mood);
       const sStyle = sanitizeDetail('style', style, DETAIL_ALLOWLISTS.style);
 
@@ -26649,7 +26663,9 @@ ${message || `Tell me about ${ticker}.`}
         relationship: sRelationship,
         location: sLocation,
         era: sEra,
-        languageCode: languageCode || 'ko',
+        source: source || 'manual',
+          isPresetSource: source === 'preset',
+          languageCode: languageCode || 'ko',
         sanitizeFlags: sanitizeFlags.length > 0 ? sanitizeFlags : 'none'
       });
 
@@ -26665,6 +26681,8 @@ ${message || `Tell me about ${ticker}.`}
           rawPayload: { genre, era, location, relationship, trope, mood, style, trigger },
           sanitized: { sGenre, sEra, sLocation, sRelationship, sTrope, sMood, sStyle, sTrigger },
           sanitizeFlags: sanitizeFlags.length > 0 ? sanitizeFlags : [],
+          source: source || 'manual',
+          isPresetSource: source === 'preset',
           languageCode: languageCode || 'ko',
           characterCount: characters?.length || 0,
         }));
@@ -26680,7 +26698,9 @@ ${message || `Tell me about ${ticker}.`}
         trope: sTrope,
         mood: sMood,
         style: sStyle,
-        languageCode: languageCode || 'ko',
+        source: source || 'manual',
+          isPresetSource: source === 'preset',
+          languageCode: languageCode || 'ko',
       }, 'mydelu/ai-fields');
 
       console.log(`[🎨 MyDelu V680.8] V680 Preview generated successfully:`, {
