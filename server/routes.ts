@@ -8257,7 +8257,7 @@ export async function setupDocumentFix(app: Express) {
 
     const characterList = characters?.length > 0 ? characters.join(', ') : '등장인물 미정';
     const langNames: Record<string, string> = {
-      ko: 'Korean', en: 'English', ja: 'Japanese', es: 'Spanish',
+      ko: 'Korean', en: 'English', ja: 'Japanese', jp: 'Japanese', es: 'Spanish',
       pt: 'Portuguese', ph: 'Filipino', zh: 'Chinese', th: 'Thai', hi: 'Hindi', ru: 'Russian'
     };
     const outputLanguage = langNames[languageCode || 'ko'] || 'Korean';
@@ -10436,6 +10436,22 @@ ${Object.entries(characterStates || {}).map(([pair, relation]) => `- ${pair}: ${
 
       // 🌍 V587: 다국어 프롬프트 지원 - 비한국어 사용자를 위해 영어 프롬프트 사용
       const useEnglishPrompt = languageCode && languageCode !== "ko";
+
+      // 🌐 V600+V684: Cultural Style injection for MyDelu Architect
+      const culturalStyleMap: Record<string, string> = {
+        ko: '한국 웹소설 스타일: 감정선 섬세한 묘사, 내면 독백 중심, 운율감 있는 산문',
+        en: 'Western fiction style: show-don\'t-tell, snappy dialogue, subtext-driven tension',
+        ja: '日本語スタイル: 繊細な心理描写、情景描写の美学、モノローグのバランス',
+        jp: '日本語スタイル: 繊細な心理描写、情景描写の美学、モノローグのバランス',
+        zh: '中文风格: 武侠/仙侠叙事传统, 诗意语言, 意境描写',
+        es: 'Estilo español: pasión narrativa, descripciones sensoriales vívidas, tensión emocional',
+        pt: 'Estilo português: narrativa emocional, romantismo literário, linguagem envolvente',
+        th: 'สไตล์ไทย: ละครอารมณ์, ความสัมพันธ์ซับซ้อน, บทสนทนาเป็นธรรมชาติ',
+        hi: 'हिंदी शैली: बॉलीवुड ड्रामा, भावनात्मक गहराई, सांस्कृतिक संदर्भ',
+        ru: 'Русский стиль: психологическая глубина, литературная традиция, эмоциональная насыщенность',
+        ph: 'Filipino style: Taglish dialogue, emotional drama, humor at the right moments',
+      };
+      const culturalStyleHint = culturalStyleMap[languageCode || 'ko'] || culturalStyleMap['en'];
       
       // 🌍 V587.1: 영어 장르 힌트
       const genreHintsEn: Record<string, string> = {
@@ -10686,6 +10702,9 @@ ${bridgeInstructionEn}
 [Genre-Specific Direction Hint]
 ${genreHintEn}
 
+[🌐 Cultural Narrative Style]
+${culturalStyleHint}
+
 [Participating Characters]
 ${characterList}
 
@@ -10745,6 +10764,9 @@ ${genre || 'General'}
 
 [장르별 연출 힌트]
 ${genreHint}
+
+[🌐 문화적 서사 스타일]
+${culturalStyleHint}
 
 [현재 맥락]
 ${currentContext || '새로운 시나리오 시작'}
