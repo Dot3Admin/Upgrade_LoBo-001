@@ -137,11 +137,9 @@ export function extractCharacterMetadata(input: string, index: number): Characte
   
   if (isGroup) {
     groupName = displayName;
-    // 그룹 멤버 정보 가져오기 (MAX_STORY_MEMBERS로 제한 - 스토리 집중도 유지)
-    // V645: routes.ts의 확장 로직과 동일한 제한 적용
     const members = getGroupMembers(displayName);
     if (members && members.length > 0) {
-      usedMembers = members.slice(0, MAX_STORY_MEMBERS).map(m => ({
+      usedMembers = members.map(m => ({
         name: m.name,
         gender: m.gender,
         position: m.position
@@ -635,9 +633,30 @@ function buildNameToCharKeyMap(characterMetadata: CharacterMetadata[]): Array<{ 
 }
 
 /**
+ * V680: 한글 1~2글자 이름의 오치환 방지를 위한 경계 체크 정규식 생성
+ * "진" → "붉어진" 속에서 치환되지 않도록 한글 음절 앞뒤 경계를 확인
+ */
+function buildMemberRegex(memberName: string): RegExp {
+  const escaped = memberName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  if (memberName.length <= 2) {
+    return new RegExp(`(?<![가-힣])${escaped}`, 'g');
+  }
+  return new RegExp(escaped, 'g');
+}
+
+/**
+ * V680: 멤버 이름이 텍스트에 실제 등장하는지 확인 (경계 체크 포함)
+ */
+function memberExistsInText(text: string, memberName: string): boolean {
+  const regex = buildMemberRegex(memberName);
+  return regex.test(text);
+}
+
+/**
  * 원본 텍스트에서 캐릭터 이름을 {{CHAR_N}} 키로 치환
  * V541: nameVariations 배열의 모든 변형도 치환
  * V645: "나" 캐릭터는 치환하지 않음 (actualNameInStory 활용), 그룹명은 치환
+ * V680: 스토리 텍스트에서 실제 등장하는 멤버만 감지, 짧은 이름 오치환 방지
  * @param text 원본 스토리 텍스트
  * @param characterMetadata 캐릭터 메타데이터 배열
  * @returns 치환된 템플릿 텍스트
@@ -651,21 +670,31 @@ export function anonymizeStoryText(text: string, characterMetadata: CharacterMet
   // V541: 모든 이름 변형을 포함한 매핑 생성
   const nameMappings = buildNameToCharKeyMap(nonSelfInsertChars);
   
-  // V645: 그룹 캐릭터는 그룹명과 멤버 이름 모두 치환
   for (const char of characterMetadata) {
     if (char.isGroup && char.groupName) {
-      // 그룹명 치환
       const escapedGroupName = char.groupName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
       const groupRegex = new RegExp(escapedGroupName, 'g');
       result = result.replace(groupRegex, `{{${char.charKey}}}`);
       
-      // 그룹 멤버 이름들도 치환용 매핑에 추가 (멤버 이름 → 별도 마커)
-      if (char.usedMembers) {
-        for (let i = 0; i < char.usedMembers.length; i++) {
-          const member = char.usedMembers[i];
-          const escapedMemberName = member.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-          const memberRegex = new RegExp(escapedMemberName, 'g');
-          result = result.replace(memberRegex, `{{${char.charKey}_MEMBER_${i + 1}}}`);
+      if (char.usedMembers && char.usedMembers.length > 0) {
+        const detectedMembers: GroupMemberInfo[] = [];
+        for (const member of char.usedMembers) {
+          if (memberExistsInText(result, member.name)) {
+            detectedMembers.push(member);
+          }
+        }
+        
+        const finalMembers = detectedMembers.length > 0
+          ? detectedMembers.slice(0, MAX_STORY_MEMBERS)
+          : char.usedMembers.slice(0, MAX_STORY_MEMBERS);
+        
+        char.usedMembers = finalMembers;
+        
+        const sortedMembers = [...finalMembers].sort((a, b) => b.name.length - a.name.length);
+        for (const member of sortedMembers) {
+          const memberIdx = finalMembers.indexOf(member);
+          const memberRegex = buildMemberRegex(member.name);
+          result = result.replace(memberRegex, `{{${char.charKey}_MEMBER_${memberIdx + 1}}}`);
         }
       }
     }
@@ -830,21 +859,40 @@ export function hydrateStoryWithSpecialHandling(
       const selfInsertTitlePatternEn = /\bme\(([^)]+)\)/gi;
       result = result.replace(selfInsertTitlePatternEn, `me(${readerInput})`);
     } else if (char.isGroup) {
-      // 그룹 캐릭터: {{CHAR_N}} 그룹명 플레이스홀더를 새 그룹명으로 치환
       const groupPlaceholderRegex = new RegExp(`\\{\\{${char.charKey}\\}\\}`, 'g');
       result = result.replace(groupPlaceholderRegex, readerInput);
       
-      // 멤버 플레이스홀더들도 새 그룹 멤버로 치환
       if (char.usedMembers && char.usedMembers.length > 0) {
-        // 새 그룹의 멤버 매핑 생성
         const memberMapping = mapMembersToNewGroup(char.usedMembers, readerInput);
         
-        // {{CHAR_N_MEMBER_X}} 플레이스홀더를 매핑된 멤버 이름으로 치환
         for (let i = 0; i < char.usedMembers.length; i++) {
           const memberPlaceholder = `{{${char.charKey}_MEMBER_${i + 1}}}`;
           const originalMemberName = char.usedMembers[i].name;
           const newMemberName = memberMapping[originalMemberName] || originalMemberName;
           result = result.replace(new RegExp(memberPlaceholder.replace(/[{}]/g, '\\$&'), 'g'), newMemberName);
+        }
+      }
+      
+      if (char.groupName) {
+        const allMembers = getGroupMembers(char.groupName);
+        if (allMembers.length > 0) {
+          const allMemberMapping = mapMembersToNewGroup(
+            allMembers.map(m => ({ name: m.name, gender: m.gender, position: m.position })),
+            readerInput
+          );
+          const sortedByLength = [...allMembers].sort((a, b) => b.name.length - a.name.length);
+          for (const member of sortedByLength) {
+            const newName = allMemberMapping[member.name];
+            if (newName && newName !== member.name) {
+              const memberRegex = buildMemberRegex(member.name);
+              result = result.replace(memberRegex, newName);
+            }
+          }
+        }
+        
+        if (char.originalName && char.originalName !== readerInput) {
+          const escapedOriginal = char.originalName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+          result = result.replace(new RegExp(escapedOriginal, 'g'), readerInput);
         }
       }
     } else {
