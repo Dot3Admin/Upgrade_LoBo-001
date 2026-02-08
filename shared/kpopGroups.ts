@@ -497,3 +497,19 @@ export function getAnonymousName(gender: GenderType, index: number): string {
   }
   return ANONYMOUS_NAMES.male[index % ANONYMOUS_NAMES.male.length];
 }
+
+/**
+ * V680: 멤버 이름으로 소속 그룹 찾기 (역방향 조회)
+ * 개별 멤버 이름이 characterMetadata에 저장된 경우 그룹 정보 복원용
+ */
+export function findGroupByMemberName(memberName: string): { group: KpopGroup; member: KpopMember } | null {
+  const normalized = memberName.trim();
+  for (const group of KPOP_GROUPS) {
+    for (const member of group.members) {
+      if (member.name === normalized || member.nameEn?.toLowerCase() === normalized.toLowerCase()) {
+        return { group, member };
+      }
+    }
+  }
+  return null;
+}

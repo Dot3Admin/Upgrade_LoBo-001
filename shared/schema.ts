@@ -324,6 +324,7 @@ export type GroupMemberInfo = {
   name: string;                 // 멤버 이름 (예: "리사")
   gender: GenderType;           // 성별
   position?: number;            // 그룹 내 순서 (매핑용)
+  charKey?: string;             // V680: 원본 플레이스홀더 키 (개별 멤버 → 그룹 복원 시 사용)
 };
 
 // V645: 그룹 멤버 정보 스키마

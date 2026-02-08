@@ -13,7 +13,7 @@ import { CountryCode } from '@/lib/countryConfig';
 import { getDisclaimerContent } from '@/lib/disclaimerTerms';
 import { SummonBridge } from '@/components/SummonBridge';
 import { hydrateStoryTemplate, hydrateStoryWithSpecialHandling } from '@shared/characterAnonymizer';
-import { isKpopGroupName, getGroupMembers } from '@shared/kpopGroups';
+import { isKpopGroupName, getGroupMembers, findGroupByMemberName, mapMembersToNewGroup, MAX_STORY_MEMBERS } from '@shared/kpopGroups';
 import { forceUnlockScroll } from '@shared/scrollLock';
 import type { CharacterMetadata } from '@shared/schema';
 import { motion } from 'framer-motion';
@@ -913,45 +913,89 @@ export default function SharePage() {
   
   // 🛡️ V537.1: 실제 사용할 characterMetadata 결정 (서버 우선, 없으면 자동 감지)
   // V645: 로드된 메타데이터에 특별 캐릭터 플래그가 없으면 다시 감지
+  // V680: 개별 멤버로 확장된 K-POP 그룹 메타데이터를 그룹 단위로 재구성
   const effectiveCharacterMetadata = useMemo(() => {
     const baseMetadata = (sharedData?.characterMetadata as CharacterMetadata[] | null) || detectedCharacterMetadata;
     if (!baseMetadata) return null;
     
-    // V645: isSelfInsert, isGroup 플래그 재감지 (이전 버전 데이터 호환성)
-    return baseMetadata.map(char => {
-      // 이미 플래그가 설정되어 있으면 그대로 사용
-      if (char.isSelfInsert !== undefined || char.isGroup !== undefined) {
-        return char;
+    // V680: Phase 1 - 개별 멤버를 그룹 단위로 병합
+    const groupedMetadata: CharacterMetadata[] = [];
+    const processedIndices = new Set<number>();
+    
+    for (let i = 0; i < baseMetadata.length; i++) {
+      if (processedIndices.has(i)) continue;
+      const char = baseMetadata[i];
+      
+      if (char.isGroup && char.usedMembers && char.usedMembers.length > 0) {
+        groupedMetadata.push(char);
+        processedIndices.add(i);
+        continue;
       }
       
-      // 플래그 재감지
-      const isSelfInsert = char.displayName === '나' || char.displayName.toLowerCase() === 'me';
-      const isGroup = isKpopGroupName(char.displayName);
+      const isSelfInsert = char.isSelfInsert || char.displayName === '나' || char.displayName.toLowerCase() === 'me';
+      if (isSelfInsert) {
+        groupedMetadata.push({ ...char, isSelfInsert: true });
+        processedIndices.add(i);
+        continue;
+      }
       
-      if (isSelfInsert || isGroup) {
-        const enriched: CharacterMetadata = {
+      if (isKpopGroupName(char.displayName)) {
+        const members = getGroupMembers(char.displayName);
+        groupedMetadata.push({
           ...char,
-          isSelfInsert,
-          isGroup,
-        };
-        
-        if (isGroup) {
-          enriched.groupName = char.displayName;
-          const members = getGroupMembers(char.displayName);
-          if (members && members.length > 0) {
-            enriched.usedMembers = members.map(m => ({
-              name: m.name,
-              gender: m.gender,
-              position: m.position,
-            }));
+          isGroup: true,
+          groupName: char.displayName,
+          usedMembers: members?.slice(0, MAX_STORY_MEMBERS).map(m => ({
+            name: m.name, gender: m.gender, position: m.position,
+          })),
+        });
+        processedIndices.add(i);
+        continue;
+      }
+      
+      const memberLookup = findGroupByMemberName(char.displayName);
+      if (memberLookup && !char.isGroup) {
+        const { group } = memberLookup;
+        const sameGroupIndices = [i];
+        for (let j = i + 1; j < baseMetadata.length; j++) {
+          if (processedIndices.has(j)) continue;
+          const otherLookup = findGroupByMemberName(baseMetadata[j].displayName);
+          if (otherLookup && otherLookup.group.name === group.name) {
+            sameGroupIndices.push(j);
           }
         }
         
-        return enriched;
+        if (sameGroupIndices.length >= 2) {
+          const collectedMembers = sameGroupIndices.map(idx => {
+            const ml = findGroupByMemberName(baseMetadata[idx].displayName);
+            return ml ? {
+              name: ml.member.name,
+              gender: ml.member.gender as "male" | "female" | "other" | "unknown",
+              position: ml.member.position,
+              charKey: baseMetadata[idx].charKey,
+            } : null;
+          }).filter((m): m is NonNullable<typeof m> => m !== null);
+          
+          groupedMetadata.push({
+            ...char,
+            charKey: char.charKey,
+            originalName: group.name,
+            displayName: group.nameEn || group.name,
+            isGroup: true,
+            groupName: group.name,
+            gender: group.gender as any,
+            usedMembers: collectedMembers,
+          });
+          sameGroupIndices.forEach(idx => processedIndices.add(idx));
+          continue;
+        }
       }
       
-      return char;
-    });
+      groupedMetadata.push(char);
+      processedIndices.add(i);
+    }
+    
+    return groupedMetadata;
   }, [sharedData?.characterMetadata, detectedCharacterMetadata]);
 
   // 🛡️ V520.21.2: useMemo를 사용하여 렌더링 전에 정규화 레지스트리 시드
@@ -987,12 +1031,38 @@ export default function SharePage() {
   const handleSummonComplete = (nameMap: Record<string, string>) => {
     if (!sharedData?.messages) return;
     
+    // V680: 개별 멤버에서 복원된 그룹의 경우, nameMap을 멤버별 charKey로 확장
+    if (effectiveCharacterMetadata) {
+      const expandedNameMap = { ...nameMap };
+      for (const char of effectiveCharacterMetadata) {
+        if (char.isGroup && char.usedMembers && expandedNameMap[char.charKey]) {
+          const newGroupInput = expandedNameMap[char.charKey];
+          const hasOriginalCharKeys = char.usedMembers.some(m => m.charKey);
+          if (hasOriginalCharKeys) {
+            const memberMapping = mapMembersToNewGroup(char.usedMembers, newGroupInput);
+            for (const member of char.usedMembers) {
+              if (member.charKey && member.charKey !== char.charKey) {
+                const newName = memberMapping[member.name];
+                if (newName) {
+                  expandedNameMap[member.charKey] = newName;
+                }
+              }
+            }
+            const firstMemberName = char.usedMembers[0]?.name;
+            if (firstMemberName && memberMapping[firstMemberName]) {
+              expandedNameMap[char.charKey] = memberMapping[firstMemberName];
+            }
+          }
+        }
+      }
+      Object.assign(nameMap, expandedNameMap);
+    }
+    
     let hydrated: SharedMessage[];
     
     // V541.2: 익명화된 스냅샷인데 storyTemplate이 없으면 hydration 중단
     if (sharedData.isAnonymized && !sharedData.storyTemplate) {
       console.warn('[V541.2] 익명화된 스냅샷이지만 storyTemplate 누락 - 원본 표시');
-      // 원본 메시지 그대로 표시 (hydration 시도 안 함)
       setHydratedMessages(null);
       setShowSummonBridge(false);
       return;

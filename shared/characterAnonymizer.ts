@@ -4,7 +4,7 @@
 // 인물 정보에서 메타데이터 추출 및 익명화 템플릿 생성
 
 import type { CharacterMetadata, GenderType, AgeGroupType, OccupationType, CharacterRelationshipType, GroupMemberInfo } from './schema';
-import { isKpopGroupName, getGroupMembers, findKpopGroup, mapMembersToNewGroup, MAX_STORY_MEMBERS } from './kpopGroups';
+import { isKpopGroupName, getGroupMembers, findKpopGroup, findGroupByMemberName, mapMembersToNewGroup, MAX_STORY_MEMBERS } from './kpopGroups';
 import { hydrateWithParticles } from './koreanParticles';
 
 // 성별 감지 키워드 맵
@@ -272,11 +272,69 @@ function extractCustomTraits(traitDescription?: string): string[] | undefined {
 
 /**
  * 여러 캐릭터 입력에서 메타데이터 배열 생성
+ * V680: 개별 K-POP 멤버가 입력된 경우 그룹 단위로 자동 병합
  * @param characters 캐릭터 문자열 배열
  * @returns CharacterMetadata 배열
  */
 export function extractAllCharacterMetadata(characters: string[]): CharacterMetadata[] {
-  return characters.map((char, index) => extractCharacterMetadata(char, index));
+  const rawMetadata = characters.map((char, index) => extractCharacterMetadata(char, index));
+  
+  const result: CharacterMetadata[] = [];
+  const processedIndices = new Set<number>();
+  
+  for (let i = 0; i < rawMetadata.length; i++) {
+    if (processedIndices.has(i)) continue;
+    const meta = rawMetadata[i];
+    
+    if (meta.isGroup || meta.isSelfInsert) {
+      result.push(meta);
+      processedIndices.add(i);
+      continue;
+    }
+    
+    const memberLookup = findGroupByMemberName(meta.displayName);
+    if (memberLookup) {
+      const { group } = memberLookup;
+      const sameGroupIndices = [i];
+      for (let j = i + 1; j < rawMetadata.length; j++) {
+        if (processedIndices.has(j)) continue;
+        const otherLookup = findGroupByMemberName(rawMetadata[j].displayName);
+        if (otherLookup && otherLookup.group.name === group.name) {
+          sameGroupIndices.push(j);
+        }
+      }
+      
+      if (sameGroupIndices.length >= 2) {
+        const usedMembers: GroupMemberInfo[] = sameGroupIndices.map(idx => {
+          const ml = findGroupByMemberName(rawMetadata[idx].displayName);
+          return {
+            name: ml!.member.name,
+            gender: ml!.member.gender,
+            position: ml!.member.position,
+            charKey: rawMetadata[idx].charKey,
+          };
+        });
+        
+        result.push({
+          ...meta,
+          charKey: meta.charKey,
+          originalName: group.name,
+          displayName: group.nameEn || group.name,
+          isGroup: true,
+          groupName: group.name,
+          gender: group.gender,
+          usedMembers,
+        });
+        sameGroupIndices.forEach(idx => processedIndices.add(idx));
+        continue;
+      }
+    }
+    
+    result.push(meta);
+    processedIndices.add(i);
+  }
+  
+  return result;
 }
 
 // ============================================================
