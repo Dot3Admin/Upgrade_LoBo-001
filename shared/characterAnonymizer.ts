@@ -676,9 +676,15 @@ export function anonymizeStoryText(text: string, characterMetadata: CharacterMet
   
   for (const char of characterMetadata) {
     if (char.isGroup && char.groupName) {
-      const escapedGroupName = char.groupName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const groupRegex = new RegExp(escapedGroupName, 'g');
-      result = result.replace(groupRegex, `{{${char.charKey}}}`);
+      const groupVariations = char.nameVariations && char.nameVariations.length > 0
+        ? char.nameVariations
+        : [char.groupName];
+      const sortedGroupVariations = [...groupVariations].sort((a, b) => b.length - a.length);
+      for (const variation of sortedGroupVariations) {
+        const escapedVariation = variation.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const groupRegex = new RegExp(escapedVariation, 'g');
+        result = result.replace(groupRegex, `{{${char.charKey}}}`);
+      }
       
       if (char.usedMembers && char.usedMembers.length > 0) {
         const detectedMembers: GroupMemberInfo[] = [];
@@ -897,6 +903,14 @@ export function hydrateStoryWithSpecialHandling(
         if (char.originalName && char.originalName !== readerInput) {
           const escapedOriginal = char.originalName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
           result = result.replace(new RegExp(escapedOriginal, 'g'), readerInput);
+        }
+        
+        const groupVariations = getGroupNameVariations(char.groupName);
+        for (const variation of groupVariations) {
+          if (variation !== readerInput) {
+            const escapedVariation = variation.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+            result = result.replace(new RegExp(escapedVariation, 'g'), readerInput);
+          }
         }
       }
     } else {

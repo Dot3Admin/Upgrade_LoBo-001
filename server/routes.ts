@@ -20813,10 +20813,15 @@ Respond in JSON format:
           // V541.2: Speaker 기반으로 각 캐릭터별 이름 변형 수집
           const charVariationsMap: Record<string, Set<string>> = {};
           
-          // 초기화: 각 캐릭터의 displayName을 기본 변형으로 설정
+          // 초기화: 각 캐릭터의 displayName + 기존 nameVariations(그룹 변형 등)를 기본 변형으로 설정
           for (const meta of processedCharacterMetadata) {
-            charVariationsMap[meta.charKey] = new Set([meta.displayName, meta.displayName.toLowerCase().trim()]);
+            const initialVariations = [meta.displayName, meta.displayName.toLowerCase().trim()];
+            if (meta.nameVariations && meta.nameVariations.length > 0) {
+              initialVariations.push(...meta.nameVariations);
+            }
+            charVariationsMap[meta.charKey] = new Set(initialVariations);
           }
+
           
           // V541.3: 메시지에서 고유 speaker 추출 (출현 순서 유지)
           const uniqueSpeakers: string[] = [];
