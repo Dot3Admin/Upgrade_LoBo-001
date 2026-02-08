@@ -10504,19 +10504,80 @@ ${Object.entries(characterStates || {}).map(([pair, relation]) => `- ${pair}: ${
       const bridgeInstructionEn = sceneBridgeInstructionsEn[developmentMode || 'deepen'] || sceneBridgeInstructionsEn.deepen;
 
 
-      // 🎭 V647: myDelu Narrative Architect - 안티-클리셰 줄거리 카드 생성 엔진
-      // 🎲 Narrative Pressure 무작위 선택 (매 생성 시 최소 1개 이상)
+      // 🎭 V647+V683: myDelu Narrative Architect - 안티-클리셰 줄거리 카드 생성 엔진
+      // 🎲 V683: Narrative Pressure Pool (24 pressures) with anti-repeat weighted sampling
       const narrativePressures = [
-        { id: 'info_asymmetry', ko: '정보 비대칭: 한 명만 알고 있는 파괴적인 비밀 또는 정보 격차가 존재', en: 'Information Asymmetry: A destructive secret or information gap known only to one person' },
-        { id: 'spacetime_pressure', ko: '시공간 압박: 되돌릴 수 없는 마감 시간, 격리된 장소, 신체적 접촉 제한', en: 'Spacetime Pressure: Irreversible deadline, isolated location, or physical contact restriction' },
-        { id: 'power_asymmetry', ko: '권력 비대칭: 계약, 소속, 평판, 또는 벗어날 수 없는 통제 구조', en: 'Power Asymmetry: Contract, affiliation, reputation, or inescapable control structure' },
-        { id: 'misunderstanding', ko: '오해 구조: 해명이 불가능하거나, 결정적 증거가 부족하여 말할 수 없는 상황', en: 'Misunderstanding Structure: Situation where explanation is impossible or lacking critical evidence' }
+        { id: 'info_asymmetry', ko: '정보 비대칭: 한 명만 알고 있는 파괴적인 비밀 또는 정보 격차', en: 'Information Asymmetry: A destructive secret or information gap known only to one person' },
+        { id: 'spacetime_pressure', ko: '시공간 압박: 되돌릴 수 없는 마감, 격리된 장소, 물리적 제한', en: 'Spacetime Pressure: Irreversible deadline, isolated location, or physical restriction' },
+        { id: 'power_asymmetry', ko: '권력 비대칭: 계약, 소속, 평판에 의한 통제 구조', en: 'Power Asymmetry: Control structure through contract, affiliation, or reputation' },
+        { id: 'misunderstanding', ko: '오해 구조: 해명 불가능하거나 결정적 증거 부재', en: 'Misunderstanding Structure: Explanation impossible or lacking critical evidence' },
+        { id: 'debt_of_gratitude', ko: '은혜 부채: 갚을 수 없는 은혜가 관계를 왜곡', en: 'Debt of Gratitude: An unpayable favor distorts the relationship dynamic' },
+        { id: 'identity_concealment', ko: '정체 은닉: 본래 신분/정체를 숨기며 관계 유지', en: 'Identity Concealment: Maintaining a relationship while hiding true identity or status' },
+        { id: 'loyalty_conflict', ko: '충성 충돌: 두 소속/인물에 대한 의리가 양립 불가', en: 'Loyalty Conflict: Allegiance to two parties becomes mutually exclusive' },
+        { id: 'forced_proximity', ko: '강제 근접: 피할 수 없는 물리적/사회적 밀착 상황', en: 'Forced Proximity: Unavoidable physical or social closeness situation' },
+        { id: 'moral_compromise', ko: '도덕적 타협: 옳은 일을 하려면 다른 원칙을 깨야 함', en: 'Moral Compromise: Doing the right thing requires breaking another principle' },
+        { id: 'witness_burden', ko: '목격 부담: 말하면 자신이 파멸, 침묵하면 타인이 파멸', en: 'Witness Burden: Speaking destroys self, silence destroys others' },
+        { id: 'inherited_sin', ko: '물려받은 죄: 자신이 저지르지 않은 과거 잘못에 대한 대가', en: 'Inherited Sin: Paying for past wrongs one did not commit' },
+        { id: 'emotional_hostage', ko: '감정 인질: 상대의 감정/안전이 자신의 행동을 속박', en: 'Emotional Hostage: The other person\'s feelings or safety restricts one\'s own actions' },
+        { id: 'rival_mirror', ko: '라이벌 거울: 적대자가 자신의 어두운 가능성을 반영', en: 'Rival Mirror: The antagonist reflects a dark possibility of oneself' },
+        { id: 'forbidden_knowledge', ko: '금지된 앎: 알게 된 순간 관계가 돌이킬 수 없이 변질', en: 'Forbidden Knowledge: The moment of knowing irreversibly corrupts the relationship' },
+        { id: 'sacrifice_trap', ko: '희생 함정: 자기희생이 상대에게 더 큰 고통을 유발', en: 'Sacrifice Trap: Self-sacrifice causes even greater pain to the other person' },
+        { id: 'trust_erosion', ko: '신뢰 침식: 작은 거짓말의 누적이 관계 기반을 붕괴', en: 'Trust Erosion: Accumulated small lies collapse the foundation of the relationship' },
+        { id: 'role_reversal', ko: '역할 전복: 보호자가 보호받아야 하거나 강자가 무력해지는 반전', en: 'Role Reversal: The protector needs protection, or the strong becomes helpless' },
+        { id: 'public_private_split', ko: '공사 분리 붕괴: 공적 관계와 사적 감정이 충돌', en: 'Public-Private Collapse: Official relationship and private emotions clash, endangering both' },
+        { id: 'countdown_revelation', ko: '카운트다운 폭로: 숨긴 진실이 곧 외부에 의해 드러날 시한부 압박', en: 'Countdown Revelation: Hidden truth about to be exposed by external forces under time pressure' },
+        { id: 'sunk_cost_bond', ko: '매몰 비용 결속: 이미 너무 많이 투자하여 떠날 수도 머물 수도 없는 관계', en: 'Sunk Cost Bond: Too much invested to leave, too damaged to stay' },
+        { id: 'guardian_dilemma', ko: '보호자 딜레마: 지키려는 행동이 오히려 상대의 자율성을 침해', en: 'Guardian Dilemma: The act of protecting violates the other\'s autonomy' },
+        { id: 'phantom_choice', ko: '허상 선택: 선택지가 있는 것처럼 보이지만 실질적 탈출구 없음', en: 'Phantom Choice: Options appear to exist but there is no real escape' },
+        { id: 'taboo_desire', ko: '금기 욕망: 원하는 것 자체가 사회적/도덕적으로 허용되지 않음', en: 'Taboo Desire: What is wanted is itself socially or morally impermissible' },
+        { id: 'delayed_consequence', ko: '지연된 대가: 과거의 선택이 최악의 타이밍에 청구서를 보내옴', en: 'Delayed Consequence: A past choice sends its bill at the worst possible timing' },
       ];
-      // 1~2개 랜덤 선택
-      const shuffledPressures = [...narrativePressures].sort(() => Math.random() - 0.5);
-      const selectedPressures = shuffledPressures.slice(0, Math.random() > 0.5 ? 2 : 1);
+
+      // 🎲 V683: Anti-Repeat Weighted Sampling
+      if (!(global as any).__recentPressureHistory) {
+        (global as any).__recentPressureHistory = new Map<string, string[]>();
+      }
+      const pressureHistory: Map<string, string[]> = (global as any).__recentPressureHistory;
+      const pressureHistoryKey = `pressure_${groupChatId || 'global'}`;
+      const recentPressures = pressureHistory.get(pressureHistoryKey) || [];
+
+      const pressureWeights = narrativePressures.map(p => {
+        const recentIndex = recentPressures.lastIndexOf(p.id);
+        if (recentIndex === -1) return 1.0;
+        const recency = recentPressures.length - recentIndex;
+        if (recency <= 2) return 0.05;
+        if (recency <= 4) return 0.2;
+        if (recency <= 6) return 0.5;
+        return 0.8;
+      });
+
+      const selectWeightedPressures = (count: number) => {
+        const available = narrativePressures.map((p, i) => ({ pressure: p, weight: pressureWeights[i] }));
+        const selected: typeof narrativePressures = [];
+        for (let i = 0; i < count && available.length > 0; i++) {
+          const totalWeight = available.reduce((sum, a) => sum + a.weight, 0);
+          let rand = Math.random() * totalWeight;
+          let chosenIdx = 0;
+          for (let j = 0; j < available.length; j++) {
+            rand -= available[j].weight;
+            if (rand <= 0) { chosenIdx = j; break; }
+          }
+          selected.push(available[chosenIdx].pressure);
+          available.splice(chosenIdx, 1);
+        }
+        return selected;
+      };
+
+      const selectedCount = Math.random() > 0.4 ? 3 : 2;
+      const selectedPressures = selectWeightedPressures(selectedCount);
+
+      const selectedIds = selectedPressures.map(p => p.id);
+      const updatedHistory = [...recentPressures, ...selectedIds].slice(-10);
+      pressureHistory.set(pressureHistoryKey, updatedHistory);
+
       const pressureTextKo = selectedPressures.map(p => `• ${p.ko}`).join('\n');
       const pressureTextEn = selectedPressures.map(p => `• ${p.en}`).join('\n');
+      console.log(`[🎲 V683] Pressure selection: ${selectedIds.join(', ')} (history: ${updatedHistory.length} entries, pool: ${narrativePressures.length})`);
 
       // 🎭 V647: myDelu Narrative Architect 시스템 프롬프트 (영어)
       const myDeluArchitectEn = `
