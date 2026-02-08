@@ -1028,15 +1028,42 @@ export function hydrateStoryWithSpecialHandling(
     console.log(`[V681] charKey=${char.charKey} requiredCount=${requiredMemberCount} usedMembersBefore=${usedMembersBefore} usedMembersAfter=${fullMemberNames.length} isGroup=${!!char.isGroup} readerGroupFound=${!!readerGroup} originalGroup=${originalGroup?.name ?? 'none'}`);
 
     // === PHASE 3: Raw 멤버 실명 후처리 (isGroup 여부 무관) ===
+    // V681.2: usedMembers 순서 = MEMBER placeholder 순서로 통일
     if (originalGroup && sortedOriginalMembers.length > 0) {
+      const memberNameMap = new Map<string, string>();
+      const usedMemberNames = new Set<string>();
+
+      // 1) usedMembers[i] → fullMemberNames[i] (MEMBER_{i+1} 플레이스홀더와 동일)
+      if (char.usedMembers && char.usedMembers.length > 0) {
+        for (let i = 0; i < char.usedMembers.length; i++) {
+          const um = char.usedMembers[i];
+          const newName = fullMemberNames[i];
+          if (newName) {
+            memberNameMap.set(um.name, newName);
+            usedMemberNames.add(um.name);
+          }
+        }
+      }
+
+      // 2) 나머지 원본 멤버 → 남은 fullMemberNames 슬롯에 DB position 순서대로 배정
+      const startIdx = Math.max(char.usedMembers?.length || 0, requiredMemberCount);
+      let nextIdx = startIdx;
+      for (const member of sortedOriginalMembers) {
+        if (!usedMemberNames.has(member.name) && !memberNameMap.has(member.name)) {
+          const newName = fullMemberNames[nextIdx] || fullMemberNames[fullMemberNames.length - 1] || readerInput;
+          memberNameMap.set(member.name, newName);
+          nextIdx++;
+        }
+      }
+
+      // 3) replacements 생성 (이름 + aliases)
       const replacements: Array<{ from: string; to: string }> = [];
-      for (let i = 0; i < sortedOriginalMembers.length; i++) {
-        const member = sortedOriginalMembers[i];
-        const newName = fullMemberNames[i] || fullMemberNames[fullMemberNames.length - 1] || readerInput;
-        if (member.name !== newName) {
+      for (const member of sortedOriginalMembers) {
+        const newName = memberNameMap.get(member.name);
+        if (newName && member.name !== newName) {
           replacements.push({ from: member.name, to: newName });
         }
-        if (member.aliases) {
+        if (member.aliases && newName) {
           for (const alias of member.aliases) {
             if (alias !== newName && alias !== member.name) {
               replacements.push({ from: alias, to: newName });
