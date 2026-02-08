@@ -8489,6 +8489,15 @@ You MUST write ALL responses in ${outputLanguage} language ONLY.
 Character names can remain in their original language, but ALL descriptions MUST be in ${outputLanguage}.
 ${hardLockBlock}
 
+[🚫 REAL UNIVERSITY NAME BAN]
+- Never mention any real-world university names (no famous schools, no "SNU/Yonsei/Harvard/Oxford" etc.).
+- If a university name is needed, invent a fictional one in ${outputLanguage} (short, natural, not a real institution).
+- Do not provide examples of real universities.
+
+[🚫 INTERNAL CODE LEAK PREVENTION]
+- Values like "university", "campus", "modern", "rivals", "office" are internal codes. Never copy these codes into the output text.
+- Always express the setting/trope naturally in ${outputLanguage}.
+
 ${blueprintPromptSection}
 ${locationDiversityHint}
 
