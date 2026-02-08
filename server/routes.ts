@@ -10202,11 +10202,11 @@ ${maxLength}자 이내의 압축된 요약본만 출력하세요 (설명 없이)
       
       // 장르별 연출 스타일 힌트
       const genreHints: Record<string, string> = {
-        fanfic: '로맨틱하고 감성적인 분위기를 조성하세요. 두근거림과 설렘을 유발하는 상황을 설계하세요.',
+        fanfic: '사용자가 선택한 장르/트로프/무드를 최우선으로 반영하세요. 로맨스, 스릴러, 공포, 판타지 등 어떤 장르든 해당 장르의 핵심 감정과 긴장을 극대화하세요.',
         comedy: '코믹한 상황이 자연스럽게 발생할 수 있는 설정을 만드세요. 아이러니와 반전이 있는 장면을 고려하세요.',
         debate: '논쟁이 격화될 수 있는 팽팽한 긴장감을 조성하세요. 각 입장이 첨예하게 대립할 수 있는 상황을 설계하세요.',
         documentary: '사실적이고 심층적인 분위기를 조성하세요. 인터뷰나 탐사 상황에 어울리는 설정을 고려하세요.',
-        default: '자연스럽고 몰입감 있는 상황을 설계하세요.'
+        default: '사용자가 선택한 장르와 트로프에 맞는 분위기를 자유롭게 설계하세요.'
       };
       
       const genreHint = genreHints[genre || 'default'] || genreHints.default;
@@ -10439,7 +10439,7 @@ ${Object.entries(characterStates || {}).map(([pair, relation]) => `- ${pair}: ${
       
       // 🌍 V587.1: 영어 장르 힌트
       const genreHintsEn: Record<string, string> = {
-        fanfic: 'Create a romantic and emotional atmosphere. Design situations that evoke butterflies and excitement.',
+        fanfic: 'Prioritize the user\'s selected genre/trope/mood above all. Whether romance, thriller, horror, or fantasy — maximize the core emotion and tension of that genre.',
         comedy: 'Create settings where comedic situations naturally arise. Consider scenes with irony and twists.',
         debate: 'Create tense atmosphere where arguments can escalate. Design situations where positions sharply conflict.',
         documentary: 'Create a realistic and in-depth atmosphere. Consider settings suited for interviews or investigations.',
@@ -10449,7 +10449,7 @@ ${Object.entries(characterStates || {}).map(([pair, relation]) => `- ${pair}: ${
         office: 'Depict delicate workplace relationships and office dynamics.',
         school: 'Capture the excitement and growing pains of youth in a school setting.',
         fantasy: 'Build isekai adventures and magical worldviews.',
-        default: 'Design natural and immersive situations with flexibility across genres.'
+        default: 'Freely design atmosphere matching the user\'s selected genre and tropes.'
       };
       const genreHintEn = genreHintsEn[genre || 'default'] || genreHintsEn.default;
       
