@@ -22,6 +22,7 @@ import NotFound from "@/pages/not-found";
 import EmbedChat from "@/pages/EmbedChat";
 import CallNAskEmbed from "@/pages/CallNAskEmbed";
 import CallNAskPage from "@/pages/CallNAskPage";
+import DeluFeed from "@/pages/DeluFeed";
 import CallNAskFork from "@/pages/CallNAskFork";
 import SharePage from "@/pages/SharePage";
 import ProfilePage from "@/pages/ProfilePage";
@@ -179,7 +180,7 @@ function Router() {
         <Route path="/stock-debate">{() => <Suspense fallback={null}><StockDebate /></Suspense>}</Route>
         <Route path="/share/:shareId">{() => <SharePage />}</Route>
         <Route path="/profile/:uuid">{() => <ProfilePage />}</Route>
-        <Route path="/callnask">{() => <CallNAskPage />}</Route>
+        <Route path="/callnask">{() => <DeluFeed />}</Route>
         <Route path="/callnask/fork/:embedCode">{() => <CallNAskFork />}</Route>
         <Route path="/callnask/:embedCode">{() => <CallNAskEmbed />}</Route>
         <Route path="/callnask/:embedCode/*">{() => <CallNAskEmbed />}</Route>

@@ -37,7 +37,7 @@ import { agentDocumentChunks, documents, insertAgentCanonSchema, insertAgentHumo
 import { anonymizeStoryText, extractNameVariationsFromContent } from '@shared/characterAnonymizer';
 import { db } from './db';
 import { findKpopGroup, getGroupMembers, isKpopGroupName, MAX_STORY_MEMBERS, type KpopMember } from '@shared/kpopGroups';
-import { eq, and, desc, sql, gte, lt, isNotNull, like, ne } from 'drizzle-orm';
+import { eq, and, desc, sql, gte, lt, isNotNull, like, ne, ilike } from 'drizzle-orm';
 import { transformResponseForCanonLock } from "./canonLockTransformer";
 import { generateSpriteSheet, generateSingleCharacterAvatar, getCharacterAvatarsByAgent, getCharacterAvatarsByGroupChat, getCharacterAvatarUrl, generateAvatarsForGroupChat, type SpriteSheetGenerationRequest } from "./avatarGenerator";
 import { smartSplit, shouldSplit, type MessageSegment } from "./utils/textSplitter";
@@ -21103,6 +21103,79 @@ Respond in JSON format:
     }
   });
   
+
+  // GET /api/feed - 델루 피드 (공개 게시판)
+  app.get('/api/feed', async (req, res) => {
+    try {
+      const sort = (req.query.sort as string) || 'popular';
+      const page = Math.max(1, parseInt(req.query.page as string) || 1);
+      const limit = Math.min(50, Math.max(1, parseInt(req.query.limit as string) || 20));
+      const search = (req.query.search as string) || '';
+      const offset = (page - 1) * limit;
+
+      let orderClause;
+      if (sort === 'latest') {
+        orderClause = desc(shareSnapshots.createdAt);
+      } else {
+        orderClause = desc(shareSnapshots.viewCount);
+      }
+
+      const conditions: any[] = [eq(shareSnapshots.isPublic, true)];
+      if (search.trim()) {
+        conditions.push(ilike(shareSnapshots.title, `%${search.trim()}%`));
+      }
+
+      const items = await db
+        .select({
+          shareId: shareSnapshots.shareId,
+          title: shareSnapshots.title,
+          likeCount: shareSnapshots.likeCount,
+          viewCount: shareSnapshots.viewCount,
+          createdAt: shareSnapshots.createdAt,
+          metadata: shareSnapshots.metadata,
+          authorId: shareSnapshots.authorId,
+          isAnonymized: shareSnapshots.isAnonymized,
+        })
+        .from(shareSnapshots)
+        .where(and(...conditions))
+        .orderBy(orderClause)
+        .limit(limit)
+        .offset(offset);
+
+      const [{ count: totalCount }] = await db
+        .select({ count: sql<number>`count(*)::int` })
+        .from(shareSnapshots)
+        .where(and(...conditions));
+
+      const feedItems = items.map(item => {
+        const meta = (item.metadata || {}) as Record<string, any>;
+        return {
+          shareId: item.shareId,
+          title: meta.anonymizedTitle || item.title || '제목 없음',
+          genre: meta.genre || 'romance',
+          penName: meta.penName || '익명 작가',
+          likeCount: item.likeCount || 0,
+          viewCount: item.viewCount || 0,
+          createdAt: item.createdAt,
+          isAdult: meta.isAdult === true || meta.isAdult === 'true',
+        };
+      });
+
+      res.json({
+        items: feedItems,
+        pagination: {
+          page,
+          limit,
+          total: totalCount,
+          totalPages: Math.ceil(totalCount / limit),
+        },
+      });
+    } catch (error: any) {
+      console.error('[❌ FEED] 피드 조회 실패:', error);
+      res.status(500).json({ message: '피드를 불러오는 중 오류가 발생했습니다.' });
+    }
+  });
+
   // GET /api/share/:shareId - 공유된 스냅샷 조회 (공개 엔드포인트)
   app.get('/api/share/:shareId', async (req, res) => {
     try {
