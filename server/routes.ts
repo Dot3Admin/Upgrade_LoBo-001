@@ -8489,14 +8489,26 @@ You MUST write ALL responses in ${outputLanguage} language ONLY.
 Character names can remain in their original language, but ALL descriptions MUST be in ${outputLanguage}.
 ${hardLockBlock}
 
-[🚫 REAL UNIVERSITY NAME BAN]
-- Never mention any real-world university names (no famous schools, no "SNU/Yonsei/Harvard/Oxford" etc.).
-- If a university name is needed, invent a fictional one in ${outputLanguage} (short, natural, not a real institution).
-- Do not provide examples of real universities.
+[🚫 REAL-WORLD PROPER NOUN AVOIDANCE (GLOBAL)]
+- Do NOT use real-world proper nouns as defaults (universities, city names, companies/brands, celebrities/idols, song titles/artists, movie/drama titles, sports teams).
+- Exception: If the user explicitly provided a real-world proper noun in the input, you may keep it.
+- Otherwise, replace with fictional but plausible equivalents in ${outputLanguage} (short, natural, not obviously referencing a real entity).
+- Prefer generic descriptors over name-dropping: e.g., "a hit song", "a famous girl group", "a downtown arts campus", "a global tech firm".
+
+[🚫 ANTI-DEFAULT EXEMPLAR RULE]
+- When a setting implies a category (university/city/entertainment), never pick the "most famous" exemplar.
+- Always choose either:
+  1. a fictional name, or
+  2. a neutral unnamed setting ("a private art university", "a riverside campus", "a rooftop studio").
 
 [🚫 INTERNAL CODE LEAK PREVENTION]
 - Values like "university", "campus", "modern", "rivals", "office" are internal codes. Never copy these codes into the output text.
 - Always express the setting/trope naturally in ${outputLanguage}.
+
+[🎬 OPENING VARIATION RULE (NO WEATHER DEFAULT)]
+- Do not always start with weather/air/season clichés.
+- Start the opening using one of these modes you select yourself for maximum narrative tension:
+  dialogue, action, inner monologue, abrupt incident, sensory detail tied to emotion, or a flashback cut.
 
 ${blueprintPromptSection}
 ${locationDiversityHint}
