@@ -8287,6 +8287,30 @@ export async function setupDocumentFix(app: Express) {
       console.log(`[V680.DETAILLOCK2] Location inferred from trope: trope="${trope}" → location="${inferredLocation}"`);
     }
 
+    // V682.LOC: Location diversity seed - prevent cafe default bias
+    const locationDiversityPool = [
+      'apartment', 'rooftop', 'bar', 'hospital', 'library', 'park bench at night',
+      'car interior', 'office', 'hotel lobby', 'subway platform', 'convenience store',
+      'art gallery', 'university lecture hall', 'restaurant private room', 'gym',
+      'seaside', 'mountain trail', 'airport departure gate', 'bookstore',
+      'parking garage', 'stairwell', 'balcony', 'bridge', 'train', 'bus stop'
+    ];
+    const locationSeed = !effectiveLocation ? locationDiversityPool[Math.floor(Math.random() * locationDiversityPool.length)] : null;
+    const locationDiversityHint = locationSeed ? `
+[🚫 MANDATORY LOCATION DIVERSITY — VIOLATION = AUTO-REJECT]
+The user did NOT specify a location. You MUST choose a NON-CAFÉ setting.
+BANNED LOCATIONS: 카페, cafe, coffee shop, 커피숍, 커피, 찻집, 다방, coffee
+Using any café/coffee shop as the primary setting will cause AUTOMATIC REJECTION.
+
+REQUIRED: Use this location seed as your starting point: ${locationSeed}
+You may adapt the seed creatively, but the scene MUST take place in a non-café location.
+
+Examples of good alternative locations:
+- Indoor: apartment, office, hospital room, hotel, practice room, studio, stairwell, elevator, parking garage
+- Outdoor: rooftop, bridge, park at night, seaside cliff, mountain trail, bus stop, subway platform
+- Other: car interior, backstage, warehouse, gallery, library after hours, train compartment
+` : '';
+
     const blueprint = {
       constraints: {
         era: era || null,
@@ -8434,6 +8458,7 @@ Character names can remain in their original language, but ALL descriptions MUST
 ${hardLockBlock}
 
 ${blueprintPromptSection}
+${locationDiversityHint}
 
 [INPUT INFORMATION]
 Characters: ${characterList}
@@ -8463,6 +8488,7 @@ Genre: ${genre || 'romance'}
 - Keep descriptions evocative but not overly specific with dates/historical events unless explicitly constrained.
 - If constraints allow multiple interpretations, choose the LEAST cliché option.
 - Do NOT default to amnesia, fake_dating, or other overused tropes unless explicitly requested.
+${!effectiveLocation ? '- 🚫 CAFÉ/COFFEE SHOP BAN: When no location is specified, NEVER use 카페/cafe/coffee shop/커피숍 as the setting. This is the most overused default. Choose a unique, genre-appropriate location instead.' : ''}
 
 [⚠️ REMINDER] Write ALL field values in ${outputLanguage}. Character names stay as-is.
 
@@ -8525,6 +8551,11 @@ Respond in JSON format:
         characters: characters?.slice(0, 5) || [],
       };
       console.log('[V680.DIAG] ' + JSON.stringify(diagPayload));
+      // V682_AUDIT_RUNTIME_TEMP
+      const _v682hash = createHash('sha256').update(prompt).digest('hex');
+      console.log('[V682_AUDIT] PATH=V680/' + callerEndpoint + ' LEN=' + prompt.length + ' SHA256=' + _v682hash);
+      console.log('[V682_AUDIT_HEAD] ' + prompt.substring(0, 2000));
+      console.log('[V682_AUDIT_TAIL] ' + prompt.substring(Math.max(0, prompt.length - 2000)));
     }
 
     const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
@@ -8796,7 +8827,8 @@ Fix ALL violations above. Strictly adhere to the blueprint constraints.`;
         // 📖 V140.0: 5-Tier Fanfic Options
         fanficOptions,
         languageCode,
-        userProfile: rawUserProfile
+        userProfile: rawUserProfile,
+        adultContent
       } = req.body;
       
       console.log(`[🎬 V104.0] Scenario auto-recommend request:`, { characters, topic: topic?.substring(0, 50), genre });
@@ -9219,6 +9251,22 @@ ${JSON.stringify(blueprint, null, 2)}
 
 ═══════════════════════════════════════════════════════════════`;
 
+      
+      // V682.LOC-AR: Location diversity seed for auto-recommend
+      const arLocationPool = [
+        '아파트', '옥상', '바', '병원', '도서관', '공원 벤치',
+        '차 안', '사무실', '호텔 로비', '지하철 플랫폼', '편의점',
+        '갤러리', '대학 강의실', '레스토랑 룸', '연습실',
+        '해변', '산길', '공항', '서점', '주차장', '계단', '발코니'
+      ];
+      const arLocationSeed = !(fanficOptions?.location) ? arLocationPool[Math.floor(Math.random() * arLocationPool.length)] : null;
+      const arLocationHint = arLocationSeed ? `
+[🚫 MANDATORY LOCATION DIVERSITY — VIOLATION = AUTO-REJECT]
+BANNED LOCATIONS: 카페, cafe, coffee shop, 커피숍, 커피, 찻집
+Using any café/coffee shop as the primary setting will cause AUTOMATIC REJECTION.
+REQUIRED starting location seed: ${arLocationSeed}
+Adapt creatively but NEVER use a café.
+` : '';
       const prompt = `${selectedPersona}
 
 [⚠️ CRITICAL LANGUAGE REQUIREMENT]
@@ -9232,6 +9280,7 @@ ${smartCleanDirective}
 ${professionalFinishing}
 ${presetDirective}
 ${blueprintPromptSection}
+${arLocationHint}
 ${outputFormatGuide}
 
 ───────────────────────────────
@@ -9300,12 +9349,13 @@ Respond in JSON format:
       // V680.DIAG Phase2: Prompt Component Diagnostic Dump (dev-only)
       // ═══════════════════════════════════════════════════════════════
       if (process.env.NODE_ENV !== 'production') {
+        try {
         const diagPayloadP2 = {
           _tag: 'V680_PROMPT_DIAG_PHASE2',
           ts: new Date().toISOString(),
           caller: 'auto-recommend-phase2',
-          source: source || 'auto-recommend-phase2',
-          isPresetSource: source === 'preset',
+          source: 'auto-recommend-phase2',
+          isPresetSource: false,
           languageCode: languageCode || 'ko',
           outputLanguageAR,
           effectiveSettings: {
@@ -9344,6 +9394,7 @@ Respond in JSON format:
           characters: characters?.slice(0, 5) || [],
         };
         console.log('[V680.DIAG.P2] ' + JSON.stringify(diagPayloadP2));
+        } catch (diagErr) { console.warn('[V680.DIAG.P2] Diagnostic skipped:', (diagErr as any)?.message); }
       }
 
       // V680 Phase 3: LLM Call + Constraint Validation with Retry
@@ -9711,6 +9762,11 @@ Respond in JSON format:
 ${jsonKeys.map((k: string) => `  "${k}": "..."`).join(',\n')}
 }`;
 
+      // V682_AUDIT_RUNTIME_TEMP
+      const _v682hashSug = createHash("sha256").update(prompt).digest("hex");
+      console.log("[V682_AUDIT] PATH=suggest LEN=" + prompt.length + " SHA256=" + _v682hashSug);
+      console.log("[V682_AUDIT_HEAD_suggest] " + prompt.substring(0, 2000));
+      console.log("[V682_AUDIT_TAIL_suggest] " + prompt.substring(Math.max(0, prompt.length - 2000)));
       // 🔧 V621: Gemini API 호출 with timeout
       const { GoogleGenerativeAI } = await import('@google/generative-ai');
       const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
@@ -10796,6 +10852,11 @@ Based on the above information and **${modeConfig.name}** 전개 방식을 바�
 ⚠️ **${modeConfig.name}** 전개 방식의 특성을 잘 반영하세요.
 ⚠️ plot 필드에는 이전 씬에서 다음 씬으로 넘어가는 브릿지 문구를 자연스럽게 포함시키세요.
 ⚠️ 이전 씬의 내용을 그대로 반복하지 말고, 새로운 전개를 제시하세요.`;
+      // V682_AUDIT_RUNTIME_TEMP
+      const _v682hashV640 = createHash("sha256").update(prompt).digest("hex");
+      console.log("[V682_AUDIT] PATH=V640/MyDeluArchitect LEN=" + prompt.length + " SHA256=" + _v682hashV640);
+      console.log("[V682_AUDIT_HEAD_V640] " + prompt.substring(0, 2000));
+      console.log("[V682_AUDIT_TAIL_V640] " + prompt.substring(Math.max(0, prompt.length - 2000)));
 
       const { GoogleGenerativeAI } = await import('@google/generative-ai');
       const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || '');
