@@ -8255,7 +8255,7 @@ export async function setupDocumentFix(app: Express) {
       languageCode, userProfile
     } = input;
 
-    const characterList = characters?.length > 0 ? characters.join(', ') : '등장인물 미정';
+    const characterList = characters?.length > 0 ? characters.join(', ') : 'Characters not yet decided';
     const langNames: Record<string, string> = {
       ko: 'Korean', en: 'English', ja: 'Japanese', jp: 'Japanese', es: 'Spanish',
       pt: 'Portuguese', ph: 'Filipino', zh: 'Chinese', th: 'Thai', hi: 'Hindi', ru: 'Russian'
@@ -8299,7 +8299,7 @@ export async function setupDocumentFix(app: Express) {
     const locationDiversityHint = locationSeed ? `
 [🚫 MANDATORY LOCATION DIVERSITY — VIOLATION = AUTO-REJECT]
 The user did NOT specify a location. You MUST choose a NON-CAFÉ setting.
-BANNED LOCATIONS: 카페, cafe, coffee shop, 커피숍, 커피, 찻집, 다방, coffee
+BANNED LOCATIONS: café, cafe, coffee shop, coffee house, tearoom, coffee
 Using any café/coffee shop as the primary setting will cause AUTOMATIC REJECTION.
 
 REQUIRED: Use this location seed as your starting point: ${locationSeed}
@@ -8334,14 +8334,14 @@ Examples of good alternative locations:
           avoid: [] as string[]
         },
         mustSeeScene: {
-          powerShift: 'A와 B의 관계 주도권이 뒤집히는 순간',
-          riskFlag: '이 장면이 실패하면 무엇을 잃는가',
-          sensoryFocus: '감각적으로 가장 강렬한 디테일 1개'
+          powerShift: 'The moment the power dynamic between A and B reverses',
+          riskFlag: 'What is at stake if this scene fails',
+          sensoryFocus: 'One most intense sensory detail'
         },
         moodIntensity: {
           moodBase: mood || 'dramatic',
           intensityCurve: 'gradual-escalation',
-          afterEffect: '장면이 끝난 후 남는 감정의 여운'
+          afterEffect: 'The emotional aftertaste lingering after the scene ends'
         }
       }
     };
@@ -8373,7 +8373,7 @@ Examples of good alternative locations:
 
     const blueprintPromptSection = `
 ═══════════════════════════════════════════════════════════════
-V680 PREVIEW BLUEPRINT (미리보기 설계도)
+V680 PREVIEW BLUEPRINT
 ═══════════════════════════════════════════════════════════════
 
 [BLUEPRINT JSON]
@@ -8410,62 +8410,61 @@ ${JSON.stringify(blueprint, null, 2)}
     // V680.HARDLOCK1: Build dynamic HARD LOCK directives from lockedConstraints only
     const hardLockLines: string[] = [];
     const c = blueprint.constraints;
-    if (lockedConstraints.genre && lockedConstraints.genre !== 'romance') hardLockLines.push(`- genre="${lockedConstraints.genre}" → 이야기의 장르는 반드시 "${lockedConstraints.genre}"이어야 합니다. 다른 장르의 톤이나 전개 금지.`);
-    if (lockedConstraints.era) hardLockLines.push(`- era="${lockedConstraints.era}" → opening과 mustSeeScene은 반드시 이 시대 배경이어야 합니다. 다른 시대 요소를 절대 포함하지 마세요.`);
+    if (lockedConstraints.genre && lockedConstraints.genre !== 'romance') hardLockLines.push(`- genre="${lockedConstraints.genre}" → The story genre MUST be "${lockedConstraints.genre}". No other genre tone or progression allowed.`);
+    if (lockedConstraints.era) hardLockLines.push(`- era="${lockedConstraints.era}" → opening and mustSeeScene MUST be set in this era. Do NOT include elements from any other time period.`);
     if (lockedConstraints.location) {
       const locDisplayMap: Record<string, string> = {
-        'university': '대학교/캠퍼스', 'school': '학교', 'office': '사무실/직장',
-        'neighborhood': '동네/주택가', 'studio': '스튜디오/작업실', 'backstage': '백스테이지/무대 뒤',
-        'broadcast_station': '방송국', 'concert_hall': '공연장/콘서트홀',
-        'mansion': '저택/대저택', 'palace': '궁전', 'cybercity': '사이버도시',
-        'castle': '성/성채', 'joseon': '조선시대 공간', 'countryside': '시골/전원',
-        'entertainment': '엔터테인먼트/연예계',
+        'university': 'university/campus', 'school': 'school', 'office': 'office/workplace',
+        'neighborhood': 'neighborhood/residential area', 'studio': 'studio/workshop', 'backstage': 'backstage',
+        'broadcast_station': 'broadcast station', 'concert_hall': 'concert hall',
+        'mansion': 'mansion/manor', 'palace': 'palace', 'cybercity': 'cyber city',
+        'castle': 'castle/fortress', 'joseon': 'Joseon-era setting', 'countryside': 'countryside/rural',
+        'entertainment': 'entertainment industry',
       };
       const locDisplay = locDisplayMap[lockedConstraints.location.toLowerCase()] || lockedConstraints.location;
       const isUnivOrSchool = /university|school|학교|학원|campus/i.test(lockedConstraints.location);
-      const univHint = isUnivOrSchool ? ' (국내/해외/가상 캠퍼스 모두 가능, 특정 실존 대학명 고정 금지)' : '';
-      hardLockLines.push(`- location → 배경 장소: ${locDisplay}${univHint}`);
+      const univHint = isUnivOrSchool ? ' (any domestic/international/fictional campus allowed, do NOT fixate on any specific real university name)' : '';
+      hardLockLines.push(`- location → Setting: ${locDisplay}${univHint}`);
     }
-    if (lockedConstraints.relationship) hardLockLines.push(`- relationship="${lockedConstraints.relationship}" → 두 캐릭터의 관계는 반드시 "${lockedConstraints.relationship}"이어야 합니다. 다른 관계 설정 금지.`);
+    if (lockedConstraints.relationship) hardLockLines.push(`- relationship="${lockedConstraints.relationship}" → The two characters' relationship MUST be "${lockedConstraints.relationship}". No other relationship setup allowed.`);
     if (lockedConstraints.trope) {
       const tropeDisplayMap: Record<string, string> = {
-        'campus': '캠퍼스/학원 로맨스', 'rivals': '라이벌/경쟁 관계', 'slice_of_life': '일상물/생활밀착',
-        'childhood_friends': '소꿉친구', 'mentor_student': '스승과 제자', 'neighbor': '이웃 사이',
-        'hatred': '증오/앙숙', 'fate': '운명적 만남', 'scandal': '스캔들',
-        'disguise': '변장/정체 숨기기', 'possession': '빙의', 'isekai': '이세계/차원이동',
-        'regression': '회귀', 'unrequited': '짝사랑', 'secret_relationship': '비밀 연애',
-        'competition': '경쟁/대회', 'secret_identity': '정체 숨기기', 'virtual_reality': '가상현실',
-        'love_triangle': '삼각관계', 'reunion': '재회', 'fan_and_star': '팬과 스타',
-        'mystery': '미스터리/추리', 'guideverse': '가이드버스', 'nameverse': '네임버스',
-        'omegaverse': '오메가버스', 'superpower': '능력자물', 'undercover': '잠입/위장',
-        'chase': '추격', 'cyberpunk': '사이버펑크', 'fairytale': '동화/판타지',
-        'terminal_illness': '시한부', 'god_and_human': '신과 인간', 'body_swap': '몸 바꾸기',
-        'streaming': '스트리밍/방송', 'fantasy_to_reality': '판타지→현실', 'time_slip': '타임슬립',
-        'noir': '느와르', 'martial_arts': '무협', 'arranged_marriage': '정략결혼',
-        'healing': '힐링', 'melodrama': '멜로드라마', 'school': '학원물',
-        'reincarnation': '환생', 'fake_dating': '가짜 연인', 'contract': '계약 관계',
+        'campus': 'campus/school romance', 'rivals': 'rivals/competition', 'slice_of_life': 'slice of life',
+        'childhood_friends': 'childhood friends', 'mentor_student': 'mentor and student', 'neighbor': 'neighbors',
+        'hatred': 'hatred/nemesis', 'fate': 'fateful encounter', 'scandal': 'scandal',
+        'disguise': 'disguise/hidden identity', 'possession': 'possession', 'isekai': 'isekai/other world',
+        'regression': 'regression', 'unrequited': 'unrequited love', 'secret_relationship': 'secret relationship',
+        'competition': 'competition/contest', 'secret_identity': 'secret identity', 'virtual_reality': 'virtual reality',
+        'love_triangle': 'love triangle', 'reunion': 'reunion', 'fan_and_star': 'fan and star',
+        'mystery': 'mystery/detective', 'guideverse': 'guideverse', 'nameverse': 'nameverse',
+        'omegaverse': 'omegaverse', 'superpower': 'superpower', 'undercover': 'undercover/infiltration',
+        'chase': 'chase', 'cyberpunk': 'cyberpunk', 'fairytale': 'fairytale/fantasy',
+        'terminal_illness': 'terminal illness', 'god_and_human': 'god and human', 'body_swap': 'body swap',
+        'streaming': 'streaming/broadcast', 'fantasy_to_reality': 'fantasy to reality', 'time_slip': 'time slip',
+        'noir': 'noir', 'martial_arts': 'martial arts', 'arranged_marriage': 'arranged marriage',
+        'healing': 'healing', 'melodrama': 'melodrama', 'school': 'school life',
+        'reincarnation': 'reincarnation', 'fake_dating': 'fake dating', 'contract': 'contract relationship',
       };
       const tropeDisplay = tropeDisplayMap[lockedConstraints.trope.toLowerCase()] || lockedConstraints.trope;
-      hardLockLines.push(`- trope → 핵심 장치: ${tropeDisplay} (플롯의 중심이어야 함)`);
+      hardLockLines.push(`- trope → Core device: ${tropeDisplay} (MUST be the central plot mechanism)`);
     }
-    if (lockedConstraints.mood) hardLockLines.push(`- mood="${lockedConstraints.mood}" → 전체 분위기가 반드시 "${lockedConstraints.mood}"이어야 합니다. moodIntensity의 기조도 이에 맞춰야 합니다.`);
-    if (lockedConstraints.style) hardLockLines.push(`- style="${lockedConstraints.style}" → 서술 방식이 반드시 "${lockedConstraints.style}"을 따라야 합니다. "대화중심"이면 대사(따옴표 대화)가 반드시 포함되어야 합니다.`);
+    if (lockedConstraints.mood) hardLockLines.push(`- mood="${lockedConstraints.mood}" → The overall atmosphere MUST be "${lockedConstraints.mood}". The moodIntensity base tone must also match.`);
+    if (lockedConstraints.style) hardLockLines.push(`- style="${lockedConstraints.style}" → The narration style MUST follow "${lockedConstraints.style}". If dialogue-centric, quoted dialogue MUST be included.`);
 
     const isDialogueStyle = lockedConstraints.style && /대화중심|대화 중심|dialogue|dialog/i.test(lockedConstraints.style);
     const formatLockBlock = isDialogueStyle ? `
-FORMAT LOCK (when style=대화중심):
-- opening과 mustSeeScene의 내용은 대사(dialogue) 중심으로 구성하세요.
-- 대사는 반드시 "이름: 대사내용" 형태로 작성합니다 (예: 민수: 뭐야 이게? 민지: 네가 알 바 아니야.)
-- opening에 최소 4개, mustSeeScene에 최소 4개의 대사가 포함되어야 합니다 (합계 8개 이상).
-- 대사 사이에 짧은 서술(1~2문장)을 넣을 수 있지만, 서술만으로 된 긴 단락은 금지합니다.
-- ⚠️ JSON 안에서 줄바꿈은 넣지 마세요. 대사를 한 문자열 안에 이어서 쓰되, 각 대사는 반드시 "이름:" 형태로 시작하세요.
-- 예시: "민수: 뭐야 이게? 민지: 네가 알 바 아니야. 민수는 눈살을 찌푸렸다. 민지: 싫으면 그만둬."
-- CRITICAL: "이름:" 패턴이 opening+mustSeeScene 합쳐서 최소 8번 이상 등장해야 합니다.` : '';
+FORMAT LOCK (when style=dialogue-centric):
+- opening and mustSeeScene MUST be composed primarily of dialogue.
+- Dialogue MUST be written in "Name: dialogue" format (e.g. A: What is this? B: None of your business.)
+- opening must contain at least 4 dialogue lines, mustSeeScene at least 4 (total 8+).
+- Short narration (1-2 sentences) between dialogue is allowed, but long narration-only paragraphs are forbidden.
+- ⚠️ Do NOT insert line breaks inside the JSON string. Write dialogue continuously, each line starting with "Name:" pattern.
+- CRITICAL: The "Name:" pattern must appear at least 8 times total across opening+mustSeeScene.` : '';
     if (formatLockBlock) hardLockLines.push(formatLockBlock);
 
     const isModernEra = lockedConstraints.era && /현대|modern|daily|일상|contemporary|202\d/.test(lockedConstraints.era.toLowerCase());
     const bannedTermsBlock = isModernEra ? `
-[🚫 BANNED TERMS (era=현대 absolute prohibition)]
+[🚫 BANNED TERMS (era=modern absolute prohibition)]
 The following words/phrases are ABSOLUTELY FORBIDDEN in ALL output fields:
 1950, 1950년대, 부산, 전쟁, 고아원, 경성, 조선, 임진왜란, war, orphanage, battlefield, 중세, medieval, 고대, ancient, 왕국, kingdom, 제국, empire
 If ANY of these appear in your output, it will be rejected and regenerated.` : '';
@@ -8478,7 +8477,7 @@ ${hardLockLines.join('\n')}
 
 These are NON-NEGOTIABLE constraints from the user's explicit selections.
 They take HIGHEST PRIORITY over variationAxes, profileBias, preset, and creative freedom.
-⚠️ preset(제목/프리셋 톤/프리셋 장르)은 참고일 뿐이며, detailSettings(HARD LOCK)가 우선입니다. 충돌 시 반드시 detailSettings를 따르세요.
+⚠️ Preset (title/preset tone/preset genre) is for reference only. detailSettings (HARD LOCK) take priority. If they conflict, ALWAYS follow detailSettings.
 If any HARD LOCK is violated, the output will be automatically rejected.
 ${bannedTermsBlock}
 ═══════════════════════════════════════════════════════════════` : '';
@@ -8503,17 +8502,17 @@ Genre: ${genre || 'romance'}
    - Introduce the initial situation: who, where, when, and the atmosphere.
    - Use conflictAxis="${blueprint.variationAxes.conflictAxis}" as the tension seed.
    - MUST incorporate any constrained era, location, and inciting event naturally.
-   ${isDialogueStyle ? '- ⚠️ style=대화중심: opening 안에 "이름: 대사" 형태의 대사 태그가 최소 4개 이상 있어야 합니다. 예: 민수: 뭐야? 민지: 알 바 아니야.' : ''}
+   ${isDialogueStyle ? '- ⚠️ style=dialogue-centric: opening MUST contain at least 4 "Name: dialogue" tags.' : ''}
 
 2. **mustSeeScene** (2~3 sentences, or dialogue equivalent):
    - The ONE climactic moment the reader cannot miss.
    - MUST include: a power shift between characters, the core risk/stakes, and one vivid sensory detail.
    - Use riskAxis="${blueprint.variationAxes.riskAxis}" for stakes, focusAxis="${blueprint.variationAxes.focusAxis}" for the narrative lens.
-   ${isDialogueStyle ? '- ⚠️ style=대화중심: mustSeeScene 안에 "이름: 대사" 형태의 대사 태그가 최소 4개 이상 있어야 합니다.' : ''}
+   ${isDialogueStyle ? '- ⚠️ style=dialogue-centric: mustSeeScene MUST contain at least 4 "Name: dialogue" tags.' : ''}
 
 3. **moodIntensity** (exactly 1 line, compact format):
-   - Format: "기조(강도) / 서브톤(강도) / 여운: 한 단어"
-   - 강도 levels: 상(high), 중(mid), 하(low)
+   - Format: "base_tone(intensity) / subtone(intensity) / aftertaste: one word"
+   - Intensity levels: high, mid, low
 
 [⚠️ ABSOLUTE PROHIBITIONS]
 - Do NOT insert example dialogue or sample sentences.
@@ -8521,9 +8520,7 @@ Genre: ${genre || 'romance'}
 - Keep descriptions evocative but not overly specific with dates/historical events unless explicitly constrained.
 - If constraints allow multiple interpretations, choose the LEAST cliché option.
 - Do NOT default to amnesia, fake_dating, or other overused tropes unless explicitly requested.
-${!effectiveLocation ? '- 🚫 CAFÉ/COFFEE SHOP BAN: When no location is specified, NEVER use 카페/cafe/coffee shop/커피숍 as the setting. This is the most overused default. Choose a unique, genre-appropriate location instead.' : ''}
-
-[⚠️ REMINDER] Write ALL field values in ${outputLanguage}. Character names stay as-is.
+${!effectiveLocation ? '- 🚫 CAFÉ/COFFEE SHOP BAN: When no location is specified, NEVER use any café/coffee shop as the setting. This is the most overused default. Choose a unique, genre-appropriate location instead.' : ''}
 
 Respond in JSON format:
 {
@@ -8571,7 +8568,7 @@ Respond in JSON format:
           hardLockKoreanExplanation: prompt.includes('제목/프리셋 톤/프리셋 장르'),
           dialogueExampleKorean: prompt.includes('민수: 뭐야'),
           stageDirectionKorean: prompt.includes('공간의 분위기 묘사'),
-          characterFallbackKorean: characterList === '등장인물 미정',
+          characterFallbackKorean: characterList === 'Characters not yet decided',
         },
         llmParams: {
           model: 'gemini-2.0-flash-lite',
