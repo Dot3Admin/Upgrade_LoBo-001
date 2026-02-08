@@ -4,7 +4,7 @@
 // 인물 정보에서 메타데이터 추출 및 익명화 템플릿 생성
 
 import type { CharacterMetadata, GenderType, AgeGroupType, OccupationType, CharacterRelationshipType, GroupMemberInfo } from './schema';
-import { isKpopGroupName, getGroupMembers, findKpopGroup, findGroupByMemberName, mapMembersToNewGroup, getGroupNameVariations, getAllMemberCandidates, MAX_STORY_MEMBERS } from './kpopGroups';
+import { isKpopGroupName, getGroupMembers, findKpopGroup, findGroupByMemberName, mapMembersToNewGroup, getGroupNameVariations, getAllMemberCandidates, ANONYMOUS_NAMES, MAX_STORY_MEMBERS } from './kpopGroups';
 import { hydrateWithParticles } from './koreanParticles';
 
 // 성별 감지 키워드 맵
@@ -914,20 +914,11 @@ export function hydrateStoryWithSpecialHandling(
   characterMetadata: CharacterMetadata[],
   nameMap: Record<string, string>
 ): string {
-  const placeholderMatches = templateText.match(/\{\{CHAR_[^}]+\}\}/g) || [];
-  console.log('[HYDRATE_ENTER] placeholdersTotal=' + placeholderMatches.length, 'metaChars=' + characterMetadata.length, 'textLen=' + templateText.length);
-  for (let hi = 0; hi < characterMetadata.length; hi++) {
-    const hc = characterMetadata[hi];
-    console.log('[HYDRATE_META] idx=' + hi, 'charKey=' + hc.charKey, 'isGroup=' + hc.isGroup, 'groupName=' + (hc.groupName || 'N/A'), 'usedMembersLen=' + (hc.usedMembers?.length ?? 0), 'isSelfInsert=' + hc.isSelfInsert);
-  }
   let result = templateText;
   
   for (const char of characterMetadata) {
     const readerInput = nameMap[char.charKey];
-    if (!readerInput) {
-      console.log('[HYDRATE_SKIP] reason=NO_READER_INPUT charKey=' + char.charKey);
-      continue;
-    }
+    if (!readerInput) continue;
     
     if (char.isSelfInsert) {
       // V645: "나" 캐릭터 특별 처리
@@ -945,23 +936,53 @@ export function hydrateStoryWithSpecialHandling(
       const selfInsertTitlePatternEn = /\bme\(([^)]+)\)/gi;
       result = result.replace(selfInsertTitlePatternEn, `me(${readerInput})`);
     } else if (char.isGroup) {
-      console.log('[HYDRATE_GROUP] charKey=' + char.charKey, 'readerInput=' + readerInput, 'groupName=' + (char.groupName || 'N/A'));
       const groupPlaceholderRegex = new RegExp(`\\{\\{${char.charKey}\\}\\}`, 'g');
       result = result.replace(groupPlaceholderRegex, readerInput);
       
-      if (char.usedMembers && char.usedMembers.length > 0) {
-        const memberMapping = mapMembersToNewGroup(char.usedMembers, readerInput);
-        console.log('[HYDRATE_MEMBER_LOOP] charKey=' + char.charKey, 'usedMembersLen=' + char.usedMembers.length, 'memberMapping=', JSON.stringify(memberMapping));
+      const memberSlotRegex = new RegExp(`\\{\\{${char.charKey}_MEMBER_(\\d+)\\}\\}`, 'g');
+      let maxMemberIndex = 0;
+      let slotMatch: RegExpExecArray | null;
+      while ((slotMatch = memberSlotRegex.exec(result)) !== null) {
+        const idx = parseInt(slotMatch[1], 10);
+        if (idx > maxMemberIndex) maxMemberIndex = idx;
+      }
+      const requiredMemberCount = maxMemberIndex;
+      if (requiredMemberCount > 0) {
+        const gender = char.gender === 'female' ? 'female' : 'male';
+        const memberNames: string[] = [];
         
-        for (let i = 0; i < char.usedMembers.length; i++) {
-          const memberPlaceholder = `{{${char.charKey}_MEMBER_${i + 1}}}`;
-          const originalMemberName = char.usedMembers[i].name;
-          const newMemberName = memberMapping[originalMemberName] || originalMemberName;
-          console.log('[HYDRATE_MEMBER_REPLACE] placeholder=' + memberPlaceholder, 'original=' + originalMemberName, 'new=' + newMemberName);
-          result = result.replace(new RegExp(memberPlaceholder.replace(/[{}]/g, '\\$&'), 'g'), newMemberName);
+        if (char.usedMembers && char.usedMembers.length > 0) {
+          const memberMapping = mapMembersToNewGroup(char.usedMembers, readerInput);
+          for (let i = 0; i < char.usedMembers.length; i++) {
+            const mapped = memberMapping[char.usedMembers[i].name] || char.usedMembers[i].name;
+            memberNames.push(mapped);
+          }
         }
-      } else {
-        console.log('[HYDRATE_SKIP] reason=USED_MEMBERS_EMPTY charKey=' + char.charKey);
+        
+        if (memberNames.length < requiredMemberCount) {
+          const pool = gender === 'female' ? ANONYMOUS_NAMES.female : ANONYMOUS_NAMES.male;
+          const usedSet = new Set(memberNames);
+          let poolIdx = 0;
+          while (memberNames.length < requiredMemberCount) {
+            if (poolIdx < pool.length) {
+              const candidate = pool[poolIdx];
+              if (!usedSet.has(candidate)) {
+                memberNames.push(candidate);
+                usedSet.add(candidate);
+              }
+              poolIdx++;
+            } else {
+              memberNames.push(readerInput + '_' + (memberNames.length + 1));
+            }
+          }
+        }
+        
+        for (let i = 0; i < requiredMemberCount; i++) {
+          const placeholder = `{{${char.charKey}_MEMBER_${i + 1}}}`;
+          const replacement = memberNames[i] || readerInput;
+          const escapedPlaceholder = placeholder.replace(/[{}]/g, '\\$&');
+          result = result.replace(new RegExp(escapedPlaceholder, 'g'), replacement);
+        }
       }
       
       if (char.groupName) {
@@ -1015,10 +1036,10 @@ export function hydrateStoryWithSpecialHandling(
   result = hydrateWithParticles(result, nameMap);
   
   const remainingPlaceholders = result.match(/\{\{CHAR_[^}]+\}\}/g) || [];
-  console.log('[HYDRATE_RESULT] remainingPlaceholders=' + remainingPlaceholders.length);
   if (remainingPlaceholders.length > 0) {
     const unique = [...new Set(remainingPlaceholders)];
-    console.log('[HYDRATE_RESULT] remainingExamples=', JSON.stringify(unique.slice(0, 10)));
+    console.warn('[HYDRATE] remaining placeholders found, force-cleaning:', unique.slice(0, 10).join(', '));
+    result = result.replace(/\{\{CHAR_[^}]+\}\}/g, '');
   }
   
   return result;

@@ -1029,10 +1029,6 @@ export default function SharePage() {
   
   // 🛡️ V541.2: 소환 완료 핸들러 - storyTemplate 기반 리캐스팅 (aliasMap 활용)
   const handleSummonComplete = (nameMap: Record<string, string>) => {
-    console.log('[CASTING_CLICK] shareId=', shareId, 'nameMap=', JSON.stringify(nameMap));
-    console.log('[CASTING_CLICK] storyTemplateLen=', sharedData?.storyTemplate?.length ?? 'NONE');
-    console.log('[CASTING_CLICK] isAnonymized=', sharedData?.isAnonymized);
-    console.log('[CASTING_CLICK] effectiveMetaLen=', effectiveCharacterMetadata?.length ?? 'NONE');
     if (!sharedData?.messages) return;
     
     // V680: 개별 멤버에서 복원된 그룹의 경우, nameMap을 멤버별 charKey로 확장
@@ -1060,19 +1056,6 @@ export default function SharePage() {
         }
       }
       Object.assign(nameMap, expandedNameMap);
-    }
-    
-    console.log('[NAMEMAP] keys=', Object.keys(nameMap).length);
-    console.log('[NAMEMAP] sampleKeys=', JSON.stringify(Object.keys(nameMap).slice(0, 15)));
-    console.log('[NAMEMAP] has_CHAR_1=', 'CHAR_1' in nameMap, 'has_CHAR_2=', 'CHAR_2' in nameMap);
-    console.log('[NAMEMAP] has_CHAR_1_MEMBER_1=', 'CHAR_1_MEMBER_1' in nameMap, 'has_CHAR_1_MEMBER_2=', 'CHAR_1_MEMBER_2' in nameMap);
-    console.log('[NAMEMAP] has_CHAR_2_MEMBER_1=', 'CHAR_2_MEMBER_1' in nameMap, 'has_CHAR_2_MEMBER_2=', 'CHAR_2_MEMBER_2' in nameMap);
-    console.log('[NAMEMAP] values=', JSON.stringify(nameMap));
-    if (effectiveCharacterMetadata) {
-      for (let ci = 0; ci < effectiveCharacterMetadata.length; ci++) {
-        const c = effectiveCharacterMetadata[ci];
-        console.log('[NAMEMAP_META]', 'idx=' + ci, 'charKey=' + c.charKey, 'isGroup=' + c.isGroup, 'groupName=' + (c.groupName || 'N/A'), 'usedMembersLen=' + (c.usedMembers?.length ?? 0), 'usedMembers=', JSON.stringify(c.usedMembers?.map((m: any) => m.name)));
-      }
     }
     
     let hydrated: SharedMessage[];
