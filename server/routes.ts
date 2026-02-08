@@ -8230,6 +8230,7 @@ export async function setupDocumentFix(app: Express) {
     style?: string | null;
     languageCode?: string;
     userProfile?: { age?: number; gender?: string; occupation?: string };
+    source?: string;
   }
 
   interface V680PreviewResult {
@@ -8250,7 +8251,7 @@ export async function setupDocumentFix(app: Express) {
 
   const generateV680Preview = async (input: V680PreviewInput, callerEndpoint: string): Promise<V680PreviewResult> => {
     const {
-      characters, genre, relationship, location, era, trigger, trope, mood, style,
+      characters, genre, relationship, location, era, trigger, trope, mood, style, source,
       languageCode, userProfile
     } = input;
 
@@ -8480,7 +8481,7 @@ Respond in JSON format:
         _tag: 'V680_PROMPT_DIAG',
         ts: new Date().toISOString(),
         caller: callerEndpoint,
-        source: source || 'manual',
+        source: source || callerEndpoint,
           isPresetSource: source === 'preset',
           languageCode: languageCode || 'ko',
         outputLanguage,
@@ -9303,7 +9304,7 @@ Respond in JSON format:
           _tag: 'V680_PROMPT_DIAG_PHASE2',
           ts: new Date().toISOString(),
           caller: 'auto-recommend-phase2',
-          source: source || 'manual',
+          source: source || 'auto-recommend-phase2',
           isPresetSource: source === 'preset',
           languageCode: languageCode || 'ko',
           outputLanguageAR,
@@ -26699,7 +26700,6 @@ ${message || `Tell me about ${ticker}.`}
         mood: sMood,
         style: sStyle,
         source: source || 'manual',
-          isPresetSource: source === 'preset',
           languageCode: languageCode || 'ko',
       }, 'mydelu/ai-fields');
 
