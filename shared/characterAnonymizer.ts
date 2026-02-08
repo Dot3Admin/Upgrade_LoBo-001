@@ -1032,6 +1032,63 @@ function fixPostHydrationParticles(text: string, hydratedNames: string[]): strin
 }
 
 /**
+ * V682 STEP2 POST-PROCESS (C): K-POP 그룹명이 사람 문맥에 사용된 경우 리더명으로 교체
+ * "SES의 SES가" → "SES의 바다가", "[SES]" → "[바다]", "SES야" → "바다야"
+ * K-POP 그룹 입력일 때만 적용 (비 K-POP은 makeTeamName으로 이미 분리됨)
+ */
+function fixGroupAsPersonPatterns(
+  text: string,
+  kpopGroupEntries: Array<{ groupName: string; leaderName: string }>
+): string {
+  let result = text;
+
+  for (const { groupName, leaderName } of kpopGroupEntries) {
+    if (!groupName || !leaderName || groupName === leaderName) continue;
+    const esc = groupName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const escI = new RegExp(esc, 'gi');
+    const groupForMatch = text.match(escI)?.[0] || groupName;
+    const escExact = groupForMatch.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+    result = result.replace(
+      new RegExp(`(${escExact}의\\s*)${escExact}`, 'gi'),
+      `$1${leaderName}`
+    );
+
+    result = result.replace(
+      new RegExp(`\\[${escExact}\\]`, 'gi'),
+      `[${leaderName}]`
+    );
+
+    result = result.replace(
+      new RegExp(`${escExact}야(?=[\\s,\\.!?"\u300D\u2026\u201C\u201D]|$)`, 'gi'),
+      `${leaderName}야`
+    );
+
+    result = result.replace(
+      new RegExp(`${escExact}아(?=[\\s,\\.!?"\u300D\u2026\u201C\u201D]|$)`, 'gi'),
+      `${leaderName}아`
+    );
+
+    result = result.replace(
+      new RegExp(`${escExact}(\\s씨)`, 'gi'),
+      `${leaderName}$1`
+    );
+
+    result = result.replace(
+      new RegExp(`(?<=["「])${escExact}(?=에게\\s)`, 'gi'),
+      leaderName
+    );
+
+    result = result.replace(
+      new RegExp(`(?<=,\\s*)${escExact}(?=\\.\\s)`, 'gi'),
+      leaderName
+    );
+  }
+
+  return result;
+}
+
+/**
  * V645+V681: 전체 hydration 처리 - "나" 캐릭터, 그룹, 일반 캐릭터 모두 처리
  * V681: 읽을 때 복구 방식 - isGroup:false old share도 raw 멤버 실명 0 보장
  */
@@ -1059,6 +1116,7 @@ export function hydrateStoryWithSpecialHandling(
   const processedGroupNames: string[] = [];
   const charGenderMap: Record<string, { gender: string; readerInput: string }> = {};
   const charTeamNameMap: Record<string, string> = {};
+  const kpopGroupPersonEntries: Array<{ groupName: string; leaderName: string }> = [];
 
   for (const char of characterMetadata) {
     const readerInput = nameMap[char.charKey];
@@ -1094,6 +1152,14 @@ export function hydrateStoryWithSpecialHandling(
       for (const m of originalGroup.members) {
         allOriginalMemberNames.push(m.name);
         if (m.aliases) allOriginalMemberNames.push(...m.aliases);
+      }
+    }
+
+    // V682 STEP2(C): K-POP 그룹 입력이면 리더명 추적 (후처리용)
+    if (readerGroup) {
+      const sortedReaderMembers = [...readerGroup.members].sort((a, b) => a.position - b.position);
+      if (sortedReaderMembers.length > 0) {
+        kpopGroupPersonEntries.push({ groupName: readerInput, leaderName: sortedReaderMembers[0].name });
       }
     }
 
@@ -1320,14 +1386,23 @@ export function hydrateStoryWithSpecialHandling(
   // "철수 철수의 고백" → "철수의 고백"
   result = collapseDuplicateTokens(result);
 
+  // === V682 STEP2 POST-PROCESS (C): K-POP 그룹명→리더명 사람 문맥 교정 ===
+  // "SES의 SES가" → "SES의 바다가", "[SES]" → "[바다]", "SES야" → "바다야"
+  if (kpopGroupPersonEntries.length > 0) {
+    result = fixGroupAsPersonPatterns(result, kpopGroupPersonEntries);
+  }
+
   // === V682 POST-PROCESS (B): 한국어 조사 교정 ===
-  // "철수팀과" 등 팀명 포함 조사도 교정
+  // "철수팀과" 등 팀명 포함 조사도 교정, 리더명도 포함
   const allHydratedNames: string[] = [];
   for (const char of characterMetadata) {
     const ri = nameMap[char.charKey];
     if (ri) allHydratedNames.push(ri);
     const teamName = charTeamNameMap[char.charKey];
     if (teamName && teamName !== ri) allHydratedNames.push(teamName);
+  }
+  for (const entry of kpopGroupPersonEntries) {
+    if (!allHydratedNames.includes(entry.leaderName)) allHydratedNames.push(entry.leaderName);
   }
   result = fixPostHydrationParticles(result, allHydratedNames);
 
