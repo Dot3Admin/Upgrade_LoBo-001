@@ -675,6 +675,25 @@ function buildMemberRegex(memberName: string): RegExp {
 }
 
 /**
+ * V681: hydration 전용 - 2글자 한글 이름도 확실히 매칭 (였다/이었다 등 동사 활용 허용)
+ * anonymize 단계(buildMemberRegex)보다 관대한 경계 체크
+ * 사용 대상: Phase 3 raw 멤버 실명 후처리 (원본 K-POP 멤버 이름 → 익명/신규 이름)
+ */
+function buildHydrationRegex(memberName: string): RegExp {
+  const escaped = memberName.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const isKorean = /[가-힣]/.test(memberName);
+
+  if (memberName.length <= 1) {
+    return buildMemberRegex(memberName);
+  }
+
+  if (isKorean) {
+    return new RegExp(`(?<![가-힣A-Za-z0-9_])${escaped}`, 'g');
+  }
+  return new RegExp(`(?<![A-Za-z0-9_])${escaped}(?![A-Za-z0-9_])`, 'g');
+}
+
+/**
  * V680.3: 멤버 이름(또는 별칭)이 텍스트에 실제 등장하는지 확인 (경계 체크 포함)
  */
 function memberExistsInText(text: string, memberName: string): boolean {
@@ -1035,7 +1054,7 @@ export function hydrateStoryWithSpecialHandling(
 
       replacements.sort((a, b) => b.from.length - a.from.length);
       for (const { from, to } of replacements) {
-        const regex = buildMemberRegex(from);
+        const regex = buildHydrationRegex(from);
         result = result.replace(regex, to);
       }
     } else if (char.originalName && char.originalName !== readerInput) {
@@ -1058,7 +1077,7 @@ export function hydrateStoryWithSpecialHandling(
   let rawNameCount = 0;
   for (const name of uniqueOriginalNames) {
     if (name.length < 2) continue;
-    const regex = buildMemberRegex(name);
+    const regex = buildHydrationRegex(name);
     const matches = result.match(regex);
     if (matches) rawNameCount += matches.length;
   }
