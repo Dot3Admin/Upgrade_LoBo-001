@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback, type KeyboardEvent, type ChangeEvent } from "react";
+import { useState, useEffect, useRef, useCallback, useMemo, type KeyboardEvent, type ChangeEvent } from "react";
 import { useTranslation } from "react-i18next";
 import i18n from "i18next";
 import { X, User, Edit3, RefreshCw, Settings2, ChevronUp, ChevronDown, Check } from "lucide-react";
@@ -15,6 +15,53 @@ import {
 } from "@shared/scenarioOptionsV2";
 import { correctParticlesForNames } from "@shared/koreanParticles";
 import { lockScroll, unlockScroll } from "@shared/scrollLock";
+
+type DetailSettings = {
+  relationship: string | null;
+  location: string | null;
+  era: string | null;
+  trigger: string | null;
+  trope: string | null;
+  mood: string | null;
+  style: string | null;
+};
+
+const ALLOWED: Record<keyof DetailSettings, Set<string>> = {
+  relationship: new Set(RELATIONSHIP_OPTIONS.map(o => o.value)),
+  location: new Set(LOCATION_OPTIONS.map(o => o.value)),
+  era: new Set(TIME_OPTIONS.map(o => o.value)),
+  trigger: new Set(HOOK_OPTIONS.map(o => o.value)),
+  trope: new Set(TROPE_OPTIONS.map(o => o.value)),
+  mood: new Set(TONE_OPTIONS.map(o => o.value)),
+  style: new Set(STYLE_OPTIONS.map(o => o.value)),
+};
+
+function sanitizeDetailSettings(ds: DetailSettings): DetailSettings {
+  const clean = { ...ds };
+  (Object.keys(ALLOWED) as (keyof typeof ALLOWED)[]).forEach((k) => {
+    const v = clean[k];
+    if (v != null && !v.startsWith('[직접]') && !ALLOWED[k].has(v)) {
+      clean[k] = null;
+    }
+  });
+  return clean;
+}
+
+function deriveEffectiveSettings(
+  preset: GenrePreset | null,
+  raw: DetailSettings
+): DetailSettings {
+  const ds = sanitizeDetailSettings(raw);
+  return {
+    relationship: ds.relationship ?? preset?.relationship ?? null,
+    location:     ds.location     ?? preset?.location     ?? null,
+    era:          ds.era          ?? preset?.era          ?? null,
+    trigger:      ds.trigger      ?? preset?.trigger      ?? null,
+    trope:        ds.trope        ?? preset?.trope        ?? null,
+    mood:         ds.mood         ?? preset?.mood         ?? null,
+    style:        ds.style        ?? preset?.style        ?? null,
+  };
+}
 
 // V657: 3레벨 Viewport 상태 시스템
 // - Large: width >= 430 && height >= 800 (iPhone 15 Pro Max 기준)
@@ -209,6 +256,11 @@ export function MyDeluHome({
     style: null,
   });
 
+  const effectiveSettings = useMemo(
+    () => deriveEffectiveSettings(selectedPreset ?? null, detailSettings),
+    [selectedPreset, detailSettings]
+  );
+
   // 3개 입력 필드 상태
   const [plotFields, setPlotFields] = useState({
     plotSummary: "",
@@ -220,13 +272,12 @@ export function MyDeluHome({
   const [isAiGenerating, setIsAiGenerating] = useState(false);
   const [lastGeneratedHash, setLastGeneratedHash] = useState<string | null>(null);
   
-  // 현재 설정의 해시값 계산 (변경 감지용)
   const getCurrentSettingsHash = () => {
     const settingsData = {
       characters: characters.sort().join(","),
       preset: selectedPreset?.id || "random",
       isAdultOn,
-      ...detailSettings,
+      ...effectiveSettings,
     };
     return JSON.stringify(settingsData);
   };
@@ -346,12 +397,12 @@ export function MyDeluHome({
       setSelectedPreset(preset);
     }
     
-    // V643: 세부 설정 + 줄거리/꼭 보고 싶은 장면을 함께 전달
+    const eff = deriveEffectiveSettings(preset, detailSettings);
     const storySettings: MyDeluStorySettings = {
-      location: detailSettings.location || preset.location || null,
-      era: detailSettings.era || preset.era || null,
-      trope: detailSettings.trope || preset.trope || null,
-      tone: detailSettings.mood || null,
+      location: eff.location,
+      era: eff.era,
+      trope: eff.trope,
+      tone: eff.mood,
       plotSummary: plotFields.plotSummary?.trim() || null,
       mustSeeScenes: plotFields.keyScene?.trim() || null,
     };
@@ -371,20 +422,6 @@ export function MyDeluHome({
 
   const handleSettingsClick = (e: React.MouseEvent) => {
     e.stopPropagation();
-    
-    // 선택된 프리셋이 있으면 해당 프리셋의 세부 설정으로 초기화 (null 값은 기본값 유지)
-    if (selectedPreset) {
-      setDetailSettings(prev => ({
-        relationship: prev.relationship,
-        location: selectedPreset.location || prev.location,
-        era: selectedPreset.era || prev.era,
-        trigger: prev.trigger,
-        trope: selectedPreset.trope || prev.trope,
-        mood: prev.mood,
-        style: prev.style,
-      }));
-    }
-    
     setIsSettingsOpen(true);
     setIsGenreExpanded(true);
     setIsPlotExpanded(false);
@@ -412,13 +449,7 @@ export function MyDeluHome({
         body: JSON.stringify({
           characters,
           genre: selectedPreset?.genre || "romance",
-          relationship: detailSettings.relationship,
-          location: detailSettings.location,
-          era: detailSettings.era,
-          trigger: detailSettings.trigger,
-          trope: detailSettings.trope,
-          mood: detailSettings.mood,
-          style: detailSettings.style,
+          ...effectiveSettings,
           languageCode: i18n.language,
         }),
       });
@@ -467,13 +498,11 @@ export function MyDeluHome({
     setDetailSettings(prev => ({ ...prev, [key]: value }));
   };
 
-  // Adult 토글 변경 시 줄거리 자동 재생성
   useEffect(() => {
-    if (isPlotExpanded && hasMinCharacters && selectedPreset) {
-      setLastGeneratedHash(null);
-      generatePlotFields();
-    }
-  }, [isAdultOn]);
+    if (!isPlotExpanded || !hasMinCharacters || !selectedPreset) return;
+    setLastGeneratedHash(null);
+    generatePlotFields();
+  }, [isAdultOn, selectedPreset?.id]);
 
   // 🔓 V654.2: 모바일에서 전체 화면 스크롤 방지 - 단일 관리자 유틸 사용
   useEffect(() => {
