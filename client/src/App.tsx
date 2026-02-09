@@ -259,7 +259,13 @@ function Router() {
         </Route>
         <Route path="/share/:shareId">{() => <SharePage />}</Route>
         <Route path="/profile/:uuid">{() => <ProfilePage />}</Route>
-        <Route path="/callnask" component={CallNAskRedirect} />
+        <Route path="/callnask">
+          {() => (
+            <Suspense fallback={null}>
+              <LazyCallNAskPage />
+            </Suspense>
+          )}
+        </Route>
         <Route path="/callnask/feed">
           {() => (
             <Suspense fallback={null}>
