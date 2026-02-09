@@ -559,8 +559,16 @@ export function MyDeluHome({
               onClick={handleCharacterCardClick}
               data-testid="button-character-header"
             >
-              {/* 왼쪽: 통합 인물 드롭다운 */}
-              <div className="min-w-[80px] flex justify-start" onClick={(e) => e.stopPropagation()}>
+              <div className="min-w-[80px]" />
+              
+              {/* 중앙: 타이틀 - flex-1로 가운데 정렬 */}
+              <h2 
+                className="flex-1 text-center text-lg font-bold text-[#F5F1FF]"
+                dangerouslySetInnerHTML={{ __html: isSingleOpenMode ? t("callnask:myDeluHome.cardTitleShort") : t("callnask:myDeluHome.cardTitle") }}
+              />
+
+              {/* 오른쪽: 통합 인물 드롭다운 */}
+              <div className="min-w-[80px] flex justify-end" onClick={(e) => e.stopPropagation()}>
                 <PeopleDropdown
                   onToggleMe={() => {
                     if (!hasPersona) {
@@ -590,13 +598,6 @@ export function MyDeluHome({
                   logContext="HOME"
                 />
               </div>
-              
-              {/* 중앙+우측: 타이틀 - flex-1로 가운데 정렬 */}
-              <h2 
-                className="flex-1 text-center text-lg font-bold text-[#F5F1FF]"
-                dangerouslySetInnerHTML={{ __html: isSingleOpenMode ? t("callnask:myDeluHome.cardTitleShort") : t("callnask:myDeluHome.cardTitle") }}
-              />
-              <div className="min-w-[80px]" />
             </div>
 
             {/* 입력 필드 */}

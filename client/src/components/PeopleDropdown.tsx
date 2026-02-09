@@ -227,23 +227,22 @@ export function PeopleDropdown({
               }`}
               data-testid="people-row-me"
             >
-              <User className="w-4 h-4 flex-shrink-0" />
-              <span className="font-medium flex-1 text-left">{dt.optMe}</span>
-              {hasPersona && personaAlias && (
-                <span className="text-xs text-slate-400 truncate max-w-[80px] mr-1">{personaAlias}</span>
-              )}
-              {hasMe && hasPersona && (
-                <span className="text-xs text-cyan-400 mr-1">✓</span>
-              )}
               <button
                 type="button"
                 onClick={(e) => handleEditClick(e, 'me')}
-                className="flex items-center justify-center w-[44px] h-[44px] -my-2 -mr-2 rounded-lg hover:bg-slate-600/50 transition-colors"
+                className="flex items-center justify-center w-[44px] h-[44px] -my-2 -ml-2 rounded-lg hover:bg-slate-600/50 transition-colors"
                 data-testid="people-edit-me"
                 aria-label="Edit me"
               >
                 <Pencil className="w-3.5 h-3.5 text-slate-400" />
               </button>
+              <span className="font-medium flex-1 text-left">{dt.optMe}</span>
+              {hasPersona && personaAlias && (
+                <span className="text-xs text-slate-400 truncate max-w-[80px] mr-1">{personaAlias}</span>
+              )}
+              {hasMe && hasPersona && (
+                <span className="text-xs text-cyan-400">✓</span>
+              )}
             </div>
 
             <div className="h-px bg-slate-700" />
@@ -264,7 +263,15 @@ export function PeopleDropdown({
                   }`}
                   data-testid={`people-row-fav-${fav.id}`}
                 >
-                  <Heart className="w-4 h-4 flex-shrink-0 text-pink-400" />
+                  <button
+                    type="button"
+                    onClick={(e) => handleEditClick(e, 'fav', fav)}
+                    className="flex items-center justify-center w-[44px] h-[44px] -my-2 -ml-2 rounded-lg hover:bg-slate-600/50 transition-colors"
+                    data-testid={`people-edit-fav-${fav.id}`}
+                    aria-label={`Edit ${fav.name}`}
+                  >
+                    <Pencil className="w-3.5 h-3.5 text-slate-400" />
+                  </button>
                   <span className="font-medium flex-1 text-left">{fav.name}</span>
                   {fav.traits.length > 0 && (
                     <span className="text-xs text-slate-400 truncate max-w-[80px] mr-1">
@@ -272,17 +279,8 @@ export function PeopleDropdown({
                     </span>
                   )}
                   {isSelected && (
-                    <span className="text-xs text-pink-400 mr-1">✓</span>
+                    <span className="text-xs text-pink-400">✓</span>
                   )}
-                  <button
-                    type="button"
-                    onClick={(e) => handleEditClick(e, 'fav', fav)}
-                    className="flex items-center justify-center w-[44px] h-[44px] -my-2 -mr-2 rounded-lg hover:bg-slate-600/50 transition-colors"
-                    data-testid={`people-edit-fav-${fav.id}`}
-                    aria-label={`Edit ${fav.name}`}
-                  >
-                    <Pencil className="w-3.5 h-3.5 text-slate-400" />
-                  </button>
                 </div>
               );
             })}
