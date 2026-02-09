@@ -824,14 +824,5 @@
       "war": "전쟁시대",
       "past": "과거"
     }
-  },
-  "deluCastingBar": {
-    "title": "캐스팅 바",
-    "myTitle": "내 호칭",
-    "favMale": "최애 남",
-    "favFemale": "최애 여",
-    "favGroupMale": "최애 그룹(남)",
-    "favGroupFemale": "최애 그룹(여)",
-    "save": "저장"
   }
 }
