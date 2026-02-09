@@ -54,6 +54,21 @@ app.get('/api/health', (_req, res) => {
   res.status(200).json({ status: 'ok', boot: bootComplete, uptime: Date.now() - bootStart });
 });
 
+// [STEP0 DIAG] Request logging middleware — logs ALL requests
+app.use((req, res, next) => {
+  const reqStart = Date.now();
+  const reqMethod = req.method;
+  const reqPath = req.path;
+  if (reqPath === '/') {
+    console.log(`[HC] hit / method=${reqMethod} bootComplete=${bootComplete} T+${Date.now() - bootStart}ms`);
+  }
+  res.on('finish', () => {
+    const durationMs = Date.now() - reqStart;
+    console.log(`[REQ] ${reqMethod} ${reqPath} ${res.statusCode} ${durationMs}ms`);
+  });
+  next();
+});
+
 // Basic middleware (lightweight, no I/O)
 app.use(compression({
   filter: (req, res) => {
