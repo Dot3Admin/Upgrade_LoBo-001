@@ -6,7 +6,10 @@ import { Sparkles, Save, Trash2, X, Plus, Info } from 'lucide-react';
 import { useUserPersona } from '@/hooks/useUserPersona';
 import { useToast } from '@/hooks/use-toast';
 import { useTranslation } from 'react-i18next';
-import { isValidTraitWord, MAX_TRAITS } from '@/lib/deluCastingPrefs';
+import { isValidTraitWord } from '@/lib/deluCastingPrefs';
+import { Lock, Unlock } from 'lucide-react';
+
+const MAX_TRAITS_ABSOLUTE = 10;
 
 const trackProfileStarted = (): void => {
   if (typeof window === 'undefined' || !(window as any).gtag) return;
@@ -68,6 +71,10 @@ const translations: Record<string, {
   singleWordOnly: string;
   duplicateWord: string;
   maxReached: string;
+  unlockLabel: string;
+  unlockRemaining: string;
+  unlockMaxed: string;
+  slotLocked: string;
 }> = {
   ko: {
     title: '내 캐릭터 설정',
@@ -94,7 +101,11 @@ const translations: Record<string, {
     profileDeletedDesc: '내 캐릭터 정보가 삭제되었습니다.',
     singleWordOnly: '한 단어만 입력해 주세요',
     duplicateWord: '이미 추가된 키워드예요',
-    maxReached: `최대 ${MAX_TRAITS}개까지 추가할 수 있어요`,
+    maxReached: `최대 ${MAX_TRAITS_ABSOLUTE}개까지 추가할 수 있어요`,
+    unlockLabel: '키워드 슬롯',
+    unlockRemaining: '다음 해금까지 팬픽 {n}개',
+    unlockMaxed: '모든 슬롯 해금 완료!',
+    slotLocked: '팬픽을 더 만들면 슬롯이 해금돼요',
   },
   en: {
     title: 'My Character Setup',
@@ -121,7 +132,11 @@ const translations: Record<string, {
     profileDeletedDesc: 'Your character info has been deleted.',
     singleWordOnly: 'Please enter a single word',
     duplicateWord: 'This keyword is already added',
-    maxReached: `Up to ${MAX_TRAITS} keywords allowed`,
+    maxReached: `Up to ${MAX_TRAITS_ABSOLUTE} keywords allowed`,
+    unlockLabel: 'Keyword Slots',
+    unlockRemaining: '{n} more fanfics to unlock next slot',
+    unlockMaxed: 'All slots unlocked!',
+    slotLocked: 'Create more fanfics to unlock slots',
   },
   jp: {
     title: '自分キャラ設定',
@@ -148,7 +163,11 @@ const translations: Record<string, {
     profileDeletedDesc: 'キャラ情報が削除されました。',
     singleWordOnly: '一語だけ入力してください',
     duplicateWord: 'すでに追加されたキーワードです',
-    maxReached: `最大${MAX_TRAITS}個まで追加できます`,
+    maxReached: `最大${MAX_TRAITS_ABSOLUTE}個まで追加できます`,
+    unlockLabel: 'キーワードスロット',
+    unlockRemaining: '次の解放まであと{n}作品',
+    unlockMaxed: '全スロット解放済み！',
+    slotLocked: '作品を作るとスロットが解放されます',
   },
   zh: {
     title: '我的角色设置',
@@ -175,7 +194,11 @@ const translations: Record<string, {
     profileDeletedDesc: '角色信息已删除。',
     singleWordOnly: '请只输入一个词',
     duplicateWord: '该关键词已存在',
-    maxReached: `最多可添加${MAX_TRAITS}个`,
+    maxReached: `最多可添加${MAX_TRAITS_ABSOLUTE}个`,
+    unlockLabel: '关键词槽位',
+    unlockRemaining: '再创作{n}篇即可解锁下一个',
+    unlockMaxed: '所有槽位已解锁！',
+    slotLocked: '创作更多同人文解锁槽位',
   },
   es: {
     title: 'Configuración de Mi Personaje',
@@ -202,7 +225,11 @@ const translations: Record<string, {
     profileDeletedDesc: 'La información del personaje ha sido eliminada.',
     singleWordOnly: 'Ingresa solo una palabra',
     duplicateWord: 'Esta palabra clave ya fue añadida',
-    maxReached: `Máximo ${MAX_TRAITS} palabras clave`,
+    maxReached: `Máximo ${MAX_TRAITS_ABSOLUTE} palabras clave`,
+    unlockLabel: 'Ranuras de palabras clave',
+    unlockRemaining: '{n} fanfics más para desbloquear',
+    unlockMaxed: '¡Todas las ranuras desbloqueadas!',
+    slotLocked: 'Crea más fanfics para desbloquear',
   },
   pt: {
     title: 'Configuração do Meu Personagem',
@@ -229,7 +256,11 @@ const translations: Record<string, {
     profileDeletedDesc: 'As informações do personagem foram excluídas.',
     singleWordOnly: 'Digite apenas uma palavra',
     duplicateWord: 'Esta palavra-chave já foi adicionada',
-    maxReached: `Máximo de ${MAX_TRAITS} palavras-chave`,
+    maxReached: `Máximo de ${MAX_TRAITS_ABSOLUTE} palavras-chave`,
+    unlockLabel: 'Slots de palavras-chave',
+    unlockRemaining: 'Mais {n} fanfics para desbloquear',
+    unlockMaxed: 'Todos os slots desbloqueados!',
+    slotLocked: 'Crie mais fanfics para desbloquear',
   },
   ph: {
     title: 'My Character Setup',
@@ -256,7 +287,11 @@ const translations: Record<string, {
     profileDeletedDesc: 'Na-delete na ang character info.',
     singleWordOnly: 'Isang salita lang po',
     duplicateWord: 'Naidagdag na ang keyword na ito',
-    maxReached: `Hanggang ${MAX_TRAITS} keywords lang`,
+    maxReached: `Hanggang ${MAX_TRAITS_ABSOLUTE} keywords lang`,
+    unlockLabel: 'Keyword Slots',
+    unlockRemaining: '{n} pang fanfic para ma-unlock',
+    unlockMaxed: 'Lahat ng slots na-unlock na!',
+    slotLocked: 'Gumawa ng mas maraming fanfic para ma-unlock',
   },
   th: {
     title: 'ตั้งค่าตัวละครของฉัน',
@@ -283,7 +318,11 @@ const translations: Record<string, {
     profileDeletedDesc: 'ข้อมูลตัวละครถูกลบแล้ว',
     singleWordOnly: 'กรุณาพิมพ์คำเดียวเท่านั้น',
     duplicateWord: 'คีย์เวิร์ดนี้ถูกเพิ่มแล้ว',
-    maxReached: `เพิ่มได้สูงสุด ${MAX_TRAITS} คำ`,
+    maxReached: `เพิ่มได้สูงสุด ${MAX_TRAITS_ABSOLUTE} คำ`,
+    unlockLabel: 'สล็อตคีย์เวิร์ด',
+    unlockRemaining: 'อีก {n} เรื่องจะปลดล็อกสล็อตถัดไป',
+    unlockMaxed: 'ปลดล็อกทุกสล็อตแล้ว!',
+    slotLocked: 'สร้างแฟนฟิคเพิ่มเพื่อปลดล็อก',
   },
   hi: {
     title: 'मेरा कैरेक्टर सेटअप',
@@ -310,7 +349,11 @@ const translations: Record<string, {
     profileDeletedDesc: 'कैरेक्टर जानकारी हटा दी गई है।',
     singleWordOnly: 'कृपया केवल एक शब्द दर्ज करें',
     duplicateWord: 'यह कीवर्ड पहले से जोड़ा गया है',
-    maxReached: `अधिकतम ${MAX_TRAITS} कीवर्ड`,
+    maxReached: `अधिकतम ${MAX_TRAITS_ABSOLUTE} कीवर्ड`,
+    unlockLabel: 'कीवर्ड स्लॉट',
+    unlockRemaining: 'अगला स्लॉट खोलने के लिए {n} और फैनफिक',
+    unlockMaxed: 'सभी स्लॉट खुल गए!',
+    slotLocked: 'और फैनफिक बनाकर स्लॉट खोलें',
   },
   ru: {
     title: 'Настройка моего персонажа',
@@ -337,12 +380,16 @@ const translations: Record<string, {
     profileDeletedDesc: 'Информация о персонаже удалена.',
     singleWordOnly: 'Введите только одно слово',
     duplicateWord: 'Это ключевое слово уже добавлено',
-    maxReached: `Максимум ${MAX_TRAITS} ключевых слов`,
+    maxReached: `Максимум ${MAX_TRAITS_ABSOLUTE} ключевых слов`,
+    unlockLabel: 'Слоты ключевых слов',
+    unlockRemaining: 'Ещё {n} фанфиков до следующего слота',
+    unlockMaxed: 'Все слоты разблокированы!',
+    slotLocked: 'Создавайте фанфики, чтобы разблокировать',
   },
 };
 
 export function UserPersonaModal({ open, onOpenChange }: UserPersonaModalProps) {
-  const { persona, setPersona, clearPersona, hasPersona } = useUserPersona();
+  const { persona, setPersona, clearPersona, hasPersona, maxTraitsAllowed, remainingForNext } = useUserPersona();
   const { toast } = useToast();
   const { i18n } = useTranslation();
   
@@ -418,8 +465,9 @@ export function UserPersonaModal({ open, onOpenChange }: UserPersonaModalProps) 
       return;
     }
 
-    if (traits.length >= MAX_TRAITS) {
-      setTraitError(t.maxReached);
+    const effectiveMax = Math.min(maxTraitsAllowed, MAX_TRAITS_ABSOLUTE);
+    if (traits.length >= effectiveMax) {
+      setTraitError(traits.length >= MAX_TRAITS_ABSOLUTE ? t.maxReached : t.slotLocked);
       return;
     }
 
@@ -512,7 +560,9 @@ export function UserPersonaModal({ open, onOpenChange }: UserPersonaModalProps) 
   if (!open) return null;
 
   const maxContentHeight = viewportHeight - 100;
-  const canAddMore = traits.length < MAX_TRAITS;
+  const effectiveMax = Math.min(maxTraitsAllowed, MAX_TRAITS_ABSOLUTE);
+  const canAddMore = traits.length < effectiveMax;
+  const totalCreated = persona.unlock?.totalCreated ?? 0;
 
   return (
     <div
@@ -636,6 +686,31 @@ export function UserPersonaModal({ open, onOpenChange }: UserPersonaModalProps) 
               {traitError && (
                 <p data-testid="text-persona-trait-error" className="text-red-400/80 text-xs mt-1">{traitError}</p>
               )}
+
+              <div className="flex items-center justify-between px-3 py-2 mt-2 rounded-xl bg-slate-800/60 border border-slate-700/50" data-testid="persona-unlock-info">
+                <div className="flex items-center gap-2">
+                  {effectiveMax >= MAX_TRAITS_ABSOLUTE ? (
+                    <Unlock className="w-3.5 h-3.5 text-green-400" />
+                  ) : (
+                    <Lock className="w-3.5 h-3.5 text-amber-400" />
+                  )}
+                  <span className="text-xs text-slate-300">
+                    {t.unlockLabel}
+                  </span>
+                  <span className="text-xs font-bold text-purple-300" data-testid="text-trait-count">
+                    {traits.length}/{effectiveMax}
+                  </span>
+                </div>
+                <div className="text-xs">
+                  {effectiveMax >= MAX_TRAITS_ABSOLUTE ? (
+                    <span className="text-green-400/80" data-testid="text-unlock-maxed">{t.unlockMaxed}</span>
+                  ) : (
+                    <span className="text-amber-400/80" data-testid="text-unlock-remaining">
+                      {t.unlockRemaining.replace('{n}', String(remainingForNext))}
+                    </span>
+                  )}
+                </div>
+              </div>
 
               <div className="space-y-0.5 pt-1">
                 <p className="flex items-start gap-1.5 text-slate-500 text-xs leading-relaxed">
