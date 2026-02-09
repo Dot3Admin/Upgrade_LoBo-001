@@ -89,6 +89,57 @@ function applyDeluCasting(text: string | null | undefined, prefs: DeluCastingPre
   return t;
 }
 
+function hasBatchim(ch: string): boolean {
+  const code = ch.charCodeAt(0);
+  if (code < 0xAC00 || code > 0xD7A3) return false;
+  return (code - 0xAC00) % 28 !== 0;
+}
+
+function fixJosa(text: string): string {
+  return text
+    .replace(/([\uAC00-\uD7A3])(과|와)/g, (_, prev, josa) => {
+      const need = hasBatchim(prev) ? '과' : '와';
+      return prev + need;
+    })
+    .replace(/([\uAC00-\uD7A3])(은|는)/g, (_, prev) => {
+      return prev + (hasBatchim(prev) ? '은' : '는');
+    })
+    .replace(/([\uAC00-\uD7A3])(이|가)/g, (_, prev) => {
+      return prev + (hasBatchim(prev) ? '이' : '가');
+    })
+    .replace(/([\uAC00-\uD7A3])(을|를)/g, (_, prev) => {
+      return prev + (hasBatchim(prev) ? '을' : '를');
+    });
+}
+
+function isAsciiOnly(s: string): boolean {
+  return /^[A-Za-z0-9]+$/.test(s);
+}
+
+function postProcessDeluText(text: string, prefs: DeluCastingPrefs): string {
+  let t = text;
+
+  const groupVals = [prefs.favGroupMale, prefs.favGroupFemale].filter(Boolean) as string[];
+  for (const gv of groupVals) {
+    if (isAsciiOnly(gv) && gv !== gv.toUpperCase()) {
+      t = t.replaceAll(gv, gv.toUpperCase());
+    }
+  }
+
+  const validGroupSet = new Set(groupVals.map(v => isAsciiOnly(v) ? v.toUpperCase() : v));
+  const myTitleVal = prefs.myTitle || '';
+  t = t.replace(/([\uAC00-\uD7A3A-Za-z]+)\(([^)]+)\)/g, (match, name, inside) => {
+    if (inside === myTitleVal) return match;
+    const normalizedInside = isAsciiOnly(inside) ? inside.toUpperCase() : inside;
+    if (validGroupSet.has(normalizedInside)) return `${name}(${normalizedInside})`;
+    return name;
+  });
+
+  t = fixJosa(t);
+
+  return t;
+}
+
 const KNOWN_KPOP_TOKENS = ['트와이스', '블랙핑크', '정국', '유진', '장원영', '에스파', '뉴진스', '방탄소년단', '윈터', '카리나', '민지', '하니'];
 function checkRemainingTokens(text: string, prefs: DeluCastingPrefs): string[] {
   const prefsValues = new Set([prefs.myTitle, prefs.favMale, prefs.favFemale, prefs.favGroupMale, prefs.favGroupFemale].filter(Boolean));
@@ -137,12 +188,12 @@ export default function DeluFeed() {
   }));
   if (import.meta.env.DEV && items.length > 0) {
     console.log('[DEV-DIAG] deluPrefs:', deluPrefs);
-    console.log('[DEV-DIAG] groupTokenMap size:', groupTokenMap.size, '| memberTokenMap size:', memberTokenMap.size);
     items.slice(0, 10).forEach((s, i) => {
       const before = s.title;
       const after = applyDeluCasting(applyCasting(before, castingPrefs), deluPrefs);
-      const remaining = checkRemainingTokens(after, deluPrefs);
-      console.log(`[DEV-DIAG] #${i} 치환전="${before}" → 치환후="${after}" 잔존=[${remaining.join(',')}]`);
+      const final = postProcessDeluText(after, deluPrefs);
+      const remaining = checkRemainingTokens(final, deluPrefs);
+      console.log(`[DEV-DIAG] #${i} before="${before}" → after="${after}" → final="${final}" 잔존=[${remaining.join(',')}]`);
     });
   }
   const filteredItems = showAdult ? items : items.filter(item => !item.isAdult);
@@ -321,12 +372,12 @@ export default function DeluFeed() {
                       </span>
                     )}
                     <h3 className="text-[15px] font-semibold text-purple-100 truncate group-hover:text-purple-50">
-                      {/* casting applied to title */}
-                      {applyDeluCasting(applyCasting(item.title, castingPrefs), deluPrefs)}
+                      {/* casting + post-process applied to title */}
+                      {postProcessDeluText(applyDeluCasting(applyCasting(item.title, castingPrefs), deluPrefs), deluPrefs)}
                     </h3>
                   </div>
-                  {/* casting applied to pen name */}
-                  <p className="text-xs text-purple-400/50 mb-1.5">{applyDeluCasting(item.penName, deluPrefs)}</p>
+                  {/* casting + post-process applied to pen name */}
+                  <p className="text-xs text-purple-400/50 mb-1.5">{postProcessDeluText(applyDeluCasting(item.penName, deluPrefs), deluPrefs)}</p>
                   <p className="text-xs text-purple-300/40 line-clamp-1">
                     {item.genre === 'romance' ? '로맨스' : item.genre} · {formatTimeAgo(item.createdAt)}
                   </p>
