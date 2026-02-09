@@ -185,8 +185,10 @@ import { ensureAuthorUuid, useSummonAuthor } from "@/hooks/useSummonAuthor";
 import {
   useUserPersona,
   getUserPersonaFromStorage,
+  type FavoriteCharacter,
 } from "@/hooks/useUserPersona";
 import { UserPersonaModal } from "@/components/UserPersonaModal";
+import { AddCharacterDropdown } from "@/components/AddCharacterDropdown";
 import { isHomeV2Enabled, isMyDeluHomeEnabled } from "@/lib/featureFlags";
 import { MyDeluHome, type MyDeluStorySettings } from "@/components/MyDeluHome";
 import {
@@ -6077,6 +6079,7 @@ export default function CallNAskUnified({
     persona: userPersona,
     hasPersona,
     getPersonaForAI,
+    incrementTotalCreated,
   } = useUserPersona();
   const [showUserPersonaModal, setShowUserPersonaModal] = useState(false);
 
@@ -13861,6 +13864,7 @@ export default function CallNAskUnified({
       // 🎬 V659: 서버 응답 성공 후 라이브러리 보호 해제 (이어쓰기 시 즉시 해제하지 않았던 것을 여기서 수행)
       loadedDisplayedMessagesLengthRef.current = 0;
       console.log("[🎬 V659] scenarioMutation onSuccess - library protection cleared (server confirmed)");
+      incrementTotalCreated();
       // 🔧 V661: 세션 타입 정리는 이미 위에서 수행됨 (guards 전에 필수 정리)
 
       // 🛡️ V593.0: refetchQueries로 변경 - invalidateQueries는 즉시 refetch를 보장하지 않음
@@ -17253,9 +17257,8 @@ export default function CallNAskUnified({
                 className="flex-1 min-w-[120px] px-3 py-1.5 bg-slate-800 border border-slate-600 rounded-full text-sm text-white placeholder-slate-500 focus:border-purple-500 focus:outline-none"
                 data-testid="input-character-v2"
               />
-              <button
-                type="button"
-                onClick={() => {
+              <AddCharacterDropdown
+                onAddMe={() => {
                   if (!hasPersona) {
                     setShowUserPersonaModal(true);
                     return;
@@ -17272,32 +17275,17 @@ export default function CallNAskUnified({
                     trackAddMeToStory(selectedGenre || "unknown");
                   }
                 }}
-                className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium transition-all ${
-                  hasPersona &&
-                  characterInputChips.some((c) =>
-                    c.startsWith(`${t("callnask:characters.me")}(`),
-                  )
-                    ? "bg-cyan-600/30 border border-cyan-500/50 text-cyan-400 cursor-not-allowed"
-                    : hasPersona
-                      ? "bg-gradient-to-r from-cyan-600/30 to-blue-600/30 border border-cyan-500/50 text-cyan-400 hover:from-cyan-500/40 hover:to-blue-500/40"
-                      : "bg-slate-700 border border-slate-600 text-slate-400 hover:bg-slate-600"
-                }`}
-                disabled={
-                  hasPersona &&
-                  characterInputChips.some((c) =>
-                    c.startsWith(`${t("callnask:characters.me")}(`),
-                  )
-                }
-                data-testid="button-add-me-v2"
-              >
-                <User className="w-3.5 h-3.5" />
-                <span>
-                  {hasPersona
-                    ? t("callnask:characters.addMe")
-                    : t("callnask:characters.setProfile")}
-                </span>
-              </button>
-              {/* V543.1: 프로필 편집 버튼 - 프로필 설정된 경우에만 표시 */}
+                onAddFavorite={(fav: FavoriteCharacter) => {
+                  if (!characterInputChips.includes(fav.name)) {
+                    setCharacterInputChips((prev) => [...prev, fav.name]);
+                  }
+                }}
+                hasMe={hasPersona && characterInputChips.some((c) =>
+                  c.startsWith(`${t("callnask:characters.me")}(`),
+                )}
+                hasPersona={hasPersona}
+                onOpenPersonaModal={() => setShowUserPersonaModal(true)}
+              />
               {hasPersona && (
                 <button
                   type="button"
@@ -18354,10 +18342,8 @@ export default function CallNAskUnified({
               className="flex-1 min-w-[120px] px-3 py-1.5 bg-slate-800 border border-slate-600 rounded-full text-sm text-white placeholder-slate-500 focus:border-purple-500 focus:outline-none"
               data-testid="input-character"
             />
-            {/* 🎭 V500.0: Phase 5 - "나 추가" 버튼 */}
-            <button
-              type="button"
-              onClick={() => {
+            <AddCharacterDropdown
+              onAddMe={() => {
                 if (!hasPersona) {
                   setShowUserPersonaModal(true);
                   return;
@@ -18374,32 +18360,17 @@ export default function CallNAskUnified({
                   trackAddMeToStory(selectedGenre || "unknown");
                 }
               }}
-              className={`flex items-center gap-1.5 px-3 py-1.5 rounded-full text-sm font-medium transition-all ${
-                hasPersona &&
-                characterInputChips.some((c) =>
-                  c.startsWith(`${t("callnask:characters.me")}(`),
-                )
-                  ? "bg-cyan-600/30 border border-cyan-500/50 text-cyan-400 cursor-not-allowed"
-                  : hasPersona
-                    ? "bg-gradient-to-r from-cyan-600/30 to-blue-600/30 border border-cyan-500/50 text-cyan-400 hover:from-cyan-500/40 hover:to-blue-500/40"
-                    : "bg-slate-700 border border-slate-600 text-slate-400 hover:bg-slate-600"
-              }`}
-              disabled={
-                hasPersona &&
-                characterInputChips.some((c) =>
-                  c.startsWith(`${t("callnask:characters.me")}(`),
-                )
-              }
-              data-testid="button-add-me"
-            >
-              <User className="w-3.5 h-3.5" />
-              <span>
-                {hasPersona
-                  ? t("callnask:characters.addMe")
-                  : t("callnask:characters.setProfile")}
-              </span>
-            </button>
-            {/* V543.1: 프로필 편집 버튼 - 프로필 설정된 경우에만 표시 */}
+              onAddFavorite={(fav: FavoriteCharacter) => {
+                if (!characterInputChips.includes(fav.name)) {
+                  setCharacterInputChips((prev) => [...prev, fav.name]);
+                }
+              }}
+              hasMe={hasPersona && characterInputChips.some((c) =>
+                c.startsWith(`${t("callnask:characters.me")}(`),
+              )}
+              hasPersona={hasPersona}
+              onOpenPersonaModal={() => setShowUserPersonaModal(true)}
+            />
             {hasPersona && (
               <button
                 type="button"

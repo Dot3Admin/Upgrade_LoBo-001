@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Sparkles, Save, Trash2, X, Plus, Info } from 'lucide-react';
+import { Sparkles, Save, Trash2, X, Plus, Info, Heart } from 'lucide-react';
 import { useUserPersona } from '@/hooks/useUserPersona';
 import { useToast } from '@/hooks/use-toast';
 import { useTranslation } from 'react-i18next';
@@ -40,17 +40,31 @@ const trackProfileAbandoned = (timeSpentSeconds: number): void => {
   console.log("✅ [GA4] 프로필 설정 이탈 추적:", timeSpentSeconds, "초");
 };
 
+export type CharacterModalMode = 'me' | 'favorite';
+
 interface UserPersonaModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  mode?: CharacterModalMode;
+  initialName?: string;
+  initialTraits?: string[];
+  editFavoriteId?: string;
+  onSaveFavorite?: (payload: { id?: string; name: string; traits: string[] }) => void;
 }
 
 const translations: Record<string, {
   title: string;
+  favTitle: string;
+  favTitleNamed: string;
   description: string;
   descriptionSub: string;
+  favDescription: string;
+  favDescriptionSub: string;
   aliasLabel: string;
   aliasPlaceholder: string;
+  nameLabel: string;
+  namePlaceholder: string;
+  nameParenError: string;
   traitsLabel: string;
   traitsPlaceholder: string;
   traitsHelp1: string;
@@ -62,12 +76,16 @@ const translations: Record<string, {
   delete: string;
   enterName: string;
   enterNameDesc: string;
+  enterFavName: string;
+  enterFavNameDesc: string;
   needTraits: string;
   needTraitsDesc: string;
   profileSaved: string;
   profileSavedDesc: string;
   profileDeleted: string;
   profileDeletedDesc: string;
+  favSaved: string;
+  favSavedDesc: string;
   singleWordOnly: string;
   duplicateWord: string;
   maxReached: string;
@@ -78,10 +96,17 @@ const translations: Record<string, {
 }> = {
   ko: {
     title: '내 캐릭터 설정',
+    favTitle: '최애 캐릭터 설정',
+    favTitleNamed: '{name} 설정',
     description: "이야기 속 '나'를 어떤 느낌으로 보여줄지, 키워드로 설정해요.",
     descriptionSub: '입력한 키워드는 다음 팬픽에 반영돼요.',
+    favDescription: "이야기에 등장시킬 최애 캐릭터를 설정해요.",
+    favDescriptionSub: '이름과 성향 키워드를 입력하면 다음 팬픽에 반영돼요.',
     aliasLabel: '호칭 (필수)',
     aliasPlaceholder: '예: 민수, Alex, 나',
+    nameLabel: '이름 (필수)',
+    namePlaceholder: '예: 윤용기, Alex',
+    nameParenError: '이름에는 ( ) 를 사용할 수 없어요. 소속/관계/나이는 아래 키워드로 넣어주세요.',
     traitsLabel: '성향 키워드 (필수)',
     traitsPlaceholder: '한 단어 입력 후 Enter (예: 다정, 서울, 20대)',
     traitsHelp1: '한 번에 한 단어만 입력할 수 있어요. 입력하면 칩으로 저장돼요.',
@@ -93,12 +118,16 @@ const translations: Record<string, {
     delete: '삭제',
     enterName: '호칭을 입력해주세요',
     enterNameDesc: '"나"로 사용할 호칭을 입력해주세요.',
+    enterFavName: '이름을 입력해주세요',
+    enterFavNameDesc: '캐릭터 이름을 입력해주세요.',
     needTraits: '성향 키워드 필요',
     needTraitsDesc: '성향 키워드를 최소 1개 입력해주세요.',
     profileSaved: '캐릭터 설정 저장됨',
     profileSavedDesc: '이 저장되었습니다.',
     profileDeleted: '캐릭터 설정 삭제됨',
     profileDeletedDesc: '내 캐릭터 정보가 삭제되었습니다.',
+    favSaved: '최애 캐릭터 저장됨',
+    favSavedDesc: '이 등장인물에 추가되었습니다.',
     singleWordOnly: '한 단어만 입력해 주세요',
     duplicateWord: '이미 추가된 키워드예요',
     maxReached: `최대 ${MAX_TRAITS_ABSOLUTE}개까지 추가할 수 있어요`,
@@ -109,10 +138,17 @@ const translations: Record<string, {
   },
   en: {
     title: 'My Character Setup',
+    favTitle: 'Favorite Character Setup',
+    favTitleNamed: '{name} Setup',
     description: "Set keywords to define how 'me' appears in stories.",
     descriptionSub: 'Your keywords will be applied to the next fanfic.',
+    favDescription: "Set up your favorite character to appear in stories.",
+    favDescriptionSub: 'Enter a name and keywords to apply to the next fanfic.',
     aliasLabel: 'Nickname (Required)',
     aliasPlaceholder: 'e.g., John, Alex, Me',
+    nameLabel: 'Name (Required)',
+    namePlaceholder: 'e.g., Yoongi, Alex',
+    nameParenError: 'Parentheses ( ) are not allowed in names. Use keywords below for group/age/role info.',
     traitsLabel: 'Personality Keywords (Required)',
     traitsPlaceholder: 'Type a word & press Enter (e.g., kind, NYC, 20s)',
     traitsHelp1: 'Enter one word at a time. Each word becomes a chip.',
@@ -124,12 +160,16 @@ const translations: Record<string, {
     delete: 'Delete',
     enterName: 'Please enter a nickname',
     enterNameDesc: 'Enter a nickname to use as "me".',
+    enterFavName: 'Please enter a name',
+    enterFavNameDesc: 'Enter the character name.',
     needTraits: 'Keywords needed',
     needTraitsDesc: 'Please add at least 1 personality keyword.',
     profileSaved: 'Character Setup Saved',
     profileSavedDesc: ' has been saved.',
     profileDeleted: 'Character Setup Deleted',
     profileDeletedDesc: 'Your character info has been deleted.',
+    favSaved: 'Favorite Character Saved',
+    favSavedDesc: ' has been added to the cast.',
     singleWordOnly: 'Please enter a single word',
     duplicateWord: 'This keyword is already added',
     maxReached: `Up to ${MAX_TRAITS_ABSOLUTE} keywords allowed`,
@@ -140,10 +180,17 @@ const translations: Record<string, {
   },
   jp: {
     title: '自分キャラ設定',
+    favTitle: '推しキャラ設定',
+    favTitleNamed: '{name} 設定',
     description: '物語の中の「私」をどんなイメージにするか、キーワードで設定しましょう。',
     descriptionSub: '入力したキーワードは次のファンフィクに反映されます。',
+    favDescription: '物語に登場させる推しキャラを設定しましょう。',
+    favDescriptionSub: '名前とキーワードを入力すると次のファンフィクに反映されます。',
     aliasLabel: '呼び名（必須）',
     aliasPlaceholder: '例：太郎、Alex、私',
+    nameLabel: '名前（必須）',
+    namePlaceholder: '例：ユンギ、Alex',
+    nameParenError: '名前に ( ) は使えません。所属/関係/年齢は下のキーワードで入力してください。',
     traitsLabel: '性格キーワード（必須）',
     traitsPlaceholder: '一語入力してEnter（例：優しい、東京、20代）',
     traitsHelp1: '一度に一語だけ入力できます。入力するとチップになります。',
@@ -155,12 +202,16 @@ const translations: Record<string, {
     delete: '削除',
     enterName: '呼び名を入力してください',
     enterNameDesc: '「私」として使う呼び名を入力してください。',
+    enterFavName: '名前を入力してください',
+    enterFavNameDesc: 'キャラクター名を入力してください。',
     needTraits: 'キーワードが必要',
     needTraitsDesc: '性格キーワードを最低1つ入力してください。',
     profileSaved: 'キャラ設定を保存',
     profileSavedDesc: ' が保存されました。',
     profileDeleted: 'キャラ設定を削除',
     profileDeletedDesc: 'キャラ情報が削除されました。',
+    favSaved: '推しキャラを保存',
+    favSavedDesc: ' がキャストに追加されました。',
     singleWordOnly: '一語だけ入力してください',
     duplicateWord: 'すでに追加されたキーワードです',
     maxReached: `最大${MAX_TRAITS_ABSOLUTE}個まで追加できます`,
@@ -171,10 +222,17 @@ const translations: Record<string, {
   },
   zh: {
     title: '我的角色设置',
+    favTitle: '最爱角色设置',
+    favTitleNamed: '{name} 设置',
     description: '用关键词设定故事中"我"的形象。',
     descriptionSub: '输入的关键词会应用到下一篇同人文。',
+    favDescription: '设置你想让故事中出现的最爱角色。',
+    favDescriptionSub: '输入名字和关键词，会应用到下一篇同人文。',
     aliasLabel: '称呼（必填）',
     aliasPlaceholder: '例：小明、Alex、我',
+    nameLabel: '名字（必填）',
+    namePlaceholder: '例：允其、Alex',
+    nameParenError: '名字中不能使用 ( )。请在下方关键词中输入所属/关系/年龄。',
     traitsLabel: '性格关键词（必填）',
     traitsPlaceholder: '输入一个词后按Enter（例：温柔、北京、20多岁）',
     traitsHelp1: '每次只能输入一个词，输入后会变成标签。',
@@ -186,12 +244,16 @@ const translations: Record<string, {
     delete: '删除',
     enterName: '请输入称呼',
     enterNameDesc: '请输入作为"我"使用的称呼。',
+    enterFavName: '请输入名字',
+    enterFavNameDesc: '请输入角色名字。',
     needTraits: '需要关键词',
     needTraitsDesc: '请至少添加1个性格关键词。',
     profileSaved: '角色设置已保存',
     profileSavedDesc: ' 已保存。',
     profileDeleted: '角色设置已删除',
     profileDeletedDesc: '角色信息已删除。',
+    favSaved: '最爱角色已保存',
+    favSavedDesc: ' 已添加到角色列表。',
     singleWordOnly: '请只输入一个词',
     duplicateWord: '该关键词已存在',
     maxReached: `最多可添加${MAX_TRAITS_ABSOLUTE}个`,
@@ -202,10 +264,17 @@ const translations: Record<string, {
   },
   es: {
     title: 'Configuración de Mi Personaje',
+    favTitle: 'Configurar Personaje Favorito',
+    favTitleNamed: 'Configurar {name}',
     description: 'Configura con palabras clave cómo aparece "yo" en las historias.',
     descriptionSub: 'Las palabras clave se aplicarán al próximo fanfic.',
+    favDescription: 'Configura tu personaje favorito para que aparezca en las historias.',
+    favDescriptionSub: 'Ingresa un nombre y palabras clave para el próximo fanfic.',
     aliasLabel: 'Apodo (Obligatorio)',
     aliasPlaceholder: 'ej: Juan, Alex, Yo',
+    nameLabel: 'Nombre (Obligatorio)',
+    namePlaceholder: 'ej: Yoongi, Alex',
+    nameParenError: 'No se permiten paréntesis ( ) en el nombre. Usa las palabras clave abajo para grupo/edad/rol.',
     traitsLabel: 'Palabras Clave de Personalidad (Obligatorio)',
     traitsPlaceholder: 'Escribe una palabra y pulsa Enter (ej: amable, Madrid, 20s)',
     traitsHelp1: 'Solo una palabra a la vez. Cada palabra se convierte en una etiqueta.',
@@ -217,12 +286,16 @@ const translations: Record<string, {
     delete: 'Eliminar',
     enterName: 'Ingresa un apodo',
     enterNameDesc: 'Ingresa un apodo para usar como "yo".',
+    enterFavName: 'Ingresa un nombre',
+    enterFavNameDesc: 'Ingresa el nombre del personaje.',
     needTraits: 'Se necesitan palabras clave',
     needTraitsDesc: 'Agrega al menos 1 palabra clave de personalidad.',
     profileSaved: 'Personaje Guardado',
     profileSavedDesc: ' ha sido guardado.',
     profileDeleted: 'Personaje Eliminado',
     profileDeletedDesc: 'La información del personaje ha sido eliminada.',
+    favSaved: 'Personaje Favorito Guardado',
+    favSavedDesc: ' ha sido añadido al elenco.',
     singleWordOnly: 'Ingresa solo una palabra',
     duplicateWord: 'Esta palabra clave ya fue añadida',
     maxReached: `Máximo ${MAX_TRAITS_ABSOLUTE} palabras clave`,
@@ -233,10 +306,17 @@ const translations: Record<string, {
   },
   pt: {
     title: 'Configuração do Meu Personagem',
+    favTitle: 'Configurar Personagem Favorito',
+    favTitleNamed: 'Configurar {name}',
     description: 'Defina com palavras-chave como "eu" aparece nas histórias.',
     descriptionSub: 'As palavras-chave serão aplicadas ao próximo fanfic.',
+    favDescription: 'Configure seu personagem favorito para aparecer nas histórias.',
+    favDescriptionSub: 'Insira um nome e palavras-chave para o próximo fanfic.',
     aliasLabel: 'Apelido (Obrigatório)',
     aliasPlaceholder: 'ex: João, Alex, Eu',
+    nameLabel: 'Nome (Obrigatório)',
+    namePlaceholder: 'ex: Yoongi, Alex',
+    nameParenError: 'Parênteses ( ) não são permitidos no nome. Use palavras-chave abaixo para grupo/idade/função.',
     traitsLabel: 'Palavras-chave de Personalidade (Obrigatório)',
     traitsPlaceholder: 'Digite uma palavra e pressione Enter (ex: gentil, SP, 20s)',
     traitsHelp1: 'Uma palavra de cada vez. Cada palavra vira uma etiqueta.',
@@ -248,12 +328,16 @@ const translations: Record<string, {
     delete: 'Excluir',
     enterName: 'Insira um apelido',
     enterNameDesc: 'Insira um apelido para usar como "eu".',
+    enterFavName: 'Insira um nome',
+    enterFavNameDesc: 'Insira o nome do personagem.',
     needTraits: 'Palavras-chave necessárias',
     needTraitsDesc: 'Adicione pelo menos 1 palavra-chave de personalidade.',
     profileSaved: 'Personagem Salvo',
     profileSavedDesc: ' foi salvo.',
     profileDeleted: 'Personagem Excluído',
     profileDeletedDesc: 'As informações do personagem foram excluídas.',
+    favSaved: 'Personagem Favorito Salvo',
+    favSavedDesc: ' foi adicionado ao elenco.',
     singleWordOnly: 'Digite apenas uma palavra',
     duplicateWord: 'Esta palavra-chave já foi adicionada',
     maxReached: `Máximo de ${MAX_TRAITS_ABSOLUTE} palavras-chave`,
@@ -264,10 +348,17 @@ const translations: Record<string, {
   },
   ph: {
     title: 'My Character Setup',
+    favTitle: 'Favorite Character Setup',
+    favTitleNamed: '{name} Setup',
     description: "Set keywords to define how 'me' appears in stories.",
     descriptionSub: 'Your keywords will be applied to the next fanfic.',
+    favDescription: "Set up your favorite character to appear in stories.",
+    favDescriptionSub: 'Enter a name and keywords to apply to the next fanfic.',
     aliasLabel: 'Nickname (Required)',
     aliasPlaceholder: 'e.g., Juan, Alex, Me',
+    nameLabel: 'Pangalan (Required)',
+    namePlaceholder: 'e.g., Yoongi, Alex',
+    nameParenError: 'Hindi pwede ang ( ) sa pangalan. Gamitin ang keywords sa ibaba para sa grupo/edad/role.',
     traitsLabel: 'Personality Keywords (Required)',
     traitsPlaceholder: 'Type a word & press Enter (e.g., mabait, Manila, 20s)',
     traitsHelp1: 'Isang salita lang bawat pag-enter. Magiging chip ang bawat salita.',
@@ -279,12 +370,16 @@ const translations: Record<string, {
     delete: 'I-delete',
     enterName: 'Maglagay ng nickname',
     enterNameDesc: 'Maglagay ng nickname na gagamitin bilang "ako".',
+    enterFavName: 'Maglagay ng pangalan',
+    enterFavNameDesc: 'Maglagay ng pangalan ng character.',
     needTraits: 'Kailangan ng keywords',
     needTraitsDesc: 'Magdagdag ng kahit 1 personality keyword.',
     profileSaved: 'Na-save ang Character',
     profileSavedDesc: ' ay na-save na.',
     profileDeleted: 'Na-delete ang Character',
     profileDeletedDesc: 'Na-delete na ang character info.',
+    favSaved: 'Na-save ang Favorite Character',
+    favSavedDesc: ' ay naidagdag sa cast.',
     singleWordOnly: 'Isang salita lang po',
     duplicateWord: 'Naidagdag na ang keyword na ito',
     maxReached: `Hanggang ${MAX_TRAITS_ABSOLUTE} keywords lang`,
@@ -295,10 +390,17 @@ const translations: Record<string, {
   },
   th: {
     title: 'ตั้งค่าตัวละครของฉัน',
+    favTitle: 'ตั้งค่าตัวละครที่ชื่นชอบ',
+    favTitleNamed: 'ตั้งค่า {name}',
     description: 'ตั้งค่าด้วยคีย์เวิร์ดว่า "ฉัน" จะปรากฏในเรื่องอย่างไร',
     descriptionSub: 'คีย์เวิร์ดจะถูกนำไปใช้ในแฟนฟิคถัดไป',
+    favDescription: 'ตั้งค่าตัวละครที่ชื่นชอบให้ปรากฏในเรื่อง',
+    favDescriptionSub: 'ใส่ชื่อและคีย์เวิร์ดเพื่อนำไปใช้ในแฟนฟิคถัดไป',
     aliasLabel: 'ชื่อเรียก (จำเป็น)',
     aliasPlaceholder: 'เช่น: มานะ, Alex, ฉัน',
+    nameLabel: 'ชื่อ (จำเป็น)',
+    namePlaceholder: 'เช่น: ยุนกิ, Alex',
+    nameParenError: 'ไม่สามารถใช้ ( ) ในชื่อได้ ใช้คีย์เวิร์ดด้านล่างสำหรับกลุ่ม/อายุ/บทบาท',
     traitsLabel: 'คีย์เวิร์ดบุคลิก (จำเป็น)',
     traitsPlaceholder: 'พิมพ์คำแล้วกด Enter (เช่น: ใจดี, กรุงเทพ, 20s)',
     traitsHelp1: 'พิมพ์ทีละคำ แต่ละคำจะกลายเป็นชิป',
@@ -310,12 +412,16 @@ const translations: Record<string, {
     delete: 'ลบ',
     enterName: 'กรุณาใส่ชื่อเรียก',
     enterNameDesc: 'กรุณาใส่ชื่อเรียกที่จะใช้เป็น "ฉัน"',
+    enterFavName: 'กรุณาใส่ชื่อ',
+    enterFavNameDesc: 'กรุณาใส่ชื่อตัวละคร',
     needTraits: 'ต้องการคีย์เวิร์ด',
     needTraitsDesc: 'กรุณาเพิ่มคีย์เวิร์ดบุคลิกอย่างน้อย 1 คำ',
     profileSaved: 'บันทึกตัวละครแล้ว',
     profileSavedDesc: ' ถูกบันทึกแล้ว',
     profileDeleted: 'ลบตัวละครแล้ว',
     profileDeletedDesc: 'ข้อมูลตัวละครถูกลบแล้ว',
+    favSaved: 'บันทึกตัวละครที่ชื่นชอบแล้ว',
+    favSavedDesc: ' ถูกเพิ่มในรายชื่อแล้ว',
     singleWordOnly: 'กรุณาพิมพ์คำเดียวเท่านั้น',
     duplicateWord: 'คีย์เวิร์ดนี้ถูกเพิ่มแล้ว',
     maxReached: `เพิ่มได้สูงสุด ${MAX_TRAITS_ABSOLUTE} คำ`,
@@ -326,10 +432,17 @@ const translations: Record<string, {
   },
   hi: {
     title: 'मेरा कैरेक्टर सेटअप',
+    favTitle: 'पसंदीदा कैरेक्टर सेटअप',
+    favTitleNamed: '{name} सेटअप',
     description: 'कीवर्ड से सेट करें कि कहानी में "मैं" कैसा दिखूंगा।',
     descriptionSub: 'आपके कीवर्ड अगले फैनफिक में लागू होंगे।',
+    favDescription: 'अपने पसंदीदा कैरेक्टर को कहानी में दिखाने के लिए सेट करें।',
+    favDescriptionSub: 'नाम और कीवर्ड दर्ज करें, अगले फैनफिक में लागू होंगे।',
     aliasLabel: 'उपनाम (आवश्यक)',
     aliasPlaceholder: 'उदा: राहुल, Alex, मैं',
+    nameLabel: 'नाम (आवश्यक)',
+    namePlaceholder: 'उदा: यूनगी, Alex',
+    nameParenError: 'नाम में ( ) का उपयोग नहीं कर सकते। समूह/उम्र/भूमिका के लिए नीचे कीवर्ड का उपयोग करें।',
     traitsLabel: 'व्यक्तित्व कीवर्ड (आवश्यक)',
     traitsPlaceholder: 'एक शब्द टाइप करें और Enter दबाएं (उदा: दयालु, दिल्ली, 20s)',
     traitsHelp1: 'एक बार में एक ही शब्द। हर शब्द चिप बन जाता है।',
@@ -341,12 +454,16 @@ const translations: Record<string, {
     delete: 'हटाएं',
     enterName: 'कृपया उपनाम दर्ज करें',
     enterNameDesc: '"मैं" के रूप में उपयोग करने के लिए उपनाम दर्ज करें।',
+    enterFavName: 'कृपया नाम दर्ज करें',
+    enterFavNameDesc: 'कैरेक्टर का नाम दर्ज करें।',
     needTraits: 'कीवर्ड आवश्यक',
     needTraitsDesc: 'कम से कम 1 व्यक्तित्व कीवर्ड जोड़ें।',
     profileSaved: 'कैरेक्टर सेटअप सहेजा गया',
     profileSavedDesc: ' सहेज दिया गया है।',
     profileDeleted: 'कैरेक्टर सेटअप हटाया गया',
     profileDeletedDesc: 'कैरेक्टर जानकारी हटा दी गई है।',
+    favSaved: 'पसंदीदा कैरेक्टर सहेजा गया',
+    favSavedDesc: ' को कास्ट में जोड़ दिया गया है।',
     singleWordOnly: 'कृपया केवल एक शब्द दर्ज करें',
     duplicateWord: 'यह कीवर्ड पहले से जोड़ा गया है',
     maxReached: `अधिकतम ${MAX_TRAITS_ABSOLUTE} कीवर्ड`,
@@ -357,10 +474,17 @@ const translations: Record<string, {
   },
   ru: {
     title: 'Настройка моего персонажа',
+    favTitle: 'Настройка любимого персонажа',
+    favTitleNamed: 'Настройка {name}',
     description: 'Задайте ключевые слова, определяющие образ "меня" в историях.',
     descriptionSub: 'Ваши ключевые слова будут использованы в следующем фанфике.',
+    favDescription: 'Настройте любимого персонажа для появления в историях.',
+    favDescriptionSub: 'Введите имя и ключевые слова для следующего фанфика.',
     aliasLabel: 'Имя (Обязательно)',
     aliasPlaceholder: 'напр.: Иван, Alex, Я',
+    nameLabel: 'Имя (Обязательно)',
+    namePlaceholder: 'напр.: Юнги, Alex',
+    nameParenError: 'Скобки ( ) запрещены в имени. Используйте ключевые слова ниже для группы/возраста/роли.',
     traitsLabel: 'Ключевые слова личности (Обязательно)',
     traitsPlaceholder: 'Введите слово и нажмите Enter (напр.: добрый, Москва, 20+)',
     traitsHelp1: 'По одному слову за раз. Каждое слово становится тегом.',
@@ -372,12 +496,16 @@ const translations: Record<string, {
     delete: 'Удалить',
     enterName: 'Введите имя',
     enterNameDesc: 'Введите имя для использования как "я".',
+    enterFavName: 'Введите имя',
+    enterFavNameDesc: 'Введите имя персонажа.',
     needTraits: 'Нужны ключевые слова',
     needTraitsDesc: 'Добавьте хотя бы 1 ключевое слово личности.',
     profileSaved: 'Персонаж сохранён',
     profileSavedDesc: ' сохранён.',
     profileDeleted: 'Персонаж удалён',
     profileDeletedDesc: 'Информация о персонаже удалена.',
+    favSaved: 'Любимый персонаж сохранён',
+    favSavedDesc: ' добавлен в состав.',
     singleWordOnly: 'Введите только одно слово',
     duplicateWord: 'Это ключевое слово уже добавлено',
     maxReached: `Максимум ${MAX_TRAITS_ABSOLUTE} ключевых слов`,
@@ -388,17 +516,22 @@ const translations: Record<string, {
   },
 };
 
-export function UserPersonaModal({ open, onOpenChange }: UserPersonaModalProps) {
+export function UserPersonaModal({ open, onOpenChange, mode = 'me', initialName, initialTraits, editFavoriteId, onSaveFavorite }: UserPersonaModalProps) {
   const { persona, setPersona, clearPersona, hasPersona, maxTraitsAllowed, remainingForNext } = useUserPersona();
   const { toast } = useToast();
   const { i18n } = useTranslation();
   
+  const isFavoriteMode = mode === 'favorite';
+
   const [alias, setAlias] = useState('');
+  const [favName, setFavName] = useState('');
   const [traits, setTraits] = useState<string[]>([]);
   const [traitInput, setTraitInput] = useState('');
   const [traitError, setTraitError] = useState<string | null>(null);
+  const [nameError, setNameError] = useState<string | null>(null);
 
   const aliasInputRef = useRef<HTMLInputElement>(null);
+  const nameInputRef = useRef<HTMLInputElement>(null);
   const traitInputRef = useRef<HTMLInputElement>(null);
   const openTimeRef = useRef<number>(0);
   const savedRef = useRef<boolean>(false);
@@ -407,6 +540,10 @@ export function UserPersonaModal({ open, onOpenChange }: UserPersonaModalProps) 
 
   const currentLang = i18n.language?.substring(0, 2) || 'en';
   const t = translations[currentLang] || translations.en;
+
+  const dynamicTitle = isFavoriteMode
+    ? (favName.trim() ? t.favTitleNamed.replace('{name}', favName.trim()) : t.favTitle)
+    : t.title;
 
   useEffect(() => {
     if (!open) return;
@@ -433,28 +570,51 @@ export function UserPersonaModal({ open, onOpenChange }: UserPersonaModalProps) 
 
   useEffect(() => {
     if (open) {
-      setAlias(persona.alias);
-      setTraits(persona.personalityTraits || []);
+      if (isFavoriteMode) {
+        setFavName(initialName || '');
+        setTraits(initialTraits || []);
+      } else {
+        setAlias(persona.alias);
+        setTraits(persona.personalityTraits || []);
+      }
       setTraitInput('');
       setTraitError(null);
+      setNameError(null);
       openTimeRef.current = Date.now();
       savedRef.current = false;
-      trackProfileStarted();
 
-      if (persona.alias || (persona.personalityTraits && persona.personalityTraits.length > 0)) {
-        console.log('[B1-MODAL] Loaded from storage:', { alias: persona.alias, traitsCount: persona.personalityTraits?.length || 0 });
+      if (!isFavoriteMode) {
+        trackProfileStarted();
+        if (persona.alias || (persona.personalityTraits && persona.personalityTraits.length > 0)) {
+          console.log('[B1-MODAL] Loaded from storage:', { alias: persona.alias, traitsCount: persona.personalityTraits?.length || 0 });
+        }
+        setTimeout(() => aliasInputRef.current?.focus(), 200);
+      } else {
+        setTimeout(() => nameInputRef.current?.focus(), 200);
       }
-
-      setTimeout(() => aliasInputRef.current?.focus(), 200);
     } else {
-      if (openTimeRef.current > 0 && !savedRef.current) {
+      if (openTimeRef.current > 0 && !savedRef.current && !isFavoriteMode) {
         const timeSpent = Math.floor((Date.now() - openTimeRef.current) / 1000);
         if (timeSpent > 0) {
           trackProfileAbandoned(timeSpent);
         }
       }
     }
-  }, [open, persona]);
+  }, [open, persona, isFavoriteMode, initialName, initialTraits]);
+
+  const validateFavName = (name: string): boolean => {
+    if (/[()]/.test(name)) {
+      setNameError(t.nameParenError);
+      return false;
+    }
+    setNameError(null);
+    return true;
+  };
+
+  const handleFavNameChange = (value: string) => {
+    setFavName(value);
+    if (nameError) validateFavName(value);
+  };
 
   const addTrait = useCallback(() => {
     const word = traitInput.trim();
@@ -481,7 +641,7 @@ export function UserPersonaModal({ open, onOpenChange }: UserPersonaModalProps) 
     setTraitInput('');
     setTraitError(null);
     traitInputRef.current?.focus();
-  }, [traitInput, traits, t]);
+  }, [traitInput, traits, t, maxTraitsAllowed]);
 
   const removeTrait = useCallback((index: number) => {
     setTraits(prev => prev.filter((_, i) => i !== index));
@@ -496,7 +656,7 @@ export function UserPersonaModal({ open, onOpenChange }: UserPersonaModalProps) 
     }
   };
 
-  const handleAliasKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+  const handleNameKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
     if (e.nativeEvent.isComposing) return;
     if (e.key === 'Enter') {
       e.preventDefault();
@@ -505,6 +665,45 @@ export function UserPersonaModal({ open, onOpenChange }: UserPersonaModalProps) 
   };
 
   const handleSave = () => {
+    if (isFavoriteMode) {
+      const trimmedName = favName.trim();
+      if (!trimmedName) {
+        toast({
+          title: t.enterFavName,
+          description: t.enterFavNameDesc,
+          variant: 'destructive',
+        });
+        nameInputRef.current?.focus();
+        return;
+      }
+      if (!validateFavName(trimmedName)) {
+        nameInputRef.current?.focus();
+        return;
+      }
+      if (trimmedName.length > 20) {
+        nameInputRef.current?.focus();
+        return;
+      }
+      if (traits.length === 0) {
+        toast({
+          title: t.needTraits,
+          description: t.needTraitsDesc,
+          variant: 'destructive',
+        });
+        traitInputRef.current?.focus();
+        return;
+      }
+
+      savedRef.current = true;
+      onSaveFavorite?.({ id: editFavoriteId, name: trimmedName, traits });
+      toast({
+        title: t.favSaved,
+        description: `"${trimmedName}"${t.favSavedDesc}`,
+      });
+      onOpenChange(false);
+      return;
+    }
+
     if (!alias.trim()) {
       toast({
         title: t.enterName,
@@ -562,7 +761,14 @@ export function UserPersonaModal({ open, onOpenChange }: UserPersonaModalProps) 
   const maxContentHeight = viewportHeight - 100;
   const effectiveMax = Math.min(maxTraitsAllowed, MAX_TRAITS_ABSOLUTE);
   const canAddMore = traits.length < effectiveMax;
-  const totalCreated = persona.unlock?.totalCreated ?? 0;
+
+  const currentNameField = isFavoriteMode ? favName : alias;
+  const currentNameLabel = isFavoriteMode ? t.nameLabel : t.aliasLabel;
+  const currentNamePlaceholder = isFavoriteMode ? t.namePlaceholder : t.aliasPlaceholder;
+  const currentDescription = isFavoriteMode ? t.favDescription : t.description;
+  const currentDescriptionSub = isFavoriteMode ? t.favDescriptionSub : t.descriptionSub;
+  const showDelete = !isFavoriteMode && hasPersona;
+  const titleIcon = isFavoriteMode ? <Heart className="w-5 h-5 text-pink-400" /> : <Sparkles className="w-5 h-5 text-purple-400" />;
 
   return (
     <div
@@ -589,8 +795,8 @@ export function UserPersonaModal({ open, onOpenChange }: UserPersonaModalProps) 
         <div className="flex flex-col" style={{ maxHeight: `${maxContentHeight}px` }}>
           <div className="flex items-center justify-between px-5 pt-4 pb-2 flex-shrink-0">
             <div className="flex items-center gap-2">
-              <Sparkles className="w-5 h-5 text-purple-400" />
-              <h2 id="persona-modal-title" className="text-lg font-bold text-white" data-testid="text-persona-title">{t.title}</h2>
+              {titleIcon}
+              <h2 id="persona-modal-title" className="text-lg font-bold text-white" data-testid="text-persona-title">{dynamicTitle}</h2>
             </div>
             <button
               onClick={() => onOpenChange(false)}
@@ -602,27 +808,36 @@ export function UserPersonaModal({ open, onOpenChange }: UserPersonaModalProps) 
           </div>
 
           <p className="px-5 text-sm text-slate-400 leading-relaxed flex-shrink-0" data-testid="text-persona-desc">
-            {t.description}
+            {currentDescription}
             <br />
-            <span className="text-purple-400/70 text-xs">{t.descriptionSub}</span>
+            <span className="text-purple-400/70 text-xs">{currentDescriptionSub}</span>
           </p>
 
           <div className="flex-1 overflow-y-auto px-5 pt-3 pb-4 space-y-4" data-testid="persona-modal-body">
             <div className="space-y-1.5">
-              <Label htmlFor="persona-alias" className="text-slate-300 text-sm font-medium">
-                {t.aliasLabel} <span className="text-red-400">*</span>
+              <Label htmlFor={isFavoriteMode ? "fav-name" : "persona-alias"} className="text-slate-300 text-sm font-medium">
+                {currentNameLabel} <span className="text-red-400">*</span>
               </Label>
               <Input
-                ref={aliasInputRef}
-                id="persona-alias"
-                value={alias}
-                onChange={(e) => setAlias(e.target.value)}
-                onKeyDown={handleAliasKeyDown}
-                placeholder={t.aliasPlaceholder}
+                ref={isFavoriteMode ? nameInputRef : aliasInputRef}
+                id={isFavoriteMode ? "fav-name" : "persona-alias"}
+                value={currentNameField}
+                onChange={(e) => {
+                  if (isFavoriteMode) {
+                    handleFavNameChange(e.target.value);
+                  } else {
+                    setAlias(e.target.value);
+                  }
+                }}
+                onKeyDown={handleNameKeyDown}
+                placeholder={currentNamePlaceholder}
                 className="bg-slate-800 border-slate-600 text-white placeholder:text-slate-500"
-                maxLength={30}
-                data-testid="input-persona-alias"
+                maxLength={isFavoriteMode ? 20 : 30}
+                data-testid={isFavoriteMode ? "input-fav-name" : "input-persona-alias"}
               />
+              {nameError && isFavoriteMode && (
+                <p data-testid="text-name-error" className="text-red-400/80 text-xs mt-1">{nameError}</p>
+              )}
             </div>
 
             <div className="space-y-1.5">
@@ -636,14 +851,20 @@ export function UserPersonaModal({ open, onOpenChange }: UserPersonaModalProps) 
                     <span
                       key={`${trait}-${i}`}
                       data-testid={`chip-persona-trait-${i}`}
-                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-purple-600/30 text-purple-200 border border-purple-500/30"
+                      className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium border ${
+                        isFavoriteMode
+                          ? 'bg-pink-600/30 text-pink-200 border-pink-500/30'
+                          : 'bg-purple-600/30 text-purple-200 border-purple-500/30'
+                      }`}
                     >
                       {trait}
                       <button
                         data-testid={`button-remove-persona-trait-${i}`}
                         type="button"
                         onClick={() => removeTrait(i)}
-                        className="p-0.5 rounded-full hover:bg-purple-500/40 transition-colors"
+                        className={`p-0.5 rounded-full transition-colors ${
+                          isFavoriteMode ? 'hover:bg-pink-500/40' : 'hover:bg-purple-500/40'
+                        }`}
                         aria-label={`Remove ${trait}`}
                       >
                         <X className="w-3 h-3" />
@@ -687,30 +908,32 @@ export function UserPersonaModal({ open, onOpenChange }: UserPersonaModalProps) 
                 <p data-testid="text-persona-trait-error" className="text-red-400/80 text-xs mt-1">{traitError}</p>
               )}
 
-              <div className="flex items-center justify-between px-3 py-2 mt-2 rounded-xl bg-slate-800/60 border border-slate-700/50" data-testid="persona-unlock-info">
-                <div className="flex items-center gap-2">
-                  {effectiveMax >= MAX_TRAITS_ABSOLUTE ? (
-                    <Unlock className="w-3.5 h-3.5 text-green-400" />
-                  ) : (
-                    <Lock className="w-3.5 h-3.5 text-amber-400" />
-                  )}
-                  <span className="text-xs text-slate-300">
-                    {t.unlockLabel}
-                  </span>
-                  <span className="text-xs font-bold text-purple-300" data-testid="text-trait-count">
-                    {traits.length}/{effectiveMax}
-                  </span>
-                </div>
-                <div className="text-xs">
-                  {effectiveMax >= MAX_TRAITS_ABSOLUTE ? (
-                    <span className="text-green-400/80" data-testid="text-unlock-maxed">{t.unlockMaxed}</span>
-                  ) : (
-                    <span className="text-amber-400/80" data-testid="text-unlock-remaining">
-                      {t.unlockRemaining.replace('{n}', String(remainingForNext))}
+              {!isFavoriteMode && (
+                <div className="flex items-center justify-between px-3 py-2 mt-2 rounded-xl bg-slate-800/60 border border-slate-700/50" data-testid="persona-unlock-info">
+                  <div className="flex items-center gap-2">
+                    {effectiveMax >= MAX_TRAITS_ABSOLUTE ? (
+                      <Unlock className="w-3.5 h-3.5 text-green-400" />
+                    ) : (
+                      <Lock className="w-3.5 h-3.5 text-amber-400" />
+                    )}
+                    <span className="text-xs text-slate-300">
+                      {t.unlockLabel}
                     </span>
-                  )}
+                    <span className="text-xs font-bold text-purple-300" data-testid="text-trait-count">
+                      {traits.length}/{effectiveMax}
+                    </span>
+                  </div>
+                  <div className="text-xs">
+                    {effectiveMax >= MAX_TRAITS_ABSOLUTE ? (
+                      <span className="text-green-400/80" data-testid="text-unlock-maxed">{t.unlockMaxed}</span>
+                    ) : (
+                      <span className="text-amber-400/80" data-testid="text-unlock-remaining">
+                        {t.unlockRemaining.replace('{n}', String(remainingForNext))}
+                      </span>
+                    )}
+                  </div>
                 </div>
-              </div>
+              )}
 
               <div className="space-y-0.5 pt-1">
                 <p className="flex items-start gap-1.5 text-slate-500 text-xs leading-relaxed">
@@ -727,13 +950,13 @@ export function UserPersonaModal({ open, onOpenChange }: UserPersonaModalProps) 
             <div className="flex gap-2">
               <Button
                 onClick={handleSave}
-                className="flex-1 bg-purple-600 hover:bg-purple-700 text-white"
+                className={`flex-1 text-white ${isFavoriteMode ? 'bg-pink-600 hover:bg-pink-700' : 'bg-purple-600 hover:bg-purple-700'}`}
                 data-testid="button-save-persona"
               >
                 <Save className="w-4 h-4 mr-2" />
                 {t.save}
               </Button>
-              {hasPersona && (
+              {showDelete && (
                 <Button
                   onClick={handleClear}
                   variant="outline"

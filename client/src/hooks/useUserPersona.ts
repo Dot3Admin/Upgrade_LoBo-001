@@ -14,14 +14,26 @@ export interface UserPersona {
   unlock: UnlockState;
 }
 
+export interface FavoriteCharacter {
+  id: string;
+  name: string;
+  traits: string[];
+}
+
+export interface DeluPrefsData {
+  me: UserPersona;
+  favorites: FavoriteCharacter[];
+  stats: { fanficsCreated: number };
+}
+
 const STORAGE_KEY = 'myDeluPrefs';
 const OLD_STORAGE_KEY = 'mydelu_user_persona';
 const PERSONA_CHANGE_EVENT = 'mydelu_persona_change';
 
 const BASE_TRAITS_ALLOWED = 3;
-
 const UNLOCK_THRESHOLDS = [1, 6, 16, 36, 71];
 const UNLOCK_REPEAT_INTERVAL = 50;
+const FAV_UNLOCK_INTERVAL = 50;
 
 const DEFAULT_PERSONA: UserPersona = {
   alias: '',
@@ -30,6 +42,12 @@ const DEFAULT_PERSONA: UserPersona = {
   createdAt: 0,
   updatedAt: 0,
   unlock: { nextAt: 1, totalCreated: 0 },
+};
+
+const DEFAULT_PREFS: DeluPrefsData = {
+  me: { ...DEFAULT_PERSONA },
+  favorites: [],
+  stats: { fanficsCreated: 0 },
 };
 
 export function getMaxTraitsAllowed(totalCreated: number): number {
@@ -72,12 +90,27 @@ export function getRemainingForNextUnlock(totalCreated: number): number {
   return next - totalCreated;
 }
 
-function migrateOldData(): UserPersona | null {
+export function getFavUnlockCount(fanficsCreated: number): number {
+  return 1 + Math.floor(fanficsCreated / FAV_UNLOCK_INTERVAL);
+}
+
+export function canCreateFavorite(fanficsCreated: number, currentFavCount: number): boolean {
+  return currentFavCount < getFavUnlockCount(fanficsCreated);
+}
+
+export function getFavRemainingForNext(fanficsCreated: number, currentFavCount: number): number {
+  const unlockCount = getFavUnlockCount(fanficsCreated);
+  if (currentFavCount < unlockCount) return 0;
+  const nextUnlockAt = (Math.floor(fanficsCreated / FAV_UNLOCK_INTERVAL) + 1) * FAV_UNLOCK_INTERVAL;
+  return nextUnlockAt - fanficsCreated;
+}
+
+function migrateOldData(): DeluPrefsData | null {
   try {
     const oldRaw = localStorage.getItem(OLD_STORAGE_KEY);
     if (!oldRaw) return null;
     const old = JSON.parse(oldRaw);
-    const migrated: UserPersona = {
+    const me: UserPersona = {
       alias: old.alias || '',
       description: old.description || '',
       personalityTraits: Array.isArray(old.personalityTraits) ? old.personalityTraits : [],
@@ -85,121 +118,216 @@ function migrateOldData(): UserPersona | null {
       updatedAt: old.updatedAt ? new Date(old.updatedAt).getTime() : Date.now(),
       unlock: { nextAt: 1, totalCreated: 0 },
     };
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(migrated));
+    const prefs: DeluPrefsData = { me, favorites: [], stats: { fanficsCreated: 0 } };
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs));
     localStorage.removeItem(OLD_STORAGE_KEY);
     console.log('[B2-MIGRATE] Old persona data migrated to myDeluPrefs');
-    return migrated;
+    return prefs;
   } catch {
     return null;
   }
 }
 
-function loadFromStorage(): UserPersona {
+function parseStoredPrefs(raw: string): DeluPrefsData {
+  const parsed = JSON.parse(raw);
+
+  if (parsed.me) {
+    const me = parsed.me;
+    const totalCreated = me.unlock?.totalCreated ?? 0;
+    const storedFanfics = parsed.stats?.fanficsCreated ?? 0;
+    const fanficsCreated = Math.max(storedFanfics, totalCreated);
+    return {
+      me: {
+        alias: me.alias || '',
+        description: me.description || '',
+        personalityTraits: Array.isArray(me.personalityTraits) ? me.personalityTraits : [],
+        createdAt: typeof me.createdAt === 'number' ? me.createdAt : 0,
+        updatedAt: typeof me.updatedAt === 'number' ? me.updatedAt : 0,
+        unlock: {
+          nextAt: me.unlock?.nextAt ?? 1,
+          totalCreated,
+        },
+      },
+      favorites: Array.isArray(parsed.favorites) ? parsed.favorites : [],
+      stats: {
+        fanficsCreated,
+      },
+    };
+  }
+
+  const persona: UserPersona = {
+    alias: parsed.alias || '',
+    description: parsed.description || '',
+    personalityTraits: Array.isArray(parsed.personalityTraits) ? parsed.personalityTraits : [],
+    createdAt: typeof parsed.createdAt === 'number' ? parsed.createdAt : 0,
+    updatedAt: typeof parsed.updatedAt === 'number' ? parsed.updatedAt : 0,
+    unlock: {
+      nextAt: parsed.unlock?.nextAt ?? 1,
+      totalCreated: parsed.unlock?.totalCreated ?? 0,
+    },
+  };
+  const prefs: DeluPrefsData = {
+    me: persona,
+    favorites: [],
+    stats: { fanficsCreated: parsed.unlock?.totalCreated ?? 0 },
+  };
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs));
+  console.log('[B3-MIGRATE] Flat persona structure migrated to nested me/favorites/stats');
+  return prefs;
+}
+
+function loadPrefsFromStorage(): DeluPrefsData {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
-      const parsed = JSON.parse(raw);
-      return {
-        alias: parsed.alias || '',
-        description: parsed.description || '',
-        personalityTraits: Array.isArray(parsed.personalityTraits) ? parsed.personalityTraits : [],
-        createdAt: typeof parsed.createdAt === 'number' ? parsed.createdAt : 0,
-        updatedAt: typeof parsed.updatedAt === 'number' ? parsed.updatedAt : 0,
-        unlock: {
-          nextAt: parsed.unlock?.nextAt ?? 1,
-          totalCreated: parsed.unlock?.totalCreated ?? 0,
-        },
-      };
+      return parseStoredPrefs(raw);
     }
-
     const migrated = migrateOldData();
     if (migrated) return migrated;
   } catch (error) {
     console.error('[UserPersona] Failed to load from localStorage:', error);
   }
-  return { ...DEFAULT_PERSONA };
+  return { ...DEFAULT_PREFS, me: { ...DEFAULT_PERSONA } };
+}
+
+function savePrefs(prefs: DeluPrefsData): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(prefs));
+    window.dispatchEvent(new CustomEvent(PERSONA_CHANGE_EVENT, { detail: prefs }));
+  } catch (error) {
+    console.error('[UserPersona] Failed to save to localStorage:', error);
+  }
 }
 
 export function useUserPersona() {
-  const [persona, setPersonaState] = useState<UserPersona>(DEFAULT_PERSONA);
+  const [prefs, setPrefsState] = useState<DeluPrefsData>({ ...DEFAULT_PREFS, me: { ...DEFAULT_PERSONA } });
   const [isLoaded, setIsLoaded] = useState(false);
 
   useEffect(() => {
-    setPersonaState(loadFromStorage());
+    setPrefsState(loadPrefsFromStorage());
     setIsLoaded(true);
 
-    const handlePersonaChange = (event: CustomEvent<UserPersona>) => {
-      setPersonaState(event.detail);
+    const handleChange = (event: CustomEvent<DeluPrefsData>) => {
+      setPrefsState(event.detail);
     };
 
-    window.addEventListener(PERSONA_CHANGE_EVENT, handlePersonaChange as EventListener);
+    window.addEventListener(PERSONA_CHANGE_EVENT, handleChange as EventListener);
     return () => {
-      window.removeEventListener(PERSONA_CHANGE_EVENT, handlePersonaChange as EventListener);
+      window.removeEventListener(PERSONA_CHANGE_EVENT, handleChange as EventListener);
     };
   }, []);
 
+  const persona = prefs.me;
+
   const setPersona = useCallback((updates: Partial<UserPersona>) => {
-    setPersonaState(prev => {
+    setPrefsState(prev => {
       const now = Date.now();
-      const updated: UserPersona = {
-        ...prev,
+      const updatedMe: UserPersona = {
+        ...prev.me,
         ...updates,
         updatedAt: now,
-        createdAt: prev.createdAt || now,
-        unlock: updates.unlock ?? prev.unlock,
+        createdAt: prev.me.createdAt || now,
+        unlock: updates.unlock ?? prev.me.unlock,
       };
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-        window.dispatchEvent(new CustomEvent(PERSONA_CHANGE_EVENT, { detail: updated }));
-      } catch (error) {
-        console.error('[UserPersona] Failed to save to localStorage:', error);
-      }
+      const updated: DeluPrefsData = { ...prev, me: updatedMe };
+      savePrefs(updated);
       return updated;
     });
   }, []);
 
   const clearPersona = useCallback(() => {
-    try {
-      localStorage.removeItem(STORAGE_KEY);
-      const cleared = { ...DEFAULT_PERSONA };
-      setPersonaState(cleared);
-      window.dispatchEvent(new CustomEvent(PERSONA_CHANGE_EVENT, { detail: cleared }));
-    } catch (error) {
-      console.error('[UserPersona] Failed to clear localStorage:', error);
-    }
+    setPrefsState(prev => {
+      const updated: DeluPrefsData = { ...prev, me: { ...DEFAULT_PERSONA } };
+      savePrefs(updated);
+      return updated;
+    });
   }, []);
 
   const incrementTotalCreated = useCallback(() => {
-    setPersonaState(prev => {
-      const newTotal = (prev.unlock?.totalCreated ?? 0) + 1;
+    setPrefsState(prev => {
+      const newTotal = (prev.me.unlock?.totalCreated ?? 0) + 1;
+      const newFanfics = prev.stats.fanficsCreated + 1;
       const nextThreshold = getNextUnlockThreshold(newTotal);
-      const updated: UserPersona = {
-        ...prev,
+      const updatedMe: UserPersona = {
+        ...prev.me,
         updatedAt: Date.now(),
         unlock: {
           totalCreated: newTotal,
-          nextAt: nextThreshold ?? prev.unlock.nextAt,
+          nextAt: nextThreshold ?? prev.me.unlock.nextAt,
         },
       };
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-        window.dispatchEvent(new CustomEvent(PERSONA_CHANGE_EVENT, { detail: updated }));
-        console.log('[B2-UNLOCK] totalCreated incremented:', {
-          totalCreated: newTotal,
-          maxTraitsAllowed: getMaxTraitsAllowed(newTotal),
-          nextUnlockAt: nextThreshold,
-        });
-      } catch (error) {
-        console.error('[UserPersona] Failed to save totalCreated:', error);
+      const updated: DeluPrefsData = {
+        ...prev,
+        me: updatedMe,
+        stats: { fanficsCreated: newFanfics },
+      };
+      savePrefs(updated);
+      console.log('[B2-UNLOCK] totalCreated incremented:', {
+        totalCreated: newTotal,
+        fanficsCreated: newFanfics,
+        maxTraitsAllowed: getMaxTraitsAllowed(newTotal),
+        nextUnlockAt: nextThreshold,
+        favUnlockCount: getFavUnlockCount(newFanfics),
+      });
+      return updated;
+    });
+  }, []);
+
+  const addFavorite = useCallback((fav: Omit<FavoriteCharacter, 'id'>): FavoriteCharacter | null => {
+    let created: FavoriteCharacter | null = null;
+    setPrefsState(prev => {
+      if (!canCreateFavorite(prev.stats.fanficsCreated, prev.favorites.length)) {
+        console.warn('[FAV] Cannot create favorite - unlock limit reached');
+        return prev;
       }
+      const newFav: FavoriteCharacter = {
+        id: `fav_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+        name: fav.name,
+        traits: fav.traits,
+      };
+      created = newFav;
+      const updated: DeluPrefsData = {
+        ...prev,
+        favorites: [...prev.favorites, newFav],
+      };
+      savePrefs(updated);
+      console.log('[FAV] Added favorite:', newFav);
+      return updated;
+    });
+    return created;
+  }, []);
+
+  const updateFavorite = useCallback((id: string, updates: Partial<Omit<FavoriteCharacter, 'id'>>) => {
+    setPrefsState(prev => {
+      const updated: DeluPrefsData = {
+        ...prev,
+        favorites: prev.favorites.map(f =>
+          f.id === id ? { ...f, ...updates } : f
+        ),
+      };
+      savePrefs(updated);
+      return updated;
+    });
+  }, []);
+
+  const removeFavorite = useCallback((id: string) => {
+    setPrefsState(prev => {
+      const updated: DeluPrefsData = {
+        ...prev,
+        favorites: prev.favorites.filter(f => f.id !== id),
+      };
+      savePrefs(updated);
       return updated;
     });
   }, []);
 
   const hasPersona = Boolean(persona.alias.trim());
-
+  const fanficsCreated = prefs.stats.fanficsCreated;
   const maxTraitsAllowed = getMaxTraitsAllowed(persona.unlock?.totalCreated ?? 0);
   const remainingForNext = getRemainingForNextUnlock(persona.unlock?.totalCreated ?? 0);
+  const favUnlockCount = getFavUnlockCount(fanficsCreated);
+  const canAddFavorite = canCreateFavorite(fanficsCreated, prefs.favorites.length);
+  const favRemaining = getFavRemainingForNext(fanficsCreated, prefs.favorites.length);
 
   const getPersonaForAI = useCallback((): string => {
     if (!hasPersona) return '';
@@ -225,6 +353,14 @@ export function useUserPersona() {
     incrementTotalCreated,
     maxTraitsAllowed,
     remainingForNext,
+    favorites: prefs.favorites,
+    fanficsCreated,
+    addFavorite,
+    updateFavorite,
+    removeFavorite,
+    canAddFavorite,
+    favUnlockCount,
+    favRemaining,
   };
 }
 
@@ -234,22 +370,12 @@ export function getUserPersonaFromStorage(): UserPersona | null {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) {
-      const parsed = JSON.parse(raw);
-      return {
-        alias: parsed.alias || '',
-        description: parsed.description || '',
-        personalityTraits: Array.isArray(parsed.personalityTraits) ? parsed.personalityTraits : [],
-        createdAt: typeof parsed.createdAt === 'number' ? parsed.createdAt : 0,
-        updatedAt: typeof parsed.updatedAt === 'number' ? parsed.updatedAt : 0,
-        unlock: {
-          nextAt: parsed.unlock?.nextAt ?? 1,
-          totalCreated: parsed.unlock?.totalCreated ?? 0,
-        },
-      };
+      const prefs = parseStoredPrefs(raw);
+      return prefs.me;
     }
 
     const migrated = migrateOldData();
-    if (migrated) return migrated;
+    if (migrated) return migrated.me;
   } catch (error) {
     console.error('[UserPersona] Failed to read from localStorage:', error);
   }

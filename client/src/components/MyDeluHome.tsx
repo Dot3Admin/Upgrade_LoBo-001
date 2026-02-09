@@ -2,6 +2,8 @@ import { useState, useEffect, useRef, useCallback, useMemo, type KeyboardEvent, 
 import { useTranslation } from "react-i18next";
 import i18n from "i18next";
 import { X, User, Edit3, RefreshCw, Settings2, ChevronUp, ChevronDown, Check } from "lucide-react";
+import { AddCharacterDropdown } from '@/components/AddCharacterDropdown';
+import type { FavoriteCharacter } from '@/hooks/useUserPersona';
 import { GENRE_PRESETS, getRandomPreset, getNValueForPreset, type GenrePreset } from "@/constants/genrePresets";
 import { getAdultLabelByLanguage } from "@/lib/countryConfig";
 import {
@@ -583,46 +585,20 @@ export function MyDeluHome({
                 dangerouslySetInnerHTML={{ __html: isSingleOpenMode ? t("callnask:myDeluHome.cardTitleShort") : t("callnask:myDeluHome.cardTitle") }}
               />
               
-              {/* 오른쪽: 나 추가 버튼 - 동일 너비 컨테이너 */}
+              {/* 오른쪽: 인물 추가 드롭다운 */}
               <div className="min-w-[80px] flex justify-end">
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    if (hasPersona && !hasMe) {
-                      handleAddMe();
-                    } else if (!hasPersona) {
-                      onOpenPersonaModal();
+                <AddCharacterDropdown
+                  onAddMe={handleAddMe}
+                  onAddFavorite={(fav: FavoriteCharacter) => {
+                    if (!characters.includes(fav.name)) {
+                      setCharacters((prev) => [...prev, fav.name]);
                     }
                   }}
-                  className={`flex items-center justify-center font-medium transition-all ${
-                    viewport.level === 'small' ? 'w-9 h-9' : 'gap-1.5 px-3 py-1.5'
-                  }`}
-                  style={{ 
-                    background: hasMe ? "rgba(255,255,255,0.03)" : "rgba(255,255,255,0.08)",
-                    borderRadius: "999px",
-                    color: hasMe ? "#64748b" : "#F5F1FF",
-                    cursor: hasMe ? "not-allowed" : "pointer",
-                    boxShadow: "0 2px 8px rgba(0,0,0,0.25)",
-                    minWidth: viewport.level === 'small' ? "36px" : undefined,
-                    minHeight: viewport.level === 'small' ? "36px" : undefined
-                  }}
-                  onMouseEnter={(e) => {
-                    if (!hasMe) {
-                      e.currentTarget.style.background = "rgba(255,255,255,0.10)";
-                    }
-                  }}
-                  onMouseLeave={(e) => {
-                    if (!hasMe) {
-                      e.currentTarget.style.background = "rgba(255,255,255,0.06)";
-                    }
-                  }}
-                  disabled={hasMe}
-                  data-testid="button-add-me-home"
-                >
-                  <User className={viewport.level === 'small' ? 'w-5 h-5' : 'w-3.5 h-3.5'} style={{ color: hasMe ? "#64748b" : "#B56BFF" }} />
-                  {viewport.level !== 'small' && <span className="text-sm">{t("callnask:characters.addMe")}</span>}
-                </button>
+                  hasMe={hasMe}
+                  hasPersona={hasPersona}
+                  onOpenPersonaModal={onOpenPersonaModal}
+                  compact={viewport.level === 'small'}
+                />
               </div>
             </div>
 
