@@ -21,8 +21,6 @@ import TabletLayout from "@/components/TabletLayout";
 import NotFound from "@/pages/not-found";
 import EmbedChat from "@/pages/EmbedChat";
 import CallNAskEmbed from "@/pages/CallNAskEmbed";
-import CallNAskPage from "@/pages/CallNAskPage";
-import DeluFeed from "@/pages/DeluFeed";
 import CallNAskFork from "@/pages/CallNAskFork";
 import SharePage from "@/pages/SharePage";
 import ProfilePage from "@/pages/ProfilePage";
@@ -49,7 +47,78 @@ const PixelAdmin = lazy(() => import("@/pages/PixelAdmin"));
 const NewsAdminPage = lazy(() => import("@/pages/NewsAdminPage"));
 const SecretAdminDashboard = lazy(() => import("@/pages/SecretAdminDashboard"));
 const ReportManagement = lazy(() => import("@/pages/ReportManagement"));
+const LazyCallNAskPage = lazy(() => import("@/pages/CallNAskPage"));
+const LazyDeluFeed = lazy(() => import("@/pages/DeluFeed"));
 
+const PUBLIC_NO_SSE_ROUTES = ['/auth', '/callnask', '/callnask/feed'];
+function isPublicNoSSERoute(pathname: string): boolean {
+  const p = pathname.endsWith('/') && pathname.length > 1 ? pathname.slice(0, -1) : pathname;
+  return PUBLIC_NO_SSE_ROUTES.includes(p);
+}
+
+function ChatSSEProvider() {
+  const [location] = useLocation();
+  const { isAuthenticated, user } = useAuth();
+  
+  const pathToCheck = window.location.pathname;
+  const isCallNAskOrEmbedPath = pathToCheck.startsWith('/callnask/') || 
+                                 pathToCheck.startsWith('/embed/') ||
+                                 pathToCheck.startsWith('/api/embed/') ||
+                                 location.startsWith('/callnask/') || 
+                                 location.startsWith('/embed/');
+  
+  useSSE(isAuthenticated, user?.id, location, null, isCallNAskOrEmbedPath);
+
+  const { data: preloadedChats, isLoading: preloadingLoading, isSuccess: preloadingSuccess } = useQuery<any>({
+    queryKey: ["/api/preload-recent-chats"],
+    enabled: isAuthenticated,
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
+  });
+
+  useEffect(() => {
+    if (isAuthenticated) {
+      console.log('🚀 [APP PRELOAD] 프리로딩 상태:', {
+        isAuthenticated,
+        preloadingLoading,
+        preloadingSuccess,
+        preloadedData: !!preloadedChats
+      });
+    }
+  }, [isAuthenticated, preloadingLoading, preloadingSuccess, preloadedChats]);
+
+  useEffect(() => {
+    if (preloadingSuccess && preloadedChats?.preloadedChats) {
+      console.log(`🚀 [APP PRELOAD] 캐시에 저장 중: ${preloadedChats.preloadedChats.length}개 채팅방`);
+      
+      preloadedChats.preloadedChats.forEach((chat: any) => {
+        const queryKey = chat.type === 'group' 
+          ? `/api/group-chats/${chat.id}/messages`
+          : `/api/conversations/${chat.id}/messages`;
+        
+        const existingData = queryClient.getQueryData([queryKey]) as any[] | undefined;
+        const existingCount = existingData?.length || 0;
+        const preloadedCount = chat.messages?.length || 0;
+        
+        if (!existingData || preloadedCount > existingCount) {
+          queryClient.setQueryData([queryKey], chat.messages);
+          console.log(`🚀 [APP PRELOAD] ${chat.type}:${chat.id}(${chat.title}) 캐시 저장 완료 - ${preloadedCount}개 메시지 (기존: ${existingCount}개)`);
+        } else {
+          console.log(`🚀 [APP PRELOAD] ${chat.type}:${chat.id}(${chat.title}) 캐시 스킵 - 기존 데이터가 더 좋음 (기존: ${existingCount}개, 프리로딩: ${preloadedCount}개)`);
+        }
+      });
+    }
+  }, [preloadingSuccess, preloadedChats]);
+
+  useEffect(() => {
+    if (import.meta.env.DEV) {
+      console.log(`[LAYOUT_SSE] ChatLayout mounted - SSE created = 1+`, { path: location });
+    }
+  }, []);
+
+  return null;
+}
 
 function MobileHomeRouter() {
   const { data: user } = useQuery<any>({ queryKey: ["/api/user"] });
@@ -105,66 +174,14 @@ function Router() {
   // 운영자 권한 확인
   const isAdmin = user?.role === 'master_admin' || user?.role === 'operation_admin' || user?.role === 'agent_admin';
   
-  // 🎯 V66.1: CallNAsk/embed 경로에서는 무조건 SSE 연결 강제
-  // 🎯 V684: /callnask 정확 경로(랜딩)와 /callnask/feed(게시판)는 SSE 불필요
-  const sseExcludePaths = ['/callnask', '/callnask/', '/callnask/feed', '/callnask/feed/'];
-  const exactNoSSE = sseExcludePaths.includes(location) || sseExcludePaths.includes(window.location.pathname);
-  const isCallNAskOrEmbedPath = !exactNoSSE && (
-                                 location.startsWith('/callnask') || 
-                                 location.startsWith('/embed') || 
-                                 location.startsWith('/api/embed') ||
-                                 window.location.pathname.startsWith('/callnask') ||
-                                 window.location.pathname.startsWith('/embed'));
-  
-  // Setup SSE for real-time updates - connect when authenticated OR on guest embed paths OR forceConnect
-  useSSE(isAuthenticated, user?.id, location, null, isCallNAskOrEmbedPath);
+  // 🎯 V685: 레이아웃 분리 - PublicLayout(SSE 0) vs ChatLayout(SSE 1+)
+  const _isPublicNoSSE = isPublicNoSSERoute(location) || isPublicNoSSERoute(window.location.pathname);
 
-  // 글로벌 프리로딩 - 인증된 사용자만
-  const { data: preloadedChats, isLoading: preloadingLoading, isSuccess: preloadingSuccess } = useQuery<any>({
-    queryKey: ["/api/preload-recent-chats"],
-    enabled: isAuthenticated, // 인증된 사용자만 실행
-    staleTime: 0, // Don't cache - always fetch fresh data to prevent showing hidden conversations
-    gcTime: 0, // Don't keep in memory - prevents resurrection of hidden conversations
-    retry: false, // 실패해도 재시도하지 않음 (백그라운드 기능이므로)
-  });
-
-  // 프리로딩 상태 로그
   useEffect(() => {
-    if (isAuthenticated) {
-      console.log('🚀 [APP PRELOAD] 프리로딩 상태:', {
-        isAuthenticated,
-        preloadingLoading,
-        preloadingSuccess,
-        preloadedData: !!preloadedChats
-      });
+    if (import.meta.env.DEV && _isPublicNoSSE) {
+      console.log(`[LAYOUT_SSE] PublicLayout - SSE created = 0`, { path: location });
     }
-  }, [isAuthenticated, preloadingLoading, preloadingSuccess, preloadedChats]);
-
-  // 프리로딩된 데이터를 React Query 캐시에 저장
-  useEffect(() => {
-    if (preloadingSuccess && preloadedChats?.preloadedChats) {
-      console.log(`🚀 [APP PRELOAD] 캐시에 저장 중: ${preloadedChats.preloadedChats.length}개 채팅방`);
-      
-      preloadedChats.preloadedChats.forEach((chat: any) => {
-        const queryKey = chat.type === 'group' 
-          ? `/api/group-chats/${chat.id}/messages`
-          : `/api/conversations/${chat.id}/messages`;
-        
-        // 기존 캐시 확인 (더 나은 데이터가 있으면 저장)
-        const existingData = queryClient.getQueryData([queryKey]) as any[] | undefined;
-        const existingCount = existingData?.length || 0;
-        const preloadedCount = chat.messages?.length || 0;
-        
-        // 프리로딩된 데이터가 더 많거나, 기존 캐시가 없으면 저장
-        if (!existingData || preloadedCount > existingCount) {
-          queryClient.setQueryData([queryKey], chat.messages);
-          console.log(`🚀 [APP PRELOAD] ${chat.type}:${chat.id}(${chat.title}) 캐시 저장 완료 - ${preloadedCount}개 메시지 (기존: ${existingCount}개)`);
-        } else {
-          console.log(`🚀 [APP PRELOAD] ${chat.type}:${chat.id}(${chat.title}) 캐시 스킵 - 기존 데이터가 더 좋음 (기존: ${existingCount}개, 프리로딩: ${preloadedCount}개)`);
-        }
-      });
-    }
-  }, [preloadingSuccess, preloadedChats]);
+  }, [_isPublicNoSSE, location]);
 
   // 인증 상태 로딩 중일 때 빈 화면 표시 (공개 페이지 제외)
   const isPublicPath = location === '/' || location === '/auth' || 
@@ -177,6 +194,7 @@ function Router() {
 
   return (
     <Suspense fallback={null}>
+      {!_isPublicNoSSE && <ChatSSEProvider />}
       {isAuthenticated && isAdmin && <TokenGaugeBar limit={1000000} period={24} />}
       <Switch>
         <Route path="/verdict">{() => <VerdictConflicts />}</Route>
@@ -184,8 +202,8 @@ function Router() {
         <Route path="/stock-debate">{() => <Suspense fallback={null}><StockDebate /></Suspense>}</Route>
         <Route path="/share/:shareId">{() => <SharePage />}</Route>
         <Route path="/profile/:uuid">{() => <ProfilePage />}</Route>
-        <Route path="/callnask">{() => <CallNAskPage />}</Route>
-        <Route path="/callnask/feed">{() => <DeluFeed />}</Route>
+        <Route path="/callnask">{() => <Suspense fallback={null}><LazyCallNAskPage /></Suspense>}</Route>
+        <Route path="/callnask/feed">{() => <Suspense fallback={null}><LazyDeluFeed /></Suspense>}</Route>
         <Route path="/callnask/fork/:embedCode">{() => <CallNAskFork />}</Route>
         <Route path="/callnask/:embedCode">{() => <CallNAskEmbed />}</Route>
         <Route path="/callnask/:embedCode/*">{() => <CallNAskEmbed />}</Route>
