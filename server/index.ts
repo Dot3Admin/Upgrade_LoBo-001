@@ -52,6 +52,40 @@ let bootComplete = false;
 
 console.log(`[BOOT] T+0ms Express app created`);
 
+// [STEP2 DIAG] — FIRST middleware: capture ALL requests BEFORE any route handler
+app.use((req, res, next) => {
+  const reqStart = Date.now();
+  const m = req.method;
+  const p = req.path;
+  const logObj = {
+    m, p,
+    host: req.headers.host || '-',
+    xfh: req.headers['x-forwarded-host'] || '-',
+    xfp: req.headers['x-forwarded-proto'] || '-',
+    xff: req.headers['x-forwarded-for'] || '-',
+    ua: (req.headers['user-agent'] || '-').slice(0, 60),
+    boot: bootComplete
+  };
+  if (p === '/') {
+    console.log(`[HC-ROOT] IN ${JSON.stringify(logObj)}`);
+  }
+  if (p === '/_health') {
+    console.log(`[HC-HEALTH] IN ${JSON.stringify(logObj)}`);
+  }
+  res.on('finish', () => {
+    const ms = Date.now() - reqStart;
+    const out = { m, p, s: res.statusCode, ms, host: logObj.host, xfh: logObj.xfh };
+    if (p === '/') {
+      console.log(`[HC-ROOT] OUT ${JSON.stringify(out)}`);
+    }
+    if (p === '/_health') {
+      console.log(`[HC-HEALTH] OUT ${JSON.stringify(out)}`);
+    }
+    console.log(`[REQ] ${JSON.stringify(out)}`);
+  });
+  next();
+});
+
 // 🏥 1) Immediate root health check — always returns 200 before anything else
 app.get('/', (req, res, next) => {
   if (bootComplete) return next();
@@ -62,24 +96,6 @@ app.get('/_health', (_req, res) => {
 });
 app.get('/api/health', (_req, res) => {
   res.status(200).json({ status: 'ok', boot: bootComplete, uptime: Date.now() - bootStart });
-});
-
-// [STEP1 DIAG] Enhanced request logging — ALL requests, detailed for /
-app.use((req, res, next) => {
-  const reqStart = Date.now();
-  const reqMethod = req.method;
-  const reqPath = req.path;
-  if (reqPath === '/') {
-    console.log(`[HC-PROD] hit / method=${reqMethod} bootComplete=${bootComplete} T+${Date.now() - bootStart}ms host=${req.headers.host || '(none)'} xff=${req.headers['x-forwarded-for'] || '(none)'} ua=${(req.headers['user-agent'] || '(none)').slice(0, 80)} remote=${req.socket.remoteAddress || '(none)'}`);
-  }
-  res.on('finish', () => {
-    const durationMs = Date.now() - reqStart;
-    if (reqPath === '/') {
-      console.log(`[HC-PROD] finish / status=${res.statusCode} ${durationMs}ms`);
-    }
-    console.log(`[REQ] ${reqMethod} ${reqPath} ${res.statusCode} ${durationMs}ms`);
-  });
-  next();
 });
 
 // Basic middleware (lightweight, no I/O)
