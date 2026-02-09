@@ -49,6 +49,7 @@ import { UAParser } from 'ua-parser-js';
 import { getAllNews, getNewsBySection, getCacheStatus, initializeNewsCache, isUpdating, SECTION_NAMES, fetchInternationalNews } from './googleNewsService';
 import { aiNewsService } from './services/aiNewsService';
 import { translateCharacterNames } from './services/nameTranslationService';
+import { tracePrompt, registerTraceEndpoints } from './services/promptTrace';
 // debateCacheService removed - debate feature disabled
 const debateCacheService = {
   get: async () => null,
@@ -1386,6 +1387,7 @@ const imageUpload = multer({
 
 export async function registerRoutes(app: Express): Promise<Server> {
   const BUILD_TIMESTAMP = new Date().toISOString();
+  registerTraceEndpoints(app);
   const BUILD_VERSION = "V680.7";
   app.get('/api/version', (_req, res) => {
     res.json({ version: BUILD_VERSION, buildTime: BUILD_TIMESTAMP, nodeEnv: process.env.NODE_ENV || 'unknown' });
@@ -8660,6 +8662,18 @@ Respond in JSON format:
     let retryCount = 0;
     let bestCandidate: { data: any; violationCount: number; violations: string[] } | null = null;
     let lines_validationPassed = false;
+    tracePrompt(
+      {
+        routeName: `v680_preview/${callerEndpoint}`,
+        characters: characters || [],
+        genre: genre || undefined,
+        fanficOptions: { relationship, location, era, trigger, trope, mood, style, source },
+        languageCode: languageCode || undefined,
+        hasSelfInsert: (characters || []).some((c: string) => c === '나' || c.startsWith('나(') || c.toLowerCase() === 'me'),
+        selfInsertChar: (characters || []).find((c: string) => c === '나' || c.startsWith('나(') || c.toLowerCase() === 'me') || undefined,
+      },
+      prompt
+    );
 
     for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
       const currentPrompt = attempt === 0 ? prompt : `${prompt}

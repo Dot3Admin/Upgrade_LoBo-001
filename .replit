@@ -54,3 +54,6 @@ VITE_USE_MYDELU_HOME = "true"
 
 [userenv.production]
 NODE_ENV = "production"
+
+[userenv.development]
+PROMPT_TRACE = "1"

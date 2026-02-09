@@ -66,6 +66,7 @@ import { storage } from '../storage.js';
 import { enforcePingPongTurns } from '../utils/v49PingPongGuard.js';
 import PQueue from 'p-queue';
 import { buildFanficPrompt, type FanficOptions } from '../services/fanficPromptBuilder.js';
+import { tracePrompt } from '../services/promptTrace.js';
 import { 
   buildLiteraryEnrichment, 
   buildFinalCreativeEngine, 
@@ -11274,6 +11275,19 @@ ${searchContext}
         
         // 🔍 V620 진단 로그: LLM 호출 직전
         console.log(`[FIC_GEN:LLM_CALL] fn=generateContentStream provider=gemini streaming=true`);
+        
+        tracePrompt(
+          {
+            routeName: 'creative_fiction_generate',
+            characters: scenarioCharacters,
+            genre: scenarioGenre,
+            fanficOptions: fanficOptions as Record<string, any>,
+            languageCode: sessionLanguage,
+            hasSelfInsert,
+            selfInsertChar: selfInsertChar || undefined,
+          },
+          actualPromptForCreative
+        );
         
         // 🔍 V656: BE_STREAM:START 로그
         const beReqId = `be_${Date.now()}`;
