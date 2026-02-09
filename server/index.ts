@@ -5,8 +5,18 @@ process.on('uncaughtException', (err) => {
 process.on('unhandledRejection', (reason) => {
   console.error('[FATAL] Unhandled Rejection:', reason);
 });
+process.on('exit', (code) => {
+  console.log(`[EXIT] Process exiting with code=${code} uptime=${Date.now() - Date.now()}ms`);
+});
+process.on('SIGTERM', () => {
+  console.log('[SIGNAL] SIGTERM received');
+});
+process.on('SIGINT', () => {
+  console.log('[SIGNAL] SIGINT received');
+});
 
 console.log(`[BOOT] Server starting... pid=${process.pid}, node=${process.version}, env=${process.env.NODE_ENV || 'unset'}`);
+console.log(`[BOOT] process.env.PORT=${process.env.PORT || '(unset)'}, process.env.NODE_ENV=${process.env.NODE_ENV || '(unset)'}`);
 
 import express, { type Request, Response, NextFunction } from "express";
 import compression from "compression";
@@ -54,16 +64,19 @@ app.get('/api/health', (_req, res) => {
   res.status(200).json({ status: 'ok', boot: bootComplete, uptime: Date.now() - bootStart });
 });
 
-// [STEP0 DIAG] Request logging middleware — logs ALL requests
+// [STEP1 DIAG] Enhanced request logging — ALL requests, detailed for /
 app.use((req, res, next) => {
   const reqStart = Date.now();
   const reqMethod = req.method;
   const reqPath = req.path;
   if (reqPath === '/') {
-    console.log(`[HC] hit / method=${reqMethod} bootComplete=${bootComplete} T+${Date.now() - bootStart}ms`);
+    console.log(`[HC-PROD] hit / method=${reqMethod} bootComplete=${bootComplete} T+${Date.now() - bootStart}ms host=${req.headers.host || '(none)'} xff=${req.headers['x-forwarded-for'] || '(none)'} ua=${(req.headers['user-agent'] || '(none)').slice(0, 80)} remote=${req.socket.remoteAddress || '(none)'}`);
   }
   res.on('finish', () => {
     const durationMs = Date.now() - reqStart;
+    if (reqPath === '/') {
+      console.log(`[HC-PROD] finish / status=${res.statusCode} ${durationMs}ms`);
+    }
     console.log(`[REQ] ${reqMethod} ${reqPath} ${res.statusCode} ${durationMs}ms`);
   });
   next();
@@ -139,13 +152,22 @@ const server = app.listen({
   host: "0.0.0.0",
   reusePort: true,
 }, () => {
+  const addr = server.address();
   console.log(`[BOOT] T+${Date.now() - bootStart}ms ✅ Listening on port ${port}`);
+  console.log(`[BOOT] server.address()=${JSON.stringify(addr)} pid=${process.pid}`);
   log(`serving on port ${port}`);
 
   server.timeout = 600000;
   server.keepAliveTimeout = 605000;
   server.headersTimeout = 610000;
 });
+
+// [STEP1 DIAG] Heartbeat — every 15s
+setInterval(() => {
+  const uptimeMs = Date.now() - bootStart;
+  const rssMB = (process.memoryUsage().rss / 1024 / 1024).toFixed(1);
+  console.log(`[HB] alive uptimeMs=${uptimeMs} rssMB=${rssMB} bootComplete=${bootComplete}`);
+}, 15000);
 
 // 🏥 3) Heavy initialization AFTER listen — non-blocking
 console.log(`[BOOT] T+${Date.now() - bootStart}ms Starting heavy init (registerRoutes, serveStatic)...`);
