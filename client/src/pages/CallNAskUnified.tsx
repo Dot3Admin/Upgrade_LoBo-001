@@ -188,8 +188,8 @@ import {
   type FavoriteCharacter,
 } from "@/hooks/useUserPersona";
 import { UserPersonaModal } from "@/components/UserPersonaModal";
-import { AddCharacterDropdown } from "@/components/AddCharacterDropdown";
-import { EditCharacterDropdown } from "@/components/EditCharacterDropdown";
+import { PeopleDropdown } from "@/components/PeopleDropdown";
+// EditCharacterDropdown removed - merged into PeopleDropdown
 import { isHomeV2Enabled, isMyDeluHomeEnabled } from "@/lib/featureFlags";
 import { MyDeluHome, type MyDeluStorySettings } from "@/components/MyDeluHome";
 import {
@@ -17296,36 +17296,41 @@ export default function CallNAskUnified({
                 className="flex-1 min-w-[120px] px-3 py-1.5 bg-slate-800 border border-slate-600 rounded-full text-sm text-white placeholder-slate-500 focus:border-purple-500 focus:outline-none"
                 data-testid="input-character-v2"
               />
-              <AddCharacterDropdown
-                onAddMe={() => {
+              <PeopleDropdown
+                onToggleMe={() => {
                   if (!hasPersona) {
                     openPersonaModalForMe();
                     return;
                   }
                   const meTranslation = t("callnask:characters.me");
                   const meLabel = `${meTranslation}(${userPersona.alias})`;
-                  if (
-                    !characterInputChips.includes(meLabel) &&
-                    !characterInputChips.some((c) =>
-                      c.startsWith(`${meTranslation}(`),
-                    )
-                  ) {
+                  const alreadyHasMe = characterInputChips.some((c) =>
+                    c.startsWith(`${meTranslation}(`),
+                  );
+                  if (alreadyHasMe) {
+                    setCharacterInputChips((prev) => prev.filter((c) => !c.startsWith(`${meTranslation}(`)));
+                  } else {
                     setCharacterInputChips((prev) => [...prev, meLabel]);
                     trackAddMeToStory(selectedGenre || "unknown");
                   }
                 }}
-                onAddFavorite={(fav: FavoriteCharacter) => {
-                  if (!characterInputChips.includes(fav.name)) {
+                onToggleFavorite={(fav: FavoriteCharacter) => {
+                  if (characterInputChips.includes(fav.name)) {
+                    setCharacterInputChips((prev) => prev.filter((c) => c !== fav.name));
+                  } else {
                     setCharacterInputChips((prev) => [...prev, fav.name]);
                   }
                 }}
+                onEditMe={() => openPersonaModalForMe()}
+                onEditFavorite={(fav) => openPersonaModalForFav(fav)}
+                onAddNewFavorite={() => openPersonaModalForNewFav()}
                 hasMe={hasPersona && characterInputChips.some((c) =>
                   c.startsWith(`${t("callnask:characters.me")}(`),
                 )}
                 hasPersona={hasPersona}
-                onOpenPersonaModal={() => openPersonaModalForMe()}
+                selectedChips={characterInputChips}
+                personaAlias={userPersona.alias}
               />
-              <EditCharacterDropdown onEditMe={() => openPersonaModalForMe()} onEditFavorite={(fav) => openPersonaModalForFav(fav)} onAddNewFavorite={() => openPersonaModalForNewFav()} hasPersona={hasPersona} personaAlias={userPersona.alias} />
             </div>
           </div>
 
@@ -18371,36 +18376,41 @@ export default function CallNAskUnified({
               className="flex-1 min-w-[120px] px-3 py-1.5 bg-slate-800 border border-slate-600 rounded-full text-sm text-white placeholder-slate-500 focus:border-purple-500 focus:outline-none"
               data-testid="input-character"
             />
-            <AddCharacterDropdown
-              onAddMe={() => {
+            <PeopleDropdown
+              onToggleMe={() => {
                 if (!hasPersona) {
                   openPersonaModalForMe();
                   return;
                 }
                 const meTranslation = t("callnask:characters.me");
                 const meLabel = `${meTranslation}(${userPersona.alias})`;
-                if (
-                  !characterInputChips.includes(meLabel) &&
-                  !characterInputChips.some((c) =>
-                    c.startsWith(`${meTranslation}(`),
-                  )
-                ) {
+                const alreadyHasMe = characterInputChips.some((c) =>
+                  c.startsWith(`${meTranslation}(`),
+                );
+                if (alreadyHasMe) {
+                  setCharacterInputChips((prev) => prev.filter((c) => !c.startsWith(`${meTranslation}(`)));
+                } else {
                   setCharacterInputChips((prev) => [...prev, meLabel]);
                   trackAddMeToStory(selectedGenre || "unknown");
                 }
               }}
-              onAddFavorite={(fav: FavoriteCharacter) => {
-                if (!characterInputChips.includes(fav.name)) {
+              onToggleFavorite={(fav: FavoriteCharacter) => {
+                if (characterInputChips.includes(fav.name)) {
+                  setCharacterInputChips((prev) => prev.filter((c) => c !== fav.name));
+                } else {
                   setCharacterInputChips((prev) => [...prev, fav.name]);
                 }
               }}
+              onEditMe={() => openPersonaModalForMe()}
+              onEditFavorite={(fav) => openPersonaModalForFav(fav)}
+              onAddNewFavorite={() => openPersonaModalForNewFav()}
               hasMe={hasPersona && characterInputChips.some((c) =>
                 c.startsWith(`${t("callnask:characters.me")}(`),
               )}
               hasPersona={hasPersona}
-              onOpenPersonaModal={() => openPersonaModalForMe()}
+              selectedChips={characterInputChips}
+              personaAlias={userPersona.alias}
             />
-            <EditCharacterDropdown onEditMe={() => openPersonaModalForMe()} onEditFavorite={(fav) => openPersonaModalForFav(fav)} onAddNewFavorite={() => openPersonaModalForNewFav()} hasPersona={hasPersona} personaAlias={userPersona.alias} />
           </div>
         </div>
       )}
