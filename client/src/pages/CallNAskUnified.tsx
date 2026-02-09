@@ -6081,8 +6081,42 @@ export default function CallNAskUnified({
     hasPersona,
     getPersonaForAI,
     incrementTotalCreated,
+    addFavorite,
+    updateFavorite,
   } = useUserPersona();
   const [showUserPersonaModal, setShowUserPersonaModal] = useState(false);
+  const [personaModalMode, setPersonaModalMode] = useState<"me" | "favorite">("me");
+  const [personaModalEditFavId, setPersonaModalEditFavId] = useState<string | undefined>(undefined);
+  const [personaModalInitialName, setPersonaModalInitialName] = useState<string | undefined>(undefined);
+  const [personaModalInitialTraits, setPersonaModalInitialTraits] = useState<string[] | undefined>(undefined);
+  const openPersonaModalForMe = () => {
+    setPersonaModalMode("me");
+    setPersonaModalEditFavId(undefined);
+    setPersonaModalInitialName(undefined);
+    setPersonaModalInitialTraits(undefined);
+    setShowUserPersonaModal(true);
+  };
+  const openPersonaModalForFav = (fav: { id: string; name: string; traits: string[] }) => {
+    setPersonaModalMode("favorite");
+    setPersonaModalEditFavId(fav.id);
+    setPersonaModalInitialName(fav.name);
+    setPersonaModalInitialTraits(fav.traits);
+    setShowUserPersonaModal(true);
+  };
+  const openPersonaModalForNewFav = () => {
+    setPersonaModalMode("favorite");
+    setPersonaModalEditFavId(undefined);
+    setPersonaModalInitialName(undefined);
+    setPersonaModalInitialTraits(undefined);
+    setShowUserPersonaModal(true);
+  };
+  const handlePersonaModalSaveFavorite = (payload: { id?: string; name: string; traits: string[] }) => {
+    if (payload.id) {
+      updateFavorite(payload.id, { name: payload.name, traits: payload.traits });
+    } else {
+      addFavorite({ name: payload.name, traits: payload.traits });
+    }
+  };
 
   // 📖 V520.0: 5-Tier Fanfic Options System - 확장된 옵션 (각 10개+)
   type FanficToneValue =
@@ -17261,7 +17295,7 @@ export default function CallNAskUnified({
               <AddCharacterDropdown
                 onAddMe={() => {
                   if (!hasPersona) {
-                    setShowUserPersonaModal(true);
+                    openPersonaModalForMe();
                     return;
                   }
                   const meTranslation = t("callnask:characters.me");
@@ -17285,9 +17319,9 @@ export default function CallNAskUnified({
                   c.startsWith(`${t("callnask:characters.me")}(`),
                 )}
                 hasPersona={hasPersona}
-                onOpenPersonaModal={() => setShowUserPersonaModal(true)}
+                onOpenPersonaModal={() => openPersonaModalForMe()}
               />
-              <EditCharacterDropdown compact />
+              <EditCharacterDropdown onEditMe={() => openPersonaModalForMe()} onEditFavorite={(fav) => openPersonaModalForFav(fav)} onAddNewFavorite={() => openPersonaModalForNewFav()} hasPersona={hasPersona} personaAlias={userPersona.alias} />
             </div>
           </div>
 
@@ -18336,7 +18370,7 @@ export default function CallNAskUnified({
             <AddCharacterDropdown
               onAddMe={() => {
                 if (!hasPersona) {
-                  setShowUserPersonaModal(true);
+                  openPersonaModalForMe();
                   return;
                 }
                 const meTranslation = t("callnask:characters.me");
@@ -18360,9 +18394,9 @@ export default function CallNAskUnified({
                 c.startsWith(`${t("callnask:characters.me")}(`),
               )}
               hasPersona={hasPersona}
-              onOpenPersonaModal={() => setShowUserPersonaModal(true)}
+              onOpenPersonaModal={() => openPersonaModalForMe()}
             />
-            <EditCharacterDropdown compact />
+            <EditCharacterDropdown onEditMe={() => openPersonaModalForMe()} onEditFavorite={(fav) => openPersonaModalForFav(fav)} onAddNewFavorite={() => openPersonaModalForNewFav()} hasPersona={hasPersona} personaAlias={userPersona.alias} />
           </div>
         </div>
       )}
@@ -19027,6 +19061,11 @@ export default function CallNAskUnified({
       <UserPersonaModal
         open={showUserPersonaModal}
         onOpenChange={setShowUserPersonaModal}
+        mode={personaModalMode}
+        initialName={personaModalInitialName}
+        initialTraits={personaModalInitialTraits}
+        editFavoriteId={personaModalEditFavId}
+        onSaveFavorite={handlePersonaModalSaveFavorite}
       />
       {/* 🎭 V2.0: 필명(닉네임) 설정 모달 */}
       <Dialog open={showNicknameModal} onOpenChange={setShowNicknameModal}>
@@ -20069,7 +20108,7 @@ export default function CallNAskUnified({
                 onOpenStorage={() => setShowFanficLibrary(true)}
                 hasPersona={hasPersona}
                 userPersona={userPersona}
-                onOpenPersonaModal={() => setShowUserPersonaModal(true)}
+                onOpenPersonaModal={() => openPersonaModalForMe()}
                 isGenerating={isWaitingForResponse}
                 isAdultOn={fanficOptions.adultContent || false}
                 onAdultToggle={handleAdultToggle}
