@@ -9538,6 +9538,29 @@ Fix ALL violations above. Strictly adhere to the blueprint constraints.`;
         return res.status(400).json({ message: "최소 1명 이상의 캐릭터가 필요합니다." });
       }
       
+      // 🎤 V645.1: K-POP 그룹명 감지 및 멤버 확장 (/api/scenario/suggest 경로)
+      // /api/embed/:embedCode/scenario 와 동일한 로직 적용
+      // AI가 제목·coreSituation·plot 생성 시 그룹을 개인으로 오인하는 버그 방지
+      const expandedCharsForSuggest: string[] = [];
+      let suggestExpandedGroupInfo: { groupName: string; members: KpopMember[]; gender: string } | null = null;
+      for (const char of characters) {
+        const group = findKpopGroup(char);
+        if (group) {
+          const members = group.members.slice(0, MAX_STORY_MEMBERS);
+          const memberNames = members.map((m: KpopMember) => m.name);
+          expandedCharsForSuggest.push(...memberNames);
+          suggestExpandedGroupInfo = { groupName: group.name, members, gender: group.gender };
+          console.log(`[🎤 V645.1] Suggest: K-POP 그룹 확장: "${char}" → [${memberNames.join(', ')}]`);
+        } else {
+          expandedCharsForSuggest.push(char);
+        }
+      }
+      if (suggestExpandedGroupInfo) {
+        characters.length = 0;
+        characters.push(...expandedCharsForSuggest);
+        console.log(`[🎤 V645.1] Suggest: 최종 캐릭터 목록: [${characters.join(', ')}]`);
+      }
+      
       // V521.3: emptyFields 또는 emptyDropdowns 중 하나라도 있으면 OK
       const hasEmptyFields = emptyFields && emptyFields.length > 0;
       const hasEmptyDropdowns = emptyDropdowns && emptyDropdowns.length > 0;
