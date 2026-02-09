@@ -173,7 +173,7 @@ function Router() {
   // summonchat.com 도메인에서 루트로 접속하면 /callnask로 리다이렉트
   useEffect(() => {
     if (isSummonDomain && location === "/") {
-      setLocation("/callnask/3a4ab044-62de-4ddc-9a06-ae886e022fa0");
+      setLocation("/callnask/");
     }
   }, [isSummonDomain, location, setLocation]);
 
