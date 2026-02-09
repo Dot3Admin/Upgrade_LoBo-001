@@ -123,6 +123,12 @@ export default function DeluFeed() {
     ...item,
     title: item.title.replace(/\{\{[^}]+\}\}/g, '○○').replace(/\s+/g, ' ').trim(),
   }));
+  if (import.meta.env.DEV && items.length > 0) {
+    const s = items[0];
+    console.log('[DEV-DIAG] 첫 카드 원본 필드:', { title: s.title, penName: s.penName, genre: s.genre });
+    console.log('[DEV-DIAG] deluPrefs:', deluPrefs);
+    console.log('[DEV-DIAG] 치환 후 title:', applyDeluCasting(applyCasting(s.title, castingPrefs), deluPrefs));
+  }
   const filteredItems = showAdult ? items : items.filter(item => !item.isAdult);
 
   const handleCardClick = (shareId: string) => {
