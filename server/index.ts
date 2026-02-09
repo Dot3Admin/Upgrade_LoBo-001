@@ -53,26 +53,27 @@ let bootComplete = false;
 
 console.log(`[BOOT] T+0ms Express app created`);
 
-// [STEP4] — health-check fallback (do not intercept '/')
+// [STEP4] — health-check fallback (do NOT intercept '/')
 const HC_PATHS = new Set(['/_health', '/health', '/__replit_health', '/__health', '/__lbhealth']);
 app.use((req, res, next) => {
   if (HC_PATHS.has(req.path)) {
-    console.log(`[HC-ANY] IN m=${req.method} p=${req.path} host=${req.headers.host || '-'} ua=${(req.headers['user-agent'] || '-').slice(0, 80)}`);
+    console.log(`[HC-HIT] ${req.method} ${req.path} host=${req.headers.host || '-'} ua=${(req.headers['user-agent'] || '-').slice(0, 80)}`);
     res.setHeader('Cache-Control', 'no-store');
     return res.status(200).type('text/plain').send('ok');
+  }
+  if (req.path === '/') {
+    console.log(`[ROOT-HIT] ${req.method} / host=${req.headers.host || '-'} ua=${(req.headers['user-agent'] || '-').slice(0, 80)}`);
   }
   next();
 });
 app.get('/_health', (_req, res) => res.status(200).type('text/plain').send('ok'));
 
-// [STEP2 DIAG] — logging middleware for non-health requests
+// logging middleware for non-health requests
 app.use((req, res, next) => {
   const reqStart = Date.now();
-  const m = req.method;
-  const p = req.path;
   res.on('finish', () => {
     const ms = Date.now() - reqStart;
-    console.log(`[REQ] ${JSON.stringify({ m, p, s: res.statusCode, ms, host: req.headers.host || '-', xfh: req.headers['x-forwarded-host'] || '-' })}`);
+    console.log(`[REQ] ${JSON.stringify({ m: req.method, p: req.path, s: res.statusCode, ms, host: req.headers.host || '-' })}`);
   });
   next();
 });
