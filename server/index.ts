@@ -53,50 +53,29 @@ let bootComplete = false;
 
 console.log(`[BOOT] T+0ms Express app created`);
 
-// [STEP2 DIAG] — FIRST middleware: capture ALL requests BEFORE any route handler
+// [STEP4] — ABSOLUTE FIRST: health-check fallback for ALL known paths
+const HC_PATHS = new Set(['/', '/_health', '/health', '/__replit_health', '/__health', '/__lbhealth', '/favicon.ico']);
+app.use((req, res, next) => {
+  const p = req.path;
+  if (HC_PATHS.has(p)) {
+    console.log(`[HC-ANY] IN m=${req.method} p=${p} host=${req.headers.host || '-'} xff=${req.headers['x-forwarded-for'] || '-'} ua=${(req.headers['user-agent'] || '-').slice(0, 80)}`);
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(200).type('text/plain').send('ok');
+    return;
+  }
+  next();
+});
+
+// [STEP2 DIAG] — logging middleware for non-health requests
 app.use((req, res, next) => {
   const reqStart = Date.now();
   const m = req.method;
   const p = req.path;
-  const logObj = {
-    m, p,
-    host: req.headers.host || '-',
-    xfh: req.headers['x-forwarded-host'] || '-',
-    xfp: req.headers['x-forwarded-proto'] || '-',
-    xff: req.headers['x-forwarded-for'] || '-',
-    ua: (req.headers['user-agent'] || '-').slice(0, 60),
-    boot: bootComplete
-  };
-  if (p === '/') {
-    console.log(`[HC-ROOT] IN ${JSON.stringify(logObj)}`);
-  }
-  if (p === '/_health') {
-    console.log(`[HC-HEALTH] IN ${JSON.stringify(logObj)}`);
-  }
   res.on('finish', () => {
     const ms = Date.now() - reqStart;
-    const out = { m, p, s: res.statusCode, ms, host: logObj.host, xfh: logObj.xfh };
-    if (p === '/') {
-      console.log(`[HC-ROOT] OUT ${JSON.stringify(out)}`);
-    }
-    if (p === '/_health') {
-      console.log(`[HC-HEALTH] OUT ${JSON.stringify(out)}`);
-    }
-    console.log(`[REQ] ${JSON.stringify(out)}`);
+    console.log(`[REQ] ${JSON.stringify({ m, p, s: res.statusCode, ms, host: req.headers.host || '-', xfh: req.headers['x-forwarded-host'] || '-' })}`);
   });
   next();
-});
-
-// 🏥 1) Immediate root health check — always returns 200 before anything else
-app.get('/', (req, res, next) => {
-  if (bootComplete) return next();
-  res.status(200).type('html').send('<!DOCTYPE html><html><head><meta charset="utf-8"><title>LoBo</title></head><body>ok</body></html>');
-});
-app.get('/_health', (_req, res) => {
-  res.status(200).send('ok');
-});
-app.get('/api/health', (_req, res) => {
-  res.status(200).json({ status: 'ok', boot: bootComplete, uptime: Date.now() - bootStart });
 });
 
 // Basic middleware (lightweight, no I/O)
