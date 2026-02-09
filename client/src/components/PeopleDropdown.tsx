@@ -122,7 +122,7 @@ export function PeopleDropdown({
   logContext,
 }: PeopleDropdownProps) {
   const { i18n } = useTranslation();
-  const { canAddFavorite, favRemaining, favorites, fanficsCreated, remainingForNext, favUnlockCount, addFavorite } = useUserPersona();
+  const { canAddFavorite, favRemaining, favorites, fanficsCreated, remainingForNext, favUnlockCount, maxTraitsAllowed, persona, addFavorite } = useUserPersona();
   const [isOpen, setIsOpen] = useState(false);
   const [showFavModal, setShowFavModal] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -130,7 +130,9 @@ export function PeopleDropdown({
   const currentLang = i18n.language?.substring(0, 2) || 'en';
   const dt = peopleI18n[currentLang] || peopleI18n.en;
 
-  const newUnlockedSlots = canAddFavorite ? Math.max(0, favUnlockCount - favorites.length) : 0;
+  const availableFavSlots = Math.max(0, favUnlockCount - favorites.length);
+  const availableKeywordSlots = Math.max(0, maxTraitsAllowed - persona.personalityTraits.length);
+  const totalAvailable = availableFavSlots + availableKeywordSlots;
   const logTag = logContext ? `[UI][PEOPLE_MENU][${logContext}]` : `[UI][PEOPLE_MENU]`;
 
   const isFavInChips = useCallback((fav: FavoriteCharacter) => {
@@ -139,7 +141,7 @@ export function PeopleDropdown({
 
   useEffect(() => {
     if (!isOpen) return;
-    console.log(`[UI] unlock_status total=${fanficsCreated} remainingFav=${favRemaining} remainingKeyword=${remainingForNext} favUnlocked=${canAddFavorite} favUnlockCount=${favUnlockCount}`);
+    console.log(`[UI] unlock_status total=${fanficsCreated} availFav=${availableFavSlots} availKw=${availableKeywordSlots} totalAvailable=${totalAvailable} favUnlockCount=${favUnlockCount}`);
     const handleClickOutside = (e: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
         setIsOpen(false);
@@ -147,7 +149,7 @@ export function PeopleDropdown({
     };
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [isOpen, fanficsCreated, canAddFavorite, favRemaining, remainingForNext, favUnlockCount, logTag]);
+  }, [isOpen, fanficsCreated, availableFavSlots, availableKeywordSlots, totalAvailable, favUnlockCount, logTag]);
 
   const handleMeRowClick = useCallback(() => {
     if (!hasPersona) {
@@ -211,21 +213,14 @@ export function PeopleDropdown({
               <ChevronDown className={`w-3 h-3 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
             </>
           )}
-          {canAddFavorite ? (
-            <span
-              className={`absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] flex items-center justify-center rounded-full bg-green-500 text-white text-[10px] font-bold leading-none px-1 ${newUnlockedSlots > 0 ? 'animate-pulse' : ''}`}
-              data-testid="badge-people-unlock"
-            >
-              {dt.unlockBadge}
-            </span>
-          ) : favRemaining > 0 ? (
+          {totalAvailable > 0 && (
             <span
               className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] flex items-center justify-center rounded-full bg-amber-500 text-white text-[10px] font-bold leading-none px-1"
-              data-testid="badge-people-remaining"
+              data-testid="badge-people-available"
             >
-              {favRemaining}
+              {totalAvailable}
             </span>
-          ) : null}
+          )}
         </button>
 
         {isOpen && (
@@ -322,12 +317,11 @@ export function PeopleDropdown({
                 <Lock className="w-4 h-4 flex-shrink-0 text-slate-500" />
               )}
               <span className="font-medium">{dt.optAddFav}</span>
-              {canAddFavorite && (
-                <span className={`ml-auto text-[10px] font-bold text-green-400 bg-green-500/20 px-1.5 py-0.5 rounded-full ${newUnlockedSlots > 0 ? 'animate-pulse' : ''}`} data-testid="badge-new-fav-slot">
+              {canAddFavorite ? (
+                <span className="ml-auto text-[10px] font-bold text-green-400 bg-green-500/20 px-1.5 py-0.5 rounded-full" data-testid="badge-new-fav-slot">
                   {dt.unlockBadge}
                 </span>
-              )}
-              {!canAddFavorite && (
+              ) : (
                 <span className="ml-auto flex-shrink-0 text-[10px] font-bold text-amber-400 bg-amber-500/20 px-1.5 py-0.5 rounded-full" data-testid="text-fav-lock-remaining">
                   {dt.lockRemaining.replace('{n}', String(favRemaining))}
                 </span>
