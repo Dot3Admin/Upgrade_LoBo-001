@@ -155,6 +155,22 @@ app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
 // this serves both the API and the client.
 // It is the only port that is not firewalled.
 const port = 5000;
+
+console.log(`[DEPLOY] NODE_ENV=${process.env.NODE_ENV}, app.env=${app.get("env")}, cwd=${process.cwd()}`);
+
+// 🚀 Production: Register static file serving BEFORE opening the port
+// so that `/` responds immediately when the first health check arrives
+if (app.get("env") !== "development") {
+  console.log('[DEPLOY] Production mode - setting up static file serving BEFORE listen...');
+  try {
+    serveStatic(app);
+    console.log('[DEPLOY] ✅ Static file serving configured successfully');
+  } catch (err) {
+    console.error('[DEPLOY] ❌ serveStatic failed:', err);
+    console.error('[DEPLOY] Server will continue running without frontend');
+  }
+}
+
 const server = app.listen({
   port,
   host: "0.0.0.0",
@@ -181,19 +197,9 @@ const server = app.listen({
   console.log("LoBo AI messenger now using admin center managed database files");
 });
 
-console.log(`[DEPLOY] NODE_ENV=${process.env.NODE_ENV}, app.env=${app.get("env")}, cwd=${process.cwd()}`);
-
+// Development: Set up Vite dev server (needs the server instance)
 if (app.get("env") === "development") {
   await setupVite(app, server);
-} else {
-  console.log('[DEPLOY] Production mode - setting up static file serving...');
-  try {
-    serveStatic(app);
-    console.log('[DEPLOY] ✅ Static file serving configured successfully');
-  } catch (err) {
-    console.error('[DEPLOY] ❌ serveStatic failed:', err);
-    console.error('[DEPLOY] Server will continue running without frontend');
-  }
 }
 
 // Skip all sample data initialization - using admin center managed database files only
