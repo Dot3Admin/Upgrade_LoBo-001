@@ -1,17 +1,13 @@
-import { useState, useEffect, useRef } from 'react';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
-import { User, Save, Trash2 } from 'lucide-react';
+import { Sparkles, Save, Trash2, X, Plus, Info } from 'lucide-react';
 import { useUserPersona } from '@/hooks/useUserPersona';
 import { useToast } from '@/hooks/use-toast';
 import { useTranslation } from 'react-i18next';
+import { isValidTraitWord, MAX_TRAITS } from '@/lib/deluCastingPrefs';
 
-/**
- * 🚀 GA4: 프로필 설정 여정 추적
- */
 const trackProfileStarted = (): void => {
   if (typeof window === 'undefined' || !(window as any).gtag) return;
   (window as any).gtag('event', 'profile_started', {
@@ -49,178 +45,299 @@ interface UserPersonaModalProps {
 const translations: Record<string, {
   title: string;
   description: string;
+  descriptionSub: string;
   aliasLabel: string;
   aliasPlaceholder: string;
-  descriptionLabel: string;
-  descriptionPlaceholder: string;
+  traitsLabel: string;
+  traitsPlaceholder: string;
+  traitsHelp1: string;
+  traitsHelp2: string;
+  traitsHelp3: string;
+  addBtn: string;
   save: string;
+  saveSub: string;
   delete: string;
   enterName: string;
   enterNameDesc: string;
+  needTraits: string;
+  needTraitsDesc: string;
   profileSaved: string;
   profileSavedDesc: string;
   profileDeleted: string;
   profileDeletedDesc: string;
+  singleWordOnly: string;
+  duplicateWord: string;
+  maxReached: string;
 }> = {
   ko: {
-    title: '내 프로필 설정',
-    description: '시나리오에서 "나"로 참여할 때 사용할 프로필을 설정하세요.',
-    aliasLabel: '이름 (별명)',
+    title: '내 캐릭터 설정',
+    description: "이야기 속 '나'를 어떤 느낌으로 보여줄지, 키워드로 설정해요.",
+    descriptionSub: '입력한 키워드는 다음 팬픽에 반영돼요.',
+    aliasLabel: '호칭 (필수)',
     aliasPlaceholder: '예: 민수, Alex, 나',
-    descriptionLabel: '상세 자기소개 (선택)',
-    descriptionPlaceholder: '예: 30대 개발자, 논리적인 말투 선호, INTJ, 커피를 좋아함',
+    traitsLabel: '성향 키워드 (필수)',
+    traitsPlaceholder: '한 단어 입력 후 Enter (예: 다정, 서울, 20대)',
+    traitsHelp1: '한 번에 한 단어만 입력할 수 있어요. 입력하면 칩으로 저장돼요.',
+    traitsHelp2: '예: 성별, 나이, 국가/도시, 성격, 매력 포인트, 취미, 최애',
+    traitsHelp3: '최소 1개는 꼭 필요해요.',
+    addBtn: '추가',
     save: '저장',
+    saveSub: '저장하면 다음 생성에 반영',
     delete: '삭제',
-    enterName: '이름을 입력해주세요',
-    enterNameDesc: '"나"로 사용할 이름(별명)을 입력해주세요.',
-    profileSaved: '프로필 저장됨',
-    profileSavedDesc: '프로필이 저장되었습니다.',
-    profileDeleted: '프로필 삭제됨',
-    profileDeletedDesc: '내 프로필 정보가 삭제되었습니다.',
+    enterName: '호칭을 입력해주세요',
+    enterNameDesc: '"나"로 사용할 호칭을 입력해주세요.',
+    needTraits: '성향 키워드 필요',
+    needTraitsDesc: '성향 키워드를 최소 1개 입력해주세요.',
+    profileSaved: '캐릭터 설정 저장됨',
+    profileSavedDesc: '이 저장되었습니다.',
+    profileDeleted: '캐릭터 설정 삭제됨',
+    profileDeletedDesc: '내 캐릭터 정보가 삭제되었습니다.',
+    singleWordOnly: '한 단어만 입력해 주세요',
+    duplicateWord: '이미 추가된 키워드예요',
+    maxReached: `최대 ${MAX_TRAITS}개까지 추가할 수 있어요`,
   },
   en: {
-    title: 'My Profile Settings',
-    description: 'Set up your profile to use as "me" in scenarios.',
-    aliasLabel: 'Name (Nickname)',
+    title: 'My Character Setup',
+    description: "Set keywords to define how 'me' appears in stories.",
+    descriptionSub: 'Your keywords will be applied to the next fanfic.',
+    aliasLabel: 'Nickname (Required)',
     aliasPlaceholder: 'e.g., John, Alex, Me',
-    descriptionLabel: 'Detailed Bio (Optional)',
-    descriptionPlaceholder: 'e.g., 30s developer, prefer logical speech, INTJ, loves coffee',
+    traitsLabel: 'Personality Keywords (Required)',
+    traitsPlaceholder: 'Type a word & press Enter (e.g., kind, NYC, 20s)',
+    traitsHelp1: 'Enter one word at a time. Each word becomes a chip.',
+    traitsHelp2: 'e.g., gender, age, city, personality, charm, hobby, bias',
+    traitsHelp3: 'At least 1 keyword is required.',
+    addBtn: 'Add',
     save: 'Save',
+    saveSub: 'Applied to next generation',
     delete: 'Delete',
-    enterName: 'Please enter a name',
-    enterNameDesc: 'Please enter a name (nickname) to use as "me".',
-    profileSaved: 'Profile Saved',
-    profileSavedDesc: 'Your profile has been saved.',
-    profileDeleted: 'Profile Deleted',
-    profileDeletedDesc: 'Your profile has been deleted.',
+    enterName: 'Please enter a nickname',
+    enterNameDesc: 'Enter a nickname to use as "me".',
+    needTraits: 'Keywords needed',
+    needTraitsDesc: 'Please add at least 1 personality keyword.',
+    profileSaved: 'Character Setup Saved',
+    profileSavedDesc: ' has been saved.',
+    profileDeleted: 'Character Setup Deleted',
+    profileDeletedDesc: 'Your character info has been deleted.',
+    singleWordOnly: 'Please enter a single word',
+    duplicateWord: 'This keyword is already added',
+    maxReached: `Up to ${MAX_TRAITS} keywords allowed`,
   },
   jp: {
-    title: 'マイプロフィール設定',
-    description: 'シナリオで「私」として参加する際に使用するプロフィールを設定してください。',
-    aliasLabel: '名前（ニックネーム）',
+    title: '自分キャラ設定',
+    description: '物語の中の「私」をどんなイメージにするか、キーワードで設定しましょう。',
+    descriptionSub: '入力したキーワードは次のファンフィクに反映されます。',
+    aliasLabel: '呼び名（必須）',
     aliasPlaceholder: '例：太郎、Alex、私',
-    descriptionLabel: '詳細な自己紹介（任意）',
-    descriptionPlaceholder: '例：30代開発者、論理的な話し方を好む、INTJ、コーヒーが好き',
+    traitsLabel: '性格キーワード（必須）',
+    traitsPlaceholder: '一語入力してEnter（例：優しい、東京、20代）',
+    traitsHelp1: '一度に一語だけ入力できます。入力するとチップになります。',
+    traitsHelp2: '例：性別、年齢、都市、性格、魅力、趣味、推し',
+    traitsHelp3: '最低1つは必要です。',
+    addBtn: '追加',
     save: '保存',
+    saveSub: '次の生成に反映',
     delete: '削除',
-    enterName: '名前を入力してください',
-    enterNameDesc: '「私」として使用する名前（ニックネーム）を入力してください。',
-    profileSaved: 'プロフィール保存完了',
-    profileSavedDesc: 'プロフィールが保存されました。',
-    profileDeleted: 'プロフィール削除完了',
-    profileDeletedDesc: 'プロフィールが削除されました。',
+    enterName: '呼び名を入力してください',
+    enterNameDesc: '「私」として使う呼び名を入力してください。',
+    needTraits: 'キーワードが必要',
+    needTraitsDesc: '性格キーワードを最低1つ入力してください。',
+    profileSaved: 'キャラ設定を保存',
+    profileSavedDesc: ' が保存されました。',
+    profileDeleted: 'キャラ設定を削除',
+    profileDeletedDesc: 'キャラ情報が削除されました。',
+    singleWordOnly: '一語だけ入力してください',
+    duplicateWord: 'すでに追加されたキーワードです',
+    maxReached: `最大${MAX_TRAITS}個まで追加できます`,
   },
   zh: {
-    title: '我的个人资料设置',
-    description: '设置在场景中作为"我"参与时使用的个人资料。',
-    aliasLabel: '名字（昵称）',
+    title: '我的角色设置',
+    description: '用关键词设定故事中"我"的形象。',
+    descriptionSub: '输入的关键词会应用到下一篇同人文。',
+    aliasLabel: '称呼（必填）',
     aliasPlaceholder: '例：小明、Alex、我',
-    descriptionLabel: '详细自我介绍（可选）',
-    descriptionPlaceholder: '例：30岁开发者，喜欢逻辑性的说话方式，INTJ，喜欢咖啡',
+    traitsLabel: '性格关键词（必填）',
+    traitsPlaceholder: '输入一个词后按Enter（例：温柔、北京、20多岁）',
+    traitsHelp1: '每次只能输入一个词，输入后会变成标签。',
+    traitsHelp2: '例：性别、年龄、城市、性格、魅力点、爱好、本命',
+    traitsHelp3: '至少需要1个。',
+    addBtn: '添加',
     save: '保存',
+    saveSub: '保存后应用于下次生成',
     delete: '删除',
-    enterName: '请输入名字',
-    enterNameDesc: '请输入作为"我"使用的名字（昵称）。',
-    profileSaved: '个人资料已保存',
-    profileSavedDesc: '您的个人资料已保存。',
-    profileDeleted: '个人资料已删除',
-    profileDeletedDesc: '您的个人资料已删除。',
+    enterName: '请输入称呼',
+    enterNameDesc: '请输入作为"我"使用的称呼。',
+    needTraits: '需要关键词',
+    needTraitsDesc: '请至少添加1个性格关键词。',
+    profileSaved: '角色设置已保存',
+    profileSavedDesc: ' 已保存。',
+    profileDeleted: '角色设置已删除',
+    profileDeletedDesc: '角色信息已删除。',
+    singleWordOnly: '请只输入一个词',
+    duplicateWord: '该关键词已存在',
+    maxReached: `最多可添加${MAX_TRAITS}个`,
   },
   es: {
-    title: 'Configuración de Mi Perfil',
-    description: 'Configura tu perfil para usarlo como "yo" en los escenarios.',
-    aliasLabel: 'Nombre (Apodo)',
+    title: 'Configuración de Mi Personaje',
+    description: 'Configura con palabras clave cómo aparece "yo" en las historias.',
+    descriptionSub: 'Las palabras clave se aplicarán al próximo fanfic.',
+    aliasLabel: 'Apodo (Obligatorio)',
     aliasPlaceholder: 'ej: Juan, Alex, Yo',
-    descriptionLabel: 'Biografía Detallada (Opcional)',
-    descriptionPlaceholder: 'ej: Desarrollador de 30s, prefiere hablar lógicamente, INTJ, ama el café',
+    traitsLabel: 'Palabras Clave de Personalidad (Obligatorio)',
+    traitsPlaceholder: 'Escribe una palabra y pulsa Enter (ej: amable, Madrid, 20s)',
+    traitsHelp1: 'Solo una palabra a la vez. Cada palabra se convierte en una etiqueta.',
+    traitsHelp2: 'ej: género, edad, ciudad, personalidad, encanto, hobby, bias',
+    traitsHelp3: 'Se requiere al menos 1.',
+    addBtn: 'Añadir',
     save: 'Guardar',
+    saveSub: 'Se aplica a la próxima generación',
     delete: 'Eliminar',
-    enterName: 'Por favor ingresa un nombre',
-    enterNameDesc: 'Por favor ingresa un nombre (apodo) para usar como "yo".',
-    profileSaved: 'Perfil Guardado',
-    profileSavedDesc: 'Tu perfil ha sido guardado.',
-    profileDeleted: 'Perfil Eliminado',
-    profileDeletedDesc: 'Tu perfil ha sido eliminado.',
+    enterName: 'Ingresa un apodo',
+    enterNameDesc: 'Ingresa un apodo para usar como "yo".',
+    needTraits: 'Se necesitan palabras clave',
+    needTraitsDesc: 'Agrega al menos 1 palabra clave de personalidad.',
+    profileSaved: 'Personaje Guardado',
+    profileSavedDesc: ' ha sido guardado.',
+    profileDeleted: 'Personaje Eliminado',
+    profileDeletedDesc: 'La información del personaje ha sido eliminada.',
+    singleWordOnly: 'Ingresa solo una palabra',
+    duplicateWord: 'Esta palabra clave ya fue añadida',
+    maxReached: `Máximo ${MAX_TRAITS} palabras clave`,
   },
   pt: {
-    title: 'Configurações do Meu Perfil',
-    description: 'Configure seu perfil para usar como "eu" nos cenários.',
-    aliasLabel: 'Nome (Apelido)',
+    title: 'Configuração do Meu Personagem',
+    description: 'Defina com palavras-chave como "eu" aparece nas histórias.',
+    descriptionSub: 'As palavras-chave serão aplicadas ao próximo fanfic.',
+    aliasLabel: 'Apelido (Obrigatório)',
     aliasPlaceholder: 'ex: João, Alex, Eu',
-    descriptionLabel: 'Biografia Detalhada (Opcional)',
-    descriptionPlaceholder: 'ex: Desenvolvedor de 30 anos, prefere falar logicamente, INTJ, ama café',
+    traitsLabel: 'Palavras-chave de Personalidade (Obrigatório)',
+    traitsPlaceholder: 'Digite uma palavra e pressione Enter (ex: gentil, SP, 20s)',
+    traitsHelp1: 'Uma palavra de cada vez. Cada palavra vira uma etiqueta.',
+    traitsHelp2: 'ex: gênero, idade, cidade, personalidade, charme, hobby, bias',
+    traitsHelp3: 'Pelo menos 1 é obrigatório.',
+    addBtn: 'Adicionar',
     save: 'Salvar',
+    saveSub: 'Aplicado na próxima geração',
     delete: 'Excluir',
-    enterName: 'Por favor insira um nome',
-    enterNameDesc: 'Por favor insira um nome (apelido) para usar como "eu".',
-    profileSaved: 'Perfil Salvo',
-    profileSavedDesc: 'Seu perfil foi salvo.',
-    profileDeleted: 'Perfil Excluído',
-    profileDeletedDesc: 'Seu perfil foi excluído.',
+    enterName: 'Insira um apelido',
+    enterNameDesc: 'Insira um apelido para usar como "eu".',
+    needTraits: 'Palavras-chave necessárias',
+    needTraitsDesc: 'Adicione pelo menos 1 palavra-chave de personalidade.',
+    profileSaved: 'Personagem Salvo',
+    profileSavedDesc: ' foi salvo.',
+    profileDeleted: 'Personagem Excluído',
+    profileDeletedDesc: 'As informações do personagem foram excluídas.',
+    singleWordOnly: 'Digite apenas uma palavra',
+    duplicateWord: 'Esta palavra-chave já foi adicionada',
+    maxReached: `Máximo de ${MAX_TRAITS} palavras-chave`,
   },
   ph: {
-    title: 'My Profile Settings',
-    description: 'Set up your profile to use as "me" in scenarios.',
-    aliasLabel: 'Name (Nickname)',
+    title: 'My Character Setup',
+    description: "Set keywords to define how 'me' appears in stories.",
+    descriptionSub: 'Your keywords will be applied to the next fanfic.',
+    aliasLabel: 'Nickname (Required)',
     aliasPlaceholder: 'e.g., Juan, Alex, Me',
-    descriptionLabel: 'Detailed Bio (Optional)',
-    descriptionPlaceholder: 'e.g., 30s developer, prefer logical speech, INTJ, loves coffee',
-    save: 'Save',
-    delete: 'Delete',
-    enterName: 'Please enter a name',
-    enterNameDesc: 'Please enter a name (nickname) to use as "me".',
-    profileSaved: 'Profile Saved',
-    profileSavedDesc: 'Your profile has been saved.',
-    profileDeleted: 'Profile Deleted',
-    profileDeletedDesc: 'Your profile has been deleted.',
+    traitsLabel: 'Personality Keywords (Required)',
+    traitsPlaceholder: 'Type a word & press Enter (e.g., mabait, Manila, 20s)',
+    traitsHelp1: 'Isang salita lang bawat pag-enter. Magiging chip ang bawat salita.',
+    traitsHelp2: 'hal: kasarian, edad, lungsod, ugali, kagandahan, libangan, bias',
+    traitsHelp3: 'Kailangan ng kahit 1.',
+    addBtn: 'Idagdag',
+    save: 'I-save',
+    saveSub: 'Applied sa susunod na generation',
+    delete: 'I-delete',
+    enterName: 'Maglagay ng nickname',
+    enterNameDesc: 'Maglagay ng nickname na gagamitin bilang "ako".',
+    needTraits: 'Kailangan ng keywords',
+    needTraitsDesc: 'Magdagdag ng kahit 1 personality keyword.',
+    profileSaved: 'Na-save ang Character',
+    profileSavedDesc: ' ay na-save na.',
+    profileDeleted: 'Na-delete ang Character',
+    profileDeletedDesc: 'Na-delete na ang character info.',
+    singleWordOnly: 'Isang salita lang po',
+    duplicateWord: 'Naidagdag na ang keyword na ito',
+    maxReached: `Hanggang ${MAX_TRAITS} keywords lang`,
   },
   th: {
-    title: 'ตั้งค่าโปรไฟล์ของฉัน',
-    description: 'ตั้งค่าโปรไฟล์เพื่อใช้เป็น "ฉัน" ในสถานการณ์',
-    aliasLabel: 'ชื่อ (ชื่อเล่น)',
+    title: 'ตั้งค่าตัวละครของฉัน',
+    description: 'ตั้งค่าด้วยคีย์เวิร์ดว่า "ฉัน" จะปรากฏในเรื่องอย่างไร',
+    descriptionSub: 'คีย์เวิร์ดจะถูกนำไปใช้ในแฟนฟิคถัดไป',
+    aliasLabel: 'ชื่อเรียก (จำเป็น)',
     aliasPlaceholder: 'เช่น: มานะ, Alex, ฉัน',
-    descriptionLabel: 'ประวัติโดยละเอียด (ไม่บังคับ)',
-    descriptionPlaceholder: 'เช่น: นักพัฒนาอายุ 30, ชอบพูดแบบมีตรรกะ, INTJ, ชอบกาแฟ',
+    traitsLabel: 'คีย์เวิร์ดบุคลิก (จำเป็น)',
+    traitsPlaceholder: 'พิมพ์คำแล้วกด Enter (เช่น: ใจดี, กรุงเทพ, 20s)',
+    traitsHelp1: 'พิมพ์ทีละคำ แต่ละคำจะกลายเป็นชิป',
+    traitsHelp2: 'เช่น: เพศ, อายุ, เมือง, นิสัย, เสน่ห์, งานอดิเรก, ไอดอล',
+    traitsHelp3: 'ต้องมีอย่างน้อย 1 คำ',
+    addBtn: 'เพิ่ม',
     save: 'บันทึก',
+    saveSub: 'ใช้กับการสร้างครั้งถัดไป',
     delete: 'ลบ',
-    enterName: 'กรุณาใส่ชื่อ',
-    enterNameDesc: 'กรุณาใส่ชื่อ (ชื่อเล่น) เพื่อใช้เป็น "ฉัน"',
-    profileSaved: 'บันทึกโปรไฟล์แล้ว',
-    profileSavedDesc: 'โปรไฟล์ของคุณถูกบันทึกแล้ว',
-    profileDeleted: 'ลบโปรไฟล์แล้ว',
-    profileDeletedDesc: 'โปรไฟล์ของคุณถูกลบแล้ว',
+    enterName: 'กรุณาใส่ชื่อเรียก',
+    enterNameDesc: 'กรุณาใส่ชื่อเรียกที่จะใช้เป็น "ฉัน"',
+    needTraits: 'ต้องการคีย์เวิร์ด',
+    needTraitsDesc: 'กรุณาเพิ่มคีย์เวิร์ดบุคลิกอย่างน้อย 1 คำ',
+    profileSaved: 'บันทึกตัวละครแล้ว',
+    profileSavedDesc: ' ถูกบันทึกแล้ว',
+    profileDeleted: 'ลบตัวละครแล้ว',
+    profileDeletedDesc: 'ข้อมูลตัวละครถูกลบแล้ว',
+    singleWordOnly: 'กรุณาพิมพ์คำเดียวเท่านั้น',
+    duplicateWord: 'คีย์เวิร์ดนี้ถูกเพิ่มแล้ว',
+    maxReached: `เพิ่มได้สูงสุด ${MAX_TRAITS} คำ`,
   },
   hi: {
-    title: 'मेरी प्रोफ़ाइल सेटिंग्स',
-    description: 'परिदृश्यों में "मैं" के रूप में उपयोग करने के लिए अपनी प्रोफ़ाइल सेट करें।',
-    aliasLabel: 'नाम (उपनाम)',
+    title: 'मेरा कैरेक्टर सेटअप',
+    description: 'कीवर्ड से सेट करें कि कहानी में "मैं" कैसा दिखूंगा।',
+    descriptionSub: 'आपके कीवर्ड अगले फैनफिक में लागू होंगे।',
+    aliasLabel: 'उपनाम (आवश्यक)',
     aliasPlaceholder: 'उदा: राहुल, Alex, मैं',
-    descriptionLabel: 'विस्तृत परिचय (वैकल्पिक)',
-    descriptionPlaceholder: 'उदा: 30 के दशक के डेवलपर, तार्किक भाषण पसंद करते हैं, INTJ, कॉफी पसंद है',
+    traitsLabel: 'व्यक्तित्व कीवर्ड (आवश्यक)',
+    traitsPlaceholder: 'एक शब्द टाइप करें और Enter दबाएं (उदा: दयालु, दिल्ली, 20s)',
+    traitsHelp1: 'एक बार में एक ही शब्द। हर शब्द चिप बन जाता है।',
+    traitsHelp2: 'उदा: लिंग, उम्र, शहर, स्वभाव, आकर्षण, शौक, बायस',
+    traitsHelp3: 'कम से कम 1 जरूरी है।',
+    addBtn: 'जोड़ें',
     save: 'सहेजें',
+    saveSub: 'अगली बार लागू होगा',
     delete: 'हटाएं',
-    enterName: 'कृपया एक नाम दर्ज करें',
-    enterNameDesc: '"मैं" के रूप में उपयोग करने के लिए कृपया एक नाम (उपनाम) दर्ज करें।',
-    profileSaved: 'प्रोफ़ाइल सहेजी गई',
-    profileSavedDesc: 'आपकी प्रोफ़ाइल सहेज दी गई है।',
-    profileDeleted: 'प्रोफ़ाइल हटाई गई',
-    profileDeletedDesc: 'आपकी प्रोफ़ाइल हटा दी गई है।',
+    enterName: 'कृपया उपनाम दर्ज करें',
+    enterNameDesc: '"मैं" के रूप में उपयोग करने के लिए उपनाम दर्ज करें।',
+    needTraits: 'कीवर्ड आवश्यक',
+    needTraitsDesc: 'कम से कम 1 व्यक्तित्व कीवर्ड जोड़ें।',
+    profileSaved: 'कैरेक्टर सेटअप सहेजा गया',
+    profileSavedDesc: ' सहेज दिया गया है।',
+    profileDeleted: 'कैरेक्टर सेटअप हटाया गया',
+    profileDeletedDesc: 'कैरेक्टर जानकारी हटा दी गई है।',
+    singleWordOnly: 'कृपया केवल एक शब्द दर्ज करें',
+    duplicateWord: 'यह कीवर्ड पहले से जोड़ा गया है',
+    maxReached: `अधिकतम ${MAX_TRAITS} कीवर्ड`,
   },
   ru: {
-    title: 'Настройки моего профиля',
-    description: 'Настройте свой профиль для использования в качестве "меня" в сценариях.',
-    aliasLabel: 'Имя (Никнейм)',
+    title: 'Настройка моего персонажа',
+    description: 'Задайте ключевые слова, определяющие образ "меня" в историях.',
+    descriptionSub: 'Ваши ключевые слова будут использованы в следующем фанфике.',
+    aliasLabel: 'Имя (Обязательно)',
     aliasPlaceholder: 'напр.: Иван, Alex, Я',
-    descriptionLabel: 'Подробная биография (Необязательно)',
-    descriptionPlaceholder: 'напр.: Разработчик 30 лет, предпочитаю логичную речь, INTJ, люблю кофе',
+    traitsLabel: 'Ключевые слова личности (Обязательно)',
+    traitsPlaceholder: 'Введите слово и нажмите Enter (напр.: добрый, Москва, 20+)',
+    traitsHelp1: 'По одному слову за раз. Каждое слово становится тегом.',
+    traitsHelp2: 'напр.: пол, возраст, город, характер, хобби, кумир',
+    traitsHelp3: 'Нужно хотя бы 1.',
+    addBtn: 'Добавить',
     save: 'Сохранить',
+    saveSub: 'Применится к следующей генерации',
     delete: 'Удалить',
-    enterName: 'Пожалуйста, введите имя',
-    enterNameDesc: 'Пожалуйста, введите имя (никнейм) для использования как "я".',
-    profileSaved: 'Профиль сохранён',
-    profileSavedDesc: 'Ваш профиль был сохранён.',
-    profileDeleted: 'Профиль удалён',
-    profileDeletedDesc: 'Ваш профиль был удалён.',
+    enterName: 'Введите имя',
+    enterNameDesc: 'Введите имя для использования как "я".',
+    needTraits: 'Нужны ключевые слова',
+    needTraitsDesc: 'Добавьте хотя бы 1 ключевое слово личности.',
+    profileSaved: 'Персонаж сохранён',
+    profileSavedDesc: ' сохранён.',
+    profileDeleted: 'Персонаж удалён',
+    profileDeletedDesc: 'Информация о персонаже удалена.',
+    singleWordOnly: 'Введите только одно слово',
+    duplicateWord: 'Это ключевое слово уже добавлено',
+    maxReached: `Максимум ${MAX_TRAITS} ключевых слов`,
   },
 };
 
@@ -230,21 +347,58 @@ export function UserPersonaModal({ open, onOpenChange }: UserPersonaModalProps) 
   const { i18n } = useTranslation();
   
   const [alias, setAlias] = useState('');
-  const [description, setDescription] = useState('');
+  const [traits, setTraits] = useState<string[]>([]);
+  const [traitInput, setTraitInput] = useState('');
+  const [traitError, setTraitError] = useState<string | null>(null);
 
+  const aliasInputRef = useRef<HTMLInputElement>(null);
+  const traitInputRef = useRef<HTMLInputElement>(null);
   const openTimeRef = useRef<number>(0);
   const savedRef = useRef<boolean>(false);
+  const modalRef = useRef<HTMLDivElement>(null);
+  const [viewportHeight, setViewportHeight] = useState<number>(typeof window !== 'undefined' ? window.innerHeight : 800);
 
   const currentLang = i18n.language?.substring(0, 2) || 'en';
   const t = translations[currentLang] || translations.en;
 
   useEffect(() => {
+    if (!open) return;
+    const handleEsc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onOpenChange(false);
+    };
+    document.addEventListener('keydown', handleEsc);
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', handleEsc);
+      document.body.style.overflow = '';
+    };
+  }, [open, onOpenChange]);
+
+  useEffect(() => {
+    if (!open) return;
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const onResize = () => setViewportHeight(vv.height);
+    vv.addEventListener('resize', onResize);
+    setViewportHeight(vv.height);
+    return () => vv.removeEventListener('resize', onResize);
+  }, [open]);
+
+  useEffect(() => {
     if (open) {
       setAlias(persona.alias);
-      setDescription(persona.description);
+      setTraits(persona.personalityTraits || []);
+      setTraitInput('');
+      setTraitError(null);
       openTimeRef.current = Date.now();
       savedRef.current = false;
       trackProfileStarted();
+
+      if (persona.alias || (persona.personalityTraits && persona.personalityTraits.length > 0)) {
+        console.log('[B1-MODAL] Loaded from storage:', { alias: persona.alias, traitsCount: persona.personalityTraits?.length || 0 });
+      }
+
+      setTimeout(() => aliasInputRef.current?.focus(), 200);
     } else {
       if (openTimeRef.current > 0 && !savedRef.current) {
         const timeSpent = Math.floor((Date.now() - openTimeRef.current) / 1000);
@@ -255,6 +409,51 @@ export function UserPersonaModal({ open, onOpenChange }: UserPersonaModalProps) 
     }
   }, [open, persona]);
 
+  const addTrait = useCallback(() => {
+    const word = traitInput.trim();
+    if (!word) return;
+
+    if (!isValidTraitWord(word)) {
+      setTraitError(t.singleWordOnly);
+      return;
+    }
+
+    if (traits.length >= MAX_TRAITS) {
+      setTraitError(t.maxReached);
+      return;
+    }
+
+    const lower = word.toLowerCase();
+    if (traits.some(tr => tr.toLowerCase() === lower)) {
+      setTraitError(t.duplicateWord);
+      return;
+    }
+
+    setTraits(prev => [...prev, word]);
+    setTraitInput('');
+    setTraitError(null);
+    traitInputRef.current?.focus();
+  }, [traitInput, traits, t]);
+
+  const removeTrait = useCallback((index: number) => {
+    setTraits(prev => prev.filter((_, i) => i !== index));
+    setTraitError(null);
+  }, []);
+
+  const handleTraitKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter' || e.key === ',' || e.key === 'Tab') {
+      e.preventDefault();
+      addTrait();
+    }
+  };
+
+  const handleAliasKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      traitInputRef.current?.focus();
+    }
+  };
+
   const handleSave = () => {
     if (!alias.trim()) {
       toast({
@@ -262,21 +461,35 @@ export function UserPersonaModal({ open, onOpenChange }: UserPersonaModalProps) 
         description: t.enterNameDesc,
         variant: 'destructive',
       });
+      aliasInputRef.current?.focus();
+      return;
+    }
+
+    if (traits.length === 0) {
+      toast({
+        title: t.needTraits,
+        description: t.needTraitsDesc,
+        variant: 'destructive',
+      });
+      traitInputRef.current?.focus();
       return;
     }
 
     setPersona({
       alias: alias.trim(),
-      description: description.trim(),
+      description: traits.join(', '),
+      personalityTraits: traits,
     });
 
     savedRef.current = true;
     const isCustomName = alias.trim() !== persona.alias;
     trackProfileSetupSave(isCustomName);
-  
+
+    console.log('[B1-MODAL] Saved:', { alias: alias.trim(), traitsCount: traits.length, traitsPreviewFirst3: traits.slice(0, 3) });
+
     toast({
       title: t.profileSaved,
-      description: `"${alias.trim()}" ${t.profileSavedDesc}`,
+      description: `"${alias.trim()}"${t.profileSavedDesc}`,
     });
 
     onOpenChange(false);
@@ -285,7 +498,8 @@ export function UserPersonaModal({ open, onOpenChange }: UserPersonaModalProps) 
   const handleClear = () => {
     clearPersona();
     setAlias('');
-    setDescription('');
+    setTraits([]);
+    setTraitInput('');
     toast({
       title: t.profileDeleted,
       description: t.profileDeletedDesc,
@@ -293,74 +507,171 @@ export function UserPersonaModal({ open, onOpenChange }: UserPersonaModalProps) 
     onOpenChange(false);
   };
 
+  if (!open) return null;
+
+  const maxContentHeight = viewportHeight - 100;
+  const canAddMore = traits.length < MAX_TRAITS;
+
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="bg-slate-900 border-slate-700 text-white max-w-md">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2 text-lg">
-            <User className="w-5 h-5 text-cyan-400" />
-            {t.title}
-          </DialogTitle>
-          <DialogDescription className="text-slate-400">
-            {t.description}
-          </DialogDescription>
-        </DialogHeader>
+    <div
+      className="fixed inset-0 z-[9999]"
+      data-testid="persona-modal-overlay"
+    >
+      <div
+        className="absolute inset-0 bg-black/60 backdrop-blur-sm"
+        onClick={() => onOpenChange(false)}
+      />
 
-        <div className="space-y-4 mt-4">
-          <div className="space-y-2">
-            <Label htmlFor="alias" className="text-slate-300">
-              {t.aliasLabel} <span className="text-red-400">*</span>
-            </Label>
-            <Input
-              id="alias"
-              value={alias}
-              onChange={(e) => setAlias(e.target.value)}
-              placeholder={t.aliasPlaceholder}
-              className="bg-slate-800 border-slate-600 text-white placeholder:text-slate-500"
-              maxLength={30}
-              data-testid="input-persona-alias"
-            />
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="description" className="text-slate-300">
-              {t.descriptionLabel}
-            </Label>
-            <Textarea
-              id="description"
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder={t.descriptionPlaceholder}
-              className="bg-slate-800 border-slate-600 text-white placeholder:text-slate-500 min-h-[100px] resize-none"
-              maxLength={500}
-              data-testid="input-persona-description"
-            />
-            <p className="text-xs text-slate-500">{description.length}/500</p>
-          </div>
-
-          <div className="flex gap-2 pt-2">
-            <Button
-              onClick={handleSave}
-              className="flex-1 bg-cyan-600 hover:bg-cyan-700 text-white"
-              data-testid="button-save-persona"
+      <div
+        ref={modalRef}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="persona-modal-title"
+        className="fixed left-1/2 -translate-x-1/2 w-[92vw] max-w-[720px] bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl overflow-hidden"
+        style={{
+          top: 'max(env(safe-area-inset-top, 0px), 12px)',
+          maxHeight: `${maxContentHeight}px`,
+        }}
+        data-testid="persona-modal-container"
+      >
+        <div className="flex flex-col" style={{ maxHeight: `${maxContentHeight}px` }}>
+          <div className="flex items-center justify-between px-5 pt-4 pb-2 flex-shrink-0">
+            <div className="flex items-center gap-2">
+              <Sparkles className="w-5 h-5 text-purple-400" />
+              <h2 id="persona-modal-title" className="text-lg font-bold text-white" data-testid="text-persona-title">{t.title}</h2>
+            </div>
+            <button
+              onClick={() => onOpenChange(false)}
+              className="p-1.5 rounded-full hover:bg-slate-700/60 transition-colors"
+              data-testid="button-close-persona"
             >
-              <Save className="w-4 h-4 mr-2" />
-              {t.save}
-            </Button>
-            {hasPersona && (
+              <X className="w-5 h-5 text-slate-400" />
+            </button>
+          </div>
+
+          <p className="px-5 text-sm text-slate-400 leading-relaxed flex-shrink-0" data-testid="text-persona-desc">
+            {t.description}
+            <br />
+            <span className="text-purple-400/70 text-xs">{t.descriptionSub}</span>
+          </p>
+
+          <div className="flex-1 overflow-y-auto px-5 pt-3 pb-4 space-y-4" data-testid="persona-modal-body">
+            <div className="space-y-1.5">
+              <Label htmlFor="persona-alias" className="text-slate-300 text-sm font-medium">
+                {t.aliasLabel} <span className="text-red-400">*</span>
+              </Label>
+              <Input
+                ref={aliasInputRef}
+                id="persona-alias"
+                value={alias}
+                onChange={(e) => setAlias(e.target.value)}
+                onKeyDown={handleAliasKeyDown}
+                placeholder={t.aliasPlaceholder}
+                className="bg-slate-800 border-slate-600 text-white placeholder:text-slate-500"
+                maxLength={30}
+                data-testid="input-persona-alias"
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor="persona-traits" className="text-slate-300 text-sm font-medium">
+                {t.traitsLabel} <span className="text-red-400">*</span>
+              </Label>
+
+              {traits.length > 0 && (
+                <div className="flex flex-wrap gap-1.5 py-1" data-testid="persona-chip-list">
+                  {traits.map((trait, i) => (
+                    <span
+                      key={`${trait}-${i}`}
+                      data-testid={`chip-persona-trait-${i}`}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-purple-600/30 text-purple-200 border border-purple-500/30"
+                    >
+                      {trait}
+                      <button
+                        data-testid={`button-remove-persona-trait-${i}`}
+                        type="button"
+                        onClick={() => removeTrait(i)}
+                        className="p-0.5 rounded-full hover:bg-purple-500/40 transition-colors"
+                        aria-label={`Remove ${trait}`}
+                      >
+                        <X className="w-3 h-3" />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              )}
+
+              <div className="flex gap-2">
+                <input
+                  ref={traitInputRef}
+                  id="persona-traits"
+                  data-testid="input-persona-trait"
+                  type="text"
+                  maxLength={20}
+                  value={traitInput}
+                  onChange={e => {
+                    setTraitInput(e.target.value);
+                    setTraitError(null);
+                  }}
+                  onKeyDown={handleTraitKeyDown}
+                  placeholder={t.traitsPlaceholder}
+                  className="flex-1 px-3 py-2 rounded-xl bg-slate-800 border border-slate-600 text-white placeholder-slate-500 text-sm focus:outline-none focus:border-purple-500/50 focus:ring-1 focus:ring-purple-500/30"
+                />
+                {canAddMore && (
+                  <button
+                    data-testid="button-add-persona-trait"
+                    type="button"
+                    onClick={addTrait}
+                    disabled={!traitInput.trim()}
+                    className="px-3 py-2 rounded-xl bg-purple-700/40 text-purple-200 text-sm font-medium border border-purple-600/30 hover:bg-purple-600/40 active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    {t.addBtn}
+                  </button>
+                )}
+              </div>
+
+              {traitError && (
+                <p data-testid="text-persona-trait-error" className="text-red-400/80 text-xs mt-1">{traitError}</p>
+              )}
+
+              <div className="space-y-0.5 pt-1">
+                <p className="flex items-start gap-1.5 text-slate-500 text-xs leading-relaxed">
+                  <Info className="w-3 h-3 flex-shrink-0 mt-0.5" />
+                  {t.traitsHelp1}
+                </p>
+                <p className="text-slate-500/70 text-xs pl-[18px]">{t.traitsHelp2}</p>
+                <p className="text-purple-400/60 text-xs pl-[18px] font-medium">{t.traitsHelp3}</p>
+              </div>
+            </div>
+          </div>
+
+          <div className="px-5 pb-4 pt-2 flex-shrink-0 border-t border-slate-800/50">
+            <div className="flex gap-2">
               <Button
-                onClick={handleClear}
-                variant="outline"
-                className="border-red-600 text-red-400 hover:bg-red-600/20"
-                data-testid="button-clear-persona"
+                onClick={handleSave}
+                className="flex-1 bg-purple-600 hover:bg-purple-700 text-white"
+                data-testid="button-save-persona"
               >
-                <Trash2 className="w-4 h-4 mr-2" />
-                {t.delete}
+                <Save className="w-4 h-4 mr-2" />
+                {t.save}
               </Button>
-            )}
+              {hasPersona && (
+                <Button
+                  onClick={handleClear}
+                  variant="outline"
+                  className="border-red-600 text-red-400 hover:bg-red-600/20"
+                  data-testid="button-clear-persona"
+                >
+                  <Trash2 className="w-4 h-4 mr-2" />
+                  {t.delete}
+                </Button>
+              )}
+            </div>
+            <p className="text-center text-xs text-slate-500/60 mt-1.5">{t.saveSub}</p>
           </div>
         </div>
-      </DialogContent>
-    </Dialog>
+      </div>
+    </div>
   );
 }
