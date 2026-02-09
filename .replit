@@ -35,9 +35,9 @@ localPort = 5000
 externalPort = 80
 
 [deployment]
-deploymentTarget = "vm"
+deploymentTarget = "cloudrun"
 build = ["npm", "run", "build"]
-run = ["bash", "-c", "NODE_ENV=production node dist/index.js"]
+run = ["sh", "-c", "bash -lc \"NODE_ENV=production node dist/index.js\""]
 
 [userenv]
 
