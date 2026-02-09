@@ -19,6 +19,7 @@ console.log(`[BOOT] Server starting... pid=${process.pid}, node=${process.versio
 console.log(`[BOOT] process.env.PORT=${process.env.PORT || '(unset)'}, process.env.NODE_ENV=${process.env.NODE_ENV || '(unset)'}`);
 
 import express, { type Request, Response, NextFunction } from "express";
+import { createServer } from "http";
 import compression from "compression";
 import cron from "node-cron";
 import { registerRoutes } from "./routes";
@@ -160,17 +161,21 @@ app.use((req, res, next) => {
 });
 
 // 🏥 2) Listen IMMEDIATELY — port opens before heavy init
-const port = 5000;
-console.log(`[BOOT] T+${Date.now() - bootStart}ms Opening port ${port}...`);
+const port = Number(process.env.PORT) || 5000;
+console.log(`[BOOT] T+${Date.now() - bootStart}ms Opening port — env.PORT=${process.env.PORT || '(unset)'} → final=${port}`);
 
-const server = app.listen({
-  port,
-  host: "0.0.0.0",
-  reusePort: true,
-}, () => {
+const server = createServer(app);
+
+server.on('connection', (socket) => {
+  console.log(`[TCP] conn remote=${socket.remoteAddress} localPort=${port}`);
+});
+server.on('error', (e) => {
+  console.log(`[TCP-ERR] ${e.message}`);
+});
+
+server.listen(port, '0.0.0.0', () => {
   const addr = server.address();
-  console.log(`[BOOT] T+${Date.now() - bootStart}ms ✅ Listening on port ${port}`);
-  console.log(`[BOOT] server.address()=${JSON.stringify(addr)} pid=${process.pid}`);
+  console.log(`[BOOT] T+${Date.now() - bootStart}ms ✅ Listening ${JSON.stringify({ envPORT: process.env.PORT || '(unset)', finalPort: port, addr, pid: process.pid })}`);
   log(`serving on port ${port}`);
 
   server.timeout = 600000;
