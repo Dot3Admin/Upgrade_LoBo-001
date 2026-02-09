@@ -27,7 +27,7 @@ import {
 } from "./ai-services";
 import { messageQueue } from "./messageQueue";
 import { AgentOrchestrator } from "./agentOrchestrator";
-import { sseClients, getNextEventId, broadcastGroupChatMessage, broadcastMessageSourcesUpdate, registerWatchCancelCallback, getSseClientCount, subscribeClientToRoom, type SSEClient } from "./broadcast";
+import { sseClients, getNextEventId, broadcastGroupChatMessage, broadcastMessageSourcesUpdate, registerWatchCancelCallback, getSseClientCount, subscribeClientToRoom, getServerInstanceId, type SSEClient } from "./broadcast";
 import { generateTitle } from "./services/titleGenerator";
 import { generateRelationshipMatrix, CharacterInfo } from "./relationshipMatrix";
 import { createAssistantForRoom, appendMessageToThread } from "./assistantManager";
@@ -23453,7 +23453,7 @@ Output only valid JSON, no additional text.`;
     sseClients.add(client);
 
     // 🔧 V655: 서버 인스턴스 ID 가져오기
-    const { getServerInstanceId } = require('./broadcast');
+    // V655: getServerInstanceId is now imported at top level (ESM)
     const serverInstanceId = getServerInstanceId();
 
     // 🆔 Send initial connection message with Event ID and clientId

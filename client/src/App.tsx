@@ -145,13 +145,6 @@ function ChatSSEProvider() {
   return null;
 }
 
-function CallNAskRedirect() {
-  const [, setLoc] = useLocation();
-  useEffect(() => {
-    setLoc("/callnask/3a4ab044-62de-4ddc-9a06-ae886e022fa0");
-  }, [setLoc]);
-  return null;
-}
 
 function MobileHomeRouter() {
   const { data: user } = useQuery<any>({ queryKey: ["/api/user"] });
@@ -181,7 +174,7 @@ function Router() {
   // summonchat.com / mydelu.ai 도메인에서 루트 또는 /callnask 접속 시 고정 시나리오로 이동
   useEffect(() => {
     if (isSummonDomain && (location === "/" || location === "/callnask" || location === "/callnask/")) {
-      setLocation("/callnask/3a4ab044-62de-4ddc-9a06-ae886e022fa0");
+      setLocation("/callnask");
     }
   }, [isSummonDomain, location, setLocation]);
 
@@ -351,7 +344,7 @@ function Router() {
             <Route path="/">
               {() => {
                 if (isSummonDomain) {
-                  window.location.replace("/callnask/3a4ab044-62de-4ddc-9a06-ae886e022fa0");
+                  window.location.replace("/callnask");
                 } else {
                   window.location.replace("/auth");
                 }
