@@ -5426,16 +5426,18 @@ export default function CallNAskUnified({
   const [lastScenarioSettingsHash, setLastScenarioSettingsHash] = useState(""); // 설정 변경 감지용 해시
   // 🎬 V540: 전개 방식 8종 (Scene Development Mode) - AI 추천 버튼과 통합
   // V648: AI-generated title from ai-recommend (with placeholders)
-  const [generatedTitle, setGeneratedTitle] = useState<string | null>(null);
+  const [generatedTitle, setGeneratedTitleState] = useState<string | null>(null);
+  const generatedTitleRef = useRef<string | null>(null);
+  const setGeneratedTitle = useCallback((val: string | null) => { generatedTitleRef.current = val; setGeneratedTitleState(val); }, []);
   
   // V648.1: 플레이스홀더 무결성 검증 (결정론적 방식)
   // 사용자가 편집한 제목이 원본 rawTitle의 구조를 유지하는지 확인
   const validateTitlePlaceholders = (userEditedTitle: string, originalCharacters: string[]): boolean => {
-    if (!generatedTitle) return false;
+    if (!generatedTitleRef.current) return false;
     
     // rawTitle에서 플레이스홀더 패턴 추출
     const placeholderPattern = /\{\{CHAR_(\d+)\}\}/g;
-    const placeholders = generatedTitle.match(placeholderPattern);
+    const placeholders = generatedTitleRef.current.match(placeholderPattern);
     
     if (!placeholders || placeholders.length === 0) {
       // 플레이스홀더가 없는 제목은 유효성 검증 불필요
@@ -5443,7 +5445,7 @@ export default function CallNAskUnified({
     }
     
     // 원본 rawTitle에서 플레이스홀더를 실제 캐릭터명으로 치환한 "정규 제목" 생성
-    let expectedTitle = generatedTitle;
+    let expectedTitle = generatedTitleRef.current;
     originalCharacters.forEach((char, idx) => {
       expectedTitle = expectedTitle.replace(new RegExp(`\\{\\{CHAR_${idx + 1}\\}\\}`, 'g'), char);
     });
@@ -5457,9 +5459,9 @@ export default function CallNAskUnified({
     setScenarioFields(prev => ({ ...prev, title: newTitle }));
     
     // V648.1: 플레이스홀더 유효성 검증 - 깨지면 rawTitle 즉시 폐기 + 사용자 경고
-    if (generatedTitle && !validateTitlePlaceholders(newTitle, characterInputChips)) {
+    if (generatedTitleRef.current && !validateTitlePlaceholders(newTitle, characterInputChips)) {
       // 로그: rawTitle 폐기 기록
-      console.log(`[TITLE] rawTitle_discarded=true reason=user_edit original="${generatedTitle}" edited="${newTitle}"`);
+      console.log(`[TITLE] rawTitle_discarded=true reason=user_edit original="${generatedTitleRef.current}" edited="${newTitle}"`);
       
       // rawTitle 폐기 - 이후 공유 시 익명화 보장 포기
       setGeneratedTitle(null);
@@ -6713,13 +6715,13 @@ export default function CallNAskUnified({
     if (turnsToSave.length < 1) return false;
 
     const now = Date.now();
-    // V648.1: 제목 정책 - rawTitle(generatedTitle) 기반 제목 결정
+    // V648.1: 제목 정책 - rawTitle(generatedTitleRef.current) 기반 제목 결정
     const existingTitles = getSavedFanfics().map(f => f.title);
     
     // V648.1: officialTitle 계산 (플레이스홀더 치환)
     let officialTitle = "";
-    if (generatedTitle) {
-      officialTitle = generatedTitle;
+    if (generatedTitleRef.current) {
+      officialTitle = generatedTitleRef.current;
       characterInputChips.forEach((char, idx) => {
         officialTitle = officialTitle.replace(new RegExp(`\\{\\{CHAR_${idx + 1}\\}\\}`, 'g'), char);
       });
@@ -6729,13 +6731,13 @@ export default function CallNAskUnified({
     
     // V648.1: autoTitle 결정 - rawTitle 있으면 officialTitle, 없으면 fallback
     const autoTitle = officialTitle || scenarioFields.title || generateAutoTitle(existingTitles);
-    const saveMode = generatedTitle ? 'normal' : 'fallback';
-    const canAnonymize = !!generatedTitle;
+    const saveMode = generatedTitleRef.current ? 'normal' : 'fallback';
+    const canAnonymize = !!generatedTitleRef.current;
     
-    console.log(`[TITLE] rawTitle=${generatedTitle ? 'present' : 'absent'}, saveMode=${saveMode}, anonymize=${canAnonymize ? 'possible' : 'impossible'}`);
+    console.log(`[TITLE] rawTitle=${generatedTitleRef.current ? 'present' : 'absent'}, saveMode=${saveMode}, anonymize=${canAnonymize ? 'possible' : 'impossible'}`);
     
     // V648.1: fallback 모드에서 사용자 경고 토스트
-    if (!generatedTitle) {
+    if (!generatedTitleRef.current) {
       console.warn("[⚠️ V648.1] Saving without rawTitle - anonymization disabled");
       toast({
         title: "익명화 미보장",
@@ -7808,12 +7810,12 @@ export default function CallNAskUnified({
           });
           // V672: AI 제목은 플레이스홀더 유무 관계없이 항상 저장
           // 플레이스홀더 유무는 익명화 가능 여부에만 영향
-          if (title && !generatedTitle) {
+          if (title && !generatedTitleRef.current) {
             const hasPlaceholders = /\{\{CHAR_\d+\}\}/.test(title);
             setGeneratedTitle(title);
             console.log(`[🏷️ V672] AI-generated title stored (first-wins, placeholders=${hasPlaceholders}): ${title}`);
-          } else if (title && generatedTitle) {
-            console.log(`[🏷️ V648.1] Skipping AI title - already exists: ${generatedTitle}`);
+          } else if (title && generatedTitleRef.current) {
+            console.log(`[🏷️ V648.1] Skipping AI title - already exists: ${generatedTitleRef.current}`);
           }
 
           // 🔧 V536.7: AI 채우기 후 모든 Director's Note textarea 높이 자동 조정
@@ -9239,13 +9241,13 @@ export default function CallNAskUnified({
         .join(" ")
         .slice(0, 100);
 
-      // V648.1: 제목 정책 - rawTitle(generatedTitle) 기반 제목 결정
+      // V648.1: 제목 정책 - rawTitle(generatedTitleRef.current) 기반 제목 결정
       const existingTitles = getSavedFanfics().map(f => f.title);
       
       // V648.1: officialTitle 계산 (플레이스홀더 치환)
       let officialTitle = "";
-      if (generatedTitle) {
-        officialTitle = generatedTitle;
+      if (generatedTitleRef.current) {
+        officialTitle = generatedTitleRef.current;
         characterInputChips.forEach((char, idx) => {
           officialTitle = officialTitle.replace(new RegExp(`\\{\\{CHAR_${idx + 1}\\}\\}`, 'g'), char);
         });
@@ -9255,13 +9257,13 @@ export default function CallNAskUnified({
       
       // V648.1: autoTitle 결정 - rawTitle 있으면 officialTitle, 없으면 fallback
       const autoTitle = officialTitle || scenarioFields.title || generateAutoTitle(existingTitles);
-      const saveMode = generatedTitle ? 'normal' : 'fallback';
-      const canAnonymize = !!generatedTitle;
+      const saveMode = generatedTitleRef.current ? 'normal' : 'fallback';
+      const canAnonymize = !!generatedTitleRef.current;
       
-      console.log(`[TITLE] rawTitle=${generatedTitle ? 'present' : 'absent'}, saveMode=${saveMode}, anonymize=${canAnonymize ? 'possible' : 'impossible'}`);
+      console.log(`[TITLE] rawTitle=${generatedTitleRef.current ? 'present' : 'absent'}, saveMode=${saveMode}, anonymize=${canAnonymize ? 'possible' : 'impossible'}`);
       
       // V648.1: fallback 모드에서 사용자 경고 토스트
-      if (!generatedTitle) {
+      if (!generatedTitleRef.current) {
         console.warn("[⚠️ V648.1] Saving without rawTitle - anonymization disabled");
         toast({
           title: "익명화 미보장",
@@ -9326,7 +9328,7 @@ export default function CallNAskUnified({
       }
 
       // V648.1: 익명화 비활성화 경고 - rawTitle 없으면 공유 시 익명화 불가
-      if (!generatedTitle) {
+      if (!generatedTitleRef.current) {
         console.warn("[⚠️ V648.1] Saving without rawTitle - anonymization will be disabled for this story");
         toast({
           title: "익명화 비활성화",
@@ -9339,7 +9341,7 @@ export default function CallNAskUnified({
       const newFanfic: SavedFanfic = {
         id: editingFanficId || `fanfic_${now}`,
         title: autoTitle,
-        rawTitle: generatedTitle || undefined, // V648: Title with {{CHAR_N}} placeholders for SharePage
+        rawTitle: generatedTitleRef.current || undefined, // V648: Title with {{CHAR_N}} placeholders for SharePage
         turns: turnsToSave,
         previewText,
         characters: characterInputChips,
@@ -10093,7 +10095,7 @@ export default function CallNAskUnified({
         }
         
         // V648.1: rawTitle 없으면 익명화 비활성화 - 로그만 남기고 진행 (사용자는 이미 경고받음)
-        if (!generatedTitle) {
+        if (!generatedTitleRef.current) {
           console.log("[SHARE] rawTitle_absent=true anonymization=disabled");
         }
 
@@ -10104,8 +10106,8 @@ export default function CallNAskUnified({
             embedCode,
             groupChatId: groupChatId,
             title: shareTitle,
-            rawTitle: generatedTitle || undefined, // V648.1: If null, anonymization disabled
-            rawTitleCharacters: generatedTitle ? characterInputChips : undefined, // V648.1: Only if rawTitle exists
+            rawTitle: generatedTitleRef.current || undefined, // V648.1: If null, anonymization disabled
+            rawTitleCharacters: generatedTitleRef.current ? characterInputChips : undefined, // V648.1: Only if rawTitle exists
             messages: messages,
             speakerChips: speakerChips,
             metadata: {
@@ -11157,7 +11159,7 @@ export default function CallNAskUnified({
           embedCode,
           // V648.1: 콘텐츠 생성 경로 - title 생성 보장, rawTitle 존재 시 스킵
           isContentCreation: true,
-          skipTitleIfProvided: !!generatedTitle,
+          skipTitleIfProvided: !!generatedTitleRef.current,
           // 🌐 V586: HOME 화면에서는 UI 언어 우선, CHAT 모드에서는 스토리 언어 유지
           // HOME에서는 새 팬픽이므로 현재 UI 언어 사용, CHAT에서는 기존 스토리 언어 유지
           languageCode:
@@ -14384,10 +14386,10 @@ export default function CallNAskUnified({
     
     
     // 🎬 V648.1: AI 제목 필수 정책 - fallback 완전 제거
-    // generatedTitle이 없으면 빈 문자열로 시작 (저장 시 검증)
+    // generatedTitleRef.current이 없으면 빈 문자열로 시작 (저장 시 검증)
     let officialTitle = "";
-    if (generatedTitle) {
-      officialTitle = generatedTitle;
+    if (generatedTitleRef.current) {
+      officialTitle = generatedTitleRef.current;
       // Replace {{CHAR_N}} placeholders with actual character names
       capturedChars.forEach((char: string, idx: number) => {
         officialTitle = officialTitle.replace(new RegExp(`\\{\\{CHAR_${idx + 1}\\}\\}`, "g"), char);
@@ -14395,7 +14397,7 @@ export default function CallNAskUnified({
       // 🛡️ V650.2: AI가 {{CHAR_N}} 대신 {{캐릭터명}}을 출력한 경우 방어
       // 예: "{{민수}}와 {{블랙핑크}}" → "민수와 블랙핑크"
       officialTitle = officialTitle.replace(/\{\{([^}]+)\}\}/g, "$1");
-      console.log(`[🏷️ V648.1] Using AI-generated title: ${generatedTitle} -> ${officialTitle}`);
+      console.log(`[🏷️ V648.1] Using AI-generated title: ${generatedTitleRef.current} -> ${officialTitle}`);
     } else {
       console.warn(`[⚠️ V648.1] No AI-generated title available - title will be empty until AI generates one`);
     }
@@ -14483,7 +14485,7 @@ export default function CallNAskUnified({
             adultIntensity: scenarioFields.adultIntensity || undefined,
             // V648.1: 콘텐츠 생성 경로 - title 생성 보장, rawTitle 존재 시 스킵
             isContentCreation: true,
-            skipTitleIfProvided: !!generatedTitle,
+            skipTitleIfProvided: !!generatedTitleRef.current,
             personalityTraits: (() => { try { const p = JSON.parse(localStorage.getItem('deluCastingPrefs_v1') || '{}'); return Array.isArray(p.personalityTraits) ? p.personalityTraits : []; } catch { return []; } })(),
           }),
         });
@@ -14508,19 +14510,19 @@ export default function CallNAskUnified({
           
           // V672: AI 제목은 플레이스홀더 유무 관계없이 항상 저장
           // 플레이스홀더 유무는 익명화 가능 여부에만 영향
-          if (suggestedRawTitle && !generatedTitle) {
+          if (suggestedRawTitle && !generatedTitleRef.current) {
             const hasPlaceholders = /\{\{CHAR_\d+\}\}/.test(suggestedRawTitle);
             setGeneratedTitle(suggestedRawTitle);
             console.log(`[🏷️ V672] AI title from suggest (first-wins, placeholders=${hasPlaceholders}): ${suggestedRawTitle}`);
-          } else if (suggestedRawTitle && generatedTitle) {
-            console.log(`[🏷️ V648.1] Skipping suggest title - already exists: ${generatedTitle}`);
+          } else if (suggestedRawTitle && generatedTitleRef.current) {
+            console.log(`[🏷️ V648.1] Skipping suggest title - already exists: ${generatedTitleRef.current}`);
           }
           
           // 🔧 V648.1 HOTFIX: questionTitle 즉시 계산 (React state 기다리지 않음)
           // 1순위: suggest에서 받은 title 치환
-          // 2순위: 기존 generatedTitle 치환
+          // 2순위: 기존 generatedTitleRef.current 치환
           // 3순위: fallback (빈값 방지 안전장치)
-          const rawTitleToUse = suggestedRawTitle || generatedTitle || "";
+          const rawTitleToUse = suggestedRawTitle || generatedTitleRef.current || "";
           let questionTitle = "";
           if (rawTitleToUse.trim()) {
             // {{CHAR_N}} 플레이스홀더를 실제 캐릭터명으로 치환
