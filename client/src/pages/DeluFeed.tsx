@@ -96,6 +96,11 @@ export default function DeluFeed() {
       }}
       data-testid="delu-feed-page"
     >
+      {import.meta.env.DEV && (
+        <div className="px-3 py-1 bg-yellow-900/40 text-yellow-300/80 text-[10px] font-mono leading-tight border-b border-yellow-700/30" data-testid="dev-casting-diag">
+          [DEV] prefsLoaded={String(!!deluPrefs)} | myTitle="{deluPrefs.myTitle}" favMale="{deluPrefs.favMale}" favFemale="{deluPrefs.favFemale}" favGroupMale="{deluPrefs.favGroupMale}" favGroupFemale="{deluPrefs.favGroupFemale}"
+        </div>
+      )}
       <header className="sticky top-0 z-50 backdrop-blur-xl bg-[#1a0a2e]/80 border-b border-purple-900/30">
         <div className="flex items-center px-4 pt-4 pb-2">
           <button
