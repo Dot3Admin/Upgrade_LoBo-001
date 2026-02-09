@@ -43,9 +43,21 @@ function applyDeluCasting(text: string | null | undefined, prefs: DeluCastingPre
   if (!text) return '';
   let t = text;
 
-  // 1. Replace self-insert "나" tokens with myTitle
+  // 1a. Replace romanized self-insert "MINSOO" with myTitle
   if (prefs.myTitle) {
-    t = t.replace(/나(?=[(\[{,\s])/g, prefs.myTitle);
+    t = t.replace(/\bMINSOO\b/g, prefs.myTitle);
+  }
+
+  // 1b. Replace "나(민수)" / "나[민수]" parenthesized self-insert patterns
+  if (prefs.myTitle) {
+    t = t.replace(/나\(([^)]+)\)/g, `나(${prefs.myTitle})`);
+    t = t.replace(/나\[([^\]]+)\]/g, `나[${prefs.myTitle}]`);
+  }
+
+  // 1c. Replace standalone "나," / "나 " at start with "나(myTitle),"/" "
+  if (prefs.myTitle) {
+    t = t.replace(/^나,/, `나(${prefs.myTitle}),`);
+    t = t.replace(/^나\s/, `나(${prefs.myTitle}) `);
   }
 
   // 2. Replace romanized group names
