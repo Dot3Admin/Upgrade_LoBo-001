@@ -2422,6 +2422,7 @@ export const deviceFanficCounts = pgTable("device_fanfic_counts", {
   id: serial("id").primaryKey(),
   deviceId: varchar("device_id", { length: 255 }).notNull().unique(),
   totalFanficCount: integer("total_fanfic_count").default(0).notNull(),
+  processedFanficIds: text("processed_fanfic_ids").array().default([]).notNull(),
   updatedAt: timestamp("updated_at").defaultNow().notNull(),
 });
 

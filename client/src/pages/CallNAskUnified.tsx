@@ -13880,8 +13880,7 @@ export default function CallNAskUnified({
     retry: false,
     onSuccess: (data) => {
       if (!isComponentMountedRef.current) return; // 🛑 Step 86: 마운트 체크
-      // 🔓 V645.2: 팬픽 카운터 증분 (guards와 무관하게 항상 실행)
-      incrementTotalCreated();
+
       // 🛑 Step 122: "홈으로" 버튼 클릭 후에는 캐시 업데이트 차단
       if (isResettingRef.current) {
         console.log(
