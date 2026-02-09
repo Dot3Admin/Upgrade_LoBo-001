@@ -37,42 +37,40 @@ export {
 } from "./broadcast";
 
 const app = express();
+const bootStart = Date.now();
+let bootComplete = false;
 
+console.log(`[BOOT] T+0ms Express app created`);
+
+// 🏥 1) Immediate root health check — always returns 200 before anything else
+app.get('/', (req, res, next) => {
+  if (bootComplete) return next();
+  res.status(200).type('html').send('<!DOCTYPE html><html><head><meta charset="utf-8"><title>LoBo</title></head><body>ok</body></html>');
+});
 app.get('/_health', (_req, res) => {
   res.status(200).send('ok');
 });
+app.get('/api/health', (_req, res) => {
+  res.status(200).json({ status: 'ok', boot: bootComplete, uptime: Date.now() - bootStart });
+});
 
-// Enable gzip compression for better performance (exclude SSE endpoint)
+// Basic middleware (lightweight, no I/O)
 app.use(compression({
   filter: (req, res) => {
-    // 🚫 SSE 엔드포인트는 압축 제외 (실시간 스트리밍 보장)
-    if (req.path === '/events' || req.path.includes('/api/sse/')) {
-      console.log('[🚫 COMPRESSION] SSE 엔드포인트 압축 제외');
-      return false;
-    }
-    
-    // text/event-stream 응답은 압축 제외
+    if (req.path === '/events' || req.path.includes('/api/sse/')) return false;
     const contentType = res.getHeader('Content-Type');
-    if (typeof contentType === 'string' && contentType.includes('text/event-stream')) {
-      console.log('[🚫 COMPRESSION] SSE 컨텐츠 타입 압축 제외');
-      return false;
-    }
-    
-    if (req.headers['x-no-compression']) {
-      return false;
-    }
+    if (typeof contentType === 'string' && contentType.includes('text/event-stream')) return false;
+    if (req.headers['x-no-compression']) return false;
     return compression.filter(req, res);
   },
-  threshold: 1024, // Only compress responses larger than 1KB
+  threshold: 1024,
 }));
 
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: false, limit: '10mb' }));
 
-// 모든 POST 요청 로깅
 app.use((req, res, next) => {
   if (req.method === 'POST') {
-    // 🔒 SECURITY: Mask sensitive data in logs
     const safeBody = req.url === '/api/login' && req.body.password ? 
       { ...req.body, password: '[MASKED]' } : req.body;
     console.log('📤 POST 요청:', req.url, 'Body:', JSON.stringify(safeBody, null, 2));
@@ -80,12 +78,9 @@ app.use((req, res, next) => {
   next();
 });
 
-// Serve uploaded files statically
 app.use('/uploads', express.static('uploads'));
 
-// Add support for Korean filenames in multipart forms
 app.use((req, res, next) => {
-  // Set proper charset for handling Korean filenames
   req.setEncoding = req.setEncoding || (() => {});
   next();
 });
@@ -120,87 +115,79 @@ app.use((req, res, next) => {
   next();
 });
 
-// 🏥 Health check endpoint for deployment systems (Replit autoscale)
-// This MUST be registered BEFORE other routes to ensure it's always accessible
-app.get('/api/health', (_req, res) => {
-  res.status(200).json({ 
-    status: 'ok', 
-    timestamp: new Date().toISOString(),
-    env: process.env.NODE_ENV || 'development'
-  });
-});
-
-// Use top-level await instead of async IIFE for better bundling compatibility
-await registerRoutes(app);
-
-// 🔵 V67.0: groupChatId별 SSE 엔드포인트 마운트
-app.use("/api/sse", sseRouter);
-
-app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
-  // 🔧 V655: SSE 응답이 이미 시작된 경우 JSON 응답 금지
-  if (res.headersSent) {
-    console.warn('[⚠️ ERR_HANDLER] headers already sent, skipping JSON response');
-    console.error('[⚠️ ERR_HANDLER] Error occurred after headers sent:', err.message || err);
-    return; // JSON 응답 없이 종료
-  }
-  
-  const status = err.status || err.statusCode || 500;
-  const message = err.message || "Internal Server Error";
-
-  res.status(status).json({ message });
-  throw err;
-});
-
-// ALWAYS serve the app on port 5000
-// this serves both the API and the client.
-// It is the only port that is not firewalled.
+// 🏥 2) Listen IMMEDIATELY — port opens before heavy init
 const port = 5000;
-
-console.log(`[DEPLOY] NODE_ENV=${process.env.NODE_ENV}, app.env=${app.get("env")}, cwd=${process.cwd()}`);
-
-// 🚀 Production: Register static file serving BEFORE opening the port
-// so that `/` responds immediately when the first health check arrives
-if (app.get("env") !== "development") {
-  console.log('[DEPLOY] Production mode - setting up static file serving BEFORE listen...');
-  try {
-    serveStatic(app);
-    console.log('[DEPLOY] ✅ Static file serving configured successfully');
-  } catch (err) {
-    console.error('[DEPLOY] ❌ serveStatic failed:', err);
-    console.error('[DEPLOY] Server will continue running without frontend');
-  }
-}
+console.log(`[BOOT] T+${Date.now() - bootStart}ms Opening port ${port}...`);
 
 const server = app.listen({
   port,
   host: "0.0.0.0",
   reusePort: true,
-}, async () => {
+}, () => {
+  console.log(`[BOOT] T+${Date.now() - bootStart}ms ✅ Listening on port ${port}`);
   log(`serving on port ${port}`);
 
-  // 🕐 멀티-에이전트 처리를 위한 HTTP 타임아웃 증가 (기본 2분 → 10분)
-  server.timeout = 600000; // 10분
-  server.keepAliveTimeout = 605000; // 10분 5초
-  server.headersTimeout = 610000; // 10분 10초
-  console.log('[⏱️ TIMEOUT] HTTP 타임아웃 10분으로 설정 (멀티-에이전트 처리용)');
-
-  // 🎯 V89.0: Knowledge Pool TTL Cleanup 스케줄러 시작
-  try {
-    const { startPoolCleanupInterval } = await import('./search/knowledgePool');
-    startPoolCleanupInterval();
-    console.log('[🔒 V89.0] Knowledge Pool cleanup scheduler active - runs every 5 minutes');
-  } catch (error) {
-    console.error('[🔒 V89.0] Knowledge Pool cleanup scheduler failed to start:', error);
-  }
-
-  // System now uses admin center managed database files only
-  console.log("LoBo AI messenger now using admin center managed database files");
+  server.timeout = 600000;
+  server.keepAliveTimeout = 605000;
+  server.headersTimeout = 610000;
 });
 
-// Development: Set up Vite dev server (needs the server instance)
-if (app.get("env") === "development") {
-  await setupVite(app, server);
-}
+// 🏥 3) Heavy initialization AFTER listen — non-blocking
+console.log(`[BOOT] T+${Date.now() - bootStart}ms Starting heavy init (registerRoutes, serveStatic)...`);
+
+(async () => {
+  try {
+    // Register API routes (may involve DB queries)
+    console.log(`[BOOT] T+${Date.now() - bootStart}ms registerRoutes START`);
+    await registerRoutes(app);
+    console.log(`[BOOT] T+${Date.now() - bootStart}ms registerRoutes END`);
+
+    // SSE router
+    app.use("/api/sse", sseRouter);
+
+    // Error handler (must be after routes)
+    app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
+      if (res.headersSent) {
+        console.warn('[⚠️ ERR_HANDLER] headers already sent, skipping JSON response');
+        console.error('[⚠️ ERR_HANDLER] Error occurred after headers sent:', err.message || err);
+        return;
+      }
+      const status = err.status || err.statusCode || 500;
+      const message = err.message || "Internal Server Error";
+      res.status(status).json({ message });
+      throw err;
+    });
+
+    // Static files / Vite dev server
+    if (app.get("env") === "development") {
+      await setupVite(app, server);
+      console.log(`[BOOT] T+${Date.now() - bootStart}ms Vite dev server ready`);
+    } else {
+      try {
+        serveStatic(app);
+        console.log(`[BOOT] T+${Date.now() - bootStart}ms ✅ Static file serving configured`);
+      } catch (err) {
+        console.error('[DEPLOY] ❌ serveStatic failed:', err);
+      }
+    }
+
+    bootComplete = true;
+    console.log(`[BOOT] T+${Date.now() - bootStart}ms ✅ Boot complete — all routes active`);
+
+    // Knowledge Pool cleanup
+    try {
+      const { startPoolCleanupInterval } = await import('./search/knowledgePool');
+      startPoolCleanupInterval();
+      console.log('[🔒 V89.0] Knowledge Pool cleanup scheduler active');
+    } catch (error) {
+      console.error('[🔒 V89.0] Knowledge Pool cleanup scheduler failed:', error);
+    }
+  } catch (err) {
+    console.error(`[BOOT] ❌ Heavy init failed:`, err);
+    bootComplete = true;
+    console.log(`[BOOT] T+${Date.now() - bootStart}ms ⚠️ Boot complete with errors — fallback active`);
+  }
+})();
 
 // Skip all sample data initialization - using admin center managed database files only
 console.log("LoBo AI messenger integrated with admin center managed database files");
