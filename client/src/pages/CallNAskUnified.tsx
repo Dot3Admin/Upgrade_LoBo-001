@@ -189,6 +189,7 @@ import {
 } from "@/hooks/useUserPersona";
 import { UserPersonaModal } from "@/components/UserPersonaModal";
 import { AddCharacterDropdown } from "@/components/AddCharacterDropdown";
+import { EditCharacterDropdown } from "@/components/EditCharacterDropdown";
 import { isHomeV2Enabled, isMyDeluHomeEnabled } from "@/lib/featureFlags";
 import { MyDeluHome, type MyDeluStorySettings } from "@/components/MyDeluHome";
 import {
@@ -17286,17 +17287,7 @@ export default function CallNAskUnified({
                 hasPersona={hasPersona}
                 onOpenPersonaModal={() => setShowUserPersonaModal(true)}
               />
-              {hasPersona && (
-                <button
-                  type="button"
-                  onClick={() => setShowUserPersonaModal(true)}
-                  className="flex items-center justify-center w-8 h-8 rounded-full bg-slate-700 border border-slate-600 text-slate-400 hover:bg-slate-600 hover:text-cyan-400 transition-all"
-                  title={t("callnask:characters.editProfile")}
-                  data-testid="button-edit-profile-v2"
-                >
-                  <Edit3 className="w-3.5 h-3.5" />
-                </button>
-              )}
+              <EditCharacterDropdown compact />
             </div>
           </div>
 
@@ -18371,17 +18362,7 @@ export default function CallNAskUnified({
               hasPersona={hasPersona}
               onOpenPersonaModal={() => setShowUserPersonaModal(true)}
             />
-            {hasPersona && (
-              <button
-                type="button"
-                onClick={() => setShowUserPersonaModal(true)}
-                className="flex items-center justify-center w-8 h-8 rounded-full bg-slate-700 border border-slate-600 text-slate-400 hover:bg-slate-600 hover:text-cyan-400 transition-all"
-                title={t("callnask:characters.editProfile")}
-                data-testid="button-edit-profile"
-              >
-                <Edit3 className="w-3.5 h-3.5" />
-              </button>
-            )}
+            <EditCharacterDropdown compact />
           </div>
         </div>
       )}
