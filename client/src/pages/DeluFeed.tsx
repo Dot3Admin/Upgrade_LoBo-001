@@ -1,4 +1,4 @@
-import { useState, useCallback } from "react";
+import { useState, useCallback, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { Heart, Search, Flame, Clock, ArrowLeft } from "lucide-react";
@@ -96,18 +96,18 @@ function hasBatchim(ch: string): boolean {
 }
 
 function fixJosa(text: string): string {
+  const boundary = '(?=[^ㄱ-ㅎㅏ-ㅣ\\uAC00-\\uD7A3]|$)';
   return text
-    .replace(/([\uAC00-\uD7A3])(과|와)/g, (_, prev, josa) => {
-      const need = hasBatchim(prev) ? '과' : '와';
-      return prev + need;
+    .replace(new RegExp(`([\\uAC00-\\uD7A3])(과|와)${boundary}`, 'g'), (_, prev) => {
+      return prev + (hasBatchim(prev) ? '과' : '와');
     })
-    .replace(/([\uAC00-\uD7A3])(은|는)/g, (_, prev) => {
+    .replace(new RegExp(`([\\uAC00-\\uD7A3])(은|는)${boundary}`, 'g'), (_, prev) => {
       return prev + (hasBatchim(prev) ? '은' : '는');
     })
-    .replace(/([\uAC00-\uD7A3])(이|가)/g, (_, prev) => {
+    .replace(new RegExp(`([\\uAC00-\\uD7A3])(이|가)${boundary}`, 'g'), (_, prev) => {
       return prev + (hasBatchim(prev) ? '이' : '가');
     })
-    .replace(/([\uAC00-\uD7A3])(을|를)/g, (_, prev) => {
+    .replace(new RegExp(`([\\uAC00-\\uD7A3])(을|를)${boundary}`, 'g'), (_, prev) => {
       return prev + (hasBatchim(prev) ? '을' : '를');
     });
 }
@@ -129,7 +129,8 @@ function postProcessDeluText(text: string, prefs: DeluCastingPrefs): string {
   const validGroupSet = new Set(groupVals.map(v => isAsciiOnly(v) ? v.toUpperCase() : v));
   const myTitleVal = prefs.myTitle || '';
   t = t.replace(/([\uAC00-\uD7A3A-Za-z]+)\(([^)]+)\)/g, (match, name, inside) => {
-    if (inside === myTitleVal) return match;
+    if (name === '나') return match;
+    if (myTitleVal && inside === myTitleVal) return match;
     const normalizedInside = isAsciiOnly(inside) ? inside.toUpperCase() : inside;
     if (validGroupSet.has(normalizedInside)) return `${name}(${normalizedInside})`;
     return name;
@@ -182,21 +183,38 @@ export default function DeluFeed() {
     staleTime: 60 * 1000,
   });
 
-  const items = (data?.items || []).map(item => ({
-    ...item,
-    title: item.title.replace(/\{\{[^}]+\}\}/g, '○○').replace(/\s+/g, ' ').trim(),
-  }));
-  if (import.meta.env.DEV && items.length > 0) {
+  const feedItems = data?.items;
+
+  const processedItems = useMemo(() => {
+    const items = (feedItems || []).map(item => ({
+      ...item,
+      title: item.title.replace(/\{\{[^}]+\}\}/g, '○○').replace(/\s+/g, ' ').trim(),
+    }));
+    return items.map(item => ({
+      ...item,
+      _finalTitle: postProcessDeluText(applyDeluCasting(applyCasting(item.title, castingPrefs), deluPrefs), deluPrefs),
+      _finalPenName: postProcessDeluText(applyDeluCasting(item.penName, deluPrefs), deluPrefs),
+    }));
+  }, [feedItems, deluPrefs, castingPrefs]);
+
+  if (import.meta.env.DEV && processedItems.length > 0) {
     console.log('[DEV-DIAG] deluPrefs:', deluPrefs);
-    items.slice(0, 10).forEach((s, i) => {
-      const before = s.title;
-      const after = applyDeluCasting(applyCasting(before, castingPrefs), deluPrefs);
-      const final = postProcessDeluText(after, deluPrefs);
-      const remaining = checkRemainingTokens(final, deluPrefs);
-      console.log(`[DEV-DIAG] #${i} before="${before}" → after="${after}" → final="${final}" 잔존=[${remaining.join(',')}]`);
+    processedItems.slice(0, 30).forEach((s, i) => {
+      const beforeTitle = s.title;
+      const afterTitle = applyDeluCasting(applyCasting(beforeTitle, castingPrefs), deluPrefs);
+      const finalTitle = s._finalTitle;
+      const remaining = checkRemainingTokens(finalTitle, deluPrefs);
+      const naParenOk = /나\([^)]+\)/.test(beforeTitle) ? /나\([^)]+\)/.test(finalTitle) : true;
+      console.log(`[DEV-DIAG] title#${i} before="${beforeTitle}" → after="${afterTitle}" → final="${finalTitle}" 잔존=[${remaining.join(',')}] 나()보존=${naParenOk}`);
+    });
+    processedItems.slice(0, 3).forEach((s, i) => {
+      const beforePen = s.penName;
+      const afterPen = applyDeluCasting(beforePen, deluPrefs);
+      const finalPen = s._finalPenName;
+      console.log(`[DEV-DIAG] penName#${i} before="${beforePen}" → after="${afterPen}" → final="${finalPen}"`);
     });
   }
-  const filteredItems = showAdult ? items : items.filter(item => !item.isAdult);
+  const filteredItems = showAdult ? processedItems : processedItems.filter(item => !item.isAdult);
 
   const handleCardClick = (shareId: string) => {
     setLocation(`/share/${shareId}`);
@@ -372,12 +390,10 @@ export default function DeluFeed() {
                       </span>
                     )}
                     <h3 className="text-[15px] font-semibold text-purple-100 truncate group-hover:text-purple-50">
-                      {/* casting + post-process applied to title */}
-                      {postProcessDeluText(applyDeluCasting(applyCasting(item.title, castingPrefs), deluPrefs), deluPrefs)}
+                      {item._finalTitle}
                     </h3>
                   </div>
-                  {/* casting + post-process applied to pen name */}
-                  <p className="text-xs text-purple-400/50 mb-1.5">{postProcessDeluText(applyDeluCasting(item.penName, deluPrefs), deluPrefs)}</p>
+                  <p className="text-xs text-purple-400/50 mb-1.5">{item._finalPenName}</p>
                   <p className="text-xs text-purple-300/40 line-clamp-1">
                     {item.genre === 'romance' ? '로맨스' : item.genre} · {formatTimeAgo(item.createdAt)}
                   </p>
