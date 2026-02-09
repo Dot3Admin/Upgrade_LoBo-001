@@ -27179,11 +27179,14 @@ ${message || `Tell me about ${ticker}.`}
 
   app.post('/api/device-fanfic-count/increment', async (req: any, res) => {
     try {
-      const { deviceId } = req.body;
+      const { deviceId, fanficId } = req.body;
       if (!deviceId || typeof deviceId !== 'string') {
         return res.status(400).json({ ok: false, error: 'deviceId is required' });
       }
-      const result = await incrementDeviceFanficCount(deviceId);
+      if (!fanficId || typeof fanficId !== 'string') {
+        return res.status(400).json({ ok: false, error: 'fanficId is required' });
+      }
+      const result = await incrementDeviceFanficCount(deviceId, fanficId);
       res.json(result);
     } catch (error: any) {
       console.error('[COUNT][SERVER] increment error:', error);

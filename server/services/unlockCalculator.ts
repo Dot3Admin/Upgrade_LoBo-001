@@ -70,7 +70,7 @@ export async function getDeviceFanficCount(deviceId: string): Promise<number> {
   return rows.length > 0 ? rows[0].totalFanficCount : 0;
 }
 
-export async function incrementDeviceFanficCount(deviceId: string): Promise<FanficCountResponse> {
+export async function incrementDeviceFanficCount(deviceId: string, fanficId: string): Promise<FanficCountResponse & { alreadyProcessed?: boolean }> {
   const existing = await db.select().from(deviceFanficCounts).where(eq(deviceFanficCounts.deviceId, deviceId)).limit(1);
   
   let totalBefore: number;
@@ -82,14 +82,25 @@ export async function incrementDeviceFanficCount(deviceId: string): Promise<Fanf
     await db.insert(deviceFanficCounts).values({
       deviceId,
       totalFanficCount: 1,
+      processedFanficIds: [fanficId],
       updatedAt: new Date(),
     });
   } else {
     totalBefore = existing[0].totalFanficCount;
+    const processedIds = existing[0].processedFanficIds ?? [];
+    
+    if (processedIds.includes(fanficId)) {
+      console.log(`[COUNT][SERVER] scenario_saved device=${deviceId} fanficId=${fanficId} totalBefore=${totalBefore} totalAfter=${totalBefore} (DUPLICATE - skipped)`);
+      const unlock = buildUnlockState(totalBefore);
+      return { ok: true, totalFanficCount: totalBefore, unlock, alreadyProcessed: true };
+    }
+    
     totalAfter = totalBefore + 1;
+    const recentIds = processedIds.length >= 200 ? processedIds.slice(-199) : processedIds;
     await db.update(deviceFanficCounts)
       .set({ 
         totalFanficCount: totalAfter,
+        processedFanficIds: [...recentIds, fanficId],
         updatedAt: new Date(),
       })
       .where(eq(deviceFanficCounts.deviceId, deviceId));
@@ -97,7 +108,7 @@ export async function incrementDeviceFanficCount(deviceId: string): Promise<Fanf
   
   const unlock = buildUnlockState(totalAfter);
   
-  console.log(`[COUNT][SERVER] fanfic_saved device=${deviceId} totalBefore=${totalBefore} totalAfter=${totalAfter}`);
+  console.log(`[COUNT][SERVER] scenario_saved device=${deviceId} fanficId=${fanficId} totalBefore=${totalBefore} totalAfter=${totalAfter}`);
   console.log(`[UNLOCK][SERVER] keywordSlots=${unlock.keywordSlots} nextKeywordAt=${unlock.nextKeywordUnlockAt} favSlots=${unlock.favSlotsUnlocked} nextFavAt=${unlock.nextFavUnlockAt}`);
   
   return {

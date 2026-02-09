@@ -243,20 +243,20 @@ function savePrefs(prefs: DeluPrefsData): void {
   }
 }
 
-export async function incrementFanficCountOnServer(): Promise<ServerFanficCountResponse | null> {
+export async function incrementFanficCountOnServer(fanficId: string): Promise<ServerFanficCountResponse | null> {
   try {
     const deviceId = getOrCreateDeviceId();
     const response = await fetch('/api/device-fanfic-count/increment', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ deviceId }),
+      body: JSON.stringify({ deviceId, fanficId }),
     });
     if (!response.ok) {
       console.error('[COUNT][CLIENT] increment API failed:', response.status);
       return null;
     }
     const data: ServerFanficCountResponse = await response.json();
-    console.log(`[COUNT][CLIENT] apply_server_count total=${data.totalFanficCount} (cache updated)`);
+    console.log(`[COUNT][CLIENT] apply_server_count total=${data.totalFanficCount} fanficId=${fanficId} (cache updated)`);
     return data;
   } catch (error) {
     console.error('[COUNT][CLIENT] increment API error:', error);
@@ -356,8 +356,9 @@ export function useUserPersona() {
     });
   }, []);
 
-  const incrementTotalCreated = useCallback(async () => {
-    const serverResult = await incrementFanficCountOnServer();
+  const incrementTotalCreated = useCallback(async (fanficId?: string) => {
+    const id = fanficId || `fanfic_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+    const serverResult = await incrementFanficCountOnServer(id);
     
     setPrefsState(prev => {
       let newTotal: number;
@@ -389,8 +390,8 @@ export function useUserPersona() {
       savePrefs(updated);
 
       const unlockInfo = serverUnlock ?? buildLocalUnlockState(newTotal);
-      console.log('[COUNT][CLIENT] fanfic_saved ok=true total=' + newTotal + ' source=' + (serverResult ? 'server' : 'local'));
-      console.log(`[UI][UNLOCK] total=${newTotal} remainKeyword=${unlockInfo.remainingToNextKeyword} remainFav=${unlockInfo.remainingToNextFav} keywordSlots=${unlockInfo.keywordSlots} favSlots=${unlockInfo.favSlotsUnlocked}`);
+      console.log('[COUNT][CLIENT] fanfic_saved ok=true total=' + newTotal + ' fanficId=' + id + ' source=' + (serverResult ? 'server' : 'local'));
+      console.log(`[UI][UNLOCK] total=${newTotal} remainKeyword=${unlockInfo.remainingToNextKeyword} remainFav=${unlockInfo.remainingToNextFav} favPlusEnabled=${(unlockInfo.favSlotsUnlocked ?? 1) > prev.favorites.length}`);
 
       return updated;
     });

@@ -14108,8 +14108,8 @@ export default function CallNAskUnified({
         firstChunkFallbackTimerRef.current = null;
       }
       console.log("[🔧 V661] Essential cleanup done (always runs before guards)");
-      // 🔓 V645.2: 팬픽 카운터 증분 (guards와 무관하게 항상 실행)
-      incrementTotalCreated();
+      // 🔓 V645.2: 팬픽 카운터 증분 (guards와 무관하게 항상 실행, fanficId로 idempotent)
+      incrementTotalCreated(chatSessionIdRef.current);
       // 🛑 Step 122: "홈으로" 버튼 클릭 후에는 캐시 업데이트 차단
       if (isResettingRef.current) {
         console.log(

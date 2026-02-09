@@ -101,7 +101,7 @@ export function AddCharacterDropdown({
   compact = false,
 }: AddCharacterDropdownProps) {
   const { i18n } = useTranslation();
-  const { canAddFavorite, favRemaining, addFavorite, favorites, fanficsCreated, maxTraitsAllowed, remainingForNext, favUnlockCount, serverUnlock } = useUserPersona();
+  const { canAddFavorite, favRemaining, addFavorite, favorites, fanficsCreated, remainingForNext } = useUserPersona();
   const [isOpen, setIsOpen] = useState(false);
   const [showFavModal, setShowFavModal] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
@@ -111,7 +111,7 @@ export function AddCharacterDropdown({
 
   useEffect(() => {
     if (!isOpen) return;
-    console.log(`[UI][UNLOCK] total=${fanficsCreated} remainKeyword=${remainingForNext} remainFav=${favRemaining} nextFavAt=${serverUnlock?.nextFavUnlockAt ?? 'N/A'} unlockedFavSlots=${favUnlockCount} keywordSlots=${maxTraitsAllowed}`);
+    console.log(`[UI][UNLOCK] total=${fanficsCreated} remainKeyword=${remainingForNext} remainFav=${favRemaining} favPlusEnabled=${canAddFavorite}`);
     const handleClickOutside = (e: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
         setIsOpen(false);
