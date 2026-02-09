@@ -1,8 +1,9 @@
 import { useState, useEffect, useRef, useCallback, useMemo, type KeyboardEvent, type ChangeEvent } from "react";
 import { useTranslation } from "react-i18next";
 import i18n from "i18next";
-import { X, User, Edit3, RefreshCw, Settings2, ChevronUp, ChevronDown, Check } from "lucide-react";
+import { X, User, RefreshCw, Settings2, ChevronUp, ChevronDown, Check } from "lucide-react";
 import { AddCharacterDropdown } from '@/components/AddCharacterDropdown';
+import { EditCharacterDropdown } from '@/components/EditCharacterDropdown';
 import type { FavoriteCharacter } from '@/hooks/useUserPersona';
 import { GENRE_PRESETS, getRandomPreset, getNValueForPreset, type GenrePreset } from "@/constants/genrePresets";
 import { getAdultLabelByLanguage } from "@/lib/countryConfig";
@@ -162,6 +163,8 @@ interface MyDeluHomeProps {
   hasPersona: boolean;
   userPersona: { alias: string } | null;
   onOpenPersonaModal: () => void;
+  onEditFavorite: (fav: FavoriteCharacter) => void;
+  onAddNewFavorite: () => void;
   isGenerating?: boolean;
   isAdultOn?: boolean;
   onAdultToggle?: () => void;
@@ -174,6 +177,8 @@ export function MyDeluHome({
   hasPersona,
   userPersona,
   onOpenPersonaModal,
+  onEditFavorite,
+  onAddNewFavorite,
   isGenerating = false,
   isAdultOn = false,
   onAdultToggle,
@@ -551,32 +556,15 @@ export function MyDeluHome({
               onClick={handleCharacterCardClick}
               data-testid="button-character-header"
             >
-              {/* 왼쪽: 프로필 수정 아이콘 버튼 - 동일 너비 컨테이너 */}
-              <div className="min-w-[80px] flex justify-start">
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onOpenPersonaModal();
-                  }}
-                  className="flex items-center justify-center w-8 h-8 transition-all"
-                  style={{ 
-                    background: "rgba(255,255,255,0.08)",
-                    borderRadius: "999px",
-                    color: "#F5F1FF",
-                    boxShadow: "0 2px 8px rgba(0,0,0,0.25)"
-                  }}
-                  onMouseEnter={(e) => {
-                    e.currentTarget.style.background = "rgba(255,255,255,0.10)";
-                  }}
-                  onMouseLeave={(e) => {
-                    e.currentTarget.style.background = "rgba(255,255,255,0.06)";
-                  }}
-                  title={t("callnask:characters.editProfile")}
-                  data-testid="button-edit-profile-home"
-                >
-                  <Edit3 className="w-3.5 h-3.5" />
-                </button>
+              {/* 왼쪽: 인물 설정 드롭다운 - 동일 너비 컨테이너 */}
+              <div className="min-w-[80px] flex justify-start" onClick={(e) => e.stopPropagation()}>
+                <EditCharacterDropdown
+                  onEditMe={onOpenPersonaModal}
+                  onEditFavorite={onEditFavorite}
+                  onAddNewFavorite={onAddNewFavorite}
+                  hasPersona={hasPersona}
+                  personaAlias={userPersona?.alias}
+                />
               </div>
               
               {/* 중앙: 타이틀 - flex-1로 가운데 정렬 */}

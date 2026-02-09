@@ -20111,6 +20111,8 @@ export default function CallNAskUnified({
                 hasPersona={hasPersona}
                 userPersona={userPersona}
                 onOpenPersonaModal={() => openPersonaModalForMe()}
+                onEditFavorite={(fav) => openPersonaModalForFav(fav)}
+                onAddNewFavorite={() => openPersonaModalForNewFav()}
                 isGenerating={isWaitingForResponse}
                 isAdultOn={fanficOptions.adultContent || false}
                 onAdultToggle={handleAdultToggle}
