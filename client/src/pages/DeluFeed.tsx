@@ -4,7 +4,8 @@ import { useLocation } from "wouter";
 import { Heart, Search, Flame, Clock, ArrowLeft } from "lucide-react";
 import myDeluTextLogo from "@/assets/mydelu-text.png";
 import myDeluStarsLogo from "@/assets/mydelu-stars.png";
-import CastingBar from "@/components/CastingBar";
+import DeluCastingBar from "@/components/DeluCastingBar";
+import { type DeluCastingPrefs, loadDeluCastingPrefs } from "@/lib/deluCastingPrefs";
 import { type CastingPrefs, loadCastingPrefs, applyCasting } from "@/lib/castingPrefs";
 
 interface FeedItem {
@@ -38,6 +39,7 @@ export default function DeluFeed() {
   const [showAdult, setShowAdult] = useState(false);
   const [page, setPage] = useState(1);
   const [castingPrefs, setCastingPrefs] = useState<CastingPrefs>(() => loadCastingPrefs());
+  const [deluPrefs, setDeluPrefs] = useState<DeluCastingPrefs>(() => loadDeluCastingPrefs());
 
   const handleCastingApply = useCallback((prefs: CastingPrefs) => {
     setCastingPrefs(prefs);
@@ -282,7 +284,8 @@ export default function DeluFeed() {
           </div>
         )}
       </div>
-      <CastingBar onApply={handleCastingApply} />
+      {/* TODO apply deluPrefs to rendering */}
+      <DeluCastingBar value={deluPrefs} onChange={setDeluPrefs} />
     </div>
   );
 }

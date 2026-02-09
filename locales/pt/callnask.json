@@ -763,5 +763,14 @@
       "first_person": "Primeira pessoa",
       "omniscient": "Onisciente"
     }
+  },
+  "deluCastingBar": {
+    "title": "Barra de elenco",
+    "myTitle": "Meu tratamento",
+    "favMale": "Favorito (M)",
+    "favFemale": "Favorita (F)",
+    "favGroupMale": "Grupo favorito (M)",
+    "favGroupFemale": "Grupo favorito (F)",
+    "save": "Salvar"
   }
 }

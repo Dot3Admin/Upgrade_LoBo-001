@@ -763,5 +763,14 @@
       "first_person": "Primera persona",
       "omniscient": "Omnisciente"
     }
+  },
+  "deluCastingBar": {
+    "title": "Barra de casting",
+    "myTitle": "Mi apelativo",
+    "favMale": "Favorito (H)",
+    "favFemale": "Favorita (M)",
+    "favGroupMale": "Grupo favorito (H)",
+    "favGroupFemale": "Grupo favorito (M)",
+    "save": "Guardar"
   }
 }

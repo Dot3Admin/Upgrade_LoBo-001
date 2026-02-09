@@ -764,5 +764,14 @@
       "first_person": "一人称",
       "omniscient": "全知視点"
     }
+  },
+  "deluCastingBar": {
+    "title": "キャスティングバー",
+    "myTitle": "自分の呼称",
+    "favMale": "推し（男性）",
+    "favFemale": "推し（女性）",
+    "favGroupMale": "推しグループ（男性）",
+    "favGroupFemale": "推しグループ（女性）",
+    "save": "保存"
   }
 }

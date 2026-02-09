@@ -824,5 +824,14 @@
       "war": "Wartime",
       "past": "Past"
     }
+  },
+  "deluCastingBar": {
+    "title": "Casting Bar",
+    "myTitle": "My title",
+    "favMale": "Favorite (M)",
+    "favFemale": "Favorite (F)",
+    "favGroupMale": "Favorite group (M)",
+    "favGroupFemale": "Favorite group (F)",
+    "save": "Save"
   }
 }

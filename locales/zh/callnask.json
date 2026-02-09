@@ -763,5 +763,14 @@
       "first_person": "第一人称",
       "omniscient": "全知视角"
     }
+  },
+  "deluCastingBar": {
+    "title": "选角栏",
+    "myTitle": "我的称呼",
+    "favMale": "本命（男）",
+    "favFemale": "本命（女）",
+    "favGroupMale": "本命团体（男）",
+    "favGroupFemale": "本命团体（女）",
+    "save": "保存"
   }
 }
