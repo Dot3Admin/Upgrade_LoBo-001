@@ -9,77 +9,88 @@ const peopleI18n: Record<string, {
   optMe: string;
   optAddFav: string;
   lockRemaining: string;
-  newBadge: string;
+  unlockBadge: string;
+  favLockRow: string;
 }> = {
   ko: {
     btnLabel: '인물',
     optMe: '나',
     optAddFav: '+ 최애 추가',
-    lockRemaining: '{n}편 남음',
-    newBadge: 'NEW',
+    lockRemaining: '최애 해금까지 {n}편',
+    unlockBadge: '+1',
+    favLockRow: '다음 최애 해금까지 {n}편 남음',
   },
   en: {
     btnLabel: 'People',
     optMe: 'Me',
     optAddFav: '+ Add Favorite',
-    lockRemaining: '{n} more',
-    newBadge: 'NEW',
+    lockRemaining: '{n} to unlock fav',
+    unlockBadge: '+1',
+    favLockRow: '{n} more fanfics to unlock next favorite',
   },
   jp: {
     btnLabel: '人物',
     optMe: '私',
     optAddFav: '+ 推し追加',
-    lockRemaining: 'あと{n}作品',
-    newBadge: 'NEW',
+    lockRemaining: '推し解放まで{n}作品',
+    unlockBadge: '+1',
+    favLockRow: '次の推し解放まであと{n}作品',
   },
   zh: {
     btnLabel: '人物',
     optMe: '我',
     optAddFav: '+ 添加最爱',
-    lockRemaining: '再{n}篇',
-    newBadge: 'NEW',
+    lockRemaining: '解锁最爱还需{n}篇',
+    unlockBadge: '+1',
+    favLockRow: '下一个最爱解锁还需{n}篇',
   },
   es: {
     btnLabel: 'Personajes',
     optMe: 'Yo',
     optAddFav: '+ Añadir Favorito',
-    lockRemaining: '{n} más',
-    newBadge: 'NEW',
+    lockRemaining: '{n} para favorito',
+    unlockBadge: '+1',
+    favLockRow: '{n} fanfics más para desbloquear favorito',
   },
   pt: {
     btnLabel: 'Personagens',
     optMe: 'Eu',
     optAddFav: '+ Adicionar Favorito',
-    lockRemaining: 'Mais {n}',
-    newBadge: 'NEW',
+    lockRemaining: '{n} para favorito',
+    unlockBadge: '+1',
+    favLockRow: 'Mais {n} fanfics para desbloquear favorito',
   },
   ph: {
     btnLabel: 'People',
     optMe: 'Ako',
     optAddFav: '+ Add Favorite',
-    lockRemaining: '{n} pa',
-    newBadge: 'NEW',
+    lockRemaining: '{n} to unlock fav',
+    unlockBadge: '+1',
+    favLockRow: '{n} more fanfics to unlock next favorite',
   },
   th: {
     btnLabel: 'ตัวละคร',
     optMe: 'ฉัน',
     optAddFav: '+ เพิ่มตัวโปรด',
-    lockRemaining: 'อีก {n}',
-    newBadge: 'NEW',
+    lockRemaining: 'ปลดล็อกตัวโปรดอีก {n}',
+    unlockBadge: '+1',
+    favLockRow: 'ปลดล็อกตัวโปรดถัดไปอีก {n} เรื่อง',
   },
   hi: {
     btnLabel: 'पात्र',
     optMe: 'मैं',
     optAddFav: '+ पसंदीदा जोड़ें',
-    lockRemaining: '{n} और',
-    newBadge: 'NEW',
+    lockRemaining: 'पसंदीदा अनलॉक {n} और',
+    unlockBadge: '+1',
+    favLockRow: 'अगला पसंदीदा अनलॉक करने के लिए {n} और फैनफिक',
   },
   ru: {
     btnLabel: 'Персонажи',
     optMe: 'Я',
     optAddFav: '+ Добавить любимого',
-    lockRemaining: 'Ещё {n}',
-    newBadge: 'NEW',
+    lockRemaining: 'До разблокировки {n}',
+    unlockBadge: '+1',
+    favLockRow: 'Ещё {n} фанфиков до разблокировки любимого',
   },
 };
 
@@ -128,7 +139,7 @@ export function PeopleDropdown({
 
   useEffect(() => {
     if (!isOpen) return;
-    console.log(`${logTag} open totalFanfic=${fanficsCreated} favAddLocked=${!canAddFavorite} remainingToFav=${favRemaining} keywordSlots=${remainingForNext}`);
+    console.log(`[UI] unlock_status total=${fanficsCreated} remainingFav=${favRemaining} remainingKeyword=${remainingForNext} favUnlocked=${canAddFavorite} favUnlockCount=${favUnlockCount}`);
     const handleClickOutside = (e: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
         setIsOpen(false);
@@ -136,7 +147,7 @@ export function PeopleDropdown({
     };
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [isOpen, fanficsCreated, canAddFavorite, favRemaining, remainingForNext, logTag]);
+  }, [isOpen, fanficsCreated, canAddFavorite, favRemaining, remainingForNext, favUnlockCount, logTag]);
 
   const handleMeRowClick = useCallback(() => {
     if (!hasPersona) {
@@ -200,14 +211,21 @@ export function PeopleDropdown({
               <ChevronDown className={`w-3 h-3 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
             </>
           )}
-          {newUnlockedSlots > 0 && (
+          {canAddFavorite ? (
             <span
-              className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] flex items-center justify-center rounded-full bg-pink-500 text-white text-[10px] font-bold leading-none px-1"
+              className={`absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] flex items-center justify-center rounded-full bg-green-500 text-white text-[10px] font-bold leading-none px-1 ${newUnlockedSlots > 0 ? 'animate-pulse' : ''}`}
               data-testid="badge-people-unlock"
             >
-              {newUnlockedSlots}
+              {dt.unlockBadge}
             </span>
-          )}
+          ) : favRemaining > 0 ? (
+            <span
+              className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] flex items-center justify-center rounded-full bg-amber-500 text-white text-[10px] font-bold leading-none px-1"
+              data-testid="badge-people-remaining"
+            >
+              {favRemaining}
+            </span>
+          ) : null}
         </button>
 
         {isOpen && (
@@ -304,13 +322,13 @@ export function PeopleDropdown({
                 <Lock className="w-4 h-4 flex-shrink-0 text-slate-500" />
               )}
               <span className="font-medium">{dt.optAddFav}</span>
-              {canAddFavorite && newUnlockedSlots > 0 && (
-                <span className="ml-auto text-[10px] font-bold text-pink-400 bg-pink-500/20 px-1.5 py-0.5 rounded-full" data-testid="badge-new-fav-slot">
-                  {dt.newBadge}
+              {canAddFavorite && (
+                <span className={`ml-auto text-[10px] font-bold text-green-400 bg-green-500/20 px-1.5 py-0.5 rounded-full ${newUnlockedSlots > 0 ? 'animate-pulse' : ''}`} data-testid="badge-new-fav-slot">
+                  {dt.unlockBadge}
                 </span>
               )}
               {!canAddFavorite && (
-                <span className="ml-auto text-xs text-amber-400/70" data-testid="text-fav-lock-remaining">
+                <span className="ml-auto flex-shrink-0 text-[10px] font-bold text-amber-400 bg-amber-500/20 px-1.5 py-0.5 rounded-full" data-testid="text-fav-lock-remaining">
                   {dt.lockRemaining.replace('{n}', String(favRemaining))}
                 </span>
               )}

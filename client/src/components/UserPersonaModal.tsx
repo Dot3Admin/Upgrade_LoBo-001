@@ -93,9 +93,11 @@ const translations: Record<string, {
   unlockRemaining: string;
   unlockMaxed: string;
   slotLocked: string;
-  kwStatus: string;
-  kwNextSlot: string;
-  kwUnlocked: string;
+  kwLine1Full: string;
+  kwLine1Avail: string;
+  kwLine2Remaining: string;
+  kwLine2Ready: string;
+  kwLine2Maxed: string;
 }> = {
   ko: {
     title: '내 캐릭터 설정',
@@ -138,9 +140,11 @@ const translations: Record<string, {
     unlockRemaining: '다음 해금까지 팬픽 {n}개',
     unlockMaxed: '모든 슬롯 해금 완료!',
     slotLocked: '팬픽을 더 만들면 슬롯이 해금돼요',
-    kwStatus: '키워드: {used}/{max}개 사용 중',
-    kwNextSlot: '다음 슬롯까지 팬픽 {n}편',
-    kwUnlocked: '해금됨 ✅',
+    kwLine1Full: '키워드 {used}/{max} (꽉 참)',
+    kwLine1Avail: '키워드 {used}/{max} ({free}칸 남음)',
+    kwLine2Remaining: '다음 키워드 +1 해금까지 {n}편 남음',
+    kwLine2Ready: '지금 해금됨! 키워드를 더 추가할 수 있어요.',
+    kwLine2Maxed: '모든 키워드 해금 완료!',
   },
   en: {
     title: 'My Character Setup',
@@ -183,9 +187,11 @@ const translations: Record<string, {
     unlockRemaining: '{n} more fanfics to unlock next slot',
     unlockMaxed: 'All slots unlocked!',
     slotLocked: 'Create more fanfics to unlock slots',
-    kwStatus: 'Keywords: {used}/{max} in use',
-    kwNextSlot: 'Next slot in {n} fanfics',
-    kwUnlocked: 'Unlocked ✅',
+    kwLine1Full: 'Keywords {used}/{max} (full)',
+    kwLine1Avail: 'Keywords {used}/{max} ({free} left)',
+    kwLine2Remaining: '{n} more fanfics to unlock +1 keyword',
+    kwLine2Ready: 'Unlocked now! You can add more keywords.',
+    kwLine2Maxed: 'All keywords unlocked!',
   },
   jp: {
     title: '自分キャラ設定',
@@ -228,9 +234,11 @@ const translations: Record<string, {
     unlockRemaining: '次の解放まであと{n}作品',
     unlockMaxed: '全スロット解放済み！',
     slotLocked: '作品を作るとスロットが解放されます',
-    kwStatus: 'キーワード: {used}/{max}個使用中',
-    kwNextSlot: '次のスロットまで{n}作品',
-    kwUnlocked: '解放済み ✅',
+    kwLine1Full: 'キーワード {used}/{max} (満杯)',
+    kwLine1Avail: 'キーワード {used}/{max} (残り{free}枠)',
+    kwLine2Remaining: '次のキーワード+1解放まであと{n}作品',
+    kwLine2Ready: '解放済み！キーワードを追加できます。',
+    kwLine2Maxed: '全キーワード解放済み！',
   },
   zh: {
     title: '我的角色设置',
@@ -273,9 +281,11 @@ const translations: Record<string, {
     unlockRemaining: '再创作{n}篇即可解锁下一个',
     unlockMaxed: '所有槽位已解锁！',
     slotLocked: '创作更多同人文解锁槽位',
-    kwStatus: '关键词: {used}/{max}个使用中',
-    kwNextSlot: '下一槽位还需{n}篇',
-    kwUnlocked: '已解锁 ✅',
+    kwLine1Full: '关键词 {used}/{max}（已满）',
+    kwLine1Avail: '关键词 {used}/{max}（剩余{free}个）',
+    kwLine2Remaining: '再写{n}篇即可解锁+1关键词',
+    kwLine2Ready: '已解锁！可以添加更多关键词。',
+    kwLine2Maxed: '所有关键词已解锁！',
   },
   es: {
     title: 'Configuración de Mi Personaje',
@@ -318,9 +328,11 @@ const translations: Record<string, {
     unlockRemaining: '{n} fanfics más para desbloquear',
     unlockMaxed: '¡Todas las ranuras desbloqueadas!',
     slotLocked: 'Crea más fanfics para desbloquear',
-    kwStatus: 'Palabras clave: {used}/{max} en uso',
-    kwNextSlot: 'Siguiente ranura en {n} fanfics',
-    kwUnlocked: 'Desbloqueado ✅',
+    kwLine1Full: 'Palabras clave {used}/{max} (lleno)',
+    kwLine1Avail: 'Palabras clave {used}/{max} ({free} restantes)',
+    kwLine2Remaining: '{n} fanfics más para desbloquear +1 palabra clave',
+    kwLine2Ready: '¡Desbloqueado! Puedes añadir más palabras clave.',
+    kwLine2Maxed: '¡Todas las palabras clave desbloqueadas!',
   },
   pt: {
     title: 'Configuração do Meu Personagem',
@@ -363,9 +375,11 @@ const translations: Record<string, {
     unlockRemaining: 'Mais {n} fanfics para desbloquear',
     unlockMaxed: 'Todos os slots desbloqueados!',
     slotLocked: 'Crie mais fanfics para desbloquear',
-    kwStatus: 'Palavras-chave: {used}/{max} em uso',
-    kwNextSlot: 'Próximo slot em {n} fanfics',
-    kwUnlocked: 'Desbloqueado ✅',
+    kwLine1Full: 'Palavras-chave {used}/{max} (cheio)',
+    kwLine1Avail: 'Palavras-chave {used}/{max} ({free} restantes)',
+    kwLine2Remaining: 'Mais {n} fanfics para desbloquear +1 palavra-chave',
+    kwLine2Ready: 'Desbloqueado! Você pode adicionar mais palavras-chave.',
+    kwLine2Maxed: 'Todas as palavras-chave desbloqueadas!',
   },
   ph: {
     title: 'My Character Setup',
@@ -408,9 +422,11 @@ const translations: Record<string, {
     unlockRemaining: '{n} pang fanfic para ma-unlock',
     unlockMaxed: 'Lahat ng slots na-unlock na!',
     slotLocked: 'Gumawa ng mas maraming fanfic para ma-unlock',
-    kwStatus: 'Keywords: {used}/{max} in use',
-    kwNextSlot: 'Next slot in {n} fanfics',
-    kwUnlocked: 'Unlocked ✅',
+    kwLine1Full: 'Keywords {used}/{max} (full)',
+    kwLine1Avail: 'Keywords {used}/{max} ({free} left)',
+    kwLine2Remaining: '{n} more fanfics to unlock +1 keyword',
+    kwLine2Ready: 'Unlocked now! You can add more keywords.',
+    kwLine2Maxed: 'All keywords unlocked!',
   },
   th: {
     title: 'ตั้งค่าตัวละครของฉัน',
@@ -453,9 +469,11 @@ const translations: Record<string, {
     unlockRemaining: 'อีก {n} เรื่องจะปลดล็อกสล็อตถัดไป',
     unlockMaxed: 'ปลดล็อกทุกสล็อตแล้ว!',
     slotLocked: 'สร้างแฟนฟิคเพิ่มเพื่อปลดล็อก',
-    kwStatus: 'คีย์เวิร์ด: {used}/{max} ใช้งานอยู่',
-    kwNextSlot: 'สล็อตถัดไปอีก {n} เรื่อง',
-    kwUnlocked: 'ปลดล็อกแล้ว ✅',
+    kwLine1Full: 'คีย์เวิร์ด {used}/{max} (เต็ม)',
+    kwLine1Avail: 'คีย์เวิร์ด {used}/{max} (เหลือ {free} ช่อง)',
+    kwLine2Remaining: 'อีก {n} เรื่องเพื่อปลดล็อกคีย์เวิร์ด +1',
+    kwLine2Ready: 'ปลดล็อกแล้ว! เพิ่มคีย์เวิร์ดได้เลย',
+    kwLine2Maxed: 'ปลดล็อกคีย์เวิร์ดทั้งหมดแล้ว!',
   },
   hi: {
     title: 'मेरा कैरेक्टर सेटअप',
@@ -498,9 +516,11 @@ const translations: Record<string, {
     unlockRemaining: 'अगला स्लॉट खोलने के लिए {n} और फैनफिक',
     unlockMaxed: 'सभी स्लॉट खुल गए!',
     slotLocked: 'और फैनफिक बनाकर स्लॉट खोलें',
-    kwStatus: 'कीवर्ड: {used}/{max} उपयोग में',
-    kwNextSlot: 'अगला स्लॉट {n} फैनफिक में',
-    kwUnlocked: 'अनलॉक ✅',
+    kwLine1Full: 'कीवर्ड {used}/{max} (भरा हुआ)',
+    kwLine1Avail: 'कीवर्ड {used}/{max} ({free} बाकी)',
+    kwLine2Remaining: 'अगला कीवर्ड +1 अनलॉक करने के लिए {n} और फैनफिक',
+    kwLine2Ready: 'अनलॉक हो गया! आप और कीवर्ड जोड़ सकते हैं।',
+    kwLine2Maxed: 'सभी कीवर्ड अनलॉक!',
   },
   ru: {
     title: 'Настройка моего персонажа',
@@ -543,9 +563,11 @@ const translations: Record<string, {
     unlockRemaining: 'Ещё {n} фанфиков до следующего слота',
     unlockMaxed: 'Все слоты разблокированы!',
     slotLocked: 'Создавайте фанфики, чтобы разблокировать',
-    kwStatus: 'Ключевые слова: {used}/{max} используется',
-    kwNextSlot: 'Следующий слот через {n} фанфиков',
-    kwUnlocked: 'Разблокировано ✅',
+    kwLine1Full: 'Ключевые слова {used}/{max} (полно)',
+    kwLine1Avail: 'Ключевые слова {used}/{max} (осталось {free})',
+    kwLine2Remaining: 'Ещё {n} фанфиков до разблокировки +1 ключевого слова',
+    kwLine2Ready: 'Разблокировано! Можно добавить ещё ключевые слова.',
+    kwLine2Maxed: 'Все ключевые слова разблокированы!',
   },
 };
 
@@ -621,10 +643,10 @@ export function UserPersonaModal({ open, onOpenChange, mode = 'me', initialName,
         if (persona.alias || (persona.personalityTraits && persona.personalityTraits.length > 0)) {
           console.log('[B1-MODAL] Loaded from storage:', { alias: persona.alias, traitsCount: persona.personalityTraits?.length || 0 });
         }
-        console.log(`[UI][KW] person=me total=${fanficsCreated} keywordUsed=${persona.personalityTraits?.length || 0} keywordMax=${maxTraitsAllowed} remaining=${remainingForNext}`);
+        console.log(`[UI] keyword_gate used=${persona.personalityTraits?.length || 0} slots=${maxTraitsAllowed} remainingToNextKeyword=${remainingForNext}`);
         setTimeout(() => aliasInputRef.current?.focus(), 200);
       } else {
-        console.log(`[UI][KW] person=fav:${initialName || '?'} total=${fanficsCreated} keywordUsed=${initialTraits?.length || 0} keywordMax=${maxTraitsAllowed} remaining=${remainingForNext}`);
+        console.log(`[UI] keyword_gate used=${initialTraits?.length || 0} slots=${maxTraitsAllowed} remainingToNextKeyword=${remainingForNext}`);
         setTimeout(() => nameInputRef.current?.focus(), 200);
       }
     } else {
@@ -662,7 +684,7 @@ export function UserPersonaModal({ open, onOpenChange, mode = 'me', initialName,
 
     const effectiveMax = Math.min(maxTraitsAllowed, MAX_TRAITS_ABSOLUTE);
     if (traits.length >= effectiveMax) {
-      setTraitError(traits.length >= MAX_TRAITS_ABSOLUTE ? t.maxReached : t.slotLocked);
+      setTraitError(traits.length >= MAX_TRAITS_ABSOLUTE ? t.maxReached : t.kwLine2Remaining.replace('{n}', String(remainingForNext)));
       return;
     }
 
@@ -943,26 +965,28 @@ export function UserPersonaModal({ open, onOpenChange, mode = 'me', initialName,
                 <p data-testid="text-persona-trait-error" className="text-red-400/80 text-xs mt-1">{traitError}</p>
               )}
 
-              <div className="flex items-center flex-wrap gap-x-2 gap-y-1 px-3 py-2 mt-2 rounded-xl bg-slate-800/60 border border-slate-700/50" data-testid="persona-unlock-info">
+              <div className="flex flex-col gap-1 px-3 py-2.5 mt-2 rounded-xl bg-slate-800/60 border border-slate-700/50" data-testid="persona-unlock-info">
                 <div className="flex items-center gap-1.5">
-                  {effectiveMax >= MAX_TRAITS_ABSOLUTE ? (
-                    <Unlock className="w-3.5 h-3.5 text-green-400" />
-                  ) : (
+                  {traits.length >= effectiveMax ? (
                     <Lock className="w-3.5 h-3.5 text-amber-400" />
+                  ) : (
+                    <Unlock className="w-3.5 h-3.5 text-green-400" />
                   )}
-                  <span className="text-xs text-slate-300">
-                    {t.kwStatus.replace('{used}', String(traits.length)).replace('{max}', String(effectiveMax))}
+                  <span className="text-xs text-slate-200 font-medium" data-testid="text-kw-line1">
+                    {traits.length >= effectiveMax
+                      ? t.kwLine1Full.replace('{used}', String(traits.length)).replace('{max}', String(effectiveMax))
+                      : t.kwLine1Avail.replace('{used}', String(traits.length)).replace('{max}', String(effectiveMax)).replace('{free}', String(effectiveMax - traits.length))
+                    }
                   </span>
                 </div>
-                <span className="text-xs text-slate-600">·</span>
-                <div className="text-xs">
+                <div className="text-xs pl-5" data-testid="text-kw-line2">
                   {effectiveMax >= MAX_TRAITS_ABSOLUTE ? (
-                    <span className="text-green-400/80" data-testid="text-unlock-maxed">{t.unlockMaxed}</span>
+                    <span className="text-green-400/90">{t.kwLine2Maxed}</span>
                   ) : remainingForNext <= 0 ? (
-                    <span className="text-green-400/80" data-testid="text-unlock-ready">{t.kwUnlocked}</span>
+                    <span className="text-green-400/90">{t.kwLine2Ready}</span>
                   ) : (
-                    <span className="text-amber-400/80" data-testid="text-unlock-remaining">
-                      {t.kwNextSlot.replace('{n}', String(remainingForNext))}
+                    <span className="text-amber-400/80">
+                      {t.kwLine2Remaining.replace('{n}', String(remainingForNext))}
                     </span>
                   )}
                 </div>
