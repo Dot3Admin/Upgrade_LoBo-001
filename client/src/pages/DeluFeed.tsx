@@ -1,9 +1,11 @@
-import { useState } from "react";
+import { useState, useCallback } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { Heart, Search, Flame, Clock, ArrowLeft } from "lucide-react";
 import myDeluTextLogo from "@/assets/mydelu-text.png";
 import myDeluStarsLogo from "@/assets/mydelu-stars.png";
+import CastingBar from "@/components/CastingBar";
+import { type CastingPrefs, loadCastingPrefs, applyCasting } from "@/lib/castingPrefs";
 
 interface FeedItem {
   shareId: string;
@@ -35,6 +37,11 @@ export default function DeluFeed() {
   const [searchQuery, setSearchQuery] = useState('');
   const [showAdult, setShowAdult] = useState(false);
   const [page, setPage] = useState(1);
+  const [castingPrefs, setCastingPrefs] = useState<CastingPrefs>(() => loadCastingPrefs());
+
+  const handleCastingApply = useCallback((prefs: CastingPrefs) => {
+    setCastingPrefs(prefs);
+  }, []);
 
   const sortMap: Record<FilterType, SortType> = {
     all: 'popular',
@@ -234,7 +241,7 @@ export default function DeluFeed() {
                       </span>
                     )}
                     <h3 className="text-[15px] font-semibold text-purple-100 truncate group-hover:text-purple-50">
-                      {item.title}
+                      {applyCasting(item.title, castingPrefs)}
                     </h3>
                   </div>
                   <p className="text-xs text-purple-400/50 mb-1.5">{item.penName}</p>
@@ -275,6 +282,7 @@ export default function DeluFeed() {
           </div>
         )}
       </div>
+      <CastingBar onApply={handleCastingApply} />
     </div>
   );
 }
