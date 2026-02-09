@@ -7,6 +7,7 @@ import myDeluStarsLogo from "@/assets/mydelu-stars.png";
 import DeluCastingBar from "@/components/DeluCastingBar";
 import { type DeluCastingPrefs, loadDeluCastingPrefs } from "@/lib/deluCastingPrefs";
 import { type CastingPrefs, loadCastingPrefs, applyCasting } from "@/lib/castingPrefs";
+import { KPOP_GROUPS } from "@shared/kpopGroups";
 
 interface FeedItem {
   shareId: string;
@@ -32,55 +33,66 @@ interface FeedResponse {
 type SortType = 'popular' | 'latest';
 type FilterType = 'all' | 'trending' | 'latest';
 
-const FEMALE_GROUPS = /\b(TWICE|BLACKPINK|AESPA|IVE|NEWJEANS|NJ|SNSD|SES)\b/i;
-const MALE_GROUPS = /\b(BTS|EXO|NCT|SEVENTEEN|GOT7)\b/i;
-const KR_FEMALE_GROUPS: Record<string, boolean> = { '트와이스': true, '블랙핑크': true, '에스파': true, '아이브': true, '뉴진스': true, '소녀시대': true };
-const KR_MALE_GROUPS: Record<string, boolean> = { '방탄소년단': true, '엑소': true, '세븐틴': true, '갓세븐': true };
-const KR_FEMALE_NAMES: Record<string, boolean> = { '장원영': true, '유진': true, '카리나': true, '윈터': true, '민지': true, '하니': true, '해린': true };
-const KR_MALE_NAMES: Record<string, boolean> = { '정국': true, '뷔': true, '지민': true, '태형': true, '민윤기': true };
+type Gender = 'male' | 'female';
+const groupTokenMap: Map<string, Gender> = new Map();
+const memberTokenMap: Map<string, Gender> = new Map();
+
+for (const g of KPOP_GROUPS) {
+  const gen = g.gender as Gender;
+  groupTokenMap.set(g.name, gen);
+  if (g.nameEn) groupTokenMap.set(g.nameEn, gen);
+  for (const a of g.aliases) groupTokenMap.set(a, gen);
+
+  for (const m of g.members) {
+    memberTokenMap.set(m.name, gen);
+    if (m.nameEn) memberTokenMap.set(m.nameEn, gen);
+    if (m.aliases) {
+      for (const a of m.aliases) memberTokenMap.set(a, gen);
+    }
+  }
+}
+
+const groupTokensByLen = [...groupTokenMap.entries()].sort((a, b) => b[0].length - a[0].length);
+const memberTokensByLen = [...memberTokenMap.entries()].sort((a, b) => b[0].length - a[0].length);
 
 function applyDeluCasting(text: string | null | undefined, prefs: DeluCastingPrefs): string {
   if (!text) return '';
   let t = text;
 
-  // 1a. Replace romanized self-insert "MINSOO" with myTitle
+  // (a) 내 이름 토큰: MINSOO/minsoo/민수 → myTitle
   if (prefs.myTitle) {
-    t = t.replace(/\bMINSOO\b/g, prefs.myTitle);
-  }
-
-  // 1b. Replace "나(민수)" / "나[민수]" parenthesized self-insert patterns
-  if (prefs.myTitle) {
+    t = t.replace(/\bMINSOO\b/gi, prefs.myTitle);
+    t = t.replaceAll('민수', prefs.myTitle);
     t = t.replace(/나\(([^)]+)\)/g, `나(${prefs.myTitle})`);
     t = t.replace(/나\[([^\]]+)\]/g, `나[${prefs.myTitle}]`);
-  }
-
-  // 1c. Replace standalone "나," / "나 " at start with "나(myTitle),"/" "
-  if (prefs.myTitle) {
     t = t.replace(/^나,/, `나(${prefs.myTitle}),`);
     t = t.replace(/^나\s/, `나(${prefs.myTitle}) `);
   }
 
-  // 2. Replace romanized group names
-  if (prefs.favGroupFemale) t = t.replace(FEMALE_GROUPS, prefs.favGroupFemale);
-  if (prefs.favGroupMale) t = t.replace(MALE_GROUPS, prefs.favGroupMale);
-
-  // 3. Replace Korean group names
-  for (const g of Object.keys(KR_FEMALE_GROUPS)) {
-    if (prefs.favGroupFemale) t = t.replaceAll(g, prefs.favGroupFemale);
-  }
-  for (const g of Object.keys(KR_MALE_GROUPS)) {
-    if (prefs.favGroupMale) t = t.replaceAll(g, prefs.favGroupMale);
+  // (b) 그룹명 치환 (긴 토큰부터 매칭)
+  for (const [token, gender] of groupTokensByLen) {
+    const replacement = gender === 'female' ? prefs.favGroupFemale : prefs.favGroupMale;
+    if (!replacement) continue;
+    const re = new RegExp(token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+    t = t.replace(re, replacement);
   }
 
-  // 4. Replace Korean individual names
-  for (const n of Object.keys(KR_FEMALE_NAMES)) {
-    if (prefs.favFemale) t = t.replaceAll(n, prefs.favFemale);
-  }
-  for (const n of Object.keys(KR_MALE_NAMES)) {
-    if (prefs.favMale) t = t.replaceAll(n, prefs.favMale);
+  // (c) 멤버명 치환 (긴 토큰부터 매칭)
+  for (const [token, gender] of memberTokensByLen) {
+    if (token.length < 2) continue;
+    const replacement = gender === 'female' ? prefs.favFemale : prefs.favMale;
+    if (!replacement) continue;
+    const re = new RegExp(token.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi');
+    t = t.replace(re, replacement);
   }
 
   return t;
+}
+
+const KNOWN_KPOP_TOKENS = ['트와이스', '블랙핑크', '정국', '유진', '장원영', '에스파', '뉴진스', '방탄소년단', '윈터', '카리나', '민지', '하니'];
+function checkRemainingTokens(text: string, prefs: DeluCastingPrefs): string[] {
+  const prefsValues = new Set([prefs.myTitle, prefs.favMale, prefs.favFemale, prefs.favGroupMale, prefs.favGroupFemale].filter(Boolean));
+  return KNOWN_KPOP_TOKENS.filter(tok => text.includes(tok) && !prefsValues.has(tok));
 }
 
 export default function DeluFeed() {
@@ -124,10 +136,14 @@ export default function DeluFeed() {
     title: item.title.replace(/\{\{[^}]+\}\}/g, '○○').replace(/\s+/g, ' ').trim(),
   }));
   if (import.meta.env.DEV && items.length > 0) {
-    const s = items[0];
-    console.log('[DEV-DIAG] 첫 카드 원본 필드:', { title: s.title, penName: s.penName, genre: s.genre });
     console.log('[DEV-DIAG] deluPrefs:', deluPrefs);
-    console.log('[DEV-DIAG] 치환 후 title:', applyDeluCasting(applyCasting(s.title, castingPrefs), deluPrefs));
+    console.log('[DEV-DIAG] groupTokenMap size:', groupTokenMap.size, '| memberTokenMap size:', memberTokenMap.size);
+    items.slice(0, 10).forEach((s, i) => {
+      const before = s.title;
+      const after = applyDeluCasting(applyCasting(before, castingPrefs), deluPrefs);
+      const remaining = checkRemainingTokens(after, deluPrefs);
+      console.log(`[DEV-DIAG] #${i} 치환전="${before}" → 치환후="${after}" 잔존=[${remaining.join(',')}]`);
+    });
   }
   const filteredItems = showAdult ? items : items.filter(item => !item.isAdult);
 
