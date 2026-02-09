@@ -441,6 +441,7 @@ export function UserPersonaModal({ open, onOpenChange }: UserPersonaModalProps) 
   }, []);
 
   const handleTraitKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.nativeEvent.isComposing) return;
     if (e.key === 'Enter' || e.key === ',' || e.key === 'Tab') {
       e.preventDefault();
       addTrait();
@@ -448,6 +449,7 @@ export function UserPersonaModal({ open, onOpenChange }: UserPersonaModalProps) 
   };
 
   const handleAliasKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.nativeEvent.isComposing) return;
     if (e.key === 'Enter') {
       e.preventDefault();
       traitInputRef.current?.focus();
