@@ -6,6 +6,7 @@ export interface DeluCastingPrefs {
   favFemale: string;
   favGroupMale: string;
   favGroupFemale: string;
+  personalityTraits: string[];
   updatedAt: number;
 }
 
@@ -15,6 +16,7 @@ const EMPTY: DeluCastingPrefs = {
   favFemale: '',
   favGroupMale: '',
   favGroupFemale: '',
+  personalityTraits: [],
   updatedAt: Date.now(),
 };
 
@@ -29,6 +31,9 @@ export function loadDeluCastingPrefs(): DeluCastingPrefs {
       favFemale: typeof parsed.favFemale === 'string' ? parsed.favFemale : '',
       favGroupMale: typeof parsed.favGroupMale === 'string' ? parsed.favGroupMale : '',
       favGroupFemale: typeof parsed.favGroupFemale === 'string' ? parsed.favGroupFemale : '',
+      personalityTraits: Array.isArray(parsed.personalityTraits)
+        ? parsed.personalityTraits.filter((t: unknown) => typeof t === 'string' && t.length > 0)
+        : [],
       updatedAt: typeof parsed.updatedAt === 'number' ? parsed.updatedAt : Date.now(),
     };
   } catch {
@@ -40,6 +45,20 @@ export function saveDeluCastingPrefs(prefs: DeluCastingPrefs): void {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...prefs, updatedAt: Date.now() }));
   } catch {
-    // silent fail
+    try {
+      document.cookie = `deluCastingPrefs=${encodeURIComponent(JSON.stringify(prefs))};path=/;max-age=31536000;SameSite=Lax`;
+    } catch {
+      // silent fail
+    }
   }
 }
+
+export function isValidTraitWord(word: string): boolean {
+  const trimmed = word.trim();
+  if (!trimmed) return false;
+  if (/\s/.test(trimmed)) return false;
+  if (trimmed.length > 20) return false;
+  return true;
+}
+
+export const MAX_TRAITS = 10;

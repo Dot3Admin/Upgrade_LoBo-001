@@ -1,6 +1,7 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { X, Sparkles, Save } from "lucide-react";
 import { type DeluCastingPrefs, loadDeluCastingPrefs, saveDeluCastingPrefs } from "@/lib/deluCastingPrefs";
+import PersonalityChipEditor from "./PersonalityChipEditor";
 
 const LABELS: Record<string, Record<string, string>> = {
   ko: { title: '캐스팅 바', myTitle: '내 호칭', favMale: '최애 남', favFemale: '최애 여', favGroupMale: '최애 그룹(남)', favGroupFemale: '최애 그룹(여)', save: '저장' },
@@ -13,6 +14,10 @@ const LABELS: Record<string, Record<string, string>> = {
   de: { title: 'Casting-Leiste', myTitle: 'Meine Anrede', favMale: 'Favorit (M)', favFemale: 'Favoritin (W)', favGroupMale: 'Lieblingsgruppe (M)', favGroupFemale: 'Lieblingsgruppe (W)', save: 'Speichern' },
   pt: { title: 'Barra de elenco', myTitle: 'Meu tratamento', favMale: 'Favorito (M)', favFemale: 'Favorita (F)', favGroupMale: 'Grupo favorito (M)', favGroupFemale: 'Grupo favorito (F)', save: 'Salvar' },
   vi: { title: 'Thanh phân vai', myTitle: 'Cách gọi tôi', favMale: 'Thần tượng (Nam)', favFemale: 'Thần tượng (Nữ)', favGroupMale: 'Nhóm yêu thích (Nam)', favGroupFemale: 'Nhóm yêu thích (Nữ)', save: 'Lưu' },
+  ph: { title: 'Casting Bar', myTitle: 'Aking titulo', favMale: 'Paborito (L)', favFemale: 'Paborito (B)', favGroupMale: 'Paboritong grupo (L)', favGroupFemale: 'Paboritong grupo (B)', save: 'I-save' },
+  th: { title: 'แถบแคสติ้ง', myTitle: 'ชื่อเรียกฉัน', favMale: 'ตัวเต็ง (ชาย)', favFemale: 'ตัวเต็ง (หญิง)', favGroupMale: 'กลุ่มโปรด (ชาย)', favGroupFemale: 'กลุ่มโปรด (หญิง)', save: 'บันทึก' },
+  hi: { title: 'कास्टिंग बार', myTitle: 'मेरा शीर्षक', favMale: 'पसंदीदा (पुरुष)', favFemale: 'पसंदीदा (महिला)', favGroupMale: 'पसंदीदा समूह (पुरुष)', favGroupFemale: 'पसंदीदा समूह (महिला)', save: 'सहेजें' },
+  ru: { title: 'Панель кастинга', myTitle: 'Моё обращение', favMale: 'Фаворит (М)', favFemale: 'Фаворит (Ж)', favGroupMale: 'Любимая группа (М)', favGroupFemale: 'Любимая группа (Ж)', save: 'Сохранить' },
 };
 
 function getLabels(): Record<string, string> {
@@ -35,12 +40,22 @@ export default function DeluCastingBar({ value, onChange }: DeluCastingBarProps)
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState<DeluCastingPrefs>(value);
   const [labels] = useState(getLabels);
+  const [titleDone, setTitleDone] = useState(false);
+  const myTitleRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
-    if (open) setForm(value);
+    if (open) {
+      setForm(value);
+      setTitleDone(!!value.myTitle);
+      setTimeout(() => {
+        if (!value.myTitle && myTitleRef.current) {
+          myTitleRef.current.focus();
+        }
+      }, 200);
+    }
   }, [open, value]);
 
-  const hasPrefs = form.myTitle || form.favMale || form.favFemale || form.favGroupMale || form.favGroupFemale;
+  const hasPrefs = form.myTitle || form.favMale || form.favFemale || form.favGroupMale || form.favGroupFemale || form.personalityTraits.length > 0;
 
   const handleSave = useCallback(() => {
     saveDeluCastingPrefs(form);
@@ -48,12 +63,24 @@ export default function DeluCastingBar({ value, onChange }: DeluCastingBarProps)
     setOpen(false);
   }, [form, onChange]);
 
-  const updateField = (key: keyof Omit<DeluCastingPrefs, 'updatedAt'>, val: string) => {
+  const updateField = (key: keyof Omit<DeluCastingPrefs, 'updatedAt' | 'personalityTraits'>, val: string) => {
     setForm(prev => ({ ...prev, [key]: val }));
   };
 
-  const fields: { key: keyof Omit<DeluCastingPrefs, 'updatedAt'>; labelKey: string; placeholder: string; max: number }[] = [
-    { key: 'myTitle', labelKey: 'myTitle', placeholder: '예: 오빠, 자기, 언니', max: 20 },
+  const handleTitleCommit = () => {
+    if (form.myTitle.trim()) {
+      setTitleDone(true);
+    }
+  };
+
+  const handleTitleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter') {
+      e.preventDefault();
+      handleTitleCommit();
+    }
+  };
+
+  const fields: { key: keyof Omit<DeluCastingPrefs, 'updatedAt' | 'personalityTraits'>; labelKey: string; placeholder: string; max: number }[] = [
     { key: 'favMale', labelKey: 'favMale', placeholder: '예: 차은우, 정국', max: 30 },
     { key: 'favFemale', labelKey: 'favFemale', placeholder: '예: 윈터, 카리나', max: 30 },
     { key: 'favGroupMale', labelKey: 'favGroupMale', placeholder: '예: BTS, 세븐틴', max: 30 },
@@ -81,7 +108,7 @@ export default function DeluCastingBar({ value, onChange }: DeluCastingBarProps)
           />
           <div
             data-testid="delu-casting-sheet"
-            className="fixed bottom-0 left-0 right-0 z-50 rounded-t-2xl border-t border-purple-700/40 px-5 pt-5 pb-8 animate-in slide-in-from-bottom duration-200"
+            className="fixed bottom-0 left-0 right-0 z-50 rounded-t-2xl border-t border-purple-700/40 px-5 pt-5 pb-8 animate-in slide-in-from-bottom duration-200 max-h-[85vh] overflow-y-auto"
             style={{ background: 'linear-gradient(180deg, #1e0f35 0%, #140a24 100%)' }}
           >
             <div className="flex items-center justify-between mb-5">
@@ -96,6 +123,28 @@ export default function DeluCastingBar({ value, onChange }: DeluCastingBarProps)
             </div>
 
             <div className="space-y-3">
+              <label className="block">
+                <span className="text-purple-300/70 text-xs mb-1 block">{labels['myTitle']}</span>
+                <input
+                  ref={myTitleRef}
+                  data-testid="input-delu-myTitle"
+                  type="text"
+                  maxLength={20}
+                  value={form.myTitle}
+                  onChange={e => updateField('myTitle', e.target.value)}
+                  onBlur={handleTitleCommit}
+                  onKeyDown={handleTitleKeyDown}
+                  placeholder="예: 오빠, 자기, 언니"
+                  className="w-full px-3 py-2.5 rounded-xl bg-purple-950/50 border border-purple-800/30 text-purple-100 placeholder-purple-500/40 text-sm focus:outline-none focus:border-purple-500/50 focus:ring-1 focus:ring-purple-500/30"
+                />
+              </label>
+
+              <PersonalityChipEditor
+                traits={form.personalityTraits}
+                onChange={(traits) => setForm(prev => ({ ...prev, personalityTraits: traits }))}
+                autoFocus={titleDone && form.personalityTraits.length === 0}
+              />
+
               {fields.map(f => (
                 <label key={f.key} className="block">
                   <span className="text-purple-300/70 text-xs mb-1 block">{labels[f.labelKey]}</span>

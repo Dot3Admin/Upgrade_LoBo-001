@@ -14445,6 +14445,7 @@ export default function CallNAskUnified({
             // V648.1: 콘텐츠 생성 경로 - title 생성 보장, rawTitle 존재 시 스킵
             isContentCreation: true,
             skipTitleIfProvided: !!generatedTitle,
+            personalityTraits: (() => { try { const p = JSON.parse(localStorage.getItem('deluCastingPrefs_v1') || '{}'); return Array.isArray(p.personalityTraits) ? p.personalityTraits : []; } catch { return []; } })(),
           }),
         });
         

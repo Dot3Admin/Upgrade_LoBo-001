@@ -9507,7 +9507,7 @@ Fix ALL violations above. Strictly adhere to the blueprint constraints.`;
       const { 
         characters, topic, genre, embedCode, existingFields, emptyFields, emptyDropdowns, 
         languageCode, adultContent, adultIntensity,
-        isContentCreation, skipTitleIfProvided 
+        isContentCreation, skipTitleIfProvided, personalityTraits 
       } = req.body;
       
       console.log(`[🎬 V126.0 + V521.3] Scenario suggest request:`, { 
@@ -9646,6 +9646,7 @@ This is a strict requirement - do NOT use any other language for the content.
 Characters: ${characterList}
 Topic/Situation: ${topicDesc}
 Genre: ${genre || 'General'}
+${Array.isArray(personalityTraits) && personalityTraits.length > 0 ? `\nUser Personality Traits: ${personalityTraits.join(", ")}\nPlease subtly reflect these personality traits in the story - weave them into character dynamics and plot naturally.` : ""}
 ${adultContent ? `
 [🔞 V300 ADULT MODE ACTIVATED${adultIntensity === 'v300' ? ' - High Intensity (Sensory 300%)' : ''}]
 This is adult-only content. Actively reflect the following elements in coreSituation and plot:
