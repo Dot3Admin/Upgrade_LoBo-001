@@ -408,10 +408,19 @@ export default function AuthPage() {
            background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)'
          }}>
       <div className="w-full max-w-lg mx-auto">
-        {/* myDelu Button Only */}
-        <div className="bg-white rounded-3xl shadow-2xl overflow-hidden px-16 py-20">
-          <div className="flex justify-center">
+        {/* myDelu + Feed Buttons */}
+        <div className="bg-white rounded-3xl shadow-2xl overflow-hidden px-16 py-16">
+          <div className="flex flex-col items-center gap-4">
             <CallNAskRoomsDropdown />
+            <Link href="/callnask/feed">
+              <Button 
+                variant="outline" 
+                className="border-gray-300 hover:bg-gray-50 px-12 py-8 rounded-2xl shadow-lg hover:shadow-xl transition-all duration-300"
+                data-testid="button-feed"
+              >
+                <span className="text-4xl font-semibold">게시판</span>
+              </Button>
+            </Link>
           </div>
         </div>
       </div>
