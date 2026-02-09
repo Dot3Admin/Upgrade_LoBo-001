@@ -145,6 +145,14 @@ function ChatSSEProvider() {
   return null;
 }
 
+function CallNAskRedirect() {
+  const [, setLoc] = useLocation();
+  useEffect(() => {
+    setLoc("/callnask/3a4ab044-62de-4ddc-9a06-ae886e022fa0");
+  }, [setLoc]);
+  return null;
+}
+
 function MobileHomeRouter() {
   const { data: user } = useQuery<any>({ queryKey: ["/api/user"] });
   const isAdmin =
@@ -170,10 +178,10 @@ function Router() {
       window.location.hostname === "mydelu.ai" ||
       window.location.hostname === "www.mydelu.ai");
 
-  // summonchat.com 도메인에서 루트로 접속하면 /callnask로 리다이렉트
+  // summonchat.com / mydelu.ai 도메인에서 루트 또는 /callnask 접속 시 고정 시나리오로 이동
   useEffect(() => {
-    if (isSummonDomain && location === "/") {
-      setLocation("/callnask/");
+    if (isSummonDomain && (location === "/" || location === "/callnask" || location === "/callnask/")) {
+      setLocation("/callnask/3a4ab044-62de-4ddc-9a06-ae886e022fa0");
     }
   }, [isSummonDomain, location, setLocation]);
 
@@ -251,13 +259,7 @@ function Router() {
         </Route>
         <Route path="/share/:shareId">{() => <SharePage />}</Route>
         <Route path="/profile/:uuid">{() => <ProfilePage />}</Route>
-        <Route path="/callnask">
-          {() => (
-            <Suspense fallback={null}>
-              <LazyCallNAskPage />
-            </Suspense>
-          )}
-        </Route>
+        <Route path="/callnask" component={CallNAskRedirect} />
         <Route path="/callnask/feed">
           {() => (
             <Suspense fallback={null}>
@@ -342,9 +344,8 @@ function Router() {
             </Route>
             <Route path="/">
               {() => {
-                // summonchat.com 도메인에서는 /callnask로 리다이렉트 (로그인 필요 없음)
                 if (isSummonDomain) {
-                  window.location.replace("/callnask");
+                  window.location.replace("/callnask/3a4ab044-62de-4ddc-9a06-ae886e022fa0");
                 } else {
                   window.location.replace("/auth");
                 }
