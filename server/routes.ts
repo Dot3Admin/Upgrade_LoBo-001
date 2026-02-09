@@ -188,6 +188,7 @@ import {
 } from './services/palantirInsightService';
 import { translateChatHistory } from './services/palantirTranslationService';
 import { analyzeCharacters } from './services/characterAnalyzer';
+import { incrementDeviceFanficCount, getDeviceUnlockState, setDeviceFanficCount } from './services/unlockCalculator';
 import { collectEvent, getDashboardData, runDailyAggregation } from './analyticsV2Service';
 import type { TrafficQuality, GeoMode } from '@shared/schema';
 import { enforcePingPongTurns } from './utils/v49PingPongGuard';
@@ -27169,6 +27170,52 @@ ${message || `Tell me about ${ticker}.`}
     } catch (error: any) {
       console.error('[🎨 MyDelu V680.8] AI Fields generation failed:', error);
       res.status(500).json({ success: false, error: error.message });
+    }
+  });
+
+  // ========================================
+  // 🔓 Device Fanfic Count & Unlock State (SSOT)
+  // ========================================
+
+  app.post('/api/device-fanfic-count/increment', async (req: any, res) => {
+    try {
+      const { deviceId } = req.body;
+      if (!deviceId || typeof deviceId !== 'string') {
+        return res.status(400).json({ ok: false, error: 'deviceId is required' });
+      }
+      const result = await incrementDeviceFanficCount(deviceId);
+      res.json(result);
+    } catch (error: any) {
+      console.error('[COUNT][SERVER] increment error:', error);
+      res.status(500).json({ ok: false, error: error.message });
+    }
+  });
+
+  app.get('/api/device-fanfic-count/:deviceId', async (req: any, res) => {
+    try {
+      const { deviceId } = req.params;
+      if (!deviceId) {
+        return res.status(400).json({ ok: false, error: 'deviceId is required' });
+      }
+      const result = await getDeviceUnlockState(deviceId);
+      res.json(result);
+    } catch (error: any) {
+      console.error('[COUNT][SERVER] get count error:', error);
+      res.status(500).json({ ok: false, error: error.message });
+    }
+  });
+
+  app.post('/api/device-fanfic-count/sync', async (req: any, res) => {
+    try {
+      const { deviceId, localCount } = req.body;
+      if (!deviceId || typeof deviceId !== 'string' || typeof localCount !== 'number') {
+        return res.status(400).json({ ok: false, error: 'deviceId and localCount are required' });
+      }
+      const result = await setDeviceFanficCount(deviceId, localCount);
+      res.json(result);
+    } catch (error: any) {
+      console.error('[COUNT][SERVER] sync error:', error);
+      res.status(500).json({ ok: false, error: error.message });
     }
   });
 

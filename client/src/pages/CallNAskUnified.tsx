@@ -13880,6 +13880,8 @@ export default function CallNAskUnified({
     retry: false,
     onSuccess: (data) => {
       if (!isComponentMountedRef.current) return; // 🛑 Step 86: 마운트 체크
+      // 🔓 V645.2: 팬픽 카운터 증분 (guards와 무관하게 항상 실행)
+      incrementTotalCreated();
       // 🛑 Step 122: "홈으로" 버튼 클릭 후에는 캐시 업데이트 차단
       if (isResettingRef.current) {
         console.log(
@@ -13901,7 +13903,6 @@ export default function CallNAskUnified({
       // 🎬 V659: 서버 응답 성공 후 라이브러리 보호 해제 (이어쓰기 시 즉시 해제하지 않았던 것을 여기서 수행)
       loadedDisplayedMessagesLengthRef.current = 0;
       console.log("[🎬 V659] scenarioMutation onSuccess - library protection cleared (server confirmed)");
-      incrementTotalCreated();
       // 🔧 V661: 세션 타입 정리는 이미 위에서 수행됨 (guards 전에 필수 정리)
 
       // 🛡️ V593.0: refetchQueries로 변경 - invalidateQueries는 즉시 refetch를 보장하지 않음
@@ -14108,6 +14109,8 @@ export default function CallNAskUnified({
         firstChunkFallbackTimerRef.current = null;
       }
       console.log("[🔧 V661] Essential cleanup done (always runs before guards)");
+      // 🔓 V645.2: 팬픽 카운터 증분 (guards와 무관하게 항상 실행)
+      incrementTotalCreated();
       // 🛑 Step 122: "홈으로" 버튼 클릭 후에는 캐시 업데이트 차단
       if (isResettingRef.current) {
         console.log(

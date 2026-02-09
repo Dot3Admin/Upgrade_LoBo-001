@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 
 export interface UnlockState {
   nextAt: number;
@@ -20,19 +20,36 @@ export interface FavoriteCharacter {
   traits: string[];
 }
 
+export interface ServerUnlockState {
+  keywordSlots: number;
+  nextKeywordUnlockAt: number | null;
+  remainingToNextKeyword: number | null;
+  favSlotsUnlocked: number;
+  nextFavUnlockAt: number | null;
+  remainingToNextFav: number | null;
+}
+
+export interface ServerFanficCountResponse {
+  ok: boolean;
+  totalFanficCount: number;
+  unlock: ServerUnlockState;
+}
+
 export interface DeluPrefsData {
   me: UserPersona;
   favorites: FavoriteCharacter[];
   stats: { fanficsCreated: number };
+  serverUnlock?: ServerUnlockState;
 }
 
 const STORAGE_KEY = 'myDeluPrefs';
 const OLD_STORAGE_KEY = 'mydelu_user_persona';
+const DEVICE_ID_KEY = 'mydelu_device_id';
 const PERSONA_CHANGE_EVENT = 'mydelu_persona_change';
 
-const BASE_TRAITS_ALLOWED = 3;
-const UNLOCK_THRESHOLDS = [1, 6, 16, 36, 71];
-const UNLOCK_REPEAT_INTERVAL = 50;
+const KEYWORD_THRESHOLDS = [1, 5, 10, 20, 35];
+const KEYWORD_REPEAT_INTERVAL = 50;
+const KEYWORD_REPEAT_START = 85;
 const FAV_UNLOCK_INTERVAL = 50;
 
 const DEFAULT_PERSONA: UserPersona = {
@@ -50,48 +67,74 @@ const DEFAULT_PREFS: DeluPrefsData = {
   stats: { fanficsCreated: 0 },
 };
 
+export function getOrCreateDeviceId(): string {
+  if (typeof window === 'undefined') return 'unknown';
+  let deviceId = localStorage.getItem(DEVICE_ID_KEY);
+  if (!deviceId) {
+    deviceId = `dev_${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+    localStorage.setItem(DEVICE_ID_KEY, deviceId);
+  }
+  return deviceId;
+}
+
+function calcKeywordSlots(total: number): number {
+  let slots = 1;
+  for (const t of KEYWORD_THRESHOLDS) {
+    if (total >= t) slots++;
+  }
+  if (total >= KEYWORD_REPEAT_START) {
+    slots += 1 + Math.floor((total - KEYWORD_REPEAT_START) / KEYWORD_REPEAT_INTERVAL);
+  }
+  return slots;
+}
+
+function calcNextKeywordUnlockAt(total: number): number | null {
+  for (const t of KEYWORD_THRESHOLDS) {
+    if (total < t) return t;
+  }
+  if (total < KEYWORD_REPEAT_START) return KEYWORD_REPEAT_START;
+  const passed = Math.floor((total - KEYWORD_REPEAT_START) / KEYWORD_REPEAT_INTERVAL);
+  return KEYWORD_REPEAT_START + (passed + 1) * KEYWORD_REPEAT_INTERVAL;
+}
+
+function calcFavSlotsUnlocked(total: number): number {
+  if (total < FAV_UNLOCK_INTERVAL) return 0;
+  return Math.floor(total / FAV_UNLOCK_INTERVAL);
+}
+
+function calcNextFavUnlockAt(total: number): number | null {
+  return (Math.floor(total / FAV_UNLOCK_INTERVAL) + 1) * FAV_UNLOCK_INTERVAL;
+}
+
+function buildLocalUnlockState(total: number): ServerUnlockState {
+  const nextKeyword = calcNextKeywordUnlockAt(total);
+  const nextFav = calcNextFavUnlockAt(total);
+  return {
+    keywordSlots: calcKeywordSlots(total),
+    nextKeywordUnlockAt: nextKeyword,
+    remainingToNextKeyword: nextKeyword !== null ? nextKeyword - total : null,
+    favSlotsUnlocked: calcFavSlotsUnlocked(total),
+    nextFavUnlockAt: nextFav,
+    remainingToNextFav: nextFav !== null ? nextFav - total : null,
+  };
+}
+
 export function getMaxTraitsAllowed(totalCreated: number): number {
-  let unlocked = 0;
-  for (const threshold of UNLOCK_THRESHOLDS) {
-    if (totalCreated >= threshold) {
-      unlocked++;
-    } else {
-      break;
-    }
-  }
-
-  if (totalCreated > UNLOCK_THRESHOLDS[UNLOCK_THRESHOLDS.length - 1]) {
-    const lastThreshold = UNLOCK_THRESHOLDS[UNLOCK_THRESHOLDS.length - 1];
-    const extra = Math.floor((totalCreated - lastThreshold) / UNLOCK_REPEAT_INTERVAL);
-    unlocked += extra;
-  }
-
-  return BASE_TRAITS_ALLOWED + unlocked;
+  return calcKeywordSlots(totalCreated);
 }
 
 export function getNextUnlockThreshold(totalCreated: number): number | null {
-  for (const threshold of UNLOCK_THRESHOLDS) {
-    if (totalCreated < threshold) return threshold;
-  }
-
-  const lastThreshold = UNLOCK_THRESHOLDS[UNLOCK_THRESHOLDS.length - 1];
-  if (totalCreated >= lastThreshold) {
-    const passed = totalCreated - lastThreshold;
-    const nextMultiple = Math.ceil((passed + 1) / UNLOCK_REPEAT_INTERVAL) * UNLOCK_REPEAT_INTERVAL;
-    return lastThreshold + nextMultiple;
-  }
-
-  return null;
+  return calcNextKeywordUnlockAt(totalCreated);
 }
 
 export function getRemainingForNextUnlock(totalCreated: number): number {
-  const next = getNextUnlockThreshold(totalCreated);
+  const next = calcNextKeywordUnlockAt(totalCreated);
   if (next === null) return 0;
   return next - totalCreated;
 }
 
 export function getFavUnlockCount(fanficsCreated: number): number {
-  return 1 + Math.floor(fanficsCreated / FAV_UNLOCK_INTERVAL);
+  return 1 + calcFavSlotsUnlocked(fanficsCreated);
 }
 
 export function canCreateFavorite(fanficsCreated: number, currentFavCount: number): boolean {
@@ -101,8 +144,8 @@ export function canCreateFavorite(fanficsCreated: number, currentFavCount: numbe
 export function getFavRemainingForNext(fanficsCreated: number, currentFavCount: number): number {
   const unlockCount = getFavUnlockCount(fanficsCreated);
   if (currentFavCount < unlockCount) return 0;
-  const nextUnlockAt = (Math.floor(fanficsCreated / FAV_UNLOCK_INTERVAL) + 1) * FAV_UNLOCK_INTERVAL;
-  return nextUnlockAt - fanficsCreated;
+  const nextUnlockAt = calcNextFavUnlockAt(fanficsCreated);
+  return nextUnlockAt !== null ? nextUnlockAt - fanficsCreated : 0;
 }
 
 function migrateOldData(): DeluPrefsData | null {
@@ -152,6 +195,7 @@ function parseStoredPrefs(raw: string): DeluPrefsData {
       stats: {
         fanficsCreated,
       },
+      serverUnlock: parsed.serverUnlock,
     };
   }
 
@@ -199,13 +243,82 @@ function savePrefs(prefs: DeluPrefsData): void {
   }
 }
 
+export async function incrementFanficCountOnServer(): Promise<ServerFanficCountResponse | null> {
+  try {
+    const deviceId = getOrCreateDeviceId();
+    const response = await fetch('/api/device-fanfic-count/increment', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ deviceId }),
+    });
+    if (!response.ok) {
+      console.error('[COUNT][CLIENT] increment API failed:', response.status);
+      return null;
+    }
+    const data: ServerFanficCountResponse = await response.json();
+    console.log(`[COUNT][CLIENT] apply_server_count total=${data.totalFanficCount} (cache updated)`);
+    return data;
+  } catch (error) {
+    console.error('[COUNT][CLIENT] increment API error:', error);
+    return null;
+  }
+}
+
+export async function fetchUnlockStateFromServer(): Promise<ServerFanficCountResponse | null> {
+  try {
+    const deviceId = getOrCreateDeviceId();
+    const response = await fetch(`/api/device-fanfic-count/${encodeURIComponent(deviceId)}`);
+    if (!response.ok) return null;
+    return await response.json();
+  } catch {
+    return null;
+  }
+}
+
 export function useUserPersona() {
   const [prefs, setPrefsState] = useState<DeluPrefsData>({ ...DEFAULT_PREFS, me: { ...DEFAULT_PERSONA } });
   const [isLoaded, setIsLoaded] = useState(false);
+  const serverSyncDone = useRef(false);
 
   useEffect(() => {
-    setPrefsState(loadPrefsFromStorage());
+    const localPrefs = loadPrefsFromStorage();
+    setPrefsState(localPrefs);
     setIsLoaded(true);
+
+    if (!serverSyncDone.current) {
+      serverSyncDone.current = true;
+      fetchUnlockStateFromServer().then(serverData => {
+        if (serverData) {
+          setPrefsState(prev => {
+            const serverTotal = serverData.totalFanficCount;
+            const localTotal = prev.stats.fanficsCreated;
+            const maxTotal = Math.max(serverTotal, localTotal);
+
+            if (maxTotal !== serverTotal) {
+              syncLocalCountToServer(maxTotal);
+            }
+
+            const unlock = serverData.unlock;
+            const updatedMe: UserPersona = {
+              ...prev.me,
+              unlock: {
+                totalCreated: maxTotal,
+                nextAt: unlock.nextKeywordUnlockAt ?? prev.me.unlock.nextAt,
+              },
+            };
+            const updated: DeluPrefsData = {
+              ...prev,
+              me: updatedMe,
+              stats: { fanficsCreated: maxTotal },
+              serverUnlock: unlock,
+            };
+            savePrefs(updated);
+            console.log(`[COUNT][CLIENT] server_sync total=${maxTotal} serverTotal=${serverTotal} localTotal=${localTotal}`);
+            return updated;
+          });
+        }
+      });
+    }
 
     const handleChange = (event: CustomEvent<DeluPrefsData>) => {
       setPrefsState(event.detail);
@@ -243,11 +356,22 @@ export function useUserPersona() {
     });
   }, []);
 
-  const incrementTotalCreated = useCallback(() => {
+  const incrementTotalCreated = useCallback(async () => {
+    const serverResult = await incrementFanficCountOnServer();
+    
     setPrefsState(prev => {
-      const newTotal = (prev.me.unlock?.totalCreated ?? 0) + 1;
-      const newFanfics = prev.stats.fanficsCreated + 1;
-      const nextThreshold = getNextUnlockThreshold(newTotal);
+      let newTotal: number;
+      let serverUnlock: ServerUnlockState | undefined;
+
+      if (serverResult) {
+        newTotal = serverResult.totalFanficCount;
+        serverUnlock = serverResult.unlock;
+      } else {
+        newTotal = (prev.me.unlock?.totalCreated ?? 0) + 1;
+        serverUnlock = buildLocalUnlockState(newTotal);
+      }
+
+      const nextThreshold = calcNextKeywordUnlockAt(newTotal);
       const updatedMe: UserPersona = {
         ...prev.me,
         updatedAt: Date.now(),
@@ -259,16 +383,15 @@ export function useUserPersona() {
       const updated: DeluPrefsData = {
         ...prev,
         me: updatedMe,
-        stats: { fanficsCreated: newFanfics },
+        stats: { fanficsCreated: newTotal },
+        serverUnlock,
       };
       savePrefs(updated);
-      console.log('[B2-UNLOCK] totalCreated incremented:', {
-        totalCreated: newTotal,
-        fanficsCreated: newFanfics,
-        maxTraitsAllowed: getMaxTraitsAllowed(newTotal),
-        nextUnlockAt: nextThreshold,
-        favUnlockCount: getFavUnlockCount(newFanfics),
-      });
+
+      const unlockInfo = serverUnlock ?? buildLocalUnlockState(newTotal);
+      console.log('[COUNT][CLIENT] fanfic_saved ok=true total=' + newTotal + ' source=' + (serverResult ? 'server' : 'local'));
+      console.log(`[UI][UNLOCK] total=${newTotal} remainKeyword=${unlockInfo.remainingToNextKeyword} remainFav=${unlockInfo.remainingToNextFav} keywordSlots=${unlockInfo.keywordSlots} favSlots=${unlockInfo.favSlotsUnlocked}`);
+
       return updated;
     });
   }, []);
@@ -323,11 +446,25 @@ export function useUserPersona() {
 
   const hasPersona = Boolean(persona.alias.trim());
   const fanficsCreated = prefs.stats.fanficsCreated;
-  const maxTraitsAllowed = getMaxTraitsAllowed(persona.unlock?.totalCreated ?? 0);
-  const remainingForNext = getRemainingForNextUnlock(persona.unlock?.totalCreated ?? 0);
-  const favUnlockCount = getFavUnlockCount(fanficsCreated);
-  const canAddFavorite = canCreateFavorite(fanficsCreated, prefs.favorites.length);
-  const favRemaining = getFavRemainingForNext(fanficsCreated, prefs.favorites.length);
+  const serverUnlock = prefs.serverUnlock;
+
+  const maxTraitsAllowed = serverUnlock
+    ? serverUnlock.keywordSlots
+    : getMaxTraitsAllowed(persona.unlock?.totalCreated ?? 0);
+
+  const remainingForNext = serverUnlock
+    ? (serverUnlock.remainingToNextKeyword ?? 0)
+    : getRemainingForNextUnlock(persona.unlock?.totalCreated ?? 0);
+
+  const favUnlockCount = serverUnlock
+    ? (1 + serverUnlock.favSlotsUnlocked)
+    : getFavUnlockCount(fanficsCreated);
+
+  const canAddFavorite = prefs.favorites.length < favUnlockCount;
+
+  const favRemaining = serverUnlock
+    ? (serverUnlock.remainingToNextFav ?? 0)
+    : getFavRemainingForNext(fanficsCreated, prefs.favorites.length);
 
   const getPersonaForAI = useCallback((): string => {
     if (!hasPersona) return '';
@@ -361,7 +498,22 @@ export function useUserPersona() {
     canAddFavorite,
     favUnlockCount,
     favRemaining,
+    serverUnlock,
   };
+}
+
+async function syncLocalCountToServer(localTotal: number): Promise<void> {
+  try {
+    const deviceId = getOrCreateDeviceId();
+    await fetch('/api/device-fanfic-count/sync', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ deviceId, localCount: localTotal }),
+    });
+    console.log(`[COUNT][CLIENT] synced local count ${localTotal} to server`);
+  } catch {
+    console.warn('[COUNT][CLIENT] sync to server failed');
+  }
 }
 
 export function getUserPersonaFromStorage(): UserPersona | null {
