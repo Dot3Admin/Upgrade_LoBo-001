@@ -53,18 +53,17 @@ let bootComplete = false;
 
 console.log(`[BOOT] T+0ms Express app created`);
 
-// [STEP4] — ABSOLUTE FIRST: health-check fallback for ALL known paths
-const HC_PATHS = new Set(['/', '/_health', '/health', '/__replit_health', '/__health', '/__lbhealth', '/favicon.ico']);
+// [STEP4] — health-check fallback (do not intercept '/')
+const HC_PATHS = new Set(['/_health', '/health', '/__replit_health', '/__health', '/__lbhealth']);
 app.use((req, res, next) => {
-  const p = req.path;
-  if (HC_PATHS.has(p)) {
-    console.log(`[HC-ANY] IN m=${req.method} p=${p} host=${req.headers.host || '-'} xff=${req.headers['x-forwarded-for'] || '-'} ua=${(req.headers['user-agent'] || '-').slice(0, 80)}`);
+  if (HC_PATHS.has(req.path)) {
+    console.log(`[HC-ANY] IN m=${req.method} p=${req.path} host=${req.headers.host || '-'} ua=${(req.headers['user-agent'] || '-').slice(0, 80)}`);
     res.setHeader('Cache-Control', 'no-store');
-    res.status(200).type('text/plain').send('ok');
-    return;
+    return res.status(200).type('text/plain').send('ok');
   }
   next();
 });
+app.get('/_health', (_req, res) => res.status(200).type('text/plain').send('ok'));
 
 // [STEP2 DIAG] — logging middleware for non-health requests
 app.use((req, res, next) => {
