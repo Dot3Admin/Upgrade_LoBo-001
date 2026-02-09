@@ -93,6 +93,9 @@ const translations: Record<string, {
   unlockRemaining: string;
   unlockMaxed: string;
   slotLocked: string;
+  kwStatus: string;
+  kwNextSlot: string;
+  kwUnlocked: string;
 }> = {
   ko: {
     title: '내 캐릭터 설정',
@@ -135,6 +138,9 @@ const translations: Record<string, {
     unlockRemaining: '다음 해금까지 팬픽 {n}개',
     unlockMaxed: '모든 슬롯 해금 완료!',
     slotLocked: '팬픽을 더 만들면 슬롯이 해금돼요',
+    kwStatus: '키워드: {used}/{max}개 사용 중',
+    kwNextSlot: '다음 슬롯까지 팬픽 {n}편',
+    kwUnlocked: '해금됨 ✅',
   },
   en: {
     title: 'My Character Setup',
@@ -177,6 +183,9 @@ const translations: Record<string, {
     unlockRemaining: '{n} more fanfics to unlock next slot',
     unlockMaxed: 'All slots unlocked!',
     slotLocked: 'Create more fanfics to unlock slots',
+    kwStatus: 'Keywords: {used}/{max} in use',
+    kwNextSlot: 'Next slot in {n} fanfics',
+    kwUnlocked: 'Unlocked ✅',
   },
   jp: {
     title: '自分キャラ設定',
@@ -219,6 +228,9 @@ const translations: Record<string, {
     unlockRemaining: '次の解放まであと{n}作品',
     unlockMaxed: '全スロット解放済み！',
     slotLocked: '作品を作るとスロットが解放されます',
+    kwStatus: 'キーワード: {used}/{max}個使用中',
+    kwNextSlot: '次のスロットまで{n}作品',
+    kwUnlocked: '解放済み ✅',
   },
   zh: {
     title: '我的角色设置',
@@ -261,6 +273,9 @@ const translations: Record<string, {
     unlockRemaining: '再创作{n}篇即可解锁下一个',
     unlockMaxed: '所有槽位已解锁！',
     slotLocked: '创作更多同人文解锁槽位',
+    kwStatus: '关键词: {used}/{max}个使用中',
+    kwNextSlot: '下一槽位还需{n}篇',
+    kwUnlocked: '已解锁 ✅',
   },
   es: {
     title: 'Configuración de Mi Personaje',
@@ -303,6 +318,9 @@ const translations: Record<string, {
     unlockRemaining: '{n} fanfics más para desbloquear',
     unlockMaxed: '¡Todas las ranuras desbloqueadas!',
     slotLocked: 'Crea más fanfics para desbloquear',
+    kwStatus: 'Palabras clave: {used}/{max} en uso',
+    kwNextSlot: 'Siguiente ranura en {n} fanfics',
+    kwUnlocked: 'Desbloqueado ✅',
   },
   pt: {
     title: 'Configuração do Meu Personagem',
@@ -345,6 +363,9 @@ const translations: Record<string, {
     unlockRemaining: 'Mais {n} fanfics para desbloquear',
     unlockMaxed: 'Todos os slots desbloqueados!',
     slotLocked: 'Crie mais fanfics para desbloquear',
+    kwStatus: 'Palavras-chave: {used}/{max} em uso',
+    kwNextSlot: 'Próximo slot em {n} fanfics',
+    kwUnlocked: 'Desbloqueado ✅',
   },
   ph: {
     title: 'My Character Setup',
@@ -387,6 +408,9 @@ const translations: Record<string, {
     unlockRemaining: '{n} pang fanfic para ma-unlock',
     unlockMaxed: 'Lahat ng slots na-unlock na!',
     slotLocked: 'Gumawa ng mas maraming fanfic para ma-unlock',
+    kwStatus: 'Keywords: {used}/{max} in use',
+    kwNextSlot: 'Next slot in {n} fanfics',
+    kwUnlocked: 'Unlocked ✅',
   },
   th: {
     title: 'ตั้งค่าตัวละครของฉัน',
@@ -429,6 +453,9 @@ const translations: Record<string, {
     unlockRemaining: 'อีก {n} เรื่องจะปลดล็อกสล็อตถัดไป',
     unlockMaxed: 'ปลดล็อกทุกสล็อตแล้ว!',
     slotLocked: 'สร้างแฟนฟิคเพิ่มเพื่อปลดล็อก',
+    kwStatus: 'คีย์เวิร์ด: {used}/{max} ใช้งานอยู่',
+    kwNextSlot: 'สล็อตถัดไปอีก {n} เรื่อง',
+    kwUnlocked: 'ปลดล็อกแล้ว ✅',
   },
   hi: {
     title: 'मेरा कैरेक्टर सेटअप',
@@ -471,6 +498,9 @@ const translations: Record<string, {
     unlockRemaining: 'अगला स्लॉट खोलने के लिए {n} और फैनफिक',
     unlockMaxed: 'सभी स्लॉट खुल गए!',
     slotLocked: 'और फैनफिक बनाकर स्लॉट खोलें',
+    kwStatus: 'कीवर्ड: {used}/{max} उपयोग में',
+    kwNextSlot: 'अगला स्लॉट {n} फैनफिक में',
+    kwUnlocked: 'अनलॉक ✅',
   },
   ru: {
     title: 'Настройка моего персонажа',
@@ -513,11 +543,14 @@ const translations: Record<string, {
     unlockRemaining: 'Ещё {n} фанфиков до следующего слота',
     unlockMaxed: 'Все слоты разблокированы!',
     slotLocked: 'Создавайте фанфики, чтобы разблокировать',
+    kwStatus: 'Ключевые слова: {used}/{max} используется',
+    kwNextSlot: 'Следующий слот через {n} фанфиков',
+    kwUnlocked: 'Разблокировано ✅',
   },
 };
 
 export function UserPersonaModal({ open, onOpenChange, mode = 'me', initialName, initialTraits, editFavoriteId, onSaveFavorite }: UserPersonaModalProps) {
-  const { persona, setPersona, clearPersona, hasPersona, maxTraitsAllowed, remainingForNext } = useUserPersona();
+  const { persona, setPersona, clearPersona, hasPersona, maxTraitsAllowed, remainingForNext, fanficsCreated } = useUserPersona();
   const { toast } = useToast();
   const { i18n } = useTranslation();
   
@@ -588,8 +621,10 @@ export function UserPersonaModal({ open, onOpenChange, mode = 'me', initialName,
         if (persona.alias || (persona.personalityTraits && persona.personalityTraits.length > 0)) {
           console.log('[B1-MODAL] Loaded from storage:', { alias: persona.alias, traitsCount: persona.personalityTraits?.length || 0 });
         }
+        console.log(`[UI][KW] person=me total=${fanficsCreated} keywordUsed=${persona.personalityTraits?.length || 0} keywordMax=${maxTraitsAllowed} remaining=${remainingForNext}`);
         setTimeout(() => aliasInputRef.current?.focus(), 200);
       } else {
+        console.log(`[UI][KW] person=fav:${initialName || '?'} total=${fanficsCreated} keywordUsed=${initialTraits?.length || 0} keywordMax=${maxTraitsAllowed} remaining=${remainingForNext}`);
         setTimeout(() => nameInputRef.current?.focus(), 200);
       }
     } else {
@@ -908,32 +943,30 @@ export function UserPersonaModal({ open, onOpenChange, mode = 'me', initialName,
                 <p data-testid="text-persona-trait-error" className="text-red-400/80 text-xs mt-1">{traitError}</p>
               )}
 
-              {!isFavoriteMode && (
-                <div className="flex items-center justify-between px-3 py-2 mt-2 rounded-xl bg-slate-800/60 border border-slate-700/50" data-testid="persona-unlock-info">
-                  <div className="flex items-center gap-2">
-                    {effectiveMax >= MAX_TRAITS_ABSOLUTE ? (
-                      <Unlock className="w-3.5 h-3.5 text-green-400" />
-                    ) : (
-                      <Lock className="w-3.5 h-3.5 text-amber-400" />
-                    )}
-                    <span className="text-xs text-slate-300">
-                      {t.unlockLabel}
-                    </span>
-                    <span className="text-xs font-bold text-purple-300" data-testid="text-trait-count">
-                      {traits.length}/{effectiveMax}
-                    </span>
-                  </div>
-                  <div className="text-xs">
-                    {effectiveMax >= MAX_TRAITS_ABSOLUTE ? (
-                      <span className="text-green-400/80" data-testid="text-unlock-maxed">{t.unlockMaxed}</span>
-                    ) : (
-                      <span className="text-amber-400/80" data-testid="text-unlock-remaining">
-                        {t.unlockRemaining.replace('{n}', String(remainingForNext))}
-                      </span>
-                    )}
-                  </div>
+              <div className="flex items-center flex-wrap gap-x-2 gap-y-1 px-3 py-2 mt-2 rounded-xl bg-slate-800/60 border border-slate-700/50" data-testid="persona-unlock-info">
+                <div className="flex items-center gap-1.5">
+                  {effectiveMax >= MAX_TRAITS_ABSOLUTE ? (
+                    <Unlock className="w-3.5 h-3.5 text-green-400" />
+                  ) : (
+                    <Lock className="w-3.5 h-3.5 text-amber-400" />
+                  )}
+                  <span className="text-xs text-slate-300">
+                    {t.kwStatus.replace('{used}', String(traits.length)).replace('{max}', String(effectiveMax))}
+                  </span>
                 </div>
-              )}
+                <span className="text-xs text-slate-600">·</span>
+                <div className="text-xs">
+                  {effectiveMax >= MAX_TRAITS_ABSOLUTE ? (
+                    <span className="text-green-400/80" data-testid="text-unlock-maxed">{t.unlockMaxed}</span>
+                  ) : remainingForNext <= 0 ? (
+                    <span className="text-green-400/80" data-testid="text-unlock-ready">{t.kwUnlocked}</span>
+                  ) : (
+                    <span className="text-amber-400/80" data-testid="text-unlock-remaining">
+                      {t.kwNextSlot.replace('{n}', String(remainingForNext))}
+                    </span>
+                  )}
+                </div>
+              </div>
 
               <div className="space-y-0.5 pt-1">
                 <p className="flex items-start gap-1.5 text-slate-500 text-xs leading-relaxed">
