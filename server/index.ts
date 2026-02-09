@@ -38,6 +38,10 @@ export {
 
 const app = express();
 
+app.get('/_health', (_req, res) => {
+  res.status(200).send('ok');
+});
+
 // Enable gzip compression for better performance (exclude SSE endpoint)
 app.use(compression({
   filter: (req, res) => {
