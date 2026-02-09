@@ -94,6 +94,7 @@ interface PeopleDropdownProps {
   selectedChips: string[];
   personaAlias?: string;
   compact?: boolean;
+  logContext?: string;
 }
 
 export function PeopleDropdown({
@@ -107,6 +108,7 @@ export function PeopleDropdown({
   selectedChips,
   personaAlias,
   compact = false,
+  logContext,
 }: PeopleDropdownProps) {
   const { i18n } = useTranslation();
   const { canAddFavorite, favRemaining, favorites, fanficsCreated, remainingForNext, favUnlockCount, addFavorite } = useUserPersona();
@@ -118,6 +120,7 @@ export function PeopleDropdown({
   const dt = peopleI18n[currentLang] || peopleI18n.en;
 
   const newUnlockedSlots = canAddFavorite ? Math.max(0, favUnlockCount - favorites.length) : 0;
+  const logTag = logContext ? `[UI][PEOPLE_MENU][${logContext}]` : `[UI][PEOPLE_MENU]`;
 
   const isFavInChips = useCallback((fav: FavoriteCharacter) => {
     return selectedChips.includes(fav.name);
@@ -125,7 +128,7 @@ export function PeopleDropdown({
 
   useEffect(() => {
     if (!isOpen) return;
-    console.log(`[UI][PEOPLE_MENU] open totalFanfic=${fanficsCreated} favAddLocked=${!canAddFavorite} remainingToFav=${favRemaining} keywordSlots=${remainingForNext}`);
+    console.log(`${logTag} open totalFanfic=${fanficsCreated} favAddLocked=${!canAddFavorite} remainingToFav=${favRemaining} keywordSlots=${remainingForNext}`);
     const handleClickOutside = (e: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
         setIsOpen(false);
@@ -133,7 +136,7 @@ export function PeopleDropdown({
     };
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [isOpen, fanficsCreated, canAddFavorite, favRemaining, remainingForNext]);
+  }, [isOpen, fanficsCreated, canAddFavorite, favRemaining, remainingForNext, logTag]);
 
   const handleMeRowClick = useCallback(() => {
     if (!hasPersona) {
@@ -141,29 +144,29 @@ export function PeopleDropdown({
     } else {
       onToggleMe();
     }
-    console.log(`[UI][PEOPLE_MENU] toggle_character id=me name=나 nowSelected=${!hasMe}`);
+    console.log(`${logTag} toggle_character id=me name=나 nowSelected=${!hasMe}`);
     setIsOpen(false);
-  }, [hasPersona, hasMe, onEditMe, onToggleMe]);
+  }, [hasPersona, hasMe, onEditMe, onToggleMe, logTag]);
 
   const handleFavRowClick = useCallback((fav: FavoriteCharacter) => {
     const nowSelected = !isFavInChips(fav);
     onToggleFavorite(fav);
-    console.log(`[UI][PEOPLE_MENU] toggle_character id=${fav.id} name=${fav.name} nowSelected=${nowSelected}`);
+    console.log(`${logTag} toggle_character id=${fav.id} name=${fav.name} nowSelected=${nowSelected}`);
     setIsOpen(false);
-  }, [onToggleFavorite, isFavInChips]);
+  }, [onToggleFavorite, isFavInChips, logTag]);
 
   const handleEditClick = useCallback((e: React.MouseEvent, type: 'me' | 'fav', fav?: FavoriteCharacter) => {
     e.stopPropagation();
     e.preventDefault();
     if (type === 'me') {
-      console.log(`[UI][PEOPLE_MENU] edit_character id=me name=나`);
+      console.log(`${logTag} edit_character id=me name=나`);
       onEditMe();
     } else if (fav) {
-      console.log(`[UI][PEOPLE_MENU] edit_character id=${fav.id} name=${fav.name}`);
+      console.log(`${logTag} edit_character id=${fav.id} name=${fav.name}`);
       onEditFavorite(fav);
     }
     setIsOpen(false);
-  }, [onEditMe, onEditFavorite]);
+  }, [onEditMe, onEditFavorite, logTag]);
 
   const handleAddFavClick = useCallback(() => {
     if (!canAddFavorite) return;

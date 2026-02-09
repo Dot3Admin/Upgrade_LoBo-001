@@ -2,8 +2,7 @@ import { useState, useEffect, useRef, useCallback, useMemo, type KeyboardEvent, 
 import { useTranslation } from "react-i18next";
 import i18n from "i18next";
 import { X, User, RefreshCw, Settings2, ChevronUp, ChevronDown, Check } from "lucide-react";
-import { AddCharacterDropdown } from '@/components/AddCharacterDropdown';
-import { EditCharacterDropdown } from '@/components/EditCharacterDropdown';
+import { PeopleDropdown } from '@/components/PeopleDropdown';
 import type { FavoriteCharacter } from '@/hooks/useUserPersona';
 import { GENRE_PRESETS, getRandomPreset, getNValueForPreset, type GenrePreset } from "@/constants/genrePresets";
 import { getAdultLabelByLanguage } from "@/lib/countryConfig";
@@ -183,6 +182,7 @@ export function MyDeluHome({
   isAdultOn = false,
   onAdultToggle,
 }: MyDeluHomeProps) {
+  console.log("[PAGE] render MyDeluHome");
   const { t, i18n } = useTranslation();
   
   // V657: 3레벨 Viewport 상태
@@ -521,6 +521,9 @@ export function MyDeluHome({
 
   return (
     <div className="relative flex flex-col h-full bg-[#0F1020]" style={{ overscrollBehavior: 'contain' }}>
+      {process.env.NODE_ENV === 'development' && (
+        <div className="absolute top-1 left-1 z-[9999] text-[10px] text-yellow-400/70 font-mono pointer-events-none">[PAGE] MyDeluHome</div>
+      )}
       
       {/* 스택 레이아웃 컨테이너 */}
       <div className="flex-1 relative overflow-visible">
@@ -556,38 +559,44 @@ export function MyDeluHome({
               onClick={handleCharacterCardClick}
               data-testid="button-character-header"
             >
-              {/* 왼쪽: 인물 설정 드롭다운 - 동일 너비 컨테이너 */}
+              {/* 왼쪽: 통합 인물 드롭다운 */}
               <div className="min-w-[80px] flex justify-start" onClick={(e) => e.stopPropagation()}>
-                <EditCharacterDropdown
-                  onEditMe={onOpenPersonaModal}
-                  onEditFavorite={onEditFavorite}
-                  onAddNewFavorite={onAddNewFavorite}
+                <PeopleDropdown
+                  onToggleMe={() => {
+                    if (!hasPersona) {
+                      onOpenPersonaModal();
+                      return;
+                    }
+                    if (hasMe) {
+                      setCharacters((prev) => prev.filter((c) => !c.startsWith(`${t("callnask:characters.me")}(`)));
+                    } else if (meLabel) {
+                      setCharacters((prev) => [...prev, meLabel]);
+                    }
+                  }}
+                  onToggleFavorite={(fav: FavoriteCharacter) => {
+                    if (characters.includes(fav.name)) {
+                      setCharacters((prev) => prev.filter((c) => c !== fav.name));
+                    } else {
+                      setCharacters((prev) => [...prev, fav.name]);
+                    }
+                  }}
+                  onEditMe={() => onOpenPersonaModal()}
+                  onEditFavorite={(fav) => onEditFavorite(fav)}
+                  onAddNewFavorite={() => onAddNewFavorite()}
+                  hasMe={hasMe}
                   hasPersona={hasPersona}
+                  selectedChips={characters}
                   personaAlias={userPersona?.alias}
+                  logContext="HOME"
                 />
               </div>
               
-              {/* 중앙: 타이틀 - flex-1로 가운데 정렬 */}
+              {/* 중앙+우측: 타이틀 - flex-1로 가운데 정렬 */}
               <h2 
                 className="flex-1 text-center text-lg font-bold text-[#F5F1FF]"
                 dangerouslySetInnerHTML={{ __html: isSingleOpenMode ? t("callnask:myDeluHome.cardTitleShort") : t("callnask:myDeluHome.cardTitle") }}
               />
-              
-              {/* 오른쪽: 인물 추가 드롭다운 */}
-              <div className="min-w-[80px] flex justify-end">
-                <AddCharacterDropdown
-                  onAddMe={handleAddMe}
-                  onAddFavorite={(fav: FavoriteCharacter) => {
-                    if (!characters.includes(fav.name)) {
-                      setCharacters((prev) => [...prev, fav.name]);
-                    }
-                  }}
-                  hasMe={hasMe}
-                  hasPersona={hasPersona}
-                  onOpenPersonaModal={onOpenPersonaModal}
-                  compact={viewport.level === 'small'}
-                />
-              </div>
+              <div className="min-w-[80px]" />
             </div>
 
             {/* 입력 필드 */}

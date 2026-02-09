@@ -2635,6 +2635,7 @@ export default function CallNAskUnified({
   groupChatId: initialGroupChatId,
   onAgentsUpdate,
 }: CallNAskUnifiedProps) {
+  console.log("[PAGE] render CallNAskUnified");
   // V641.22: Debug Kill Switch 초기화
   useEffect(() => {
   console.log("[BUILD_STAMP] V641.33 running - CallNAskUnified");
