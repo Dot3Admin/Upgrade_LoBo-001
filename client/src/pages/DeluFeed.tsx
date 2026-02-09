@@ -32,6 +32,45 @@ interface FeedResponse {
 type SortType = 'popular' | 'latest';
 type FilterType = 'all' | 'trending' | 'latest';
 
+const FEMALE_GROUPS = /\b(TWICE|BLACKPINK|AESPA|IVE|NEWJEANS|NJ|SNSD|SES)\b/i;
+const MALE_GROUPS = /\b(BTS|EXO|NCT|SEVENTEEN|GOT7)\b/i;
+const KR_FEMALE_GROUPS: Record<string, boolean> = { '트와이스': true, '블랙핑크': true, '에스파': true, '아이브': true, '뉴진스': true, '소녀시대': true };
+const KR_MALE_GROUPS: Record<string, boolean> = { '방탄소년단': true, '엑소': true, '세븐틴': true, '갓세븐': true };
+const KR_FEMALE_NAMES: Record<string, boolean> = { '장원영': true, '유진': true, '카리나': true, '윈터': true, '민지': true, '하니': true, '해린': true };
+const KR_MALE_NAMES: Record<string, boolean> = { '정국': true, '뷔': true, '지민': true, '태형': true, '민윤기': true };
+
+function applyDeluCasting(text: string | null | undefined, prefs: DeluCastingPrefs): string {
+  if (!text) return '';
+  let t = text;
+
+  // 1. Replace self-insert "나" tokens with myTitle
+  if (prefs.myTitle) {
+    t = t.replace(/나(?=[(\[{,\s])/g, prefs.myTitle);
+  }
+
+  // 2. Replace romanized group names
+  if (prefs.favGroupFemale) t = t.replace(FEMALE_GROUPS, prefs.favGroupFemale);
+  if (prefs.favGroupMale) t = t.replace(MALE_GROUPS, prefs.favGroupMale);
+
+  // 3. Replace Korean group names
+  for (const g of Object.keys(KR_FEMALE_GROUPS)) {
+    if (prefs.favGroupFemale) t = t.replaceAll(g, prefs.favGroupFemale);
+  }
+  for (const g of Object.keys(KR_MALE_GROUPS)) {
+    if (prefs.favGroupMale) t = t.replaceAll(g, prefs.favGroupMale);
+  }
+
+  // 4. Replace Korean individual names
+  for (const n of Object.keys(KR_FEMALE_NAMES)) {
+    if (prefs.favFemale) t = t.replaceAll(n, prefs.favFemale);
+  }
+  for (const n of Object.keys(KR_MALE_NAMES)) {
+    if (prefs.favMale) t = t.replaceAll(n, prefs.favMale);
+  }
+
+  return t;
+}
+
 export default function DeluFeed() {
   const [, setLocation] = useLocation();
   const [filter, setFilter] = useState<FilterType>('trending');
@@ -248,10 +287,12 @@ export default function DeluFeed() {
                       </span>
                     )}
                     <h3 className="text-[15px] font-semibold text-purple-100 truncate group-hover:text-purple-50">
-                      {applyCasting(item.title, castingPrefs)}
+                      {/* casting applied to title */}
+                      {applyDeluCasting(applyCasting(item.title, castingPrefs), deluPrefs)}
                     </h3>
                   </div>
-                  <p className="text-xs text-purple-400/50 mb-1.5">{item.penName}</p>
+                  {/* casting applied to pen name */}
+                  <p className="text-xs text-purple-400/50 mb-1.5">{applyDeluCasting(item.penName, deluPrefs)}</p>
                   <p className="text-xs text-purple-300/40 line-clamp-1">
                     {item.genre === 'romance' ? '로맨스' : item.genre} · {formatTimeAgo(item.createdAt)}
                   </p>
@@ -289,7 +330,6 @@ export default function DeluFeed() {
           </div>
         )}
       </div>
-      {/* TODO apply deluPrefs to rendering */}
       <DeluCastingBar value={deluPrefs} onChange={setDeluPrefs} />
     </div>
   );
