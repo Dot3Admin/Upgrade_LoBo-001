@@ -11219,6 +11219,17 @@ ${selfInsertMarkerInstruction}
 
 어디서 시작하든, 어떻게 전개하든 자유. 완결된 이야기면 된다.
 
+═══════════════════════════════════════════════════════════════════════════════
+## 📖 V684 웹소설 가독성 포맷 (CRITICAL! 반드시 준수!)
+═══════════════════════════════════════════════════════════════════════════════
+🚨 **출력은 읽기 좋은 웹 소설 형식!** 빽빽한 텍스트 벽 절대 금지!
+
+1. **문단 길이 제한**: 한 문단 최대 3문장 또는 380자! 넘으면 빈 줄로 새 문단!
+2. **대사는 한 줄**: 대사 앞뒤로 반드시 빈 줄! 지문과 같은 줄에 붙이지 말 것!
+3. **지문은 2~3문장마다 문단**: 빈 줄(\\n\\n)로 분리!
+4. **1200자마다 호흡**: 장면 전환 또는 빈 줄 2개로 리듬 브레이크!
+5. **긴 문장 금지**: 쉼표 3개 넘으면 문장을 쪼개라!
+
 ## ❌ 금지사항
 - "|||" 구분자 사용 금지 (토론 형식 아님!)
 - "To be continued" 또는 미완결 금지
@@ -11527,14 +11538,137 @@ ${searchContext}
           finalNarrativeText = filteredParagraphs.join('\n\n').trim();
         }
         
+        // 🎯 V684: Post-generation paragraph validation & auto-fix (marker-aware)
+        try {
+          const v684InputLen = finalNarrativeText?.length || 0;
+          const v684InputBreaks = (finalNarrativeText || '').split('\n\n').length - 1;
+          let v684Mode = 'skip';
+          console.log(`[📖 V684 ENTRY] inputLen=${v684InputLen}, lineBreaks=${v684InputBreaks}`);
+          
+          if (finalNarrativeText && finalNarrativeText.length > 100) {
+            const countSentencesKo = (text: string): number => {
+              const punctMatches = text.match(/[.?!。！？]\s*/g);
+              const koEndingMatches = text.match(/(?:다|요|죠|음|임|것)\s+/g);
+              const punctCount = punctMatches ? punctMatches.length : 0;
+              const koCount = koEndingMatches ? koEndingMatches.length : 0;
+              return Math.max(punctCount, koCount, 1);
+            };
+            
+            const splitSentencesKo = (text: string): string[] => {
+              const byPunct = text.split(/(?<=[.?!。！？])\s+/).filter(s => s.trim());
+              if (byPunct.length > 1) return byPunct;
+              const byKoEnding = text.split(/(?<=(?:다|요|죠)\.?\s)/).filter(s => s.trim());
+              if (byKoEnding.length > 1) return byKoEnding;
+              if (text.length > 380) {
+                const mid = text.lastIndexOf(', ', Math.floor(text.length / 2));
+                if (mid > 50) return [text.substring(0, mid + 1).trim(), text.substring(mid + 2).trim()];
+              }
+              return [text];
+            };
+            
+            const markerRegex = /<<(DIALOGUE|NARRATION)>>/g;
+            const segments: Array<{type: 'narration' | 'dialogue', content: string}> = [];
+            let lastIdx = 0;
+            let lastType: 'narration' | 'dialogue' = 'narration';
+            let mMatch;
+            
+            while ((mMatch = markerRegex.exec(finalNarrativeText)) !== null) {
+              const before = finalNarrativeText.substring(lastIdx, mMatch.index).trim();
+              if (before) {
+                segments.push({ type: lastType, content: before });
+              }
+              lastType = mMatch[1].toLowerCase() as 'narration' | 'dialogue';
+              lastIdx = mMatch.index + mMatch[0].length;
+            }
+            const remaining = finalNarrativeText.substring(lastIdx).trim();
+            if (remaining) {
+              segments.push({ type: lastType, content: remaining });
+            }
+            
+            if (segments.length <= 1 && !finalNarrativeText.includes('<<')) {
+              const paragraphs = finalNarrativeText.split(/\n\n+/);
+              let needsFix = false;
+              for (const p of paragraphs) {
+                const t = p.trim();
+                if (!t) continue;
+                if (t.length > 500 || countSentencesKo(t) >= 5) needsFix = true;
+              }
+              const avgLen = finalNarrativeText.length / Math.max(paragraphs.filter(p => p.trim()).length, 1);
+              if (avgLen > 400) needsFix = true;
+              
+              if (needsFix) {
+                const fixed: string[] = [];
+                for (const p of paragraphs) {
+                  const t = p.trim();
+                  if (!t) continue;
+                  if (t.length <= 380 && countSentencesKo(t) <= 3) { fixed.push(t); continue; }
+                  const sents = splitSentencesKo(t);
+                  let cur = '', cnt = 0;
+                  for (const s of sents) {
+                    const wb = cur ? cur + ' ' + s : s;
+                    if (cnt >= 3 || (wb.length > 380 && cur)) { fixed.push(cur.trim()); cur = s; cnt = 1; }
+                    else { cur = wb; cnt++; }
+                  }
+                  if (cur.trim()) fixed.push(cur.trim());
+                }
+                finalNarrativeText = fixed.join('\n\n');
+                v684Mode = 'plain-text-fix';
+              }
+            } else {
+              const resultParts: string[] = [];
+              
+              for (const seg of segments) {
+                const marker = seg.type === 'dialogue' ? '<<DIALOGUE>>' : '<<NARRATION>>';
+                
+                if (seg.type === 'dialogue') {
+                  resultParts.push(`${marker} ${seg.content}`);
+                  continue;
+                }
+                
+                if (seg.content.length <= 380 && countSentencesKo(seg.content) <= 3) {
+                  resultParts.push(`${marker} ${seg.content}`);
+                  continue;
+                }
+                
+                const sentences = splitSentencesKo(seg.content);
+                let curPara = '';
+                let sentCount = 0;
+                
+                for (const sentence of sentences) {
+                  const wouldBe = curPara ? curPara + ' ' + sentence : sentence;
+                  if (sentCount >= 3 || (wouldBe.length > 380 && curPara.length > 0)) {
+                    resultParts.push(`${marker} ${curPara.trim()}`);
+                    curPara = sentence;
+                    sentCount = 1;
+                  } else {
+                    curPara = wouldBe;
+                    sentCount++;
+                  }
+                }
+                if (curPara.trim()) {
+                  resultParts.push(`${marker} ${curPara.trim()}`);
+                }
+              }
+              
+              finalNarrativeText = resultParts.join('\n\n');
+              v684Mode = 'marker-aware-fix';
+            }
+          }
+          
+          const v684OutputLen = finalNarrativeText?.length || 0;
+          const v684OutputBreaks = (finalNarrativeText || '').split('\n\n').length - 1;
+          console.log(`[📖 V684 DONE] mode=${v684Mode}, ${v684InputLen}→${v684OutputLen} chars, breaks: ${v684InputBreaks}→${v684OutputBreaks}`);
+        } catch (v684Err: any) {
+          console.error(`[❌ V684 ERROR] ${v684Err.message}`);
+        }
+        
         const creativeNarrativeTurns: DebateTurn[] = [{
-          role: 'authority',  // 클라이언트가 AI 메시지로 처리
-          name: '__NARRATOR__',  // V510.4: 특수 마커 - 클라이언트에서 숨김 처리
+          role: 'authority',
+          name: '__NARRATOR__',
           message: finalNarrativeText || '창작 콘텐츠 생성 중 오류가 발생했습니다.',
           speaker_icon: '',
           metadata: { 
             type: 'creative_narrative',
-            // V645: 자기투영 캐릭터의 실제 사용 이름 (공유 시 치환에 사용)
             selfInsertActualName: extractedSelfInsertName || undefined
           }
         }];

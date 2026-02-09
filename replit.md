@@ -52,6 +52,7 @@ The backend uses Node.js, Express.js (TypeScript), and Replit Auth.
 -   **Streaming Key Transition Flicker Fix (V667)**: `V646.6 FINAL CLEANUP` clears ALL `streamingByKey` entries atomically when a DB message arrives, eliminating key-transition flicker.
 -   **Render-Phase Duplicate Suppression (V668)**: Suppresses `streamingMessage` immediately when DB message is already present in `displayedMessages` to achieve 0-frame transition.
 -   **Immediate Refetch on FinalMessage & HARD TIMEOUT UI Preservation (V669)**: `finalMessageReceived` handler triggers immediate `queryClient.refetchQueries()` to force DB message into `displayedMessages`, preventing a 3.3-second blank screen after streaming completion.
+-   **Web Novel Paragraph Formatting System (V684)**: Post-generation auto-validation and paragraph splitting for creative fiction. Features marker-aware splitting (respects `<<DIALOGUE>>`/`<<NARRATION>>` markers), Korean-aware sentence detection (handles 다/요/죠 endings), max 3 sentences or 380 chars per paragraph, mandatory dialogue/narration separation, and rhythm breaks. Includes prompt-side rules in fanficPromptBuilder.ts and v620CreativePrompt, plus post-processing auto-fix in searchClient.ts.
 
 ### System Design Choices
 The project uses PostgreSQL (Neon serverless) with Drizzle ORM. The database schema supports users, agents, conversations, messages, documents, card folders, card layouts, guest sessions, and guest analytics, including document embeddings and structured timeline data.

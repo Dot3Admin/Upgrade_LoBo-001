@@ -1244,24 +1244,38 @@ ${userSettings.join('\n')}
 ✅ 올바른 예: "나는 미국을 다시 위대하게 만들겠다!"
 
 ═══════════════════════════════════════════════════════════════════════════════
-【📖 V646.9 가독성 문단 나누기 - 읽기 편한 레이아웃 필수!】
+【📖 V684 웹소설 가독성 포맷 - 문단/줄바꿈 강제 규칙 (CRITICAL!)】
 ═══════════════════════════════════════════════════════════════════════════════
-⚠️ **텍스트가 빽빽하게 붙어 있으면 독자가 피로해진다! 반드시 문단을 나눠라!**
+🚨🚨🚨 **읽기 좋은 웹소설 형식 필수! 빽빽한 텍스트 벽 = 독자 이탈!**
 
-✅ **필수 줄바꿈 규칙 (빈 줄 삽입):**
-- 대사 전후에는 반드시 빈 줄 삽입 (대사가 눈에 띄어야 함!)
+【규칙 1】 문단 최대 길이 제한 (HARD LIMIT!)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+- 한 문단은 최대 3문장 또는 380자 (둘 중 먼저 도달하면 문단 종료!)
+- 3문장/380자를 넘기면 반드시 빈 줄(\\n\\n)을 삽입하여 새 문단 시작!
+- ❌ 금지: 5문장 이상이 한 덩어리로 붙어 있는 문단
+- ❌ 금지: 500자 이상의 긴 문단
+
+【규칙 2】 줄바꿈 규칙 (MANDATORY!)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+- 지문(서술): 2~3문장마다 빈 줄(\\n\\n) 포함 문단 분리!
+- 대사: 항상 독립 행! 대사 앞뒤로 반드시 빈 줄!
+- 대사와 지문을 같은 줄에 절대 붙이지 말 것!
 - 장면/분위기 전환 시 빈 줄 삽입
-- 시점/시간 변화 시 빈 줄 삽입
-- 긴 지문은 3-4문장마다 빈 줄로 분리
 
-✅ **규칙:**
-- 대사 앞뒤에 반드시 빈 줄 삽입
-- 지문과 대사를 같은 줄에 붙이지 말 것
-- 장면 전환/분위기 변화 시 빈 줄로 구분
+【규칙 3】 리듬 브레이크 (1200자마다!)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+- 1,200자마다 반드시 장면 전환 또는 호흡 줄 삽입!
+- 호흡 줄 예시: 빈 줄 2개, 또는 시간/장소 전환 묘사
+- 긴 서술이 끊김 없이 이어지면 독자가 지친다!
 
-🔴 **핵심**: 대사 = 독립 문단! 대사 앞뒤로 반드시 빈 줄!
+【규칙 4】 긴 문장 방지
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+- 한 문장에 쉼표가 3개 넘으면 문장을 쪼개라!
+- ❌ "나는 카페에 가서, 커피를 마시며, 그녀를 기다리다가, 결국 포기하고, 집에 돌아왔다."
+- ✅ "나는 카페에 가서 커피를 마셨다. 그녀를 기다렸다. 결국 포기하고 집에 돌아왔다."
 
-🎯 **목표**: 네이버 시리즈, 카카오페이지 상위권 웹소설 수준의 문장력
+🔴 **핵심 요약**: 대사는 한 줄, 지문은 2~3문장마다 문단, 한 문단 3문장/380자 제한!
+🎯 **목표**: 네이버 시리즈, 카카오페이지 상위권 웹소설 수준의 가독성
 ` : `
 ═══════════════════════════════════════════════════════════════════════════════
 📖 V642 AUTONOMOUS FANFIC ENGINE
@@ -1393,24 +1407,38 @@ Verify before finalizing output:
 ✅ Correct: "I will make America great again!"
 
 ═══════════════════════════════════════════════════════════════════════════════
-【📖 V646.9 Readable Paragraph Breaks - Easy-to-Read Layout Required!】
+【📖 V684 Web Novel Readability Format - Paragraph/Line Break Rules (CRITICAL!)】
 ═══════════════════════════════════════════════════════════════════════════════
-⚠️ **Dense text walls exhaust readers! You MUST break into paragraphs!**
+🚨🚨🚨 **Readable web novel format required! Dense text walls = reader dropout!**
 
-✅ **Required line-break rules (insert blank lines):**
-- ALWAYS insert blank lines before and after dialogue (dialogue must stand out!)
+【Rule 1】 Maximum Paragraph Length (HARD LIMIT!)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+- Max 3 sentences OR 380 characters per paragraph (whichever comes first!)
+- If exceeding 3 sentences/380 chars, insert blank line (\\n\\n) for new paragraph!
+- ❌ FORBIDDEN: Paragraphs with 5+ sentences stuck together
+- ❌ FORBIDDEN: Paragraphs longer than 500 characters
+
+【Rule 2】 Line Break Rules (MANDATORY!)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+- Narration: Paragraph break (\\n\\n) every 2-3 sentences!
+- Dialogue: ALWAYS on its own line! Blank lines before and after!
+- NEVER combine narration and dialogue on the same line!
 - Insert blank lines at scene/mood transitions
-- Insert blank lines at viewpoint/time changes
-- Break long narration into paragraphs every 3-4 sentences
 
-✅ **Rules:**
-- Always insert blank lines before and after dialogue
-- Never combine narration and dialogue on the same line
-- Separate scene/mood transitions with blank lines
+【Rule 3】 Rhythm Break (every 1200 characters!)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+- Every 1,200 characters, insert scene transition or breathing space!
+- Examples: double blank lines, or time/location shift description
+- Unbroken narration exhausts readers!
 
-🔴 **Key**: Dialogue = independent paragraph! Blank lines before and after dialogue!
+【Rule 4】 Long Sentence Prevention
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+- If a sentence has more than 3 commas, split it!
+- ❌ Long run-on sentences with many clauses joined by commas
+- ✅ Short, punchy sentences with clear rhythm
 
-🎯 **Goal**: Professional-grade prose quality
+🔴 **Summary**: Dialogue = one line, narration = paragraph every 2-3 sentences, max 3 sentences/380 chars per paragraph!
+🎯 **Goal**: Professional web novel readability
 `);
 
   // 🎭 V646.11: 안티-클리셰 구조적 규칙 - V681: language-aware
