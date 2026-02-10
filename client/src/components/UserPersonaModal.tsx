@@ -1,8 +1,8 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { UnifiedInput } from "@/components/ui/unified-input";
 import { Sparkles, Save, Trash2, X, Plus, Info, Heart } from "lucide-react";
 import { useUserPersona } from "@/hooks/useUserPersona";
 import { useToast } from "@/hooks/use-toast";
@@ -991,15 +991,10 @@ export function UserPersonaModal({
             data-testid="persona-modal-body"
           >
             <div className="space-y-1.5">
-              <Label
-                htmlFor={isFavoriteMode ? "fav-name" : "persona-alias"}
-                className="text-slate-300 text-sm font-medium"
-              >
-                {currentNameLabel} <span className="text-red-400">*</span>
-              </Label>
-              <Input
-                ref={isFavoriteMode ? nameInputRef : aliasInputRef}
-                id={isFavoriteMode ? "fav-name" : "persona-alias"}
+              <UnifiedInput
+                ref={isFavoriteMode ? nameInputRef as React.Ref<HTMLInputElement> : aliasInputRef as React.Ref<HTMLInputElement>}
+                fieldId={isFavoriteMode ? "input-fav-name" : "input-persona-alias"}
+                label={`${currentNameLabel} *`}
                 value={currentNameField}
                 onChange={(e) => {
                   if (isFavoriteMode) {
@@ -1010,20 +1005,10 @@ export function UserPersonaModal({
                 }}
                 onKeyDown={handleNameKeyDown}
                 placeholder={currentNamePlaceholder}
-                className="bg-slate-800 border-slate-600 text-white placeholder:text-slate-500"
                 maxLength={isFavoriteMode ? 20 : 30}
-                data-testid={
-                  isFavoriteMode ? "input-fav-name" : "input-persona-alias"
-                }
+                error={nameError && isFavoriteMode ? nameError : undefined}
+                onFocus={() => { if (import.meta.env.DEV) console.log(`[UI] unified_input_applied field=${isFavoriteMode ? "fav_name" : "profile_name"} ok=true`); }}
               />
-              {nameError && isFavoriteMode && (
-                <p
-                  data-testid="text-name-error"
-                  className="text-red-400/80 text-xs mt-1"
-                >
-                  {nameError}
-                </p>
-              )}
             </div>
 
             <div className="space-y-1.5">
@@ -1069,10 +1054,9 @@ export function UserPersonaModal({
               )}
 
               <div className="flex gap-2">
-                <input
-                  ref={traitInputRef}
-                  id="persona-traits"
-                  data-testid="input-persona-trait"
+                <UnifiedInput
+                  ref={traitInputRef as React.Ref<HTMLInputElement>}
+                  fieldId="input-persona-trait"
                   type="text"
                   maxLength={20}
                   value={traitInput}
@@ -1082,7 +1066,10 @@ export function UserPersonaModal({
                   }}
                   onKeyDown={handleTraitKeyDown}
                   placeholder={t.traitsPlaceholder}
-                  className="flex-1 px-3 py-2 rounded-xl bg-slate-800 border border-slate-600 text-white placeholder-slate-500 text-sm focus:outline-none focus:border-purple-500/50 focus:ring-1 focus:ring-purple-500/30"
+                  className="flex-1"
+                  error={traitError ?? undefined}
+                  helperText={!traitError ? "Enter ↵" : undefined}
+                  onFocus={() => { if (import.meta.env.DEV) console.log("[UI] unified_input_applied field=keywords_input ok=true"); }}
                 />
                 {canAddMore && (
                   <button
@@ -1090,22 +1077,13 @@ export function UserPersonaModal({
                     type="button"
                     onClick={addTrait}
                     disabled={!traitInput.trim()}
-                    className="px-3 py-2 rounded-xl bg-purple-700/40 text-purple-200 text-sm font-medium border border-purple-600/30 hover:bg-purple-600/40 active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1"
+                    className="px-3 py-2 rounded-xl bg-purple-700/40 text-purple-200 text-sm font-medium border border-purple-600/30 hover:bg-purple-600/40 active:scale-95 transition-all disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1 self-start mt-[22px]"
                   >
                     <Plus className="w-3.5 h-3.5" />
                     {t.addBtn}
                   </button>
                 )}
               </div>
-
-              {traitError && (
-                <p
-                  data-testid="text-persona-trait-error"
-                  className="text-red-400/80 text-xs mt-1"
-                >
-                  {traitError}
-                </p>
-              )}
 
               <div
                 className="flex flex-col gap-1 px-3 py-2.5 mt-2 rounded-xl bg-slate-800/60 border border-slate-700/50"

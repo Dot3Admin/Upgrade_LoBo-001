@@ -79,7 +79,7 @@ export const UnifiedInput = forwardRef<
 
   const helperEl =
     error ? (
-      <p className="text-xs text-red-500 mt-1">{error}</p>
+      <p className="text-xs text-red-500 mt-1" data-testid={fieldId ? `text-error-${fieldId}` : undefined}>{error}</p>
     ) : helperText ? (
       <p className="text-xs text-[#8B82A8] mt-1">{helperText}</p>
     ) : null;

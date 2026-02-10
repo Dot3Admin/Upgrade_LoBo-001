@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import i18n from "i18next";
 import { X, User, RefreshCw, Settings2, ChevronUp, ChevronDown, Check } from "lucide-react";
 import { PeopleDropdown } from '@/components/PeopleDropdown';
+import { UnifiedInput } from '@/components/ui/unified-input';
 import type { FavoriteCharacter } from '@/hooks/useUserPersona';
 import { GENRE_PRESETS, getRandomPreset, getNValueForPreset, type GenrePreset } from "@/constants/genrePresets";
 import { getAdultLabelByLanguage } from "@/lib/countryConfig";
@@ -1171,87 +1172,51 @@ export function MyDeluHome({
                 ) : (
                   /* 3개 입력 필드 */
                   <div className="text-[#F5F1FF] text-sm space-y-4">
-                    {/* 줄거리 필드 */}
+                    {/* 줄거리 필드 — Primary variant */}
                     <div>
-                      <p className="text-sm text-[#B8AFD1] mb-2">{t("callnask:myDeluHome.plot.summaryLabel")}</p>
-                      <textarea
+                      <UnifiedInput
+                        multiline
+                        autoGrow
+                        fieldId="input-plot-summary"
+                        label={t("callnask:myDeluHome.plot.summaryLabel")}
                         value={plotFields.plotSummary}
                         onChange={(e) => setPlotFields(prev => ({ ...prev, plotSummary: e.target.value }))}
                         placeholder={t("callnask:myDeluHome.plot.summaryPlaceholder")}
-                        className="w-full text-sm resize-none outline-none focus:outline-none placeholder:text-[#1A1A1A]/50"
-                        style={{
-                          background: "#F2F2F5",
-                          borderRadius: "16px",
-                          padding: "12px 16px",
-                          minHeight: "96px",
-                          color: "#1A1A1A",
-                          border: "none",
-                          boxShadow: "0 8px 20px rgba(0,0,0,0.35)"
-                        }}
-                        onFocus={(e) => {
-                          e.currentTarget.style.boxShadow = "0 0 0 3px #B56BFF, 0 8px 20px rgba(0,0,0,0.35)";
-                        }}
-                        onBlur={(e) => {
-                          e.currentTarget.style.boxShadow = "0 8px 20px rgba(0,0,0,0.35)";
-                        }}
                         rows={3}
-                        data-testid="input-plot-summary"
+                        className="min-h-[96px] text-[15px] shadow-[0_8px_20px_rgba(0,0,0,0.35)]"
+                        onFocus={() => { if (import.meta.env.DEV) console.log("[UI] unified_input_applied field=opening ok=true"); }}
                       />
                     </div>
 
-                    {/* 꼭 보고 싶은 장면 필드 */}
+                    {/* 꼭 보고 싶은 장면 필드 — Standard */}
                     <div>
-                      <p className="text-sm text-[#B8AFD1] mb-2">{t("callnask:myDeluHome.plot.keySceneLabel")}</p>
-                      <textarea
+                      <UnifiedInput
+                        multiline
+                        autoGrow
+                        fieldId="input-key-scene"
+                        label={t("callnask:myDeluHome.plot.keySceneLabel")}
                         value={plotFields.keyScene}
                         onChange={(e) => setPlotFields(prev => ({ ...prev, keyScene: e.target.value }))}
                         placeholder={t("callnask:myDeluHome.plot.keyScenePlaceholder")}
-                        className="w-full text-sm resize-none outline-none focus:outline-none placeholder:text-[#1A1A1A]/50"
-                        style={{
-                          background: "#F2F2F5",
-                          borderRadius: "16px",
-                          padding: "12px 16px",
-                          minHeight: "96px",
-                          color: "#1A1A1A",
-                          border: "none",
-                          boxShadow: "0 8px 20px rgba(0,0,0,0.35)"
-                        }}
-                        onFocus={(e) => {
-                          e.currentTarget.style.boxShadow = "0 0 0 3px #B56BFF, 0 8px 20px rgba(0,0,0,0.35)";
-                        }}
-                        onBlur={(e) => {
-                          e.currentTarget.style.boxShadow = "0 8px 20px rgba(0,0,0,0.35)";
-                        }}
                         rows={3}
-                        data-testid="input-key-scene"
+                        className="min-h-[96px] shadow-[0_8px_20px_rgba(0,0,0,0.35)]"
+                        onFocus={() => { if (import.meta.env.DEV) console.log("[UI] unified_input_applied field=scene ok=true"); }}
                       />
                     </div>
 
-                    {/* 텐션 필드 */}
+                    {/* 텐션 필드 — Compact */}
                     <div>
-                      <p className="text-sm text-[#B8AFD1] mb-2">{t("callnask:myDeluHome.plot.tensionLabel")}</p>
-                      <textarea
+                      <UnifiedInput
+                        multiline
+                        autoGrow
+                        fieldId="input-tension"
+                        label={t("callnask:myDeluHome.plot.tensionLabel")}
                         value={plotFields.tension}
                         onChange={(e) => setPlotFields(prev => ({ ...prev, tension: e.target.value }))}
                         placeholder={t("callnask:myDeluHome.plot.tensionPlaceholder")}
-                        className="w-full text-sm resize-none outline-none focus:outline-none placeholder:text-[#1A1A1A]/50"
-                        style={{
-                          background: "#F2F2F5",
-                          borderRadius: "16px",
-                          padding: "12px 16px",
-                          minHeight: "72px",
-                          color: "#1A1A1A",
-                          border: "none",
-                          boxShadow: "0 8px 20px rgba(0,0,0,0.35)"
-                        }}
-                        onFocus={(e) => {
-                          e.currentTarget.style.boxShadow = "0 0 0 3px #B56BFF, 0 8px 20px rgba(0,0,0,0.35)";
-                        }}
-                        onBlur={(e) => {
-                          e.currentTarget.style.boxShadow = "0 8px 20px rgba(0,0,0,0.35)";
-                        }}
                         rows={2}
-                        data-testid="input-tension"
+                        className="min-h-[60px] py-2.5 shadow-[0_8px_20px_rgba(0,0,0,0.35)]"
+                        onFocus={() => { if (import.meta.env.DEV) console.log("[UI] unified_input_applied field=tone ok=true"); }}
                       />
                     </div>
                   </div>
