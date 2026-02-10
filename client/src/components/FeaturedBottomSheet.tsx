@@ -94,9 +94,13 @@ export function FeaturedBottomSheet({ isAdultOn = false }: FeaturedBottomSheetPr
   }, [handleClose]);
 
   const handleItemClick = useCallback((shareId: string) => {
-    const now = Date.now();
-    console.log(`[SHARE][CLICK] shareId=${shareId} t=${now}`);
-    window.open(`/share/${shareId}?from=home&t=${now}`, "_blank");
+    const t0 = Date.now();
+    console.log(`[HOME][FEED_CLICK] shareId=${shareId} t=${t0}`);
+    const url = `/share/${shareId}?from=home&t=${t0}`;
+    console.log(`[HOME][FEED_CLICK] before_nav shareId=${shareId} dt=${Date.now() - t0}ms`);
+    console.log(`[HOME][NAV_MODE] mode=open`);
+    window.open(url, "_blank");
+    console.log(`[HOME][FEED_CLICK] after_nav shareId=${shareId} dt=${Date.now() - t0}ms`);
   }, []);
 
   const handleTouchStart = useCallback((e: React.TouchEvent) => {

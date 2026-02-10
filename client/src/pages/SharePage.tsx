@@ -603,12 +603,18 @@ export default function SharePage() {
   const referrerIdRef = useRef<string | null>(null);
   
   useEffect(() => {
-    const urlT = Number(new URLSearchParams(window.location.search).get("t") || 0);
-    const clickToEntry = urlT ? (Date.now() - urlT) : null;
+    const params = new URLSearchParams(window.location.search);
+    const urlT = Number(params.get("t") || 0);
+    const from = params.get("from");
+    const now = Date.now();
+    const clickToEntry = urlT ? (now - urlT) : null;
     if (clickToEntry !== null) {
       console.log(`[SHARE][CLICK_TO_ENTRY] ms=${clickToEntry} shareId=${shareId}`);
     }
-    console.log("[SHARE][BOOT] SharePage v=20260211-4");
+    if (from === "home" && urlT) {
+      console.log(`[SHARE][ENTRY_FROM_HOME] ms=${now - urlT} shareId=${shareId} clickT=${urlT} entryT=${now}`);
+    }
+    console.log("[SHARE][BOOT] SharePage v=20260211-5");
     console.log(`[CAST][LOAD] start shareId=${shareId}`);
   }, []);
 
