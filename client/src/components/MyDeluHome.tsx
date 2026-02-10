@@ -371,6 +371,55 @@ export function MyDeluHome({
     setInputValue(value);
   };
 
+  /*
+   * ── UI-AUDIT: Input Field Inventory ──────────────────────────────
+   * 1. input-character-home      | MyDeluHome.tsx         | 등장인물 이름 입력 (dark bg, light text)
+   * 2. input-plot-summary        | MyDeluHome.tsx         | 줄거리 (off-white bg #F2F2F5, dark text)
+   * 3. input-key-scene           | MyDeluHome.tsx         | 꼭 보고 싶은 장면 (off-white bg #F2F2F5, dark text)
+   * 4. input-tension             | MyDeluHome.tsx         | 텐션/분위기 (off-white bg #F2F2F5, dark text)
+   * 5. settings-custom-textarea  | MyDeluHome.tsx         | 세부설정 커스텀 (rgba white bg, light text)
+   * 6. input-persona-alias       | UserPersonaModal.tsx   | 호칭/별명 (slate-800 bg, white text)
+   * 7. input-fav-name            | UserPersonaModal.tsx   | 최애 이름 (slate-800 bg, white text)
+   * 8. input-persona-trait       | UserPersonaModal.tsx   | 성향 키워드 (slate-800 bg, white text)
+   * 9. input-character-v2        | CallNAskUnified.tsx    | 캐릭터 입력 칩필드 (transparent, light text)
+   * 10. input-scenario-core      | CallNAskUnified.tsx    | 핵심 상황 HOME (slate-800 bg, slate text)
+   * 11. input-scenario-worldview | CallNAskUnified.tsx    | 세계관 HOME (slate-800 bg, slate text)
+   * 12. input-scenario-plot      | CallNAskUnified.tsx    | 플롯 HOME (slate-800 bg, slate text)
+   * 13. input-core-situation     | CallNAskUnified.tsx    | 핵심 상황 Director (slate-800 bg, amber border)
+   * 14. input-directors-worldview| CallNAskUnified.tsx    | 세계관 Director (slate-800 bg, slate border)
+   * 15. input-directors-plot     | CallNAskUnified.tsx    | 플롯 Director (slate-800 bg, slate border)
+   * 16. input-new-character      | CallNAskUnified.tsx    | 새 인물 추가 Director (slate-800 bg)
+   * 17. chat-message-input       | CallNAskUnified.tsx    | 채팅 입력 (follow-up)
+   * ─────────────────────────────────────────────────────────────────
+   */
+
+  useEffect(() => {
+    if (import.meta.env.DEV) {
+      const auditFields = [
+        { field: "input-character-home", component: "MyDeluHome", file: "MyDeluHome.tsx" },
+        { field: "input-plot-summary", component: "MyDeluHome", file: "MyDeluHome.tsx" },
+        { field: "input-key-scene", component: "MyDeluHome", file: "MyDeluHome.tsx" },
+        { field: "input-tension", component: "MyDeluHome", file: "MyDeluHome.tsx" },
+        { field: "settings-custom-textarea", component: "MyDeluHome", file: "MyDeluHome.tsx" },
+        { field: "input-persona-alias", component: "UserPersonaModal", file: "UserPersonaModal.tsx" },
+        { field: "input-fav-name", component: "UserPersonaModal", file: "UserPersonaModal.tsx" },
+        { field: "input-persona-trait", component: "UserPersonaModal", file: "UserPersonaModal.tsx" },
+        { field: "input-character-v2", component: "CallNAskUnified", file: "CallNAskUnified.tsx" },
+        { field: "input-scenario-core-situation", component: "CallNAskUnified", file: "CallNAskUnified.tsx" },
+        { field: "input-scenario-worldview", component: "CallNAskUnified", file: "CallNAskUnified.tsx" },
+        { field: "input-scenario-plot", component: "CallNAskUnified", file: "CallNAskUnified.tsx" },
+        { field: "input-core-situation", component: "CallNAskUnified", file: "CallNAskUnified.tsx" },
+        { field: "input-directors-worldview", component: "CallNAskUnified", file: "CallNAskUnified.tsx" },
+        { field: "input-directors-plot", component: "CallNAskUnified", file: "CallNAskUnified.tsx" },
+        { field: "input-new-character", component: "CallNAskUnified", file: "CallNAskUnified.tsx" },
+        { field: "chat-message-input", component: "CallNAskUnified", file: "CallNAskUnified.tsx" },
+      ];
+      auditFields.forEach(({ field, component, file }) => {
+        console.log(`[UI-AUDIT] field=${field} component=${component} file=${file}`);
+      });
+    }
+  }, []);
+
   const handleCharInputFocus = useCallback(() => {
     setInputFocused(true);
     const vv = window.visualViewport;
