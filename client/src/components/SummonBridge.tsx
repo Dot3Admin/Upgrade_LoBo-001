@@ -1,3 +1,6 @@
+const __bridgeChunkT0 = performance.now();
+console.log("[CAST][CHUNK] SummonBridge module executed", { t: __bridgeChunkT0 });
+
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Sparkles, User, ChevronRight, Wand2 } from 'lucide-react';
@@ -613,6 +616,10 @@ export function SummonBridge({ characterMetadata, onSummon, language = 'ko', aut
   // 🚀 GA4: 이름 입력 시작 시간 추적
   const inputStartTimeRef = useRef<number>(Date.now());
   
+  useEffect(() => {
+    console.log("[CAST][BRIDGE] mounted", { t: performance.now() });
+  }, []);
+
   console.log("[CAST][BRIDGE_PROPS] openingLen=", (openingPreview || "").length);
   
   const t = useMemo(() => TRANSLATIONS[language] || TRANSLATIONS['ko'], [language]);

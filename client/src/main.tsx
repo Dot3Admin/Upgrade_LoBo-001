@@ -116,4 +116,5 @@ import App from "./App";
 import "./index.css";
 import "./i18n";
 
+console.log("[APP][BOOT] main.tsx before React render", { t: performance.now() });
 createRoot(document.getElementById("root")!).render(<App />);

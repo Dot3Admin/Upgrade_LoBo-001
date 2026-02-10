@@ -22,7 +22,6 @@ import NotFound from "@/pages/not-found";
 import EmbedChat from "@/pages/EmbedChat";
 import CallNAskEmbed from "@/pages/CallNAskEmbed";
 import CallNAskFork from "@/pages/CallNAskFork";
-import SharePage from "@/pages/SharePage";
 import ProfilePage from "@/pages/ProfilePage";
 import CardHome from "@/pages/CardHome";
 import { TokenGaugeBar } from "@/components/TokenGaugeBar";
@@ -57,6 +56,7 @@ const LazyCallNAskPage = lazy(() => import("@/pages/CallNAskPage"));
 const LazyDeluFeed = lazy(() => import("@/pages/DeluFeed"));
 const AdminLogin = lazy(() => import("@/pages/AdminLogin"));
 const AdminFeatured = lazy(() => import("@/pages/AdminFeatured"));
+const SharePage = lazy(() => import("@/pages/SharePage"));
 
 const PUBLIC_NO_SSE_ROUTES = ["/auth", "/callnask", "/callnask/feed", "/admin/login", "/admin/featured"];
 function isPublicNoSSERoute(pathname: string): boolean {
@@ -204,7 +204,10 @@ function Router() {
     }
   }, []); // 최초 로드시 1회만 실행
 
-  // 운영자 권한 확인
+  useEffect(() => {
+    console.log("[NAV][ROUTE] to", location, { t: performance.now() });
+  }, [location]);
+
   const isAdmin =
     user?.role === "master_admin" ||
     user?.role === "operation_admin" ||
@@ -255,7 +258,7 @@ function Router() {
         </Route>
         <Route path="/admin/login">{() => <Suspense fallback={null}><AdminLogin /></Suspense>}</Route>
         <Route path="/admin/featured">{() => <Suspense fallback={null}><AdminFeatured /></Suspense>}</Route>
-        <Route path="/share/:shareId">{() => <SharePage />}</Route>
+        <Route path="/share/:shareId">{() => <Suspense fallback={null}><SharePage /></Suspense>}</Route>
         <Route path="/profile/:uuid">{() => <ProfilePage />}</Route>
         <Route path="/callnask">
           {() => (

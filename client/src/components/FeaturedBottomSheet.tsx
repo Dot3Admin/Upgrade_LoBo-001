@@ -54,6 +54,11 @@ export function FeaturedBottomSheet({ isAdultOn = false }: FeaturedBottomSheetPr
   const currentY = useRef(0);
 
   useEffect(() => {
+    import("../pages/SharePage");
+    console.log("[CAST][PREFETCH] SharePage chunk triggered");
+  }, []);
+
+  useEffect(() => {
     const dismissed = localStorage.getItem(LS_KEY);
     if (dismissed === "true") {
       setIsDismissed(true);

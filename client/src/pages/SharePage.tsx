@@ -1,3 +1,6 @@
+const __sharePageChunkT0 = performance.now();
+console.log("[CAST][CHUNK] SharePage module executed", { t: __sharePageChunkT0 });
+
 import { useParams, useLocation } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
