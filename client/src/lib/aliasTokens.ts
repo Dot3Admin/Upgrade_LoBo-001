@@ -1,4 +1,4 @@
-console.log("[ALIAS][BOOT] v=20260211-3");
+console.log("[ALIAS][BOOT] v=20260211-4");
 
 const RENDER_MARKERS = [
   /<<DIALOGUE>>/g,
@@ -16,34 +16,34 @@ const AB_LABELS = [
   "I", "J", "K", "L", "M", "N", "O", "P",
 ];
 
-function buildABMap(text: string): Record<string, string> {
-  const abMap: Record<string, string> = {};
-  let idx = 0;
-
-  const charSlots = new Set<string>();
+function collectTokens(text: string): string[] {
+  const tokens = new Set<string>();
   const re = /\{\{(CHAR_\d+(?:_MEMBER_\d+)?)\}\}/g;
   let m: RegExpExecArray | null;
   while ((m = re.exec(text)) !== null) {
-    charSlots.add(m[1]);
+    tokens.add(m[1]);
   }
-
-  const sorted = Array.from(charSlots).sort((a, b) => {
-    const parseKey = (k: string) => {
+  return Array.from(tokens).sort((a, b) => {
+    const parse = (k: string) => {
       const parts = k.match(/CHAR_(\d+)(?:_MEMBER_(\d+))?/);
       return parts
         ? [parseInt(parts[1], 10), parseInt(parts[2] || "0", 10)]
         : [999, 999];
     };
-    const [ac, am] = parseKey(a);
-    const [bc, bm] = parseKey(b);
+    const [ac, am] = parse(a);
+    const [bc, bm] = parse(b);
     return ac !== bc ? ac - bc : am - bm;
   });
+}
 
+function buildABMap(text: string): Record<string, string> {
+  const sorted = collectTokens(text);
+  const abMap: Record<string, string> = {};
+  let idx = 0;
   for (const key of sorted) {
     abMap[key] = AB_LABELS[idx % AB_LABELS.length];
     idx++;
   }
-
   return abMap;
 }
 
@@ -55,48 +55,48 @@ function stripMarkers(text: string): string {
   return out;
 }
 
+function fixKoreanParticles(text: string): string {
+  let out = text;
+  out = out.replace(/([A-Z])은\b/g, "$1는");
+  out = out.replace(/([A-Z])이\b/g, "$1가");
+  out = out.replace(/([A-Z])을\b/g, "$1를");
+  out = out.replace(/([A-Z])과\b/g, "$1와");
+  out = out.replace(/([A-Z])으로\b/g, "$1로");
+  return out;
+}
+
+function fixDuplicatePossessives(text: string): string {
+  let out = text;
+  out = out.replace(/([가-힣A-Za-z0-9]+)의\s+\1의/g, "$1의");
+  out = out.replace(/([가-힣A-Za-z0-9]+)의\s+\1([은는이가을를과와로])/g, "$1$2");
+  return out;
+}
+
 export function buildCastingNameMapFromInputs(
   text: string,
   inputs: Record<string, string>
 ): Record<string, string> {
   const nameMap: Record<string, string> = {};
+  const sorted = collectTokens(text);
 
-  const tokens = new Set<string>();
-  const re = /\{\{(CHAR_\d+(?:_MEMBER_\d+)?)\}\}/g;
-  let m: RegExpExecArray | null;
-  while ((m = re.exec(text)) !== null) {
-    tokens.add(m[1]);
-  }
+  let memberIdx = 0;
 
-  const charIndices = new Set<number>();
-  for (const token of tokens) {
-    const parts = token.match(/^CHAR_(\d+)(?:_MEMBER_(\d+))?$/);
-    if (parts) charIndices.add(parseInt(parts[1], 10));
-  }
-
-  const sortedCharIndices = Array.from(charIndices).sort((a, b) => a - b);
-
-  for (const token of tokens) {
+  for (const token of sorted) {
     const parts = token.match(/^CHAR_(\d+)(?:_MEMBER_(\d+))?$/);
     if (!parts) continue;
 
-    const charIdx = parseInt(parts[1], 10);
-    const memberIdx = parts[2] ? parseInt(parts[2], 10) : null;
-
-    const charKey = `CHAR_${charIdx}`;
+    const charNum = parseInt(parts[1], 10);
+    const isMember = !!parts[2];
+    const charKey = `CHAR_${charNum}`;
     const groupName = inputs[charKey]?.trim() || "";
 
-    const baseLetter = AB_LABELS[sortedCharIndices.indexOf(charIdx) % AB_LABELS.length];
-
-    if (memberIdx === null) {
-      nameMap[token] = groupName || baseLetter;
+    if (isMember) {
+      const letter = AB_LABELS[memberIdx % AB_LABELS.length];
+      memberIdx++;
+      nameMap[token] = letter;
     } else {
-      const memberSuffix = memberIdx === 1 ? baseLetter : `${baseLetter}${memberIdx}`;
-      if (groupName) {
-        nameMap[token] = `${groupName}의 ${memberSuffix}`;
-      } else {
-        nameMap[token] = memberSuffix;
-      }
+      nameMap[token] = groupName || AB_LABELS[memberIdx % AB_LABELS.length];
+      if (!groupName) memberIdx++;
     }
   }
 
@@ -135,6 +135,9 @@ export function replaceAliasTokens(
       }
     );
   }
+
+  result = fixDuplicatePossessives(result);
+  result = fixKoreanParticles(result);
 
   const lenOut = result.length;
   console.log(`[ALIAS][APPLY] lenIn=${lenIn} lenOut=${lenOut} hasNameMap=${hasNameMap}`);

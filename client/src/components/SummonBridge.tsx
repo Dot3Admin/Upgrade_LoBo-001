@@ -633,17 +633,16 @@ export function SummonBridge({ characterMetadata, onSummon, language = 'ko', aut
     if (!openingPreview) return '';
     const castingMap = buildCastingNameMapFromInputs(openingPreview, currentNameMap);
     const result = replaceAliasTokens(openingPreview, castingMap, "AB");
-    const hasNames = Object.keys(currentNameMap).length > 0;
     const hasRemainingToken = /\{\{CHAR_/.test(result);
-    console.log("[CAST][PREVIEW_REPLACE]", {
-      inLen: openingPreview.length,
-      outLen: result.length,
-      hasNames,
-      mapKeys: Object.keys(castingMap).length,
-      hasToken: /\{\{CHAR_/.test(openingPreview),
-      hasRemainingToken,
+    console.log("[CAST][PREVIEW_RENDER]", {
+      lenIn: openingPreview.length,
+      lenOut: result.length,
+      hasNameMap: Object.keys(currentNameMap).length > 0,
+      missingMemberTokens: hasRemainingToken,
     });
-    console.log(`[CAST][PREVIEW_BOX] mode=scroll maxH=180`);
+    if (hasRemainingToken) {
+      console.warn("[CAST][PREVIEW_RENDER][WARN] unresolved_tokens=true");
+    }
     return result;
   }, [openingPreview, currentNameMap]);
   
