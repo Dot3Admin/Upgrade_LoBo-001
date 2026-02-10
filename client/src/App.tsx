@@ -59,12 +59,14 @@ const AdminFeatured = lazy(() => import("@/pages/AdminFeatured"));
 const SharePage = lazy(() => import("@/pages/SharePage"));
 
 const PUBLIC_NO_SSE_ROUTES = ["/auth", "/callnask", "/callnask/feed", "/admin/login", "/admin/featured"];
+const PUBLIC_NO_SSE_PREFIXES = ["/share"];
 function isPublicNoSSERoute(pathname: string): boolean {
   const p =
     pathname.endsWith("/") && pathname.length > 1
       ? pathname.slice(0, -1)
       : pathname;
-  return PUBLIC_NO_SSE_ROUTES.includes(p);
+  if (PUBLIC_NO_SSE_ROUTES.includes(p)) return true;
+  return PUBLIC_NO_SSE_PREFIXES.some(prefix => p.startsWith(prefix));
 }
 
 function ChatSSEProvider() {
@@ -213,16 +215,15 @@ function Router() {
     user?.role === "operation_admin" ||
     user?.role === "agent_admin";
 
-  // 🎯 V685: 레이아웃 분리 - PublicLayout(SSE 0) vs ChatLayout(SSE 1+)
   const _isPublicNoSSE =
     isPublicNoSSERoute(location) ||
     isPublicNoSSERoute(window.location.pathname);
 
   useEffect(() => {
-    if (import.meta.env.DEV && _isPublicNoSSE) {
-      console.log(`[LAYOUT_SSE] PublicLayout - SSE created = 0`, {
-        path: location,
-      });
+    const layoutType = _isPublicNoSSE ? 'PublicLayout' : 'ChatLayout';
+    console.log(`[SHARE][LAYOUT_DECISION] path=${location} layout=${layoutType}`);
+    if (_isPublicNoSSE) {
+      console.log(`[LAYOUT_SSE] PublicLayout - SSE created = 0`, { path: location });
     }
   }, [_isPublicNoSSE, location]);
 
