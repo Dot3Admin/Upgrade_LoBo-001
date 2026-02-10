@@ -21174,14 +21174,12 @@ Respond in JSON format:
         console.log(`[ADMIN][LOGIN_FAIL] user=${username} ip=${req.ip}`);
         return res.status(401).json({ ok: false });
       }
-
-      let match = false;
-      if (adminHash.startsWith("$2")) {
-        match = await bcrypt.compare(password, adminHash);
-      } else {
-        match = password === adminHash;
-        if (match) console.log("[ADMIN][WARN] Using plaintext password comparison — set a bcrypt hash for ADMIN_PASSWORD_HASH");
+      if (!adminHash.startsWith('$2a$') && !adminHash.startsWith('$2b$')) {
+        console.log('[ADMIN][CONFIG_ERROR] ADMIN_PASSWORD_HASH is not bcrypt. login blocked.');
+        return res.status(401).json({ ok: false, error: 'ADMIN_PASSWORD_HASH_INVALID' });
       }
+
+      const match = await bcrypt.compare(password, adminHash);
       if (!match) {
         console.log(`[ADMIN][LOGIN_FAIL] user=${username} ip=${req.ip}`);
         return res.status(401).json({ ok: false });

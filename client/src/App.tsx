@@ -55,8 +55,10 @@ const SecretAdminDashboard = lazy(() => import("@/pages/SecretAdminDashboard"));
 const ReportManagement = lazy(() => import("@/pages/ReportManagement"));
 const LazyCallNAskPage = lazy(() => import("@/pages/CallNAskPage"));
 const LazyDeluFeed = lazy(() => import("@/pages/DeluFeed"));
+const AdminLogin = lazy(() => import("@/pages/AdminLogin"));
+const AdminFeatured = lazy(() => import("@/pages/AdminFeatured"));
 
-const PUBLIC_NO_SSE_ROUTES = ["/auth", "/callnask", "/callnask/feed"];
+const PUBLIC_NO_SSE_ROUTES = ["/auth", "/callnask", "/callnask/feed", "/admin/login", "/admin/featured"];
 function isPublicNoSSERoute(pathname: string): boolean {
   const p =
     pathname.endsWith("/") && pathname.length > 1
@@ -228,7 +230,8 @@ function Router() {
     location.startsWith("/callnask") ||
     location.startsWith("/embed") ||
     location.startsWith("/verdict") ||
-    location.startsWith("/share");
+    location.startsWith("/share") ||
+    location.startsWith("/admin");
 
   if (isLoading && !isPublicPath && !isSummonDomain) {
     return null;
@@ -250,6 +253,8 @@ function Router() {
             </Suspense>
           )}
         </Route>
+        <Route path="/admin/login">{() => <Suspense fallback={null}><AdminLogin /></Suspense>}</Route>
+        <Route path="/admin/featured">{() => <Suspense fallback={null}><AdminFeatured /></Suspense>}</Route>
         <Route path="/share/:shareId">{() => <SharePage />}</Route>
         <Route path="/profile/:uuid">{() => <ProfilePage />}</Route>
         <Route path="/callnask">
