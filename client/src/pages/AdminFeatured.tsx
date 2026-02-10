@@ -29,8 +29,6 @@ export default function AdminFeatured() {
   const [toast, setToast] = useState<string | null>(null);
   const [previewItem, setPreviewItem] = useState<FeaturedItem | null>(null);
 
-  console.log("[ADMIN_UI][FEATURED] boot");
-
   const fetchList = useCallback(async () => {
     setLoading(true);
     try {

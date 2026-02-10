@@ -21316,8 +21316,38 @@ Respond in JSON format:
         return '';
       }
 
+      function stripTemplateTokens(text: string): string {
+        return text
+          .replace(/\{\{CHAR_\d+(?:_MEMBER_\d+)?\}\}/g, '')
+          .replace(/<<(?:DIALOGUE|NARRATION|DESCRIPTION)>>/g, '')
+          .replace(/\*\*⚖️\s*__NARRATOR__\*\*/g, '')
+          .replace(/\[\{\{CHAR_[^}]*\}\}\]/g, '')
+          .replace(/\s{2,}/g, ' ')
+          .trim();
+      }
+
       function extractOpeningPreview(item: any): { preview: string; from: string } {
         const meta = (item.metadata || {}) as Record<string, any>;
+
+        const scenarioCtx = meta.scenarioContext || {};
+        const scCandidates: { text: string; key: string }[] = [];
+        for (const key of ['plot', 'summary', 'scenario']) {
+          const val = scenarioCtx[key];
+          if (val && typeof val === 'string' && val.length >= 10) {
+            scCandidates.push({ text: val, key: `scenarioContext.${key}` });
+          }
+        }
+        for (const [key, val] of Object.entries(scenarioCtx)) {
+          if (['plot', 'summary', 'scenario', 'characters', 'fanficOptions', 'time', 'location'].includes(key)) continue;
+          if (val && typeof val === 'string' && (val as string).length >= 80) {
+            scCandidates.push({ text: val as string, key: `scenarioContext.${key}` });
+          }
+        }
+        const bestSc = scCandidates.find(c => c.text.length >= 80) || scCandidates[0];
+        if (bestSc) {
+          return { preview: bestSc.text.substring(0, 1200), from: bestSc.key };
+        }
+
         const metaCandidates = [meta.openingPreview, meta.opening, meta.preview, meta.summary, meta.description, meta.intro];
         let bestMeta: string | null = null;
         for (const candidate of metaCandidates) {
@@ -21339,17 +21369,17 @@ Respond in JSON format:
             if (!msg) continue;
             const role = msg.role || msg.senderName || '';
             if (role === 'system') continue;
-            const extracted = extractTextFromContent(msg.content);
-            if (!extracted) continue;
-            const templateRatio = (extracted.match(/\{\{CHAR_/g) || []).length / Math.max(extracted.length / 100, 1);
-            if (templateRatio > 0.3) continue;
-            textCandidates.push({ text: extracted, idx: i });
+            const raw = extractTextFromContent(msg.content);
+            if (!raw) continue;
+            const cleaned = stripTemplateTokens(raw);
+            if (cleaned.length < 10) continue;
+            textCandidates.push({ text: cleaned, idx: i });
           }
 
           const preferred = textCandidates.find(c => c.text.length >= 80);
           const chosen = preferred || textCandidates[0];
           if (chosen) {
-            return { preview: chosen.text.substring(0, 1200), from: 'messages' };
+            return { preview: chosen.text.substring(0, 1200), from: 'messages_cleaned' };
           }
         }
 
