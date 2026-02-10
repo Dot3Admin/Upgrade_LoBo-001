@@ -3889,13 +3889,18 @@ export const shareSnapshots = pgTable("share_snapshots", {
   storyTemplate: text("story_template"), // 이름이 {{CHAR_N}}으로 치환된 템플릿 텍스트
   characterMetadata: jsonb("character_metadata"), // CharacterMetadata[] - 캐릭터 속성 정보
   isAnonymized: boolean("is_anonymized").default(false), // 익명화 적용 여부
+  isFeatured: boolean("is_featured").default(false).notNull(),
+  featuredOrder: integer("featured_order").default(0).notNull(),
+  featuredAt: timestamp("featured_at", { withTimezone: true }),
+  featuredNote: text("featured_note"),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   expiresAt: timestamp("expires_at", { withTimezone: true }), // 선택적 만료 시간
 }, (table) => ({
   shareIdIdx: uniqueIndex("share_snapshots_share_id_idx").on(table.shareId),
   embedCodeIdx: index("share_snapshots_embed_code_idx").on(table.embedCode),
   createdAtIdx: index("share_snapshots_created_at_idx").on(table.createdAt),
-  authorIdIdx: index("share_snapshots_author_id_idx").on(table.authorId), // V2.0: 작가별 작품 조회용
+  authorIdIdx: index("share_snapshots_author_id_idx").on(table.authorId),
+  featuredIdx: index("share_snapshots_featured_idx").on(table.isFeatured),
 }));
 
 export const insertShareSnapshotSchema = createInsertSchema(shareSnapshots).omit({

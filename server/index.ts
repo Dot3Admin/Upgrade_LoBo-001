@@ -160,6 +160,7 @@ server.listen(port, '0.0.0.0', () => {
   server.timeout = 600000;
   server.keepAliveTimeout = 605000;
   server.headersTimeout = 610000;
+  console.log('[FEATURED][SCHEMA] share_snapshots has isFeatured/featuredOrder');
 });
 
 // [STEP1 DIAG] Heartbeat — every 15s
