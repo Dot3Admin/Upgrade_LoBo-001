@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Sparkles, User, ChevronRight, Wand2 } from 'lucide-react';
+import { Sparkles, User, ChevronRight, Wand2, ChevronDown, ChevronUp } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { replaceAliasTokens } from '@/lib/aliasTokens';
 import type { CharacterMetadata } from '@shared/schema';
 
 interface SummonBridgeProps {
@@ -13,6 +14,7 @@ interface SummonBridgeProps {
   storyTitle?: string;
   storyId?: string;
   referrerId?: string | null;
+  openingPreview?: string;
 }
 
 // V539.2: 역할별 무작위 질문 배열 (톤 차등화)
@@ -113,6 +115,9 @@ const TRANSLATIONS: Record<string, {
   defaultTitle: string;
   defaultRole: string;
   characterLimitWarning: string;
+  openingPreview: string;
+  showMore: string;
+  collapse: string;
 }> = {
   ko: {
     title: '캐스팅 보드',
@@ -126,6 +131,9 @@ const TRANSLATIONS: Record<string, {
     defaultTitle: '이 작품',
     defaultRole: '캐릭터',
     characterLimitWarning: '⚠️ 캐릭터는 최대 9명까지 캐스팅할 수 있습니다',
+    openingPreview: '오프닝 미리보기',
+    showMore: '더 보기',
+    collapse: '접기',
   },
   en: {
     title: 'Casting Board',
@@ -139,6 +147,9 @@ const TRANSLATIONS: Record<string, {
     defaultTitle: 'this story',
     defaultRole: 'Character',
     characterLimitWarning: '⚠️ You can cast up to 9 characters maximum',
+    openingPreview: 'Opening Preview',
+    showMore: 'Show more',
+    collapse: 'Collapse',
   },
   jp: {
     title: 'キャスティングボード',
@@ -152,6 +163,9 @@ const TRANSLATIONS: Record<string, {
     defaultTitle: 'この作品',
     defaultRole: 'キャラクター',
     characterLimitWarning: '⚠️ キャラクターは最大9人までキャスティングできます',
+    openingPreview: 'オープニングプレビュー',
+    showMore: 'もっと見る',
+    collapse: '閉じる',
   },
   es: {
     title: 'Tablero de Casting',
@@ -165,6 +179,9 @@ const TRANSLATIONS: Record<string, {
     defaultTitle: 'esta historia',
     defaultRole: 'Personaje',
     characterLimitWarning: '⚠️ Puedes elegir hasta 9 personajes como máximo',
+    openingPreview: 'Vista previa de apertura',
+    showMore: 'Ver más',
+    collapse: 'Cerrar',
   },
   pt: {
     title: 'Quadro de Casting',
@@ -178,6 +195,9 @@ const TRANSLATIONS: Record<string, {
     defaultTitle: 'esta história',
     defaultRole: 'Personagem',
     characterLimitWarning: '⚠️ Você pode escolher até 9 personagens no máximo',
+    openingPreview: 'Pré-visualização de abertura',
+    showMore: 'Ver mais',
+    collapse: 'Fechar',
   },
   ph: {
     title: 'Casting Board',
@@ -191,6 +211,9 @@ const TRANSLATIONS: Record<string, {
     defaultTitle: 'ang kuwentong ito',
     defaultRole: 'Karakter',
     characterLimitWarning: '⚠️ Maaari kang mag-cast ng hanggang 9 na karakter lang',
+    openingPreview: 'Preview ng Simula',
+    showMore: 'Tingnan pa',
+    collapse: 'I-collapse',
   },
   zh: {
     title: '选角板',
@@ -204,6 +227,9 @@ const TRANSLATIONS: Record<string, {
     defaultTitle: '这部作品',
     defaultRole: '角色',
     characterLimitWarning: '⚠️ 最多只能选择9个角色',
+    openingPreview: '开头预览',
+    showMore: '展开更多',
+    collapse: '收起',
   },
   th: {
     title: 'กระดานคัดเลือกนักแสดง',
@@ -217,6 +243,9 @@ const TRANSLATIONS: Record<string, {
     defaultTitle: 'เรื่องนี้',
     defaultRole: 'ตัวละคร',
     characterLimitWarning: '⚠️ คุณสามารถเลือกได้สูงสุด 9 ตัวละครเท่านั้น',
+    openingPreview: 'ตัวอย่างเปิดเรื่อง',
+    showMore: 'ดูเพิ่มเติม',
+    collapse: 'ย่อ',
   },
   hi: {
     title: 'कास्टिंग बोर्ड',
@@ -230,6 +259,9 @@ const TRANSLATIONS: Record<string, {
     defaultTitle: 'यह कहानी',
     defaultRole: 'पात्र',
     characterLimitWarning: '⚠️ आप अधिकतम 9 पात्रों को ही कास्ट कर सकते हैं',
+    openingPreview: 'शुरुआत की झलक',
+    showMore: 'और देखें',
+    collapse: 'बंद करें',
   },
   ru: {
     title: 'Доска кастинга',
@@ -243,6 +275,9 @@ const TRANSLATIONS: Record<string, {
     defaultTitle: 'эту историю',
     defaultRole: 'Персонаж',
     characterLimitWarning: '⚠️ Вы можете выбрать максимум 9 персонажей',
+    openingPreview: 'Предпросмотр начала',
+    showMore: 'Показать больше',
+    collapse: 'Свернуть',
   },
 };
 
@@ -588,10 +623,11 @@ function getCharacterDescription(char: CharacterMetadata, lang: string): string 
   return parts.join(' ').trim() || '';
 }
 
-export function SummonBridge({ characterMetadata, onSummon, language = 'ko', authorName, storyTitle, storyId, referrerId }: SummonBridgeProps) {
+export function SummonBridge({ characterMetadata, onSummon, language = 'ko', authorName, storyTitle, storyId, referrerId, openingPreview }: SummonBridgeProps) {
   const [nameInputs, setNameInputs] = useState<Record<string, string>>({});
   const [showError, setShowError] = useState(false);
   const [isHovering, setIsHovering] = useState(false);
+  const [previewExpanded, setPreviewExpanded] = useState(false);
   
   // V564: 엔터키로 다음 필드 이동을 위한 refs
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
@@ -600,7 +636,30 @@ export function SummonBridge({ characterMetadata, onSummon, language = 'ko', aut
   // 🚀 GA4: 이름 입력 시작 시간 추적
   const inputStartTimeRef = useRef<number>(Date.now());
   
+  console.log("[CAST][BRIDGE_PROPS] openingLen=", (openingPreview || "").length);
+  
   const t = useMemo(() => TRANSLATIONS[language] || TRANSLATIONS['ko'], [language]);
+  
+  const currentNameMap = useMemo(() => {
+    const map: Record<string, string> = {};
+    characterMetadata.forEach(char => {
+      const val = nameInputs[char.charKey]?.trim();
+      if (val) {
+        const key = char.charKey.replace(/^SLOT_/, '');
+        map[key] = val;
+      }
+    });
+    return map;
+  }, [nameInputs, characterMetadata]);
+  
+  const displayedOpening = useMemo(() => {
+    if (!openingPreview) return '';
+    const hasNames = Object.keys(currentNameMap).length > 0;
+    const result = replaceAliasTokens(openingPreview, hasNames ? currentNameMap : null, "AB");
+    const mode = hasNames ? 'nameMap' : 'AB';
+    console.log(`[CAST][OPENING_RENDER] mode=${mode} len=${result.length}`);
+    return result;
+  }, [openingPreview, currentNameMap]);
   
   // V537.2: 동적 헤더 문구 생성 (언어별 폴백 사용)
   const castingHeaderText = useMemo(() => {
@@ -690,7 +749,7 @@ export function SummonBridge({ characterMetadata, onSummon, language = 'ko', aut
   const allFieldsFilled = characterMetadata.every(char => nameInputs[char.charKey]?.trim());
   
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-hidden">
+    <div className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto py-4">
       <div className="absolute inset-0 bg-gradient-to-br from-slate-950 via-purple-950/30 to-slate-950">
         <div className="absolute inset-0 bg-[radial-gradient(circle_at_50%_50%,_rgba(120,0,255,0.15),_transparent_70%)]" />
         <div className="absolute inset-0 overflow-hidden">
@@ -761,6 +820,48 @@ export function SummonBridge({ characterMetadata, onSummon, language = 'ko', aut
             </motion.div>
           )}
         </div>
+        
+        {displayedOpening && (
+          <motion.div
+            initial={{ opacity: 0, y: 10 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.2 }}
+            className="mb-6 rounded-xl overflow-hidden"
+            style={{
+              background: 'rgba(88, 28, 135, 0.15)',
+              border: '1px solid rgba(147, 51, 234, 0.25)',
+            }}
+            data-testid="opening-preview-section"
+          >
+            <div className="px-4 py-2.5 flex items-center justify-between"
+              style={{ borderBottom: '1px solid rgba(147, 51, 234, 0.15)' }}
+            >
+              <span className="text-purple-300 text-xs font-medium tracking-wide">
+                {t.openingPreview}
+              </span>
+            </div>
+            <div className="px-4 py-3">
+              <p className={`text-slate-300/90 text-sm leading-relaxed whitespace-pre-line ${!previewExpanded ? 'line-clamp-4' : ''}`}
+                data-testid="opening-preview-text"
+              >
+                {displayedOpening}
+              </p>
+              {displayedOpening.length > 150 && (
+                <button
+                  onClick={() => setPreviewExpanded(prev => !prev)}
+                  className="mt-2 text-purple-400 text-xs hover:text-purple-300 transition-colors flex items-center gap-1"
+                  data-testid="opening-preview-toggle"
+                >
+                  {previewExpanded ? (
+                    <><ChevronUp className="w-3 h-3" />{t.collapse}</>
+                  ) : (
+                    <><ChevronDown className="w-3 h-3" />{t.showMore}</>
+                  )}
+                </button>
+              )}
+            </div>
+          </motion.div>
+        )}
         
         <div className="space-y-4 mb-8">
           <AnimatePresence>

@@ -1406,6 +1406,8 @@ export default function SharePage() {
   const castAuthorName = sharedData?.authorNickname || previewData?.authorNickname || undefined;
 
   if (showSummonBridge && castCharMeta && castCharMeta.length > 0) {
+    const castOpening = previewData?.openingPreview || '';
+    console.log("[CAST][PREVIEW_DATA] hasOpening=", !!castOpening, "len=", castOpening.length);
     return (
       <SummonBridge
         characterMetadata={castCharMeta}
@@ -1418,6 +1420,7 @@ export default function SharePage() {
         storyTitle={undefined}
         storyId={shareId}
         referrerId={referrerIdRef.current}
+        openingPreview={castOpening}
       />
     );
   }
