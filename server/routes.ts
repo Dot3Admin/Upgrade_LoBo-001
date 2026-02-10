@@ -21273,6 +21273,7 @@ Respond in JSON format:
           title: shareSnapshots.title,
           metadata: shareSnapshots.metadata,
           isFeatured: shareSnapshots.isFeatured,
+          messages: shareSnapshots.messages,
           featuredOrder: shareSnapshots.featuredOrder,
           featuredAt: shareSnapshots.featuredAt,
           featuredNote: shareSnapshots.featuredNote,
@@ -21291,6 +21292,7 @@ Respond in JSON format:
           title: shareSnapshots.title,
           metadata: shareSnapshots.metadata,
           isFeatured: shareSnapshots.isFeatured,
+          messages: shareSnapshots.messages,
           featuredOrder: shareSnapshots.featuredOrder,
           viewCount: shareSnapshots.viewCount,
           likeCount: shareSnapshots.likeCount,
@@ -21303,11 +21305,21 @@ Respond in JSON format:
 
       const formatItems = (items: any[]) => items.map(item => {
         const meta = (item.metadata || {}) as Record<string, any>;
+        let openingPreview = meta.openingPreview || '';
+        if (!openingPreview && Array.isArray(item.messages)) {
+          const firstAssistant = item.messages.find((m: any) => m.role === 'assistant' && m.content);
+          if (firstAssistant) {
+            openingPreview = (firstAssistant.content || '').substring(0, 500);
+          }
+        }
+        const { messages: _msgs, ...rest } = item;
         return {
-          ...item,
+          ...rest,
           title: meta.anonymizedTitle || item.title || '제목 없음',
           genre: meta.genre || 'romance',
           penName: meta.penName || '익명 작가',
+          isAdult: !!meta.isAdult,
+          openingPreview,
         };
       });
 
