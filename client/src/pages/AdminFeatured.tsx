@@ -52,6 +52,10 @@ export default function AdminFeatured() {
   }, [setLocation]);
 
   useEffect(() => {
+    console.log("[ADMIN_UI][BOOT] AdminFeatured v=20260211-1");
+  }, []);
+
+  useEffect(() => {
     fetchList();
   }, [fetchList]);
 

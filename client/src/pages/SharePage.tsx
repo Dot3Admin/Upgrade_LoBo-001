@@ -598,6 +598,10 @@ export default function SharePage() {
   const storyFinishedRef = useRef(false);
   const referrerIdRef = useRef<string | null>(null);
   
+  useEffect(() => {
+    console.log("[SHARE][BOOT] SharePage v=20260211-1");
+  }, []);
+
   // 🚀 GA4: 페이지 로드시 referrer_id 추출
   useEffect(() => {
     const urlParams = new URLSearchParams(window.location.search);
