@@ -261,6 +261,7 @@ interface PeopleDropdownProps {
   fullWidth?: boolean;
   splitMode?: boolean;
   logContext?: string;
+  onOpenChange?: (open: boolean) => void;
 }
 
 export function PeopleDropdown({
@@ -277,6 +278,7 @@ export function PeopleDropdown({
   fullWidth = false,
   splitMode = false,
   logContext,
+  onOpenChange,
 }: PeopleDropdownProps) {
   const { i18n } = useTranslation();
   const {
@@ -324,6 +326,10 @@ export function PeopleDropdown({
     },
     [selectedChips],
   );
+
+  useEffect(() => {
+    onOpenChange?.(isOpen);
+  }, [isOpen, onOpenChange]);
 
   useEffect(() => {
     if (!showMeModal && pendingMeAutoAddRef.current && hasPersona && !hasMe) {
@@ -442,7 +448,7 @@ export function PeopleDropdown({
 
   const favDropdownMenu = (
     <div
-      className={`absolute top-full mt-1 z-[100] min-w-[260px] bg-slate-800 border border-slate-600 rounded-xl shadow-2xl overflow-hidden ${splitMode || fullWidth ? 'left-0 right-0' : 'right-0'}`}
+      className={`absolute top-full mt-1 z-[9990] min-w-[260px] bg-slate-800 border border-slate-600 rounded-xl shadow-2xl overflow-hidden ${splitMode || fullWidth ? 'left-0 right-0' : 'right-0'}`}
       data-testid="dropdown-people-menu"
     >
       <div
@@ -614,7 +620,7 @@ export function PeopleDropdown({
 
     const unifiedDropdownMenu = (
       <div
-        className="absolute top-full mt-1 z-[100] min-w-[260px] bg-slate-800 border border-slate-600 rounded-xl shadow-2xl overflow-hidden left-0 right-0"
+        className="absolute top-full mt-1 z-[9990] min-w-[260px] bg-slate-800 border border-slate-600 rounded-xl shadow-2xl overflow-hidden left-0 right-0"
         data-testid="dropdown-unified-menu"
       >
         <div
