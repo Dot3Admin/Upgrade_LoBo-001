@@ -898,12 +898,12 @@ export function PeopleDropdown({
     const allFavsInChips = favorites.length > 0 && favorites.every((f) => isFavInChips(f));
     const favFullyDone = allFavsInChips && !canAddFavorite;
     const hasAnyFave = favorites.length > 0;
-    const meButtonLabel = isMeCreated ? dt.btnMe : dt.btnMeCreate;
-    const favButtonLabel = hasAnyFave ? dt.btnFav : dt.btnFavCreate;
+    const meLabel = isMeCreated ? dt.btnMe : dt.btnMeCreate;
+    const faveLabel = hasAnyFave ? dt.btnFav : dt.btnFavCreate;
 
     if (import.meta.env.DEV) {
       console.log(`[UI][PEOPLE_CTA] state hasMyPersona=${isMeCreated} hasAnyFave=${hasAnyFave} lang=${currentLang}`);
-      console.log(`[UI][PEOPLE_CTA] label me="${meButtonLabel}" fave="${favButtonLabel}"`);
+      console.log(`[UI][PEOPLE_CTA] render meLabel="${meLabel}" faveLabel="${faveLabel}"`);
       console.log(`[UI][PEOPLE_BTN] meAdded=${meAdded} favAddedCount=${favorites.filter((f) => isFavInChips(f)).length} favTotal=${favorites.length} remainingToUnlockFav=${remainingToNextFavoriteSlot}`);
     }
 
@@ -947,7 +947,7 @@ export function PeopleDropdown({
               data-testid="button-people-me"
             >
               <User className="w-3.5 h-3.5 flex-shrink-0" />
-              <span>{meButtonLabel}</span>
+              <span>{meLabel}</span>
               {meAdded && (
                 <span className="text-[10px] text-slate-600" data-testid="text-me-status">✓</span>
               )}
@@ -969,7 +969,7 @@ export function PeopleDropdown({
               data-testid="button-people-fav"
             >
               <Heart className="w-3.5 h-3.5 flex-shrink-0" />
-              <span>{favButtonLabel}</span>
+              <span>{faveLabel}</span>
               {availableFavSlots > 0 && (
                 <span
                   className="text-[10px] font-bold text-green-400 bg-green-500/20 px-1.5 py-0.5 rounded-sm"
