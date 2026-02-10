@@ -643,6 +643,7 @@ export function UserPersonaModal({
   const openTimeRef = useRef<number>(0);
   const savedRef = useRef<boolean>(false);
   const modalRef = useRef<HTMLDivElement>(null);
+  const scrollBodyRef = useRef<HTMLDivElement>(null);
   const [viewportHeight, setViewportHeight] = useState<number>(
     typeof window !== "undefined" ? window.innerHeight : 800,
   );
@@ -673,7 +674,15 @@ export function UserPersonaModal({
     if (!open) return;
     const vv = window.visualViewport;
     if (!vv) return;
-    const onResize = () => setViewportHeight(vv.height);
+    const onResize = () => {
+      setViewportHeight(vv.height);
+      requestAnimationFrame(() => {
+        const focused = document.activeElement as HTMLElement | null;
+        if (focused && scrollBodyRef.current?.contains(focused)) {
+          focused.scrollIntoView({ block: "center", behavior: "smooth" });
+        }
+      });
+    };
     vv.addEventListener("resize", onResize);
     setViewportHeight(vv.height);
     return () => vv.removeEventListener("resize", onResize);
@@ -889,7 +898,7 @@ export function UserPersonaModal({
 
   if (!open) return null;
 
-  const maxContentHeight = viewportHeight - 100;
+  const maxContentHeight = viewportHeight - 24;
   const effectiveMax = Math.min(maxTraitsAllowed, MAX_TRAITS_ABSOLUTE);
   const canAddMore = traits.length < effectiveMax;
 
@@ -964,6 +973,7 @@ export function UserPersonaModal({
           </p>
 
           <div
+            ref={scrollBodyRef}
             className="flex-1 overflow-y-auto px-5 pt-3 pb-4 space-y-4"
             data-testid="persona-modal-body"
           >
