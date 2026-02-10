@@ -720,50 +720,79 @@ export function PeopleDropdown({
       </div>
     );
 
+    const meAdded = isMeSelectedInChips && isMeCreated;
+    const allFavsInChips = favorites.length > 0 && favorites.every((f) => isFavInChips(f));
+    const favFullyDone = allFavsInChips && !canAddFavorite;
+
+    if (import.meta.env.DEV) {
+      console.log(`[UI][PEOPLE_BTN] meAdded=${meAdded} favAddedCount=${favorites.filter((f) => isFavInChips(f)).length} favTotal=${favorites.length} remainingToUnlockFav=${remainingToNextFavoriteSlot}`);
+    }
+
+    const handleSegmentClick = (source: "me" | "faves") => {
+      if (import.meta.env.DEV) console.log(`[UI][PEOPLE_BTN_CLICK] target=${source}`);
+      handleSplitClick(source);
+    };
+
     return (
       <>
         <div ref={dropdownRef} className="relative w-full" data-testid="people-split-buttons">
-          <div className="flex gap-3 w-full justify-center">
+          <div
+            className="flex w-full border border-slate-600 bg-slate-800/60 overflow-hidden"
+            style={{ borderRadius: "4px" }}
+          >
             <button
               type="button"
-              onClick={() => handleSplitClick("me")}
-              className="flex items-center gap-1.5 text-sm font-medium transition-all min-h-[44px] px-1 text-cyan-400 hover:text-cyan-300 active:text-cyan-200"
+              onClick={() => handleSegmentClick("me")}
+              className={`flex-1 flex items-center justify-center gap-1.5 text-sm font-medium transition-all min-h-[44px] px-3 ${
+                meAdded
+                  ? "text-slate-600 hover:text-slate-500 active:text-slate-400"
+                  : "text-cyan-400 hover:text-cyan-300 active:text-cyan-200 hover:bg-slate-700/40"
+              } ${isOpen && splitClickSource === "me" ? "bg-slate-700/50" : ""}`}
               data-testid="button-people-me"
             >
-              <User className="w-3.5 h-3.5" />
+              <User className="w-3.5 h-3.5 flex-shrink-0" />
               <span>{dt.btnMe}</span>
-              {isMeSelectedInChips && isMeCreated && (
-                <span className="text-xs text-cyan-400" data-testid="text-me-status">✓</span>
+              {meAdded && (
+                <span className="text-[10px] text-slate-600" data-testid="text-me-status">✓</span>
               )}
-              <ChevronDown className={`w-3 h-3 transition-transform ${isOpen && splitClickSource === "me" ? "rotate-180" : ""}`} />
+              <ChevronDown className={`w-3 h-3 flex-shrink-0 transition-transform ${isOpen && splitClickSource === "me" ? "rotate-180" : ""}`} />
             </button>
 
-            <span className="text-slate-600 self-center select-none">|</span>
+            <div className="w-px bg-slate-600 self-stretch" />
 
             <button
               type="button"
-              onClick={() => handleSplitClick("faves")}
-              className="flex items-center gap-1.5 text-sm font-medium transition-all min-h-[44px] px-1 text-pink-400 hover:text-pink-300 active:text-pink-200"
+              onClick={() => handleSegmentClick("faves")}
+              className={`flex-1 flex items-center justify-center gap-1.5 text-sm font-medium transition-all min-h-[44px] px-3 ${
+                favFullyDone
+                  ? "text-slate-600 hover:text-slate-500 active:text-slate-400"
+                  : "text-pink-400 hover:text-pink-300 active:text-pink-200 hover:bg-slate-700/40"
+              } ${isOpen && splitClickSource === "faves" ? "bg-slate-700/50" : ""}`}
               data-testid="button-people-fav"
             >
-              <Heart className="w-3.5 h-3.5" />
+              <Heart className="w-3.5 h-3.5 flex-shrink-0" />
               <span>{dt.btnFav}</span>
-              {remainingToNextFavoriteSlot > 0 ? (
+              {remainingToNextFavoriteSlot > 0 && (
                 <span
-                  className="text-[10px] font-bold text-amber-400 bg-amber-500/20 px-1.5 py-0.5 rounded-full"
+                  className={`text-[10px] font-bold px-1.5 py-0.5 rounded-sm ${
+                    favFullyDone
+                      ? "text-slate-500 bg-slate-700/50"
+                      : "text-amber-400 bg-amber-500/20"
+                  }`}
                   data-testid="badge-fav-remaining"
                 >
-                  {dt.lockRemaining.replace("{n}", String(remainingToNextFavoriteSlot))}
+                  {remainingToNextFavoriteSlot}
                 </span>
-              ) : (
+              )}
+              {remainingToNextFavoriteSlot === 0 && canAddFavorite && (
                 <span
-                  className="text-[10px] font-bold text-green-400 bg-green-500/20 px-1.5 py-0.5 rounded-full"
+                  className="text-[10px] font-bold text-green-400 bg-green-500/20 px-1.5 py-0.5 rounded-sm"
                   data-testid="badge-fav-new"
                 >
                   {dt.unlockBadge}
                 </span>
               )}
-              <ChevronDown className={`w-3 h-3 transition-transform ${isOpen && splitClickSource === "faves" ? "rotate-180" : ""}`} />
+              <ChevronDown className={`w-3 h-3 flex-shrink-0 transition-transform ${isOpen && splitClickSource === "faves" ? "rotate-180" : ""}`} />
             </button>
           </div>
 
