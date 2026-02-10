@@ -786,7 +786,7 @@ export function PeopleDropdown({
       <>
         <div ref={dropdownRef} className="relative w-full" data-testid="people-split-buttons">
           <div
-            className="flex w-full border border-slate-600 bg-slate-800/60 overflow-hidden"
+            className="flex w-full bg-slate-700/80 overflow-hidden"
             style={{ borderRadius: "4px" }}
           >
             <button
@@ -794,9 +794,9 @@ export function PeopleDropdown({
               onClick={() => handleSegmentClick("me")}
               className={`flex-1 flex items-center justify-center gap-1.5 text-sm font-medium transition-all min-h-[44px] px-3 ${
                 meAdded
-                  ? "text-slate-600 hover:text-slate-500 active:text-slate-400"
-                  : "text-cyan-400 hover:text-cyan-300 active:text-cyan-200 hover:bg-slate-700/40"
-              } ${isOpen && splitClickSource === "me" ? "bg-slate-700/50" : ""}`}
+                  ? "bg-slate-900/60 text-slate-500"
+                  : "text-white hover:bg-slate-600/60 active:bg-slate-600/80"
+              } ${isOpen && splitClickSource === "me" && !meAdded ? "bg-slate-600/50" : ""}`}
               data-testid="button-people-me"
             >
               <User className="w-3.5 h-3.5 flex-shrink-0" />
@@ -807,16 +807,16 @@ export function PeopleDropdown({
               <ChevronDown className={`w-3 h-3 flex-shrink-0 transition-transform ${isOpen && splitClickSource === "me" ? "rotate-180" : ""}`} />
             </button>
 
-            <div className="w-px bg-slate-600 self-stretch" />
+            <div className="w-px bg-slate-500/60 my-2" />
 
             <button
               type="button"
               onClick={() => handleSegmentClick("faves")}
               className={`flex-1 flex items-center justify-center gap-1.5 text-sm font-medium transition-all min-h-[44px] px-3 ${
                 favFullyDone
-                  ? "text-slate-600 hover:text-slate-500 active:text-slate-400"
-                  : "text-pink-400 hover:text-pink-300 active:text-pink-200 hover:bg-slate-700/40"
-              } ${isOpen && splitClickSource === "faves" ? "bg-slate-700/50" : ""}`}
+                  ? "bg-slate-900/60 text-slate-500"
+                  : "text-white hover:bg-slate-600/60 active:bg-slate-600/80"
+              } ${isOpen && splitClickSource === "faves" && !favFullyDone ? "bg-slate-600/50" : ""}`}
               data-testid="button-people-fav"
             >
               <Heart className="w-3.5 h-3.5 flex-shrink-0" />
