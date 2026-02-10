@@ -164,8 +164,10 @@ export function PeopleDropdown({
   } = useUserPersona();
   const [isOpen, setIsOpen] = useState(false);
   const [showFavModal, setShowFavModal] = useState(false);
+  const [showMeModal, setShowMeModal] = useState(false);
   const [splitClickSource, setSplitClickSource] = useState<"me" | "faves" | null>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const pendingMeAutoAddRef = useRef(false);
 
   const currentLang = i18n.language?.substring(0, 2) || "en";
   const dt = peopleI18n[currentLang] || peopleI18n.en;
@@ -195,6 +197,14 @@ export function PeopleDropdown({
   );
 
   useEffect(() => {
+    if (!showMeModal && pendingMeAutoAddRef.current && hasPersona && !hasMe) {
+      pendingMeAutoAddRef.current = false;
+      console.log(`${logTag} auto_add_me after_modal_save`);
+      onToggleMe();
+    }
+  }, [showMeModal, hasPersona, hasMe, onToggleMe, logTag]);
+
+  useEffect(() => {
     if (!isOpen) return;
     console.log(`[UI][PEOPLE_SPLIT] render_position=${renderPosition} splitMode=${splitMode}`);
     console.log(
@@ -203,6 +213,9 @@ export function PeopleDropdown({
     if (splitMode) {
       console.log(`[UI][ME_STATUS] created=${isMeCreated} selected=${isMeSelectedInChips}`);
       console.log(`[UI][FAV_STATUS] slotsUnlocked=${favoriteSlotsUnlocked} favoritesCreated=${favoritesCreatedCount} remainingToNext=${remainingToNextFavoriteSlot}`);
+      if (splitClickSource === "faves") {
+        console.log(`[UI][UNLOCK_VIEW] mode=faves totalFanfic=${fanficsCreated} remainingToNextFav=${remainingToNextFavoriteSlot} slotsUnlocked=${favoriteSlotsUnlocked} favoritesCreated=${favoritesCreatedCount}`);
+      }
     }
     const handleClickOutside = (e: MouseEvent) => {
       if (
@@ -223,6 +236,7 @@ export function PeopleDropdown({
     favUnlockCount,
     logTag,
     splitMode,
+    splitClickSource,
     isMeCreated,
     isMeSelectedInChips,
     favoriteSlotsUnlocked,
@@ -411,9 +425,44 @@ export function PeopleDropdown({
 
   if (splitMode) {
     const handleSplitClick = (source: "me" | "faves") => {
-      console.log(`[UI][PEOPLE_BTN] click source=${source}`);
-      setSplitClickSource(source);
-      setIsOpen((prev) => !prev);
+      console.log(`[UI][PEOPLE_DROPDOWN] open mode=${source}`);
+      if (isOpen && splitClickSource === source) {
+        setIsOpen(false);
+      } else {
+        setSplitClickSource(source);
+        setIsOpen(true);
+      }
+    };
+
+    const handleMeRowClickSplit = () => {
+      if (!isMeCreated) {
+        setIsOpen(false);
+        pendingMeAutoAddRef.current = true;
+        setShowMeModal(true);
+        return;
+      }
+      onToggleMe();
+      console.log(`${logTag} toggle_character id=me name=나 nowSelected=${!hasMe}`);
+      setIsOpen(false);
+    };
+
+    const handleMeEditSplit = (e: React.MouseEvent) => {
+      e.stopPropagation();
+      e.preventDefault();
+      console.log(`${logTag} edit_character id=me name=나`);
+      setIsOpen(false);
+      if (!isMeCreated) {
+        setShowMeModal(true);
+      } else {
+        onEditMe();
+      }
+    };
+
+    const handleAddFavClickSplit = () => {
+      setIsOpen(false);
+      if (canAddFavorite) {
+        setShowFavModal(true);
+      }
     };
 
     const meSubText = !isMeCreated
@@ -421,6 +470,137 @@ export function PeopleDropdown({
       : isMeSelectedInChips
         ? "추가됨"
         : "추가 가능";
+
+    const meDropdownMenu = (
+      <div
+        className="absolute top-full mt-1 z-[100] min-w-[260px] bg-slate-800 border border-slate-600 rounded-xl shadow-2xl overflow-hidden left-0 right-0"
+        data-testid="dropdown-me-menu"
+      >
+        <div
+          role="button"
+          tabIndex={0}
+          onClick={handleMeRowClickSplit}
+          onKeyDown={(e) => { if (e.key === "Enter") handleMeRowClickSplit(); }}
+          className={`w-full flex items-center gap-3 px-4 py-3 text-sm transition-colors cursor-pointer select-none ${
+            hasMe && hasPersona
+              ? "bg-cyan-900/30 text-cyan-300"
+              : "text-white hover:bg-slate-700"
+          }`}
+          data-testid="people-row-me"
+        >
+          <button
+            type="button"
+            onClick={handleMeEditSplit}
+            className="flex items-center justify-center w-[44px] h-[44px] -my-2 -ml-2 rounded-lg hover:bg-slate-600/50 transition-colors"
+            data-testid="people-edit-me"
+            aria-label="Edit me"
+          >
+            <Pencil className="w-3.5 h-3.5 text-slate-400" />
+          </button>
+          <span className="font-medium flex-1 text-left">{dt.optMe}</span>
+          {hasPersona && personaAlias && (
+            <span className="text-xs text-slate-400 truncate max-w-[80px] mr-1">
+              {personaAlias}
+            </span>
+          )}
+          {!isMeCreated && (
+            <span className="text-[10px] text-amber-400">설정 필요</span>
+          )}
+          {hasMe && hasPersona && (
+            <span className="text-xs text-cyan-400">✓</span>
+          )}
+        </div>
+      </div>
+    );
+
+    const favesDropdownMenu = (
+      <div
+        className="absolute top-full mt-1 z-[100] min-w-[260px] bg-slate-800 border border-slate-600 rounded-xl shadow-2xl overflow-hidden left-0 right-0"
+        data-testid="dropdown-faves-menu"
+      >
+        {remainingToNextFavoriteSlot > 0 && (
+          <div
+            className="sticky top-0 z-10 bg-slate-700/90 backdrop-blur-sm px-4 py-2 text-[11px] text-amber-300 font-medium border-b border-slate-600"
+            data-testid="text-fav-unlock-sticky"
+          >
+            {dt.favLockRow.replace("{n}", String(remainingToNextFavoriteSlot))}
+          </div>
+        )}
+
+        {favorites.map((fav) => {
+          const isSelected = isFavInChips(fav);
+          return (
+            <div
+              key={fav.id}
+              role="button"
+              tabIndex={0}
+              onClick={() => handleFavRowClick(fav)}
+              onKeyDown={(e) => { if (e.key === "Enter") handleFavRowClick(fav); }}
+              className={`w-full flex items-center gap-3 px-4 py-3 text-sm transition-colors cursor-pointer select-none ${
+                isSelected
+                  ? "bg-pink-900/20 text-pink-300"
+                  : "text-white hover:bg-slate-700"
+              }`}
+              data-testid={`people-row-fav-${fav.id}`}
+            >
+              <button
+                type="button"
+                onClick={(e) => handleEditClick(e, "fav", fav)}
+                className="flex items-center justify-center w-[44px] h-[44px] -my-2 -ml-2 rounded-lg hover:bg-slate-600/50 transition-colors"
+                data-testid={`people-edit-fav-${fav.id}`}
+                aria-label={`Edit ${fav.name}`}
+              >
+                <Pencil className="w-3.5 h-3.5 text-slate-400" />
+              </button>
+              <span className="font-medium flex-1 text-left">{fav.name}</span>
+              {fav.traits.length > 0 && (
+                <span className="text-xs text-slate-400 truncate max-w-[80px] mr-1">
+                  {fav.traits.slice(0, 2).join(", ")}
+                </span>
+              )}
+              {isSelected && (
+                <span className="text-xs text-pink-400">✓</span>
+              )}
+            </div>
+          );
+        })}
+
+        {favorites.length > 0 && <div className="h-px bg-slate-700" />}
+
+        <button
+          type="button"
+          onClick={handleAddFavClickSplit}
+          className={`w-full flex items-center gap-3 px-4 py-3 text-sm transition-colors ${
+            canAddFavorite
+              ? "text-pink-300 hover:bg-slate-700"
+              : "text-slate-500"
+          }`}
+          data-testid="people-option-add-fav"
+        >
+          {canAddFavorite ? (
+            <Plus className="w-4 h-4 flex-shrink-0" />
+          ) : (
+            <Lock className="w-4 h-4 flex-shrink-0 text-slate-500" />
+          )}
+          <span className="font-medium">{dt.optAddFav}</span>
+          {canAddFavorite ? (
+            <span
+              className="ml-auto text-[10px] font-bold text-green-400 bg-green-500/20 px-1.5 py-0.5 rounded-full"
+              data-testid="badge-new-fav-slot"
+            >
+              {dt.unlockBadge}
+            </span>
+          ) : (
+            <span
+              className="ml-auto flex-shrink-0 text-[10px] font-bold text-amber-400 bg-amber-500/20 px-1.5 py-0.5 rounded-full"
+              data-testid="text-fav-lock-remaining"
+            >
+              {dt.lockRemaining.replace("{n}", String(favRemaining))}
+            </span>
+          )}
+        </button>
+      </div>
+    );
 
     return (
       <>
@@ -473,9 +653,15 @@ export function PeopleDropdown({
             </button>
           </div>
 
-          {isOpen && favDropdownMenu}
+          {isOpen && splitClickSource === "me" && meDropdownMenu}
+          {isOpen && splitClickSource === "faves" && favesDropdownMenu}
         </div>
 
+        <UserPersonaModal
+          open={showMeModal}
+          onOpenChange={setShowMeModal}
+          mode="me"
+        />
         <UserPersonaModal
           open={showFavModal}
           onOpenChange={setShowFavModal}
