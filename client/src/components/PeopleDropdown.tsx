@@ -3,20 +3,25 @@ import { User, Plus, Lock, ChevronDown, Heart, Pencil } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useUserPersona, type FavoriteCharacter } from "@/hooks/useUserPersona";
 import { UserPersonaModal } from "@/components/UserPersonaModal";
+import { useToast } from "@/hooks/use-toast";
 
-const peopleI18n: Record<
-  string,
-  {
-    btnLabel: string;
-    btnMe: string;
-    btnFav: string;
-    optMe: string;
-    optAddFav: string;
-    lockRemaining: string;
-    unlockBadge: string;
-    favLockRow: string;
-  }
-> = {
+interface PeopleI18nEntry {
+  btnLabel: string;
+  btnMe: string;
+  btnFav: string;
+  optMe: string;
+  optAddFav: string;
+  lockRemaining: string;
+  unlockBadge: string;
+  favLockRow: string;
+  meNeedSetup: string;
+  meAdded: string;
+  meAvailable: string;
+  meSetupRequired: string;
+  favLockedToast: string;
+}
+
+const peopleI18n: Record<string, PeopleI18nEntry> = {
   ko: {
     btnLabel: "+ 내 최애",
     btnMe: "+ 나",
@@ -26,16 +31,26 @@ const peopleI18n: Record<
     lockRemaining: "최애 해금까지 {n}편",
     unlockBadge: "+1",
     favLockRow: "다음 최애 해금까지 {n}편 남음",
+    meNeedSetup: "먼저 만들어야 해요",
+    meAdded: "추가됨",
+    meAvailable: "추가 가능",
+    meSetupRequired: "설정 필요",
+    favLockedToast: "이야기를 {n}편 더 만들면 새 최애 슬롯이 열려요!",
   },
   en: {
     btnLabel: "+ my faves",
     btnMe: "+ Me",
     btnFav: "+ Faves",
     optMe: "Me",
-    optAddFav: "My faves",
+    optAddFav: "Add fave",
     lockRemaining: "{n} more to unlock",
     unlockBadge: "+1",
-    favLockRow: "{n} more fics to unlock next faves",
+    favLockRow: "{n} more fics to unlock next fave",
+    meNeedSetup: "Set up first",
+    meAdded: "Added",
+    meAvailable: "Available",
+    meSetupRequired: "Setup needed",
+    favLockedToast: "Create {n} more stories to unlock a new fave slot!",
   },
   jp: {
     btnLabel: "+ 推し",
@@ -46,46 +61,131 @@ const peopleI18n: Record<
     lockRemaining: "あと{n}作品で解放",
     unlockBadge: "+1",
     favLockRow: "次の推し解放まであと{n}作品",
+    meNeedSetup: "先に作成してね",
+    meAdded: "追加済み",
+    meAvailable: "追加可能",
+    meSetupRequired: "設定が必要",
+    favLockedToast: "あと{n}作品で新しい推し枠が開放されます！",
   },
   zh: {
     btnLabel: "+ 我的本命",
     btnMe: "+ 我",
     btnFav: "+ 本命",
     optMe: "我",
-    optAddFav: "本命角色",
+    optAddFav: "添加本命",
     lockRemaining: "还需{n}篇解锁",
     unlockBadge: "+1",
     favLockRow: "下一个本命解锁还需{n}篇",
+    meNeedSetup: "需要先创建",
+    meAdded: "已添加",
+    meAvailable: "可添加",
+    meSetupRequired: "需要设置",
+    favLockedToast: "再创作{n}篇故事即可解锁新本命位！",
   },
   es: {
     btnLabel: "+ Mis favs",
     btnMe: "+ Yo",
     btnFav: "+ Favs",
     optMe: "Yo",
-    optAddFav: "Mis favs",
+    optAddFav: "Añadir fav",
     lockRemaining: "{n} más para desbloquear",
     unlockBadge: "+1",
     favLockRow: "{n} fics más para desbloquear siguiente fav",
+    meNeedSetup: "Configura primero",
+    meAdded: "Añadido",
+    meAvailable: "Disponible",
+    meSetupRequired: "Configuración necesaria",
+    favLockedToast: "¡Crea {n} historias más para desbloquear un nuevo fav!",
+  },
+  fr: {
+    btnLabel: "+ Mes favs",
+    btnMe: "+ Moi",
+    btnFav: "+ Favs",
+    optMe: "Moi",
+    optAddFav: "Ajouter fav",
+    lockRemaining: "Encore {n} pour débloquer",
+    unlockBadge: "+1",
+    favLockRow: "Encore {n} fics pour débloquer le prochain fav",
+    meNeedSetup: "À créer d'abord",
+    meAdded: "Ajouté",
+    meAvailable: "Disponible",
+    meSetupRequired: "Configuration requise",
+    favLockedToast: "Créez {n} histoires de plus pour débloquer un nouveau fav !",
+  },
+  de: {
+    btnLabel: "+ Meine Favs",
+    btnMe: "+ Ich",
+    btnFav: "+ Favs",
+    optMe: "Ich",
+    optAddFav: "Fav hinzufügen",
+    lockRemaining: "Noch {n} zum Freischalten",
+    unlockBadge: "+1",
+    favLockRow: "Noch {n} Fics bis zum nächsten Fav",
+    meNeedSetup: "Erst erstellen",
+    meAdded: "Hinzugefügt",
+    meAvailable: "Verfügbar",
+    meSetupRequired: "Einrichtung nötig",
+    favLockedToast: "Erstelle noch {n} Geschichten, um einen neuen Fav freizuschalten!",
   },
   pt: {
     btnLabel: "+ Meus favs",
     btnMe: "+ Eu",
     btnFav: "+ Favs",
     optMe: "Eu",
-    optAddFav: "Meus favs",
+    optAddFav: "Adicionar fav",
     lockRemaining: "{n} para desbloquear",
     unlockBadge: "+1",
     favLockRow: "Mais {n} fics para desbloquear próximo fav",
+    meNeedSetup: "Crie primeiro",
+    meAdded: "Adicionado",
+    meAvailable: "Disponível",
+    meSetupRequired: "Configuração necessária",
+    favLockedToast: "Crie mais {n} histórias para desbloquear um novo fav!",
+  },
+  it: {
+    btnLabel: "+ I miei pref",
+    btnMe: "+ Io",
+    btnFav: "+ Pref",
+    optMe: "Io",
+    optAddFav: "Aggiungi pref",
+    lockRemaining: "Ancora {n} per sbloccare",
+    unlockBadge: "+1",
+    favLockRow: "Ancora {n} fic per sbloccare il prossimo pref",
+    meNeedSetup: "Prima crea",
+    meAdded: "Aggiunto",
+    meAvailable: "Disponibile",
+    meSetupRequired: "Configurazione necessaria",
+    favLockedToast: "Crea altre {n} storie per sbloccare un nuovo pref!",
+  },
+  ru: {
+    btnLabel: "+ Мои фавы",
+    btnMe: "+ Я",
+    btnFav: "+ Фавы",
+    optMe: "Я",
+    optAddFav: "Добавить фав",
+    lockRemaining: "Ещё {n} до разблокировки",
+    unlockBadge: "+1",
+    favLockRow: "Ещё {n} фиков до разблокировки",
+    meNeedSetup: "Сначала создайте",
+    meAdded: "Добавлен",
+    meAvailable: "Доступен",
+    meSetupRequired: "Нужна настройка",
+    favLockedToast: "Создайте ещё {n} историй, чтобы разблокировать нового фава!",
   },
   ph: {
     btnLabel: "+ My faves",
     btnMe: "+ Me",
     btnFav: "+ Faves",
     optMe: "Ako",
-    optAddFav: "My faves",
+    optAddFav: "Add fave",
     lockRemaining: "{n} more to unlock",
     unlockBadge: "+1",
     favLockRow: "{n} more fics to unlock next fave",
+    meNeedSetup: "Set up first",
+    meAdded: "Added",
+    meAvailable: "Available",
+    meSetupRequired: "Setup needed",
+    favLockedToast: "Create {n} more stories to unlock a new fave slot!",
   },
   th: {
     btnLabel: "+ ตัวโปรด",
@@ -96,6 +196,11 @@ const peopleI18n: Record<
     lockRemaining: "อีก {n} เรื่องปลดล็อก",
     unlockBadge: "+1",
     favLockRow: "อีก {n} เรื่องปลดล็อกตัวโปรดถัดไป",
+    meNeedSetup: "ต้องสร้างก่อน",
+    meAdded: "เพิ่มแล้ว",
+    meAvailable: "เพิ่มได้",
+    meSetupRequired: "ต้องตั้งค่า",
+    favLockedToast: "สร้างอีก {n} เรื่องเพื่อปลดล็อกตัวโปรดใหม่!",
   },
   hi: {
     btnLabel: "+ मेरे पसंदीदा",
@@ -106,16 +211,11 @@ const peopleI18n: Record<
     lockRemaining: "{n} और अनलॉक करें",
     unlockBadge: "+1",
     favLockRow: "अगला अनलॉक करने के लिए {n} और फ़िक",
-  },
-  ru: {
-    btnLabel: "+ Мои фавы",
-    btnMe: "+ Я",
-    btnFav: "+ Фавы",
-    optMe: "Я",
-    optAddFav: "Мои фавы",
-    lockRemaining: "Ещё {n} до разблокировки",
-    unlockBadge: "+1",
-    favLockRow: "Ещё {n} фиков до разблокировки",
+    meNeedSetup: "पहले बनाएं",
+    meAdded: "जोड़ा गया",
+    meAvailable: "उपलब्ध",
+    meSetupRequired: "सेटअप आवश्यक",
+    favLockedToast: "नया पसंदीदा स्लॉट अनलॉक करने के लिए {n} और कहानियाँ बनाएं!",
   },
 };
 
@@ -162,6 +262,7 @@ export function PeopleDropdown({
     persona,
     addFavorite,
   } = useUserPersona();
+  const { toast } = useToast();
   const [isOpen, setIsOpen] = useState(false);
   const [showFavModal, setShowFavModal] = useState(false);
   const [showMeModal, setShowMeModal] = useState(false);
@@ -462,14 +563,18 @@ export function PeopleDropdown({
       setIsOpen(false);
       if (canAddFavorite) {
         setShowFavModal(true);
+      } else {
+        toast({
+          title: dt.favLockedToast.replace("{n}", String(remainingToNextFavoriteSlot)),
+        });
       }
     };
 
     const meSubText = !isMeCreated
-      ? "먼저 만들어야 해요"
+      ? dt.meNeedSetup
       : isMeSelectedInChips
-        ? "추가됨"
-        : "추가 가능";
+        ? dt.meAdded
+        : dt.meAvailable;
 
     const meDropdownMenu = (
       <div
@@ -504,7 +609,7 @@ export function PeopleDropdown({
             </span>
           )}
           {!isMeCreated && (
-            <span className="text-[10px] text-amber-400">설정 필요</span>
+            <span className="text-[10px] text-amber-400">{dt.meSetupRequired}</span>
           )}
           {hasMe && hasPersona && (
             <span className="text-xs text-cyan-400">✓</span>
