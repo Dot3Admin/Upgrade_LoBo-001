@@ -825,9 +825,17 @@ export function SummonBridge({ characterMetadata, onSummon, language = 'ko', aut
                 {t.openingPreview}
               </span>
             </div>
-            <div className="px-4 py-3 overflow-y-auto" style={{ maxHeight: '180px', WebkitOverflowScrolling: 'touch', lineHeight: '1.5' }}>
-              <p className="text-slate-300/90 text-sm leading-relaxed whitespace-pre-wrap"
+            <div className="px-4 py-3 overflow-hidden">
+              <p className="text-slate-300/90 text-sm leading-relaxed"
                 data-testid="opening-preview-text"
+                style={{
+                  display: '-webkit-box',
+                  WebkitBoxOrient: 'vertical',
+                  WebkitLineClamp: 5,
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
+                  whiteSpace: 'pre-wrap',
+                }}
               >
                 {displayedOpening}
               </p>
