@@ -185,6 +185,10 @@ export function MyDeluHome({
   onAdultToggle,
 }: MyDeluHomeProps) {
   console.log("[PAGE] render MyDeluHome");
+  const [homeMount] = useState(() => performance.now());
+  useEffect(() => {
+    console.log(`[HOME][RENDER] first_paint ms=${Math.round(performance.now() - homeMount)}`);
+  }, []);
   const { t, i18n } = useTranslation();
   
   // V657: 3레벨 Viewport 상태

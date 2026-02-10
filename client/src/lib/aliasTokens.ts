@@ -100,6 +100,8 @@ export function buildCastingNameMapFromInputs(
     }
   }
 
+  const mapStr = Object.entries(nameMap).map(([k, v]) => `${k}=${v}`).join(' ');
+  console.log(`[ALIAS][MAP] ${mapStr}`);
   return nameMap;
 }
 

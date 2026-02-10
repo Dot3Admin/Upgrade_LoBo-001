@@ -1,4 +1,4 @@
-import { useParams } from "wouter";
+import { useParams, useLocation } from "wouter";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -557,6 +557,7 @@ const WebNovelContent = ({
 
 export default function SharePage() {
   const { shareId } = useParams<{ shareId: string }>();
+  const [, navigate] = useLocation();
   const { t } = useTranslation('callnask');
   const [copied, setCopied] = useState(false);
   const [showToast, setShowToast] = useState(false);
@@ -1346,7 +1347,8 @@ export default function SharePage() {
       });
       console.log(`✅ [GA4] reader_started_new_story: ${secondsFromOpen}s from link open`);
     }
-    window.location.href = '/callnask';
+    console.log("[HOME][NAV] start from=share");
+    navigate('/callnask');
   };
 
   const handleShare = async () => {
@@ -1474,7 +1476,7 @@ export default function SharePage() {
         <div className="px-4 py-3 max-w-4xl mx-auto">
           <div className="flex items-center justify-between">
             {/* 왼쪽: myDelu 로고 - V533: /callnask로 이동 - V563: 새 로고 적용 (회전 별 + 텍스트) */}
-            <a href="/callnask" data-testid="link-logo-home" className="block">
+            <a href="/callnask" data-testid="link-logo-home" className="block" onClick={(e) => { e.preventDefault(); console.log("[HOME][NAV] start from=logo"); navigate('/callnask'); }}>
               <div className="relative h-[36px] flex items-center justify-center overflow-visible cursor-pointer hover:opacity-80 transition-opacity">
                 <img
                   src={myDeluTextLogo}
@@ -1519,7 +1521,7 @@ export default function SharePage() {
                 <button 
                   className="flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-cyan-600 bg-white border border-cyan-400 rounded-lg cursor-pointer hover:bg-cyan-50 hover:border-cyan-500 transition-colors" 
                   data-testid="text-author"
-                  onClick={() => window.location.href = `/profile/${sharedData.authorId}`}
+                  onClick={() => { console.log("[HOME][NAV] start from=profile"); navigate(`/profile/${sharedData.authorId}`); }}
                 >
                   <User className="w-4 h-4" />
                   {sharedData.authorNickname}
