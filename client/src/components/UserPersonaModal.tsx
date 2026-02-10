@@ -647,6 +647,7 @@ export function UserPersonaModal({
   const [viewportHeight, setViewportHeight] = useState<number>(
     typeof window !== "undefined" ? window.innerHeight : 800,
   );
+  const [viewportOffsetTop, setViewportOffsetTop] = useState<number>(0);
 
   const currentLang = i18n.language?.substring(0, 2) || "en";
   const t = translations[currentLang] || translations.en;
@@ -677,18 +678,22 @@ export function UserPersonaModal({
     let scrollTimer: ReturnType<typeof setTimeout> | null = null;
     const onResize = () => {
       setViewportHeight(vv.height);
+      setViewportOffsetTop(vv.offsetTop);
       if (scrollTimer) clearTimeout(scrollTimer);
       scrollTimer = setTimeout(() => {
         const focused = document.activeElement as HTMLElement | null;
         if (focused && scrollBodyRef.current?.contains(focused)) {
           focused.scrollIntoView({ block: "nearest", behavior: "smooth" });
         }
-      }, 150);
+      }, 200);
     };
     vv.addEventListener("resize", onResize);
+    vv.addEventListener("scroll", onResize);
     setViewportHeight(vv.height);
+    setViewportOffsetTop(vv.offsetTop);
     return () => {
       vv.removeEventListener("resize", onResize);
+      vv.removeEventListener("scroll", onResize);
       if (scrollTimer) clearTimeout(scrollTimer);
     };
   }, [open]);
@@ -937,7 +942,7 @@ export function UserPersonaModal({
         aria-labelledby="persona-modal-title"
         className="fixed left-1/2 -translate-x-1/2 w-[92vw] max-w-[720px] bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl overflow-hidden"
         style={{
-          top: "max(env(safe-area-inset-top, 0px), 12px)",
+          top: `calc(env(safe-area-inset-top, 0px) + ${viewportOffsetTop + 12}px)`,
           maxHeight: `${maxContentHeight}px`,
         }}
         data-testid="persona-modal-container"
