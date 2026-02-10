@@ -21594,6 +21594,123 @@ Respond in JSON format:
     }
   });
 
+  // GET /api/share/:shareId/preview - 캐스팅 페이지용 경량 프리뷰 엔드포인트
+  app.get('/api/share/:shareId/preview', async (req, res) => {
+    try {
+      const previewStart = Date.now();
+      const { shareId } = req.params;
+
+      const [snapshot] = await db
+        .select({
+          shareId: shareSnapshots.shareId,
+          title: shareSnapshots.title,
+          metadata: shareSnapshots.metadata,
+          isAnonymized: shareSnapshots.isAnonymized,
+          characterMetadata: shareSnapshots.characterMetadata,
+          isPublic: shareSnapshots.isPublic,
+          expiresAt: shareSnapshots.expiresAt,
+          authorId: shareSnapshots.authorId,
+          messages: shareSnapshots.messages,
+        })
+        .from(shareSnapshots)
+        .where(eq(shareSnapshots.shareId, shareId))
+        .limit(1);
+
+      if (!snapshot) {
+        return res.status(404).json({ message: '공유된 대화를 찾을 수 없습니다.' });
+      }
+
+      const visitorUuid = req.query.visitorUuid as string || null;
+      if (snapshot.isPublic === false && snapshot.authorId !== visitorUuid) {
+        return res.status(403).json({ message: '비공개 콘텐츠입니다.', isPrivate: true });
+      }
+
+      if (snapshot.expiresAt && new Date(snapshot.expiresAt) < new Date()) {
+        return res.status(410).json({ message: '공유 링크가 만료되었습니다.' });
+      }
+
+      const meta = (snapshot.metadata || {}) as Record<string, any>;
+
+      function pvStripRenderMarkers(text: string): string {
+        return text
+          .replace(/<<(?:DIALOGUE|NARRATION|DESCRIPTION)>>/g, '')
+          .replace(/\*\*⚖️\s*__NARRATOR__\*\*/g, '')
+          .replace(/\[\{\{CHAR_[^}]*\}\}\]/g, '')
+          .replace(/\s{2,}/g, ' ')
+          .trim();
+      }
+
+      function pvExtractText(content: any): string {
+        if (!content) return '';
+        if (typeof content === 'string') return content;
+        if (Array.isArray(content)) return content.map((c: any) => pvExtractText(c)).filter(Boolean).join('\n');
+        if (content && typeof content === 'object') {
+          if (content.text) return String(content.text);
+          if (content.content) return pvExtractText(content.content);
+          if (content.value) return String(content.value);
+        }
+        return '';
+      }
+
+      let openingPreview = '';
+      if (Array.isArray(snapshot.messages)) {
+        for (let i = 0; i < (snapshot.messages as any[]).length; i++) {
+          const msg = (snapshot.messages as any[])[i];
+          if (!msg) continue;
+          const role = msg.role || msg.senderName || '';
+          if (role === 'system') continue;
+          const raw = pvExtractText(msg.content);
+          if (!raw) continue;
+          const cleaned = pvStripRenderMarkers(raw);
+          if (cleaned.length >= 80) {
+            openingPreview = cleaned.substring(0, 1200);
+            break;
+          }
+          if (!openingPreview && cleaned.length >= 10) {
+            openingPreview = cleaned.substring(0, 1200);
+          }
+        }
+      }
+
+      if (!openingPreview) {
+        const scenarioCtx = meta.scenarioContext || {};
+        for (const key of ['plot', 'summary', 'scenario']) {
+          const val = scenarioCtx[key];
+          if (val && typeof val === 'string' && val.length >= 10) {
+            openingPreview = val.substring(0, 1200);
+            break;
+          }
+        }
+      }
+
+      let authorNickname: string | null = null;
+      if (snapshot.authorId) {
+        const [author] = await db.select({ nickname: summonAuthors.nickname })
+          .from(summonAuthors)
+          .where(eq(summonAuthors.uuid, snapshot.authorId))
+          .limit(1);
+        if (author) authorNickname = author.nickname;
+      }
+
+      const ms = Date.now() - previewStart;
+      console.log(`[CAST][PREVIEW_API] shareId=${shareId} ms=${ms} chars=${openingPreview.length} charMeta=${(snapshot.characterMetadata as any[])?.length || 0}`);
+
+      res.json({
+        shareId: snapshot.shareId,
+        title: meta.anonymizedTitle || snapshot.title || '제목 없음',
+        genre: meta.genre || 'romance',
+        isAdult: meta.isAdult === true || meta.isAdult === 'true',
+        openingPreview,
+        isAnonymized: snapshot.isAnonymized || false,
+        characterMetadata: snapshot.characterMetadata || null,
+        authorNickname,
+      });
+    } catch (error: any) {
+      console.error('[CAST][PREVIEW_ERR]', error.message);
+      res.status(500).json({ message: '프리뷰 조회 실패' });
+    }
+  });
+
   // GET /api/share/:shareId - 공유된 스냅샷 조회 (공개 엔드포인트)
   app.get('/api/share/:shareId', async (req, res) => {
     try {

@@ -599,8 +599,43 @@ export default function SharePage() {
   const referrerIdRef = useRef<string | null>(null);
   
   useEffect(() => {
-    console.log("[SHARE][BOOT] SharePage v=20260211-1");
+    console.log("[SHARE][BOOT] SharePage v=20260211-2");
+    console.log(`[CAST][LOAD] start shareId=${shareId}`);
   }, []);
+
+  const [castingComplete, setCastingComplete] = useState(false);
+
+  const { data: previewData, isLoading: isPreviewLoading } = useQuery<{
+    shareId: string;
+    title: string;
+    genre: string;
+    isAdult: boolean;
+    openingPreview: string;
+    isAnonymized: boolean;
+    characterMetadata: any[] | null;
+    authorNickname: string | null;
+  }>({
+    queryKey: ['/api/share', shareId, 'preview'],
+    queryFn: async () => {
+      const t0 = performance.now();
+      const storedUuid = localStorage.getItem('summon_author_uuid_v2') || localStorage.getItem('summon_author_uuid');
+      const url = storedUuid
+        ? `/api/share/${shareId}/preview?visitorUuid=${storedUuid}`
+        : `/api/share/${shareId}/preview`;
+      const resp = await fetch(url);
+      if (!resp.ok) {
+        const err = await resp.json();
+        if (err.isPrivate) { setIsPrivate(true); }
+        throw new Error(err.message || 'Preview load failed');
+      }
+      const data = await resp.json();
+      const ms = Math.round(performance.now() - t0);
+      console.log(`[CAST][LOAD] preview_ok ms=${ms} len=${(data.openingPreview||'').length} charMeta=${(data.characterMetadata||[]).length}`);
+      return data;
+    },
+    enabled: !!shareId,
+    staleTime: Infinity,
+  });
 
   // 🚀 GA4: 페이지 로드시 referrer_id 추출
   useEffect(() => {
@@ -635,11 +670,16 @@ export default function SharePage() {
   const [hydratedMessages, setHydratedMessages] = useState<SharedMessage[] | null>(null);
   const [hydratedMetadata, setHydratedMetadata] = useState<any>(null);
   
+  const needsCasting = previewData?.isAnonymized && previewData?.characterMetadata && previewData.characterMetadata.length > 0;
+  const heavyEnabled = !!shareId && !!previewData && (!needsCasting || castingComplete);
+  const heavyFetchStartRef = useRef<number>(0);
+
   const { data: sharedData, isLoading, error } = useQuery<SnapshotData>({
     queryKey: ['/api/share', shareId],
     queryFn: async () => {
       const fetchStart = performance.now();
-      console.log(`[SHARE][LOAD] start shareId=${shareId}`);
+      heavyFetchStartRef.current = fetchStart;
+      console.log(`[CAST][LOAD] heavy_start shareId=${shareId}`);
       const storedUuid = localStorage.getItem('summon_author_uuid_v2') || localStorage.getItem('summon_author_uuid');
       const url = storedUuid 
         ? `/api/share/${shareId}?visitorUuid=${storedUuid}`
@@ -670,8 +710,16 @@ export default function SharePage() {
       console.log(`[SHARE][LOAD] fetched ms=${fetchMs} size=${sizeEstimate} messages=${(data.messages || []).length}`);
       return data;
     },
-    enabled: !!shareId,
+    enabled: heavyEnabled,
   });
+
+  useEffect(() => {
+    if (sharedData && !isLoading && heavyFetchStartRef.current > 0) {
+      const ms = Math.round(performance.now() - heavyFetchStartRef.current);
+      console.log(`[CAST][LOAD] heavy_ok ms=${ms} messages=${(sharedData.messages||[]).length}`);
+      heavyFetchStartRef.current = 0;
+    }
+  }, [sharedData, isLoading]);
 
   const [allMessagesReady, setAllMessagesReady] = useState(false);
 
@@ -763,10 +811,10 @@ export default function SharePage() {
   }, [shareId]);
 
   useEffect(() => {
-    if (sharedData && !isLoading) {
-      console.log(`[SHARE][RENDER] first_paint ms=${Date.now() - mountTimestamp} shareId=${shareId}`);
+    if (previewData && !isPreviewLoading) {
+      console.log(`[CAST][RENDER] first_paint ms=${Date.now() - mountTimestamp} shareId=${shareId}`);
     }
-  }, [sharedData, isLoading, mountTimestamp, shareId]);
+  }, [previewData, isPreviewLoading, mountTimestamp, shareId]);
   
   // 🔍 V654.5: 500ms 후 wrapper 스크롤 검증 (콘텐츠 로드 후)
   useEffect(() => {
@@ -1037,28 +1085,45 @@ export default function SharePage() {
     return false;
   }, [effectiveCharacterMetadata]);
   
-  // 🛡️ V537: 익명화된 콘텐츠면 소환 브릿지 표시
+  // 🛡️ V537: 익명화된 콘텐츠면 소환 브릿지 표시 - preview 데이터로 즉시 판단
   useEffect(() => {
+    if (hydratedNameMap) return;
+
+    if (previewData) {
+      const hasPreviewMeta = previewData.characterMetadata && 
+        Array.isArray(previewData.characterMetadata) && 
+        previewData.characterMetadata.length > 0;
+      if (previewData.isAnonymized && hasPreviewMeta) {
+        setShowSummonBridge(true);
+        return;
+      }
+    }
+
     if (!sharedData) return;
-    if (hydratedNameMap) return; // 이미 소환 완료
-    
-    // 1. 서버에서 제공한 characterMetadata 우선 사용
     const hasServerMetadata = sharedData.characterMetadata && 
       Array.isArray(sharedData.characterMetadata) && 
       sharedData.characterMetadata.length > 0;
-    
-    // 2. 본문에서 {{CHAR_N}} 패턴 자동 감지
     const hasDetectedPattern = detectedCharacterMetadata && detectedCharacterMetadata.length > 0;
-    
-    // 익명화 여부: 서버 플래그 또는 패턴 자동 감지
     if ((sharedData.isAnonymized && hasServerMetadata) || hasDetectedPattern) {
       setShowSummonBridge(true);
     }
-  }, [sharedData, hydratedNameMap, detectedCharacterMetadata]);
+  }, [previewData, sharedData, hydratedNameMap, detectedCharacterMetadata]);
   
-  // 🛡️ V541.2: 소환 완료 핸들러 - storyTemplate 기반 리캐스팅 (aliasMap 활용)
-  const handleSummonComplete = (nameMap: Record<string, string>) => {
-    if (!sharedData?.messages) return;
+  const pendingNameMapRef = useRef<Record<string, string> | null>(null);
+
+  useEffect(() => {
+    if (pendingNameMapRef.current && sharedData?.messages) {
+      const nm = pendingNameMapRef.current;
+      pendingNameMapRef.current = null;
+      applyHydration(nm);
+    }
+  }, [sharedData]);
+
+  const applyHydration = (nameMap: Record<string, string>) => {
+    if (!sharedData?.messages) {
+      pendingNameMapRef.current = nameMap;
+      return;
+    }
     
     // V680: 개별 멤버에서 복원된 그룹의 경우, nameMap을 멤버별 charKey로 확장
     if (effectiveCharacterMetadata) {
@@ -1235,6 +1300,10 @@ export default function SharePage() {
     setHydratedNameMap(nameMap);
     setShowSummonBridge(false);
   };
+
+  const handleSummonComplete = (nameMap: Record<string, string>) => {
+    applyHydration(nameMap);
+  };
   
   // ❤️ V2.0: 좋아요 토글 mutation
   const likeMutation = useMutation({
@@ -1297,7 +1366,7 @@ export default function SharePage() {
     }
   };
 
-  if (isLoading) {
+  if (isPreviewLoading) {
     return (
       <div className={`${NOVEL_STYLE.wrapper} flex items-center justify-center`}>
         <div className="text-center">
@@ -1308,7 +1377,7 @@ export default function SharePage() {
     );
   }
 
-  if (error || !sharedData) {
+  if ((error && !previewData) || (!sharedData && !previewData)) {
     return (
       <div className={`${NOVEL_STYLE.wrapper} flex items-center justify-center`}>
         <div className="text-center max-w-md mx-auto px-4">
@@ -1331,23 +1400,21 @@ export default function SharePage() {
     );
   }
 
-  // V555: 리캐스팅 시 hydratedTitle 사용, 없으면 원본 title을 직접 hydrate
-  const effectiveMetadata = hydratedMetadata || sharedData.metadata;
-  // 📖 V520.28: 원래 제목 (작가 작성) - 메시지 콘텐츠에서 필터링용
-  const originalTitle = sharedData.title || '';
-  // V555: 캐스팅된 제목 계산 - hydratedTitle > 원본 title hydrate > 원본 title
-  const title = effectiveMetadata?.hydratedTitle 
-    || (hydratedNameMap && originalTitle ? hydrateStoryTemplate(originalTitle, hydratedNameMap) : '')
-    || originalTitle;
+  // 🛡️ V537.2: 소환 브릿지 표시 (캐스팅 보드 컨셉) - preview 데이터로 즉시 렌더
+  const previewCharMeta = previewData?.characterMetadata as CharacterMetadata[] | null;
+  const castCharMeta = effectiveCharacterMetadata || previewCharMeta;
+  const castAuthorName = sharedData?.authorNickname || previewData?.authorNickname || undefined;
 
-  // 🛡️ V537.2: 소환 브릿지 표시 (캐스팅 보드 컨셉)
-  if (showSummonBridge && effectiveCharacterMetadata && effectiveCharacterMetadata.length > 0) {
+  if (showSummonBridge && castCharMeta && castCharMeta.length > 0) {
     return (
       <SummonBridge
-        characterMetadata={effectiveCharacterMetadata}
-        onSummon={handleSummonComplete}
+        characterMetadata={castCharMeta}
+        onSummon={(nameMap) => {
+          setCastingComplete(true);
+          handleSummonComplete(nameMap);
+        }}
         language={langKey}
-        authorName={sharedData.authorNickname || undefined}
+        authorName={castAuthorName}
         storyTitle={undefined}
         storyId={shareId}
         referrerId={referrerIdRef.current}
@@ -1356,9 +1423,8 @@ export default function SharePage() {
   }
   
   // 🛡️ V541.4: 익명화된 콘텐츠인데 아직 hydration 전이면 로딩 표시 (플레이스홀더 노출 방지)
-  const needsHydration = (sharedData.isAnonymized || detectedCharacterMetadata?.length) && !hydratedNameMap;
-  if (needsHydration && !showSummonBridge) {
-    // useEffect에서 showSummonBridge가 설정될 때까지 대기
+  const needsHydrationCheck = (sharedData?.isAnonymized || previewData?.isAnonymized || detectedCharacterMetadata?.length) && !hydratedNameMap;
+  if (needsHydrationCheck && !showSummonBridge) {
     return (
       <div className="min-h-screen bg-gradient-to-b from-[#0a1929] via-[#1a1a3a] to-[#0a0a1a] flex items-center justify-center">
         <div className="text-center">
@@ -1368,6 +1434,26 @@ export default function SharePage() {
       </div>
     );
   }
+
+  if (!sharedData) {
+    return (
+      <div className={`${NOVEL_STYLE.wrapper} flex items-center justify-center`}>
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-4 border-cyan-500 border-t-transparent mx-auto mb-4"></div>
+          <p className="text-slate-400 font-mono">대화를 불러오는 중...</p>
+        </div>
+      </div>
+    );
+  }
+
+  // V555: 리캐스팅 시 hydratedTitle 사용, 없으면 원본 title을 직접 hydrate
+  const effectiveMetadata = hydratedMetadata || sharedData.metadata;
+  // 📖 V520.28: 원래 제목 (작가 작성) - 메시지 콘텐츠에서 필터링용
+  const originalTitle = sharedData.title || '';
+  // V555: 캐스팅된 제목 계산 - hydratedTitle > 원본 title hydrate > 원본 title
+  const title = effectiveMetadata?.hydratedTitle 
+    || (hydratedNameMap && originalTitle ? hydrateStoryTemplate(originalTitle, hydratedNameMap) : '')
+    || originalTitle;
 
   return (
     <div ref={shareWrapperRef} className={NOVEL_STYLE.wrapper}>
