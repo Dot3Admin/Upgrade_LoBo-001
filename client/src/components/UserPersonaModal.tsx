@@ -644,10 +644,10 @@ export function UserPersonaModal({
   const savedRef = useRef<boolean>(false);
   const modalRef = useRef<HTMLDivElement>(null);
   const scrollBodyRef = useRef<HTMLDivElement>(null);
-  const [viewportHeight, setViewportHeight] = useState<number>(
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
+  const layoutHeightRef = useRef<number>(
     typeof window !== "undefined" ? window.innerHeight : 800,
   );
-  const [viewportOffsetTop, setViewportOffsetTop] = useState<number>(0);
 
   const currentLang = i18n.language?.substring(0, 2) || "en";
   const t = translations[currentLang] || translations.en;
@@ -673,24 +673,27 @@ export function UserPersonaModal({
 
   useEffect(() => {
     if (!open) return;
+    layoutHeightRef.current = window.innerHeight;
     const vv = window.visualViewport;
     if (!vv) return;
+    const KEYBOARD_THRESHOLD = 150;
     let scrollTimer: ReturnType<typeof setTimeout> | null = null;
     const onResize = () => {
-      setViewportHeight(vv.height);
-      setViewportOffsetTop(vv.offsetTop);
-      if (scrollTimer) clearTimeout(scrollTimer);
-      scrollTimer = setTimeout(() => {
-        const focused = document.activeElement as HTMLElement | null;
-        if (focused && scrollBodyRef.current?.contains(focused)) {
-          focused.scrollIntoView({ block: "nearest", behavior: "smooth" });
-        }
-      }, 200);
+      const isKB = layoutHeightRef.current - vv.height > KEYBOARD_THRESHOLD;
+      setKeyboardOpen(isKB);
+      if (isKB) {
+        if (scrollTimer) clearTimeout(scrollTimer);
+        scrollTimer = setTimeout(() => {
+          const focused = document.activeElement as HTMLElement | null;
+          if (focused && scrollBodyRef.current?.contains(focused)) {
+            focused.scrollIntoView({ block: "center", behavior: "smooth" });
+          }
+        }, 150);
+      }
     };
     vv.addEventListener("resize", onResize);
     vv.addEventListener("scroll", onResize);
-    setViewportHeight(vv.height);
-    setViewportOffsetTop(vv.offsetTop);
+    onResize();
     return () => {
       vv.removeEventListener("resize", onResize);
       vv.removeEventListener("scroll", onResize);
@@ -908,7 +911,7 @@ export function UserPersonaModal({
 
   if (!open) return null;
 
-  const maxContentHeight = viewportHeight - 24;
+  const maxContentHeight = layoutHeightRef.current - 24;
   const effectiveMax = Math.min(maxTraitsAllowed, MAX_TRAITS_ABSOLUTE);
   const canAddMore = traits.length < effectiveMax;
 
@@ -942,7 +945,7 @@ export function UserPersonaModal({
         aria-labelledby="persona-modal-title"
         className="fixed left-1/2 -translate-x-1/2 w-[92vw] max-w-[720px] bg-slate-900 border border-slate-700 rounded-2xl shadow-2xl overflow-hidden"
         style={{
-          top: `calc(env(safe-area-inset-top, 0px) + ${viewportOffsetTop + 12}px)`,
+          top: `max(env(safe-area-inset-top, 0px), 12px)`,
           maxHeight: `${maxContentHeight}px`,
         }}
         data-testid="persona-modal-container"
