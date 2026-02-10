@@ -583,16 +583,10 @@ export function PeopleDropdown({
       }
     };
 
-    const meSubText = !isMeCreated
-      ? dt.meNeedSetup
-      : isMeSelectedInChips
-        ? dt.meAdded
-        : dt.meAvailable;
-
-    const meDropdownMenu = (
+    const unifiedDropdownMenu = (
       <div
         className="absolute top-full mt-1 z-[100] min-w-[260px] bg-slate-800 border border-slate-600 rounded-xl shadow-2xl overflow-hidden left-0 right-0"
-        data-testid="dropdown-me-menu"
+        data-testid="dropdown-unified-menu"
       >
         <div
           role="button"
@@ -602,7 +596,9 @@ export function PeopleDropdown({
           className={`w-full flex items-center gap-3 px-4 py-3 text-sm transition-colors cursor-pointer select-none ${
             hasMe && hasPersona
               ? "bg-cyan-900/30 text-cyan-300"
-              : "text-white hover:bg-slate-700"
+              : splitClickSource === "me"
+                ? "bg-slate-700/40 text-white hover:bg-slate-700"
+                : "text-white hover:bg-slate-700"
           }`}
           data-testid="people-row-me"
         >
@@ -628,22 +624,8 @@ export function PeopleDropdown({
             <span className="text-xs text-cyan-400">✓</span>
           )}
         </div>
-      </div>
-    );
 
-    const favesDropdownMenu = (
-      <div
-        className="absolute top-full mt-1 z-[100] min-w-[260px] bg-slate-800 border border-slate-600 rounded-xl shadow-2xl overflow-hidden left-0 right-0"
-        data-testid="dropdown-faves-menu"
-      >
-        {remainingToNextFavoriteSlot > 0 && (
-          <div
-            className="sticky top-0 z-10 bg-slate-700/90 backdrop-blur-sm px-4 py-2 text-[11px] text-amber-300 font-medium border-b border-slate-600"
-            data-testid="text-fav-unlock-sticky"
-          >
-            {dt.favLockRow.replace("{n}", String(remainingToNextFavoriteSlot))}
-          </div>
-        )}
+        <div className="h-px bg-slate-700" />
 
         {favorites.map((fav) => {
           const isSelected = isFavInChips(fav);
@@ -657,7 +639,9 @@ export function PeopleDropdown({
               className={`w-full flex items-center gap-3 px-4 py-3 text-sm transition-colors cursor-pointer select-none ${
                 isSelected
                   ? "bg-pink-900/20 text-pink-300"
-                  : "text-white hover:bg-slate-700"
+                  : splitClickSource === "faves"
+                    ? "bg-slate-700/40 text-white hover:bg-slate-700"
+                    : "text-white hover:bg-slate-700"
               }`}
               data-testid={`people-row-fav-${fav.id}`}
             >
@@ -683,7 +667,7 @@ export function PeopleDropdown({
           );
         })}
 
-        {favorites.length > 0 && <div className="h-px bg-slate-700" />}
+        {(favorites.length > 0 || !isMeCreated) && <div className="h-px bg-slate-700" />}
 
         <button
           type="button"
@@ -717,6 +701,15 @@ export function PeopleDropdown({
             </span>
           )}
         </button>
+
+        {remainingToNextFavoriteSlot > 0 && (
+          <div
+            className="px-4 py-2 text-[11px] text-amber-300/70 font-medium border-t border-slate-700 bg-slate-800/80"
+            data-testid="text-fav-unlock-sticky"
+          >
+            {dt.favLockRow.replace("{n}", String(remainingToNextFavoriteSlot))}
+          </div>
+        )}
       </div>
     );
 
@@ -729,7 +722,7 @@ export function PeopleDropdown({
     }
 
     const handleSegmentClick = (source: "me" | "faves") => {
-      if (import.meta.env.DEV) console.log(`[UI][PEOPLE_BTN_CLICK] target=${source}`);
+      if (import.meta.env.DEV) console.log(`[UI][DROPDOWN_OPEN] source=${source === "faves" ? "fav" : source}`);
       handleSplitClick(source);
     };
 
@@ -796,8 +789,7 @@ export function PeopleDropdown({
             </button>
           </div>
 
-          {isOpen && splitClickSource === "me" && meDropdownMenu}
-          {isOpen && splitClickSource === "faves" && favesDropdownMenu}
+          {isOpen && unifiedDropdownMenu}
         </div>
 
         <UserPersonaModal
