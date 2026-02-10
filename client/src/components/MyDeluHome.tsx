@@ -636,38 +636,20 @@ export function MyDeluHome({
 
             {/* 입력 필드 */}
             <div className="px-4 py-3">
-              <div 
-                  className="px-4 flex items-center justify-center transition-all"
-                  style={{ 
-                    background: inputFocused ? "#2A2C5E" : "#23244A",
-                    borderRadius: "16px",
-                    height: "48px",
-                    border: "none",
-                    boxShadow: inputFocused 
-                      ? "0 0 0 2px #B56BFF, 0 0 0 6px rgba(181,107,255,0.18), 0 6px 16px rgba(0,0,0,0.35)" 
-                      : "0 0 0 1px rgba(255,255,255,0.04), 0 6px 16px rgba(0,0,0,0.35)" 
-                  }}
-                >
-                <input
-                  ref={charInputRef}
-                  type="text"
-                  value={inputValue}
-                  onChange={handleInputChange}
-                  onKeyDown={handleInputKeyDown}
-                  onFocus={handleCharInputFocus}
-                  onBlur={handleCharInputBlur}
-                  placeholder={characters.length === 1 
-                    ? t("callnask:myDeluHome.onboarding.inputPlaceholderOneChar")
-                    : t("callnask:myDeluHome.inputPlaceholder")}
-                  className="w-full bg-transparent text-center focus:outline-none placeholder:text-[rgba(245,241,255,0.45)] input-hig"
-                  style={{ 
-                    color: "#F5F1FF",
-                    fontSize: "var(--input-text)",
-                    height: "var(--input-h)"
-                  }}
-                  data-testid="input-character-home"
-                />
-              </div>
+              <UnifiedInput
+                ref={charInputRef as React.Ref<HTMLInputElement>}
+                fieldId="input-character-home"
+                type="text"
+                value={inputValue}
+                onChange={handleInputChange}
+                onKeyDown={handleInputKeyDown}
+                onFocus={handleCharInputFocus}
+                onBlur={handleCharInputBlur}
+                placeholder={characters.length === 1 
+                  ? t("callnask:myDeluHome.onboarding.inputPlaceholderOneChar")
+                  : t("callnask:myDeluHome.inputPlaceholder")}
+                className="text-center shadow-[0_6px_16px_rgba(0,0,0,0.35)]"
+              />
 
               {/* 인물 버튼 2개 - 입력 필드 아래 (+ 나 / + 최애) */}
               <div ref={ctaRef} className="mt-2" onClick={(e) => e.stopPropagation()}>
