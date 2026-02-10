@@ -674,18 +674,23 @@ export function UserPersonaModal({
     if (!open) return;
     const vv = window.visualViewport;
     if (!vv) return;
+    let scrollTimer: ReturnType<typeof setTimeout> | null = null;
     const onResize = () => {
       setViewportHeight(vv.height);
-      requestAnimationFrame(() => {
+      if (scrollTimer) clearTimeout(scrollTimer);
+      scrollTimer = setTimeout(() => {
         const focused = document.activeElement as HTMLElement | null;
         if (focused && scrollBodyRef.current?.contains(focused)) {
-          focused.scrollIntoView({ block: "center", behavior: "smooth" });
+          focused.scrollIntoView({ block: "nearest", behavior: "smooth" });
         }
-      });
+      }, 150);
     };
     vv.addEventListener("resize", onResize);
     setViewportHeight(vv.height);
-    return () => vv.removeEventListener("resize", onResize);
+    return () => {
+      vv.removeEventListener("resize", onResize);
+      if (scrollTimer) clearTimeout(scrollTimer);
+    };
   }, [open]);
 
   useEffect(() => {
