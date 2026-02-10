@@ -65,6 +65,25 @@ const peopleI18n: Record<string, PeopleI18nEntry> = {
     meSetupRequired: "Setup needed",
     favLockedToast: "Create {n} more stories to unlock a new fave slot!",
   },
+  ja: {
+    btnLabel: "+ 推し",
+    btnMe: "+ 自分",
+    btnFav: "+ 推し",
+    btnMeCreate: "自分を作る",
+    btnFavCreate: "推しを作る",
+    optMe: "自分",
+    optAddFav: "推し追加",
+    lockRemaining: "あと{n}作品で解放",
+    unlockBadge: "+1",
+    unlockRemainingShort: "残り{n}作",
+    unlockRemainingLong: "推し解放まであと{n}作品",
+    favLockRow: "次の推し解放まであと{n}作品",
+    meNeedSetup: "先に作成してね",
+    meAdded: "追加済み",
+    meAvailable: "追加可能",
+    meSetupRequired: "設定が必要",
+    favLockedToast: "あと{n}作品で新しい推し枠が開放されます！",
+  },
   jp: {
     btnLabel: "+ 推し",
     btnMe: "+ 自分",
@@ -102,6 +121,44 @@ const peopleI18n: Record<string, PeopleI18nEntry> = {
     meAvailable: "可添加",
     meSetupRequired: "需要设置",
     favLockedToast: "再创作{n}篇故事即可解锁新本命位！",
+  },
+  "zh-Hans": {
+    btnLabel: "+ 我的本命",
+    btnMe: "+ 我",
+    btnFav: "+ 本命",
+    btnMeCreate: "创建我",
+    btnFavCreate: "创建本命",
+    optMe: "我",
+    optAddFav: "添加本命",
+    lockRemaining: "还需{n}篇解锁",
+    unlockBadge: "+1",
+    unlockRemainingShort: "还需{n}篇",
+    unlockRemainingLong: "本命解锁还需{n}篇",
+    favLockRow: "下一个本命解锁还需{n}篇",
+    meNeedSetup: "需要先创建",
+    meAdded: "已添加",
+    meAvailable: "可添加",
+    meSetupRequired: "需要设置",
+    favLockedToast: "再创作{n}篇故事即可解锁新本命位！",
+  },
+  "zh-Hant": {
+    btnLabel: "+ 我的本命",
+    btnMe: "+ 我",
+    btnFav: "+ 本命",
+    btnMeCreate: "建立我",
+    btnFavCreate: "建立本命",
+    optMe: "我",
+    optAddFav: "新增本命",
+    lockRemaining: "還需{n}篇解鎖",
+    unlockBadge: "+1",
+    unlockRemainingShort: "還需{n}篇",
+    unlockRemainingLong: "本命解鎖還需{n}篇",
+    favLockRow: "下一個本命解鎖還需{n}篇",
+    meNeedSetup: "需要先建立",
+    meAdded: "已新增",
+    meAvailable: "可新增",
+    meSetupRequired: "需要設定",
+    favLockedToast: "再創作{n}篇故事即可解鎖新本命位！",
   },
   es: {
     btnLabel: "+ Mis favs",
@@ -161,6 +218,25 @@ const peopleI18n: Record<string, PeopleI18nEntry> = {
     favLockedToast: "Erstelle noch {n} Geschichten, um einen neuen Fav freizuschalten!",
   },
   pt: {
+    btnLabel: "+ Meus favs",
+    btnMe: "+ Eu",
+    btnFav: "+ Favs",
+    btnMeCreate: "Criar Eu",
+    btnFavCreate: "Criar Fav",
+    optMe: "Eu",
+    optAddFav: "Adicionar fav",
+    lockRemaining: "{n} para desbloquear",
+    unlockBadge: "+1",
+    unlockRemainingShort: "faltam {n}",
+    unlockRemainingLong: "{n} para desbloquear fav",
+    favLockRow: "Mais {n} fics para desbloquear próximo fav",
+    meNeedSetup: "Crie primeiro",
+    meAdded: "Adicionado",
+    meAvailable: "Disponível",
+    meSetupRequired: "Configuração necessária",
+    favLockedToast: "Crie mais {n} histórias para desbloquear um novo fav!",
+  },
+  "pt-BR": {
     btnLabel: "+ Meus favs",
     btnMe: "+ Eu",
     btnFav: "+ Favs",
@@ -274,6 +350,25 @@ const peopleI18n: Record<string, PeopleI18nEntry> = {
     meSetupRequired: "सेटअप आवश्यक",
     favLockedToast: "नया पसंदीदा स्लॉट अनलॉक करने के लिए {n} और कहानियाँ बनाएं!",
   },
+  vi: {
+    btnLabel: "+ Yêu thích",
+    btnMe: "+ Tôi",
+    btnFav: "+ Yêu thích",
+    btnMeCreate: "Tạo Tôi",
+    btnFavCreate: "Tạo Yêu thích",
+    optMe: "Tôi",
+    optAddFav: "Thêm yêu thích",
+    lockRemaining: "Còn {n} để mở khoá",
+    unlockBadge: "+1",
+    unlockRemainingShort: "còn {n}",
+    unlockRemainingLong: "Còn {n} để mở khoá yêu thích",
+    favLockRow: "Còn {n} truyện để mở khoá yêu thích tiếp theo",
+    meNeedSetup: "Hãy tạo trước",
+    meAdded: "Đã thêm",
+    meAvailable: "Có thể thêm",
+    meSetupRequired: "Cần thiết lập",
+    favLockedToast: "Tạo thêm {n} truyện để mở khoá ô yêu thích mới!",
+  },
 };
 
 interface PeopleDropdownProps {
@@ -331,7 +426,10 @@ export function PeopleDropdown({
   const pendingMeAutoAddRef = useRef(false);
   const [portalPos, setPortalPos] = useState<{ top: number; left: number; width: number } | null>(null);
 
-  const currentLang = i18n.language?.substring(0, 2) || "en";
+  const rawLang = i18n.language || "en";
+  const currentLang = peopleI18n[rawLang] ? rawLang
+    : peopleI18n[rawLang.substring(0, 2)] ? rawLang.substring(0, 2)
+    : "en";
   const dt = peopleI18n[currentLang] || peopleI18n.en;
 
   const availableFavSlots = Math.max(0, favUnlockCount - favorites.length);
@@ -805,8 +903,8 @@ export function PeopleDropdown({
 
     if (import.meta.env.DEV) {
       console.log(`[UI][PEOPLE_CTA] state hasMyPersona=${isMeCreated} hasAnyFave=${hasAnyFave} lang=${currentLang}`);
+      console.log(`[UI][PEOPLE_CTA] label me="${meButtonLabel}" fave="${favButtonLabel}"`);
       console.log(`[UI][PEOPLE_BTN] meAdded=${meAdded} favAddedCount=${favorites.filter((f) => isFavInChips(f)).length} favTotal=${favorites.length} remainingToUnlockFav=${remainingToNextFavoriteSlot}`);
-      console.log(`[I18N] locale=${currentLang} meLabel=${meButtonLabel} favLabel=${favButtonLabel}`);
     }
 
     const handleSegmentClick = (source: "me" | "faves") => {
