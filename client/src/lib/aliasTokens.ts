@@ -1,4 +1,4 @@
-console.log("[ALIAS][BOOT] v=20260211-4");
+console.log("[ALIAS][BOOT] v=20260211-5");
 
 const RENDER_MARKERS = [
   /<<DIALOGUE>>/g,
@@ -16,33 +16,25 @@ const AB_LABELS = [
   "I", "J", "K", "L", "M", "N", "O", "P",
 ];
 
-function collectTokens(text: string): string[] {
-  const tokens = new Set<string>();
+function collectTokensByAppearance(text: string): string[] {
+  const seen = new Set<string>();
+  const ordered: string[] = [];
   const re = /\{\{(CHAR_\d+(?:_MEMBER_\d+)?)\}\}/g;
   let m: RegExpExecArray | null;
   while ((m = re.exec(text)) !== null) {
-    tokens.add(m[1]);
+    if (!seen.has(m[1])) {
+      seen.add(m[1]);
+      ordered.push(m[1]);
+    }
   }
-  return Array.from(tokens).sort((a, b) => {
-    const parse = (k: string) => {
-      const parts = k.match(/CHAR_(\d+)(?:_MEMBER_(\d+))?/);
-      return parts
-        ? [parseInt(parts[1], 10), parseInt(parts[2] || "0", 10)]
-        : [999, 999];
-    };
-    const [ac, am] = parse(a);
-    const [bc, bm] = parse(b);
-    return ac !== bc ? ac - bc : am - bm;
-  });
+  return ordered;
 }
 
 function buildABMap(text: string): Record<string, string> {
-  const sorted = collectTokens(text);
+  const ordered = collectTokensByAppearance(text);
   const abMap: Record<string, string> = {};
-  let idx = 0;
-  for (const key of sorted) {
-    abMap[key] = AB_LABELS[idx % AB_LABELS.length];
-    idx++;
+  for (let i = 0; i < ordered.length; i++) {
+    abMap[ordered[i]] = AB_LABELS[i % AB_LABELS.length];
   }
   return abMap;
 }
@@ -57,11 +49,11 @@ function stripMarkers(text: string): string {
 
 function fixKoreanParticles(text: string): string {
   let out = text;
-  out = out.replace(/([A-Z])은\b/g, "$1는");
-  out = out.replace(/([A-Z])이\b/g, "$1가");
-  out = out.replace(/([A-Z])을\b/g, "$1를");
-  out = out.replace(/([A-Z])과\b/g, "$1와");
-  out = out.replace(/([A-Z])으로\b/g, "$1로");
+  out = out.replace(/(?<![a-zA-Z])([A-Z])은(?=[^a-zA-Z]|$)/g, "$1는");
+  out = out.replace(/(?<![a-zA-Z])([A-Z])이(?=[^a-zA-Z]|$)/g, "$1가");
+  out = out.replace(/(?<![a-zA-Z])([A-Z])을(?=[^a-zA-Z]|$)/g, "$1를");
+  out = out.replace(/(?<![a-zA-Z])([A-Z])과(?=[^a-zA-Z]|$)/g, "$1와");
+  out = out.replace(/(?<![a-zA-Z])([A-Z])으로(?=[^a-zA-Z]|$)/g, "$1로");
   return out;
 }
 
@@ -77,26 +69,22 @@ export function buildCastingNameMapFromInputs(
   inputs: Record<string, string>
 ): Record<string, string> {
   const nameMap: Record<string, string> = {};
-  const sorted = collectTokens(text);
+  const ordered = collectTokensByAppearance(text);
 
-  let memberIdx = 0;
-
-  for (const token of sorted) {
+  for (let i = 0; i < ordered.length; i++) {
+    const token = ordered[i];
     const parts = token.match(/^CHAR_(\d+)(?:_MEMBER_(\d+))?$/);
     if (!parts) continue;
 
     const charNum = parseInt(parts[1], 10);
-    const isMember = !!parts[2];
     const charKey = `CHAR_${charNum}`;
-    const groupName = inputs[charKey]?.trim() || "";
+    const userInput = inputs[charKey]?.trim() || "";
 
-    if (isMember) {
-      const letter = AB_LABELS[memberIdx % AB_LABELS.length];
-      memberIdx++;
-      nameMap[token] = letter;
+    const isMember = !!parts[2];
+    if (!isMember && userInput) {
+      nameMap[token] = userInput;
     } else {
-      nameMap[token] = groupName || AB_LABELS[memberIdx % AB_LABELS.length];
-      if (!groupName) memberIdx++;
+      nameMap[token] = AB_LABELS[i % AB_LABELS.length];
     }
   }
 
