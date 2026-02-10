@@ -46,6 +46,7 @@ import { processDocument, analyzeVisualContent } from "./documentProcessor";
 import { optimizeTokenUsage, compressDocumentChunks, filterSystemMessages } from "./tokenOptimizer";
 import { GoogleGenerativeAI } from '@google/generative-ai';
 import { UAParser } from 'ua-parser-js';
+import bcrypt from 'bcrypt';
 import { getAllNews, getNewsBySection, getCacheStatus, initializeNewsCache, isUpdating, SECTION_NAMES, fetchInternationalNews } from './googleNewsService';
 import { aiNewsService } from './services/aiNewsService';
 import { translateCharacterNames } from './services/nameTranslationService';
@@ -21142,6 +21143,228 @@ Respond in JSON format:
     }
   });
   
+
+
+  // ============================================================
+  // Featured / Admin API (STEP 1-2)
+  // ============================================================
+
+  // --- requireAdmin middleware (session-based) ---
+  function requireAdmin(req: any, res: any, next: any) {
+    if (req.session && req.session.isAdminAuth === true) {
+      return next();
+    }
+    console.log(`[ADMIN][AUTH_DENY] path=${req.path} ip=${req.ip}`);
+    return res.status(401).json({ ok: false, message: 'Admin authentication required' });
+  }
+
+  // --- POST /api/admin/login ---
+  app.post('/api/admin/login', async (req, res) => {
+    try {
+      const { username, password } = req.body;
+      const adminUser = process.env.ADMIN_USERNAME;
+      const adminHash = process.env.ADMIN_PASSWORD_HASH;
+
+      if (!adminUser || !adminHash) {
+        console.log('[ADMIN][LOGIN_FAIL] env not configured');
+        return res.status(500).json({ ok: false, message: 'Admin not configured' });
+      }
+
+      if (username !== adminUser) {
+        console.log(`[ADMIN][LOGIN_FAIL] user=${username} ip=${req.ip}`);
+        return res.status(401).json({ ok: false });
+      }
+
+      let match = false;
+      if (adminHash.startsWith("$2")) {
+        match = await bcrypt.compare(password, adminHash);
+      } else {
+        match = password === adminHash;
+        if (match) console.log("[ADMIN][WARN] Using plaintext password comparison — set a bcrypt hash for ADMIN_PASSWORD_HASH");
+      }
+      if (!match) {
+        console.log(`[ADMIN][LOGIN_FAIL] user=${username} ip=${req.ip}`);
+        return res.status(401).json({ ok: false });
+      }
+
+      (req.session as any).isAdminAuth = true;
+      (req.session as any).adminUser = username;
+      console.log(`[ADMIN][LOGIN_OK] user=${username} ip=${req.ip}`);
+      return res.json({ ok: true });
+    } catch (error: any) {
+      console.error('[ADMIN][LOGIN_ERR]', error.message);
+      return res.status(500).json({ ok: false, message: 'Internal error' });
+    }
+  });
+
+  // --- POST /api/admin/logout ---
+  app.post('/api/admin/logout', (req, res) => {
+    req.session.destroy((err) => {
+      if (err) console.error('[ADMIN][LOGOUT_ERR]', err);
+      res.json({ ok: true });
+    });
+  });
+
+  // --- GET /api/featured (public) ---
+  app.get('/api/featured', async (req, res) => {
+    try {
+      const limit = Math.min(20, Math.max(1, parseInt(req.query.limit as string) || 10));
+
+      const items = await db
+        .select({
+          shareId: shareSnapshots.shareId,
+          title: shareSnapshots.title,
+          metadata: shareSnapshots.metadata,
+          messages: shareSnapshots.messages,
+          createdAt: shareSnapshots.createdAt,
+          featuredOrder: shareSnapshots.featuredOrder,
+          featuredNote: shareSnapshots.featuredNote,
+        })
+        .from(shareSnapshots)
+        .where(and(
+          eq(shareSnapshots.isPublic, true),
+          eq(shareSnapshots.isFeatured, true)
+        ))
+        .orderBy(desc(shareSnapshots.featuredOrder), desc(shareSnapshots.createdAt))
+        .limit(limit);
+
+      const feedItems = items.map(item => {
+        const meta = (item.metadata || {}) as Record<string, any>;
+        let openingPreview = '';
+        try {
+          const msgs = item.messages as any[];
+          if (Array.isArray(msgs)) {
+            const textParts: string[] = [];
+            for (const m of msgs.slice(0, 10)) {
+              const t = m?.text || m?.content || m?.body || '';
+              if (t) textParts.push(t);
+            }
+            openingPreview = textParts.join(' ').replace(/\s+/g, ' ').trim();
+            if (openingPreview.length > 600) {
+              openingPreview = openingPreview.slice(0, 597) + '…';
+            }
+          }
+        } catch {}
+        return {
+          shareId: item.shareId,
+          title: meta.anonymizedTitle || item.title || '제목 없음',
+          genre: meta.genre || 'romance',
+          penName: meta.penName || '익명 작가',
+          isAdult: meta.isAdult === true || meta.isAdult === 'true',
+          createdAt: item.createdAt,
+          openingPreview,
+          featuredNote: item.featuredNote,
+        };
+      });
+
+      console.log(`[FEATURED][GET] count=${feedItems.length} limit=${limit}`);
+      return res.json({ items: feedItems });
+    } catch (error: any) {
+      console.error('[FEATURED][GET_ERR]', error.message);
+      return res.status(500).json({ message: 'Featured 조회 실패' });
+    }
+  });
+
+  // --- GET /api/admin/featured/list (requireAdmin) ---
+  app.get('/api/admin/featured/list', requireAdmin, async (req, res) => {
+    try {
+      const featured = await db
+        .select({
+          id: shareSnapshots.id,
+          shareId: shareSnapshots.shareId,
+          title: shareSnapshots.title,
+          metadata: shareSnapshots.metadata,
+          isFeatured: shareSnapshots.isFeatured,
+          featuredOrder: shareSnapshots.featuredOrder,
+          featuredAt: shareSnapshots.featuredAt,
+          featuredNote: shareSnapshots.featuredNote,
+          viewCount: shareSnapshots.viewCount,
+          likeCount: shareSnapshots.likeCount,
+          createdAt: shareSnapshots.createdAt,
+        })
+        .from(shareSnapshots)
+        .where(eq(shareSnapshots.isFeatured, true))
+        .orderBy(desc(shareSnapshots.featuredOrder), desc(shareSnapshots.createdAt));
+
+      const recentPublic = await db
+        .select({
+          id: shareSnapshots.id,
+          shareId: shareSnapshots.shareId,
+          title: shareSnapshots.title,
+          metadata: shareSnapshots.metadata,
+          isFeatured: shareSnapshots.isFeatured,
+          featuredOrder: shareSnapshots.featuredOrder,
+          viewCount: shareSnapshots.viewCount,
+          likeCount: shareSnapshots.likeCount,
+          createdAt: shareSnapshots.createdAt,
+        })
+        .from(shareSnapshots)
+        .where(eq(shareSnapshots.isPublic, true))
+        .orderBy(desc(shareSnapshots.createdAt))
+        .limit(50);
+
+      const formatItems = (items: any[]) => items.map(item => {
+        const meta = (item.metadata || {}) as Record<string, any>;
+        return {
+          ...item,
+          title: meta.anonymizedTitle || item.title || '제목 없음',
+          genre: meta.genre || 'romance',
+          penName: meta.penName || '익명 작가',
+        };
+      });
+
+      console.log(`[ADMIN][FEATURED_LIST] featured=${featured.length} recent=${recentPublic.length}`);
+      return res.json({
+        featured: formatItems(featured),
+        recentPublic: formatItems(recentPublic),
+      });
+    } catch (error: any) {
+      console.error('[ADMIN][FEATURED_LIST_ERR]', error.message);
+      return res.status(500).json({ message: 'Featured 목록 조회 실패' });
+    }
+  });
+
+  // --- POST /api/admin/featured/set (requireAdmin) ---
+  app.post('/api/admin/featured/set', requireAdmin, async (req, res) => {
+    try {
+      const { shareId, isFeatured, featuredOrder, featuredNote } = req.body;
+      if (!shareId) {
+        return res.status(400).json({ ok: false, message: 'shareId is required' });
+      }
+
+      const [existing] = await db
+        .select({ id: shareSnapshots.id })
+        .from(shareSnapshots)
+        .where(eq(shareSnapshots.shareId, shareId))
+        .limit(1);
+
+      if (!existing) {
+        return res.status(404).json({ ok: false, message: 'Snapshot not found' });
+      }
+
+      const updateData: any = {
+        isFeatured: isFeatured === true,
+        featuredOrder: typeof featuredOrder === 'number' ? featuredOrder : 0,
+      };
+      if (featuredNote !== undefined) {
+        updateData.featuredNote = featuredNote;
+      }
+      if (isFeatured === true) {
+        updateData.featuredAt = new Date();
+      }
+
+      await db
+        .update(shareSnapshots)
+        .set(updateData)
+        .where(eq(shareSnapshots.shareId, shareId));
+
+      console.log(`[ADMIN][FEATURED_SET] shareId=${shareId} isFeatured=${isFeatured} order=${featuredOrder}`);
+      return res.json({ ok: true, shareId, isFeatured: updateData.isFeatured, featuredOrder: updateData.featuredOrder });
+    } catch (error: any) {
+      console.error('[ADMIN][FEATURED_SET_ERR]', error.message);
+      return res.status(500).json({ ok: false, message: 'Featured 설정 실패' });
+    }
+  });
 
   // GET /api/feed - 델루 피드 (공개 게시판)
   app.get('/api/feed', async (req, res) => {

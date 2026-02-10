@@ -833,5 +833,11 @@
     "favGroupMale": "Favorite group (M)",
     "favGroupFemale": "Favorite group (F)",
     "save": "Save"
+  },
+  "featured": {
+    "title": "Featured Stories",
+    "subtitle": "How about a story like this?",
+    "dontShowAgain": "Don't show again",
+    "anonymous": "Anonymous Author"
   }
 }

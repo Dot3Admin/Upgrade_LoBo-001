@@ -18,6 +18,7 @@ import {
 } from "@shared/scenarioOptionsV2";
 import { correctParticlesForNames } from "@shared/koreanParticles";
 import { lockScroll, unlockScroll } from "@shared/scrollLock";
+import { FeaturedBottomSheet } from "@/components/FeaturedBottomSheet";
 
 type DetailSettings = {
   relationship: string | null;
@@ -1327,6 +1328,8 @@ export function MyDeluHome({
           </div>
         </div>
       )}
+
+      <FeaturedBottomSheet isAdultOn={isAdultOn} />
     </div>
   );
 }

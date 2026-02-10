@@ -824,5 +824,11 @@
       "war": "전쟁시대",
       "past": "과거"
     }
+  },
+  "featured": {
+    "title": "추천 작품",
+    "subtitle": "이런 이야기는 어때요?",
+    "dontShowAgain": "다시 안 보기",
+    "anonymous": "익명 작가"
   }
 }
