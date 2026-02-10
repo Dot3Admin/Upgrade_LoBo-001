@@ -21226,23 +21226,91 @@ Respond in JSON format:
         .orderBy(desc(shareSnapshots.featuredOrder), desc(shareSnapshots.createdAt))
         .limit(limit);
 
+      function pubExtractText(content: any): string {
+        if (typeof content === 'string') return content;
+        if (Array.isArray(content)) {
+          return content.map((c: any) => pubExtractText(c)).filter(Boolean).join('\n');
+        }
+        if (content && typeof content === 'object') {
+          if (content.text) return String(content.text);
+          if (content.content) return pubExtractText(content.content);
+          if (content.value) return String(content.value);
+        }
+        return '';
+      }
+
+      function pubStripRenderMarkers(text: string): string {
+        return text
+          .replace(/<<(?:DIALOGUE|NARRATION|DESCRIPTION)>>/g, '')
+          .replace(/\*\*⚖️\s*__NARRATOR__\*\*/g, '')
+          .replace(/\[\{\{CHAR_[^}]*\}\}\]/g, '')
+          .replace(/\s{2,}/g, ' ')
+          .trim();
+      }
+
+      function pubExtractPreview(item: any): { preview: string; from: string } {
+        const meta = (item.metadata || {}) as Record<string, any>;
+
+        if (Array.isArray(item.messages)) {
+          const textCandidates: { text: string; idx: number }[] = [];
+          for (let i = 0; i < item.messages.length; i++) {
+            const msg = item.messages[i];
+            if (!msg) continue;
+            const role = msg.role || msg.senderName || '';
+            if (role === 'system') continue;
+            const raw = pubExtractText(msg.content);
+            if (!raw) continue;
+            const cleaned = pubStripRenderMarkers(raw);
+            if (cleaned.length < 10) continue;
+            textCandidates.push({ text: cleaned, idx: i });
+          }
+          const preferred = textCandidates.find(c => c.text.length >= 80);
+          const chosen = preferred || textCandidates[0];
+          if (chosen) {
+            return { preview: chosen.text.substring(0, 1200), from: 'messages_tokenized' };
+          }
+        }
+
+        const scenarioCtx = meta.scenarioContext || {};
+        const scCandidates: { text: string; key: string }[] = [];
+        for (const key of ['plot', 'summary', 'scenario']) {
+          const val = scenarioCtx[key];
+          if (val && typeof val === 'string' && val.length >= 10) {
+            scCandidates.push({ text: val, key: `scenarioContext.${key}` });
+          }
+        }
+        for (const [key, val] of Object.entries(scenarioCtx)) {
+          if (['plot', 'summary', 'scenario', 'characters', 'fanficOptions', 'time', 'location'].includes(key)) continue;
+          if (val && typeof val === 'string' && (val as string).length >= 80) {
+            scCandidates.push({ text: val as string, key: `scenarioContext.${key}` });
+          }
+        }
+        const bestSc = scCandidates.find(c => c.text.length >= 80) || scCandidates[0];
+        if (bestSc) {
+          return { preview: bestSc.text.substring(0, 1200), from: bestSc.key };
+        }
+
+        const metaCandidates = [meta.openingPreview, meta.opening, meta.preview, meta.summary, meta.description, meta.intro];
+        let bestMeta: string | null = null;
+        for (const candidate of metaCandidates) {
+          if (candidate && typeof candidate === 'string' && candidate.length >= 10) {
+            if (candidate.length >= 80) {
+              return { preview: candidate.substring(0, 1200), from: 'metadata' };
+            }
+            if (!bestMeta) bestMeta = candidate;
+          }
+        }
+        if (bestMeta) {
+          return { preview: bestMeta.substring(0, 1200), from: 'metadata' };
+        }
+
+        return { preview: '', from: 'none' };
+      }
+
       const feedItems = items.map(item => {
         const meta = (item.metadata || {}) as Record<string, any>;
-        let openingPreview = '';
-        try {
-          const msgs = item.messages as any[];
-          if (Array.isArray(msgs)) {
-            const textParts: string[] = [];
-            for (const m of msgs.slice(0, 10)) {
-              const t = m?.text || m?.content || m?.body || '';
-              if (t) textParts.push(t);
-            }
-            openingPreview = textParts.join(' ').replace(/\s+/g, ' ').trim();
-            if (openingPreview.length > 600) {
-              openingPreview = openingPreview.slice(0, 597) + '…';
-            }
-          }
-        } catch {}
+        const { preview: openingPreview, from: previewFrom } = pubExtractPreview(item);
+        console.log(`[FEATURED][PREVIEW_EXTRACT_PUBLIC] shareId=${item.shareId} len=${openingPreview.length} from=${previewFrom}${previewFrom === 'none' ? ` reason=plot:${!!(meta.scenarioContext?.plot)},msgs:${Array.isArray(item.messages) ? item.messages.length : 0}` : ''}`);
         return {
           shareId: item.shareId,
           title: meta.anonymizedTitle || item.title || '제목 없음',
@@ -21255,10 +21323,10 @@ Respond in JSON format:
         };
       });
 
-      console.log(`[FEATURED][GET] count=${feedItems.length} limit=${limit}`);
+      console.log(`[FEATURED][PUBLIC_GET] count=${feedItems.length} limit=${limit}`);
       return res.json({ items: feedItems });
     } catch (error: any) {
-      console.error('[FEATURED][GET_ERR]', error.message);
+      console.error('[FEATURED][PUBLIC_GET_ERR]', error.message);
       return res.status(500).json({ message: 'Featured 조회 실패' });
     }
   });
