@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
+import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -908,7 +909,7 @@ export function UserPersonaModal({
     <Sparkles className="w-5 h-5 text-purple-400" />
   );
 
-  return (
+  return createPortal(
     <div className="fixed inset-0 z-[99999]" data-testid="persona-modal-overlay">
       <div
         className="absolute inset-0 bg-black/60 backdrop-blur-sm"
@@ -1169,6 +1170,7 @@ export function UserPersonaModal({
           </div>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }

@@ -205,7 +205,6 @@ export function MyDeluHome({
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [openDropdown, setOpenDropdown] = useState<string | null>(null);
   const [isBottomSheetOpen, setIsBottomSheetOpen] = useState(false);
-  const [isPeopleDropdownOpen, setIsPeopleDropdownOpen] = useState(false);
   const [bottomSheetOptions, setBottomSheetOptions] = useState<{options: any[], value: string | null, onChange: (v: string) => void, label: string} | null>(null);
   const settingsScrollRef = useRef<HTMLDivElement>(null);
   
@@ -528,9 +527,9 @@ export function MyDeluHome({
       
       {/* 스택 레이아웃 컨테이너 */}
       <div className="flex-1 relative overflow-visible">
-        {/* 인물 입력 카드 - 드롭다운 열림 시 최상위 레이어 */}
+        {/* 인물 입력 카드 (가장 아래 레이어 - z-10) */}
         <div 
-          className={`absolute inset-x-0 mx-4 ${isPeopleDropdownOpen ? 'z-50' : 'z-10'}`}
+          className="absolute inset-x-0 z-10 mx-4"
           style={{ 
             top: "16px", 
             bottom: "55px"
@@ -622,7 +621,6 @@ export function MyDeluHome({
                   personaAlias={userPersona?.alias}
                   splitMode
                   logContext="HOME"
-                  onOpenChange={setIsPeopleDropdownOpen}
                 />
               </div>
               

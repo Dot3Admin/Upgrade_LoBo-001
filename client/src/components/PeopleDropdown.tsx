@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect, useCallback } from "react";
+import { createPortal } from "react-dom";
 import { User, Plus, Lock, ChevronDown, Heart, Pencil } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { useUserPersona, type FavoriteCharacter } from "@/hooks/useUserPersona";
@@ -298,7 +299,9 @@ export function PeopleDropdown({
   const [showMeModal, setShowMeModal] = useState(false);
   const [splitClickSource, setSplitClickSource] = useState<"me" | "faves" | null>(null);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const portalMenuRef = useRef<HTMLDivElement>(null);
   const pendingMeAutoAddRef = useRef(false);
+  const [portalPos, setPortalPos] = useState<{ top: number; left: number; width: number } | null>(null);
 
   const currentLang = i18n.language?.substring(0, 2) || "en";
   const dt = peopleI18n[currentLang] || peopleI18n.en;
@@ -340,7 +343,14 @@ export function PeopleDropdown({
   }, [showMeModal, hasPersona, hasMe, onToggleMe, logTag]);
 
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      setPortalPos(null);
+      return;
+    }
+    if (dropdownRef.current) {
+      const rect = dropdownRef.current.getBoundingClientRect();
+      setPortalPos({ top: rect.bottom + 4, left: rect.left, width: rect.width });
+    }
     if (import.meta.env.DEV) {
       console.log(`[UI][PEOPLE_SPLIT] render_position=${renderPosition} splitMode=${splitMode}`);
       console.log(
@@ -355,9 +365,11 @@ export function PeopleDropdown({
       }
     }
     const handleClickOutside = (e: MouseEvent) => {
+      const target = e.target as Node;
       if (
         dropdownRef.current &&
-        !dropdownRef.current.contains(e.target as Node)
+        !dropdownRef.current.contains(target) &&
+        (!portalMenuRef.current || !portalMenuRef.current.contains(target))
       ) {
         setIsOpen(false);
       }
@@ -446,9 +458,11 @@ export function PeopleDropdown({
     [addFavorite, onToggleFavorite],
   );
 
-  const favDropdownMenu = (
+  const favDropdownMenu = portalPos ? createPortal(
     <div
-      className={`absolute top-full mt-1 z-[9990] min-w-[260px] bg-slate-800 border border-slate-600 rounded-xl shadow-2xl overflow-hidden ${splitMode || fullWidth ? 'left-0 right-0' : 'right-0'}`}
+      ref={portalMenuRef}
+      className="fixed z-[99990] min-w-[260px] bg-slate-800 border border-slate-600 rounded-xl shadow-2xl overflow-hidden"
+      style={{ top: portalPos.top, left: portalPos.left, width: portalPos.width }}
       data-testid="dropdown-people-menu"
     >
       <div
@@ -564,8 +578,9 @@ export function PeopleDropdown({
           </span>
         )}
       </button>
-    </div>
-  );
+    </div>,
+    document.body
+  ) : null;
 
   if (splitMode) {
     const handleSplitClick = (source: "me" | "faves") => {
@@ -618,9 +633,11 @@ export function PeopleDropdown({
       }
     };
 
-    const unifiedDropdownMenu = (
+    const unifiedDropdownMenu = portalPos ? createPortal(
       <div
-        className="absolute top-full mt-1 z-[9990] min-w-[260px] bg-slate-800 border border-slate-600 rounded-xl shadow-2xl overflow-hidden left-0 right-0"
+        ref={portalMenuRef}
+        className="fixed z-[99990] min-w-[260px] bg-slate-800 border border-slate-600 rounded-xl shadow-2xl overflow-hidden"
+        style={{ top: portalPos.top, left: portalPos.left, width: portalPos.width }}
         data-testid="dropdown-unified-menu"
       >
         <div
@@ -747,8 +764,9 @@ export function PeopleDropdown({
             {dt.favLockRow.replace("{n}", String(remainingToNextFavoriteSlot))}
           </div>
         )}
-      </div>
-    );
+      </div>,
+      document.body
+    ) : null;
 
     const meAdded = isMeSelectedInChips && isMeCreated;
     const allFavsInChips = favorites.length > 0 && favorites.every((f) => isFavInChips(f));
