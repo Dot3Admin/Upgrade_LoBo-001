@@ -21303,15 +21303,63 @@ Respond in JSON format:
         .orderBy(desc(shareSnapshots.createdAt))
         .limit(50);
 
-      const formatItems = (items: any[]) => items.map(item => {
+      function extractTextFromContent(content: any): string {
+        if (typeof content === 'string') return content;
+        if (Array.isArray(content)) {
+          return content.map((c: any) => extractTextFromContent(c)).filter(Boolean).join('\n');
+        }
+        if (content && typeof content === 'object') {
+          if (content.text) return String(content.text);
+          if (content.content) return extractTextFromContent(content.content);
+          if (content.value) return String(content.value);
+        }
+        return '';
+      }
+
+      function extractOpeningPreview(item: any): { preview: string; from: string } {
         const meta = (item.metadata || {}) as Record<string, any>;
-        let openingPreview = meta.openingPreview || '';
-        if (!openingPreview && Array.isArray(item.messages)) {
-          const firstAssistant = item.messages.find((m: any) => m.role === 'assistant' && m.content);
-          if (firstAssistant) {
-            openingPreview = (firstAssistant.content || '').substring(0, 500);
+        const metaCandidates = [meta.openingPreview, meta.opening, meta.preview, meta.summary, meta.description, meta.intro];
+        let bestMeta: string | null = null;
+        for (const candidate of metaCandidates) {
+          if (candidate && typeof candidate === 'string' && candidate.length >= 10) {
+            if (candidate.length >= 80) {
+              return { preview: candidate.substring(0, 1200), from: 'metadata' };
+            }
+            if (!bestMeta) bestMeta = candidate;
           }
         }
+        if (bestMeta) {
+          return { preview: bestMeta.substring(0, 1200), from: 'metadata' };
+        }
+
+        if (Array.isArray(item.messages)) {
+          const textCandidates: { text: string; idx: number }[] = [];
+          for (let i = 0; i < item.messages.length; i++) {
+            const msg = item.messages[i];
+            if (!msg) continue;
+            const role = msg.role || msg.senderName || '';
+            if (role === 'system') continue;
+            const extracted = extractTextFromContent(msg.content);
+            if (!extracted) continue;
+            const templateRatio = (extracted.match(/\{\{CHAR_/g) || []).length / Math.max(extracted.length / 100, 1);
+            if (templateRatio > 0.3) continue;
+            textCandidates.push({ text: extracted, idx: i });
+          }
+
+          const preferred = textCandidates.find(c => c.text.length >= 80);
+          const chosen = preferred || textCandidates[0];
+          if (chosen) {
+            return { preview: chosen.text.substring(0, 1200), from: 'messages' };
+          }
+        }
+
+        return { preview: '', from: 'none' };
+      }
+
+      const formatItems = (items: any[]) => items.map((item, idx) => {
+        const meta = (item.metadata || {}) as Record<string, any>;
+        const { preview: openingPreview, from: previewFrom } = extractOpeningPreview(item);
+        console.log(`[FEATURED][PREVIEW_EXTRACT] shareId=${item.shareId} len=${openingPreview.length} from=${previewFrom}`);
         const { messages: _msgs, ...rest } = item;
         return {
           ...rest,
@@ -21323,7 +21371,7 @@ Respond in JSON format:
         };
       });
 
-      console.log(`[ADMIN][FEATURED_LIST] featured=${featured.length} recent=${recentPublic.length}`);
+      console.log(`[FEATURED][ADMIN_LIST] featured=${featured.length} recent=${recentPublic.length}`);
       return res.json({
         featured: formatItems(featured),
         recentPublic: formatItems(recentPublic),

@@ -142,7 +142,7 @@ export default function AdminFeatured() {
   };
 
   const openPreview = (item: FeaturedItem) => {
-    console.log(`[ADMIN_UI][PREVIEW] open shareId=${item.shareId}`);
+    console.log(`[ADMIN_UI][PREVIEW] open shareId=${item.shareId} len=${(item.openingPreview || '').length}`);
     setPreviewItem(item);
   };
 
@@ -383,7 +383,10 @@ export default function AdminFeatured() {
                 {previewItem.openingPreview ? (
                   <p className="text-sm text-white/80 leading-relaxed whitespace-pre-wrap">{previewItem.openingPreview}</p>
                 ) : (
-                  <p className="text-xs text-white/30 text-center py-2">미리보기 텍스트 없음</p>
+                  <div className="text-center py-3">
+                    <p className="text-xs text-white/30 mb-1.5">미리보기 텍스트 없음</p>
+                    <p className="text-[10px] text-white/20 leading-relaxed">이 작품은 공유 스냅샷에 오프닝 텍스트가 저장되지 않았습니다</p>
+                  </div>
                 )}
               </div>
             </div>

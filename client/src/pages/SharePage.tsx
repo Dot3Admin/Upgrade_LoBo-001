@@ -634,18 +634,17 @@ export default function SharePage() {
   const { data: sharedData, isLoading, error } = useQuery<SnapshotData>({
     queryKey: ['/api/share', shareId],
     queryFn: async () => {
-      // V260: visitorUuid를 쿼리 파라미터로 전달 (작성자 확인용) - V2 키 우선
+      const fetchStart = performance.now();
+      console.log(`[SHARE][LOAD] start shareId=${shareId}`);
       const storedUuid = localStorage.getItem('summon_author_uuid_v2') || localStorage.getItem('summon_author_uuid');
       const url = storedUuid 
         ? `/api/share/${shareId}?visitorUuid=${storedUuid}`
         : `/api/share/${shareId}`;
       
-      // 🔍 V654.3: API 호출 로그
       console.error("[SHAREPAGE:API_FETCH]", { url, shareId, ts: Date.now() });
       
       const response = await fetch(url);
       
-      // 🔍 V654.3: API 응답 로그
       console.error("[SHAREPAGE:API_RESPONSE]", { 
         status: response.status, 
         ok: response.ok,
@@ -655,20 +654,41 @@ export default function SharePage() {
       
       if (!response.ok) {
         const errorData = await response.json();
-        // V260: 비공개 콘텐츠 처리
         if (errorData.isPrivate) {
           setIsPrivate(true);
           throw new Error(errorData.message);
         }
         throw new Error(errorData.message || t('sharePage.loadError'));
       }
-      return response.json();
+      const data = await response.json();
+      const fetchMs = Math.round(performance.now() - fetchStart);
+      const sizeEstimate = JSON.stringify(data).length;
+      console.log(`[SHARE][LOAD] fetched ms=${fetchMs} size=${sizeEstimate} messages=${(data.messages || []).length}`);
+      return data;
     },
     enabled: !!shareId,
   });
 
+  const [allMessagesReady, setAllMessagesReady] = useState(false);
+
   // 🛡️ V537: hydrate된 메시지가 있으면 사용, 없으면 원본 사용
-  const messages = hydratedMessages || sharedData?.messages || [];
+  const allMessages = hydratedMessages || sharedData?.messages || [];
+  const INITIAL_RENDER_COUNT = 3;
+  const messages = allMessagesReady ? allMessages : allMessages.slice(0, INITIAL_RENDER_COUNT);
+
+  useEffect(() => {
+    if (allMessages.length > INITIAL_RENDER_COUNT && !allMessagesReady) {
+      const id = requestAnimationFrame(() => {
+        setTimeout(() => {
+          setAllMessagesReady(true);
+          console.log(`[SHARE][RENDER] all_messages_ready count=${allMessages.length} ms=${Math.round(performance.now())}`);
+        }, 0);
+      });
+      return () => cancelAnimationFrame(id);
+    } else if (allMessages.length <= INITIAL_RENDER_COUNT && allMessages.length > 0) {
+      setAllMessagesReady(true);
+    }
+  }, [allMessages.length, allMessagesReady]);
   
   // 🎬 V165.4: 웹소설 포맷 여부 감지 (metadata + 백업 감지)
   // 🛡️ V537: hydrate된 metadata 우선 사용
@@ -697,8 +717,8 @@ export default function SharePage() {
     // 3. 백업 감지: 메시지 콘텐츠 패턴 분석 (기존 공유에도 적용)
     // - 대사 패턴 (따옴표, 「」)과 지문이 혼합된 형식
     // - [TIME], [LOCATION] 등의 메타데이터 태그
-    if (messages.length > 0) {
-      const hasWebNovelPatterns = messages.some(msg => {
+    if (allMessages.length > 0) {
+      const hasWebNovelPatterns = allMessages.some(msg => {
         const content = msg.content || '';
         // 따옴표로 감싼 대사 패턴
         const hasDialogueQuotes = /[""].*[""]|「.*」/.test(content);
@@ -712,7 +732,7 @@ export default function SharePage() {
       });
       
       // 최소 3개 이상의 메시지가 웹소설 패턴을 가지면 웹소설로 간주
-      const patternMatchCount = messages.filter(msg => {
+      const patternMatchCount = allMessages.filter(msg => {
         const content = msg.content || '';
         return /[""].*[""]|「.*」/.test(content) || /\[TIME\]|\[LOCATION\]/.test(content);
       }).length;
@@ -721,7 +741,7 @@ export default function SharePage() {
     }
     
     return false;
-  }, [activeMetadata, messages]);
+  }, [activeMetadata, allMessages]);
 
   // 🔓 V654.2: 1차 핫픽스 - SharePage 진입 시 강제 스크롤 언락
   const shareWrapperRef = useRef<HTMLDivElement>(null);
@@ -735,9 +755,14 @@ export default function SharePage() {
       ts: Date.now() 
     });
     
-    // 스크롤 언락 실행 (보조)
     hardUnlockDocumentScroll("SHAREPAGE:ENTRY");
   }, [shareId]);
+
+  useEffect(() => {
+    if (sharedData && !isLoading) {
+      console.log(`[SHARE][RENDER] first_paint ms=${Date.now() - mountTimestamp} shareId=${shareId}`);
+    }
+  }, [sharedData, isLoading, mountTimestamp, shareId]);
   
   // 🔍 V654.5: 500ms 후 wrapper 스크롤 검증 (콘텐츠 로드 후)
   useEffect(() => {
