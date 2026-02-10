@@ -605,7 +605,7 @@ export function MyDeluHome({
                 />
               </div>
 
-              {/* 인물 드롭다운 - 입력 필드 아래 full-width */}
+              {/* 인물 버튼 2개 - 입력 필드 아래 (+ 나 / + 최애) */}
               <div className="mt-2" onClick={(e) => e.stopPropagation()}>
                 <PeopleDropdown
                   onToggleMe={() => {
@@ -633,7 +633,7 @@ export function MyDeluHome({
                   hasPersona={hasPersona}
                   selectedChips={characters}
                   personaAlias={userPersona?.alias}
-                  fullWidth
+                  splitMode
                   logContext="HOME"
                 />
               </div>
