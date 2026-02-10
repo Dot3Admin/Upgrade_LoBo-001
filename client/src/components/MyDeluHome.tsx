@@ -207,6 +207,8 @@ export function MyDeluHome({
   const [isBottomSheetOpen, setIsBottomSheetOpen] = useState(false);
   const [bottomSheetOptions, setBottomSheetOptions] = useState<{options: any[], value: string | null, onChange: (v: string) => void, label: string} | null>(null);
   const settingsScrollRef = useRef<HTMLDivElement>(null);
+  const charInputRef = useRef<HTMLInputElement>(null);
+  const ctaRef = useRef<HTMLDivElement>(null);
   
   // V657: 카드 열기/닫기 - activeCardId 기반
   const openCard = useCallback((card: 'characters' | 'genre' | 'plot') => {
@@ -368,6 +370,30 @@ export function MyDeluHome({
     }
     setInputValue(value);
   };
+
+  const handleCharInputFocus = useCallback(() => {
+    setInputFocused(true);
+    const vv = window.visualViewport;
+    const viewportH = vv ? Math.round(vv.height) : window.innerHeight;
+    const offsetTop = charInputRef.current ? Math.round(charInputRef.current.getBoundingClientRect().top) : 0;
+    if (import.meta.env.DEV) console.log(`[UI][PEOPLE_INPUT] focus viewportH=${viewportH} offsetTop=${offsetTop}`);
+    setTimeout(() => {
+      if (ctaRef.current) {
+        const rect = ctaRef.current.getBoundingClientRect();
+        const vh = window.visualViewport ? window.visualViewport.height : window.innerHeight;
+        if (rect.bottom > vh) {
+          ctaRef.current.scrollIntoView({ block: "nearest", behavior: "smooth" });
+        }
+      }
+    }, 350);
+  }, []);
+
+  const handleCharInputBlur = useCallback(() => {
+    setInputFocused(false);
+    const vv = window.visualViewport;
+    const viewportH = vv ? Math.round(vv.height) : window.innerHeight;
+    if (import.meta.env.DEV) console.log(`[UI][PEOPLE_INPUT] blur viewportH=${viewportH}`);
+  }, []);
 
   const handleAddMe = () => {
     if (!hasPersona) {
@@ -573,12 +599,13 @@ export function MyDeluHome({
                   }}
                 >
                 <input
+                  ref={charInputRef}
                   type="text"
                   value={inputValue}
                   onChange={handleInputChange}
                   onKeyDown={handleInputKeyDown}
-                  onFocus={() => setInputFocused(true)}
-                  onBlur={() => setInputFocused(false)}
+                  onFocus={handleCharInputFocus}
+                  onBlur={handleCharInputBlur}
                   placeholder={characters.length === 1 
                     ? t("callnask:myDeluHome.onboarding.inputPlaceholderOneChar")
                     : t("callnask:myDeluHome.inputPlaceholder")}
@@ -593,7 +620,7 @@ export function MyDeluHome({
               </div>
 
               {/* 인물 버튼 2개 - 입력 필드 아래 (+ 나 / + 최애) */}
-              <div className="mt-2" onClick={(e) => e.stopPropagation()}>
+              <div ref={ctaRef} className="mt-2" onClick={(e) => e.stopPropagation()}>
                 <PeopleDropdown
                   onToggleMe={() => {
                     if (!hasPersona) {
