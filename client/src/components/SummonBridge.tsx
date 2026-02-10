@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Sparkles, User, ChevronRight, Wand2, ChevronDown, ChevronUp } from 'lucide-react';
+import { Sparkles, User, ChevronRight, Wand2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { replaceAliasTokens } from '@/lib/aliasTokens';
@@ -116,8 +116,6 @@ const TRANSLATIONS: Record<string, {
   defaultRole: string;
   characterLimitWarning: string;
   openingPreview: string;
-  showMore: string;
-  collapse: string;
 }> = {
   ko: {
     title: '캐스팅 보드',
@@ -132,8 +130,6 @@ const TRANSLATIONS: Record<string, {
     defaultRole: '캐릭터',
     characterLimitWarning: '⚠️ 캐릭터는 최대 9명까지 캐스팅할 수 있습니다',
     openingPreview: '오프닝 미리보기',
-    showMore: '더 보기',
-    collapse: '접기',
   },
   en: {
     title: 'Casting Board',
@@ -148,8 +144,6 @@ const TRANSLATIONS: Record<string, {
     defaultRole: 'Character',
     characterLimitWarning: '⚠️ You can cast up to 9 characters maximum',
     openingPreview: 'Opening Preview',
-    showMore: 'Show more',
-    collapse: 'Collapse',
   },
   jp: {
     title: 'キャスティングボード',
@@ -164,8 +158,6 @@ const TRANSLATIONS: Record<string, {
     defaultRole: 'キャラクター',
     characterLimitWarning: '⚠️ キャラクターは最大9人までキャスティングできます',
     openingPreview: 'オープニングプレビュー',
-    showMore: 'もっと見る',
-    collapse: '閉じる',
   },
   es: {
     title: 'Tablero de Casting',
@@ -180,8 +172,6 @@ const TRANSLATIONS: Record<string, {
     defaultRole: 'Personaje',
     characterLimitWarning: '⚠️ Puedes elegir hasta 9 personajes como máximo',
     openingPreview: 'Vista previa de apertura',
-    showMore: 'Ver más',
-    collapse: 'Cerrar',
   },
   pt: {
     title: 'Quadro de Casting',
@@ -196,8 +186,6 @@ const TRANSLATIONS: Record<string, {
     defaultRole: 'Personagem',
     characterLimitWarning: '⚠️ Você pode escolher até 9 personagens no máximo',
     openingPreview: 'Pré-visualização de abertura',
-    showMore: 'Ver mais',
-    collapse: 'Fechar',
   },
   ph: {
     title: 'Casting Board',
@@ -212,8 +200,6 @@ const TRANSLATIONS: Record<string, {
     defaultRole: 'Karakter',
     characterLimitWarning: '⚠️ Maaari kang mag-cast ng hanggang 9 na karakter lang',
     openingPreview: 'Preview ng Simula',
-    showMore: 'Tingnan pa',
-    collapse: 'I-collapse',
   },
   zh: {
     title: '选角板',
@@ -228,8 +214,6 @@ const TRANSLATIONS: Record<string, {
     defaultRole: '角色',
     characterLimitWarning: '⚠️ 最多只能选择9个角色',
     openingPreview: '开头预览',
-    showMore: '展开更多',
-    collapse: '收起',
   },
   th: {
     title: 'กระดานคัดเลือกนักแสดง',
@@ -244,8 +228,6 @@ const TRANSLATIONS: Record<string, {
     defaultRole: 'ตัวละคร',
     characterLimitWarning: '⚠️ คุณสามารถเลือกได้สูงสุด 9 ตัวละครเท่านั้น',
     openingPreview: 'ตัวอย่างเปิดเรื่อง',
-    showMore: 'ดูเพิ่มเติม',
-    collapse: 'ย่อ',
   },
   hi: {
     title: 'कास्टिंग बोर्ड',
@@ -260,8 +242,6 @@ const TRANSLATIONS: Record<string, {
     defaultRole: 'पात्र',
     characterLimitWarning: '⚠️ आप अधिकतम 9 पात्रों को ही कास्ट कर सकते हैं',
     openingPreview: 'शुरुआत की झलक',
-    showMore: 'और देखें',
-    collapse: 'बंद करें',
   },
   ru: {
     title: 'Доска кастинга',
@@ -276,8 +256,6 @@ const TRANSLATIONS: Record<string, {
     defaultRole: 'Персонаж',
     characterLimitWarning: '⚠️ Вы можете выбрать максимум 9 персонажей',
     openingPreview: 'Предпросмотр начала',
-    showMore: 'Показать больше',
-    collapse: 'Свернуть',
   },
 };
 
@@ -627,7 +605,6 @@ export function SummonBridge({ characterMetadata, onSummon, language = 'ko', aut
   const [nameInputs, setNameInputs] = useState<Record<string, string>>({});
   const [showError, setShowError] = useState(false);
   const [isHovering, setIsHovering] = useState(false);
-  const [previewExpanded, setPreviewExpanded] = useState(false);
   
   // V564: 엔터키로 다음 필드 이동을 위한 refs
   const inputRefs = useRef<(HTMLInputElement | null)[]>([]);
@@ -658,6 +635,7 @@ export function SummonBridge({ characterMetadata, onSummon, language = 'ko', aut
     const result = replaceAliasTokens(openingPreview, hasNames ? currentNameMap : null, "AB");
     const mode = hasNames ? 'nameMap' : 'AB';
     console.log(`[CAST][OPENING_RENDER] mode=${mode} len=${result.length}`);
+    console.log(`[CAST][PREVIEW_BOX] mode=scroll maxH=140`);
     return result;
   }, [openingPreview, currentNameMap]);
   
@@ -840,25 +818,12 @@ export function SummonBridge({ characterMetadata, onSummon, language = 'ko', aut
                 {t.openingPreview}
               </span>
             </div>
-            <div className="px-4 py-3">
-              <p className={`text-slate-300/90 text-sm leading-relaxed whitespace-pre-line ${!previewExpanded ? 'line-clamp-4' : ''}`}
+            <div className="px-4 py-3 overflow-y-auto" style={{ maxHeight: '140px' }}>
+              <p className="text-slate-300/90 text-sm leading-relaxed whitespace-pre-wrap"
                 data-testid="opening-preview-text"
               >
                 {displayedOpening}
               </p>
-              {displayedOpening.length > 150 && (
-                <button
-                  onClick={() => setPreviewExpanded(prev => !prev)}
-                  className="mt-2 text-purple-400 text-xs hover:text-purple-300 transition-colors flex items-center gap-1"
-                  data-testid="opening-preview-toggle"
-                >
-                  {previewExpanded ? (
-                    <><ChevronUp className="w-3 h-3" />{t.collapse}</>
-                  ) : (
-                    <><ChevronDown className="w-3 h-3" />{t.showMore}</>
-                  )}
-                </button>
-              )}
             </div>
           </motion.div>
         )}
