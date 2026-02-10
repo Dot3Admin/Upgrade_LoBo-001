@@ -21311,6 +21311,7 @@ Respond in JSON format:
         const meta = (item.metadata || {}) as Record<string, any>;
         const { preview: openingPreview, from: previewFrom } = pubExtractPreview(item);
         console.log(`[FEATURED][PREVIEW_EXTRACT_PUBLIC] shareId=${item.shareId} len=${openingPreview.length} from=${previewFrom}${previewFrom === 'none' ? ` reason=plot:${!!(meta.scenarioContext?.plot)},msgs:${Array.isArray(item.messages) ? item.messages.length : 0}` : ''}`);
+        console.log(`[FEATURED][PUBLIC_PREVIEW_SAMPLE] shareId=${item.shareId} sample=${openingPreview.slice(0,120)} hasCharToken=${/\{\{CHAR_/.test(openingPreview)}`);
         return {
           shareId: item.shareId,
           title: meta.anonymizedTitle || item.title || '제목 없음',

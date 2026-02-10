@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useTranslation } from "react-i18next";
 import { X, Star, ChevronRight, EyeOff } from "lucide-react";
+import { replaceAliasTokens } from "@/lib/aliasTokens";
 
 interface FeaturedItem {
   shareId: string;
@@ -29,12 +30,10 @@ const GENRE_EMOJI: Record<string, string> = {
 };
 
 function cleanPreview(raw: string): string {
-  return raw
-    .replace(/<<DIALOGUE>>|<<NARRATION>>/g, "")
+  const aliased = replaceAliasTokens(raw, undefined, "AB");
+  return aliased
     .replace(/\[.*?\]/g, "")
     .replace(/\*\*.*?\*\*/g, "")
-    .replace(/\{\{CHAR_\d+\}\}/g, "?")
-    .replace(/\{\{CHAR_\d+_MEMBER_\d+\}\}/g, "?")
     .replace(/__\w+__/g, "")
     .trim()
     .slice(0, 120);
@@ -182,6 +181,10 @@ export function FeaturedBottomSheet({ isAdultOn = false }: FeaturedBottomSheetPr
             {items.map((item) => {
               const emoji = GENRE_EMOJI[item.genre] || "📖";
               const preview = cleanPreview(item.openingPreview || "");
+              const titleText = replaceAliasTokens(item.title || "", undefined, "AB");
+              console.log("[FEATURED_UI][RAW_PREVIEW]", { shareId: item.shareId, sample: item.openingPreview?.slice(0,120) });
+              console.log("[FEATURED_UI][ALIAS_PREVIEW]", { shareId: item.shareId, sample: preview.slice(0,120) });
+              console.log("[FEATURED_UI][PREVIEW_RENDER]", { shareId: item.shareId, hasQuestionMark: preview.includes("?"), hasToken: preview.includes("{{CHAR_") });
               return (
                 <button
                   key={item.shareId}
@@ -202,7 +205,7 @@ export function FeaturedBottomSheet({ isAdultOn = false }: FeaturedBottomSheetPr
                         </span>
                       </div>
                       <h4 className="text-[#F5F1FF] font-semibold text-sm leading-snug truncate">
-                        {item.title?.replace(/\{\{CHAR_\d+\}\}/g, "?").replace(/\{\{CHAR_\d+_MEMBER_\d+\}\}/g, "?")}
+                        {titleText}
                       </h4>
                     </div>
                     <ChevronRight className="w-4 h-4 text-white/30 flex-shrink-0 mt-1" />
