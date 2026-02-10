@@ -909,7 +909,7 @@ export function UserPersonaModal({
   );
 
   return (
-    <div className="fixed inset-0 z-[9999]" data-testid="persona-modal-overlay">
+    <div className="fixed inset-0 z-[99999]" data-testid="persona-modal-overlay">
       <div
         className="absolute inset-0 bg-black/60 backdrop-blur-sm"
         onClick={() => onOpenChange(false)}

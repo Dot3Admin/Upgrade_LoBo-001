@@ -523,7 +523,7 @@ export function MyDeluHome({
   return (
     <div className="relative flex flex-col h-full bg-[#0F1020]" style={{ overscrollBehavior: 'contain' }}>
       {process.env.NODE_ENV === 'development' && (
-        <div className="absolute top-1 left-1 z-[9999] text-[10px] text-yellow-400/70 font-mono pointer-events-none">[PAGE] MyDeluHome</div>
+        <div className="absolute top-1 left-1 z-[5] text-[10px] text-yellow-400/70 font-mono pointer-events-none">[PAGE] MyDeluHome</div>
       )}
       
       {/* 스택 레이아웃 컨테이너 */}
