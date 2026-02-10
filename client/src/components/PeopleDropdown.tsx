@@ -8,6 +8,8 @@ const peopleI18n: Record<
   string,
   {
     btnLabel: string;
+    btnMe: string;
+    btnFav: string;
     optMe: string;
     optAddFav: string;
     lockRemaining: string;
@@ -17,6 +19,8 @@ const peopleI18n: Record<
 > = {
   ko: {
     btnLabel: "+ 내 최애",
+    btnMe: "+ 나",
+    btnFav: "+ 최애",
     optMe: "나",
     optAddFav: "최애 추가",
     lockRemaining: "최애 해금까지 {n}편",
@@ -25,6 +29,8 @@ const peopleI18n: Record<
   },
   en: {
     btnLabel: "+ my faves",
+    btnMe: "+ Me",
+    btnFav: "+ Faves",
     optMe: "Me",
     optAddFav: "My faves",
     lockRemaining: "{n} more to unlock",
@@ -33,6 +39,8 @@ const peopleI18n: Record<
   },
   jp: {
     btnLabel: "+ 推し",
+    btnMe: "+ 自分",
+    btnFav: "+ 推し",
     optMe: "自分",
     optAddFav: "推し追加",
     lockRemaining: "あと{n}作品で解放",
@@ -41,6 +49,8 @@ const peopleI18n: Record<
   },
   zh: {
     btnLabel: "+ 我的本命",
+    btnMe: "+ 我",
+    btnFav: "+ 本命",
     optMe: "我",
     optAddFav: "本命角色",
     lockRemaining: "还需{n}篇解锁",
@@ -49,6 +59,8 @@ const peopleI18n: Record<
   },
   es: {
     btnLabel: "+ Mis favs",
+    btnMe: "+ Yo",
+    btnFav: "+ Favs",
     optMe: "Yo",
     optAddFav: "Mis favs",
     lockRemaining: "{n} más para desbloquear",
@@ -57,6 +69,8 @@ const peopleI18n: Record<
   },
   pt: {
     btnLabel: "+ Meus favs",
+    btnMe: "+ Eu",
+    btnFav: "+ Favs",
     optMe: "Eu",
     optAddFav: "Meus favs",
     lockRemaining: "{n} para desbloquear",
@@ -65,6 +79,8 @@ const peopleI18n: Record<
   },
   ph: {
     btnLabel: "+ My faves",
+    btnMe: "+ Me",
+    btnFav: "+ Faves",
     optMe: "Ako",
     optAddFav: "My faves",
     lockRemaining: "{n} more to unlock",
@@ -73,6 +89,8 @@ const peopleI18n: Record<
   },
   th: {
     btnLabel: "+ ตัวโปรด",
+    btnMe: "+ ฉัน",
+    btnFav: "+ ตัวโปรด",
     optMe: "ฉัน",
     optAddFav: "เพิ่มตัวโปรด",
     lockRemaining: "อีก {n} เรื่องปลดล็อก",
@@ -81,6 +99,8 @@ const peopleI18n: Record<
   },
   hi: {
     btnLabel: "+ मेरे पसंदीदा",
+    btnMe: "+ मैं",
+    btnFav: "+ पसंदीदा",
     optMe: "मैं",
     optAddFav: "पसंदीदा जोड़ें",
     lockRemaining: "{n} और अनलॉक करें",
@@ -89,6 +109,8 @@ const peopleI18n: Record<
   },
   ru: {
     btnLabel: "+ Мои фавы",
+    btnMe: "+ Я",
+    btnFav: "+ Фавы",
     optMe: "Я",
     optAddFav: "Мои фавы",
     lockRemaining: "Ещё {n} до разблокировки",
