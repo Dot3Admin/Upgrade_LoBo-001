@@ -567,37 +567,8 @@ export function MyDeluHome({
                 dangerouslySetInnerHTML={{ __html: isSingleOpenMode ? t("callnask:myDeluHome.cardTitleShort") : t("callnask:myDeluHome.cardTitle") }}
               />
 
-              {/* 오른쪽: 통합 인물 드롭다운 */}
-              <div className="min-w-[80px] flex justify-end" onClick={(e) => e.stopPropagation()}>
-                <PeopleDropdown
-                  onToggleMe={() => {
-                    if (!hasPersona) {
-                      onOpenPersonaModal();
-                      return;
-                    }
-                    if (hasMe) {
-                      setCharacters((prev) => prev.filter((c) => !c.startsWith(`${t("callnask:characters.me")}(`)));
-                    } else if (meLabel) {
-                      setCharacters((prev) => [...prev, meLabel]);
-                    }
-                  }}
-                  onToggleFavorite={(fav: FavoriteCharacter) => {
-                    if (characters.includes(fav.name)) {
-                      setCharacters((prev) => prev.filter((c) => c !== fav.name));
-                    } else {
-                      setCharacters((prev) => [...prev, fav.name]);
-                    }
-                  }}
-                  onEditMe={() => onOpenPersonaModal()}
-                  onEditFavorite={(fav) => onEditFavorite(fav)}
-                  onAddNewFavorite={() => onAddNewFavorite()}
-                  hasMe={hasMe}
-                  hasPersona={hasPersona}
-                  selectedChips={characters}
-                  personaAlias={userPersona?.alias}
-                  logContext="HOME"
-                />
-              </div>
+              {/* 오른쪽: 비움 (인물 드롭다운은 입력 필드 아래로 이동) */}
+              <div className="min-w-[80px]" />
             </div>
 
             {/* 입력 필드 */}
@@ -631,6 +602,39 @@ export function MyDeluHome({
                     height: "var(--input-h)"
                   }}
                   data-testid="input-character-home"
+                />
+              </div>
+
+              {/* 인물 드롭다운 - 입력 필드 아래 full-width */}
+              <div className="mt-2" onClick={(e) => e.stopPropagation()}>
+                <PeopleDropdown
+                  onToggleMe={() => {
+                    if (!hasPersona) {
+                      onOpenPersonaModal();
+                      return;
+                    }
+                    if (hasMe) {
+                      setCharacters((prev) => prev.filter((c) => !c.startsWith(`${t("callnask:characters.me")}(`)));
+                    } else if (meLabel) {
+                      setCharacters((prev) => [...prev, meLabel]);
+                    }
+                  }}
+                  onToggleFavorite={(fav: FavoriteCharacter) => {
+                    if (characters.includes(fav.name)) {
+                      setCharacters((prev) => prev.filter((c) => c !== fav.name));
+                    } else {
+                      setCharacters((prev) => [...prev, fav.name]);
+                    }
+                  }}
+                  onEditMe={() => onOpenPersonaModal()}
+                  onEditFavorite={(fav) => onEditFavorite(fav)}
+                  onAddNewFavorite={() => onAddNewFavorite()}
+                  hasMe={hasMe}
+                  hasPersona={hasPersona}
+                  selectedChips={characters}
+                  personaAlias={userPersona?.alias}
+                  fullWidth
+                  logContext="HOME"
                 />
               </div>
               

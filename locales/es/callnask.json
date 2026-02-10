@@ -437,33 +437,33 @@
     "processing": "Procesando..."
   },
   "myDeluHome": {
-    "cardTitle": "Ingresa nombres de personajes<sup>*</sup>",
+    "cardTitle": "Ingresa los nombres de tus personajes<sup>*</sup>",
     "cardTitleShort": "Personajes<sup>*</sup>",
-    "inputPlaceholder": "ej., Minji, Alex, Dr. Chen",
-    "inputHelperText": "💡 Mínimo 2 · Coma o Enter para agregar más",
-    "genreTitle": "Elige el ambiente",
-    "genreDetailTitle": "Refina el ambiente",
+    "inputPlaceholder": "ej., Minji, Alex, el CEO",
+    "inputHelperText": "💡 Mínimo 2 · Separa con comas o Enter para agregar más",
+    "genreTitle": "Elige el vibe",
+    "genreDetailTitle": "Ajusta el vibe",
     "plotTitle": "¿Quieres un adelanto?",
     "storageButton": "Mis fics",
-    "createButton": "Convierte mi delulu en fic",
+    "createButton": "Convierte mi delulu en una fic",
     "creatingButton": "Creando tu fic...",
     "onboarding": {
-      "noCharacters": "¿Quién vive gratis en tu mente?\nEscribe sus nombres,\ny tu <span class=\"font-bold text-purple-300\">delulu</span> se convierte en fic.",
-      "hasCharacters": "¿Cuál es el ambiente?\n<span class=\"font-bold text-purple-300\">Elige un género</span> y\nmira cómo tu historia toma forma.",
-      "hasCharactersWithMe": "<span class=\"font-bold text-purple-300\">Agrega 'Yo'</span> para unirte a la historia\ny hacerla sobre ti.",
-      "oneCharacterNoMe": "<span class=\"font-bold text-purple-300\">Agrega 'Yo'</span> para unirte a la historia\ny hacerla sobre ti.",
-      "oneCharacterWithMe": "¡Eres el/la <span class=\"font-bold text-purple-300\">protagonista</span>!\nAhora agrega quien hace\nque tu corazón se acelere.",
-      "inputPlaceholderOneChar": "Necesitas 2 para hacerlo real"
+      "noCharacters": "¿Quién vive rent-free en tu cabeza?\nEscribe sus nombres,\ny tu <span class=\"font-bold text-purple-300\">delulu</span> se convierte en una fic.",
+      "hasCharacters": "¿Qué vibe quieres?\n<span class=\"font-bold text-purple-300\">Elige un género</span> y\nmira cómo tu fic toma forma.",
+      "hasCharactersWithMe": "<span class=\"font-bold text-purple-300\">Agrega 'Yo'</span> para meterte en la fic\ny hacerla sobre ti.",
+      "oneCharacterNoMe": "<span class=\"font-bold text-purple-300\">Agrega 'Yo'</span> para unirte a la historia\ny hacerla tuya.",
+      "oneCharacterWithMe": "¡Tú eres el <span class=\"font-bold text-purple-300\">prota</span>!\nAhora agrega a quien\nte trae mariposas.",
+      "inputPlaceholderOneChar": "Falta 1 más — mínimo 2"
     },
     "settings": {
       "relationship": "Relación",
-      "location": "Escenario",
-      "era": "Época",
-      "trigger": "Gancho",
-      "trope": "Tropos",
+      "location": "Ambientación",
+      "era": "Línea temporal",
+      "trigger": "Hook",
+      "trope": "Tropes",
       "mood": "Tono",
       "style": "Estilo de escritura",
-      "customInput": "Personalizado",
+      "customInput": "A tu manera",
       "customInputPlaceholder": "Escribe el tuyo..."
     },
     "plot": {
@@ -510,10 +510,10 @@
       }
     },
     "characterGuide": {
-      "firstIsProtagonist": "El primer nombre que ingreses será el protagonista.",
-      "secondIsCounterpart": "El segundo será su contraparte,",
-      "restAreSupportingCast": "y los demás serán personajes secundarios en la historia.",
-      "minimumRequired": "(Mínimo 2 requeridos · Separa con coma o Enter)"
+      "firstIsProtagonist": "El primer nombre será tu prota.",
+      "secondIsCounterpart": "El segundo, su pareja perfecta (o su peor elección).",
+      "restAreSupportingCast": "y los demás darán vida a tu historia.",
+      "minimumRequired": "💡 Mínimo 2 personajes — sepáralos con comas o Enter."
     }
   },
   "genrePresets": {
