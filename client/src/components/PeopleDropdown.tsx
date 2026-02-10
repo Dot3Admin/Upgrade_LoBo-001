@@ -300,22 +300,24 @@ export function PeopleDropdown({
   useEffect(() => {
     if (!showMeModal && pendingMeAutoAddRef.current && hasPersona && !hasMe) {
       pendingMeAutoAddRef.current = false;
-      console.log(`${logTag} auto_add_me after_modal_save`);
+      if (import.meta.env.DEV) console.log(`${logTag} auto_add_me after_modal_save`);
       onToggleMe();
     }
   }, [showMeModal, hasPersona, hasMe, onToggleMe, logTag]);
 
   useEffect(() => {
     if (!isOpen) return;
-    console.log(`[UI][PEOPLE_SPLIT] render_position=${renderPosition} splitMode=${splitMode}`);
-    console.log(
-      `[UI] unlock_status total=${fanficsCreated} availFav=${availableFavSlots} availKw=${availableKeywordSlots} totalAvailable=${totalAvailable} favUnlockCount=${favUnlockCount}`,
-    );
-    if (splitMode) {
-      console.log(`[UI][ME_STATUS] created=${isMeCreated} selected=${isMeSelectedInChips}`);
-      console.log(`[UI][FAV_STATUS] slotsUnlocked=${favoriteSlotsUnlocked} favoritesCreated=${favoritesCreatedCount} remainingToNext=${remainingToNextFavoriteSlot}`);
-      if (splitClickSource === "faves") {
-        console.log(`[UI][UNLOCK_VIEW] mode=faves totalFanfic=${fanficsCreated} remainingToNextFav=${remainingToNextFavoriteSlot} slotsUnlocked=${favoriteSlotsUnlocked} favoritesCreated=${favoritesCreatedCount}`);
+    if (import.meta.env.DEV) {
+      console.log(`[UI][PEOPLE_SPLIT] render_position=${renderPosition} splitMode=${splitMode}`);
+      console.log(
+        `[UI] unlock_status total=${fanficsCreated} availFav=${availableFavSlots} availKw=${availableKeywordSlots} totalAvailable=${totalAvailable} favUnlockCount=${favUnlockCount}`,
+      );
+      if (splitMode) {
+        console.log(`[UI][ME_STATUS] created=${isMeCreated} selected=${isMeSelectedInChips}`);
+        console.log(`[UI][FAV_STATUS] slotsUnlocked=${favoriteSlotsUnlocked} favoritesCreated=${favoritesCreatedCount} remainingToNext=${remainingToNextFavoriteSlot}`);
+        if (splitClickSource === "faves") {
+          console.log(`[UI][UNLOCK_VIEW] mode=faves totalFanfic=${fanficsCreated} remainingToNextFav=${remainingToNextFavoriteSlot} slotsUnlocked=${favoriteSlotsUnlocked} favoritesCreated=${favoritesCreatedCount}`);
+        }
       }
     }
     const handleClickOutside = (e: MouseEvent) => {
@@ -351,9 +353,7 @@ export function PeopleDropdown({
     } else {
       onToggleMe();
     }
-    console.log(
-      `${logTag} toggle_character id=me name=나 nowSelected=${!hasMe}`,
-    );
+    if (import.meta.env.DEV) console.log(`${logTag} toggle_character id=me name=나 nowSelected=${!hasMe}`);
     setIsOpen(false);
   }, [hasPersona, hasMe, onEditMe, onToggleMe, logTag]);
 
@@ -361,9 +361,7 @@ export function PeopleDropdown({
     (fav: FavoriteCharacter) => {
       const nowSelected = !isFavInChips(fav);
       onToggleFavorite(fav);
-      console.log(
-        `${logTag} toggle_character id=${fav.id} name=${fav.name} nowSelected=${nowSelected}`,
-      );
+      if (import.meta.env.DEV) console.log(`${logTag} toggle_character id=${fav.id} name=${fav.name} nowSelected=${nowSelected}`);
       setIsOpen(false);
     },
     [onToggleFavorite, isFavInChips, logTag],
@@ -374,10 +372,10 @@ export function PeopleDropdown({
       e.stopPropagation();
       e.preventDefault();
       if (type === "me") {
-        console.log(`${logTag} edit_character id=me name=나`);
+        if (import.meta.env.DEV) console.log(`${logTag} edit_character id=me name=나`);
         onEditMe();
       } else if (fav) {
-        console.log(`${logTag} edit_character id=${fav.id} name=${fav.name}`);
+        if (import.meta.env.DEV) console.log(`${logTag} edit_character id=${fav.id} name=${fav.name}`);
         onEditFavorite(fav);
       }
       setIsOpen(false);
@@ -526,7 +524,7 @@ export function PeopleDropdown({
 
   if (splitMode) {
     const handleSplitClick = (source: "me" | "faves") => {
-      console.log(`[UI][PEOPLE_DROPDOWN] open mode=${source}`);
+      if (import.meta.env.DEV) console.log(`[UI][PEOPLE_DROPDOWN] open mode=${source}`);
       if (isOpen && splitClickSource === source) {
         setIsOpen(false);
       } else {
@@ -543,14 +541,14 @@ export function PeopleDropdown({
         return;
       }
       onToggleMe();
-      console.log(`${logTag} toggle_character id=me name=나 nowSelected=${!hasMe}`);
+      if (import.meta.env.DEV) console.log(`${logTag} toggle_character id=me name=나 nowSelected=${!hasMe}`);
       setIsOpen(false);
     };
 
     const handleMeEditSplit = (e: React.MouseEvent) => {
       e.stopPropagation();
       e.preventDefault();
-      console.log(`${logTag} edit_character id=me name=나`);
+      if (import.meta.env.DEV) console.log(`${logTag} edit_character id=me name=나`);
       setIsOpen(false);
       if (!isMeCreated) {
         setShowMeModal(true);
