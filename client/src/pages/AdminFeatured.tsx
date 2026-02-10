@@ -52,7 +52,18 @@ export default function AdminFeatured() {
 
   useEffect(() => {
     forceUnlockScroll("ADMIN_FEATURED");
-    console.log("[ADMIN_UI][BOOT] AdminFeatured v=20260211-2");
+    document.documentElement.style.overflow = "auto";
+    document.documentElement.style.position = "static";
+    document.documentElement.style.height = "auto";
+    document.body.style.overflow = "auto";
+    document.body.style.position = "static";
+    document.body.style.height = "auto";
+    const root = document.getElementById("root");
+    if (root) {
+      root.style.overflow = "visible";
+      root.style.height = "auto";
+    }
+    console.log("[ADMIN_UI][BOOT] AdminFeatured v=20260211-3");
   }, []);
 
   useEffect(() => {
@@ -290,7 +301,16 @@ export default function AdminFeatured() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0F1020] text-white overflow-y-auto" style={{ position: 'relative' }}>
+    <div
+      className="bg-[#0F1020] text-white"
+      style={{
+        position: 'fixed',
+        inset: 0,
+        overflowY: 'auto',
+        WebkitOverflowScrolling: 'touch',
+        zIndex: 50,
+      }}
+    >
       <div className="max-w-3xl mx-auto p-4 pb-16">
         <div className="flex items-center justify-between mb-6">
           <div className="flex items-center gap-3">
