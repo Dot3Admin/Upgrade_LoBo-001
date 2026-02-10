@@ -420,6 +420,15 @@ export default function AuthPage() {
                 <span className="text-4xl font-semibold">게시판</span>
               </Button>
             </Link>
+            <Link href="/admin/login">
+              <Button 
+                variant="outline" 
+                className="border-gray-300 hover:bg-gray-50 px-12 py-8 rounded-2xl shadow-lg hover:shadow-xl transition-all duration-300"
+                data-testid="button-admin-featured"
+              >
+                <span className="text-4xl font-semibold">샘플 공유 관리</span>
+              </Button>
+            </Link>
           </div>
         </div>
       </div>
