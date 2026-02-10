@@ -350,18 +350,28 @@ export function PeopleDropdown({
   const handleMeRowClick = useCallback(() => {
     if (!hasPersona) {
       onEditMe();
-    } else {
-      onToggleMe();
+      setIsOpen(false);
+      return;
     }
-    if (import.meta.env.DEV) console.log(`${logTag} toggle_character id=me name=나 nowSelected=${!hasMe}`);
+    if (hasMe) {
+      if (import.meta.env.DEV) console.log(`${logTag} me_already_added skip_toggle`);
+      setIsOpen(false);
+      return;
+    }
+    onToggleMe();
+    if (import.meta.env.DEV) console.log(`${logTag} add_character id=me name=나`);
     setIsOpen(false);
   }, [hasPersona, hasMe, onEditMe, onToggleMe, logTag]);
 
   const handleFavRowClick = useCallback(
     (fav: FavoriteCharacter) => {
-      const nowSelected = !isFavInChips(fav);
+      if (isFavInChips(fav)) {
+        if (import.meta.env.DEV) console.log(`${logTag} fav_already_added id=${fav.id} name=${fav.name} skip_toggle`);
+        setIsOpen(false);
+        return;
+      }
       onToggleFavorite(fav);
-      if (import.meta.env.DEV) console.log(`${logTag} toggle_character id=${fav.id} name=${fav.name} nowSelected=${nowSelected}`);
+      if (import.meta.env.DEV) console.log(`${logTag} add_character id=${fav.id} name=${fav.name}`);
       setIsOpen(false);
     },
     [onToggleFavorite, isFavInChips, logTag],
@@ -540,8 +550,13 @@ export function PeopleDropdown({
         setShowMeModal(true);
         return;
       }
+      if (hasMe) {
+        if (import.meta.env.DEV) console.log(`${logTag} me_already_added skip_toggle`);
+        setIsOpen(false);
+        return;
+      }
       onToggleMe();
-      if (import.meta.env.DEV) console.log(`${logTag} toggle_character id=me name=나 nowSelected=${!hasMe}`);
+      if (import.meta.env.DEV) console.log(`${logTag} add_character id=me name=나`);
       setIsOpen(false);
     };
 
@@ -708,51 +723,47 @@ export function PeopleDropdown({
     return (
       <>
         <div ref={dropdownRef} className="relative w-full" data-testid="people-split-buttons">
-          <div className="flex gap-2 w-full">
+          <div className="flex gap-3 w-full justify-center">
             <button
               type="button"
               onClick={() => handleSplitClick("me")}
-              className={`relative flex-1 flex items-center justify-center gap-1.5 rounded-full text-sm font-medium transition-all px-3 min-h-[44px]
-                ${isMeSelectedInChips && isMeCreated
-                  ? "bg-gradient-to-r from-cyan-500/40 to-blue-500/40 border border-cyan-400/60 text-cyan-300"
-                  : "bg-gradient-to-r from-cyan-600/30 to-blue-600/30 border border-cyan-500/50 text-cyan-400 hover:from-cyan-500/40 hover:to-blue-500/40"
-                }`}
+              className="flex items-center gap-1.5 text-sm font-medium transition-all min-h-[44px] px-1 text-cyan-400 hover:text-cyan-300 active:text-cyan-200"
               data-testid="button-people-me"
             >
               <User className="w-3.5 h-3.5" />
               <span>{dt.btnMe}</span>
-              <span
-                className={`text-[10px] ${isMeSelectedInChips ? "text-cyan-300" : "text-cyan-500"}`}
-                data-testid="text-me-status"
-              >
-                {meSubText}
-              </span>
+              {isMeSelectedInChips && isMeCreated && (
+                <span className="text-xs text-cyan-400" data-testid="text-me-status">✓</span>
+              )}
+              <ChevronDown className={`w-3 h-3 transition-transform ${isOpen && splitClickSource === "me" ? "rotate-180" : ""}`} />
             </button>
+
+            <span className="text-slate-600 self-center select-none">|</span>
 
             <button
               type="button"
               onClick={() => handleSplitClick("faves")}
-              className="relative flex-1 flex items-center justify-center gap-1.5 rounded-full text-sm font-medium transition-all px-3 min-h-[44px]
-                bg-gradient-to-r from-pink-600/30 to-purple-600/30 border border-pink-500/50 text-pink-400 hover:from-pink-500/40 hover:to-purple-500/40"
+              className="flex items-center gap-1.5 text-sm font-medium transition-all min-h-[44px] px-1 text-pink-400 hover:text-pink-300 active:text-pink-200"
               data-testid="button-people-fav"
             >
               <Heart className="w-3.5 h-3.5" />
               <span>{dt.btnFav}</span>
               {remainingToNextFavoriteSlot > 0 ? (
                 <span
-                  className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] flex items-center justify-center rounded-full bg-amber-500/80 text-white text-[10px] font-bold leading-none px-1"
+                  className="text-[10px] font-bold text-amber-400 bg-amber-500/20 px-1.5 py-0.5 rounded-full"
                   data-testid="badge-fav-remaining"
                 >
-                  {remainingToNextFavoriteSlot}
+                  {dt.lockRemaining.replace("{n}", String(remainingToNextFavoriteSlot))}
                 </span>
               ) : (
                 <span
-                  className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] flex items-center justify-center rounded-full bg-green-500 text-white text-[10px] font-bold leading-none px-1"
+                  className="text-[10px] font-bold text-green-400 bg-green-500/20 px-1.5 py-0.5 rounded-full"
                   data-testid="badge-fav-new"
                 >
-                  +1
+                  {dt.unlockBadge}
                 </span>
               )}
+              <ChevronDown className={`w-3 h-3 transition-transform ${isOpen && splitClickSource === "faves" ? "rotate-180" : ""}`} />
             </button>
           </div>
 

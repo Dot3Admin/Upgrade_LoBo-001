@@ -549,26 +549,16 @@ export function MyDeluHome({
               className="absolute bottom-0 left-0 right-0 h-[10px] pointer-events-none z-10"
               style={{ background: "linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.35) 100%)" }}
             />
-            {/* 카드 헤더 - 클릭하면 장르/줄거리 카드 닫힘 - V658.2: 타이틀 중앙 정렬 */}
+            {/* 카드 헤더 - 클릭하면 장르/줄거리 카드 닫힘 */}
             <div 
-              className="flex items-center justify-between px-4 py-3 cursor-pointer"
-              style={{ 
-                background: "rgba(255,255,255,0.02)",
-                borderRadius: "24px 24px 0 0"
-              }}
+              className="flex items-center justify-center px-4 pt-4 pb-2 cursor-pointer"
               onClick={handleCharacterCardClick}
               data-testid="button-character-header"
             >
-              <div className="min-w-[80px]" />
-              
-              {/* 중앙: 타이틀 - flex-1로 가운데 정렬 */}
               <h2 
-                className="flex-1 text-center text-lg font-bold text-[#F5F1FF]"
+                className="text-center text-lg font-bold text-[#F5F1FF]"
                 dangerouslySetInnerHTML={{ __html: isSingleOpenMode ? t("callnask:myDeluHome.cardTitleShort") : t("callnask:myDeluHome.cardTitle") }}
               />
-
-              {/* 오른쪽: 비움 (인물 드롭다운은 입력 필드 아래로 이동) */}
-              <div className="min-w-[80px]" />
             </div>
 
             {/* 입력 필드 */}
@@ -613,16 +603,12 @@ export function MyDeluHome({
                       onOpenPersonaModal();
                       return;
                     }
-                    if (hasMe) {
-                      setCharacters((prev) => prev.filter((c) => !c.startsWith(`${t("callnask:characters.me")}(`)));
-                    } else if (meLabel) {
+                    if (!hasMe && meLabel) {
                       setCharacters((prev) => [...prev, meLabel]);
                     }
                   }}
                   onToggleFavorite={(fav: FavoriteCharacter) => {
-                    if (characters.includes(fav.name)) {
-                      setCharacters((prev) => prev.filter((c) => c !== fav.name));
-                    } else {
+                    if (!characters.includes(fav.name)) {
                       setCharacters((prev) => [...prev, fav.name]);
                     }
                   }}
