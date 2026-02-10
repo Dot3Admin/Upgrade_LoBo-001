@@ -463,10 +463,10 @@ export function PeopleDropdown({
   useEffect(() => {
     if (!showMeModal && pendingMeAutoAddRef.current && hasPersona && !hasMe) {
       pendingMeAutoAddRef.current = false;
-      if (import.meta.env.DEV) console.log(`${logTag} auto_add_me after_modal_save`);
+      if (import.meta.env.DEV) console.log(`[UI][PEOPLE_CTA] saved target=me autoAdd=true`);
       onToggleMe();
     }
-  }, [showMeModal, hasPersona, hasMe, onToggleMe, logTag]);
+  }, [showMeModal, hasPersona, hasMe, onToggleMe]);
 
   useEffect(() => {
     if (!isOpen) {
@@ -525,25 +525,25 @@ export function PeopleDropdown({
       setIsOpen(false);
       return;
     }
-    if (hasMe) {
-      if (import.meta.env.DEV) console.log(`[PEOPLE_SELECT] action=add_already_present name=나`);
+    const alreadySelected = hasMe;
+    if (import.meta.env.DEV) console.log(`[UI][PEOPLE_DD] pick id=me name=나 action=add alreadySelected=${alreadySelected}`);
+    if (alreadySelected) {
       setIsOpen(false);
       return;
     }
     onToggleMe();
-    if (import.meta.env.DEV) console.log(`[PEOPLE_SELECT] action=add_success name=나`);
     setIsOpen(false);
   }, [hasPersona, hasMe, onEditMe, onToggleMe]);
 
   const handleFavRowClick = useCallback(
     (fav: FavoriteCharacter) => {
-      if (isFavInChips(fav)) {
-        if (import.meta.env.DEV) console.log(`[PEOPLE_SELECT] action=add_already_present name=${fav.name}`);
+      const alreadySelected = isFavInChips(fav);
+      if (import.meta.env.DEV) console.log(`[UI][PEOPLE_DD] pick id=${fav.id} name=${fav.name} action=add alreadySelected=${alreadySelected}`);
+      if (alreadySelected) {
         setIsOpen(false);
         return;
       }
       onToggleFavorite(fav);
-      if (import.meta.env.DEV) console.log(`[PEOPLE_SELECT] action=add_success name=${fav.name}`);
       setIsOpen(false);
     },
     [onToggleFavorite, isFavInChips],
@@ -578,6 +578,7 @@ export function PeopleDropdown({
         traits: payload.traits,
       });
       if (created) {
+        if (import.meta.env.DEV) console.log(`[UI][PEOPLE_CTA] saved target=fave autoAdd=true`);
         onToggleFavorite(created);
       }
     },
@@ -726,13 +727,13 @@ export function PeopleDropdown({
         setShowMeModal(true);
         return;
       }
-      if (hasMe) {
-        if (import.meta.env.DEV) console.log(`[PEOPLE_SELECT] action=add_already_present name=나`);
+      const alreadySelected = hasMe;
+      if (import.meta.env.DEV) console.log(`[UI][PEOPLE_DD] pick id=me name=나 action=add alreadySelected=${alreadySelected}`);
+      if (alreadySelected) {
         setIsOpen(false);
         return;
       }
       onToggleMe();
-      if (import.meta.env.DEV) console.log(`[PEOPLE_SELECT] action=add_success name=나`);
       setIsOpen(false);
     };
 
@@ -908,24 +909,28 @@ export function PeopleDropdown({
     }
 
     const handleSegmentClick = (source: "me" | "faves") => {
-      if (source === "me" && !isMeCreated) {
-        if (import.meta.env.DEV) console.log(`[UI][PEOPLE_CTA] action=open_me_create_modal`);
-        setShowMeModal(true);
-        return;
-      }
-      if (source === "faves" && !hasAnyFave) {
-        if (import.meta.env.DEV) console.log(`[UI][PEOPLE_CTA] action=open_fav_create_modal`);
-        if (canAddFavorite) {
-          setShowFavModal(true);
-        } else {
-          toast({
-            title: dt.favLockedToast.replace("{n}", String(remainingToNextFavoriteSlot)),
-            variant: "destructive",
-          });
+      if (source === "me") {
+        if (import.meta.env.DEV) console.log(`[UI][PEOPLE_CTA] click target=me hasMyPersona=${isMeCreated}`);
+        if (!isMeCreated) {
+          pendingMeAutoAddRef.current = true;
+          setShowMeModal(true);
+          return;
         }
-        return;
       }
-      if (import.meta.env.DEV) console.log(`[UI][DROPDOWN_OPEN] source=${source === "faves" ? "fav" : source}`);
+      if (source === "faves") {
+        if (import.meta.env.DEV) console.log(`[UI][PEOPLE_CTA] click target=fave hasAnyFave=${hasAnyFave}`);
+        if (!hasAnyFave) {
+          if (canAddFavorite) {
+            setShowFavModal(true);
+          } else {
+            toast({
+              title: dt.favLockedToast.replace("{n}", String(remainingToNextFavoriteSlot)),
+              variant: "destructive",
+            });
+          }
+          return;
+        }
+      }
       handleSplitClick(source);
     };
 
