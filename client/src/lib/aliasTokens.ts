@@ -57,6 +57,18 @@ function fixKoreanParticles(text: string): string {
   return out;
 }
 
+export function fixFirstPersonLead(text: string): string {
+  if (!text) return text;
+
+  const boundary = String.raw`(^|[\n\r]|[.!?]\s+)`;
+  const name = String.raw`([가-힣A-Za-z0-9][가-힣A-Za-z0-9 _-]{0,20})`;
+  const pronoun = String.raw`(나는|내가|나를|나의|나에겐|나에게|나랑|나와|저는|제가|저를|저의|저에겐|저에게|저랑|저와)`;
+
+  const re = new RegExp(`${boundary}${name}\\s+(?!,)${pronoun}`, "g");
+
+  return text.replace(re, (_m, b, _n, p) => `${b}${p}`);
+}
+
 function fixDuplicatePossessives(text: string): string {
   let out = text;
   out = out.replace(/([가-힣A-Za-z0-9]+)의\s+\1의/g, "$1의");
@@ -128,6 +140,7 @@ export function replaceAliasTokens(
 
   result = fixDuplicatePossessives(result);
   result = fixKoreanParticles(result);
+  result = fixFirstPersonLead(result);
 
   const lenOut = result.length;
   console.log(`[ALIAS][APPLY] lenIn=${lenIn} lenOut=${lenOut} hasNameMap=${hasNameMap}`);
