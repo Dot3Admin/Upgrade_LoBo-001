@@ -10,6 +10,8 @@ interface PeopleI18nEntry {
   btnLabel: string;
   btnMe: string;
   btnFav: string;
+  btnMeCreate: string;
+  btnFavCreate: string;
   optMe: string;
   optAddFav: string;
   lockRemaining: string;
@@ -29,6 +31,8 @@ const peopleI18n: Record<string, PeopleI18nEntry> = {
     btnLabel: "+ 내 최애",
     btnMe: "+ 나",
     btnFav: "+ 최애",
+    btnMeCreate: "나 만들기",
+    btnFavCreate: "최애 만들기",
     optMe: "나",
     optAddFav: "최애 추가",
     lockRemaining: "최애 해금까지 {n}편",
@@ -46,6 +50,8 @@ const peopleI18n: Record<string, PeopleI18nEntry> = {
     btnLabel: "+ my faves",
     btnMe: "+ Me",
     btnFav: "+ Faves",
+    btnMeCreate: "Create Me",
+    btnFavCreate: "Create Fave",
     optMe: "Me",
     optAddFav: "Add fave",
     lockRemaining: "{n} more to unlock",
@@ -63,6 +69,8 @@ const peopleI18n: Record<string, PeopleI18nEntry> = {
     btnLabel: "+ 推し",
     btnMe: "+ 自分",
     btnFav: "+ 推し",
+    btnMeCreate: "自分を作る",
+    btnFavCreate: "推しを作る",
     optMe: "自分",
     optAddFav: "推し追加",
     lockRemaining: "あと{n}作品で解放",
@@ -80,6 +88,8 @@ const peopleI18n: Record<string, PeopleI18nEntry> = {
     btnLabel: "+ 我的本命",
     btnMe: "+ 我",
     btnFav: "+ 本命",
+    btnMeCreate: "创建我",
+    btnFavCreate: "创建本命",
     optMe: "我",
     optAddFav: "添加本命",
     lockRemaining: "还需{n}篇解锁",
@@ -97,6 +107,8 @@ const peopleI18n: Record<string, PeopleI18nEntry> = {
     btnLabel: "+ Mis favs",
     btnMe: "+ Yo",
     btnFav: "+ Favs",
+    btnMeCreate: "Crear Yo",
+    btnFavCreate: "Crear Fav",
     optMe: "Yo",
     optAddFav: "Añadir fav",
     lockRemaining: "{n} más para desbloquear",
@@ -114,6 +126,8 @@ const peopleI18n: Record<string, PeopleI18nEntry> = {
     btnLabel: "+ Mes favs",
     btnMe: "+ Moi",
     btnFav: "+ Favs",
+    btnMeCreate: "Créer Moi",
+    btnFavCreate: "Créer Fav",
     optMe: "Moi",
     optAddFav: "Ajouter fav",
     lockRemaining: "Encore {n} pour débloquer",
@@ -131,6 +145,8 @@ const peopleI18n: Record<string, PeopleI18nEntry> = {
     btnLabel: "+ Meine Favs",
     btnMe: "+ Ich",
     btnFav: "+ Favs",
+    btnMeCreate: "Ich erstellen",
+    btnFavCreate: "Fav erstellen",
     optMe: "Ich",
     optAddFav: "Fav hinzufügen",
     lockRemaining: "Noch {n} zum Freischalten",
@@ -148,6 +164,8 @@ const peopleI18n: Record<string, PeopleI18nEntry> = {
     btnLabel: "+ Meus favs",
     btnMe: "+ Eu",
     btnFav: "+ Favs",
+    btnMeCreate: "Criar Eu",
+    btnFavCreate: "Criar Fav",
     optMe: "Eu",
     optAddFav: "Adicionar fav",
     lockRemaining: "{n} para desbloquear",
@@ -165,6 +183,8 @@ const peopleI18n: Record<string, PeopleI18nEntry> = {
     btnLabel: "+ I miei pref",
     btnMe: "+ Io",
     btnFav: "+ Pref",
+    btnMeCreate: "Crea Io",
+    btnFavCreate: "Crea Pref",
     optMe: "Io",
     optAddFav: "Aggiungi pref",
     lockRemaining: "Ancora {n} per sbloccare",
@@ -182,6 +202,8 @@ const peopleI18n: Record<string, PeopleI18nEntry> = {
     btnLabel: "+ Мои фавы",
     btnMe: "+ Я",
     btnFav: "+ Фавы",
+    btnMeCreate: "Создать Я",
+    btnFavCreate: "Создать Фав",
     optMe: "Я",
     optAddFav: "Добавить фав",
     lockRemaining: "Ещё {n} до разблокировки",
@@ -199,6 +221,8 @@ const peopleI18n: Record<string, PeopleI18nEntry> = {
     btnLabel: "+ My faves",
     btnMe: "+ Me",
     btnFav: "+ Faves",
+    btnMeCreate: "Create Me",
+    btnFavCreate: "Create Fave",
     optMe: "Ako",
     optAddFav: "Add fave",
     lockRemaining: "{n} more to unlock",
@@ -216,6 +240,8 @@ const peopleI18n: Record<string, PeopleI18nEntry> = {
     btnLabel: "+ ตัวโปรด",
     btnMe: "+ ฉัน",
     btnFav: "+ ตัวโปรด",
+    btnMeCreate: "สร้างฉัน",
+    btnFavCreate: "สร้างตัวโปรด",
     optMe: "ฉัน",
     optAddFav: "เพิ่มตัวโปรด",
     lockRemaining: "อีก {n} เรื่องปลดล็อก",
@@ -233,6 +259,8 @@ const peopleI18n: Record<string, PeopleI18nEntry> = {
     btnLabel: "+ मेरे पसंदीदा",
     btnMe: "+ मैं",
     btnFav: "+ पसंदीदा",
+    btnMeCreate: "मैं बनाएं",
+    btnFavCreate: "पसंदीदा बनाएं",
     optMe: "मैं",
     optAddFav: "पसंदीदा जोड़ें",
     lockRemaining: "{n} और अनलॉक करें",
@@ -771,13 +799,34 @@ export function PeopleDropdown({
     const meAdded = isMeSelectedInChips && isMeCreated;
     const allFavsInChips = favorites.length > 0 && favorites.every((f) => isFavInChips(f));
     const favFullyDone = allFavsInChips && !canAddFavorite;
+    const hasAnyFave = favorites.length > 0;
+    const meButtonLabel = isMeCreated ? dt.btnMe : dt.btnMeCreate;
+    const favButtonLabel = hasAnyFave ? dt.btnFav : dt.btnFavCreate;
 
     if (import.meta.env.DEV) {
+      console.log(`[UI][PEOPLE_CTA] state hasMyPersona=${isMeCreated} hasAnyFave=${hasAnyFave} lang=${currentLang}`);
       console.log(`[UI][PEOPLE_BTN] meAdded=${meAdded} favAddedCount=${favorites.filter((f) => isFavInChips(f)).length} favTotal=${favorites.length} remainingToUnlockFav=${remainingToNextFavoriteSlot}`);
-      console.log(`[I18N] locale=${currentLang} meLabel=${dt.btnMe} favLabel=${dt.btnFav}`);
+      console.log(`[I18N] locale=${currentLang} meLabel=${meButtonLabel} favLabel=${favButtonLabel}`);
     }
 
     const handleSegmentClick = (source: "me" | "faves") => {
+      if (source === "me" && !isMeCreated) {
+        if (import.meta.env.DEV) console.log(`[UI][PEOPLE_CTA] action=open_me_create_modal`);
+        setShowMeModal(true);
+        return;
+      }
+      if (source === "faves" && !hasAnyFave) {
+        if (import.meta.env.DEV) console.log(`[UI][PEOPLE_CTA] action=open_fav_create_modal`);
+        if (canAddFavorite) {
+          setShowFavModal(true);
+        } else {
+          toast({
+            title: dt.favLockedToast.replace("{n}", String(remainingToNextFavoriteSlot)),
+            variant: "destructive",
+          });
+        }
+        return;
+      }
       if (import.meta.env.DEV) console.log(`[UI][DROPDOWN_OPEN] source=${source === "faves" ? "fav" : source}`);
       handleSplitClick(source);
     };
@@ -800,11 +849,13 @@ export function PeopleDropdown({
               data-testid="button-people-me"
             >
               <User className="w-3.5 h-3.5 flex-shrink-0" />
-              <span>{dt.btnMe}</span>
+              <span>{meButtonLabel}</span>
               {meAdded && (
                 <span className="text-[10px] text-slate-600" data-testid="text-me-status">✓</span>
               )}
-              <ChevronDown className={`w-3 h-3 flex-shrink-0 transition-transform ${isOpen && splitClickSource === "me" ? "rotate-180" : ""}`} />
+              {isMeCreated && (
+                <ChevronDown className={`w-3 h-3 flex-shrink-0 transition-transform ${isOpen && splitClickSource === "me" ? "rotate-180" : ""}`} />
+              )}
             </button>
 
             <div className="w-px bg-slate-500/60 my-2" />
@@ -820,7 +871,7 @@ export function PeopleDropdown({
               data-testid="button-people-fav"
             >
               <Heart className="w-3.5 h-3.5 flex-shrink-0" />
-              <span>{dt.btnFav}</span>
+              <span>{favButtonLabel}</span>
               {availableFavSlots > 0 && (
                 <span
                   className="text-[10px] font-bold text-green-400 bg-green-500/20 px-1.5 py-0.5 rounded-sm"
@@ -829,7 +880,9 @@ export function PeopleDropdown({
                   {availableFavSlots}
                 </span>
               )}
-              <ChevronDown className={`w-3 h-3 flex-shrink-0 transition-transform ${isOpen && splitClickSource === "faves" ? "rotate-180" : ""}`} />
+              {hasAnyFave && (
+                <ChevronDown className={`w-3 h-3 flex-shrink-0 transition-transform ${isOpen && splitClickSource === "faves" ? "rotate-180" : ""}`} />
+              )}
             </button>
           </div>
 
