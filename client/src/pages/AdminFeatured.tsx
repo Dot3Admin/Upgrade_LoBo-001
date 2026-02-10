@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { useLocation } from "wouter";
 import { Star, LogOut, RefreshCw, Eye, ExternalLink, ChevronUp, ChevronDown, X, Plus, Minus } from "lucide-react";
+import { forceUnlockScroll } from "@shared/scrollLock";
 
 interface FeaturedItem {
   id: number;
@@ -50,7 +51,8 @@ export default function AdminFeatured() {
   }, [setLocation]);
 
   useEffect(() => {
-    console.log("[ADMIN_UI][BOOT] AdminFeatured v=20260211-1");
+    forceUnlockScroll("ADMIN_FEATURED");
+    console.log("[ADMIN_UI][BOOT] AdminFeatured v=20260211-2");
   }, []);
 
   useEffect(() => {
@@ -288,8 +290,8 @@ export default function AdminFeatured() {
   };
 
   return (
-    <div className="min-h-screen bg-[#0F1020] text-white">
-      <div className="max-w-3xl mx-auto p-4">
+    <div className="min-h-screen bg-[#0F1020] text-white overflow-y-auto" style={{ position: 'relative' }}>
+      <div className="max-w-3xl mx-auto p-4 pb-16">
         <div className="flex items-center justify-between mb-6">
           <div className="flex items-center gap-3">
             <Star className="w-6 h-6 text-[#FFCC00]" fill="#FFCC00" />
