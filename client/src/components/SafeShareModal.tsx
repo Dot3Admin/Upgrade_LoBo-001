@@ -6,6 +6,7 @@ import { VisuallyHidden } from '@radix-ui/react-visually-hidden';
 import { Button } from '@/components/ui/button';
 import { useToast } from '@/hooks/use-toast';
 import { useTranslation } from 'react-i18next';
+import { useLocation } from 'wouter';
 import type { CharacterMetadata } from '@shared/schema';
 import { extractAllCharacterMetadata } from '@shared/characterAnonymizer';
 
@@ -87,6 +88,7 @@ export function SafeShareModal({
   const { toast } = useToast();
   const { t, i18n } = useTranslation('safeShare');
   const lang = i18n.language?.split('-')[0] || 'en';
+  const [, navigate] = useLocation();
 
   const [currentStep, setCurrentStep] = useState<MainStep>(1);
   const [currentShareId, setCurrentShareId] = useState<string | null>(shareId || null);
@@ -284,11 +286,43 @@ export function SafeShareModal({
   }, [currentShareId, currentStep]);
 
   const handleOpenPreview = useCallback(() => {
+    const t0 = Date.now();
+    const storyId = fanfic?.id || 'unknown';
+    console.log(`[SHARE_PREVIEW][CLICK] t=${t0} storyId=${storyId} shareId=${currentShareId || 'none'}`);
+
     if (currentShareId) {
-      window.open(`/share/${currentShareId}`, '_blank');
+      const url = `/share/${currentShareId}?from=previewModal&t=${t0}`;
+      console.log(`[SHARE_PREVIEW][NAVIGATE] to=${url} dt=${Date.now() - t0}ms mode=direct`);
+      onClose();
+      navigate(url);
+      setPreviewOpened(true);
+      return;
+    }
+
+    if (fanfic) {
+      try {
+        const pendingData = {
+          title: fanfic.scenarioFields?.title || fanfic.title,
+          characters: fanfic.characters,
+          genre: fanfic.genre || 'romance',
+          turns: fanfic.turns,
+          sceneCount: fanfic.sceneCount || 1,
+          totalTurns: fanfic.totalTurns || fanfic.turns.length,
+          scenarioFields: fanfic.scenarioFields,
+        };
+        sessionStorage.setItem('pending_share_fanfic', JSON.stringify(pendingData));
+        console.log(`[SHARE_PREVIEW][PENDING_STORE] chars=${fanfic.characters?.length || 0} turns=${fanfic.turns?.length || 0}`);
+      } catch (e) {
+        console.warn('[SHARE_PREVIEW][PENDING_STORE_ERR]', e);
+      }
+
+      const url = `/share/pending?storyId=${encodeURIComponent(storyId)}&from=previewModal&t=${t0}`;
+      console.log(`[SHARE_PREVIEW][NAVIGATE] to=${url} dt=${Date.now() - t0}ms mode=pending`);
+      onClose();
+      navigate(url);
       setPreviewOpened(true);
     }
-  }, [currentShareId]);
+  }, [currentShareId, fanfic, navigate, onClose]);
 
   // V563: 통합 버튼 방식 - 체크박스 없이 버튼 활성화
   const canCopy = currentStep === 4 && currentShareId;
@@ -415,10 +449,10 @@ export function SafeShareModal({
             </div>
           )}
 
-          {/* Step 3: Preview Button */}
+          {/* Step 3: Preview Button - always enabled when fanfic exists */}
           <Button
             onClick={handleOpenPreview}
-            disabled={!currentShareId}
+            disabled={!currentShareId && !fanfic}
             className="w-full py-4 font-medium text-base transition-all bg-purple-600 hover:bg-purple-700 text-white disabled:bg-purple-300 disabled:text-white disabled:cursor-not-allowed"
             data-testid="button-preview"
           >

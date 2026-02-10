@@ -15,7 +15,7 @@ import { ReportModal } from '@/components/ReportModal';
 import { CountryCode } from '@/lib/countryConfig';
 import { getDisclaimerContent } from '@/lib/disclaimerTerms';
 import { SummonBridge } from '@/components/SummonBridge';
-import { hydrateStoryTemplate, hydrateStoryWithSpecialHandling } from '@shared/characterAnonymizer';
+import { hydrateStoryTemplate, hydrateStoryWithSpecialHandling, extractAllCharacterMetadata } from '@shared/characterAnonymizer';
 import { isKpopGroupName, getGroupMembers, findGroupByMemberName, mapMembersToNewGroup, MAX_STORY_MEMBERS } from '@shared/kpopGroups';
 import { forceUnlockScroll } from '@shared/scrollLock';
 import type { CharacterMetadata } from '@shared/schema';
@@ -559,12 +559,136 @@ const WebNovelContent = ({
 };
 
 export default function SharePage() {
-  const { shareId } = useParams<{ shareId: string }>();
+  const { shareId: rawShareId } = useParams<{ shareId: string }>();
+  const isPendingMode = rawShareId === 'pending';
+  const [resolvedShareId, setResolvedShareId] = useState<string | null>(null);
+  const shareId = isPendingMode ? resolvedShareId : rawShareId;
   const [, navigate] = useLocation();
   const { t } = useTranslation('callnask');
   const [copied, setCopied] = useState(false);
   const [showToast, setShowToast] = useState(false);
   const [expandedSources, setExpandedSources] = useState<number | null>(null);
+
+  const [pendingPreviewData, setPendingPreviewData] = useState<{
+    shareId: string;
+    title: string;
+    genre: string;
+    isAdult: boolean;
+    openingPreview: string;
+    isAnonymized: boolean;
+    characterMetadata: any[] | null;
+    authorNickname: string | null;
+  } | null>(null);
+  const [pendingError, setPendingError] = useState(false);
+
+  useEffect(() => {
+    if (!isPendingMode) return;
+    const t0 = performance.now();
+    console.log('[SHARE_PREVIEW][PENDING_MODE] building local preview');
+    try {
+      const raw = sessionStorage.getItem('pending_share_fanfic');
+      if (!raw) {
+        console.warn('[SHARE_PREVIEW][PENDING_MODE] no sessionStorage data, redirecting home');
+        setPendingError(true);
+        return;
+      }
+      const fanfic = JSON.parse(raw);
+      sessionStorage.removeItem('pending_share_fanfic');
+
+      let openingPreview = '';
+      if (Array.isArray(fanfic.turns)) {
+        for (const turn of fanfic.turns) {
+          const role = turn.speaker || '';
+          if (role === 'system') continue;
+          const content = turn.rawContent || turn.content || '';
+          const cleaned = content
+            .replace(/<<(?:DIALOGUE|NARRATION|DESCRIPTION)>>/g, '')
+            .replace(/\*\*⚖️\s*__NARRATOR__\*\*/g, '')
+            .replace(/\[\{\{CHAR_[^}]*\}\}\]/g, '')
+            .replace(/\s{2,}/g, ' ')
+            .trim();
+          if (cleaned.length >= 80) {
+            openingPreview = cleaned.substring(0, 1200);
+            break;
+          }
+          if (!openingPreview && cleaned.length >= 10) {
+            openingPreview = cleaned.substring(0, 1200);
+          }
+        }
+      }
+
+      let characterMetadata: any[] | null = null;
+      if (fanfic.characters && fanfic.characters.length > 0) {
+        characterMetadata = extractAllCharacterMetadata(fanfic.characters);
+      }
+
+      const localPreview = {
+        shareId: 'pending',
+        title: fanfic.title || '',
+        genre: fanfic.genre || 'romance',
+        isAdult: false,
+        openingPreview,
+        isAnonymized: !!characterMetadata && characterMetadata.length > 0,
+        characterMetadata,
+        authorNickname: null,
+      };
+      setPendingPreviewData(localPreview);
+      console.log(`[SHARE_PREVIEW][PENDING_MODE] local preview built ms=${Math.round(performance.now() - t0)} opening=${openingPreview.length} chars=${characterMetadata?.length || 0}`);
+
+      const createShareInBackground = async () => {
+        const createT0 = Date.now();
+        console.log('[SHARE_PREVIEW][CREATE_START]');
+        try {
+          let authorUuid = localStorage.getItem("summon_author_uuid_v2") ||
+            localStorage.getItem("summon_author_uuid");
+          if (!authorUuid) {
+            authorUuid = crypto.randomUUID();
+            localStorage.setItem("summon_author_uuid_v2", authorUuid);
+          }
+
+          const messages = (fanfic.turns || []).map((turn: any, idx: number) => ({
+            id: idx,
+            content: turn.rawContent || turn.content,
+            senderName: turn.speaker,
+            createdAt: new Date().toISOString(),
+          }));
+
+          const response = await fetch("/api/share", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              title: fanfic.title,
+              messages,
+              speakerChips: fanfic.characters,
+              metadata: {
+                genre: fanfic.genre,
+                scenarioFields: fanfic.scenarioFields,
+                sceneCount: fanfic.sceneCount || 1,
+                totalTurns: fanfic.totalTurns || messages.length,
+              },
+              createdBy: "guest",
+              authorId: authorUuid,
+              characterMetadata,
+            }),
+          });
+
+          if (!response.ok) throw new Error('Share creation failed');
+          const data = await response.json();
+          const ms = Date.now() - createT0;
+          console.log(`[SHARE_PREVIEW][CREATE_OK] ms=${ms} shareId=${data.shareId}`);
+          setResolvedShareId(data.shareId);
+          navigate(`/share/${data.shareId}`, { replace: true });
+        } catch (err) {
+          console.error(`[SHARE_PREVIEW][CREATE_ERR] ms=${Date.now() - createT0}`, err);
+          setPendingError(true);
+        }
+      };
+      createShareInBackground();
+    } catch (err) {
+      console.warn('[SHARE_PREVIEW][PENDING_MODE_ERR]', err);
+      setPendingError(true);
+    }
+  }, [isPendingMode, navigate]);
   
   // 🌐 V533: 언어 설정 가져오기 (localStorage 우선, 없으면 브라우저 언어 감지)
   const getUserCountry = (): CountryCode => {
@@ -614,6 +738,9 @@ export default function SharePage() {
     if (from === "home" && urlT) {
       console.log(`[SHARE][ENTRY_FROM_HOME] ms=${now - urlT} shareId=${shareId} clickT=${urlT} entryT=${now}`);
     }
+    if (from === "previewModal" && urlT) {
+      console.log(`[SHARE_PREVIEW][CLICK_TO_ENTRY] ms=${now - urlT} from=previewModal shareId=${shareId || 'pending'}`);
+    }
     const navEntry = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
     const navType = navEntry?.type ?? "unknown";
     const referrer = document.referrer || "none";
@@ -656,6 +783,8 @@ export default function SharePage() {
     staleTime: Infinity,
   });
 
+  const effectivePreviewData = previewData || pendingPreviewData;
+
   // 🚀 GA4: 페이지 로드시 referrer_id 추출
   useEffect(() => {
     const urlParams = new URLSearchParams(window.location.search);
@@ -689,8 +818,8 @@ export default function SharePage() {
   const [hydratedMessages, setHydratedMessages] = useState<SharedMessage[] | null>(null);
   const [hydratedMetadata, setHydratedMetadata] = useState<any>(null);
   
-  const needsCasting = previewData?.isAnonymized && previewData?.characterMetadata && previewData.characterMetadata.length > 0;
-  const heavyEnabled = !!shareId && !!previewData && (!needsCasting || castingComplete);
+  const needsCasting = effectivePreviewData?.isAnonymized && effectivePreviewData?.characterMetadata && effectivePreviewData.characterMetadata.length > 0;
+  const heavyEnabled = !!shareId && !!effectivePreviewData && (!needsCasting || castingComplete);
   const heavyFetchStartRef = useRef<number>(0);
 
   const { data: sharedData, isLoading, error } = useQuery<SnapshotData>({
@@ -830,10 +959,10 @@ export default function SharePage() {
   }, [shareId]);
 
   useEffect(() => {
-    if (previewData && !isPreviewLoading) {
+    if (effectivePreviewData && !isPreviewLoading) {
       console.log(`[CAST][RENDER] first_paint ms=${Date.now() - mountTimestamp} shareId=${shareId}`);
     }
-  }, [previewData, isPreviewLoading, mountTimestamp, shareId]);
+  }, [effectivePreviewData, isPreviewLoading, mountTimestamp, shareId]);
   
   // 🔍 V654.5: 500ms 후 wrapper 스크롤 검증 (콘텐츠 로드 후)
   useEffect(() => {
@@ -1108,11 +1237,11 @@ export default function SharePage() {
   useEffect(() => {
     if (hydratedNameMap) return;
 
-    if (previewData) {
-      const hasPreviewMeta = previewData.characterMetadata && 
-        Array.isArray(previewData.characterMetadata) && 
-        previewData.characterMetadata.length > 0;
-      if (previewData.isAnonymized && hasPreviewMeta) {
+    if (effectivePreviewData) {
+      const hasPreviewMeta = effectivePreviewData.characterMetadata && 
+        Array.isArray(effectivePreviewData.characterMetadata) && 
+        effectivePreviewData.characterMetadata.length > 0;
+      if (effectivePreviewData.isAnonymized && hasPreviewMeta) {
         setShowSummonBridge(true);
         return;
       }
@@ -1126,7 +1255,7 @@ export default function SharePage() {
     if ((sharedData.isAnonymized && hasServerMetadata) || hasDetectedPattern) {
       setShowSummonBridge(true);
     }
-  }, [previewData, sharedData, hydratedNameMap, detectedCharacterMetadata]);
+  }, [effectivePreviewData, sharedData, hydratedNameMap, detectedCharacterMetadata]);
   
   const pendingNameMapRef = useRef<Record<string, string> | null>(null);
 
@@ -1397,7 +1526,30 @@ export default function SharePage() {
     );
   }
 
-  if ((error && !previewData) || (!sharedData && !previewData)) {
+  if (pendingError && !effectivePreviewData) {
+    return (
+      <div className={`${NOVEL_STYLE.wrapper} flex items-center justify-center`}>
+        <div className="text-center max-w-md mx-auto px-4">
+          <div className="text-6xl mb-4">⚠️</div>
+          <h1 className="text-2xl font-bold text-white mb-2">
+            {pageT.notFound}
+          </h1>
+          <p className="text-slate-400 mb-6">
+            {pageT.notFoundDesc}
+          </p>
+          <Button
+            onClick={handleStartNew}
+            className="bg-cyan-600 hover:bg-cyan-500 text-white"
+            data-testid="button-pending-error-home"
+          >
+            {pageT.startNew}
+          </Button>
+        </div>
+      </div>
+    );
+  }
+
+  if ((error && !effectivePreviewData) || (!sharedData && !effectivePreviewData && !isPendingMode)) {
     return (
       <div className={`${NOVEL_STYLE.wrapper} flex items-center justify-center`}>
         <div className="text-center max-w-md mx-auto px-4">
@@ -1421,12 +1573,12 @@ export default function SharePage() {
   }
 
   // 🛡️ V537.2: 소환 브릿지 표시 (캐스팅 보드 컨셉) - preview 데이터로 즉시 렌더
-  const previewCharMeta = previewData?.characterMetadata as CharacterMetadata[] | null;
+  const previewCharMeta = effectivePreviewData?.characterMetadata as CharacterMetadata[] | null;
   const castCharMeta = effectiveCharacterMetadata || previewCharMeta;
-  const castAuthorName = sharedData?.authorNickname || previewData?.authorNickname || undefined;
+  const castAuthorName = sharedData?.authorNickname || effectivePreviewData?.authorNickname || undefined;
 
   if (showSummonBridge && castCharMeta && castCharMeta.length > 0) {
-    const castOpening = previewData?.openingPreview || '';
+    const castOpening = effectivePreviewData?.openingPreview || '';
     console.log("[CAST][PREVIEW_DATA] hasOpening=", !!castOpening, "len=", castOpening.length);
     return (
       <SummonBridge
@@ -1438,7 +1590,7 @@ export default function SharePage() {
         language={langKey}
         authorName={castAuthorName}
         storyTitle={undefined}
-        storyId={shareId}
+        storyId={shareId || 'pending'}
         referrerId={referrerIdRef.current}
         openingPreview={castOpening}
       />
@@ -1446,7 +1598,7 @@ export default function SharePage() {
   }
   
   // 🛡️ V541.4: 익명화된 콘텐츠인데 아직 hydration 전이면 로딩 표시 (플레이스홀더 노출 방지)
-  const needsHydrationCheck = (sharedData?.isAnonymized || previewData?.isAnonymized || detectedCharacterMetadata?.length) && !hydratedNameMap;
+  const needsHydrationCheck = (sharedData?.isAnonymized || effectivePreviewData?.isAnonymized || detectedCharacterMetadata?.length) && !hydratedNameMap;
   if (needsHydrationCheck && !showSummonBridge) {
     return (
       <div className="min-h-screen bg-gradient-to-b from-[#0a1929] via-[#1a1a3a] to-[#0a0a1a] flex items-center justify-center">
