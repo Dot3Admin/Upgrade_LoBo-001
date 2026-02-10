@@ -13,6 +13,8 @@ interface PeopleI18nEntry {
   optAddFav: string;
   lockRemaining: string;
   unlockBadge: string;
+  unlockRemainingShort: string;
+  unlockRemainingLong: string;
   favLockRow: string;
   meNeedSetup: string;
   meAdded: string;
@@ -30,6 +32,8 @@ const peopleI18n: Record<string, PeopleI18nEntry> = {
     optAddFav: "최애 추가",
     lockRemaining: "최애 해금까지 {n}편",
     unlockBadge: "+1",
+    unlockRemainingShort: "{n}편 남음",
+    unlockRemainingLong: "최애 해금까지 {n}편",
     favLockRow: "다음 최애 해금까지 {n}편 남음",
     meNeedSetup: "먼저 만들어야 해요",
     meAdded: "추가됨",
@@ -45,6 +49,8 @@ const peopleI18n: Record<string, PeopleI18nEntry> = {
     optAddFav: "Add fave",
     lockRemaining: "{n} more to unlock",
     unlockBadge: "+1",
+    unlockRemainingShort: "{n} left",
+    unlockRemainingLong: "{n} more to unlock fave",
     favLockRow: "{n} more fics to unlock next fave",
     meNeedSetup: "Set up first",
     meAdded: "Added",
@@ -60,6 +66,8 @@ const peopleI18n: Record<string, PeopleI18nEntry> = {
     optAddFav: "推し追加",
     lockRemaining: "あと{n}作品で解放",
     unlockBadge: "+1",
+    unlockRemainingShort: "残り{n}作",
+    unlockRemainingLong: "推し解放まであと{n}作品",
     favLockRow: "次の推し解放まであと{n}作品",
     meNeedSetup: "先に作成してね",
     meAdded: "追加済み",
@@ -75,6 +83,8 @@ const peopleI18n: Record<string, PeopleI18nEntry> = {
     optAddFav: "添加本命",
     lockRemaining: "还需{n}篇解锁",
     unlockBadge: "+1",
+    unlockRemainingShort: "还需{n}篇",
+    unlockRemainingLong: "本命解锁还需{n}篇",
     favLockRow: "下一个本命解锁还需{n}篇",
     meNeedSetup: "需要先创建",
     meAdded: "已添加",
@@ -90,6 +100,8 @@ const peopleI18n: Record<string, PeopleI18nEntry> = {
     optAddFav: "Añadir fav",
     lockRemaining: "{n} más para desbloquear",
     unlockBadge: "+1",
+    unlockRemainingShort: "faltan {n}",
+    unlockRemainingLong: "{n} más para desbloquear fav",
     favLockRow: "{n} fics más para desbloquear siguiente fav",
     meNeedSetup: "Configura primero",
     meAdded: "Añadido",
@@ -105,6 +117,8 @@ const peopleI18n: Record<string, PeopleI18nEntry> = {
     optAddFav: "Ajouter fav",
     lockRemaining: "Encore {n} pour débloquer",
     unlockBadge: "+1",
+    unlockRemainingShort: "encore {n}",
+    unlockRemainingLong: "Encore {n} pour débloquer fav",
     favLockRow: "Encore {n} fics pour débloquer le prochain fav",
     meNeedSetup: "À créer d'abord",
     meAdded: "Ajouté",
@@ -120,6 +134,8 @@ const peopleI18n: Record<string, PeopleI18nEntry> = {
     optAddFav: "Fav hinzufügen",
     lockRemaining: "Noch {n} zum Freischalten",
     unlockBadge: "+1",
+    unlockRemainingShort: "noch {n}",
+    unlockRemainingLong: "Noch {n} zum Freischalten",
     favLockRow: "Noch {n} Fics bis zum nächsten Fav",
     meNeedSetup: "Erst erstellen",
     meAdded: "Hinzugefügt",
@@ -135,6 +151,8 @@ const peopleI18n: Record<string, PeopleI18nEntry> = {
     optAddFav: "Adicionar fav",
     lockRemaining: "{n} para desbloquear",
     unlockBadge: "+1",
+    unlockRemainingShort: "faltam {n}",
+    unlockRemainingLong: "{n} para desbloquear fav",
     favLockRow: "Mais {n} fics para desbloquear próximo fav",
     meNeedSetup: "Crie primeiro",
     meAdded: "Adicionado",
@@ -150,6 +168,8 @@ const peopleI18n: Record<string, PeopleI18nEntry> = {
     optAddFav: "Aggiungi pref",
     lockRemaining: "Ancora {n} per sbloccare",
     unlockBadge: "+1",
+    unlockRemainingShort: "ancora {n}",
+    unlockRemainingLong: "Ancora {n} per sbloccare pref",
     favLockRow: "Ancora {n} fic per sbloccare il prossimo pref",
     meNeedSetup: "Prima crea",
     meAdded: "Aggiunto",
@@ -165,6 +185,8 @@ const peopleI18n: Record<string, PeopleI18nEntry> = {
     optAddFav: "Добавить фав",
     lockRemaining: "Ещё {n} до разблокировки",
     unlockBadge: "+1",
+    unlockRemainingShort: "ещё {n}",
+    unlockRemainingLong: "Ещё {n} до разблокировки фава",
     favLockRow: "Ещё {n} фиков до разблокировки",
     meNeedSetup: "Сначала создайте",
     meAdded: "Добавлен",
@@ -180,6 +202,8 @@ const peopleI18n: Record<string, PeopleI18nEntry> = {
     optAddFav: "Add fave",
     lockRemaining: "{n} more to unlock",
     unlockBadge: "+1",
+    unlockRemainingShort: "{n} left",
+    unlockRemainingLong: "{n} more to unlock fave",
     favLockRow: "{n} more fics to unlock next fave",
     meNeedSetup: "Set up first",
     meAdded: "Added",
@@ -195,6 +219,8 @@ const peopleI18n: Record<string, PeopleI18nEntry> = {
     optAddFav: "เพิ่มตัวโปรด",
     lockRemaining: "อีก {n} เรื่องปลดล็อก",
     unlockBadge: "+1",
+    unlockRemainingShort: "อีก {n}",
+    unlockRemainingLong: "อีก {n} เรื่องปลดล็อก",
     favLockRow: "อีก {n} เรื่องปลดล็อกตัวโปรดถัดไป",
     meNeedSetup: "ต้องสร้างก่อน",
     meAdded: "เพิ่มแล้ว",
@@ -210,6 +236,8 @@ const peopleI18n: Record<string, PeopleI18nEntry> = {
     optAddFav: "पसंदीदा जोड़ें",
     lockRemaining: "{n} और अनलॉक करें",
     unlockBadge: "+1",
+    unlockRemainingShort: "{n} बाकी",
+    unlockRemainingLong: "पसंदीदा अनलॉक तक {n} और",
     favLockRow: "अगला अनलॉक करने के लिए {n} और फ़िक",
     meNeedSetup: "पहले बनाएं",
     meAdded: "जोड़ा गया",
@@ -523,9 +551,10 @@ export function PeopleDropdown({
         ) : (
           <span
             className="ml-auto flex-shrink-0 text-[10px] font-bold text-amber-400 bg-amber-500/20 px-1.5 py-0.5 rounded-full"
+            title={dt.unlockRemainingLong.replace("{n}", String(favRemaining))}
             data-testid="text-fav-lock-remaining"
           >
-            {dt.lockRemaining.replace("{n}", String(favRemaining))}
+            {dt.unlockRemainingShort.replace("{n}", String(favRemaining))}
           </span>
         )}
       </button>
@@ -695,9 +724,10 @@ export function PeopleDropdown({
           ) : (
             <span
               className="ml-auto flex-shrink-0 text-[10px] font-bold text-amber-400 bg-amber-500/20 px-1.5 py-0.5 rounded-full"
+              title={dt.unlockRemainingLong.replace("{n}", String(favRemaining))}
               data-testid="text-fav-lock-remaining"
             >
-              {dt.lockRemaining.replace("{n}", String(favRemaining))}
+              {dt.unlockRemainingShort.replace("{n}", String(favRemaining))}
             </span>
           )}
         </button>
@@ -705,6 +735,7 @@ export function PeopleDropdown({
         {remainingToNextFavoriteSlot > 0 && (
           <div
             className="px-4 py-2 text-[11px] text-amber-300/70 font-medium border-t border-slate-700 bg-slate-800/80"
+            title={dt.unlockRemainingLong.replace("{n}", String(remainingToNextFavoriteSlot))}
             data-testid="text-fav-unlock-sticky"
           >
             {dt.favLockRow.replace("{n}", String(remainingToNextFavoriteSlot))}
@@ -719,6 +750,7 @@ export function PeopleDropdown({
 
     if (import.meta.env.DEV) {
       console.log(`[UI][PEOPLE_BTN] meAdded=${meAdded} favAddedCount=${favorites.filter((f) => isFavInChips(f)).length} favTotal=${favorites.length} remainingToUnlockFav=${remainingToNextFavoriteSlot}`);
+      console.log(`[I18N] locale=${currentLang} meLabel=${dt.btnMe} favLabel=${dt.btnFav}`);
     }
 
     const handleSegmentClick = (source: "me" | "faves") => {
@@ -772,6 +804,7 @@ export function PeopleDropdown({
                       ? "text-slate-500 bg-slate-700/50"
                       : "text-amber-400 bg-amber-500/20"
                   }`}
+                  title={dt.unlockRemainingLong.replace("{n}", String(remainingToNextFavoriteSlot))}
                   data-testid="badge-fav-remaining"
                 >
                   {remainingToNextFavoriteSlot}
