@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Sparkles, User, ChevronRight, Wand2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { replaceAliasTokens } from '@/lib/aliasTokens';
+import { replaceAliasTokens, buildCastingNameMapFromInputs } from '@/lib/aliasTokens';
 import type { CharacterMetadata } from '@shared/schema';
 
 interface SummonBridgeProps {
@@ -631,11 +631,19 @@ export function SummonBridge({ characterMetadata, onSummon, language = 'ko', aut
   
   const displayedOpening = useMemo(() => {
     if (!openingPreview) return '';
+    const castingMap = buildCastingNameMapFromInputs(openingPreview, currentNameMap);
+    const result = replaceAliasTokens(openingPreview, castingMap, "AB");
     const hasNames = Object.keys(currentNameMap).length > 0;
-    const result = replaceAliasTokens(openingPreview, hasNames ? currentNameMap : null, "AB");
-    const mode = hasNames ? 'nameMap' : 'AB';
-    console.log(`[CAST][OPENING_RENDER] mode=${mode} len=${result.length}`);
-    console.log(`[CAST][PREVIEW_BOX] mode=scroll maxH=140`);
+    const hasRemainingToken = /\{\{CHAR_/.test(result);
+    console.log("[CAST][PREVIEW_REPLACE]", {
+      inLen: openingPreview.length,
+      outLen: result.length,
+      hasNames,
+      mapKeys: Object.keys(castingMap).length,
+      hasToken: /\{\{CHAR_/.test(openingPreview),
+      hasRemainingToken,
+    });
+    console.log(`[CAST][PREVIEW_BOX] mode=scroll maxH=180`);
     return result;
   }, [openingPreview, currentNameMap]);
   
@@ -818,7 +826,7 @@ export function SummonBridge({ characterMetadata, onSummon, language = 'ko', aut
                 {t.openingPreview}
               </span>
             </div>
-            <div className="px-4 py-3 overflow-y-auto" style={{ maxHeight: '140px' }}>
+            <div className="px-4 py-3 overflow-y-auto" style={{ maxHeight: '180px', WebkitOverflowScrolling: 'touch', lineHeight: '1.5' }}>
               <p className="text-slate-300/90 text-sm leading-relaxed whitespace-pre-wrap"
                 data-testid="opening-preview-text"
               >

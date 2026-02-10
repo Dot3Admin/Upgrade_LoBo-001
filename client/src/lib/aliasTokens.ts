@@ -1,4 +1,4 @@
-console.log("[ALIAS][BOOT] v=20260211-2");
+console.log("[ALIAS][BOOT] v=20260211-3");
 
 const RENDER_MARKERS = [
   /<<DIALOGUE>>/g,
@@ -55,6 +55,54 @@ function stripMarkers(text: string): string {
   return out;
 }
 
+export function buildCastingNameMapFromInputs(
+  text: string,
+  inputs: Record<string, string>
+): Record<string, string> {
+  const nameMap: Record<string, string> = {};
+
+  const tokens = new Set<string>();
+  const re = /\{\{(CHAR_\d+(?:_MEMBER_\d+)?)\}\}/g;
+  let m: RegExpExecArray | null;
+  while ((m = re.exec(text)) !== null) {
+    tokens.add(m[1]);
+  }
+
+  const charIndices = new Set<number>();
+  for (const token of tokens) {
+    const parts = token.match(/^CHAR_(\d+)(?:_MEMBER_(\d+))?$/);
+    if (parts) charIndices.add(parseInt(parts[1], 10));
+  }
+
+  const sortedCharIndices = Array.from(charIndices).sort((a, b) => a - b);
+
+  for (const token of tokens) {
+    const parts = token.match(/^CHAR_(\d+)(?:_MEMBER_(\d+))?$/);
+    if (!parts) continue;
+
+    const charIdx = parseInt(parts[1], 10);
+    const memberIdx = parts[2] ? parseInt(parts[2], 10) : null;
+
+    const charKey = `CHAR_${charIdx}`;
+    const groupName = inputs[charKey]?.trim() || "";
+
+    const baseLetter = AB_LABELS[sortedCharIndices.indexOf(charIdx) % AB_LABELS.length];
+
+    if (memberIdx === null) {
+      nameMap[token] = groupName || baseLetter;
+    } else {
+      const memberSuffix = memberIdx === 1 ? baseLetter : `${baseLetter}${memberIdx}`;
+      if (groupName) {
+        nameMap[token] = `${groupName}의 ${memberSuffix}`;
+      } else {
+        nameMap[token] = memberSuffix;
+      }
+    }
+  }
+
+  return nameMap;
+}
+
 export function replaceAliasTokens(
   text: string,
   nameMap?: Record<string, string> | null,
@@ -68,10 +116,12 @@ export function replaceAliasTokens(
   const hasNameMap = !!nameMap && Object.keys(nameMap).length > 0;
 
   if (hasNameMap && nameMap) {
+    const abFallback = buildABMap(result);
     result = result.replace(
       /\{\{(CHAR_\d+(?:_MEMBER_\d+)?)\}\}/g,
       (_match, key: string) => {
         if (nameMap[key] !== undefined) return nameMap[key];
+        if (abFallback[key] !== undefined) return abFallback[key];
         return _match;
       }
     );
