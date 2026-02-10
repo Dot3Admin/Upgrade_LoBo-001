@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { useTranslation } from "react-i18next";
+import { useLocation } from "wouter";
 import { X, Star, ChevronRight, EyeOff } from "lucide-react";
 import { replaceAliasTokens } from "@/lib/aliasTokens";
 
@@ -45,6 +46,7 @@ interface FeaturedBottomSheetProps {
 
 export function FeaturedBottomSheet({ isAdultOn = false }: FeaturedBottomSheetProps) {
   const { t } = useTranslation();
+  const [, navigate] = useLocation();
   const [items, setItems] = useState<FeaturedItem[]>([]);
   const [isVisible, setIsVisible] = useState(false);
   const [isAnimating, setIsAnimating] = useState(false);
@@ -98,10 +100,11 @@ export function FeaturedBottomSheet({ isAdultOn = false }: FeaturedBottomSheetPr
     console.log(`[HOME][FEED_CLICK] shareId=${shareId} t=${t0}`);
     const url = `/share/${shareId}?from=home&t=${t0}`;
     console.log(`[HOME][FEED_CLICK] before_nav shareId=${shareId} dt=${Date.now() - t0}ms`);
-    console.log(`[HOME][NAV_MODE] mode=open`);
-    window.open(url, "_blank");
+    console.log(`[HOME][NAV_MODE] mode=navigate`);
+    handleClose();
+    navigate(url);
     console.log(`[HOME][FEED_CLICK] after_nav shareId=${shareId} dt=${Date.now() - t0}ms`);
-  }, []);
+  }, [navigate, handleClose]);
 
   const handleTouchStart = useCallback((e: React.TouchEvent) => {
     startY.current = e.touches[0].clientY;

@@ -614,7 +614,11 @@ export default function SharePage() {
     if (from === "home" && urlT) {
       console.log(`[SHARE][ENTRY_FROM_HOME] ms=${now - urlT} shareId=${shareId} clickT=${urlT} entryT=${now}`);
     }
-    console.log("[SHARE][BOOT] SharePage v=20260211-5");
+    const navEntry = performance.getEntriesByType("navigation")[0] as PerformanceNavigationTiming | undefined;
+    const navType = navEntry?.type ?? "unknown";
+    const referrer = document.referrer || "none";
+    console.log(`[SHARE][NAV_TYPE] type=${navType} referrer=${referrer}`);
+    console.log("[SHARE][BOOT] SharePage v=20260211-6");
     console.log(`[CAST][LOAD] start shareId=${shareId}`);
   }, []);
 
