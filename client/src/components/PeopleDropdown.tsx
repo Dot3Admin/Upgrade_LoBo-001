@@ -181,6 +181,12 @@ export function PeopleDropdown({
     ? `[UI][PEOPLE_MENU][${logContext}]`
     : `[UI][PEOPLE_MENU]`;
 
+  const isMeCreated = hasPersona;
+  const isMeSelectedInChips = hasMe;
+  const favoriteSlotsUnlocked = favUnlockCount;
+  const favoritesCreatedCount = favorites.length;
+  const remainingToNextFavoriteSlot = favRemaining;
+
   const isFavInChips = useCallback(
     (fav: FavoriteCharacter) => {
       return selectedChips.includes(fav.name);
@@ -194,6 +200,10 @@ export function PeopleDropdown({
     console.log(
       `[UI] unlock_status total=${fanficsCreated} availFav=${availableFavSlots} availKw=${availableKeywordSlots} totalAvailable=${totalAvailable} favUnlockCount=${favUnlockCount}`,
     );
+    if (splitMode) {
+      console.log(`[UI][ME_STATUS] created=${isMeCreated} selected=${isMeSelectedInChips}`);
+      console.log(`[UI][FAV_STATUS] slotsUnlocked=${favoriteSlotsUnlocked} favoritesCreated=${favoritesCreatedCount} remainingToNext=${remainingToNextFavoriteSlot}`);
+    }
     const handleClickOutside = (e: MouseEvent) => {
       if (
         dropdownRef.current &&
@@ -212,6 +222,12 @@ export function PeopleDropdown({
     totalAvailable,
     favUnlockCount,
     logTag,
+    splitMode,
+    isMeCreated,
+    isMeSelectedInChips,
+    favoriteSlotsUnlocked,
+    favoritesCreatedCount,
+    remainingToNextFavoriteSlot,
   ]);
 
   const handleMeRowClick = useCallback(() => {
@@ -400,6 +416,12 @@ export function PeopleDropdown({
       setIsOpen((prev) => !prev);
     };
 
+    const meSubText = !isMeCreated
+      ? "먼저 만들어야 해요"
+      : isMeSelectedInChips
+        ? "추가됨"
+        : "추가 가능";
+
     return (
       <>
         <div ref={dropdownRef} className="relative w-full" data-testid="people-split-buttons">
@@ -407,23 +429,47 @@ export function PeopleDropdown({
             <button
               type="button"
               onClick={() => handleSplitClick("me")}
-              className="flex-1 flex items-center justify-center gap-1.5 rounded-full text-sm font-medium transition-all px-3 min-h-[44px]
-                bg-gradient-to-r from-cyan-600/30 to-blue-600/30 border border-cyan-500/50 text-cyan-400 hover:from-cyan-500/40 hover:to-blue-500/40"
+              className={`relative flex-1 flex items-center justify-center gap-1.5 rounded-full text-sm font-medium transition-all px-3 min-h-[44px]
+                ${isMeSelectedInChips && isMeCreated
+                  ? "bg-gradient-to-r from-cyan-500/40 to-blue-500/40 border border-cyan-400/60 text-cyan-300"
+                  : "bg-gradient-to-r from-cyan-600/30 to-blue-600/30 border border-cyan-500/50 text-cyan-400 hover:from-cyan-500/40 hover:to-blue-500/40"
+                }`}
               data-testid="button-people-me"
             >
               <User className="w-3.5 h-3.5" />
               <span>{dt.btnMe}</span>
+              <span
+                className={`text-[10px] ${isMeSelectedInChips ? "text-cyan-300" : "text-cyan-500"}`}
+                data-testid="text-me-status"
+              >
+                {meSubText}
+              </span>
             </button>
 
             <button
               type="button"
               onClick={() => handleSplitClick("faves")}
-              className="flex-1 flex items-center justify-center gap-1.5 rounded-full text-sm font-medium transition-all px-3 min-h-[44px]
+              className="relative flex-1 flex items-center justify-center gap-1.5 rounded-full text-sm font-medium transition-all px-3 min-h-[44px]
                 bg-gradient-to-r from-pink-600/30 to-purple-600/30 border border-pink-500/50 text-pink-400 hover:from-pink-500/40 hover:to-purple-500/40"
               data-testid="button-people-fav"
             >
               <Heart className="w-3.5 h-3.5" />
               <span>{dt.btnFav}</span>
+              {remainingToNextFavoriteSlot > 0 ? (
+                <span
+                  className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] flex items-center justify-center rounded-full bg-amber-500/80 text-white text-[10px] font-bold leading-none px-1"
+                  data-testid="badge-fav-remaining"
+                >
+                  {remainingToNextFavoriteSlot}
+                </span>
+              ) : (
+                <span
+                  className="absolute -top-1.5 -right-1.5 min-w-[18px] h-[18px] flex items-center justify-center rounded-full bg-green-500 text-white text-[10px] font-bold leading-none px-1"
+                  data-testid="badge-fav-new"
+                >
+                  +1
+                </span>
+              )}
             </button>
           </div>
 
