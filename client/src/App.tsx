@@ -164,8 +164,15 @@ function MobileHomeRouter() {
 
 function Router() {
   const [location, setLocation] = useLocation();
-  const { isAuthenticated, isLoading, user } = useAuth();
+  const isSharePath = location.startsWith("/share");
+  const { isAuthenticated, isLoading, user } = useAuth({ enabled: !isSharePath });
   const isTablet = useIsTablet();
+
+  useEffect(() => {
+    if (isSharePath) {
+      console.log(`[SHARE][AUTH_SKIP] path=${location} enabled=false`);
+    }
+  }, [isSharePath, location]);
 
   // summonchat.com / mydelu.ai 도메인 체크 - 이 도메인에서는 로그인 없이 바로 SUMMON으로 이동
   const isSummonDomain =
@@ -220,8 +227,7 @@ function Router() {
     isPublicNoSSERoute(window.location.pathname);
 
   useEffect(() => {
-    const layoutType = _isPublicNoSSE ? 'PublicLayout' : 'ChatLayout';
-    console.log(`[SHARE][LAYOUT_DECISION] path=${location} layout=${layoutType}`);
+    console.log(`[SHARE][LAYOUT_DECISION] path=${location} noSSE=${_isPublicNoSSE}`);
     if (_isPublicNoSSE) {
       console.log(`[LAYOUT_SSE] PublicLayout - SSE created = 0`, { path: location });
     }

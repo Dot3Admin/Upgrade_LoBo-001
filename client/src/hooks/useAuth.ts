@@ -2,27 +2,20 @@ import { useQuery } from "@tanstack/react-query";
 import { getQueryFn } from "@/lib/queryClient";
 import type { User } from "@shared/schema";
 
-const SKIP_AUTH_PREFIXES = ["/share"];
-function shouldSkipAuth(): boolean {
-  if (typeof window === 'undefined') return false;
-  const p = window.location.pathname;
-  return SKIP_AUTH_PREFIXES.some(prefix => p.startsWith(prefix));
-}
-
-export function useAuth() {
-  const skip = shouldSkipAuth();
+export function useAuth(options?: { enabled?: boolean }) {
+  const authEnabled = options?.enabled ?? true;
   const { data: user, isLoading } = useQuery<User | null>({
     queryKey: ["/api/user"],
     queryFn: getQueryFn({ on401: "returnNull" }),
-    enabled: !skip,
+    enabled: authEnabled,
     retry: false,
-    staleTime: 5 * 60 * 1000, // 5 minutes
+    staleTime: 5 * 60 * 1000,
     refetchOnWindowFocus: false,
   });
 
   return {
     user,
-    isLoading: skip ? false : isLoading,
+    isLoading: authEnabled ? isLoading : false,
     isAuthenticated: !!user,
   };
 }

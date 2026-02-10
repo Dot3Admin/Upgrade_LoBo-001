@@ -603,7 +603,13 @@ export default function SharePage() {
   const referrerIdRef = useRef<string | null>(null);
   
   useEffect(() => {
-    console.log("[SHARE][BOOT] SharePage v=20260211-2");
+    const clickT = (window as any).__SHARE_CLICK_T;
+    const dt = clickT ? Math.round(performance.now() - clickT) : -1;
+    if (dt >= 0) {
+      console.log(`[SHARE][CLICK_TO_ENTRY] ms=${dt}`);
+      delete (window as any).__SHARE_CLICK_T;
+    }
+    console.log("[SHARE][BOOT] SharePage v=20260211-3");
     console.log(`[CAST][LOAD] start shareId=${shareId}`);
   }, []);
 
