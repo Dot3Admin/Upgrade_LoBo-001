@@ -63,46 +63,45 @@ interface CallNAskRoom {
 function CallNAskRoomsDropdown() {
   const [, setLocation] = useLocation();
   const { toast } = useToast();
-  
-  const { data: rooms, isLoading, error } = useQuery<CallNAskRoom[]>({
-    queryKey: ['/api/callnask/rooms'],
-  });
+  const [isCreating, setIsCreating] = useState(false);
 
-  const cloneMutation = useMutation({
-    mutationFn: async (roomId: number) => {
-      const response = await apiRequest('POST', `/api/callnask/rooms/${roomId}/clone`);
-      return await response.json() as CallNAskRoom;
-    },
-    onSuccess: (newRoom) => {
-      console.log('[✅ CLONE] 새 채팅방 생성 완료:', newRoom);
+  const handleClick = async () => {
+    if (isCreating) return;
+    setIsCreating(true);
+    try {
+      const roomsResponse = await fetch('/api/callnask/rooms');
+      if (!roomsResponse.ok) throw new Error('Failed to load templates');
+      const rooms = await roomsResponse.json();
+      const templates = rooms.filter((room: any) => room.isCallnaskTemplate === true);
+      if (!templates || templates.length === 0) throw new Error('No templates available');
+      const defaultTemplate = templates[0];
+      const cloneResponse = await fetch(`/api/callnask/rooms/${defaultTemplate.id}/clone`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+      });
+      if (!cloneResponse.ok) throw new Error('Failed to create session');
+      const newRoom = await cloneResponse.json();
       setLocation(`/callnask/${newRoom.embedCode}`);
-    },
-    onError: (error: any) => {
-      console.error('[❌ CLONE] 채팅방 복사 실패:', error);
-      const errorMessage = error?.message || '채팅방을 생성하는 중 오류가 발생했습니다.';
+    } catch (err: any) {
       toast({
         title: '오류',
-        description: errorMessage,
+        description: err.message || '세션 생성 중 오류가 발생했습니다.',
         variant: 'destructive',
       });
-    },
-  });
-
-  console.log('[CALLNASK DROPDOWN]', { rooms, isLoading, error });
-
-  // ✅ 템플릿 채팅방만 필터링
-  const templateRooms = rooms?.filter(room => room.isCallnaskTemplate) || [];
+      setIsCreating(false);
+    }
+  };
 
   return (
-    <Link href="/callnask">
-      <Button 
-        variant="outline" 
-        className="border-gray-300 hover:bg-gray-50 px-12 py-8 rounded-2xl shadow-lg hover:shadow-xl transition-all duration-300"
-        data-testid="button-summon"
-      >
-        <span className="text-4xl font-semibold">myDelu</span>
-      </Button>
-    </Link>
+    <Button 
+      variant="outline" 
+      className="border-gray-300 hover:bg-gray-50 px-12 py-8 rounded-2xl shadow-lg hover:shadow-xl transition-all duration-300"
+      data-testid="button-summon"
+      onClick={handleClick}
+      disabled={isCreating}
+    >
+      <span className="text-4xl font-semibold">{isCreating ? '준비 중...' : 'myDelu'}</span>
+    </Button>
   );
 }
 
