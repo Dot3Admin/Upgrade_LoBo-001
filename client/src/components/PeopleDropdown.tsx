@@ -821,25 +821,12 @@ export function PeopleDropdown({
             >
               <Heart className="w-3.5 h-3.5 flex-shrink-0" />
               <span>{dt.btnFav}</span>
-              {remainingToNextFavoriteSlot > 0 && (
-                <span
-                  className={`text-[10px] font-bold px-1.5 py-0.5 rounded-sm ${
-                    favFullyDone
-                      ? "text-slate-500 bg-slate-700/50"
-                      : "text-amber-400 bg-amber-500/20"
-                  }`}
-                  title={dt.unlockRemainingLong.replace("{n}", String(remainingToNextFavoriteSlot))}
-                  data-testid="badge-fav-remaining"
-                >
-                  {remainingToNextFavoriteSlot}
-                </span>
-              )}
-              {remainingToNextFavoriteSlot === 0 && canAddFavorite && (
+              {availableFavSlots > 0 && (
                 <span
                   className="text-[10px] font-bold text-green-400 bg-green-500/20 px-1.5 py-0.5 rounded-sm"
-                  data-testid="badge-fav-new"
+                  data-testid="badge-fav-available"
                 >
-                  {dt.unlockBadge}
+                  {availableFavSlots}
                 </span>
               )}
               <ChevronDown className={`w-3 h-3 flex-shrink-0 transition-transform ${isOpen && splitClickSource === "faves" ? "rotate-180" : ""}`} />
