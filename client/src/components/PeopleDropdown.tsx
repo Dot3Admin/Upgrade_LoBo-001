@@ -354,27 +354,27 @@ export function PeopleDropdown({
       return;
     }
     if (hasMe) {
-      if (import.meta.env.DEV) console.log(`${logTag} me_already_added skip_toggle`);
+      if (import.meta.env.DEV) console.log(`[PEOPLE_SELECT] action=add_already_present name=나`);
       setIsOpen(false);
       return;
     }
     onToggleMe();
-    if (import.meta.env.DEV) console.log(`${logTag} add_character id=me name=나`);
+    if (import.meta.env.DEV) console.log(`[PEOPLE_SELECT] action=add_success name=나`);
     setIsOpen(false);
-  }, [hasPersona, hasMe, onEditMe, onToggleMe, logTag]);
+  }, [hasPersona, hasMe, onEditMe, onToggleMe]);
 
   const handleFavRowClick = useCallback(
     (fav: FavoriteCharacter) => {
       if (isFavInChips(fav)) {
-        if (import.meta.env.DEV) console.log(`${logTag} fav_already_added id=${fav.id} name=${fav.name} skip_toggle`);
+        if (import.meta.env.DEV) console.log(`[PEOPLE_SELECT] action=add_already_present name=${fav.name}`);
         setIsOpen(false);
         return;
       }
       onToggleFavorite(fav);
-      if (import.meta.env.DEV) console.log(`${logTag} add_character id=${fav.id} name=${fav.name}`);
+      if (import.meta.env.DEV) console.log(`[PEOPLE_SELECT] action=add_success name=${fav.name}`);
       setIsOpen(false);
     },
-    [onToggleFavorite, isFavInChips, logTag],
+    [onToggleFavorite, isFavInChips],
   );
 
   const handleEditClick = useCallback(
@@ -551,12 +551,12 @@ export function PeopleDropdown({
         return;
       }
       if (hasMe) {
-        if (import.meta.env.DEV) console.log(`${logTag} me_already_added skip_toggle`);
+        if (import.meta.env.DEV) console.log(`[PEOPLE_SELECT] action=add_already_present name=나`);
         setIsOpen(false);
         return;
       }
       onToggleMe();
-      if (import.meta.env.DEV) console.log(`${logTag} add_character id=me name=나`);
+      if (import.meta.env.DEV) console.log(`[PEOPLE_SELECT] action=add_success name=나`);
       setIsOpen(false);
     };
 
