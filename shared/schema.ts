@@ -3894,6 +3894,7 @@ export const shareSnapshots = pgTable("share_snapshots", {
   featuredAt: timestamp("featured_at", { withTimezone: true }),
   featuredNote: text("featured_note"),
   featuredLang: varchar("featured_lang", { length: 2 }).default("en").notNull(),
+  contentLang: varchar("content_lang", { length: 2 }).default("en").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
   expiresAt: timestamp("expires_at", { withTimezone: true }),
 }, (table) => ({
@@ -3903,6 +3904,7 @@ export const shareSnapshots = pgTable("share_snapshots", {
   authorIdIdx: index("share_snapshots_author_id_idx").on(table.authorId),
   featuredIdx: index("share_snapshots_featured_idx").on(table.isFeatured),
   featuredLangOrderIdx: index("share_snapshots_featured_lang_order_idx").on(table.featuredLang, table.featuredOrder),
+  contentLangPublicIdx: index("share_snapshots_content_lang_public_idx").on(table.isPublic, table.contentLang, table.createdAt),
 }));
 
 export const insertShareSnapshotSchema = createInsertSchema(shareSnapshots).omit({
