@@ -19,6 +19,7 @@ import {
 import { correctParticlesForNames } from "@shared/koreanParticles";
 import { lockScroll, unlockScroll } from "@shared/scrollLock";
 import { FeaturedBottomSheet } from "@/components/FeaturedBottomSheet";
+import { SampleStoryModal } from "@/components/SampleStoryModal";
 
 type DetailSettings = {
   relationship: string | null;
@@ -211,6 +212,7 @@ export function MyDeluHome({
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const [openDropdown, setOpenDropdown] = useState<string | null>(null);
   const [isBottomSheetOpen, setIsBottomSheetOpen] = useState(false);
+  const [isSampleStoryOpen, setIsSampleStoryOpen] = useState(false);
   const [bottomSheetOptions, setBottomSheetOptions] = useState<{options: any[], value: string | null, onChange: (v: string) => void, label: string} | null>(null);
   const settingsScrollRef = useRef<HTMLDivElement>(null);
   const charInputRef = useRef<HTMLInputElement>(null);
@@ -1214,6 +1216,17 @@ export function MyDeluHome({
         </div>
       </div>
 
+      <div className="flex justify-center pb-2">
+        <button
+          type="button"
+          onClick={() => setIsSampleStoryOpen(true)}
+          className="text-xs text-white/30 hover:text-white/50 transition-colors py-2 px-4"
+          data-testid="button-sample-story"
+        >
+          📖 {t("callnask:myDeluHome.sampleStoryButton", { defaultValue: "이런 이야기가 나와요" })}
+        </button>
+      </div>
+
       {/* V658: 하단 CTA - Apple HIG 44px+ 터치 타겟 */}
       <div 
         className="fixed bottom-0 left-0 right-0 z-40 bg-[#151733] flex transition-all duration-200"
@@ -1334,6 +1347,7 @@ export function MyDeluHome({
       )}
 
       <FeaturedBottomSheet isAdultOn={isAdultOn} />
+      <SampleStoryModal isOpen={isSampleStoryOpen} onClose={() => setIsSampleStoryOpen(false)} />
     </div>
   );
 }
