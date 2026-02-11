@@ -21418,7 +21418,7 @@ Respond in JSON format:
           createdAt: shareSnapshots.createdAt,
         })
         .from(shareSnapshots)
-        .where(eq(shareSnapshots.isPublic, true))
+        .where(and(eq(shareSnapshots.isPublic, true), eq(shareSnapshots.contentLang, lang)))
         .orderBy(desc(shareSnapshots.createdAt))
         .limit(50);
 
@@ -21520,7 +21520,7 @@ Respond in JSON format:
         };
       });
 
-      console.log(`[FEATURED][ADMIN_LIST] lang=${lang} count=${featured.length} recent=${recentPublic.length}`);
+      console.log(`[ADMIN][LIST] lang=${lang} featured=${featured.length} recentPublic=${recentPublic.length}`);
       return res.json({
         featured: formatItems(featured),
         recentPublic: formatItems(recentPublic),
