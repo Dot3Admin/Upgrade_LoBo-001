@@ -43,12 +43,14 @@ export default function AdminFeatured() {
   const handleLangChange = (lang: string) => {
     setSelectedLang(lang);
     localStorage.setItem(LS_KEY, lang);
+    console.log("[LANG_SWITCH] setLang", lang);
     console.log(`[ADMIN_UI][LANG] set lang=${lang}`);
   };
 
   const fetchList = useCallback(async () => {
     setLoading(true);
     const adminUrl = `/api/admin/featured/list?lang=${selectedLang}`;
+    console.log("[FEATURED_ADMIN_UI] lang=", selectedLang, "url=", adminUrl);
     console.log(`[LANG][FETCH] admin-featured-list url=${adminUrl}`);
     try {
       const res = await fetch(adminUrl, { credentials: "include" });
@@ -82,6 +84,7 @@ export default function AdminFeatured() {
       root.style.height = "auto";
     }
     console.log("[ADMIN_UI][BOOT] AdminFeatured v=20260211-3");
+    console.log("[LANG_RENDER] currentLang", selectedLang);
   }, []);
 
   useEffect(() => {
@@ -176,6 +179,7 @@ export default function AdminFeatured() {
   };
 
   const openPreview = (item: FeaturedItem) => {
+    console.log("[FEATURED_ADMIN_PREVIEW_UI] lang=", selectedLang, "shareId=", item.shareId);
     console.log(`[ADMIN_UI][PREVIEW] open shareId=${item.shareId} len=${(item.openingPreview || '').length}`);
     setPreviewItem(item);
   };

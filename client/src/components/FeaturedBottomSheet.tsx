@@ -70,7 +70,7 @@ export function FeaturedBottomSheet({ isAdultOn = false }: FeaturedBottomSheetPr
 
     const lang = resolveLang();
     const url = `/api/featured?lang=${lang}`;
-    console.log(`[FEATURED_UI][FETCH] lang=${lang}`);
+    console.log("[FEATURED_UI] lang=", lang, "url=", url);
     console.log(`[LANG][FETCH] featured url=${url}`);
     fetch(url)
       .then(r => r.json())
