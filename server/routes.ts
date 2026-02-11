@@ -20819,6 +20819,16 @@ Respond in JSON format:
     try {
       const { embedCode, groupChatId, title, rawTitle, rawTitleCharacters, messages, speakerChips, metadata, createdBy, authorId, characterMetadata } = req.body;
       
+
+      const langFromBody = req.body.lang;
+      const langFromAccept = (() => {
+        const ah = req.headers["accept-language"];
+        if (!ah || typeof ah !== "string") return null;
+        const first = ah.split(",")[0]?.split("-")[0]?.trim().toLowerCase();
+        return first || null;
+      })();
+      const contentLangSource = langFromBody ? "body" : langFromAccept ? "header" : "default";
+      const contentLang = normalizeLang(langFromBody || langFromAccept || "en");
       console.log('[🎬 SHARE] 스냅샷 저장 요청:', { 
         embedCode, 
         groupChatId, 
@@ -21076,9 +21086,11 @@ Respond in JSON format:
             characterMetadata: processedCharacterMetadata,
             storyTemplate: storyTemplate,  // 익명화된 템플릿 (리캐스팅용)
             isAnonymized: processedCharacterMetadata !== null && storyTemplate !== null,
+            contentLang,
           })
           .where(eq(shareSnapshots.id, existingSnapshot.id));
         console.log('[🔄 SHARE] 기존 스냅샷 업데이트:', { shareId, id: existingSnapshot.id });
+        console.log(`[SNAPSHOT][UPDATE] shareId=${shareId} contentLang=${contentLang} source=${contentLangSource}`);
       } else {
         // 새 스냅샷 생성
         shareId = crypto.randomUUID();
@@ -21103,9 +21115,11 @@ Respond in JSON format:
           isAnonymized: processedCharacterMetadata !== null && storyTemplate !== null,
           createdBy: createdBy || 'anonymous',
           authorId: validAuthorId,
+          contentLang,
         }).returning();
         
         console.log('[✅ SHARE] 새 스냅샷 저장 완료:', { shareId, id: snapshot.id });
+        console.log(`[SNAPSHOT][CREATE] shareId=${shareId} contentLang=${contentLang} source=${contentLangSource}`);
       }
       
       // V2.0: 작가 등록/업데이트 (새 작품일 때만 카운트 증가)
