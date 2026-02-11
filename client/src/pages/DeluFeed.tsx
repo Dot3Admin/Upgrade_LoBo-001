@@ -2,6 +2,7 @@ import { useState, useCallback, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { Heart, Search, Flame, Clock, ArrowLeft } from "lucide-react";
+import { resolveLang } from "@/lib/lang";
 import myDeluTextLogo from "@/assets/mydelu-text.png";
 import myDeluStarsLogo from "@/assets/mydelu-stars.png";
 import DeluCastingBar from "@/components/DeluCastingBar";
@@ -169,10 +170,12 @@ export default function DeluFeed() {
   const { data, isLoading } = useQuery<FeedResponse>({
     queryKey: ['/api/feed', { sort: sortMap[filter], page, search: searchQuery }],
     queryFn: async () => {
+      const lang = resolveLang();
       const params = new URLSearchParams({
         sort: sortMap[filter],
         page: String(page),
         limit: '20',
+        lang,
         ...(searchQuery.trim() ? { search: searchQuery.trim() } : {}),
       });
       const res = await fetch(`/api/feed?${params}`);
