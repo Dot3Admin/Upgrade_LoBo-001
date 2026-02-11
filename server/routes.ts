@@ -21611,11 +21611,14 @@ Respond in JSON format:
   // GET /api/feed - 델루 피드 (공개 게시판)
   app.get('/api/feed', async (req, res) => {
     try {
+      const langRaw = (req.query.lang as string) || null;
+      const langNorm = langRaw ? normalizeLang(langRaw) : null;
       const sort = (req.query.sort as string) || 'popular';
       const page = Math.max(1, parseInt(req.query.page as string) || 1);
       const limit = Math.min(50, Math.max(1, parseInt(req.query.limit as string) || 20));
       const search = (req.query.search as string) || '';
       const offset = (page - 1) * limit;
+      console.log(`[FEED][GET] langRaw=${langRaw} langNorm=${langNorm} sort=${sort} page=${page}`);
 
       let orderClause;
       if (sort === 'latest') {
@@ -21639,12 +21642,17 @@ Respond in JSON format:
           metadata: shareSnapshots.metadata,
           authorId: shareSnapshots.authorId,
           isAnonymized: shareSnapshots.isAnonymized,
+          contentLang: shareSnapshots.contentLang,
         })
         .from(shareSnapshots)
         .where(and(...conditions))
         .orderBy(orderClause)
         .limit(limit)
         .offset(offset);
+
+      const langDist: Record<string, number> = {};
+      for (const r of items) { const cl = (r as any).contentLang || 'unknown'; langDist[cl] = (langDist[cl] || 0) + 1; }
+      console.log(`[FEED][LANG_DIST]`, JSON.stringify({ total: items.length, dist: langDist, sample: items.slice(0,3).map(r => ({ id: r.shareId, contentLang: (r as any).contentLang })) }));
 
       const [{ count: totalCount }] = await db
         .select({ count: sql<number>`count(*)::int` })
