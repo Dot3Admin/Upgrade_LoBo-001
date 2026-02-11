@@ -48,8 +48,10 @@ export default function AdminFeatured() {
 
   const fetchList = useCallback(async () => {
     setLoading(true);
+    const adminUrl = `/api/admin/featured/list?lang=${selectedLang}`;
+    console.log(`[LANG][FETCH] admin-featured-list url=${adminUrl}`);
     try {
-      const res = await fetch(`/api/admin/featured/list?lang=${selectedLang}`, { credentials: "include" });
+      const res = await fetch(adminUrl, { credentials: "include" });
       if (res.status === 401 || res.status === 403) {
         console.log("[ADMIN_UI][FEATURED] unauthorized -> redirect");
         setLocation("/admin/login");

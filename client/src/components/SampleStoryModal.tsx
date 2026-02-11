@@ -22,9 +22,11 @@ export function SampleStoryModal({ isOpen, onClose }: SampleStoryModalProps) {
     setLoading(true);
     setError(false);
     const lang = resolveLang();
+    const url = `/api/sample-story?lang=${lang}`;
     console.log(`[SAMPLE_UI][FETCH] lang=${lang}`);
+    console.log(`[LANG][FETCH] sample-story url=${url}`);
     try {
-      const res = await fetch(`/api/sample-story?lang=${lang}`);
+      const res = await fetch(url);
       if (!res.ok) throw new Error(`status=${res.status}`);
       const json: SampleStoryData = await res.json();
       console.log(`[SAMPLE_UI][OK] lang=${json.lang} len=${json.body?.length || 0}`);

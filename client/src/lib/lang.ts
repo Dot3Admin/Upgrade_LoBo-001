@@ -60,3 +60,5 @@ export function resolveLang(): string {
   console.log(`[LANG][RESOLVE] raw=${raw || 'none'} -> lang=${fallback} source=${source || 'default'}`);
   return fallback;
 }
+
+export const getActiveLang = resolveLang;

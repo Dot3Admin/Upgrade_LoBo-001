@@ -69,8 +69,10 @@ export function FeaturedBottomSheet({ isAdultOn = false }: FeaturedBottomSheetPr
     }
 
     const lang = resolveLang();
+    const url = `/api/featured?lang=${lang}`;
     console.log(`[FEATURED_UI][FETCH] lang=${lang}`);
-    fetch(`/api/featured?lang=${lang}`)
+    console.log(`[LANG][FETCH] featured url=${url}`);
+    fetch(url)
       .then(r => r.json())
       .then(data => {
         if (data.items && data.items.length > 0) {
