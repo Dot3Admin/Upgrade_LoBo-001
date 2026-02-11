@@ -21689,6 +21689,7 @@ Respond in JSON format:
         authorId: shareSnapshots.authorId,
         isAnonymized: shareSnapshots.isAnonymized,
         contentLang: shareSnapshots.contentLang,
+        characterMetadata: shareSnapshots.characterMetadata,
       };
 
       let items = await db
@@ -21724,9 +21725,16 @@ Respond in JSON format:
 
       const feedItems = items.map(item => {
         const meta = (item.metadata || {}) as Record<string, any>;
+        const charMeta = Array.isArray(item.characterMetadata) ? item.characterMetadata as any[] : [];
+        let feedTitle = meta.anonymizedTitle || item.title || '제목 없음';
+        if (charMeta.length > 0) {
+          feedTitle = anonymizeStoryTextForStorage(feedTitle, charMeta);
+        } else {
+          feedTitle = feedTitle.replace(/나\(([^)]+)\)/g, '{{CHAR_1}}');
+        }
         return {
           shareId: item.shareId,
-          title: meta.anonymizedTitle || item.title || '제목 없음',
+          title: feedTitle,
           genre: meta.genre || 'romance',
           penName: meta.penName || '익명 작가',
           likeCount: item.likeCount || 0,
@@ -21850,14 +21858,25 @@ Respond in JSON format:
       }
 
       const ms = Date.now() - previewStart;
-      console.log(`[CAST][PREVIEW_API] shareId=${shareId} ms=${ms} chars=${openingPreview.length} charMeta=${(snapshot.characterMetadata as any[])?.length || 0}`);
+      const castCharMeta = Array.isArray(snapshot.characterMetadata) ? snapshot.characterMetadata as any[] : [];
+      let castTitle = meta.anonymizedTitle || snapshot.title || '제목 없음';
+      let castPreview = openingPreview;
+      if (castCharMeta.length > 0) {
+        castTitle = anonymizeStoryTextForStorage(castTitle, castCharMeta);
+        castPreview = anonymizeStoryTextForStorage(castPreview, castCharMeta);
+      } else {
+        castTitle = castTitle.replace(/나\(([^)]+)\)/g, '{{CHAR_1}}');
+        castPreview = castPreview.replace(/나\(([^)]+)\)/g, '{{CHAR_1}}');
+      }
+
+      console.log(`[CAST][PREVIEW_API] shareId=${shareId} ms=${ms} chars=${castPreview.length} charMeta=${castCharMeta.length}`);
 
       res.json({
         shareId: snapshot.shareId,
-        title: meta.anonymizedTitle || snapshot.title || '제목 없음',
+        title: castTitle,
         genre: meta.genre || 'romance',
         isAdult: meta.isAdult === true || meta.isAdult === 'true',
-        openingPreview,
+        openingPreview: castPreview,
         isAnonymized: snapshot.isAnonymized || false,
         characterMetadata: snapshot.characterMetadata || null,
         authorNickname,
