@@ -33,7 +33,16 @@ import { generateRelationshipMatrix, CharacterInfo } from "./relationshipMatrix"
 import { createAssistantForRoom, appendMessageToThread } from "./assistantManager";
 import { createHash } from 'crypto';
 import type { Agent, CharacterMetadata } from '@shared/schema';
-import { agentDocumentChunks, documents, insertAgentCanonSchema, insertAgentHumorSchema, groupChatAgents, groupChats, guestSessions, guestAnalytics, insertGuestSessionSchema, insertGuestAnalyticsSchema, users, groupChatUserAgentSettings, agentStats, characterSpeakingPatterns, tokenUsage, groupChatMessages, agentCanon, agentHumor, summonAnalytics, summonSessions, ghostUsers, bets, newsOdds, priceHistory, insertGhostUserSchema, insertBetSchema, type GhostUser, type Bet, type NewsOdds, avatarAssets, characterProfiles, provokerItems, messageLikes, shareSnapshots, insertShareSnapshotSchema, summonAuthors, insertSummonAuthorSchema, summonReactions, summonFollows, aiUsageLogs } from '@shared/schema';
+import { agentDocumentChunks, documents, insertAgentCanonSchema, insertAgentHumorSchema, groupChatAgents, groupChats, guestSessions, guestAnalytics, insertGuestSessionSchema, insertGuestAnalyticsSchema, users, groupChatUserAgentSettings, agentStats, characterSpeakingPatterns, tokenUsage, groupChatMessages, agentCanon, agentHumor, summonAnalytics, summonSessions, ghostUsers, bets, newsOdds, priceHistory, insertGhostUserSchema, insertBetSchema, type GhostUser, type Bet, type NewsOdds, avatarAssets, characterProfiles, provokerItems, messageLikes, shareSnapshots, insertShareSnapshotSchema, summonAuthors, insertSummonAuthorSchema, summonReactions, summonFollows, aiUsageLogs, sampleStories } from '@shared/schema';
+
+const ALLOWED_LANGS = new Set(['ko', 'en', 'ja', 'zh', 'es', 'pt', 'ru', 'hi', 'th', 'ph']);
+function normalizeLang(input: unknown): string {
+  if (typeof input !== 'string') return 'en';
+  const lc = input.toLowerCase().trim();
+  const lang = ALLOWED_LANGS.has(lc) ? lc : 'en';
+  if (lc !== lang) console.log(`[LANG] normalize input=${lc} -> ${lang}`);
+  return lang;
+}
 import { anonymizeStoryText, extractNameVariationsFromContent } from '@shared/characterAnonymizer';
 import { db } from './db';
 import { findKpopGroup, getGroupMembers, isKpopGroupName, MAX_STORY_MEMBERS, type KpopMember } from '@shared/kpopGroups';
@@ -21207,8 +21216,9 @@ Respond in JSON format:
   app.get('/api/featured', async (req, res) => {
     try {
       const limit = Math.min(20, Math.max(1, parseInt(req.query.limit as string) || 10));
+      const lang = normalizeLang(req.query.lang);
 
-      const items = await db
+      let items = await db
         .select({
           shareId: shareSnapshots.shareId,
           title: shareSnapshots.title,
@@ -21221,10 +21231,34 @@ Respond in JSON format:
         .from(shareSnapshots)
         .where(and(
           eq(shareSnapshots.isPublic, true),
-          eq(shareSnapshots.isFeatured, true)
+          eq(shareSnapshots.isFeatured, true),
+          eq(shareSnapshots.featuredLang, lang)
         ))
         .orderBy(desc(shareSnapshots.featuredOrder), desc(shareSnapshots.createdAt))
         .limit(limit);
+
+      let fallback = false;
+      if (items.length === 0 && lang !== 'en') {
+        fallback = true;
+        items = await db
+          .select({
+            shareId: shareSnapshots.shareId,
+            title: shareSnapshots.title,
+            metadata: shareSnapshots.metadata,
+            messages: shareSnapshots.messages,
+            createdAt: shareSnapshots.createdAt,
+            featuredOrder: shareSnapshots.featuredOrder,
+            featuredNote: shareSnapshots.featuredNote,
+          })
+          .from(shareSnapshots)
+          .where(and(
+            eq(shareSnapshots.isPublic, true),
+            eq(shareSnapshots.isFeatured, true),
+            eq(shareSnapshots.featuredLang, 'en')
+          ))
+          .orderBy(desc(shareSnapshots.featuredOrder), desc(shareSnapshots.createdAt))
+          .limit(limit);
+      }
 
       function pubExtractText(content: any): string {
         if (typeof content === 'string') return content;
@@ -21324,7 +21358,7 @@ Respond in JSON format:
         };
       });
 
-      console.log(`[FEATURED][PUBLIC_GET] count=${feedItems.length} limit=${limit}`);
+      console.log(`[FEATURED][PUBLIC_GET] lang=${lang} fallback=${fallback} count=${feedItems.length} limit=${limit}`);
       return res.json({ items: feedItems });
     } catch (error: any) {
       console.error('[FEATURED][PUBLIC_GET_ERR]', error.message);
@@ -21335,6 +21369,7 @@ Respond in JSON format:
   // --- GET /api/admin/featured/list (requireAdmin) ---
   app.get('/api/admin/featured/list', requireAdmin, async (req, res) => {
     try {
+      const lang = normalizeLang(req.query.lang);
       const featured = await db
         .select({
           id: shareSnapshots.id,
@@ -21346,12 +21381,13 @@ Respond in JSON format:
           featuredOrder: shareSnapshots.featuredOrder,
           featuredAt: shareSnapshots.featuredAt,
           featuredNote: shareSnapshots.featuredNote,
+          featuredLang: shareSnapshots.featuredLang,
           viewCount: shareSnapshots.viewCount,
           likeCount: shareSnapshots.likeCount,
           createdAt: shareSnapshots.createdAt,
         })
         .from(shareSnapshots)
-        .where(eq(shareSnapshots.isFeatured, true))
+        .where(and(eq(shareSnapshots.isFeatured, true), eq(shareSnapshots.featuredLang, lang)))
         .orderBy(desc(shareSnapshots.featuredOrder), desc(shareSnapshots.createdAt));
 
       const recentPublic = await db
@@ -21470,7 +21506,7 @@ Respond in JSON format:
         };
       });
 
-      console.log(`[FEATURED][ADMIN_LIST] featured=${featured.length} recent=${recentPublic.length}`);
+      console.log(`[FEATURED][ADMIN_LIST] lang=${lang} count=${featured.length} recent=${recentPublic.length}`);
       return res.json({
         featured: formatItems(featured),
         recentPublic: formatItems(recentPublic),
@@ -21484,7 +21520,7 @@ Respond in JSON format:
   // --- POST /api/admin/featured/set (requireAdmin) ---
   app.post('/api/admin/featured/set', requireAdmin, async (req, res) => {
     try {
-      const { shareId, isFeatured, featuredOrder, featuredNote } = req.body;
+      const { shareId, isFeatured, featuredOrder, featuredNote, featuredLang: reqLang } = req.body;
       if (!shareId) {
         return res.status(400).json({ ok: false, message: 'shareId is required' });
       }
@@ -21499,9 +21535,11 @@ Respond in JSON format:
         return res.status(404).json({ ok: false, message: 'Snapshot not found' });
       }
 
+      const lang = normalizeLang(reqLang);
       const updateData: any = {
         isFeatured: isFeatured === true,
         featuredOrder: typeof featuredOrder === 'number' ? featuredOrder : 0,
+        featuredLang: lang,
       };
       if (featuredNote !== undefined) {
         updateData.featuredNote = featuredNote;
@@ -21515,11 +21553,44 @@ Respond in JSON format:
         .set(updateData)
         .where(eq(shareSnapshots.shareId, shareId));
 
-      console.log(`[ADMIN][FEATURED_SET] shareId=${shareId} isFeatured=${isFeatured} order=${featuredOrder}`);
+      console.log(`[FEATURED][ADMIN_SET] lang=${lang} shareId=${shareId} action=${isFeatured ? 'add' : 'remove'} success=true`);
       return res.json({ ok: true, shareId, isFeatured: updateData.isFeatured, featuredOrder: updateData.featuredOrder });
     } catch (error: any) {
       console.error('[ADMIN][FEATURED_SET_ERR]', error.message);
       return res.status(500).json({ ok: false, message: 'Featured 설정 실패' });
+    }
+  });
+
+  // --- GET /api/sample-story (public) ---
+  app.get('/api/sample-story', async (req, res) => {
+    try {
+      const lang = normalizeLang(req.query.lang);
+      let [row] = await db
+        .select({ lang: sampleStories.lang, title: sampleStories.title, body: sampleStories.body })
+        .from(sampleStories)
+        .where(eq(sampleStories.lang, lang))
+        .limit(1);
+
+      let fallback = false;
+      if (!row && lang !== 'en') {
+        fallback = true;
+        [row] = await db
+          .select({ lang: sampleStories.lang, title: sampleStories.title, body: sampleStories.body })
+          .from(sampleStories)
+          .where(eq(sampleStories.lang, 'en'))
+          .limit(1);
+      }
+
+      if (!row) {
+        console.log(`[SAMPLE_STORY] lang=${lang} hit=false fallback=${fallback}`);
+        return res.status(404).json({ message: 'No sample story found' });
+      }
+
+      console.log(`[SAMPLE_STORY] lang=${lang} hit=${!fallback} fallback=${fallback}`);
+      return res.json({ lang: row.lang, title: row.title, body: row.body });
+    } catch (error: any) {
+      console.error('[SAMPLE_STORY_ERR]', error.message);
+      return res.status(500).json({ message: 'Sample story 조회 실패' });
     }
   });
 
