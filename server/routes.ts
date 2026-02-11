@@ -21509,6 +21509,11 @@ Respond in JSON format:
         const meta = (item.metadata || {}) as Record<string, any>;
         const { preview: openingPreview, from: previewFrom } = extractOpeningPreview(item);
         console.log(`[FEATURED][PREVIEW_EXTRACT] shareId=${item.shareId} len=${openingPreview.length} from=${previewFrom}`);
+        const _cLang = item.contentLang || (item as any).content_lang || 'unknown';
+        const _fLang = item.featuredLang || (item as any).featured_lang || 'none';
+        console.log(`[ADMIN_PREVIEW][SRC] shareId=${item.shareId} title=${(meta.anonymizedTitle || item.title || '').slice(0,40)} contentLang=${_cLang} featuredLang=${_fLang}`);
+        const _guessLang = /[가-힣]/.test(openingPreview) ? 'ko' : /[぀-ゟ゠-ヿ一-鿿]/.test(openingPreview) ? 'ja' : 'en';
+        console.log(`[ADMIN_PREVIEW][OPENING] src=${previewFrom} len=${openingPreview.length} langGuess=${_guessLang} sample="${openingPreview.slice(0,30)}"`);
         const { messages: _msgs, ...rest } = item;
         return {
           ...rest,
