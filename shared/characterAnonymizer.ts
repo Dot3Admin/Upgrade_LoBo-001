@@ -837,9 +837,14 @@ export function anonymizeStoryText(text: string, characterMetadata: CharacterMet
 }
 
 /**
- * V685: Storage-mode anonymization — self-insert("나") 캐릭터의 actualNameInStory도
+ * V685: Storage-mode anonymization — self-insert("나") 캐릭터 실명을
  * {{CHAR_N}} 토큰으로 치환. Featured/Admin 등 독자 입력 없이 표시되는 곳에서 실명 노출 방지.
  * 기존 anonymizeStoryText()는 view-time용으로 그대로 유지.
+ *
+ * V686: 오탐 방지 — 후보를 "확정 값"만 사용:
+ *   - originalName 괄호 안: 나(윤 용기) → "윤 용기" + "윤용기"
+ *   - traitDescription: 위 확정 후보와 중복 시에만 보강
+ *   - actualNameInStory / displayName / nameVariations 사용 금지 (휴리스틱 오탐 위험)
  */
 export function anonymizeStoryTextForStorage(text: string, characterMetadata: CharacterMetadata[]): string {
   let result = anonymizeStoryText(text, characterMetadata);
@@ -853,42 +858,53 @@ export function anonymizeStoryTextForStorage(text: string, characterMetadata: Ch
         namesToReplace.push(n);
       }
     };
+
     const origMatch = ((char as any).originalName || '').match(/[나me]\(([^)]+)\)/i);
     if (origMatch) {
       const extracted = origMatch[1].trim();
       addName(extracted);
-      addName(extracted.replace(/\s+/g, ''));
+      const noSpace = extracted.replace(/\s+/g, '');
+      if (noSpace !== extracted) addName(noSpace);
     }
+
     const trait = (char as any).traitDescription;
     if (trait && trait.length >= 2 && trait !== '나' && trait.toLowerCase() !== 'me') {
-      addName(trait);
-      addName(trait.replace(/\s+/g, ''));
-    }
-    if (char.actualNameInStory && char.actualNameInStory.length >= 3) {
-      addName(char.actualNameInStory);
-    }
-    if (char.nameVariations) {
-      for (const v of char.nameVariations) {
-        if (v && v !== '나' && v.toLowerCase() !== 'me' && v.length >= 2) addName(v);
+      const traitNoSpace = trait.replace(/\s+/g, '');
+      const alreadyConfirmed = namesToReplace.some(n =>
+        n === trait || n === traitNoSpace ||
+        trait.includes(n) || traitNoSpace.includes(n.replace(/\s+/g, ''))
+      );
+      if (alreadyConfirmed) {
+        addName(trait);
+        if (traitNoSpace !== trait) addName(traitNoSpace);
       }
-    }
-    if (char.displayName && char.displayName !== '나' && char.displayName.toLowerCase() !== 'me' && char.displayName.length >= 2) {
-      addName(char.displayName);
     }
 
     namesToReplace.sort((a, b) => b.length - a.length);
 
+    console.log(`[ANON_STORAGE] charKey=${char.charKey} candidates=[${namesToReplace.join(', ')}]`);
+
     const token = `{{${char.charKey}}}`;
+    let replacedCount = 0;
     for (const name of namesToReplace) {
-      if (name.length < 2) continue;
-      const regex = buildMemberRegex(name);
+      const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const regex = new RegExp(escaped, 'g');
+      const before = result;
       result = result.replace(regex, token);
+      if (result !== before) replacedCount++;
     }
 
     const selfTitlePatternKo = /나\(([^)]+)\)/g;
+    const beforeKo = result;
     result = result.replace(selfTitlePatternKo, token);
+    if (result !== beforeKo) replacedCount++;
+
     const selfTitlePatternEn = /\bme\(([^)]+)\)/gi;
+    const beforeEn = result;
     result = result.replace(selfTitlePatternEn, token);
+    if (result !== beforeEn) replacedCount++;
+
+    console.log(`[ANON_STORAGE] charKey=${char.charKey} replacedCount=${replacedCount}`);
   }
 
   return result;
