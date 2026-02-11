@@ -837,6 +837,64 @@ export function anonymizeStoryText(text: string, characterMetadata: CharacterMet
 }
 
 /**
+ * V685: Storage-mode anonymization — self-insert("나") 캐릭터의 actualNameInStory도
+ * {{CHAR_N}} 토큰으로 치환. Featured/Admin 등 독자 입력 없이 표시되는 곳에서 실명 노출 방지.
+ * 기존 anonymizeStoryText()는 view-time용으로 그대로 유지.
+ */
+export function anonymizeStoryTextForStorage(text: string, characterMetadata: CharacterMetadata[]): string {
+  let result = anonymizeStoryText(text, characterMetadata);
+
+  for (const char of characterMetadata) {
+    if (!char.isSelfInsert) continue;
+
+    const namesToReplace: string[] = [];
+    const addName = (n: string | undefined | null) => {
+      if (n && n !== '나' && n.toLowerCase() !== 'me' && n.length >= 2 && !namesToReplace.includes(n)) {
+        namesToReplace.push(n);
+      }
+    };
+    const origMatch = ((char as any).originalName || '').match(/[나me]\(([^)]+)\)/i);
+    if (origMatch) {
+      const extracted = origMatch[1].trim();
+      addName(extracted);
+      addName(extracted.replace(/\s+/g, ''));
+    }
+    const trait = (char as any).traitDescription;
+    if (trait && trait.length >= 2 && trait !== '나' && trait.toLowerCase() !== 'me') {
+      addName(trait);
+      addName(trait.replace(/\s+/g, ''));
+    }
+    if (char.actualNameInStory && char.actualNameInStory.length >= 3) {
+      addName(char.actualNameInStory);
+    }
+    if (char.nameVariations) {
+      for (const v of char.nameVariations) {
+        if (v && v !== '나' && v.toLowerCase() !== 'me' && v.length >= 2) addName(v);
+      }
+    }
+    if (char.displayName && char.displayName !== '나' && char.displayName.toLowerCase() !== 'me' && char.displayName.length >= 2) {
+      addName(char.displayName);
+    }
+
+    namesToReplace.sort((a, b) => b.length - a.length);
+
+    const token = `{{${char.charKey}}}`;
+    for (const name of namesToReplace) {
+      if (name.length < 2) continue;
+      const regex = buildMemberRegex(name);
+      result = result.replace(regex, token);
+    }
+
+    const selfTitlePatternKo = /나\(([^)]+)\)/g;
+    result = result.replace(selfTitlePatternKo, token);
+    const selfTitlePatternEn = /\bme\(([^)]+)\)/gi;
+    result = result.replace(selfTitlePatternEn, token);
+  }
+
+  return result;
+}
+
+/**
  * 익명화된 템플릿 텍스트에서 캐릭터 키를 새 이름으로 치환 (독자용)
  * @param templateText 익명화된 템플릿 ({{CHAR_N}} 포함)
  * @param nameMap 캐릭터 키 → 새 이름 매핑 (예: { "CHAR_1": "철수", "CHAR_2": "영희" })

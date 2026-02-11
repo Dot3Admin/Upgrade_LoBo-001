@@ -44,7 +44,7 @@ function normalizeLang(input: unknown): string {
   if (lc !== lang) console.log(`[LANG] normalize input=${lc} -> ${lang}`);
   return lang;
 }
-import { anonymizeStoryText, extractNameVariationsFromContent } from '@shared/characterAnonymizer';
+import { anonymizeStoryText, anonymizeStoryTextForStorage, extractNameVariationsFromContent } from '@shared/characterAnonymizer';
 import { db } from './db';
 import { findKpopGroup, getGroupMembers, isKpopGroupName, MAX_STORY_MEMBERS, type KpopMember } from '@shared/kpopGroups';
 import { eq, and, desc, sql, gte, lt, isNotNull, like, ne, ilike } from 'drizzle-orm';
@@ -21029,12 +21029,12 @@ Respond in JSON format:
           }
           
           // 타이틀 익명화
-          anonymizedTitle = anonymizeStoryText(title || 'SUMMON 대화', processedCharacterMetadata);
+          anonymizedTitle = anonymizeStoryTextForStorage(title || 'SUMMON 대화', processedCharacterMetadata);
           
           // storyTemplate 생성 (익명화된 전체 텍스트)
           const anonymizedParts = messages.map((msg: any, idx: number) => {
-            const anonymizedContent = msg.content ? anonymizeStoryText(msg.content, processedCharacterMetadata!) : '';
-            const senderKey = msg.senderName ? anonymizeStoryText(msg.senderName, processedCharacterMetadata!) : '';
+            const anonymizedContent = msg.content ? anonymizeStoryTextForStorage(msg.content, processedCharacterMetadata!) : '';
+            const senderKey = msg.senderName ? anonymizeStoryTextForStorage(msg.senderName, processedCharacterMetadata!) : '';
             return `[MSG_${idx}]${senderKey}:::${anonymizedContent}`;
           });
           storyTemplate = anonymizedParts.join('\n---MSG_SEP---\n');
@@ -21245,6 +21245,7 @@ Respond in JSON format:
           createdAt: shareSnapshots.createdAt,
           featuredOrder: shareSnapshots.featuredOrder,
           featuredNote: shareSnapshots.featuredNote,
+          characterMetadata: shareSnapshots.characterMetadata,
         })
         .from(shareSnapshots)
         .where(and(
@@ -21267,6 +21268,7 @@ Respond in JSON format:
             createdAt: shareSnapshots.createdAt,
             featuredOrder: shareSnapshots.featuredOrder,
             featuredNote: shareSnapshots.featuredNote,
+            characterMetadata: shareSnapshots.characterMetadata,
           })
           .from(shareSnapshots)
           .where(and(
@@ -21361,17 +21363,28 @@ Respond in JSON format:
 
       const feedItems = items.map(item => {
         const meta = (item.metadata || {}) as Record<string, any>;
-        const { preview: openingPreview, from: previewFrom } = pubExtractPreview(item);
-        console.log(`[FEATURED][PREVIEW_EXTRACT_PUBLIC] shareId=${item.shareId} len=${openingPreview.length} from=${previewFrom}${previewFrom === 'none' ? ` reason=plot:${!!(meta.scenarioContext?.plot)},msgs:${Array.isArray(item.messages) ? item.messages.length : 0}` : ''}`);
-        console.log(`[FEATURED][PUBLIC_PREVIEW_SAMPLE] shareId=${item.shareId} sample=${openingPreview.slice(0,120)} hasCharToken=${/\{\{CHAR_/.test(openingPreview)}`);
+        const charMeta = (item.characterMetadata || meta.characterMetadata || []) as any[];
+        const { preview: openingPreviewRaw, from: previewFrom } = pubExtractPreview(item);
+
+        let safeTitle = meta.anonymizedTitle || item.title || '제목 없음';
+        let safePreview = openingPreviewRaw;
+        if (charMeta.length > 0) {
+          safeTitle = anonymizeStoryTextForStorage(safeTitle, charMeta);
+          safePreview = anonymizeStoryTextForStorage(safePreview, charMeta);
+        } else {
+          safeTitle = safeTitle.replace(/나\(([^)]+)\)/g, '{{CHAR_1}}');
+          safePreview = safePreview.replace(/나\(([^)]+)\)/g, '{{CHAR_1}}');
+        }
+
+        console.log(`[FEATURED][PREVIEW_EXTRACT_PUBLIC] shareId=${item.shareId} len=${safePreview.length} from=${previewFrom}${previewFrom === 'none' ? ` reason=plot:${!!(meta.scenarioContext?.plot)},msgs:${Array.isArray(item.messages) ? item.messages.length : 0}` : ''}`);
         return {
           shareId: item.shareId,
-          title: meta.anonymizedTitle || item.title || '제목 없음',
+          title: safeTitle,
           genre: meta.genre || 'romance',
           penName: meta.penName || '익명 작가',
           isAdult: meta.isAdult === true || meta.isAdult === 'true',
           createdAt: item.createdAt,
-          openingPreview,
+          openingPreview: safePreview,
           featuredNote: item.featuredNote,
         };
       });
@@ -21401,6 +21414,7 @@ Respond in JSON format:
           featuredNote: shareSnapshots.featuredNote,
           featuredLang: shareSnapshots.featuredLang,
           contentLang: shareSnapshots.contentLang,
+          characterMetadata: shareSnapshots.characterMetadata,
           viewCount: shareSnapshots.viewCount,
           likeCount: shareSnapshots.likeCount,
           createdAt: shareSnapshots.createdAt,
@@ -21419,6 +21433,7 @@ Respond in JSON format:
           messages: shareSnapshots.messages,
           featuredOrder: shareSnapshots.featuredOrder,
           contentLang: shareSnapshots.contentLang,
+          characterMetadata: shareSnapshots.characterMetadata,
           viewCount: shareSnapshots.viewCount,
           likeCount: shareSnapshots.likeCount,
           createdAt: shareSnapshots.createdAt,
@@ -21513,21 +21528,31 @@ Respond in JSON format:
 
       const formatItems = (items: any[]) => items.map((item, idx) => {
         const meta = (item.metadata || {}) as Record<string, any>;
-        const { preview: openingPreview, from: previewFrom } = extractOpeningPreview(item);
-        console.log(`[FEATURED][PREVIEW_EXTRACT] shareId=${item.shareId} len=${openingPreview.length} from=${previewFrom}`);
+        const charMeta = (item.characterMetadata || meta.characterMetadata || []) as any[];
+        const { preview: openingPreviewRaw, from: previewFrom } = extractOpeningPreview(item);
+
+        let safeTitle = meta.anonymizedTitle || item.title || '제목 없음';
+        let safePreview = openingPreviewRaw;
+        if (charMeta.length > 0) {
+          safeTitle = anonymizeStoryTextForStorage(safeTitle, charMeta);
+          safePreview = anonymizeStoryTextForStorage(safePreview, charMeta);
+        } else {
+          safeTitle = safeTitle.replace(/나\(([^)]+)\)/g, '{{CHAR_1}}');
+          safePreview = safePreview.replace(/나\(([^)]+)\)/g, '{{CHAR_1}}');
+        }
+
+        console.log(`[FEATURED][PREVIEW_EXTRACT] shareId=${item.shareId} len=${safePreview.length} from=${previewFrom}`);
         const _cLang = item.contentLang || (item as any).content_lang || 'unknown';
         const _fLang = item.featuredLang || (item as any).featured_lang || 'none';
-        console.log(`[ADMIN_PREVIEW][SRC] shareId=${item.shareId} title=${(meta.anonymizedTitle || item.title || '').slice(0,40)} contentLang=${_cLang} featuredLang=${_fLang}`);
-        const _guessLang = /[가-힣]/.test(openingPreview) ? 'ko' : /[぀-ゟ゠-ヿ一-鿿]/.test(openingPreview) ? 'ja' : 'en';
-        console.log(`[ADMIN_PREVIEW][OPENING] src=${previewFrom} len=${openingPreview.length} langGuess=${_guessLang} sample="${openingPreview.slice(0,30)}"`);
-        const { messages: _msgs, ...rest } = item;
+        console.log(`[ADMIN_PREVIEW][SRC] shareId=${item.shareId} title=${safeTitle.slice(0,40)} contentLang=${_cLang} featuredLang=${_fLang}`);
+        const { messages: _msgs, characterMetadata: _cm, ...rest } = item;
         return {
           ...rest,
-          title: meta.anonymizedTitle || item.title || '제목 없음',
+          title: safeTitle,
           genre: meta.genre || 'romance',
           penName: meta.penName || '익명 작가',
           isAdult: !!meta.isAdult,
-          openingPreview,
+          openingPreview: safePreview,
         };
       });
 
