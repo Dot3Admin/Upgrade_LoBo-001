@@ -1,7 +1,13 @@
 import { useState, useEffect, useCallback } from "react";
 import { useLocation } from "wouter";
-import { Star, LogOut, RefreshCw, Eye, ExternalLink, ChevronUp, ChevronDown, X, Plus, Minus } from "lucide-react";
+import { Star, LogOut, RefreshCw, Eye, ExternalLink, ChevronUp, ChevronDown, X, Plus, Minus, Globe } from "lucide-react";
 import { forceUnlockScroll } from "@shared/scrollLock";
+
+const ADMIN_LANGS = ['en','ko','ja','zh','es','pt','ru','hi','th','ph'] as const;
+const LANG_LABELS: Record<string, string> = {
+  en: 'EN', ko: 'KO', ja: 'JA', zh: 'ZH', es: 'ES', pt: 'PT', ru: 'RU', hi: 'HI', th: 'TH', ph: 'PH',
+};
+const LS_KEY = 'admin_featured_lang';
 
 interface FeaturedItem {
   id: number;
@@ -23,6 +29,10 @@ interface FeaturedItem {
 
 export default function AdminFeatured() {
   const [, setLocation] = useLocation();
+  const [selectedLang, setSelectedLang] = useState<string>(() => {
+    const stored = localStorage.getItem(LS_KEY);
+    return stored && (ADMIN_LANGS as readonly string[]).includes(stored) ? stored : 'en';
+  });
   const [featured, setFeatured] = useState<FeaturedItem[]>([]);
   const [recentPublic, setRecentPublic] = useState<FeaturedItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -30,10 +40,16 @@ export default function AdminFeatured() {
   const [toast, setToast] = useState<string | null>(null);
   const [previewItem, setPreviewItem] = useState<FeaturedItem | null>(null);
 
+  const handleLangChange = (lang: string) => {
+    setSelectedLang(lang);
+    localStorage.setItem(LS_KEY, lang);
+    console.log(`[ADMIN_UI][LANG] set lang=${lang}`);
+  };
+
   const fetchList = useCallback(async () => {
     setLoading(true);
     try {
-      const res = await fetch("/api/admin/featured/list", { credentials: "include" });
+      const res = await fetch(`/api/admin/featured/list?lang=${selectedLang}`, { credentials: "include" });
       if (res.status === 401 || res.status === 403) {
         console.log("[ADMIN_UI][FEATURED] unauthorized -> redirect");
         setLocation("/admin/login");
@@ -42,13 +58,13 @@ export default function AdminFeatured() {
       const data = await res.json();
       setFeatured(data.featured || []);
       setRecentPublic(data.recentPublic || []);
-      console.log(`[ADMIN_UI][FEATURED] loaded featured=${(data.featured || []).length} recent=${(data.recentPublic || []).length}`);
+      console.log(`[ADMIN_UI][FEATURED] loaded lang=${selectedLang} featured=${(data.featured || []).length} recent=${(data.recentPublic || []).length}`);
     } catch {
       setToast("목록 로드 실패");
     } finally {
       setLoading(false);
     }
-  }, [setLocation]);
+  }, [setLocation, selectedLang]);
 
   useEffect(() => {
     forceUnlockScroll("ADMIN_FEATURED");
@@ -89,6 +105,7 @@ export default function AdminFeatured() {
           shareId,
           isFeatured,
           featuredOrder: isFeatured ? order : 0,
+          featuredLang: selectedLang,
         }),
         credentials: "include",
       });
@@ -132,13 +149,13 @@ export default function AdminFeatured() {
         fetch("/api/admin/featured/set", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ shareId, isFeatured: true, featuredOrder: newOrderCurrent }),
+          body: JSON.stringify({ shareId, isFeatured: true, featuredOrder: newOrderCurrent, featuredLang: selectedLang }),
           credentials: "include",
         }),
         fetch("/api/admin/featured/set", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ shareId: featured[swapIdx].shareId, isFeatured: true, featuredOrder: newOrderSwap }),
+          body: JSON.stringify({ shareId: featured[swapIdx].shareId, isFeatured: true, featuredOrder: newOrderSwap, featuredLang: selectedLang }),
           credentials: "include",
         }),
       ]);
@@ -335,6 +352,25 @@ export default function AdminFeatured() {
               로그아웃
             </button>
           </div>
+        </div>
+
+        <div className="flex items-center gap-2 mb-5 flex-wrap">
+          <Globe className="w-4 h-4 text-white/40 flex-shrink-0" />
+          {ADMIN_LANGS.map((lang) => (
+            <button
+              key={lang}
+              onClick={() => handleLangChange(lang)}
+              className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                selectedLang === lang
+                  ? 'bg-[#B56BFF] text-white shadow-lg shadow-[#B56BFF]/30'
+                  : 'bg-white/5 text-white/40 hover:bg-white/10 hover:text-white/60'
+              }`}
+              data-testid={`button-lang-${lang}`}
+            >
+              {LANG_LABELS[lang]}
+            </button>
+          ))}
+          <span className="ml-2 text-[11px] text-white/30">현재 언어: {selectedLang.toUpperCase()}</span>
         </div>
 
         {loading ? (
