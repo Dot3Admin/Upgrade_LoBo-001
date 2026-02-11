@@ -21618,7 +21618,6 @@ Respond in JSON format:
       const limit = Math.min(50, Math.max(1, parseInt(req.query.limit as string) || 20));
       const search = (req.query.search as string) || '';
       const offset = (page - 1) * limit;
-      console.log(`[FEED][GET] langRaw=${langRaw} langNorm=${langNorm} sort=${sort} page=${page}`);
 
       let orderClause;
       if (sort === 'latest') {
@@ -21627,32 +21626,60 @@ Respond in JSON format:
         orderClause = desc(shareSnapshots.viewCount);
       }
 
-      const conditions: any[] = [eq(shareSnapshots.isPublic, true)];
+      const baseConditions: any[] = [eq(shareSnapshots.isPublic, true)];
       if (search.trim()) {
-        conditions.push(ilike(shareSnapshots.title, `%${search.trim()}%`));
+        baseConditions.push(ilike(shareSnapshots.title, `%${search.trim()}%`));
       }
 
-      const items = await db
-        .select({
-          shareId: shareSnapshots.shareId,
-          title: shareSnapshots.title,
-          likeCount: shareSnapshots.likeCount,
-          viewCount: shareSnapshots.viewCount,
-          createdAt: shareSnapshots.createdAt,
-          metadata: shareSnapshots.metadata,
-          authorId: shareSnapshots.authorId,
-          isAnonymized: shareSnapshots.isAnonymized,
-          contentLang: shareSnapshots.contentLang,
-        })
+      let fallbackUsed = false;
+      let activeLang = langNorm;
+
+      const buildConditions = (lang: string | null) => {
+        const c = [...baseConditions];
+        if (lang) c.push(eq(shareSnapshots.contentLang, lang));
+        return c;
+      };
+
+      let conditions = buildConditions(activeLang);
+      console.log(`[FEED][GET] langRaw=${langRaw} langNorm=${langNorm} sort=${sort} page=${page} fallbackUsed=${fallbackUsed}`);
+
+      const selectFields = {
+        shareId: shareSnapshots.shareId,
+        title: shareSnapshots.title,
+        likeCount: shareSnapshots.likeCount,
+        viewCount: shareSnapshots.viewCount,
+        createdAt: shareSnapshots.createdAt,
+        metadata: shareSnapshots.metadata,
+        authorId: shareSnapshots.authorId,
+        isAnonymized: shareSnapshots.isAnonymized,
+        contentLang: shareSnapshots.contentLang,
+      };
+
+      let items = await db
+        .select(selectFields)
         .from(shareSnapshots)
         .where(and(...conditions))
         .orderBy(orderClause)
         .limit(limit)
         .offset(offset);
 
+      if (items.length === 0 && activeLang && activeLang !== 'en') {
+        fallbackUsed = true;
+        activeLang = 'en';
+        conditions = buildConditions(activeLang);
+        console.log(`[FEED][FALLBACK] lang=${langNorm} -> en (0 results for original lang)`);
+        items = await db
+          .select(selectFields)
+          .from(shareSnapshots)
+          .where(and(...conditions))
+          .orderBy(orderClause)
+          .limit(limit)
+          .offset(offset);
+      }
+
       const langDist: Record<string, number> = {};
       for (const r of items) { const cl = (r as any).contentLang || 'unknown'; langDist[cl] = (langDist[cl] || 0) + 1; }
-      console.log(`[FEED][LANG_DIST]`, JSON.stringify({ total: items.length, dist: langDist, sample: items.slice(0,3).map(r => ({ id: r.shareId, contentLang: (r as any).contentLang })) }));
+      console.log(`[FEED][LANG_DIST]`, JSON.stringify({ total: items.length, dist: langDist, fallbackUsed, sample: items.slice(0,3).map(r => ({ id: r.shareId, contentLang: (r as any).contentLang })) }));
 
       const [{ count: totalCount }] = await db
         .select({ count: sql<number>`count(*)::int` })
