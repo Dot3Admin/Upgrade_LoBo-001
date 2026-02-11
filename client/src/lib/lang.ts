@@ -4,6 +4,7 @@ type SupportedLang = typeof SUPPORTED_LANGS[number];
 const LANG_SET = new Set<string>(SUPPORTED_LANGS);
 
 const SPECIAL_MAP: Record<string, SupportedLang> = {
+  jp: 'ja',
   fil: 'ph',
   tl: 'ph',
 };

@@ -46,7 +46,7 @@ interface FeaturedBottomSheetProps {
 }
 
 export function FeaturedBottomSheet({ isAdultOn = false }: FeaturedBottomSheetProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [, navigate] = useLocation();
   const [items, setItems] = useState<FeaturedItem[]>([]);
   const [isVisible, setIsVisible] = useState(false);
@@ -68,9 +68,12 @@ export function FeaturedBottomSheet({ isAdultOn = false }: FeaturedBottomSheetPr
       return;
     }
 
-    const lang = resolveLang();
+    const rawI18nLang = (i18n.language || '').split('-')[0].toLowerCase();
+    const i18nLangMap: Record<string, string> = { jp: 'ja', fil: 'ph', tl: 'ph' };
+    const i18nLang = i18nLangMap[rawI18nLang] || rawI18nLang;
+    const lang = ['ko','en','ja','zh','es','pt','ru','hi','th','ph'].includes(i18nLang) ? i18nLang : resolveLang();
     const url = `/api/featured?lang=${lang}`;
-    console.log("[FEATURED_UI] lang=", lang, "url=", url);
+    console.log("[FEATURED_UI] lang=", lang, "i18nLang=", i18nLang, "url=", url);
     console.log(`[LANG][FETCH] featured url=${url}`);
     fetch(url)
       .then(r => r.json())
@@ -87,7 +90,7 @@ export function FeaturedBottomSheet({ isAdultOn = false }: FeaturedBottomSheetPr
         }
       })
       .catch(() => {});
-  }, [isAdultOn]);
+  }, [isAdultOn, i18n.language]);
 
   const handleClose = useCallback(() => {
     setIsAnimating(false);

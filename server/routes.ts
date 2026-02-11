@@ -36,9 +36,10 @@ import type { Agent, CharacterMetadata } from '@shared/schema';
 import { agentDocumentChunks, documents, insertAgentCanonSchema, insertAgentHumorSchema, groupChatAgents, groupChats, guestSessions, guestAnalytics, insertGuestSessionSchema, insertGuestAnalyticsSchema, users, groupChatUserAgentSettings, agentStats, characterSpeakingPatterns, tokenUsage, groupChatMessages, agentCanon, agentHumor, summonAnalytics, summonSessions, ghostUsers, bets, newsOdds, priceHistory, insertGhostUserSchema, insertBetSchema, type GhostUser, type Bet, type NewsOdds, avatarAssets, characterProfiles, provokerItems, messageLikes, shareSnapshots, insertShareSnapshotSchema, summonAuthors, insertSummonAuthorSchema, summonReactions, summonFollows, aiUsageLogs, sampleStories } from '@shared/schema';
 
 const ALLOWED_LANGS = new Set(['ko', 'en', 'ja', 'zh', 'es', 'pt', 'ru', 'hi', 'th', 'ph']);
+const LANG_ALIAS: Record<string, string> = { jp: 'ja', fil: 'ph', tl: 'ph' };
 function normalizeLang(input: unknown): string {
   if (typeof input !== 'string') return 'en';
-  const lc = input.toLowerCase().trim();
+  const lc = LANG_ALIAS[input.toLowerCase().trim()] || input.toLowerCase().trim();
   const lang = ALLOWED_LANGS.has(lc) ? lc : 'en';
   if (lc !== lang) console.log(`[LANG] normalize input=${lc} -> ${lang}`);
   return lang;
@@ -21399,6 +21400,7 @@ Respond in JSON format:
           featuredAt: shareSnapshots.featuredAt,
           featuredNote: shareSnapshots.featuredNote,
           featuredLang: shareSnapshots.featuredLang,
+          contentLang: shareSnapshots.contentLang,
           viewCount: shareSnapshots.viewCount,
           likeCount: shareSnapshots.likeCount,
           createdAt: shareSnapshots.createdAt,
@@ -21416,6 +21418,7 @@ Respond in JSON format:
           isFeatured: shareSnapshots.isFeatured,
           messages: shareSnapshots.messages,
           featuredOrder: shareSnapshots.featuredOrder,
+          contentLang: shareSnapshots.contentLang,
           viewCount: shareSnapshots.viewCount,
           likeCount: shareSnapshots.likeCount,
           createdAt: shareSnapshots.createdAt,
