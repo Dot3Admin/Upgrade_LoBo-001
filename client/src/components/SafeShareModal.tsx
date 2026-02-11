@@ -1,4 +1,5 @@
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
+import { resolveLang } from '@/lib/lang';
 import { motion } from 'framer-motion';
 import { Copy, Check, AlertTriangle, Loader2 } from 'lucide-react';
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from '@/components/ui/dialog';
@@ -138,6 +139,7 @@ export function SafeShareModal({
           },
           createdBy: "guest",
           authorId: authorUuid,
+          lang: resolveLang(),
           // V644: 익명화 데이터 추가 - 서버에서 storyTemplate 자동 생성
           characterMetadata,
         }),

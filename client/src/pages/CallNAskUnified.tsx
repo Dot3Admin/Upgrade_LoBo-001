@@ -1,3 +1,4 @@
+import { resolveLang } from "@/lib/lang";
 import {
   useState,
   useEffect,
@@ -9916,6 +9917,7 @@ export default function CallNAskUnified({
             },
             createdBy: "guest",
             authorId: authorUuid,
+            lang: resolveLang(),
           }),
         });
 
@@ -10136,6 +10138,7 @@ export default function CallNAskUnified({
             },
             createdBy: guestToken || "anonymous",
             authorId: ensureAuthorUuid(),
+            lang: resolveLang(),
             // 🛡️ V537: 익명화 데이터
             isAnonymized,
             storyTemplate: storyTemplate || undefined,

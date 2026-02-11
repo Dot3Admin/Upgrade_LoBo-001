@@ -2,6 +2,7 @@ const __sharePageChunkT0 = performance.now();
 console.log("[CAST][CHUNK] SharePage module executed", { t: __sharePageChunkT0 });
 
 import { useParams, useLocation } from "wouter";
+import { resolveLang } from "@/lib/lang";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -668,6 +669,7 @@ export default function SharePage() {
               },
               createdBy: "guest",
               authorId: authorUuid,
+              lang: resolveLang(),
               characterMetadata,
             }),
           });
