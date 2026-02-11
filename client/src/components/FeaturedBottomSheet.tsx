@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useLocation } from "wouter";
 import { X, Star, ChevronRight, EyeOff } from "lucide-react";
 import { replaceAliasTokens } from "@/lib/aliasTokens";
+import { resolveLang } from "@/lib/lang";
 
 interface FeaturedItem {
   shareId: string;
@@ -67,7 +68,9 @@ export function FeaturedBottomSheet({ isAdultOn = false }: FeaturedBottomSheetPr
       return;
     }
 
-    fetch("/api/featured")
+    const lang = resolveLang();
+    console.log(`[FEATURED_UI][FETCH] lang=${lang}`);
+    fetch(`/api/featured?lang=${lang}`)
       .then(r => r.json())
       .then(data => {
         if (data.items && data.items.length > 0) {
