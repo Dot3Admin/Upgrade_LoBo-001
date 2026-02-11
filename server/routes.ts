@@ -9828,6 +9828,7 @@ ${jsonKeys.map((k: string) => `  "${k}": "..."`).join(',\n')}
           reqId: titleReqId
         });
         scenarioData.title = titleResult.finalTitle;
+        console.log(`[TITLE_GEN] reqId=${titleReqId} lang=${languageCode || 'ko'} title="${titleResult.finalTitle}"`);
         console.log(`[SUGGEST_TITLE_SET] finalTitle="${titleResult.finalTitle}" source="titleGenerator" reqId=${titleReqId}`);
       }
       
@@ -20829,6 +20830,8 @@ Respond in JSON format:
       })();
       const contentLangSource = langFromBody ? "body" : langFromAccept ? "header" : "default";
       const contentLang = normalizeLang(langFromBody || langFromAccept || "en");
+      const _titleLangGuess = /[\uAC00-\uD7A3]/.test(title || '') ? 'ko' : /[\u3040-\u309F\u30A0-\u30FF]/.test(title || '') ? 'ja' : 'en';
+      console.log(`[SNAPSHOT][CREATE] contentLang=${contentLang} contentLangSource=${contentLangSource} titleLangGuess=${_titleLangGuess} title="${(title || '').slice(0,40)}"`);
       console.log('[🎬 SHARE] 스냅샷 저장 요청:', { 
         embedCode, 
         groupChatId, 
