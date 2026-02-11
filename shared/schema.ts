@@ -3893,14 +3893,16 @@ export const shareSnapshots = pgTable("share_snapshots", {
   featuredOrder: integer("featured_order").default(0).notNull(),
   featuredAt: timestamp("featured_at", { withTimezone: true }),
   featuredNote: text("featured_note"),
+  featuredLang: varchar("featured_lang", { length: 2 }).default("en").notNull(),
   createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
-  expiresAt: timestamp("expires_at", { withTimezone: true }), // 선택적 만료 시간
+  expiresAt: timestamp("expires_at", { withTimezone: true }),
 }, (table) => ({
   shareIdIdx: uniqueIndex("share_snapshots_share_id_idx").on(table.shareId),
   embedCodeIdx: index("share_snapshots_embed_code_idx").on(table.embedCode),
   createdAtIdx: index("share_snapshots_created_at_idx").on(table.createdAt),
   authorIdIdx: index("share_snapshots_author_id_idx").on(table.authorId),
   featuredIdx: index("share_snapshots_featured_idx").on(table.isFeatured),
+  featuredLangOrderIdx: index("share_snapshots_featured_lang_order_idx").on(table.featuredLang, table.featuredOrder),
 }));
 
 export const insertShareSnapshotSchema = createInsertSchema(shareSnapshots).omit({
@@ -4075,3 +4077,26 @@ export const insertAiUsageLogSchema = createInsertSchema(aiUsageLogs).omit({
 
 export type AiUsageLog = typeof aiUsageLogs.$inferSelect;
 export type InsertAiUsageLog = z.infer<typeof insertAiUsageLogSchema>;
+
+// ============================================================
+// 📖 Sample Stories - Language-specific featured story samples
+// ============================================================
+export const sampleStories = pgTable("sample_stories", {
+  id: serial("id").primaryKey(),
+  lang: varchar("lang", { length: 2 }).notNull().default("en"),
+  title: text("title").notNull(),
+  body: text("body").notNull(),
+  createdAt: timestamp("created_at", { withTimezone: true }).defaultNow().notNull(),
+  updatedAt: timestamp("updated_at", { withTimezone: true }).defaultNow().notNull(),
+}, (table) => ({
+  langUniqueIdx: uniqueIndex("sample_stories_lang_unique_idx").on(table.lang),
+}));
+
+export const insertSampleStorySchema = createInsertSchema(sampleStories).omit({
+  id: true,
+  createdAt: true,
+  updatedAt: true,
+});
+
+export type SampleStory = typeof sampleStories.$inferSelect;
+export type InsertSampleStory = z.infer<typeof insertSampleStorySchema>;
