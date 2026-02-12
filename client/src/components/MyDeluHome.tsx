@@ -544,17 +544,17 @@ export function MyDeluHome({
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, [isCharSettingsDropdownOpen]);
 
-  const charSettingsI18n: Record<string, { createMe: string; createFave: string }> = {
-    ko: { createMe: "나 만들기", createFave: "최애 만들기" },
-    en: { createMe: "Create Me", createFave: "Create Favorite" },
-    ja: { createMe: "自分を作る", createFave: "推しを作る" },
-    zh: { createMe: "创建自己", createFave: "创建最爱" },
-    es: { createMe: "Crear Yo", createFave: "Crear Favorito" },
-    fr: { createMe: "Créer Moi", createFave: "Créer Favori" },
-    de: { createMe: "Mich erstellen", createFave: "Favorit erstellen" },
-    pt: { createMe: "Criar Eu", createFave: "Criar Favorito" },
-    vi: { createMe: "Tạo Tôi", createFave: "Tạo Yêu thích" },
-    th: { createMe: "สร้างฉัน", createFave: "สร้างตัวโปรด" },
+  const charSettingsI18n: Record<string, { createMe: string; editMe: string; createFave: string; editFave: string }> = {
+    ko: { createMe: "나 만들기", editMe: "나 설정", createFave: "최애 만들기", editFave: "최애 설정" },
+    en: { createMe: "Create Me", editMe: "Me Settings", createFave: "Create Favorite", editFave: "Favorite Settings" },
+    ja: { createMe: "自分を作る", editMe: "自分の設定", createFave: "推しを作る", editFave: "推しの設定" },
+    zh: { createMe: "创建自己", editMe: "自己设置", createFave: "创建最爱", editFave: "最爱设置" },
+    es: { createMe: "Crear Yo", editMe: "Mi Configuración", createFave: "Crear Favorito", editFave: "Config. Favorito" },
+    pt: { createMe: "Criar Eu", editMe: "Config. Eu", createFave: "Criar Favorito", editFave: "Config. Favorito" },
+    ph: { createMe: "Gawa Ko", editMe: "Setting Ko", createFave: "Gawa Favorite", editFave: "Setting Favorite" },
+    th: { createMe: "สร้างฉัน", editMe: "ตั้งค่าฉัน", createFave: "สร้างตัวโปรด", editFave: "ตั้งค่าตัวโปรด" },
+    hi: { createMe: "मुझे बनाएं", editMe: "मेरी सेटिंग", createFave: "पसंदीदा बनाएं", editFave: "पसंदीदा सेटिंग" },
+    ru: { createMe: "Создать Меня", editMe: "Настройки Меня", createFave: "Создать Любимого", editFave: "Настройки Любимого" },
   };
   const csLang = charSettingsI18n[rawMeLang] ? rawMeLang : (charSettingsI18n[rawMeLang.split("-")[0]] ? rawMeLang.split("-")[0] : "en");
   const csTexts = charSettingsI18n[csLang] || charSettingsI18n["en"];
@@ -723,7 +723,7 @@ export function MyDeluHome({
                         data-testid="button-create-persona"
                       >
                         <User className="w-4 h-4 text-purple-400" />
-                        <span>{csTexts.createMe}</span>
+                        <span>{hasPersona ? csTexts.editMe : csTexts.createMe}</span>
                       </button>
                       <div style={{ height: "1px", background: "rgba(255,255,255,0.08)" }} />
                       <button
@@ -734,6 +734,7 @@ export function MyDeluHome({
                       >
                         <span className="text-pink-400">★</span>
                         <span>{csTexts.createFave}</span>
+
                       </button>
                     </div>
                   )}
