@@ -65,7 +65,7 @@ function getMarketData(): MarketOverview | null { return null; }
 import { storage } from '../storage.js';
 import { enforcePingPongTurns } from '../utils/v49PingPongGuard.js';
 import PQueue from 'p-queue';
-import { buildFanficPrompt, type FanficOptions } from '../services/fanficPromptBuilder.js';
+import { buildFanficPrompt, buildKeywordControlBlock, type FanficOptions } from '../services/fanficPromptBuilder.js';
 import { tracePrompt } from '../services/promptTrace.js';
 import { 
   buildLiteraryEnrichment, 
@@ -8344,7 +8344,7 @@ export async function generateDebateScenario(
     newsPubDate?: string;    // 📰 Step 202: 뉴스 게시 날짜 (LLM 컨텍스트용)
     isInitialDebate?: boolean; // 🎯 Step 225: 초기 대화 모드 (객관적 요약 + 2개 대립 페르소나)
     deepDiveNodeId?: string; // 🎯 Step 16v2: Single node deep analysis mode
-    scenarioContext?: { time?: string; location?: string; worldview?: string; plot?: string; characters?: string[]; genre?: string; coreSituation?: string; fanficOptions?: FanficOptions; previousSceneLastContent?: string; currentSceneLabel?: string; userPersonaInfo?: string; storySoFar?: string; recentContext?: string; currentSceneNumber?: number; narrativeState?: { eventRegistry?: Record<string, string>; sceneAnchor?: { location?: string; time?: string; isLocked?: boolean }; characterStates?: Record<string, string>; lastUpdatedScene?: number }; userPlotSummary?: string | null; userMustSeeScenes?: string | null; userLocation?: string | null; userEra?: string | null; userTrope?: string | null; userTone?: string | null }; // 🎬 V99.0 + V113.0 + V116.0 + V140.0 + Step1 + V500.0 + V643: Dynamic Context Injection + Character Lockdown + Director's Situation Priority + 5-Tier Fanfic Options + Scene Continuation Context + Phase 5 User Persona + MyDelu User Directives
+    scenarioContext?: { time?: string; location?: string; worldview?: string; plot?: string; characters?: string[]; genre?: string; coreSituation?: string; fanficOptions?: FanficOptions; previousSceneLastContent?: string; currentSceneLabel?: string; userPersonaInfo?: string; storySoFar?: string; recentContext?: string; currentSceneNumber?: number; narrativeState?: { eventRegistry?: Record<string, string>; sceneAnchor?: { location?: string; time?: string; isLocked?: boolean }; characterStates?: Record<string, string>; lastUpdatedScene?: number }; userPlotSummary?: string | null; userMustSeeScenes?: string | null; userLocation?: string | null; userEra?: string | null; userTrope?: string | null; userTone?: string | null; selfKeywords?: string[]; favoriteKeywords?: string[] }; // 🎬 V99.0 + V113.0 + V116.0 + V140.0 + Step1 + V500.0 + V643: Dynamic Context Injection + Character Lockdown + Director's Situation Priority + 5-Tier Fanfic Options + Scene Continuation Context + Phase 5 User Persona + MyDelu User Directives
     onChunk?: (chunk: string) => void; // 🎬 V620.2: 실시간 스트리밍 콜백 - 청크 수신 시 클라이언트에 SSE 전송
   }
 ): Promise<DebateScenario> {
@@ -11152,6 +11152,11 @@ ${isSummonScenario ? `
           console.log(`[🎭 V645] Self-insert character detected: "${selfInsertChar}" - marker instruction added`);
         }
         
+        const keywordBlock = buildKeywordControlBlock(
+          options?.scenarioContext?.selfKeywords,
+          options?.scenarioContext?.favoriteKeywords,
+        );
+        
         const v620CreativePrompt = `
 ═══════════════════════════════════════════════════════════════════════════════
 # V642 AUTONOMOUS CREATIVE FICTION ENGINE
@@ -11163,6 +11168,7 @@ ${isSummonScenario ? `
 - 모든 서술, 대화, 묘사를 ${targetLanguageName}로 작성
 - 언어 혼용 금지
 ${selfInsertMarkerInstruction}
+${keywordBlock}
 
 ## 📏 길이 가이드 (참고용)
 - 충분히 긴 장편 소설 (10000자 이상 권장)
@@ -11313,8 +11319,9 @@ ${searchContext}
             personaIsolationHeader: personaIsolationHeader.length,
             searchContext: searchContext.length,
             selfInsertMarkerInstruction: selfInsertMarkerInstruction.length,
+            keywordBlock: keywordBlock.length,
           };
-          const _v620Skeleton = _promptLen - _sectionLens.dynamicFanficPrompt - _sectionLens.literaryEnrichment - _sectionLens.directorModeHeader - _sectionLens.personaIsolationHeader - _sectionLens.searchContext - _sectionLens.selfInsertMarkerInstruction;
+          const _v620Skeleton = _promptLen - _sectionLens.dynamicFanficPrompt - _sectionLens.literaryEnrichment - _sectionLens.directorModeHeader - _sectionLens.personaIsolationHeader - _sectionLens.searchContext - _sectionLens.selfInsertMarkerInstruction - _sectionLens.keywordBlock;
 
           console.log(`[FIC_PROMPT][FINAL_PAYLOAD] ${JSON.stringify({
             route: '/api/embed/:embedCode/scenario',
@@ -11341,6 +11348,7 @@ ${searchContext}
             usedPersonaIsolationHeader: personaIsolationHeader.length > 0,
             usedSearchContext: searchContext.length > 0,
             usedSelfInsertMarkerInstruction: selfInsertMarkerInstruction.length > 0,
+            usedKeywordBlock: keywordBlock.length > 0,
             languageName: targetLanguageName,
             v684Duplicated: _v684InBuilder && _v684InV620 ? 'YES_BOTH' : _v684InV620 ? 'v620_only' : _v684InBuilder ? 'builder_only' : 'NONE',
           })}`);

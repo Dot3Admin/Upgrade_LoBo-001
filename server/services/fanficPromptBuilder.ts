@@ -1873,3 +1873,65 @@ export const OPTION_LABELS = {
     love_triangle: '💔 삼각관계'
   }
 };
+
+export function normalizeKeywords(raw?: string[]): { raw: string; w: number }[] {
+  if (!raw || raw.length === 0) return [];
+  const counts = new Map<string, number>();
+  for (const kw of raw) {
+    const trimmed = kw.trim();
+    if (!trimmed) continue;
+    counts.set(trimmed, (counts.get(trimmed) || 0) + 1);
+  }
+  return Array.from(counts.entries()).map(([r, c]) => ({
+    raw: r,
+    w: Math.min(c, 3),
+  }));
+}
+
+export function buildKeywordControlBlock(
+  selfKeywords?: string[],
+  favoriteKeywords?: string[],
+): string {
+  const selfNorm = normalizeKeywords(selfKeywords);
+  const favNorm = normalizeKeywords(favoriteKeywords);
+  if (selfNorm.length === 0 && favNorm.length === 0) return '';
+
+  const selfJson = JSON.stringify(selfNorm);
+  const favJson = JSON.stringify(favNorm);
+
+  const block = `
+## 🎛️ PERSONALIZATION KEYWORDS (LANGUAGE-AGNOSTIC CONTROL BLOCK)
+
+You MUST write the story in the target language. The keyword strings below are INPUT ONLY.
+CRITICAL RULE: NEVER output any keyword string verbatim (exact-match) in the story.
+Do NOT frequently reuse these words. Avoid even quoting them. Instead, express them indirectly via:
+- actions, micro-reactions, choices, social dynamics, competence signals, body language,
+- environment details, pacing, and how other characters respond.
+
+If a keyword is a title/role that clashes with the genre/preset (e.g., "CEO" in a school story),
+DO NOT force the title as a direct address. Convert it into an equivalent role-feel:
+- authority/responsibility/competence/wealth/power dynamics,
+- e.g., "CEO" → "student startup founder / scholarship prodigy / club president / internship leader".
+
+Intensity handling (B option):
+- duplicates imply intensity w=1..3.
+- Higher intensity means: show it more often ACROSS SCENES, but still avoid the literal word.
+- Vary the expression each time; do not repeat the same phrasing.
+
+Per-scene usage:
+- pick at most 0~2 traits from SELF and 0~2 traits from FAVORITE to surface in each scene.
+- rotate traits so the story doesn't feel forced.
+
+Safety:
+- If adultContent is not enabled, keep sexual content non-explicit and PG-13.
+
+SELF_KEYWORDS (raw,weight):
+${selfJson}
+
+FAVORITE_KEYWORDS (raw,weight):
+${favJson}
+`;
+
+  console.log(`[🎛️ KEYWORD_BLOCK] selfCount=${selfNorm.length} favCount=${favNorm.length} blockLen=${block.length}`);
+  return block;
+}
