@@ -11287,6 +11287,66 @@ ${searchContext}
         // 🔍 V620 진단 로그: LLM 호출 직전
         console.log(`[FIC_GEN:LLM_CALL] fn=generateContentStream provider=gemini streaming=true`);
         
+        // ═══ STEP5 DIAGNOSTIC: [FIC_PROMPT] 로그 2종 ═══
+        {
+          const _maskNames = (text: string, chars: string[]): string => {
+            let masked = text;
+            for (const c of chars) {
+              if (c === '나' || c === 'me') continue;
+              if (c.startsWith('나(') || c.startsWith('me(')) {
+                const inner = c.slice(c.indexOf('(') + 1, c.lastIndexOf(')'));
+                if (inner) masked = masked.split(inner).join('***');
+                continue;
+              }
+              if (c.length >= 2) masked = masked.split(c).join('***');
+            }
+            return masked;
+          };
+          const _charNames = scenarioCharacters.map((c: any) => typeof c === 'string' ? c : (c.name || c.realName || ''));
+          const _promptLen = actualPromptForCreative.length;
+          const _head200 = _maskNames(actualPromptForCreative.substring(0, 200), _charNames);
+          const _tail200 = _maskNames(actualPromptForCreative.substring(Math.max(0, _promptLen - 200)), _charNames);
+          const _sectionLens = {
+            dynamicFanficPrompt: dynamicFanficPrompt.length,
+            literaryEnrichment: literaryEnrichment.length,
+            directorModeHeader: directorModeHeader.length,
+            personaIsolationHeader: personaIsolationHeader.length,
+            searchContext: searchContext.length,
+            selfInsertMarkerInstruction: selfInsertMarkerInstruction.length,
+          };
+          const _v620Skeleton = _promptLen - _sectionLens.dynamicFanficPrompt - _sectionLens.literaryEnrichment - _sectionLens.directorModeHeader - _sectionLens.personaIsolationHeader - _sectionLens.searchContext - _sectionLens.selfInsertMarkerInstruction;
+
+          console.log(`[FIC_PROMPT][FINAL_PAYLOAD] ${JSON.stringify({
+            route: '/api/embed/:embedCode/scenario',
+            model: modelName,
+            langRaw: options?.languageCode || '(none)',
+            langNorm: sessionLanguage,
+            genre: scenarioGenre,
+            hasSelfInsert,
+            charactersCount: _charNames.length,
+            promptLenChars: _promptLen,
+            approxTokens: Math.ceil(_promptLen / 3.5),
+            sectionLens: _sectionLens,
+            v620Skeleton: _v620Skeleton,
+            head200: _head200,
+            tail200: _tail200,
+          })}`);
+
+          const _v684InBuilder = dynamicFanficPrompt.includes('V684') || dynamicFanficPrompt.includes('380');
+          const _v684InV620 = actualPromptForCreative.includes('V684');
+          console.log(`[FIC_PROMPT][COMPONENTS] ${JSON.stringify({
+            usedDynamicFanficPrompt: dynamicFanficPrompt.length > 0,
+            usedLiteraryEnrichment: literaryEnrichment.length > 0,
+            usedDirectorModeHeader: directorModeHeader.length > 0,
+            usedPersonaIsolationHeader: personaIsolationHeader.length > 0,
+            usedSearchContext: searchContext.length > 0,
+            usedSelfInsertMarkerInstruction: selfInsertMarkerInstruction.length > 0,
+            languageName: targetLanguageName,
+            v684Duplicated: _v684InBuilder && _v684InV620 ? 'YES_BOTH' : _v684InV620 ? 'v620_only' : _v684InBuilder ? 'builder_only' : 'NONE',
+          })}`);
+        }
+        // ═══ END STEP5 DIAGNOSTIC ═══
+        
         tracePrompt(
           {
             routeName: 'creative_fiction_generate',
