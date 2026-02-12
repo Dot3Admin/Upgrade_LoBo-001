@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useCallback, useMemo, type KeyboardEvent, 
 import { useTranslation } from "react-i18next";
 import i18n from "i18next";
 import { X, User, RefreshCw, Settings2, ChevronUp, ChevronDown, Check } from "lucide-react";
-import { PeopleDropdown } from '@/components/PeopleDropdown';
+import { createPortal } from "react-dom";
 import { UnifiedInput } from '@/components/ui/unified-input';
 import type { FavoriteCharacter } from '@/hooks/useUserPersona';
 import { GENRE_PRESETS, getRandomPreset, getNValueForPreset, type GenrePreset } from "@/constants/genrePresets";
@@ -213,6 +213,8 @@ export function MyDeluHome({
   const [openDropdown, setOpenDropdown] = useState<string | null>(null);
   const [isBottomSheetOpen, setIsBottomSheetOpen] = useState(false);
   const [isSampleStoryOpen, setIsSampleStoryOpen] = useState(false);
+  const [isSimpleMeModalOpen, setIsSimpleMeModalOpen] = useState(false);
+  const [simpleMeNameInput, setSimpleMeNameInput] = useState("");
   const [bottomSheetOptions, setBottomSheetOptions] = useState<{options: any[], value: string | null, onChange: (v: string) => void, label: string} | null>(null);
   const settingsScrollRef = useRef<HTMLDivElement>(null);
   const charInputRef = useRef<HTMLInputElement>(null);
@@ -503,6 +505,32 @@ export function MyDeluHome({
     onCreateNovel(characters, preset, storySettings);
   };
 
+  const meI18n: Record<string, { btnLabel: string; modalTitle: string; modalPlaceholder: string; modalDesc: string; modalSave: string }> = {
+    ko: { btnLabel: "+나", modalTitle: "내 이름 입력", modalPlaceholder: "예: 민지", modalDesc: "저장하면 '나'가 등장인물에 추가돼요.", modalSave: "저장" },
+    en: { btnLabel: "+Me", modalTitle: "Enter my name", modalPlaceholder: "e.g. Alex", modalDesc: "Your name will be added as a character.", modalSave: "Save" },
+    ja: { btnLabel: "+自分", modalTitle: "名前を入力", modalPlaceholder: "例: ゆうき", modalDesc: "保存すると「自分」がキャラクターに追加されます。", modalSave: "保存" },
+    zh: { btnLabel: "+我", modalTitle: "输入我的名字", modalPlaceholder: "例: 小明", modalDesc: "保存后「我」将被添加为角色。", modalSave: "保存" },
+    es: { btnLabel: "+Yo", modalTitle: "Ingresa tu nombre", modalPlaceholder: "ej: Alex", modalDesc: "Tu nombre se añadirá como personaje.", modalSave: "Guardar" },
+    fr: { btnLabel: "+Moi", modalTitle: "Entrez votre nom", modalPlaceholder: "ex: Alex", modalDesc: "Votre nom sera ajouté en tant que personnage.", modalSave: "Sauvegarder" },
+    de: { btnLabel: "+Ich", modalTitle: "Gib deinen Namen ein", modalPlaceholder: "z.B. Alex", modalDesc: "Dein Name wird als Charakter hinzugefügt.", modalSave: "Speichern" },
+    pt: { btnLabel: "+Eu", modalTitle: "Digite seu nome", modalPlaceholder: "ex: Alex", modalDesc: "Seu nome será adicionado como personagem.", modalSave: "Salvar" },
+    vi: { btnLabel: "+Tôi", modalTitle: "Nhập tên của bạn", modalPlaceholder: "VD: Minh", modalDesc: "Tên của bạn sẽ được thêm làm nhân vật.", modalSave: "Lưu" },
+    th: { btnLabel: "+ฉัน", modalTitle: "ใส่ชื่อของคุณ", modalPlaceholder: "เช่น: สมชาย", modalDesc: "ชื่อจะถูกเพิ่มเป็นตัวละคร", modalSave: "บันทึก" },
+  };
+  const rawMeLang = i18n.language || "en";
+  const meLang = meI18n[rawMeLang] ? rawMeLang : rawMeLang.split("-")[0];
+  const meTexts = meI18n[meLang] || meI18n["en"];
+
+  const handleSimpleMeSave = () => {
+    const name = simpleMeNameInput.trim();
+    if (!name) return;
+    const meTranslation = t("callnask:characters.me");
+    const newMeLabel = `${meTranslation}(${name})`;
+    setCharacters((prev) => [...prev, newMeLabel]);
+    setSimpleMeNameInput("");
+    setIsSimpleMeModalOpen(false);
+  };
+
   const handleAdultToggleClick = (e: React.MouseEvent) => {
     e.stopPropagation();
     if (onAdultToggle) {
@@ -658,33 +686,25 @@ export function MyDeluHome({
                 className="text-center shadow-[0_6px_16px_rgba(0,0,0,0.35)]"
               />
 
-              {/* 인물 버튼 2개 - 입력 필드 아래 (+ 나 / + 최애) */}
-              <div ref={ctaRef} className="mt-2" onClick={(e) => e.stopPropagation()}>
-                <PeopleDropdown
-                  onToggleMe={() => {
-                    if (!hasPersona) {
-                      onOpenPersonaModal();
-                      return;
-                    }
-                    if (!hasMe && meLabel) {
-                      setCharacters((prev) => [...prev, meLabel]);
-                    }
-                  }}
-                  onToggleFavorite={(fav: FavoriteCharacter) => {
-                    if (!characters.includes(fav.name)) {
-                      setCharacters((prev) => [...prev, fav.name]);
-                    }
-                  }}
-                  onEditMe={() => onOpenPersonaModal()}
-                  onEditFavorite={(fav) => onEditFavorite(fav)}
-                  onAddNewFavorite={() => onAddNewFavorite()}
-                  hasMe={hasMe}
-                  hasPersona={hasPersona}
-                  selectedChips={characters}
-                  personaAlias={userPersona?.alias}
-                  splitMode
-                  logContext="HOME"
-                />
+              {/* V686 Alpha: +나 버튼만 (최소 기능) */}
+              <div ref={ctaRef} className="mt-2 flex justify-center" onClick={(e) => e.stopPropagation()}>
+                <button
+                  type="button"
+                  disabled={hasMe}
+                  onClick={() => setIsSimpleMeModalOpen(true)}
+                  className={`px-4 py-2 rounded-full text-sm font-medium transition-all ${
+                    hasMe
+                      ? "bg-slate-700/50 text-slate-500 cursor-not-allowed"
+                      : "bg-gradient-to-r from-purple-500 to-pink-500 text-white hover:from-purple-600 hover:to-pink-600 shadow-lg"
+                  }`}
+                  style={{ opacity: hasMe ? 0.5 : 1 }}
+                  data-testid="button-add-me-alpha"
+                >
+                  <span className="flex items-center gap-1.5">
+                    <User className="w-4 h-4" />
+                    {meTexts.btnLabel}
+                  </span>
+                </button>
               </div>
               
               {/* 캐릭터 칩들 - 입력 필드 아래 왼쪽 정렬 */}
@@ -841,46 +861,40 @@ export function MyDeluHome({
                   )}
                 </div>
                 
-                {/* 우측: 18+ 토글 스위치 */}
+                {/* V686 Alpha: 18+ 아이콘 (토글) - 행 오른쪽 끝 기준 정렬 */}
                 <button
                   type="button"
                   onClick={handleAdultToggleClick}
-                  className="relative transition-all"
-                  style={{
-                    width: "64px",
-                    height: "32px",
-                    borderRadius: "999px",
-                    background: "rgba(255,255,255,0.95)",
-                    cursor: "pointer",
-                    border: "none",
-                    outline: "none",
-                    boxShadow: "none",
-                    WebkitAppearance: "none",
-                    flexShrink: 0,
-                  }}
+                  className="flex items-center justify-center transition-all flex-shrink-0"
+                  style={{ marginRight: "12px" }}
                   data-testid="button-adult-toggle"
                 >
-                  {!isAdultOn && (
-                    <span className="absolute flex items-center gap-0.5 text-xs font-bold" style={{ color: "#2D8A4E", right: "10px", top: "50%", transform: "translateY(-50%)", zIndex: 1 }}>
-                      17<span style={{ fontSize: "10px" }}>↓</span>
-                    </span>
+                  {isAdultOn ? (
+                    <div
+                      className="flex items-center justify-center"
+                      style={{
+                        width: "36px",
+                        height: "36px",
+                        borderRadius: "50%",
+                        background: "#DC2626",
+                      }}
+                    >
+                      <span style={{ color: "#FFFFFF", fontSize: "13px", fontWeight: 800, lineHeight: 1 }}>18</span>
+                    </div>
+                  ) : (
+                    <div
+                      className="flex items-center justify-center"
+                      style={{
+                        width: "36px",
+                        height: "36px",
+                        borderRadius: "50%",
+                        background: "linear-gradient(135deg, #6366F1, #EC4899)",
+                        border: "2px solid rgba(255,255,255,0.2)",
+                      }}
+                    >
+                      <span style={{ color: "#FFFFFF", fontSize: "11px", fontWeight: 700, lineHeight: 1 }}>18+</span>
+                    </div>
                   )}
-                  {isAdultOn && (
-                    <span className="absolute text-xs font-bold" style={{ color: "#E84C88", left: "10px", top: "50%", transform: "translateY(-50%)", zIndex: 1 }}>
-                      18+
-                    </span>
-                  )}
-                  <div
-                    className="absolute transition-all duration-200"
-                    style={{
-                      width: "26px",
-                      height: "26px",
-                      borderRadius: "50%",
-                      background: isAdultOn ? "#E84C88" : "#2D8A4E",
-                      top: "3px",
-                      left: isAdultOn ? "35px" : "3px",
-                    }}
-                  />
                 </button>
               </div>
             )}
@@ -1216,16 +1230,7 @@ export function MyDeluHome({
         </div>
       </div>
 
-      <div className="flex justify-center pb-2">
-        <button
-          type="button"
-          onClick={() => setIsSampleStoryOpen(true)}
-          className="text-xs text-white/30 hover:text-white/50 transition-colors py-2 px-4"
-          data-testid="button-sample-story"
-        >
-          📖 {t("callnask:myDeluHome.sampleStoryButton", { defaultValue: "이런 이야기가 나와요" })}
-        </button>
-      </div>
+      {/* V686 Alpha: "이런 이야기가 나와요" 비활성화 */}
 
       {/* V658: 하단 CTA - Apple HIG 44px+ 터치 타겟 */}
       <div 
@@ -1349,6 +1354,57 @@ export function MyDeluHome({
       {/* V686: FeaturedBottomSheet 일시 비활성화 - 별도 요청 시 재활성화 */}
       {/* <FeaturedBottomSheet isAdultOn={isAdultOn} /> */}
       <SampleStoryModal isOpen={isSampleStoryOpen} onClose={() => setIsSampleStoryOpen(false)} />
+
+      {/* V686 Alpha: 간단 "+나" 이름 입력 모달 */}
+      {isSimpleMeModalOpen && createPortal(
+        <div
+          className="fixed inset-0 z-[9999] flex items-center justify-center"
+          style={{ background: "rgba(0,0,0,0.6)" }}
+          onClick={() => { setIsSimpleMeModalOpen(false); setSimpleMeNameInput(""); }}
+        >
+          <div
+            className="bg-[#1E1F3B] rounded-2xl p-6 mx-4 w-full max-w-xs shadow-2xl"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between mb-4">
+              <h3 className="text-lg font-bold text-white">{meTexts.modalTitle}</h3>
+              <button
+                type="button"
+                onClick={() => { setIsSimpleMeModalOpen(false); setSimpleMeNameInput(""); }}
+                className="text-slate-400 hover:text-white transition-colors"
+                data-testid="button-close-me-modal"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <input
+              type="text"
+              value={simpleMeNameInput}
+              onChange={(e) => setSimpleMeNameInput(e.target.value)}
+              onKeyDown={(e) => { if (e.key === "Enter") handleSimpleMeSave(); }}
+              placeholder={meTexts.modalPlaceholder}
+              className="w-full px-4 py-3 bg-slate-800 border border-slate-600 rounded-xl text-white placeholder-slate-500 focus:border-purple-500 focus:outline-none text-sm"
+              autoFocus
+              data-testid="input-me-name-alpha"
+            />
+            <p className="text-xs text-slate-400 mt-2 mb-4">{meTexts.modalDesc}</p>
+            <button
+              type="button"
+              onClick={handleSimpleMeSave}
+              disabled={!simpleMeNameInput.trim()}
+              className={`w-full py-3 rounded-xl text-sm font-bold transition-all ${
+                simpleMeNameInput.trim()
+                  ? "bg-gradient-to-r from-purple-500 to-pink-500 text-white hover:from-purple-600 hover:to-pink-600"
+                  : "bg-slate-700 text-slate-500 cursor-not-allowed"
+              }`}
+              data-testid="button-save-me-alpha"
+            >
+              {meTexts.modalSave}
+            </button>
+          </div>
+        </div>,
+        document.body
+      )}
     </div>
   );
 }
