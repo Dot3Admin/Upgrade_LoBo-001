@@ -767,7 +767,13 @@ export function MyDeluHome({
                 <button
                   type="button"
                   disabled={hasMe}
-                  onClick={() => setIsSimpleMeModalOpen(true)}
+                  onClick={() => {
+                    if (hasPersona) {
+                      handleAddMe();
+                    } else {
+                      setIsSimpleMeModalOpen(true);
+                    }
+                  }}
                   className={`flex items-center gap-1 px-3 rounded-full text-xs font-semibold transition-all flex-shrink-0 ${
                     hasMe
                       ? "bg-slate-700/50 text-slate-500 cursor-not-allowed"
