@@ -691,12 +691,13 @@ export function MyDeluHome({
               onClick={handleCharacterCardClick}
               data-testid="button-character-header"
             >
+              <div className="w-9 flex-shrink-0" />
               <h2 
-                className="text-lg font-bold text-[#F5F1FF] flex-1"
+                className="text-lg font-bold text-[#F5F1FF] text-center flex-1"
                 dangerouslySetInnerHTML={{ __html: isSingleOpenMode ? t("callnask:myDeluHome.cardTitleShort") : t("callnask:myDeluHome.cardTitle") }}
               />
               {/* 우측: 인물 설정(⚙︎) 아이콘만 - 타이틀 행 오른쪽 끝 고정 */}
-              <div className="flex-shrink-0" style={{ paddingRight: "0px" }} onClick={(e) => e.stopPropagation()}>
+              <div className="flex-shrink-0" onClick={(e) => e.stopPropagation()}>
                 <div className="relative" ref={charSettingsRef}>
                   <button
                     type="button"
