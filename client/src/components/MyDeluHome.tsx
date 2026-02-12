@@ -164,6 +164,7 @@ interface MyDeluHomeProps {
   onOpenStorage: () => void;
   hasPersona: boolean;
   hasFavorites: boolean;
+  favorites: FavoriteCharacter[];
   userPersona: { alias: string } | null;
   onOpenPersonaModal: () => void;
   onEditFavorite: (fav: FavoriteCharacter) => void;
@@ -179,6 +180,7 @@ export function MyDeluHome({
   onOpenStorage,
   hasPersona,
   hasFavorites,
+  favorites,
   userPersona,
   onOpenPersonaModal,
   onEditFavorite,
@@ -729,15 +731,67 @@ export function MyDeluHome({
                         <span>{hasPersona ? csTexts.editMe : csTexts.createMe}</span>
                       </button>
                       <div style={{ height: "1px", background: "rgba(255,255,255,0.08)" }} />
-                      <button
-                        type="button"
-                        onClick={() => { setIsCharSettingsDropdownOpen(false); onAddNewFavorite(); }}
-                        className="w-full px-4 py-3 text-left text-sm text-[#F5F1FF] hover:bg-white/10 flex items-center gap-2 transition-colors"
-                        data-testid="button-create-favorite"
-                      >
-                        <span className="text-pink-400">★</span>
-                        <span>{hasFavorites ? csTexts.editFave : csTexts.createFave}</span>
-                      </button>
+                      {favorites.length > 0 ? (
+                        <>
+                          {favorites.map((fav) => {
+                            const alreadyAdded = characters.some((c) => c === fav.name);
+                            return (
+                              <div key={fav.id} className="flex items-center hover:bg-white/10 transition-colors">
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    if (!alreadyAdded) {
+                                      setCharacters((prev) => [...prev, fav.name]);
+                                    }
+                                    setIsCharSettingsDropdownOpen(false);
+                                  }}
+                                  disabled={alreadyAdded}
+                                  className={`flex-1 px-4 py-3 text-left text-sm flex items-center gap-2 ${
+                                    alreadyAdded ? "text-slate-500 cursor-not-allowed" : "text-[#F5F1FF]"
+                                  }`}
+                                  data-testid={`button-add-fav-${fav.id}`}
+                                >
+                                  <span className="text-pink-400">★</span>
+                                  <span className="truncate">{fav.name}</span>
+                                  {alreadyAdded && <span className="text-xs text-slate-500 ml-auto">✓</span>}
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    setIsCharSettingsDropdownOpen(false);
+                                    onEditFavorite(fav);
+                                  }}
+                                  className="px-3 py-3 text-slate-400 hover:text-white transition-colors"
+                                  data-testid={`button-edit-fav-${fav.id}`}
+                                >
+                                  <Settings2 className="w-3.5 h-3.5" />
+                                </button>
+                              </div>
+                            );
+                          })}
+                          <div style={{ height: "1px", background: "rgba(255,255,255,0.08)" }} />
+                          <button
+                            type="button"
+                            onClick={() => { setIsCharSettingsDropdownOpen(false); onAddNewFavorite(); }}
+                            className="w-full px-4 py-3 text-left text-sm text-[#F5F1FF]/70 hover:bg-white/10 flex items-center gap-2 transition-colors"
+                            data-testid="button-create-favorite"
+                          >
+                            <span className="text-pink-400 text-xs">+</span>
+                            <span>{csTexts.createFave}</span>
+                          </button>
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => { setIsCharSettingsDropdownOpen(false); onAddNewFavorite(); }}
+                          className="w-full px-4 py-3 text-left text-sm text-[#F5F1FF] hover:bg-white/10 flex items-center gap-2 transition-colors"
+                          data-testid="button-create-favorite"
+                        >
+                          <span className="text-pink-400">★</span>
+                          <span>{csTexts.createFave}</span>
+                        </button>
+                      )}
                     </div>
                   )}
                 </div>

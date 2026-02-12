@@ -20127,6 +20127,7 @@ export default function CallNAskUnified({
                 onOpenStorage={() => setShowFanficLibrary(true)}
                 hasPersona={hasPersona}
                 hasFavorites={userFavorites.length > 0}
+                favorites={userFavorites}
                 userPersona={userPersona}
                 onOpenPersonaModal={() => openPersonaModalForMe()}
                 onEditFavorite={(fav) => openPersonaModalForFav(fav)}
