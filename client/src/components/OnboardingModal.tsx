@@ -6,7 +6,7 @@ import mydeluStars from '../assets/mydelu-stars.png';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { getDisclaimerContent } from "@/lib/disclaimerTerms";
 import type { CountryCode } from "@/lib/countryConfig";
-import { isMyDeluHomeEnabled } from "@/lib/featureFlags";
+
 
 const STORAGE_KEY = 'mydelu_alpha_onboarding_completed';
 
@@ -278,12 +278,6 @@ export function OnboardingModal({ onComplete }: OnboardingModalProps) {
   }, [language]);
 
   useEffect(() => {
-    // V640: MyDeluHome 활성화 시 이 온보딩 모달 표시하지 않음
-    if (isMyDeluHomeEnabled()) {
-      setIsVisible(false);
-      return;
-    }
-    
     const hasCompleted = localStorage.getItem(STORAGE_KEY);
     if (!hasCompleted) {
       setIsVisible(true);
