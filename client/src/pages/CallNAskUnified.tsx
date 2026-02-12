@@ -19073,8 +19073,8 @@ export default function CallNAskUnified({
 
   return (
     <>
-      {/* 🎭 Onboarding Modal - First-time visitor welcome (V640: HOME 모드에서 MyDeluHome이 활성화되면 숨김) */}
-      {!(viewMode === "HOME" && isMyDeluHomeEnabled()) && <OnboardingModal />}
+      {/* 🎭 Onboarding Modal - First-time visitor welcome */}
+      <OnboardingModal />
       {/* 🎭 V500.0: Phase 5 - 유저 프로필(나) 설정 모달 */}
       <UserPersonaModal
         open={showUserPersonaModal}
