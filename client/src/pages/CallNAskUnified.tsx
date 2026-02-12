@@ -6087,6 +6087,7 @@ export default function CallNAskUnified({
     incrementTotalCreated,
     addFavorite,
     updateFavorite,
+    favorites: userFavorites,
   } = useUserPersona();
   const [showUserPersonaModal, setShowUserPersonaModal] = useState(false);
   const [personaModalMode, setPersonaModalMode] = useState<"me" | "favorite">("me");
@@ -20125,6 +20126,7 @@ export default function CallNAskUnified({
                 }}
                 onOpenStorage={() => setShowFanficLibrary(true)}
                 hasPersona={hasPersona}
+                hasFavorites={userFavorites.length > 0}
                 userPersona={userPersona}
                 onOpenPersonaModal={() => openPersonaModalForMe()}
                 onEditFavorite={(fav) => openPersonaModalForFav(fav)}

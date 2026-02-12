@@ -163,6 +163,7 @@ interface MyDeluHomeProps {
   onCreateNovel: (characters: string[], preset: GenrePreset, storySettings?: MyDeluStorySettings) => void;
   onOpenStorage: () => void;
   hasPersona: boolean;
+  hasFavorites: boolean;
   userPersona: { alias: string } | null;
   onOpenPersonaModal: () => void;
   onEditFavorite: (fav: FavoriteCharacter) => void;
@@ -177,6 +178,7 @@ export function MyDeluHome({
   onCreateNovel,
   onOpenStorage,
   hasPersona,
+  hasFavorites,
   userPersona,
   onOpenPersonaModal,
   onEditFavorite,
@@ -734,8 +736,7 @@ export function MyDeluHome({
                         data-testid="button-create-favorite"
                       >
                         <span className="text-pink-400">★</span>
-                        <span>{csTexts.createFave}</span>
-
+                        <span>{hasFavorites ? csTexts.editFave : csTexts.createFave}</span>
                       </button>
                     </div>
                   )}
