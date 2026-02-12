@@ -11284,6 +11284,97 @@ ${searchContext}
         const MARKER_REGEX = /\[\[나:[^\]]+\]\]/g;
         const PARTIAL_MARKER_REGEX = /\[{1,2}(?:나(?::[^\]]*)?)?$/;
         
+        // 🎯 V685: Streaming Paragraph Guard - 스트리밍 중 벽돌 텍스트 방지
+        const STREAM_MAX_PARA = 480;
+        let streamParaBuffer = '';
+        let streamForcedSplits = 0;
+        let streamPromotedNewlines = 0;
+        let streamEmittedChars = 0;
+        
+        const isInsideQuote = (text: string, pos: number): boolean => {
+          const before = text.substring(0, pos);
+          const dqCount = (before.match(/[""\u201C\u201D]/g) || []).length;
+          const sqCount = (before.match(/['']/g) || []).length;
+          const jqCount = (before.match(/[「」『』]/g) || []).length;
+          return (dqCount % 2 !== 0) || (sqCount % 2 !== 0) || (jqCount % 2 !== 0);
+        };
+        
+        const findBestSplitPoint = (text: string, maxPos: number): number => {
+          const SENT_END = /[.!?…。！？]\s*/g;
+          let bestSentEnd = -1;
+          let m;
+          while ((m = SENT_END.exec(text)) !== null) {
+            const endPos = m.index + m[0].length;
+            if (endPos > maxPos) break;
+            if (!isInsideQuote(text, m.index)) {
+              bestSentEnd = endPos;
+            }
+          }
+          if (bestSentEnd > 40) return bestSentEnd;
+          
+          let lastNewline = -1;
+          for (let i = maxPos; i >= 40; i--) {
+            if (text[i] === '\n') { lastNewline = i + 1; break; }
+          }
+          if (lastNewline > 40) return lastNewline;
+          
+          let lastSpace = -1;
+          for (let i = maxPos; i >= 40; i--) {
+            if (text[i] === ' ' || text[i] === '\t') { lastSpace = i + 1; break; }
+          }
+          if (lastSpace > 40) return lastSpace;
+          
+          return maxPos;
+        };
+        
+        const flushParaBuffer = (flush: 'partial' | 'final') => {
+          if (!streamParaBuffer) return;
+          
+          while (streamParaBuffer.length > STREAM_MAX_PARA) {
+            const existingBreak = streamParaBuffer.indexOf('\n\n');
+            if (existingBreak >= 0 && existingBreak < STREAM_MAX_PARA) {
+              const toSend = streamParaBuffer.substring(0, existingBreak + 2);
+              streamParaBuffer = streamParaBuffer.substring(existingBreak + 2);
+              if (toSend.length > 0) {
+                try { onChunk(toSend); streamEmittedChars += toSend.length; } catch {}
+              }
+              continue;
+            }
+            
+            const splitPos = findBestSplitPoint(streamParaBuffer, STREAM_MAX_PARA);
+            const toSend = streamParaBuffer.substring(0, splitPos).trimEnd();
+            streamParaBuffer = streamParaBuffer.substring(splitPos).trimStart();
+            
+            if (toSend.length > 0) {
+              try { onChunk(toSend + '\n\n'); streamEmittedChars += toSend.length + 2; streamForcedSplits++; } catch {}
+            }
+          }
+          
+          if (flush === 'partial') {
+            const existingBreak = streamParaBuffer.indexOf('\n\n');
+            if (existingBreak >= 0) {
+              const toSend = streamParaBuffer.substring(0, existingBreak + 2);
+              streamParaBuffer = streamParaBuffer.substring(existingBreak + 2);
+              if (toSend.length > 0) {
+                try { onChunk(toSend); streamEmittedChars += toSend.length; } catch {}
+              }
+            }
+            const singleNl = streamParaBuffer.indexOf('\n');
+            if (singleNl >= 0 && singleNl < streamParaBuffer.length - 1) {
+              const promoted = streamParaBuffer.substring(0, singleNl).trimEnd() + '\n\n';
+              streamParaBuffer = streamParaBuffer.substring(singleNl + 1).trimStart();
+              if (promoted.length > 2) {
+                try { onChunk(promoted); streamEmittedChars += promoted.length; streamPromotedNewlines++; } catch {}
+              }
+            }
+          }
+          
+          if (flush === 'final' && streamParaBuffer.length > 0) {
+            try { onChunk(streamParaBuffer); streamEmittedChars += streamParaBuffer.length; } catch {}
+            streamParaBuffer = '';
+          }
+        };
+        
         // 🎯 V646.11: 창작 장르 전용 모델 (형식 준수 + 클리셰 방지 균형)
         const creativeModel = genAI.getGenerativeModel({
           model: modelName,
@@ -11444,28 +11535,24 @@ ${searchContext}
                   markerBuffer = '';
                 }
                 
-                try {
-                  if (safeToSend.length > 0) {
-                    onChunk(safeToSend);
-                  }
-                } catch (callbackError) {
-                  console.warn(`[⚠️ V620.2] 청크 콜백 에러 (무시):`, callbackError);
+                if (safeToSend.length > 0) {
+                  streamParaBuffer += safeToSend;
+                  flushParaBuffer('partial');
                 }
               }
             }
             
-            // V645: 스트리밍 완료 후 남은 버퍼 전송 (마커 완전 제거 후)
+            // V645: 스트리밍 완료 후 남은 마커 버퍼 → 문단 가드에 추가
             if (markerBuffer.length > 0) {
               const finalBuffer = markerBuffer.replace(MARKER_REGEX, '');
               if (finalBuffer.length > 0) {
-                try {
-                  onChunk(finalBuffer);
-                } catch (e) {
-                  console.warn(`[⚠️ V645] 최종 버퍼 전송 실패:`, e);
-                }
+                streamParaBuffer += finalBuffer;
               }
               markerBuffer = '';
             }
+            // V685: 문단 가드 최종 플러시 - 남은 버퍼 모두 전송
+            flushParaBuffer('final');
+            console.log(`[STREAM_FMT] forcedSplits=${streamForcedSplits} promotedNewlines=${streamPromotedNewlines} emittedChars=${streamEmittedChars}`);
             
             const totalTime = Date.now() - streamStartTime;
             console.log(`[✅ V620.2] 스트리밍 완료: ${chunkCount}청크, ${totalTime}ms (TTFT: ${firstChunkTime}ms), 길이: ${creativeResponseText.length}자`);

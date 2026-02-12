@@ -799,7 +799,7 @@ const NOVEL_STYLE = {
   webNovelBlock: "text-[17px] leading-[1.85] text-slate-100 mb-6",
   webNovelContent: "space-y-2",
   // V136.0: 서술문 (화자 행동/표정 묘사) - 일반 텍스트
-  webNovelNarration: "text-slate-300 leading-[1.8]",
+  webNovelNarration: "text-slate-300 leading-[1.8] whitespace-pre-wrap",
   // V136.0: 대사 (따옴표로 감싸진 텍스트) - 강조
   webNovelDialogue: "text-slate-100 font-medium",
 } as const;
