@@ -215,6 +215,8 @@ export function MyDeluHome({
   const [isSampleStoryOpen, setIsSampleStoryOpen] = useState(false);
   const [isSimpleMeModalOpen, setIsSimpleMeModalOpen] = useState(false);
   const [simpleMeNameInput, setSimpleMeNameInput] = useState("");
+  const [isCharSettingsDropdownOpen, setIsCharSettingsDropdownOpen] = useState(false);
+  const charSettingsRef = useRef<HTMLDivElement>(null);
   const [bottomSheetOptions, setBottomSheetOptions] = useState<{options: any[], value: string | null, onChange: (v: string) => void, label: string} | null>(null);
   const settingsScrollRef = useRef<HTMLDivElement>(null);
   const charInputRef = useRef<HTMLInputElement>(null);
@@ -531,6 +533,32 @@ export function MyDeluHome({
     setIsSimpleMeModalOpen(false);
   };
 
+  useEffect(() => {
+    if (!isCharSettingsDropdownOpen) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (charSettingsRef.current && !charSettingsRef.current.contains(e.target as Node)) {
+        setIsCharSettingsDropdownOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, [isCharSettingsDropdownOpen]);
+
+  const charSettingsI18n: Record<string, { createMe: string; createFave: string }> = {
+    ko: { createMe: "나 만들기", createFave: "최애 만들기" },
+    en: { createMe: "Create Me", createFave: "Create Favorite" },
+    ja: { createMe: "自分を作る", createFave: "推しを作る" },
+    zh: { createMe: "创建自己", createFave: "创建最爱" },
+    es: { createMe: "Crear Yo", createFave: "Crear Favorito" },
+    fr: { createMe: "Créer Moi", createFave: "Créer Favori" },
+    de: { createMe: "Mich erstellen", createFave: "Favorit erstellen" },
+    pt: { createMe: "Criar Eu", createFave: "Criar Favorito" },
+    vi: { createMe: "Tạo Tôi", createFave: "Tạo Yêu thích" },
+    th: { createMe: "สร้างฉัน", createFave: "สร้างตัวโปรด" },
+  };
+  const csLang = charSettingsI18n[rawMeLang] ? rawMeLang : (charSettingsI18n[rawMeLang.split("-")[0]] ? rawMeLang.split("-")[0] : "en");
+  const csTexts = charSettingsI18n[csLang] || charSettingsI18n["en"];
+
   const handleAdultToggleClick = (e: React.MouseEvent) => {
     e.stopPropagation();
     if (onAdultToggle) {
@@ -657,16 +685,80 @@ export function MyDeluHome({
               className="absolute bottom-0 left-0 right-0 h-[10px] pointer-events-none z-10"
               style={{ background: "linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.35) 100%)" }}
             />
-            {/* 카드 헤더 - 클릭하면 장르/줄거리 카드 닫힘 */}
+            {/* 카드 헤더 - 타이틀 행: 좌측 타이틀 / 우측 아이콘 영역 */}
             <div 
-              className="flex items-center justify-center px-4 pt-4 pb-2 cursor-pointer"
+              className="flex items-center justify-between px-4 pt-4 pb-2 cursor-pointer"
               onClick={handleCharacterCardClick}
               data-testid="button-character-header"
             >
               <h2 
-                className="text-center text-lg font-bold text-[#F5F1FF]"
+                className="text-lg font-bold text-[#F5F1FF] flex-1"
                 dangerouslySetInnerHTML={{ __html: isSingleOpenMode ? t("callnask:myDeluHome.cardTitleShort") : t("callnask:myDeluHome.cardTitle") }}
               />
+              {/* 우측 아이콘 영역: +나 pill + ⚙︎ 설정 */}
+              <div className="flex items-center gap-2 flex-shrink-0" style={{ marginRight: "0px" }} onClick={(e) => e.stopPropagation()}>
+                {/* +나 pill 버튼 */}
+                <button
+                  type="button"
+                  disabled={hasMe}
+                  onClick={() => setIsSimpleMeModalOpen(true)}
+                  className={`flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold transition-all ${
+                    hasMe
+                      ? "bg-slate-700/50 text-slate-500 cursor-not-allowed"
+                      : "text-white hover:opacity-90 shadow-md"
+                  }`}
+                  style={{
+                    opacity: hasMe ? 0.5 : 1,
+                    ...(!hasMe ? { background: "linear-gradient(135deg, #8B5CF6, #EC4899)" } : {})
+                  }}
+                  data-testid="button-add-me-alpha"
+                >
+                  <User className="w-3.5 h-3.5" />
+                  <span>{meTexts.btnLabel}</span>
+                </button>
+                {/* ⚙︎ 설정 드롭다운 */}
+                <div className="relative" ref={charSettingsRef}>
+                  <button
+                    type="button"
+                    onClick={() => setIsCharSettingsDropdownOpen((p) => !p)}
+                    className="w-8 h-8 flex items-center justify-center rounded-full transition-all text-[#B8AFD1] hover:text-[#B56BFF] hover:bg-white/10"
+                    data-testid="button-char-settings"
+                  >
+                    <Settings2 className="w-5 h-5" />
+                  </button>
+                  {isCharSettingsDropdownOpen && (
+                    <div
+                      className="absolute right-0 top-full mt-1 rounded-xl overflow-hidden"
+                      style={{
+                        background: "#1E1F3B",
+                        boxShadow: "0 12px 32px rgba(0,0,0,0.55)",
+                        zIndex: 99999,
+                        minWidth: "160px",
+                      }}
+                    >
+                      <button
+                        type="button"
+                        onClick={() => { setIsCharSettingsDropdownOpen(false); onOpenPersonaModal(); }}
+                        className="w-full px-4 py-3 text-left text-sm text-[#F5F1FF] hover:bg-white/10 flex items-center gap-2 transition-colors"
+                        data-testid="button-create-persona"
+                      >
+                        <User className="w-4 h-4 text-purple-400" />
+                        <span>{csTexts.createMe}</span>
+                      </button>
+                      <div style={{ height: "1px", background: "rgba(255,255,255,0.08)" }} />
+                      <button
+                        type="button"
+                        onClick={() => { setIsCharSettingsDropdownOpen(false); onAddNewFavorite(); }}
+                        className="w-full px-4 py-3 text-left text-sm text-[#F5F1FF] hover:bg-white/10 flex items-center gap-2 transition-colors"
+                        data-testid="button-create-favorite"
+                      >
+                        <span className="text-pink-400">★</span>
+                        <span>{csTexts.createFave}</span>
+                      </button>
+                    </div>
+                  )}
+                </div>
+              </div>
             </div>
 
             {/* 입력 필드 */}
@@ -686,27 +778,6 @@ export function MyDeluHome({
                 className="text-center shadow-[0_6px_16px_rgba(0,0,0,0.35)]"
               />
 
-              {/* V686 Alpha: +나 버튼만 (최소 기능) */}
-              <div ref={ctaRef} className="mt-2 flex justify-center" onClick={(e) => e.stopPropagation()}>
-                <button
-                  type="button"
-                  disabled={hasMe}
-                  onClick={() => setIsSimpleMeModalOpen(true)}
-                  className={`px-4 py-2 rounded-full text-sm font-medium transition-all ${
-                    hasMe
-                      ? "bg-slate-700/50 text-slate-500 cursor-not-allowed"
-                      : "bg-gradient-to-r from-purple-500 to-pink-500 text-white hover:from-purple-600 hover:to-pink-600 shadow-lg"
-                  }`}
-                  style={{ opacity: hasMe ? 0.5 : 1 }}
-                  data-testid="button-add-me-alpha"
-                >
-                  <span className="flex items-center gap-1.5">
-                    <User className="w-4 h-4" />
-                    {meTexts.btnLabel}
-                  </span>
-                </button>
-              </div>
-              
               {/* 캐릭터 칩들 - 입력 필드 아래 왼쪽 정렬 */}
               {characters.length > 0 && (
                 <div className="flex items-center gap-2 flex-wrap mt-3 px-1">
@@ -866,7 +937,7 @@ export function MyDeluHome({
                   type="button"
                   onClick={handleAdultToggleClick}
                   className="flex items-center justify-center transition-all flex-shrink-0"
-                  style={{ marginRight: "12px" }}
+                  style={{ marginRight: "4px" }}
                   data-testid="button-adult-toggle"
                 >
                   {isAdultOn ? (
@@ -883,16 +954,31 @@ export function MyDeluHome({
                     </div>
                   ) : (
                     <div
-                      className="flex items-center justify-center"
+                      className="flex items-center justify-center relative"
                       style={{
                         width: "36px",
                         height: "36px",
                         borderRadius: "50%",
                         background: "linear-gradient(135deg, #6366F1, #EC4899)",
-                        border: "2px solid rgba(255,255,255,0.2)",
+                        border: "2px solid rgba(255,255,255,0.25)",
+                        overflow: "hidden",
                       }}
                     >
-                      <span style={{ color: "#FFFFFF", fontSize: "11px", fontWeight: 700, lineHeight: 1 }}>18+</span>
+                      <span style={{ color: "#FFFFFF", fontSize: "12px", fontWeight: 800, lineHeight: 1, position: "relative", zIndex: 2 }}>18+</span>
+                      {/* 대각선 슬래시 - 🔞 스타일 */}
+                      <div
+                        style={{
+                          position: "absolute",
+                          top: "50%",
+                          left: "50%",
+                          width: "110%",
+                          height: "3px",
+                          background: "rgba(255,255,255,0.85)",
+                          transform: "translate(-50%, -50%) rotate(-45deg)",
+                          zIndex: 3,
+                          borderRadius: "2px",
+                        }}
+                      />
                     </div>
                   )}
                 </button>
