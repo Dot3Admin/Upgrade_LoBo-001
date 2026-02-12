@@ -4,6 +4,7 @@ import { useLocation } from "wouter";
 import { X, Star, ChevronRight, EyeOff } from "lucide-react";
 import { replaceAliasTokens } from "@/lib/aliasTokens";
 import { resolveLang } from "@/lib/lang";
+import { RichStoryRenderer } from "@/components/RichStoryRenderer";
 
 interface FeaturedItem {
   shareId: string;
@@ -233,9 +234,9 @@ export function FeaturedBottomSheet({ isAdultOn = false }: FeaturedBottomSheetPr
                     <ChevronRight className="w-4 h-4 text-white/30 flex-shrink-0 mt-1" />
                   </div>
                   {preview && (
-                    <p className="text-xs text-white/50 leading-relaxed line-clamp-2">
-                      {preview}…
-                    </p>
+                    <div className="text-xs text-white/50 leading-relaxed line-clamp-2">
+                      <RichStoryRenderer text={preview} lang={resolveLang()} compact />
+                    </div>
                   )}
                   <div className="flex items-center justify-between mt-2">
                     <span className="text-[10px] text-white/30">
