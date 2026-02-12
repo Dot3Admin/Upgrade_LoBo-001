@@ -16,7 +16,6 @@ import { ReportModal } from '@/components/ReportModal';
 import { CountryCode } from '@/lib/countryConfig';
 import { getDisclaimerContent } from '@/lib/disclaimerTerms';
 import { SummonBridge } from '@/components/SummonBridge';
-import { RichStoryRenderer } from '@/components/RichStoryRenderer';
 import { hydrateStoryTemplate, hydrateStoryWithSpecialHandling, extractAllCharacterMetadata } from '@shared/characterAnonymizer';
 import { isKpopGroupName, getGroupMembers, findGroupByMemberName, mapMembersToNewGroup, MAX_STORY_MEMBERS } from '@shared/kpopGroups';
 import { forceUnlockScroll } from '@shared/scrollLock';
@@ -1782,6 +1781,7 @@ export default function SharePage() {
                                speakerName.includes('지문')
                              ));
           
+          // 웹소설 포맷: 지문/내레이션 타입
           if (isWebNovelFormat && isNarration) {
             return (
               <div 
@@ -1789,7 +1789,7 @@ export default function SharePage() {
                 className={NOVEL_STYLE.narration}
                 data-testid={`share-narration-${idx}`}
               >
-                <RichStoryRenderer text={message.content || ''} lang={resolveLang()} />
+                {message.content}
               </div>
             );
           }
