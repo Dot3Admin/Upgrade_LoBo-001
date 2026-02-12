@@ -1346,7 +1346,8 @@ export function MyDeluHome({
         </div>
       )}
 
-      <FeaturedBottomSheet isAdultOn={isAdultOn} />
+      {/* V686: FeaturedBottomSheet 일시 비활성화 - 별도 요청 시 재활성화 */}
+      {/* <FeaturedBottomSheet isAdultOn={isAdultOn} /> */}
       <SampleStoryModal isOpen={isSampleStoryOpen} onClose={() => setIsSampleStoryOpen(false)} />
     </div>
   );
