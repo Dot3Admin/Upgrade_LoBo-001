@@ -74,6 +74,7 @@ const translations: Record<
     nameParenError: string;
     traitsLabel: string;
     traitsPlaceholder: string;
+    traitsPlaceholderFull: string;
     traitsHelp1: string;
     traitsHelp2: string;
     traitsHelp3: string;
@@ -123,7 +124,8 @@ const translations: Record<
     nameParenError:
       "이름에는 ( ) 를 사용할 수 없어요. 소속/관계/나이는 아래 키워드로 넣어주세요.",
     traitsLabel: "성향 키워드 (필수)",
-    traitsPlaceholder: "한 단어 입력 후 Enter (예: 다정, 서울, 20대)",
+    traitsPlaceholder: "키워드 입력 후 Enter (예: 35살, 서울, 대표, 치명적)",
+    traitsPlaceholderFull: "키워드가 꽉 찼어요",
     traitsHelp1:
       "한 단어씩 입력하면. 이 키워드들이 이야기 속 ‘나’를 만들어줍니다.",
     traitsHelp2: "예: 성별, 나이, 지역, 성격, MBTI, 취미, 최애, 직업, 외모특징",
@@ -151,9 +153,9 @@ const translations: Record<
     unlockRemaining: "다음 해금까지 팬픽 {n}개",
     unlockMaxed: "모든 슬롯 해금 완료!",
     slotLocked: "팬픽을 더 만들면 슬롯이 해금돼요",
-    kwLine1Full: "키워드 {used}/{max} (꽉 참)",
-    kwLine1Avail: "키워드 {used}/{max} ({free}칸 남음)",
-    kwLine2Remaining: "다음 키워드 +1 해금까지 {n}편 남음",
+    kwLine1Full: "키워드 슬롯이 꽉 찼어요 ({used}/{max})",
+    kwLine1Avail: "키워드 슬롯: {used}/{max}",
+    kwLine2Remaining: "이야기 {n}편 더 만들면 슬롯 +1",
     kwLine2Ready: "지금 해금됨! 키워드를 더 추가할 수 있어요.",
     kwLine2Maxed: "모든 키워드가 열렸습니다!",
   },
@@ -173,6 +175,7 @@ const translations: Record<
       "Parentheses ( ) are not allowed in names. Use keywords below for group/age/role info.",
     traitsLabel: "Personality Keywords (Required)",
     traitsPlaceholder: "Type a word & press Enter (e.g., kind, NYC, 20s)",
+    traitsPlaceholderFull: "Keywords are full",
     traitsHelp1: "Enter one word at a time. Each word becomes a chip.",
     traitsHelp2: "e.g., gender, age, city, personality, charm, hobby, bias",
     traitsHelp3: "At least 1 keyword is required.",
@@ -199,9 +202,9 @@ const translations: Record<
     unlockRemaining: "{n} more fanfics to unlock next slot",
     unlockMaxed: "All slots unlocked!",
     slotLocked: "Create more fanfics to unlock slots",
-    kwLine1Full: "Keywords {used}/{max} (full)",
-    kwLine1Avail: "Keywords {used}/{max} ({free} left)",
-    kwLine2Remaining: "{n} more fanfics to unlock +1 keyword",
+    kwLine1Full: "Keyword slots full ({used}/{max})",
+    kwLine1Avail: "Keyword slots: {used}/{max}",
+    kwLine2Remaining: "{n} more stories to unlock +1 slot",
     kwLine2Ready: "Unlocked now! You can add more keywords.",
     kwLine2Maxed: "All keywords unlocked!",
   },
@@ -223,6 +226,7 @@ const translations: Record<
       "名前に ( ) は使えません。所属/関係/年齢は下のキーワードで入力してください。",
     traitsLabel: "性格キーワード（必須）",
     traitsPlaceholder: "一語入力してEnter（例：優しい、東京、20代）",
+    traitsPlaceholderFull: "キーワードがいっぱいです",
     traitsHelp1: "一度に一語だけ入力できます。入力するとチップになります。",
     traitsHelp2: "例：性別、年齢、都市、性格、魅力、趣味、推し",
     traitsHelp3: "最低1つは必要です。",
@@ -249,9 +253,9 @@ const translations: Record<
     unlockRemaining: "次の解放まであと{n}作品",
     unlockMaxed: "全スロット解放済み！",
     slotLocked: "作品を作るとスロットが解放されます",
-    kwLine1Full: "キーワード {used}/{max} (満杯)",
-    kwLine1Avail: "キーワード {used}/{max} (残り{free}枠)",
-    kwLine2Remaining: "次のキーワード+1解放まであと{n}作品",
+    kwLine1Full: "キーワードスロットがいっぱいです ({used}/{max})",
+    kwLine1Avail: "キーワードスロット: {used}/{max}",
+    kwLine2Remaining: "あと{n}作品でスロット+1",
     kwLine2Ready: "解放済み！キーワードを追加できます。",
     kwLine2Maxed: "全キーワード解放済み！",
   },
@@ -270,6 +274,7 @@ const translations: Record<
     nameParenError: "名字中不能使用 ( )。请在下方关键词中输入所属/关系/年龄。",
     traitsLabel: "性格关键词（必填）",
     traitsPlaceholder: "输入一个词后按Enter（例：温柔、北京、20多岁）",
+    traitsPlaceholderFull: "关键词已满",
     traitsHelp1: "每次只能输入一个词，输入后会变成标签。",
     traitsHelp2: "例：性别、年龄、城市、性格、魅力点、爱好、本命",
     traitsHelp3: "至少需要1个。",
@@ -296,9 +301,9 @@ const translations: Record<
     unlockRemaining: "再创作{n}篇即可解锁下一个",
     unlockMaxed: "所有槽位已解锁！",
     slotLocked: "创作更多同人文解锁槽位",
-    kwLine1Full: "关键词 {used}/{max}（已满）",
-    kwLine1Avail: "关键词 {used}/{max}（剩余{free}个）",
-    kwLine2Remaining: "再写{n}篇即可解锁+1关键词",
+    kwLine1Full: "关键词槽位已满 ({used}/{max})",
+    kwLine1Avail: "关键词槽位: {used}/{max}",
+    kwLine2Remaining: "再写{n}篇即可解锁+1槽位",
     kwLine2Ready: "已解锁！可以添加更多关键词。",
     kwLine2Maxed: "所有关键词已解锁！",
   },
@@ -322,6 +327,7 @@ const translations: Record<
     traitsLabel: "Palabras Clave de Personalidad (Obligatorio)",
     traitsPlaceholder:
       "Escribe una palabra y pulsa Enter (ej: amable, Madrid, 20s)",
+    traitsPlaceholderFull: "Palabras clave llenas",
     traitsHelp1:
       "Solo una palabra a la vez. Cada palabra se convierte en una etiqueta.",
     traitsHelp2: "ej: género, edad, ciudad, personalidad, encanto, hobby, bias",
@@ -349,9 +355,9 @@ const translations: Record<
     unlockRemaining: "{n} fanfics más para desbloquear",
     unlockMaxed: "¡Todas las ranuras desbloqueadas!",
     slotLocked: "Crea más fanfics para desbloquear",
-    kwLine1Full: "Palabras clave {used}/{max} (lleno)",
-    kwLine1Avail: "Palabras clave {used}/{max} ({free} restantes)",
-    kwLine2Remaining: "{n} fanfics más para desbloquear +1 palabra clave",
+    kwLine1Full: "Ranuras de palabras clave llenas ({used}/{max})",
+    kwLine1Avail: "Ranuras de palabras clave: {used}/{max}",
+    kwLine2Remaining: "{n} historias más para desbloquear +1 ranura",
     kwLine2Ready: "¡Desbloqueado! Puedes añadir más palabras clave.",
     kwLine2Maxed: "¡Todas las palabras clave desbloqueadas!",
   },
@@ -373,6 +379,7 @@ const translations: Record<
     traitsLabel: "Palavras-chave de Personalidade (Obrigatório)",
     traitsPlaceholder:
       "Digite uma palavra e pressione Enter (ex: gentil, SP, 20s)",
+    traitsPlaceholderFull: "Palavras-chave cheias",
     traitsHelp1: "Uma palavra de cada vez. Cada palavra vira uma etiqueta.",
     traitsHelp2:
       "ex: gênero, idade, cidade, personalidade, charme, hobby, bias",
@@ -400,9 +407,9 @@ const translations: Record<
     unlockRemaining: "Mais {n} fanfics para desbloquear",
     unlockMaxed: "Todos os slots desbloqueados!",
     slotLocked: "Crie mais fanfics para desbloquear",
-    kwLine1Full: "Palavras-chave {used}/{max} (cheio)",
-    kwLine1Avail: "Palavras-chave {used}/{max} ({free} restantes)",
-    kwLine2Remaining: "Mais {n} fanfics para desbloquear +1 palavra-chave",
+    kwLine1Full: "Slots de palavras-chave cheios ({used}/{max})",
+    kwLine1Avail: "Slots de palavras-chave: {used}/{max}",
+    kwLine2Remaining: "Mais {n} histórias para desbloquear +1 slot",
     kwLine2Ready: "Desbloqueado! Você pode adicionar mais palavras-chave.",
     kwLine2Maxed: "Todas as palavras-chave desbloqueadas!",
   },
@@ -422,6 +429,7 @@ const translations: Record<
       "Hindi pwede ang ( ) sa pangalan. Gamitin ang keywords sa ibaba para sa grupo/edad/role.",
     traitsLabel: "Personality Keywords (Required)",
     traitsPlaceholder: "Type a word & press Enter (e.g., mabait, Manila, 20s)",
+    traitsPlaceholderFull: "Keywords are full",
     traitsHelp1:
       "Isang salita lang bawat pag-enter. Magiging chip ang bawat salita.",
     traitsHelp2:
@@ -450,9 +458,9 @@ const translations: Record<
     unlockRemaining: "{n} pang fanfic para ma-unlock",
     unlockMaxed: "Lahat ng slots na-unlock na!",
     slotLocked: "Gumawa ng mas maraming fanfic para ma-unlock",
-    kwLine1Full: "Keywords {used}/{max} (full)",
-    kwLine1Avail: "Keywords {used}/{max} ({free} left)",
-    kwLine2Remaining: "{n} more fanfics to unlock +1 keyword",
+    kwLine1Full: "Keyword slots full ({used}/{max})",
+    kwLine1Avail: "Keyword slots: {used}/{max}",
+    kwLine2Remaining: "{n} more stories to unlock +1 slot",
     kwLine2Ready: "Unlocked now! You can add more keywords.",
     kwLine2Maxed: "All keywords unlocked!",
   },
@@ -472,6 +480,7 @@ const translations: Record<
       "ไม่สามารถใช้ ( ) ในชื่อได้ ใช้คีย์เวิร์ดด้านล่างสำหรับกลุ่ม/อายุ/บทบาท",
     traitsLabel: "คีย์เวิร์ดบุคลิก (จำเป็น)",
     traitsPlaceholder: "พิมพ์คำแล้วกด Enter (เช่น: ใจดี, กรุงเทพ, 20s)",
+    traitsPlaceholderFull: "คีย์เวิร์ดเต็มแล้ว",
     traitsHelp1: "พิมพ์ทีละคำ แต่ละคำจะกลายเป็นชิป",
     traitsHelp2: "เช่น: เพศ, อายุ, เมือง, นิสัย, เสน่ห์, งานอดิเรก, ไอดอล",
     traitsHelp3: "ต้องมีอย่างน้อย 1 คำ",
@@ -498,9 +507,9 @@ const translations: Record<
     unlockRemaining: "อีก {n} เรื่องจะปลดล็อกสล็อตถัดไป",
     unlockMaxed: "ปลดล็อกทุกสล็อตแล้ว!",
     slotLocked: "สร้างแฟนฟิคเพิ่มเพื่อปลดล็อก",
-    kwLine1Full: "คีย์เวิร์ด {used}/{max} (เต็ม)",
-    kwLine1Avail: "คีย์เวิร์ด {used}/{max} (เหลือ {free} ช่อง)",
-    kwLine2Remaining: "อีก {n} เรื่องเพื่อปลดล็อกคีย์เวิร์ด +1",
+    kwLine1Full: "สล็อตคีย์เวิร์ดเต็มแล้ว ({used}/{max})",
+    kwLine1Avail: "สล็อตคีย์เวิร์ด: {used}/{max}",
+    kwLine2Remaining: "อีก {n} เรื่องเพื่อปลดล็อกสล็อต +1",
     kwLine2Ready: "ปลดล็อกแล้ว! เพิ่มคีย์เวิร์ดได้เลย",
     kwLine2Maxed: "ปลดล็อกคีย์เวิร์ดทั้งหมดแล้ว!",
   },
@@ -522,6 +531,7 @@ const translations: Record<
     traitsLabel: "व्यक्तित्व कीवर्ड (आवश्यक)",
     traitsPlaceholder:
       "एक शब्द टाइप करें और Enter दबाएं (उदा: दयालु, दिल्ली, 20s)",
+    traitsPlaceholderFull: "Keywords are full",
     traitsHelp1: "एक बार में एक ही शब्द। हर शब्द चिप बन जाता है।",
     traitsHelp2: "उदा: लिंग, उम्र, शहर, स्वभाव, आकर्षण, शौक, बायस",
     traitsHelp3: "कम से कम 1 जरूरी है।",
@@ -573,6 +583,7 @@ const translations: Record<
     traitsLabel: "Ключевые слова личности (Обязательно)",
     traitsPlaceholder:
       "Введите слово и нажмите Enter (напр.: добрый, Москва, 20+)",
+    traitsPlaceholderFull: "Ключевые слова заполнены",
     traitsHelp1: "По одному слову за раз. Каждое слово становится тегом.",
     traitsHelp2: "напр.: пол, возраст, город, характер, хобби, кумир",
     traitsHelp3: "Нужно хотя бы 1.",
@@ -599,9 +610,9 @@ const translations: Record<
     unlockRemaining: "Ещё {n} фанфиков до следующего слота",
     unlockMaxed: "Все слоты разблокированы!",
     slotLocked: "Создавайте фанфики, чтобы разблокировать",
-    kwLine1Full: "Ключевые слова {used}/{max} (полно)",
-    kwLine1Avail: "Ключевые слова {used}/{max} (осталось {free})",
-    kwLine2Remaining: "Ещё {n} фанфиков до разблокировки +1 ключевого слова",
+    kwLine1Full: "Слоты ключевых слов заполнены ({used}/{max})",
+    kwLine1Avail: "Слоты ключевых слов: {used}/{max}",
+    kwLine2Remaining: "Ещё {n} историй для разблокировки +1 слота",
     kwLine2Ready: "Разблокировано! Можно добавить ещё ключевые слова.",
     kwLine2Maxed: "Все ключевые слова разблокированы!",
   },
@@ -913,7 +924,8 @@ export function UserPersonaModal({
 
   const maxContentHeight = layoutHeightRef.current - 24;
   const effectiveMax = Math.min(maxTraitsAllowed, MAX_TRAITS_ABSOLUTE);
-  const canAddMore = traits.length < effectiveMax;
+  const isFull = traits.length >= effectiveMax;
+  const canAddKeyword = !isFull;
 
   const currentNameField = isFavoriteMode ? favName : alias;
   const currentNameLabel = isFavoriteMode ? t.nameLabel : t.aliasLabel;
@@ -1065,13 +1077,14 @@ export function UserPersonaModal({
                     setTraitError(null);
                   }}
                   onKeyDown={handleTraitKeyDown}
-                  placeholder={t.traitsPlaceholder}
-                  className="flex-1"
+                  placeholder={isFull ? t.traitsPlaceholderFull : t.traitsPlaceholder}
+                  className={`flex-1 ${isFull ? "opacity-50 cursor-not-allowed !border-slate-700/50 hover:!border-slate-700/50 focus:!border-slate-700/50 focus:!ring-0" : ""}`}
                   error={traitError ?? undefined}
-                  helperText={!traitError ? "Enter ↵" : undefined}
+                  helperText={!traitError && !isFull ? "Enter ↵" : undefined}
+                  disabled={isFull}
                   onFocus={() => { if (import.meta.env.DEV) console.log("[UI] unified_input_applied field=keywords_input ok=true"); }}
                 />
-                {canAddMore && (
+                {canAddKeyword && (
                   <button
                     data-testid="button-add-persona-trait"
                     type="button"
@@ -1086,30 +1099,26 @@ export function UserPersonaModal({
               </div>
 
               <div
-                className="flex flex-col gap-1 px-3 py-2.5 mt-2 rounded-xl bg-slate-800/60 border border-slate-700/50"
+                className={`flex flex-col gap-1 px-3 py-2.5 mt-2 rounded-xl border ${isFull ? "bg-slate-800/30 border-slate-700/30" : "bg-slate-800/60 border-slate-700/50"}`}
                 data-testid="persona-unlock-info"
               >
                 <div className="flex items-center gap-1.5">
-                  {traits.length >= effectiveMax ? (
+                  {isFull ? (
                     <Lock className="w-3.5 h-3.5 text-amber-400" />
                   ) : (
                     <Unlock className="w-3.5 h-3.5 text-green-400" />
                   )}
                   <span
-                    className="text-xs text-slate-200 font-medium"
+                    className={`text-xs font-medium ${isFull ? "text-slate-400" : "text-slate-200"}`}
                     data-testid="text-kw-line1"
                   >
-                    {traits.length >= effectiveMax
+                    {isFull
                       ? t.kwLine1Full
                           .replace("{used}", String(traits.length))
                           .replace("{max}", String(effectiveMax))
                       : t.kwLine1Avail
                           .replace("{used}", String(traits.length))
-                          .replace("{max}", String(effectiveMax))
-                          .replace(
-                            "{free}",
-                            String(effectiveMax - traits.length),
-                          )}
+                          .replace("{max}", String(effectiveMax))}
                   </span>
                 </div>
                 <div className="text-xs pl-5" data-testid="text-kw-line2">
