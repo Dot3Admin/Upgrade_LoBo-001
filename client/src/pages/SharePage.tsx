@@ -1787,6 +1787,7 @@ export default function SharePage() {
               <div 
                 key={message.id || idx}
                 className={NOVEL_STYLE.narration}
+                style={{ whiteSpace: 'pre-wrap', wordBreak: 'break-word', overflowWrap: 'anywhere' }}
                 data-testid={`share-narration-${idx}`}
               >
                 {message.content}
