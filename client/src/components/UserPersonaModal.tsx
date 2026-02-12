@@ -123,13 +123,13 @@ const translations: Record<
     namePlaceholder: "예: 유리, 민재, Leo",
     nameParenError:
       "이름에는 ( ) 를 사용할 수 없어요. 소속/관계/나이는 아래 키워드로 넣어주세요.",
-    traitsLabel: "성향 키워드 (필수)",
+    traitsLabel: "성향 키워드 (선택)",
     traitsPlaceholder: "키워드 입력 후 Enter (예: 35살, 서울, 대표, 치명적)",
     traitsPlaceholderFull: "키워드가 꽉 찼어요",
     traitsHelp1:
       "한 단어씩 입력하면. 이 키워드들이 이야기 속 ‘나’를 만들어줍니다.",
     traitsHelp2: "예: 성별, 나이, 지역, 성격, MBTI, 취미, 최애, 직업, 외모특징",
-    traitsHelp3: "최소 1개는 꼭 필요해요.",
+    traitsHelp3: "입력하면 캐릭터가 더 풍성해져요.",
     addBtn: "추가",
     save: "저장",
     saveSub: "저장하면 다음 생성에 반영",
@@ -173,12 +173,12 @@ const translations: Record<
     namePlaceholder: "e.g., Yoongi, Alex",
     nameParenError:
       "Parentheses ( ) are not allowed in names. Use keywords below for group/age/role info.",
-    traitsLabel: "Personality Keywords (Required)",
+    traitsLabel: "Personality Keywords (Optional)",
     traitsPlaceholder: "Type a word & press Enter (e.g., kind, NYC, 20s)",
     traitsPlaceholderFull: "Keywords are full",
     traitsHelp1: "Enter one word at a time. Each word becomes a chip.",
     traitsHelp2: "e.g., gender, age, city, personality, charm, hobby, bias",
-    traitsHelp3: "At least 1 keyword is required.",
+    traitsHelp3: "Adding keywords makes your character richer.",
     addBtn: "Add",
     save: "Save",
     saveSub: "Applied to next generation",
@@ -224,12 +224,12 @@ const translations: Record<
     namePlaceholder: "例：ユンギ、Alex",
     nameParenError:
       "名前に ( ) は使えません。所属/関係/年齢は下のキーワードで入力してください。",
-    traitsLabel: "性格キーワード（必須）",
+    traitsLabel: "性格キーワード（任意）",
     traitsPlaceholder: "一語入力してEnter（例：優しい、東京、20代）",
     traitsPlaceholderFull: "キーワードがいっぱいです",
     traitsHelp1: "一度に一語だけ入力できます。入力するとチップになります。",
     traitsHelp2: "例：性別、年齢、都市、性格、魅力、趣味、推し",
-    traitsHelp3: "最低1つは必要です。",
+    traitsHelp3: "入力するとキャラがもっと豊かになります。",
     addBtn: "追加",
     save: "保存",
     saveSub: "次の生成に反映",
@@ -272,12 +272,12 @@ const translations: Record<
     nameLabel: "名字（必填）",
     namePlaceholder: "例：允其、Alex",
     nameParenError: "名字中不能使用 ( )。请在下方关键词中输入所属/关系/年龄。",
-    traitsLabel: "性格关键词（必填）",
+    traitsLabel: "性格关键词（选填）",
     traitsPlaceholder: "输入一个词后按Enter（例：温柔、北京、20多岁）",
     traitsPlaceholderFull: "关键词已满",
     traitsHelp1: "每次只能输入一个词，输入后会变成标签。",
     traitsHelp2: "例：性别、年龄、城市、性格、魅力点、爱好、本命",
-    traitsHelp3: "至少需要1个。",
+    traitsHelp3: "添加关键词能让角色更丰满。",
     addBtn: "添加",
     save: "保存",
     saveSub: "保存后应用于下次生成",
@@ -324,14 +324,14 @@ const translations: Record<
     namePlaceholder: "ej: Yoongi, Alex",
     nameParenError:
       "No se permiten paréntesis ( ) en el nombre. Usa las palabras clave abajo para grupo/edad/rol.",
-    traitsLabel: "Palabras Clave de Personalidad (Obligatorio)",
+    traitsLabel: "Palabras Clave de Personalidad (Opcional)",
     traitsPlaceholder:
       "Escribe una palabra y pulsa Enter (ej: amable, Madrid, 20s)",
     traitsPlaceholderFull: "Palabras clave llenas",
     traitsHelp1:
       "Solo una palabra a la vez. Cada palabra se convierte en una etiqueta.",
     traitsHelp2: "ej: género, edad, ciudad, personalidad, encanto, hobby, bias",
-    traitsHelp3: "Se requiere al menos 1.",
+    traitsHelp3: "Agregar palabras clave enriquece tu personaje.",
     addBtn: "Añadir",
     save: "Guardar",
     saveSub: "Se aplica a la próxima generación",
@@ -376,14 +376,14 @@ const translations: Record<
     namePlaceholder: "ex: Yoongi, Alex",
     nameParenError:
       "Parênteses ( ) não são permitidos no nome. Use palavras-chave abaixo para grupo/idade/função.",
-    traitsLabel: "Palavras-chave de Personalidade (Obrigatório)",
+    traitsLabel: "Palavras-chave de Personalidade (Opcional)",
     traitsPlaceholder:
       "Digite uma palavra e pressione Enter (ex: gentil, SP, 20s)",
     traitsPlaceholderFull: "Palavras-chave cheias",
     traitsHelp1: "Uma palavra de cada vez. Cada palavra vira uma etiqueta.",
     traitsHelp2:
       "ex: gênero, idade, cidade, personalidade, charme, hobby, bias",
-    traitsHelp3: "Pelo menos 1 é obrigatório.",
+    traitsHelp3: "Adicionar palavras-chave enriquece seu personagem.",
     addBtn: "Adicionar",
     save: "Salvar",
     saveSub: "Aplicado na próxima geração",
@@ -427,14 +427,14 @@ const translations: Record<
     namePlaceholder: "e.g., Yoongi, Alex",
     nameParenError:
       "Hindi pwede ang ( ) sa pangalan. Gamitin ang keywords sa ibaba para sa grupo/edad/role.",
-    traitsLabel: "Personality Keywords (Required)",
+    traitsLabel: "Personality Keywords (Optional)",
     traitsPlaceholder: "Type a word & press Enter (e.g., mabait, Manila, 20s)",
     traitsPlaceholderFull: "Keywords are full",
     traitsHelp1:
       "Isang salita lang bawat pag-enter. Magiging chip ang bawat salita.",
     traitsHelp2:
       "hal: kasarian, edad, lungsod, ugali, kagandahan, libangan, bias",
-    traitsHelp3: "Kailangan ng kahit 1.",
+    traitsHelp3: "Mas magiging maganda ang character mo kapag may keywords.",
     addBtn: "Idagdag",
     save: "I-save",
     saveSub: "Applied sa susunod na generation",
@@ -478,12 +478,12 @@ const translations: Record<
     namePlaceholder: "เช่น: ยุนกิ, Alex",
     nameParenError:
       "ไม่สามารถใช้ ( ) ในชื่อได้ ใช้คีย์เวิร์ดด้านล่างสำหรับกลุ่ม/อายุ/บทบาท",
-    traitsLabel: "คีย์เวิร์ดบุคลิก (จำเป็น)",
+    traitsLabel: "คีย์เวิร์ดบุคลิก (ไม่บังคับ)",
     traitsPlaceholder: "พิมพ์คำแล้วกด Enter (เช่น: ใจดี, กรุงเทพ, 20s)",
     traitsPlaceholderFull: "คีย์เวิร์ดเต็มแล้ว",
     traitsHelp1: "พิมพ์ทีละคำ แต่ละคำจะกลายเป็นชิป",
     traitsHelp2: "เช่น: เพศ, อายุ, เมือง, นิสัย, เสน่ห์, งานอดิเรก, ไอดอล",
-    traitsHelp3: "ต้องมีอย่างน้อย 1 คำ",
+    traitsHelp3: "เพิ่มคีย์เวิร์ดจะทำให้ตัวละครสมบูรณ์ยิ่งขึ้น",
     addBtn: "เพิ่ม",
     save: "บันทึก",
     saveSub: "ใช้กับการสร้างครั้งถัดไป",
@@ -528,13 +528,13 @@ const translations: Record<
     namePlaceholder: "उदा: यूनगी, Alex",
     nameParenError:
       "नाम में ( ) का उपयोग नहीं कर सकते। समूह/उम्र/भूमिका के लिए नीचे कीवर्ड का उपयोग करें।",
-    traitsLabel: "व्यक्तित्व कीवर्ड (आवश्यक)",
+    traitsLabel: "व्यक्तित्व कीवर्ड (वैकल्पिक)",
     traitsPlaceholder:
       "एक शब्द टाइप करें और Enter दबाएं (उदा: दयालु, दिल्ली, 20s)",
     traitsPlaceholderFull: "Keywords are full",
     traitsHelp1: "एक बार में एक ही शब्द। हर शब्द चिप बन जाता है।",
     traitsHelp2: "उदा: लिंग, उम्र, शहर, स्वभाव, आकर्षण, शौक, बायस",
-    traitsHelp3: "कम से कम 1 जरूरी है।",
+    traitsHelp3: "कीवर्ड जोड़ने से कैरेक्टर और समृद्ध होगा।",
     addBtn: "जोड़ें",
     save: "सहेजें",
     saveSub: "अगली बार लागू होगा",
@@ -580,13 +580,13 @@ const translations: Record<
     namePlaceholder: "напр.: Юнги, Alex",
     nameParenError:
       "Скобки ( ) запрещены в имени. Используйте ключевые слова ниже для группы/возраста/роли.",
-    traitsLabel: "Ключевые слова личности (Обязательно)",
+    traitsLabel: "Ключевые слова личности (Необязательно)",
     traitsPlaceholder:
       "Введите слово и нажмите Enter (напр.: добрый, Москва, 20+)",
     traitsPlaceholderFull: "Ключевые слова заполнены",
     traitsHelp1: "По одному слову за раз. Каждое слово становится тегом.",
     traitsHelp2: "напр.: пол, возраст, город, характер, хобби, кумир",
-    traitsHelp3: "Нужно хотя бы 1.",
+    traitsHelp3: "Ключевые слова сделают персонажа богаче.",
     addBtn: "Добавить",
     save: "Сохранить",
     saveSub: "Применится к следующей генерации",
@@ -844,16 +844,6 @@ export function UserPersonaModal({
         nameInputRef.current?.focus();
         return;
       }
-      if (traits.length === 0) {
-        toast({
-          title: t.needTraits,
-          description: t.needTraitsDesc,
-          variant: "destructive",
-        });
-        traitInputRef.current?.focus();
-        return;
-      }
-
       savedRef.current = true;
       onSaveFavorite?.({ id: editFavoriteId, name: trimmedName, traits });
       toast({
@@ -871,16 +861,6 @@ export function UserPersonaModal({
         variant: "destructive",
       });
       aliasInputRef.current?.focus();
-      return;
-    }
-
-    if (traits.length === 0) {
-      toast({
-        title: t.needTraits,
-        description: t.needTraitsDesc,
-        variant: "destructive",
-      });
-      traitInputRef.current?.focus();
       return;
     }
 
@@ -1028,7 +1008,7 @@ export function UserPersonaModal({
                 htmlFor="persona-traits"
                 className="text-slate-300 text-sm font-medium"
               >
-                {t.traitsLabel} <span className="text-red-400">*</span>
+                {t.traitsLabel}
               </Label>
 
               {traits.length > 0 && (
