@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef, useCallback, useMemo, type KeyboardEvent, type ChangeEvent } from "react";
 import { useTranslation } from "react-i18next";
 import i18n from "i18next";
-import { X, User, RefreshCw, Settings2, ChevronUp, ChevronDown, Check } from "lucide-react";
+import { X, User, RefreshCw, Settings2, SlidersHorizontal, ChevronUp, ChevronDown, Check } from "lucide-react";
 import { createPortal } from "react-dom";
 import { UnifiedInput } from '@/components/ui/unified-input';
 import type { FavoriteCharacter } from '@/hooks/useUserPersona';
@@ -685,7 +685,7 @@ export function MyDeluHome({
               className="absolute bottom-0 left-0 right-0 h-[10px] pointer-events-none z-10"
               style={{ background: "linear-gradient(180deg, rgba(0,0,0,0) 0%, rgba(0,0,0,0.35) 100%)" }}
             />
-            {/* 카드 헤더 - 타이틀 행: 좌측 타이틀 / 우측 아이콘 영역 */}
+            {/* 카드 헤더 - 타이틀 행: 좌측 타이틀 / 우측 인물설정(⚙︎) */}
             <div 
               className="flex items-center justify-between px-4 pt-4 pb-2 cursor-pointer"
               onClick={handleCharacterCardClick}
@@ -695,33 +695,13 @@ export function MyDeluHome({
                 className="text-lg font-bold text-[#F5F1FF] flex-1"
                 dangerouslySetInnerHTML={{ __html: isSingleOpenMode ? t("callnask:myDeluHome.cardTitleShort") : t("callnask:myDeluHome.cardTitle") }}
               />
-              {/* 우측 아이콘 영역: +나 pill + ⚙︎ 설정 */}
-              <div className="flex items-center gap-2 flex-shrink-0" style={{ marginRight: "0px" }} onClick={(e) => e.stopPropagation()}>
-                {/* +나 pill 버튼 */}
-                <button
-                  type="button"
-                  disabled={hasMe}
-                  onClick={() => setIsSimpleMeModalOpen(true)}
-                  className={`flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-semibold transition-all ${
-                    hasMe
-                      ? "bg-slate-700/50 text-slate-500 cursor-not-allowed"
-                      : "text-white hover:opacity-90 shadow-md"
-                  }`}
-                  style={{
-                    opacity: hasMe ? 0.5 : 1,
-                    ...(!hasMe ? { background: "linear-gradient(135deg, #8B5CF6, #EC4899)" } : {})
-                  }}
-                  data-testid="button-add-me-alpha"
-                >
-                  <User className="w-3.5 h-3.5" />
-                  <span>{meTexts.btnLabel}</span>
-                </button>
-                {/* ⚙︎ 설정 드롭다운 */}
+              {/* 우측: 인물 설정(⚙︎) 아이콘만 - 타이틀 행 오른쪽 끝 고정 */}
+              <div className="flex-shrink-0" style={{ paddingRight: "0px" }} onClick={(e) => e.stopPropagation()}>
                 <div className="relative" ref={charSettingsRef}>
                   <button
                     type="button"
                     onClick={() => setIsCharSettingsDropdownOpen((p) => !p)}
-                    className="w-8 h-8 flex items-center justify-center rounded-full transition-all text-[#B8AFD1] hover:text-[#B56BFF] hover:bg-white/10"
+                    className="w-9 h-9 flex items-center justify-center rounded-full transition-all text-[#B8AFD1] hover:text-[#B56BFF] hover:bg-white/10"
                     data-testid="button-char-settings"
                   >
                     <Settings2 className="w-5 h-5" />
@@ -761,22 +741,47 @@ export function MyDeluHome({
               </div>
             </div>
 
-            {/* 입력 필드 */}
+            {/* 입력 필드 + "+나" 버튼 같은 Row */}
             <div className="px-4 py-3">
-              <UnifiedInput
-                ref={charInputRef as React.Ref<HTMLInputElement>}
-                fieldId="input-character-home"
-                type="text"
-                value={inputValue}
-                onChange={handleInputChange}
-                onKeyDown={handleInputKeyDown}
-                onFocus={handleCharInputFocus}
-                onBlur={handleCharInputBlur}
-                placeholder={characters.length === 1 
-                  ? t("callnask:myDeluHome.onboarding.inputPlaceholderOneChar")
-                  : t("callnask:myDeluHome.inputPlaceholder")}
-                className="text-center shadow-[0_6px_16px_rgba(0,0,0,0.35)]"
-              />
+              <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+                <div className="flex-1">
+                  <UnifiedInput
+                    ref={charInputRef as React.Ref<HTMLInputElement>}
+                    fieldId="input-character-home"
+                    type="text"
+                    value={inputValue}
+                    onChange={handleInputChange}
+                    onKeyDown={handleInputKeyDown}
+                    onFocus={handleCharInputFocus}
+                    onBlur={handleCharInputBlur}
+                    placeholder={characters.length === 1 
+                      ? t("callnask:myDeluHome.onboarding.inputPlaceholderOneChar")
+                      : t("callnask:myDeluHome.inputPlaceholder")}
+                    className="text-center shadow-[0_6px_16px_rgba(0,0,0,0.35)]"
+                  />
+                </div>
+                {/* +나 pill 버튼 - 입력 필드 오른쪽 */}
+                <button
+                  type="button"
+                  disabled={hasMe}
+                  onClick={() => setIsSimpleMeModalOpen(true)}
+                  className={`flex items-center gap-1 px-3 rounded-full text-xs font-semibold transition-all flex-shrink-0 ${
+                    hasMe
+                      ? "bg-slate-700/50 text-slate-500 cursor-not-allowed"
+                      : "text-white hover:opacity-90 shadow-md"
+                  }`}
+                  style={{
+                    height: "42px",
+                    minWidth: "64px",
+                    opacity: hasMe ? 0.5 : 1,
+                    ...(!hasMe ? { background: "linear-gradient(135deg, #8B5CF6, #EC4899)" } : {})
+                  }}
+                  data-testid="button-add-me-alpha"
+                >
+                  <User className="w-3.5 h-3.5" />
+                  <span>{meTexts.btnLabel}</span>
+                </button>
+              </div>
 
               {/* 캐릭터 칩들 - 입력 필드 아래 왼쪽 정렬 */}
               {characters.length > 0 && (
@@ -910,14 +915,14 @@ export function MyDeluHome({
                 onClick={handleGenreCardClick}
                 data-testid="button-genre-header"
               >
-                {/* 좌측: 세부 설정 아이콘 */}
+                {/* 좌측: 장르 세부 설정 아이콘 (슬라이더 - 인물 설정 gear와 구분) */}
                 <button
                   type="button"
                   className={`w-8 h-8 flex items-center justify-center rounded-lg transition-all ${isGenreExpanded ? "text-[#B56BFF]" : "text-[#B8AFD1]"} hover:text-[#B56BFF] hover:bg-white/10`}
                   onClick={handleSettingsClick}
                   data-testid="button-genre-settings"
                 >
-                  <Settings2 className="w-5 h-5" />
+                  <SlidersHorizontal className="w-5 h-5" />
                 </button>
                 
                 {/* 중앙: 타이틀 */}
