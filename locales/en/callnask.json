@@ -571,10 +571,10 @@
       }
     },
     "characterGuide": {
-      "firstIsProtagonist": "The first name is your main character.",
+      "firstIsProtagonist": "The first name becomes the main character.",
       "secondIsCounterpart": "The second? Their perfect (or worst) match.",
       "restAreSupportingCast": "Everyone after that adds depth to the story.",
-      "minimumRequired": "💡 At least 2 required — separate with commas or hit Enter."
+      "minimumRequired": "💡 Enter at least 2 characters. (Comma or Enter)"
     }
   },
   "scenarioOptions": {

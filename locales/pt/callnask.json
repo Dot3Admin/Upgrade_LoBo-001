@@ -510,10 +510,10 @@
       }
     },
     "characterGuide": {
-      "firstIsProtagonist": "O primeiro nome que você digitar será o protagonista.",
+      "firstIsProtagonist": "O primeiro nome será o protagonista.",
       "secondIsCounterpart": "O segundo será a contraparte,",
       "restAreSupportingCast": "e os demais serão personagens coadjuvantes na história.",
-      "minimumRequired": "(Mínimo 2 obrigatórios · Separe com vírgula ou Enter)"
+      "minimumRequired": "💡 Insira pelo menos 2 personagens. (Vírgula ou Enter)"
     }
   },
   "genrePresets": {

@@ -510,10 +510,10 @@
       }
     },
     "characterGuide": {
-      "firstIsProtagonist": "El primer nombre será tu prota.",
+      "firstIsProtagonist": "El primer nombre será el protagonista.",
       "secondIsCounterpart": "El segundo, su pareja perfecta (o su peor elección).",
       "restAreSupportingCast": "y los demás darán vida a tu historia.",
-      "minimumRequired": "💡 Mínimo 2 personajes — sepáralos con comas o Enter."
+      "minimumRequired": "💡 Ingresa al menos 2 personajes. (Coma o Enter)"
     }
   },
   "genrePresets": {

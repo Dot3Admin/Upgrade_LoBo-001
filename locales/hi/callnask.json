@@ -510,10 +510,10 @@
       }
     },
     "characterGuide": {
-      "firstIsProtagonist": "आप जो पहला नाम दर्ज करेंगे वह नायक बनेगा।",
+      "firstIsProtagonist": "पहला नाम मुख्य पात्र बनेगा।",
       "secondIsCounterpart": "दूसरा उसका प्रतिद्वंद्वी होगा,",
       "restAreSupportingCast": "और बाकी कहानी में सहायक किरदार बनेंगे।",
-      "minimumRequired": "(कम से कम 2 आवश्यक · कॉमा या Enter से अलग करें)"
+      "minimumRequired": "💡 कम से कम 2 पात्र दर्ज करें। (कॉमा या Enter)"
     }
   },
   "genrePresets": {

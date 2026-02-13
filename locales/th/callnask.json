@@ -510,10 +510,10 @@
       }
     },
     "characterGuide": {
-      "firstIsProtagonist": "ชื่อแรกที่คุณพิมพ์จะกลายเป็นตัวเอก",
+      "firstIsProtagonist": "ชื่อแรกจะเป็นตัวละครหลัก",
       "secondIsCounterpart": "ชื่อที่สองคือคู่ตรงข้ามของเขา,",
       "restAreSupportingCast": "และชื่อที่เหลือจะเป็นตัวละครสมทบในเรื่อง",
-      "minimumRequired": "(ต้องมีอย่างน้อย 2 คน · คั่นด้วยคอมม่าหรือ Enter)"
+      "minimumRequired": "💡 ใส่อย่างน้อย 2 ตัวละคร (จุลภาคหรือ Enter)"
     }
   },
   "genrePresets": {

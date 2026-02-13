@@ -510,10 +510,10 @@
       }
     },
     "characterGuide": {
-      "firstIsProtagonist": "你输入的第一个名字将成为主角。",
+      "firstIsProtagonist": "第一个名字将成为主角。",
       "secondIsCounterpart": "第二个是与主角对峙的人，",
       "restAreSupportingCast": "之后的名字将成为故事中的配角。",
-      "minimumRequired": "（至少需要2人 · 用逗号或回车键分隔）"
+      "minimumRequired": "💡 请至少输入2个角色。（逗号或回车）"
     }
   },
   "genrePresets": {

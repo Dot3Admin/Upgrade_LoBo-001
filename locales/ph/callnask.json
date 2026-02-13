@@ -510,10 +510,10 @@
       }
     },
     "characterGuide": {
-      "firstIsProtagonist": "Ang unang pangalan na ilalagay mo ang magiging bida.",
+      "firstIsProtagonist": "Ang unang pangalan ang magiging pangunahing tauhan.",
       "secondIsCounterpart": "Ang pangalawa ang magiging kalaban o katapat niya,",
       "restAreSupportingCast": "at ang iba ay magiging mga suportang karakter sa kwento.",
-      "minimumRequired": "(Kailangan ng 2 o higit pa · Ihiwalay gamit ang comma o Enter)"
+      "minimumRequired": "💡 Maglagay ng hindi bababa sa 2 tauhan. (Kuwit o Enter)"
     }
   },
   "genrePresets": {

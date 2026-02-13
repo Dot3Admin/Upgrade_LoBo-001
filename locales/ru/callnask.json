@@ -510,10 +510,10 @@
       }
     },
     "characterGuide": {
-      "firstIsProtagonist": "Первое введённое имя станет главным героем.",
+      "firstIsProtagonist": "Первое имя станет главным героем.",
       "secondIsCounterpart": "Второе — тот, кто встанет на его пути,",
       "restAreSupportingCast": "а остальные имена станут второстепенными персонажами.",
-      "minimumRequired": "(Минимум 2 · Разделяйте запятой или Enter)"
+      "minimumRequired": "💡 Введите минимум 2 персонажа. (Запятая или Enter)"
     }
   },
   "genrePresets": {
