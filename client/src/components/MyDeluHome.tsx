@@ -1122,6 +1122,15 @@ export function MyDeluHome({
               </div>
             </div>
 
+            <div className="text-[#B8AFD1] text-sm text-center mt-2 leading-relaxed">
+              <p>
+                {t("callnask:myDeluHome.characterGuide.firstIsProtagonist")}
+              </p>
+              <p className="text-xs text-[#8B7FA8] mt-1">
+                {t("callnask:myDeluHome.characterGuide.minimumRequired")}
+              </p>
+            </div>
+
             {/* 입력 필드 + "+나" 버튼 같은 Row */}
             <div className="px-4 py-3">
               <div
@@ -1253,14 +1262,6 @@ export function MyDeluHome({
                 </div>
               )}
 
-              <div className="text-[#B8AFD1] text-sm text-center mt-2 leading-relaxed">
-                <p>
-                  {t("callnask:myDeluHome.characterGuide.firstIsProtagonist")}
-                </p>
-                <p className="text-xs text-[#8B7FA8] mt-1">
-                  {t("callnask:myDeluHome.characterGuide.minimumRequired")}
-                </p>
-              </div>
             </div>
 
             {/* 온보딩 메시지 */}
