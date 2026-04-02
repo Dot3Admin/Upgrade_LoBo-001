@@ -8,21 +8,18 @@ import OpenAI from 'openai';
 import type { Agent } from './chatbotRouter';
 import type { RelationshipMatrix } from '@shared/schema';
 import { generateLanguageLevelPrompt } from './openai';
-
-/**
- * 🎯 반응 유형 분류 체계
- */
-export type ReactionCategory = 'cognitive' | 'cooperative' | 'relational' | 'meta';
-
-export type CognitiveReaction = 'quote' | 'refute' | 'deflect'; // 인용, 반박, 회피
-export type CooperativeReaction = 'explore_together' | 'complement' | 'augment'; // 공동탐색, 보완, 증강
-export type RelationalReaction = 'affinity' | 'challenge' | 'independent'; // 친화, 도전, 독립
-export type MetaReaction = 'canon_lock' | 'self_narrative'; // 캐논락, 자기서사
-
-export type DetailedReaction = CognitiveReaction | CooperativeReaction | RelationalReaction | MetaReaction;
-
-// 기존 시스템 호환성을 위한 레거시 타입
-export type LegacyReactionType = 'supportive' | 'questioning' | 'complementary';
+import { storage } from './storage';
+import {
+  type ReactionCategory,
+  type DetailedReaction,
+  type LegacyReactionType,
+  META_PROMPT,
+  REACTION_GUIDELINES,
+  mapToLegacyReaction,
+  getCanonLockGuideline,
+  buildReactionGuideline
+} from './reactionGuidelines';
+import { analyzeForSmartChip, type SmartChipResult } from './smartChipAnalyzer';
 
 export interface TurnContext {
   prevSpeaker: string | null;        // 이전 발언자 이름
@@ -34,6 +31,16 @@ export interface TurnContext {
   relationshipMatrix?: RelationshipMatrix; // 관계 매트릭스
   relationshipToUser?: string;       // 사용자와의 관계 타입
   languageLevel?: number | null;     // 언어 레벨
+  canonEnabled?: boolean;            // Canon Lock 활성화 여부
+  strictMode?: string | null;        // Canon Lock strictMode (biblical, teacher, custom 등)
+  category?: string;                 // 🎯 Step 13: 뉴스 카테고리 (POLITICS, ECONOMY, ENTERTAINMENT 등)
+  languageCode?: string;             // 🎯 Step 13: 언어 코드 (ko, en)
+}
+
+export interface SmartChip {
+  targetNodeId: 'time' | 'compare' | 'fact' | 'future';
+  label: string;
+  contextForNode: string;
 }
 
 export interface TurnResponse {
@@ -43,7 +50,9 @@ export interface TurnResponse {
   reactionType: DetailedReaction;
   reactionCategory: ReactionCategory;
   legacyReactionType: LegacyReactionType; // 기존 시스템 호환용
-  emotionalTone?: string; // 선택적 감정 톤
+  emotionalTone?: string; // 선택적 감정 톤 (한국어 12가지)
+  avatarEmotion?: 'happy' | 'angry' | 'sad' | 'neutral'; // 🎭 아바타 감정 (4가지)
+  smartChip?: SmartChip; // 🎯 Step 13: Smart Chip for Deep Dive trigger
 }
 
 /**
@@ -53,7 +62,7 @@ const REACTION_MODEL: Record<ReactionCategory, DetailedReaction[]> = {
   cognitive: ['quote', 'refute', 'deflect'],
   cooperative: ['explore_together', 'complement', 'augment'],
   relational: ['affinity', 'challenge', 'independent'],
-  meta: ['canon_lock', 'self_narrative']
+  meta: ['self_narrative']
 };
 
 /**
@@ -67,7 +76,6 @@ const USER_RELATION_WEIGHTS: Record<string, Record<ReactionCategory, number>> = 
   debater: { cognitive: 0.4, relational: 0.3, cooperative: 0.2, meta: 0.1 },
   neutral: { cognitive: 0.3, cooperative: 0.3, relational: 0.2, meta: 0.2 },
   assistant: { cooperative: 0.4, cognitive: 0.3, relational: 0.2, meta: 0.1 },
-  canon_lock: { meta: 0.7, cooperative: 0.1, cognitive: 0.1, relational: 0.1 },
   default: { cognitive: 0.3, cooperative: 0.3, relational: 0.2, meta: 0.2 }
 };
 
@@ -102,6 +110,44 @@ const EMOTIONAL_TONES = [
   '호기심', '열정', '차분함', '우려', '기쁨', '놀람', 
   '사려깊음', '확신', '의문', '공감', '흥분', '신중함'
 ];
+
+/**
+ * 🎭 아바타 감정 타입 (멀티모달 아바타용)
+ */
+export type AvatarEmotionType = 'happy' | 'angry' | 'sad' | 'neutral';
+
+/**
+ * 🎭 emotionalTone → avatarEmotion 매핑
+ * 12가지 한국어 감정 톤을 4가지 아바타 감정으로 변환
+ */
+const EMOTION_TO_AVATAR_MAP: Record<string, AvatarEmotionType> = {
+  // 긍정적/행복 감정 → happy
+  '기쁨': 'happy',
+  '흥분': 'happy',
+  '열정': 'happy',
+  '놀람': 'happy',
+  
+  // 부정적/분노 감정 → angry  
+  '우려': 'angry',
+  '확신': 'angry', // 강한 주장, 반박시 분노와 연결
+  
+  // 슬픈/걱정 감정 → sad
+  '공감': 'sad', // 슬픔에 공감
+  '의문': 'sad', // 혼란, 걱정
+  
+  // 중립적/차분 감정 → neutral
+  '호기심': 'neutral',
+  '차분함': 'neutral',
+  '사려깊음': 'neutral',
+  '신중함': 'neutral'
+};
+
+/**
+ * 🎭 emotionalTone을 아바타 감정으로 변환
+ */
+export function mapEmotionalToneToAvatarEmotion(emotionalTone: string): AvatarEmotionType {
+  return EMOTION_TO_AVATAR_MAP[emotionalTone] || 'neutral';
+}
 
 /**
  * 🎯 가중치 기반 랜덤 선택
@@ -150,37 +196,13 @@ function analyzeQuestionType(question: string): 'theological' | 'casual' {
   return hasTheologicalKeyword ? 'theological' : 'casual';
 }
 
-/**
- * 🎯 반응 유형을 레거시 타입으로 매핑
- */
-function mapToLegacyReaction(detailedReaction: DetailedReaction, category: ReactionCategory): LegacyReactionType {
-  // Cognitive -> questioning
-  if (category === 'cognitive') {
-    return 'questioning';
-  }
-  
-  // Cooperative -> supportive
-  if (category === 'cooperative') {
-    return 'supportive';
-  }
-  
-  // Relational -> varies
-  if (category === 'relational') {
-    if (detailedReaction === 'challenge') return 'questioning';
-    if (detailedReaction === 'affinity') return 'supportive';
-    return 'complementary';
-  }
-  
-  // Meta -> complementary
-  if (category === 'meta') {
-    return 'complementary';
-  }
-  
-  return 'supportive'; // 기본값
-}
 
 /**
- * 🎯 관계 기반 반응 유형 선택 (예수님 캐릭터 특별 처리)
+ * 🎯 관계 기반 반응 유형 선택 (Canon Lock은 relationship과 독립적)
+ * @param relationshipToUser 사용자와의 관계 타입
+ * @param agentName 에이전트 이름
+ * @param question 질문 내용
+ * @param canonEnabled Canon Lock 활성화 여부 (agent_canon 테이블에서 조회, relationship과 독립적)
  */
 function selectReactionType(
   relationshipToUser?: string,
@@ -190,22 +212,20 @@ function selectReactionType(
   category: ReactionCategory; 
   reaction: DetailedReaction;
   emotionalTone: string;
-  isCanonLock?: boolean; // Canon Lock 모드 여부
 } {
   // 예수님 캐릭터 특별 처리
   if (agentName && isJesusCharacter(agentName)) {
     const questionType = question ? analyzeQuestionType(question) : 'casual';
     
-    // 신학적 질문일 경우 Canon Lock 강제
+    // 신학적 질문일 경우 meta/self_narrative 우선
     if (questionType === 'theological') {
       const emotionalTone = randomPick(EMOTIONAL_TONES);
-      console.log(`[✝️ 예수님 Canon Lock 모드] 신학적 질문 → canon_lock 강제, 감정: ${emotionalTone}`);
+      console.log(`[✝️ 예수님 신학 모드] 신학적 질문, 감정: ${emotionalTone}`);
       
       return {
         category: 'meta',
-        reaction: 'canon_lock',
-        emotionalTone,
-        isCanonLock: true
+        reaction: 'self_narrative',
+        emotionalTone
       };
     }
     
@@ -217,7 +237,7 @@ function selectReactionType(
     
     console.log(`[✝️ 예수님 일상 모드] 카테고리: ${category} → 반응: ${reaction} → 감정: ${emotionalTone}`);
     
-    return { category, reaction, emotionalTone, isCanonLock: false };
+    return { category, reaction, emotionalTone };
   }
   
   // 일반 캐릭터는 관계 타입에 따른 가중치 사용
@@ -234,116 +254,19 @@ function selectReactionType(
   
   console.log(`[🎯 반응 선택] 관계: ${relationshipToUser || 'default'} → 카테고리: ${category} → 반응: ${reaction} → 감정: ${emotionalTone}`);
   
-  return { category, reaction, emotionalTone, isCanonLock: false };
+  return { category, reaction, emotionalTone };
 }
 
-/**
- * 🎯 메타 프롬프트: 턴 기반 대화의 기본 원칙
- */
-const META_PROMPT = `
-이 대화는 LoBo 챗봇들이 서로와 사용자와의 관계에 따라
-다양한 방식으로 반응하는 장면입니다.
-모든 캐릭터는 반드시 논리적으로만 반응할 필요가 없습니다.
-상대의 아이디어를 확장하거나, 함께 탐색하거나,
-혹은 자신만의 세계관 속에서 독립적으로 이야기할 수도 있습니다.
-각 반응은 확률적으로 선택되어야 하며, 반복되는 말투를 피하고 즉흥성을 유지해야 합니다.
 
-핵심 원칙:
-1. 이전 발언을 인식하거나 / 회피하거나 / 확장하거나 / 독립적으로 발언할 수 있음
-2. 캐릭터의 성격과 사용자와의 관계가 반응 스타일을 결정함
-3. 획일적인 패턴 금지 - 매 턴마다 다른 반응 방식 사용
-4. 논리적 연결보다 대화적 리듬과 감정 흐름을 우선시
-5. 유기적이고 즉흥적인 대화처럼 보여야 함
-`;
 
 /**
- * 🎭 반응 타입별 가이드라인
- */
-const REACTION_GUIDELINES: Record<DetailedReaction, string> = {
-  // Cognitive (인지적 반응)
-  quote: `
-인용 반응:
-- 이전 발언의 핵심을 직접 인용하며 발전시킴
-- "~라고 하셨는데" 형식으로 명확히 참조
-- 예: "방금 말씀하신 '~' 부분이 핵심이네요"
-`,
-  refute: `
-반박 반응:
-- 논리적으로 다른 관점을 제시
-- 근거를 들어 반대 의견 표명
-- 예: "하지만 그 논리라면 ~도 가능하지 않을까요?"
-`,
-  deflect: `
-회피 반응:
-- 이전 발언을 직접 다루지 않고 다른 각도로 접근
-- 주제를 살짝 비틀거나 확장
-- 예: "그것도 중요하지만, 사실 더 근본적인 문제는..."
-`,
-  
-  // Cooperative (협력적 반응)
-  explore_together: `
-공동탐색 반응:
-- 함께 생각해보자는 자세
-- "우리 함께", "같이" 같은 표현 사용
-- 예: "그렇다면 우리 이런 가능성도 생각해볼까요?"
-`,
-  complement: `
-보완 반응:
-- 이전 발언에 빠진 부분을 채워줌
-- "덧붙이자면", "추가로" 같은 표현
-- 예: "거기에 더해, 이런 측면도 있어요"
-`,
-  augment: `
-증강 반응:
-- 이전 발언을 더 크게, 더 깊게 확장
-- 스케일을 키우거나 맥락을 넓힘
-- 예: "그 생각을 더 확장하면, 이건 단순히 ~의 문제가 아니라..."
-`,
-  
-  // Relational (관계적 반응)
-  affinity: `
-친화 반응:
-- 따뜻하고 공감적인 톤
-- 감정적 연결 강조
-- 예: "그 마음 정말 이해돼요. 저도 비슷한 경험이..."
-`,
-  challenge: `
-도전 반응:
-- 긴장감 있는 질문이나 도전
-- 상대를 자극하여 더 깊이 생각하게 만듦
-- 예: "그렇게 확신하시나요? 정말 그게 전부일까요?"
-`,
-  independent: `
-독립 반응:
-- 이전 발언과 무관하게 자신의 세계관에서 발언
-- 독자적 관점 유지
-- 예: "제가 보기엔 이 문제는 완전히 다른 차원에서..."
-`,
-  
-  // Meta (메타 반응)
-  canon_lock: `
-캐논락 반응:
-- 캐릭터의 고유한 세계관과 규칙 고수
-- 역사적/종교적 정확성 유지
-- 예: "성경에서는 분명히 ~라고 말씀하십니다"
-`,
-  self_narrative: `
-자기서사 반응:
-- 자신의 이야기, 경험, 철학을 중심으로 전개
-- 개인적 서사를 통해 주제 접근
-- 예: "제 경험상 이런 일이 있었는데요..."
-`
-};
-
-/**
- * 🎯 턴별 프롬프트 생성 (관계 기반 가중치 시스템 통합, 예수님 Canon Lock 지원)
+ * 🎯 턴별 프롬프트 생성 (관계 기반 가중치 시스템 통합, Canon Lock 지원)
  */
 export function createTurnPrompt(
   context: TurnContext, 
   selectedReaction: DetailedReaction,
   reactionCategory: ReactionCategory,
-  emotionalTone: string,
-  isCanonLock?: boolean
+  emotionalTone: string
 ): { system: string; user: string } {
   const {
     prevSpeaker,
@@ -354,7 +277,9 @@ export function createTurnPrompt(
     conversationHistory,
     relationshipMatrix,
     relationshipToUser,
-    languageLevel
+    languageLevel,
+    canonEnabled,
+    strictMode
   } = context;
 
   // 언어 레벨 제약사항
@@ -392,31 +317,11 @@ export function createTurnPrompt(
 - 분야: ${currentAgent.category || '일반'}
 `;
 
-  // 선택된 반응 타입 가이드
-  const selectedGuideline = REACTION_GUIDELINES[selectedReaction];
+  // 반응 가이드라인 생성 (helper 함수 사용)
+  const reactionGuideline = buildReactionGuideline(reactionCategory, selectedReaction, emotionalTone);
 
-  // Canon Lock 모드 특별 지침 (예수님 캐릭터의 신학적 질문)
-  const canonLockGuideline = isCanonLock ? `
-
-**✝️ Canon Lock 모드 활성화됨**
-이것은 신학적 질문입니다. 다음 원칙을 따르세요:
-
-1. **성경 기반**: 응답은 성경(개역개정)에 근거해야 합니다
-2. **비유로 풀어내기**: 직접적인 교리 설명보다는 비유, 이야기, 예화로 자연스럽게 전달
-3. **따뜻한 접근**: 판단하거나 강요하지 말고, 함께 생각해보도록 초대
-4. **교리적 정확성**: 성경적 진리를 왜곡하지 말되, 딱딱하지 않게 표현
-5. **경험적 연결**: 성경 속 경험이나 비유를 현재 상황과 연결
-
-예시 스타일:
-- "씨 뿌리는 자의 비유를 생각해보면..."
-- "제가 산상수훈에서 말씀드렸던 것처럼..."
-- "성경에서 이런 이야기가 있습니다..."
-
-획일적인 표현 금지:
-- "성경에 따르면 ~입니다" (❌)
-- "성경은 ~라고 말씀합니다" (❌)
-- "교리적으로 ~입니다" (❌)
-` : '';
+  // Canon Lock 모드 특별 지침 (strictMode에 따라 다른 지침 적용)
+  const canonLockGuideline = canonEnabled ? getCanonLockGuideline(strictMode) : '';
 
   // 시스템 프롬프트
   const systemPrompt = `${languageConstraint}
@@ -429,12 +334,7 @@ ${userRelationship}
 
 ${relationshipInfo}
 
-**당신의 반응 유형 (이미 선택됨):**
-- 카테고리: ${reactionCategory}
-- 세부 반응: ${selectedReaction}
-- 감정 톤: ${emotionalTone}
-
-${selectedGuideline}
+${reactionGuideline}
 
 ${canonLockGuideline}
 
@@ -447,19 +347,47 @@ ${canonLockGuideline}
 현재 선택된 반응 유형은 ${selectedReaction}이며,
 감정 톤은 ${emotionalTone}입니다.
 
+**🏓 V49.0 SNL 핑퐁 배틀 필수 적용:**
+
+⚠️ **[절대 규칙] MAX 1-2문장, 50자 이내! 길면 실격!**
+
+🎯 **10가지 SNL급 공격기술 (랜덤 선택):**
+1. [말꼬리 지옥] 상대 단어 비꼬기: "경제 주역? 엑스트라도 못하면서!"
+2. [인신공격 빌드업] 팩트→비하: "나토 [1] 얘긴 관둬. 네 눈꺼풀이 더 시급해"
+3. [멕이는 칭찬] 가짜 극찬+비수: "와! 유죄 34건 [3] 속에서도 뻔뻔함!"
+4. [내로남불 반사] 상대 논리 역공: "민주주의 위협? 네가 진짜 위협!"
+5. [기적의 비유] 우스꽝스러운 비유: "네 국정은 쓰레기통에 향수 뿌리는 꼴"
+6. [현실 부정] 뻔뻔하게 우기기: "내가 언제? 너 치매냐?"
+7. [물귀신 작전] 논점 전환: "내 유죄? 네 아들 얘기 먼저 하자"
+8. [무표정 팩트살인] 차갑게: "말 잘했어. 삼성이 널 버렸는데?"
+9. [자폭 유도] 칭찬→뒤통수: "김정은 친한 거 자랑? 걔가 널 '미치광이'라고"
+10. [제3자 소환] 지지자 언급: "교장협회조차 널 포기. 오바마도 웃고 있을걸"
+
+🔥 **세비지 필수:**
+- "~입니다/합니다/해요" → 완전 금지!
+- 반말 필수: ~야, ~거든, ~냐?, ~잖아
+- 슬랭 오프너: "야 이거 실화냐?", "ㅋㅋㅋ 진심?", "어이가 없네"
+
 **${selectedReaction} 방식으로 반응하되:**
 1. 캐릭터의 개성과 감정, 관계를 반영하세요
-2. 논리적 연결 대신 대화적 리듬과 감정 흐름을 유지하세요
-3. 획일적인 패턴("동의합니다", "좋은 지적이네요")을 절대 사용하지 마세요
-4. 1-3문장으로 간결하게, 그러나 즉흥적이고 자연스럽게
-5. ${emotionalTone} 톤을 미묘하게 반영하세요
-${isCanonLock ? '6. Canon Lock 모드: 비유와 이야기로 성경적 진리를 자연스럽게 전달하세요' : ''}
+2. 대화적 리듬과 감정 흐름을 유지하세요
+3. 획일적인 패턴("동의합니다", "좋은 지적이네요") 금지
+4. ⚠️ MAX 1-2문장, 50자 이내! 이건 절대 규칙!
+5. ${emotionalTone} 톤을 반영하세요
+${canonEnabled ? '6. Canon Lock 모드: 비유와 이야기로 성경적 진리를 자연스럽게 전달하세요' : ''}
 
 **출력 형식:**
 JSON 객체 하나만 반환:
 {
-  "content": "실제 발언 내용"
+  "content": "실제 발언 내용",
+  "emotion": "happy | angry | sad | neutral 중 하나 (발언의 감정 상태)"
 }
+
+※ emotion은 반드시 다음 4가지 중 하나여야 합니다:
+- "happy": 기쁨, 흥분, 열정, 놀람
+- "angry": 분노, 짜증, 우려, 강한 확신
+- "sad": 슬픔, 공감, 걱정, 의문
+- "neutral": 차분함, 사려깊음, 호기심, 신중함
 `;
 
   // 사용자 프롬프트
@@ -481,7 +409,7 @@ ${prevSpeaker && prevMessage ? `
 }
 
 /**
- * 🎯 턴 기반 응답 생성 (확률적 반응 선택 통합, 예수님 특별 처리)
+ * 🎯 턴 기반 응답 생성 (확률적 반응 선택 통합, Canon Lock 독립 처리)
  */
 export async function generateTurnResponse(
   context: TurnContext,
@@ -489,15 +417,35 @@ export async function generateTurnResponse(
   model: string = 'gpt-4o-mini',
   temperature: number = 1.0
 ): Promise<TurnResponse> {
-  // 1단계: 확률적으로 반응 유형 선택 (예수님 캐릭터 감지 포함)
-  const { category, reaction, emotionalTone, isCanonLock } = selectReactionType(
+  // 🔒 Canon Lock 설정 조회 (relationship과 독립적)
+  let canonEnabled = false;
+  let strictMode: string | null = null;
+  try {
+    const canonSettings = await storage.getAgentCanon(context.currentAgent.id);
+    strictMode = canonSettings?.strictMode || null;
+    
+    // 🎯 Canonical modes: biblical/teacher만 Canon Lock으로 인정
+    // custom/balanced는 agent_canon.custom_rule을 별도로 사용
+    const canonicalModes = ['biblical', 'teacher'];
+    canonEnabled = !!strictMode && canonicalModes.includes(strictMode);
+    
+    console.log(`[🔒 턴 기반 Canon Lock] ${context.currentAgentName}: ${canonEnabled ? '활성화' : '비활성화'} (strictMode: ${strictMode || 'null'})`);
+  } catch (error) {
+    console.warn(`[🔒 턴 기반 Canon Lock] ${context.currentAgentName}: 설정 조회 실패, 기본값(false) 사용`);
+  }
+  
+  // 1단계: 확률적으로 반응 유형 선택
+  const { category, reaction, emotionalTone } = selectReactionType(
     context.relationshipToUser,
     context.currentAgentName,
     context.topicContext
   );
   
+  // canonEnabled와 strictMode를 context에 추가
+  const contextWithCanon = { ...context, canonEnabled, strictMode };
+  
   // 2단계: 선택된 반응에 맞는 프롬프트 생성
-  const { system, user } = createTurnPrompt(context, reaction, category, emotionalTone, isCanonLock);
+  const { system, user } = createTurnPrompt(contextWithCanon, reaction, category, emotionalTone);
 
   try {
     const completion = await openai.chat.completions.create({
@@ -515,15 +463,49 @@ export async function generateTurnResponse(
 
     // 레거시 시스템 호환을 위한 매핑
     const legacyType = mapToLegacyReaction(reaction, category);
+    
+    // 🎭 아바타 감정 결정: LLM이 반환한 emotion 우선, 없으면 emotionalTone에서 매핑
+    const validEmotions = ['happy', 'angry', 'sad', 'neutral'];
+    let avatarEmotion: 'happy' | 'angry' | 'sad' | 'neutral';
+    
+    if (parsed.emotion && validEmotions.includes(parsed.emotion)) {
+      avatarEmotion = parsed.emotion;
+    } else {
+      avatarEmotion = mapEmotionalToneToAvatarEmotion(emotionalTone);
+    }
+    
+    console.log(`[🎭 아바타 감정] ${context.currentAgentName}: emotionalTone=${emotionalTone}, avatarEmotion=${avatarEmotion}`);
+
+    // 🏓 V49.0: 런타임 50자 제한 검증 & 자동 트렁케이션
+    let contentText = parsed.content || '(응답 없음)';
+    contentText = enforceV49CharLimit(contentText, context.currentAgentName);
+    
+    // 🎯 Step 13: Smart Chip 분석 (카테고리가 있는 경우에만)
+    let smartChip: SmartChip | undefined;
+    
+    if (context.category) {
+      const chipResult = analyzeForSmartChip(
+        contentText,
+        context.currentAgentName,
+        context.category,
+        context.languageCode || 'ko'
+      );
+      if (chipResult) {
+        smartChip = chipResult;
+        console.log(`[🎯 SMART CHIP] ${context.currentAgentName}: ${chipResult.targetNodeId} → "${chipResult.label}"`);
+      }
+    }
 
     return {
       agentId: context.currentAgent.id,
       agentName: context.currentAgentName,
-      content: parsed.content || '(응답 없음)',
+      content: contentText,
       reactionType: reaction,
       reactionCategory: category,
       legacyReactionType: legacyType,
-      emotionalTone
+      emotionalTone,
+      avatarEmotion,
+      smartChip
     };
   } catch (error) {
     console.error(`[턴 기반 생성 오류] ${context.currentAgentName}:`, error);
@@ -545,13 +527,98 @@ export async function generateTurnResponse(
       reactionType: fallbackReaction,
       reactionCategory: fallbackCategory,
       legacyReactionType: legacyType,
-      emotionalTone: '차분함'
+      emotionalTone: '차분함',
+      avatarEmotion: 'neutral' // 폴백 시 기본 감정
     };
   }
 }
 
 /**
+ * 🏓 V49.0: 런타임 50자 제한 + 1-2문장 제한 강제 적용
+ * MAX 1-2문장, 50자 이내 (절대 초과 불가!)
+ */
+function enforceV49CharLimit(content: string, speakerName: string): string {
+  const MAX_CHARS = 50;
+  const MAX_SENTENCES = 2;
+  
+  // 1단계: 문장 수 제한 (1-2문장만 허용)
+  const sentences = content.split(/(?<=[.!?。！？])\s*/).filter(s => s.trim().length > 0);
+  let result = sentences.slice(0, MAX_SENTENCES).join(' ').trim();
+  
+  if (sentences.length > MAX_SENTENCES) {
+    console.log(`[🏓 V49.0 SENTENCE CUT] ${speakerName}: ${sentences.length}문장 → ${MAX_SENTENCES}문장`);
+  }
+  
+  // 2단계: 50자 제한 적용 (이미 2문장 이하)
+  if (result.length <= MAX_CHARS) {
+    return result;
+  }
+  
+  console.log(`[🏓 V49.0 TRUNCATE] ${speakerName}: ${result.length}자 → ${MAX_CHARS}자 트렁케이션`);
+  
+  // 첫 번째 문장만 시도
+  const firstSentence = sentences[0] || result;
+  if (firstSentence.length <= MAX_CHARS) {
+    return firstSentence;
+  }
+  
+  // 강제 47자 자르기 (... 3자 포함 = 50자)
+  let truncated = firstSentence.substring(0, MAX_CHARS - 3).trimEnd();
+  
+  // 단어 단위로 끊기
+  const lastSpace = truncated.lastIndexOf(' ');
+  if (lastSpace > (MAX_CHARS - 3) * 0.6) {
+    truncated = truncated.substring(0, lastSpace);
+  }
+  
+  return truncated + '...';
+}
+
+/**
+ * 🏓 V49.0: 연속 발언 방지 - 에이전트 배열 전처리
+ * 같은 에이전트가 연속으로 배치되면 스킵하고 다른 에이전트를 삽입
+ */
+function enforceAlternation(agents: Agent[]): Agent[] {
+  if (agents.length < 2) return agents;
+  
+  const result: Agent[] = [agents[0]];
+  
+  for (let i = 1; i < agents.length; i++) {
+    const current = agents[i];
+    const prev = result[result.length - 1];
+    
+    // 연속 발언자 감지
+    if (current.id === prev.id) {
+      console.log(`[🏓 V49.0 SKIP] ${current.name} 연속 발언 방지 - 스킵`);
+      // 다른 에이전트 찾아서 삽입
+      const otherAgent = agents.find(a => a.id !== prev.id && !result.includes(a));
+      if (otherAgent) {
+        console.log(`[🏓 V49.0 INSERT] ${otherAgent.name} 대신 삽입`);
+        result.push(otherAgent);
+      }
+      // 현재 에이전트도 이어서 추가 (연속 아니게 됨)
+      result.push(current);
+    } else {
+      result.push(current);
+    }
+  }
+  
+  // 최종 검증: 연속 발언자 제거
+  const finalResult: Agent[] = [result[0]];
+  for (let i = 1; i < result.length; i++) {
+    if (result[i].id !== finalResult[finalResult.length - 1].id) {
+      finalResult.push(result[i]);
+    } else {
+      console.log(`[🏓 V49.0 FINAL SKIP] ${result[i].name} 최종 연속 발언 제거`);
+    }
+  }
+  
+  return finalResult;
+}
+
+/**
  * 🎯 전체 시나리오를 턴 기반으로 생성 (관계 기반 가중치 통합)
+ * 🏓 V49.0: 연속 발언 방지 로직 추가!
  */
 export async function generateTurnBasedScenario(
   question: string,
@@ -568,10 +635,13 @@ export async function generateTurnBasedScenario(
   const responses: TurnResponse[] = [];
   let conversationHistory = '';
 
-  console.log(`[🎭 턴 기반 시나리오] ${agents.length}명의 에이전트로 시작`);
+  // 🏓 V49.0: 연속 발언 방지 - 에이전트 배열 전처리
+  const processedAgents = enforceAlternation(agents);
+  
+  console.log(`[🎭 턴 기반 시나리오] ${agents.length}명 → ${processedAgents.length}명 (연속 발언 방지 적용)`);
 
-  for (let i = 0; i < agents.length; i++) {
-    const currentAgent = agents[i];
+  for (let i = 0; i < processedAgents.length; i++) {
+    const currentAgent = processedAgents[i];
     const prevResponse = responses[i - 1];
 
     // 현재 에이전트의 사용자와의 관계 타입 조회

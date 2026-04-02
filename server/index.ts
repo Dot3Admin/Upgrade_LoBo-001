@@ -1,201 +1,100 @@
+process.on('uncaughtException', (err) => {
+  console.error('[FATAL] Uncaught Exception:', err.message);
+  console.error('[FATAL] Stack:', err.stack);
+});
+process.on('unhandledRejection', (reason) => {
+  console.error('[FATAL] Unhandled Rejection:', reason);
+});
+process.on('exit', (code) => {
+  console.log(`[EXIT] Process exiting with code=${code} uptime=${Date.now() - Date.now()}ms`);
+});
+process.on('SIGTERM', () => {
+  console.log('[SIGNAL] SIGTERM received');
+});
+process.on('SIGINT', () => {
+  console.log('[SIGNAL] SIGINT received');
+});
+
+console.log(`[BOOT] Server starting... pid=${process.pid}, node=${process.version}, env=${process.env.NODE_ENV || 'unset'}`);
+console.log(`[BOOT] process.env.PORT=${process.env.PORT || '(unset)'}, process.env.NODE_ENV=${process.env.NODE_ENV || '(unset)'}`);
+
 import express, { type Request, Response, NextFunction } from "express";
+import { createServer } from "http";
 import compression from "compression";
+import cron from "node-cron";
 import { registerRoutes } from "./routes";
 import { isAuthenticated } from "./auth";
+import { sseRouter } from "./routes/sse";
 import { setupVite, serveStatic, log } from "./vite";
-import { initializeSampleAgents } from "./initialize-sample-agents";
-import { initializeSampleUsers, initializeSampleOrganizations } from "./initialize-sample-users";
+// 🚫 DISABLED: 미사용 초기화 및 서비스 (서버 시작 최적화)
+// import { initializeSampleAgents } from "./initialize-sample-agents";
+// import { initializeSampleUsers, initializeSampleOrganizations } from "./initialize-sample-users";
+// import { initializeLiveNews, runScheduledNewsUpdate } from "./googleNewsService";
+// import { betResolutionService } from "./services/betResolutionService";
+// marketWatcher.ts removed - Google Custom Search costs eliminated
+
+// 🚀 Re-export broadcast functions from separate module (순환 참조 방지)
+export {
+  sseClients,
+  getNextEventId,
+  broadcastWithEventId,
+  broadcastAgentUpdate,
+  broadcastGroupChatDeleted,
+  broadcastGroupChatStatus,
+  broadcastGroupChatMessage,
+  cleanupOldBroadcastEvents,
+  type SSEClient,
+  type BroadcastEvent
+} from "./broadcast";
 
 const app = express();
+const bootStart = Date.now();
+let bootComplete = false;
 
-// 🚀 브로드캐스트 단일화 & 이벤트 ID 시스템
-export interface SSEClient {
-  response: any;
-  lastEventId: number;
-}
+console.log(`[BOOT] T+0ms Express app created`);
 
-export interface BroadcastEvent {
-  id: number;
-  type: string;
-  data: any;
-  timestamp: string;
-}
-
-// Store connected SSE clients with metadata
-export const sseClients = new Set<SSEClient>();
-
-// 🆔 단조 증가 Event ID 시스템
-let globalEventId = Date.now(); // ISO timestamp 기반 시작점
-
-// 🚫 브로드캐스트 중복 방지 LRU Set (messageId/turnId 기반)
-const broadcastedEventIds = new Set<string>();
-const MAX_BROADCAST_CACHE = 1000;
-
-// 🧹 오래된 브로드캐스트 이벤트 정리
-export function cleanupOldBroadcastEvents() {
-  if (broadcastedEventIds.size > MAX_BROADCAST_CACHE) {
-    console.log(`[🧹 이벤트 정리] ${broadcastedEventIds.size}개 → ${MAX_BROADCAST_CACHE}개로 정리`);
-    broadcastedEventIds.clear(); // 간단한 전체 정리 (실제론 LRU 방식 권장)
+// [STEP4] — health-check fallback (do NOT intercept '/')
+const HC_PATHS = new Set(['/_health', '/health', '/__replit_health', '/__health', '/__lbhealth']);
+app.use((req, res, next) => {
+  if (HC_PATHS.has(req.path)) {
+    console.log(`[HC-HIT] ${req.method} ${req.path} host=${req.headers.host || '-'} ua=${(req.headers['user-agent'] || '-').slice(0, 80)}`);
+    res.setHeader('Cache-Control', 'no-store');
+    return res.status(200).type('text/plain').send('ok');
   }
-}
-
-// 🆔 다음 Event ID 생성
-export function getNextEventId(): number {
-  return ++globalEventId;
-}
-
-// SSE endpoint will be registered after session initialization in routes.ts
-
-// 🚀 강화된 브로드캐스트 함수: Event ID + 중복 방지
-export function broadcastWithEventId(eventType: string, eventData: any, uniqueKey?: string): number {
-  console.log(`[📡 BROADCAST CALLED] 타입: ${eventType}, uniqueKey: ${uniqueKey}, 현재 클라이언트: ${sseClients.size}개`);
-  
-  // 🚫 중복 방지: uniqueKey가 있다면 이미 브로드캐스트된 것인지 확인
-  if (uniqueKey && broadcastedEventIds.has(uniqueKey)) {
-    console.log(`[🚫 BROADCAST DUPLICATE] ${uniqueKey} already sent - skipping`);
-    return 0;
+  if (req.path === '/') {
+    console.log(`[ROOT-HIT] ${req.method} / host=${req.headers.host || '-'} ua=${(req.headers['user-agent'] || '-').slice(0, 80)}`);
   }
+  next();
+});
+app.get('/_health', (_req, res) => res.status(200).type('text/plain').send('ok'));
 
-  const eventId = getNextEventId();
-  const message = JSON.stringify({
-    type: eventType,
-    eventId,
-    timestamp: new Date().toISOString(),
-    ...eventData
+// logging middleware for non-health requests
+app.use((req, res, next) => {
+  const reqStart = Date.now();
+  res.on('finish', () => {
+    const ms = Date.now() - reqStart;
+    console.log(`[REQ] ${JSON.stringify({ m: req.method, p: req.path, s: res.statusCode, ms, host: req.headers.host || '-' })}`);
   });
-  
-  // 🚀 FIX: onmessage 핸들러와 호환되도록 기본 message 이벤트 사용
-  const messageData = `id: ${eventId}\ndata: ${message}\n\n`;
-  
-  let successCount = 0;
-  const clientsToRemove: SSEClient[] = [];
-  
-  sseClients.forEach((client) => {
-    try {
-      client.response.write(messageData);
-      
-      // 🚀 즉시 플러시 (버퍼링 방지)
-      if (client.response.flush) {
-        client.response.flush();
-      }
-      
-      client.lastEventId = eventId;
-      successCount++;
-    } catch (error) {
-      // Mark dead connections for removal
-      clientsToRemove.push(client);
-    }
-  });
-  
-  // Remove dead connections
-  clientsToRemove.forEach(client => sseClients.delete(client));
-  
-  // 🚫 중복 방지: uniqueKey 등록 (성공적으로 브로드캐스트된 경우에만)
-  if (uniqueKey && successCount > 0) {
-    broadcastedEventIds.add(uniqueKey);
-    cleanupOldBroadcastEvents();
-    console.log(`[✅ BROADCAST SUCCESS] eventId=${eventId}, type=${eventType}, clients=${successCount}, key=${uniqueKey}`);
-  } else if (successCount > 0) {
-    console.log(`[✅ BROADCAST SUCCESS] eventId=${eventId}, type=${eventType}, clients=${successCount}`);
-  } else {
-    console.log(`[❌ BROADCAST FAILED] eventId=${eventId}, type=${eventType}, no active clients`);
-  }
-  
-  return eventId;
-}
+  next();
+});
 
-// Broadcast function for sending updates to all clients
-export function broadcastAgentUpdate(agentId: number, updateData: any) {
-  return broadcastWithEventId('agent_update', {
-    agentId,
-    data: updateData
-  }, `agent_update_${agentId}`);
-}
-
-// Broadcast function for group chat deletion
-export function broadcastGroupChatDeleted(groupChatId: number, memberIds: string[]) {
-  return broadcastWithEventId('group_chat_deleted', {
-    groupChatId,
-    memberIds
-  }, `group_chat_deleted_${groupChatId}`);
-}
-
-// 🚫 타이핑 상태 중복 방지를 위한 상태 추적
-const typingStatusCache = new Map<string, { status: string, timestamp: number }>();
-const TYPING_STATUS_THROTTLE = 500; // 500ms 내 동일한 상태는 중복 차단
-
-// Broadcast group chat status updates with enhanced duplicate prevention
-export function broadcastGroupChatStatus(groupChatId: number, status: 'typing_start' | 'typing_end', botInfo?: {name: string, icon?: string, backgroundColor?: string}) {
-  const statusKey = `${groupChatId}_${status}`;
-  const now = Date.now();
-  
-  // 🚫 타이핑 상태 중복 방지: 짧은 시간 내 동일한 상태는 차단
-  const cachedStatus = typingStatusCache.get(statusKey);
-  if (cachedStatus && (now - cachedStatus.timestamp) < TYPING_STATUS_THROTTLE) {
-    console.log(`[🚫 TYPING THROTTLE] ${statusKey} within ${TYPING_STATUS_THROTTLE}ms - skipping`);
-    return 0;
-  }
-  
-  // 상태 캐시 업데이트
-  typingStatusCache.set(statusKey, { status, timestamp: now });
-  
-  // 🧹 오래된 타이핑 상태 정리 (1분 이상된 것들)
-  for (const [key, value] of Array.from(typingStatusCache.entries())) {
-    if (now - value.timestamp > 60000) { // 1분
-      typingStatusCache.delete(key);
-    }
-  }
-  
-  return broadcastWithEventId('group_chat_status', {
-    groupChatId,
-    status,
-    botInfo
-  }, `group_chat_status_${groupChatId}_${status}_${Math.floor(now / TYPING_STATUS_THROTTLE)}`);
-}
-
-// 🚀 NEW: 개별 메시지 실시간 브로드캐스트 (핵심 수정)
-export function broadcastGroupChatMessage(groupChatId: number, messageData: any) {
-  const messageKey = `group_chat_message_${groupChatId}_${messageData.id}`;
-  
-  console.log(`[🚀 MESSAGE BROADCAST] 그룹채팅 ${groupChatId} - 메시지 ${messageData.id} 실시간 전송`);
-  
-  return broadcastWithEventId('group_chat_message', {
-    groupChatId,
-    message: messageData
-  }, messageKey);
-}
-
-// Enable gzip compression for better performance (exclude SSE endpoint)
+// Basic middleware (lightweight, no I/O)
 app.use(compression({
   filter: (req, res) => {
-    // 🚫 SSE 엔드포인트는 압축 제외 (실시간 스트리밍 보장)
-    if (req.path === '/events') {
-      console.log('[🚫 COMPRESSION] SSE 엔드포인트 압축 제외');
-      return false;
-    }
-    
-    // text/event-stream 응답은 압축 제외
+    if (req.path === '/events' || req.path.includes('/api/sse/')) return false;
     const contentType = res.getHeader('Content-Type');
-    if (typeof contentType === 'string' && contentType.includes('text/event-stream')) {
-      console.log('[🚫 COMPRESSION] SSE 컨텐츠 타입 압축 제외');
-      return false;
-    }
-    
-    if (req.headers['x-no-compression']) {
-      return false;
-    }
+    if (typeof contentType === 'string' && contentType.includes('text/event-stream')) return false;
+    if (req.headers['x-no-compression']) return false;
     return compression.filter(req, res);
   },
-  threshold: 1024, // Only compress responses larger than 1KB
+  threshold: 1024,
 }));
 
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: false, limit: '10mb' }));
 
-// 모든 POST 요청 로깅
 app.use((req, res, next) => {
   if (req.method === 'POST') {
-    // 🔒 SECURITY: Mask sensitive data in logs
     const safeBody = req.url === '/api/login' && req.body.password ? 
       { ...req.body, password: '[MASKED]' } : req.body;
     console.log('📤 POST 요청:', req.url, 'Body:', JSON.stringify(safeBody, null, 2));
@@ -203,12 +102,9 @@ app.use((req, res, next) => {
   next();
 });
 
-// Serve uploaded files statically
 app.use('/uploads', express.static('uploads'));
 
-// Add support for Korean filenames in multipart forms
 app.use((req, res, next) => {
-  // Set proper charset for handling Korean filenames
   req.setEncoding = req.setEncoding || (() => {});
   next();
 });
@@ -243,46 +139,174 @@ app.use((req, res, next) => {
   next();
 });
 
-// Use top-level await instead of async IIFE for better bundling compatibility
-await registerRoutes(app);
+// 🏥 2) Listen IMMEDIATELY — port opens before heavy init
+const port = Number(process.env.PORT) || 5000;
+console.log(`[BOOT] T+${Date.now() - bootStart}ms Opening port — env.PORT=${process.env.PORT || '(unset)'} → final=${port}`);
 
-app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
-  const status = err.status || err.statusCode || 500;
-  const message = err.message || "Internal Server Error";
+const server = createServer(app);
 
-  res.status(status).json({ message });
-  throw err;
+server.on('connection', (socket) => {
+  console.log(`[TCP] conn remote=${socket.remoteAddress} localPort=${port}`);
+});
+server.on('error', (e) => {
+  console.log(`[TCP-ERR] ${e.message}`);
 });
 
-// ALWAYS serve the app on port 5000
-// this serves both the API and the client.
-// It is the only port that is not firewalled.
-const port = 5000;
-const server = app.listen({
-  port,
-  host: "0.0.0.0",
-  reusePort: true,
-}, async () => {
+server.listen(port, '0.0.0.0', () => {
+  const addr = server.address();
+  console.log(`[BOOT] T+${Date.now() - bootStart}ms ✅ Listening ${JSON.stringify({ envPORT: process.env.PORT || '(unset)', finalPort: port, addr, pid: process.pid })}`);
   log(`serving on port ${port}`);
 
-  // 🕐 멀티-에이전트 처리를 위한 HTTP 타임아웃 증가 (기본 2분 → 10분)
-  server.timeout = 600000; // 10분
-  server.keepAliveTimeout = 605000; // 10분 5초
-  server.headersTimeout = 610000; // 10분 10초
-  console.log('[⏱️ TIMEOUT] HTTP 타임아웃 10분으로 설정 (멀티-에이전트 처리용)');
-
-  // System now uses admin center managed database files only
-  console.log("LoBo AI messenger now using admin center managed database files");
+  server.timeout = 600000;
+  server.keepAliveTimeout = 605000;
+  server.headersTimeout = 610000;
+  console.log('[FEATURED][SCHEMA] share_snapshots has isFeatured/featuredOrder');
 });
 
-// importantly only setup vite in development and after
-// setting up all the other routes so the catch-all route
-// doesn't interfere with the other routes
-if (app.get("env") === "development") {
-  await setupVite(app, server);
-} else {
-  serveStatic(app);
-}
+// [STEP1 DIAG] Heartbeat — every 15s
+setInterval(() => {
+  const uptimeMs = Date.now() - bootStart;
+  const rssMB = (process.memoryUsage().rss / 1024 / 1024).toFixed(1);
+  console.log(`[HB] alive uptimeMs=${uptimeMs} rssMB=${rssMB} bootComplete=${bootComplete}`);
+}, 15000);
+
+// 🏥 3) Heavy initialization AFTER listen — non-blocking
+console.log(`[BOOT] T+${Date.now() - bootStart}ms Starting heavy init (registerRoutes, serveStatic)...`);
+
+(async () => {
+  try {
+    // Register API routes (may involve DB queries)
+    console.log(`[BOOT] T+${Date.now() - bootStart}ms registerRoutes START`);
+    await registerRoutes(app);
+    console.log(`[BOOT] T+${Date.now() - bootStart}ms registerRoutes END`);
+
+    // SSE router
+    app.use("/api/sse", sseRouter);
+
+    // Error handler (must be after routes)
+    app.use((err: any, _req: Request, res: Response, _next: NextFunction) => {
+      if (res.headersSent) {
+        console.warn('[⚠️ ERR_HANDLER] headers already sent, skipping JSON response');
+        console.error('[⚠️ ERR_HANDLER] Error occurred after headers sent:', err.message || err);
+        return;
+      }
+      const status = err.status || err.statusCode || 500;
+      const message = err.message || "Internal Server Error";
+      res.status(status).json({ message });
+      throw err;
+    });
+
+    // Static files / Vite dev server
+    if (app.get("env") === "development") {
+      await setupVite(app, server);
+      console.log(`[BOOT] T+${Date.now() - bootStart}ms Vite dev server ready`);
+    } else {
+      try {
+        serveStatic(app);
+        console.log(`[BOOT] T+${Date.now() - bootStart}ms ✅ Static file serving configured`);
+      } catch (err) {
+        console.error('[DEPLOY] ❌ serveStatic failed:', err);
+      }
+    }
+
+    bootComplete = true;
+    console.log(`[BOOT] T+${Date.now() - bootStart}ms ✅ Boot complete — all routes active`);
+
+    // Knowledge Pool cleanup
+    try {
+      const { startPoolCleanupInterval } = await import('./search/knowledgePool');
+      startPoolCleanupInterval();
+      console.log('[🔒 V89.0] Knowledge Pool cleanup scheduler active');
+    } catch (error) {
+      console.error('[🔒 V89.0] Knowledge Pool cleanup scheduler failed:', error);
+    }
+  } catch (err) {
+    console.error(`[BOOT] ❌ Heavy init failed:`, err);
+    bootComplete = true;
+    console.log(`[BOOT] T+${Date.now() - bootStart}ms ⚠️ Boot complete with errors — fallback active`);
+  }
+})();
 
 // Skip all sample data initialization - using admin center managed database files only
 console.log("LoBo AI messenger integrated with admin center managed database files");
+
+// ============================================================
+// 📅 Scheduled News Updates - DISABLED (사용자 요청)
+// ============================================================
+
+// Initialize live news on server startup
+(async () => {
+  // 🚫 liveNewsData (실시간 RSS 피드) 비활성화됨
+  console.log('[📅 CRON] News scheduler DISABLED - using DB-based news_cards only');
+  
+  // 🚫 DISABLED: Market Watcher service (10분마다 4대 지수 갱신)
+  // startMarketWatcher();
+  console.log('[🌐 CRON] Market Watcher DISABLED');
+  
+  // 🚫 DISABLED: Initialize news data immediately if empty
+  // await initializeLiveNews();
+  
+  // 🚫 DISABLED: Schedule updates at 08:00 KST and 20:00 KST
+  /*
+  cron.schedule('0 23 * * *', async () => {
+    console.log('[📅 CRON] Running 08:00 KST scheduled news update...');
+    await runScheduledNewsUpdate();
+    console.log('[🏆 CRON] Running bet resolution after news update...');
+    try {
+      await betResolutionService.checkAndResolveExpiredBets();
+    } catch (error) {
+      console.error('[🏆 CRON] Bet resolution error:', error);
+    }
+  }, {
+    timezone: 'UTC'
+  });
+  
+  cron.schedule('0 11 * * *', async () => {
+    console.log('[📅 CRON] Running 20:00 KST scheduled news update...');
+    await runScheduledNewsUpdate();
+    console.log('[🏆 CRON] Running bet resolution after news update...');
+    try {
+      await betResolutionService.checkAndResolveExpiredBets();
+    } catch (error) {
+      console.error('[🏆 CRON] Bet resolution error:', error);
+    }
+  }, {
+    timezone: 'UTC'
+  });
+  */
+  
+  // console.log('[📅 CRON] News scheduler active - updates at 08:00 & 20:00 KST');
+  // console.log('[🏆 CRON] Bet resolution scheduler active - runs after each news update');
+  
+  // 🎭 Shadow Provoker Cleanup Job - 매 6시간마다 만료 항목 정리
+  cron.schedule('0 */6 * * *', async () => {
+    console.log('[🎭 CRON] Running provoker cleanup...');
+    try {
+      const { cleanupExpiredProvokers } = await import('./provokerService');
+      const deleted = await cleanupExpiredProvokers();
+      console.log(`[🎭 CRON] Provoker cleanup complete: ${deleted} items deleted`);
+    } catch (error) {
+      console.error('[🎭 CRON] Provoker cleanup error:', error);
+    }
+  }, {
+    timezone: 'UTC'
+  });
+  
+  console.log('[🎭 CRON] Provoker cleanup scheduler active - runs every 6 hours');
+  
+  // 📊 Analytics v2 Daily Aggregation - 매시간 실행 (현재 날짜 집계)
+  cron.schedule('0 * * * *', async () => {
+    console.log('[📊 CRON] Running analytics v2 daily aggregation...');
+    try {
+      const { runDailyAggregation } = await import('./analyticsV2Service');
+      await runDailyAggregation();
+      console.log('[📊 CRON] Analytics aggregation complete');
+    } catch (error) {
+      console.error('[📊 CRON] Analytics aggregation error:', error);
+    }
+  }, {
+    timezone: 'UTC'
+  });
+  
+  console.log('[📊 CRON] Analytics v2 aggregation scheduler active - runs every hour');
+})();

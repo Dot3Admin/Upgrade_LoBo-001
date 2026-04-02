@@ -3,7 +3,9 @@
   "createGroupChatTooltip": "Create Group Chat",
   "tabs": {
     "chat": "Chat",
-    "management": "Agent Management"
+    "management": "Agent Management",
+    "operation": "Operation",
+    "card": "Card"
   },
   "chatRooms": "Chat Rooms",
   "createGroupChat": "+ Create Group",
@@ -18,8 +20,36 @@
     "function": "Function"
   },
   "accountSettings": "Account Settings",
+  "personalization": "Personalization",
   "selectAgent": "Select a chat room",
   "selectAgentDesc": "Choose a chat room from the left to start chatting.",
   "manageAgent": "Select an agent to manage",
-  "manageAgentDesc": "Select an agent from the left, then click the 'Functions' menu in the top right of the chat screen to access agent settings."
+  "manageAgentDesc": "Select an agent from the left, then click the 'Functions' menu in the top right of the chat screen to access agent settings.",
+  "comingSoon": "Coming Soon",
+  "management": {
+    "agentSection": "Agent Management",
+    "agentManagement": "Agent Management",
+    "agentManagementDesc": "Name, relationship, language, interests, etc.",
+    "memberSection": "Member Management",
+    "memberManagement": "Member Application Management",
+    "memberManagementDesc": "Approve or block membership applications",
+    "analyticsSection": "Conversation Analytics",
+    "conversationAnalytics": "Conversation Analytics",
+    "conversationAnalyticsDesc": "Concerns / Questions / Romance / Region / Data analysis",
+    "appSettingsSection": "App Settings",
+    "notificationSettings": "Notification Settings",
+    "notificationSettingsDesc": "Push and email notification settings",
+    "communitySection": "Community",
+    "anonymousCounseling": "Anonymous Counseling",
+    "anonymousCounselingDesc": "View and respond to anonymous concerns",
+    "paymentSection": "Payment",
+    "paymentManagement": "Payment Management",
+    "paymentManagementDesc": "Payment history and payment method management"
+  },
+  "analytics": {
+    "lastAnalysis": "Last Analysis",
+    "analyzedRooms": "Analyzed Rooms",
+    "roomCount": "{{count}} rooms",
+    "topCategories": "Top Categories"
+  }
 }

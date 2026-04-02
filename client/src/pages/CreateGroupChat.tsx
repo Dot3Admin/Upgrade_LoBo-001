@@ -53,6 +53,8 @@ export default function CreateGroupChat({ onBack, onCreateWithCard }: CreateGrou
   const [groupTitle, setGroupTitle] = useState("");
   const [visibility, setVisibility] = useState<"public" | "private">("private");
   const [embedEnabled, setEmbedEnabled] = useState(false);
+  const [callnaskEnabled, setCallnaskEnabled] = useState(false);
+  const [callnaskMaxAgents, setCallnaskMaxAgents] = useState(5);
   const [sharingMode, setSharingMode] = useState<"shared" | "template">("shared");
   const [allowedDomains, setAllowedDomains] = useState<string[]>([]);
   const [domainInput, setDomainInput] = useState("");
@@ -134,6 +136,9 @@ export default function CreateGroupChat({ onBack, onCreateWithCard }: CreateGrou
       userIds: string[];
       visibility: string;
       sharingMode: string;
+      embedEnabled?: boolean;
+      callnaskEnabled?: boolean;
+      callnaskConfig?: { maxAgents: number };
       allowedDomains?: string[];
       createAsCard?: boolean;
     }) => {
@@ -220,6 +225,9 @@ export default function CreateGroupChat({ onBack, onCreateWithCard }: CreateGrou
       userIds: invitedUsers.map(user => user.id),
       visibility: embedEnabled ? "embed" : visibility,
       sharingMode,
+      embedEnabled,
+      callnaskEnabled: embedEnabled ? callnaskEnabled : false,
+      callnaskConfig: embedEnabled && callnaskEnabled ? { maxAgents: callnaskMaxAgents } : undefined,
       allowedDomains: embedEnabled && allowedDomains.length > 0 ? allowedDomains : undefined,
       createAsCard: asCard,
     };
@@ -354,8 +362,54 @@ export default function CreateGroupChat({ onBack, onCreateWithCard }: CreateGrou
                 <Switch
                   checked={embedEnabled}
                   onCheckedChange={setEmbedEnabled}
+                  data-testid="switch-embed-enabled"
                 />
               </div>
+
+              {/* CallNAsk 모드 (웹 임베드 활성화 시만 표시) */}
+              {embedEnabled && (
+                <div className="flex items-center justify-between pt-4 border-t">
+                  <div className="flex-1">
+                    <label className="text-sm font-medium text-gray-900">
+                      CallNAsk 모드
+                    </label>
+                    <p className="text-xs text-gray-500 mt-1">
+                      로그인 없이 방문자가 캐릭터를 직접 호출하고 대화할 수 있습니다.
+                    </p>
+                  </div>
+                  <Switch
+                    checked={callnaskEnabled}
+                    onCheckedChange={setCallnaskEnabled}
+                    data-testid="switch-callnask-enabled"
+                  />
+                </div>
+              )}
+
+              {/* CallNAsk 최대 에이전트 수 설정 (CallNAsk 활성화 시만 표시) */}
+              {embedEnabled && callnaskEnabled && (
+                <div className="pt-4 space-y-3 border-t">
+                  <label className="text-sm font-medium text-gray-700">
+                    최대 에이전트 수 (1-10명)
+                  </label>
+                  <div className="flex items-center gap-4">
+                    <input
+                      type="range"
+                      min="1"
+                      max="10"
+                      value={callnaskMaxAgents}
+                      onChange={(e) => setCallnaskMaxAgents(parseInt(e.target.value))}
+                      className="flex-1"
+                      data-testid="slider-max-agents"
+                    />
+                    <span className="text-sm font-medium text-gray-900 w-12 text-center">
+                      {callnaskMaxAgents}명
+                    </span>
+                  </div>
+                  <p className="text-xs text-gray-500">
+                    방문자가 동시에 호출할 수 있는 최대 캐릭터 수입니다.
+                  </p>
+                </div>
+              )}
 
               {/* 도메인 입력 필드 (웹 임베드 활성화 시만 표시) */}
               {embedEnabled && (

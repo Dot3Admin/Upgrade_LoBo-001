@@ -1,5 +1,7 @@
 import type { User, Agent, RelationshipTone } from "@shared/schema";
 import { getLifeStagePromptText } from "./lifeStageConfig";
+import { storage } from "./storage";
+import { transformPromptForCanonLock } from "./canonLockTransformer";
 
 /**
  * 사용자 성향 기반 톤 수정자 생성
@@ -45,8 +47,7 @@ function getRelationshipToneFilter(relationshipType: string): string {
     interviewer: "curious and exploratory",
     pm: "organized and goal-oriented",
     expert: "authoritative and precise",
-    native_speaker: "natural and fluent",
-    canon_lock: "reverent and humble"
+    native_speaker: "natural and fluent"
   };
   
   return filters[relationshipType] || "balanced and helpful";
@@ -83,16 +84,22 @@ export function mergeTones(
  * LoBo 시스템 프롬프트 빌드
  * @param user - 사용자 정보
  * @param agent - 에이전트 정보
- * @param relationshipType - 관계 타입
+ * @param relationshipType - 관계 타입 (friend, teacher 등 - Canon Lock과 독립적)
  * @param tonePattern - 선택된 톤 패턴 (옵션)
+ * @param canonEnabled - Canon Lock 활성화 여부 (관계 타입과 독립적)
+ * @param strictMode - Strict Mode 도메인 (biblical, teacher, customer_service, custom)
+ * @param customRule - 직접 작성한 커스텀 규칙 (strictMode='custom'일 때 사용)
  * @returns 완성된 시스템 프롬프트
  */
-export function buildLoBoPrompt(
+export async function buildLoBoPrompt(
   user: User,
   agent: Agent,
   relationshipType: string,
-  tonePattern?: RelationshipTone
-): string {
+  tonePattern?: RelationshipTone,
+  canonEnabled?: boolean,
+  strictMode?: string | null,
+  customRule?: string | null
+): Promise<string> {
   // 사용자 성향 추출
   const userTraits = Array.isArray(user.personalityTraits) 
     ? user.personalityTraits as string[]
@@ -118,14 +125,43 @@ export function buildLoBoPrompt(
   
   // LifeStage 기반 응답 개인화 추가
   if (user.lifeStage) {
-    const lifeStageInstruction = getLifeStagePromptText(user.lifeStage);
+    const lifeStageInstruction = getLifeStagePromptText(user.lifeStage as any);
     if (lifeStageInstruction) {
       userContext += `${lifeStageInstruction} `;
     }
   }
   
+  // 🎯 Humor 설정: 선택된 유머 스타일 적용
+  const humorSettings = await storage.getAgentHumor(agent.id);
+  let humorInstructions = "";
+  
+  if (humorSettings?.enabled && humorSettings.styles && humorSettings.styles.length > 0) {
+    const styleDescriptions: Record<string, string> = {
+      "wit": "재치있는 한 마디 (clever wordplay)",
+      "wordplay": "언어유희/동음이의 장난 (puns and linguistic play)",
+      "reaction": "놀람/과장/상황극 반응 (exaggerated reactions)",
+      "dry": "건조하고 담백한 유머 (deadpan humor)",
+      "self_deprecating": "자조적 유머 (self-deprecating)",
+      "goofy": "허당/슬랩스틱 (slapstick)",
+      "pattern": "패턴/콜백 개그 (callback jokes)",
+      "wholesome": "훈훈/센스 (wholesome humor)"
+    };
+    
+    const activeStyles = humorSettings.styles.map(style => 
+      styleDescriptions[style] || style
+    ).join(", ");
+    
+    humorInstructions = `
+Humor Guidelines:
+- You are encouraged to use humor in your responses
+- Preferred humor styles: ${activeStyles}
+- Keep humor natural and contextually appropriate
+- Don't force humor if it doesn't fit the conversation
+`.trim();
+  }
+  
   // 최종 시스템 프롬프트 조립
-  const systemPrompt = `
+  let systemPrompt = `
 [LoBo System Prompt]
 Character Name: ${agent.name}
 Relationship Type: ${relationshipType}
@@ -138,7 +174,13 @@ ${toneInstructions}
 
 Character Description: ${agent.description || "A helpful assistant"}
 ${agent.additionalPrompt ? `\nAdditional Instructions:\n${agent.additionalPrompt}` : ""}
+${humorInstructions ? `\n${humorInstructions}` : ""}
 `.trim();
+
+  // 🔒 Canon Lock 적용 (관계 타입과 독립적)
+  if (canonEnabled && strictMode) {
+    systemPrompt = transformPromptForCanonLock(systemPrompt, agent.name, relationshipType, canonEnabled, strictMode, customRule);
+  }
 
   return systemPrompt;
 }

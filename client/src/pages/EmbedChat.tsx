@@ -1,31 +1,20 @@
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, useCallback } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { useParams } from "wouter";
 import { queryClient } from "@/lib/queryClient";
 import { useLanguage } from "@/contexts/LanguageContext";
 import { X } from "lucide-react";
+import { useToast } from "@/hooks/use-toast";
+import type { GroupChatMessage, GroupChatWithDetails } from "@/types/agent";
 
-type GroupChatWithDetails = {
-  id: number;
-  title: string;
-  visibility: string;
-  embedCode: string;
-  allowedDomains: string[] | null;
-  members: any[];
-  agents: any[];
-};
-
-type GroupChatMessage = {
-  id: number;
-  groupChatId: number;
-  content: string;
-  senderId?: string;
-  senderName?: string;
-  agentId?: number;
-  createdAt: string;
-  sender?: any;
-  agent?: any;
-};
+interface Perspective {
+  name: string;
+  role: string;
+  stance: string;
+  sentiment: string;
+  supportive_indices: number[];
+  color: string;
+}
 
 export default function EmbedChat() {
   const { embedCode } = useParams<{ embedCode: string }>();
@@ -33,8 +22,68 @@ export default function EmbedChat() {
   const [userName, setUserName] = useState("");
   const [showNamePrompt, setShowNamePrompt] = useState(false);
   const [tempName, setTempName] = useState("");
+  const [isWaitingForResponse, setIsWaitingForResponse] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const { language } = useLanguage();
+  const { toast } = useToast();
+  
+  // 🎭 Perspectives 상태
+  const [perspectivesByMessage, setPerspectivesByMessage] = useState<Record<number, Perspective[]>>({});
+  const [loadingPerspectives, setLoadingPerspectives] = useState(false);
+  
+  // 🎭 Perspectives fetch 함수
+  const fetchPerspectives = useCallback(async (topic: string, question: string, messageId: number) => {
+    if (!embedCode || loadingPerspectives) return;
+    
+    setLoadingPerspectives(true);
+    try {
+      const response = await fetch('/api/search/perspectives', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          topic: topic.trim(),
+          question: question.trim(),
+          agentId: 1 // Default agent ID
+        })
+      });
+      
+      const data = await response.json();
+      
+      if (data.success && data.perspectives) {
+        console.log(`[🎭 PERSPECTIVES] Fetched ${data.perspectives.length} perspectives for message ${messageId}`);
+        setPerspectivesByMessage(prev => ({
+          ...prev,
+          [messageId]: data.perspectives
+        }));
+      } else {
+        console.warn('[🎭 PERSPECTIVES] No perspectives returned');
+      }
+    } catch (error) {
+      console.error('[🎭 PERSPECTIVES] Error fetching perspectives:', error);
+      toast({
+        title: "관점 로드 실패",
+        description: "다양한 관점을 불러오는데 실패했습니다.",
+        variant: "destructive",
+      });
+    } finally {
+      setLoadingPerspectives(false);
+    }
+  }, [embedCode, loadingPerspectives, toast]);
+  
+  // 🎭 Perspective 전환 핸들러
+  const handlePerspectiveSwitch = useCallback((perspective: Perspective) => {
+    console.log('[🎭 PERSPECTIVE SWITCH]', {
+      name: perspective.name,
+      role: perspective.role,
+      stance: perspective.stance,
+      supportive_indices: perspective.supportive_indices
+    });
+    
+    toast({
+      title: `${perspective.name} 관점으로 전환`,
+      description: `${perspective.role} - ${perspective.stance}`,
+    });
+  }, [toast]);
 
   // 로컬스토리지에서 사용자 이름 로드 또는 언어별 게스트 이름 자동 설정
   useEffect(() => {
@@ -100,6 +149,8 @@ export default function EmbedChat() {
     },
     onSuccess: () => {
       setMessage("");
+      console.log('[SPINNER] Setting isWaitingForResponse = true');
+      setIsWaitingForResponse(true);
       queryClient.invalidateQueries({ queryKey: [`/api/embed/${embedCode}/messages`] });
     },
   });
@@ -122,6 +173,66 @@ export default function EmbedChat() {
       messagesEndRef.current.scrollIntoView({ behavior: "smooth" });
     }
   }, [messages]);
+
+  // 봇 응답이 도착하면 스피너 숨김
+  useEffect(() => {
+    console.log('[SPINNER] useEffect - messages.length:', messages.length, 'isWaitingForResponse:', isWaitingForResponse);
+    if (messages.length > 0 && isWaitingForResponse) {
+      const lastMessage = messages[messages.length - 1];
+      console.log('[SPINNER] lastMessage:', lastMessage, 'hasAgentId:', !!lastMessage.agentId);
+      // 마지막 메시지가 봇 메시지(agentId가 있음)라면 스피너 숨김
+      if (lastMessage.agentId) {
+        console.log('[SPINNER] Setting isWaitingForResponse = false (bot message received)');
+        setIsWaitingForResponse(false);
+      }
+    }
+  }, [messages, isWaitingForResponse]);
+  
+  // 🎭 자동 perspectives 로드 (데모용 - 첫 번째 에이전트 답변에 대해)
+  useEffect(() => {
+    console.log('[🎭 PERSPECTIVES DEBUG]', {
+      embedCode,
+      messagesLength: messages.length,
+      messages: messages.map(m => ({ id: m.id, agentId: m.agentId, content: m.content?.substring(0, 30) })),
+      perspectivesByMessage,
+      loadingPerspectives
+    });
+    
+    if (!embedCode || messages.length === 0) {
+      console.log('[🎭 SKIP] No embedCode or messages');
+      return;
+    }
+    
+    // 마지막 2개 메시지 확인 (사용자 질문 + 에이전트 답변)
+    if (messages.length >= 2) {
+      const lastMsg = messages[messages.length - 1];
+      const prevMsg = messages[messages.length - 2];
+      
+      console.log('[🎭 CHECK]', {
+        lastMsgId: lastMsg.id,
+        lastMsgAgentId: lastMsg.agentId,
+        prevMsgAgentId: prevMsg.agentId,
+        hasPerspectives: !!perspectivesByMessage[lastMsg.id!],
+        isLoading: loadingPerspectives
+      });
+      
+      // 에이전트 메시지이고, 이전 메시지가 사용자 메시지이며, 아직 perspectives가 없는 경우
+      if (
+        lastMsg.agentId && 
+        !prevMsg.agentId && // 이전 메시지가 사용자 메시지 (agentId 없음)
+        lastMsg.id &&
+        !perspectivesByMessage[lastMsg.id] &&
+        !loadingPerspectives
+      ) {
+        // 질문 내용에서 topic 추출 (간단하게 처음 50자 사용)
+        const question = prevMsg.content;
+        const topic = question.substring(0, 50).replace(/\?/g, '').trim();
+        
+        console.log(`[🎭 AUTO FETCH] Fetching perspectives for message ${lastMsg.id}`);
+        fetchPerspectives(topic, question, lastMsg.id);
+      }
+    }
+  }, [messages, embedCode, perspectivesByMessage, loadingPerspectives, fetchPerspectives]);
 
   useEffect(() => {
     console.log('[EMBED] embedCode:', embedCode);
@@ -210,12 +321,15 @@ export default function EmbedChat() {
           const isBot = !!msg.agentId;
           const senderName = isBot 
             ? msg.agent?.name || '챗봇'
-            : msg.sender?.firstName || msg.senderName || '사용자';
+            : msg.sender?.name || msg.sender?.username || '사용자';
+          
+          // 🎭 Get perspectives for this message
+          const messagePerspectives = msg.id ? perspectivesByMessage[msg.id] : undefined;
 
           return (
             <div
               key={msg.id}
-              className={`flex ${isBot ? 'justify-start' : 'justify-end'}`}
+              className={`flex flex-col ${isBot ? 'items-start' : 'items-end'}`}
             >
               <div
                 className={`max-w-[80%] rounded-2xl px-4 py-2 ${
@@ -239,9 +353,50 @@ export default function EmbedChat() {
                   })}
                 </div>
               </div>
+              
+              {/* 🎭 Perspectives 버튼 (에이전트 메시지인 경우에만) */}
+              {isBot && messagePerspectives && messagePerspectives.length > 0 && (
+                <div className="flex gap-2 mt-2 flex-wrap max-w-[80%]">
+                  {messagePerspectives.map((perspective, idx) => (
+                    <button
+                      key={idx}
+                      onClick={() => handlePerspectiveSwitch(perspective)}
+                      className="px-3 py-1.5 rounded-full text-xs font-medium transition-all hover:scale-105 shadow-sm"
+                      style={{
+                        backgroundColor: perspective.color === 'green' ? '#10b981' :
+                                       perspective.color === 'red' ? '#ef4444' :
+                                       perspective.color === 'yellow' ? '#f59e0b' :
+                                       perspective.color === 'blue' ? '#3b82f6' :
+                                       '#6b7280',
+                        color: 'white'
+                      }}
+                      data-testid={`perspective-button-${perspective.name}`}
+                    >
+                      {perspective.name} ({perspective.role})
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
           );
         })}
+        
+        {/* 챗봇 응답 대기 중 스피너 */}
+        {isWaitingForResponse && (
+          <div className="flex justify-start">
+            <div className="max-w-[80%] rounded-2xl px-4 py-3 bg-gray-100">
+              <div className="flex items-center gap-2">
+                <div className="flex gap-1">
+                  <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '0ms' }}></div>
+                  <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '150ms' }}></div>
+                  <div className="w-2 h-2 bg-gray-400 rounded-full animate-bounce" style={{ animationDelay: '300ms' }}></div>
+                </div>
+                <span className="text-sm text-gray-500">답변을 준비하는 중...</span>
+              </div>
+            </div>
+          </div>
+        )}
+        
         {/* 스크롤 타겟 (자동 스크롤용) */}
         <div ref={messagesEndRef} />
       </div>

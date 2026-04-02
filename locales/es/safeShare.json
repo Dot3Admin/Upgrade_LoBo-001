@@ -1,0 +1,14 @@
+{
+  "title": "Incógnito, pero más divertido",
+  "description": "Mira cómo renacen tus personajes. Comparte la alegría con el sistema de anonimización único de myDelu.",
+  "status_complete": "Anonimización completada",
+  "status_processing": "Procesando anonimización...",
+  "btn_preview": "Vista previa de la página",
+  "consent_msg": "Al hacer clic, confirmas los resultados y aceptas la responsabilidad de la distribución.",
+  "btn_copy_agree": "Aceptar y copiar enlace URL",
+  "copy_success": "¡Enlace copiado!",
+  "copy_success_desc": "Ahora puedes compartir de forma segura en cualquier lugar.",
+  "error_title": "Error al crear el enlace de compartir.",
+  "error_desc": "Por favor, inténtalo de nuevo más tarde.",
+  "btn_close": "Cerrar"
+}

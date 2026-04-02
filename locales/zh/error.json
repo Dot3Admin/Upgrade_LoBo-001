@@ -1,0 +1,38 @@
+{
+  "general": {
+    "unknown": "发生未知错误。",
+    "network": "发生网络错误。",
+    "timeout": "请求超时。",
+    "unauthorized": "未授权访问。",
+    "forbidden": "禁止访问。",
+    "notFound": "未找到请求的资源。",
+    "serverError": "发生服务器错误。",
+    "alreadyExists": "已存在",
+    "agentUnauthorized": "您没有权限管理此代理。",
+    "agentNotFound": "未找到代理。"
+  },
+  "validation": {
+    "required": "此字段为必填项。",
+    "invalidFormat": "格式无效。",
+    "tooShort": "太短。",
+    "tooLong": "太长。",
+    "invalidEmail": "邮箱格式无效。",
+    "invalidPassword": "密码无效。"
+  },
+  "file": {
+    "tooLarge": "文件太大。",
+    "invalidType": "不支持的文件类型。",
+    "uploadFailed": "文件上传失败。",
+    "downloadFailed": "文件下载失败。",
+    "deleteFailed": "文件删除失败。"
+  },
+  "auth": {
+    "loginRequired": "需要登录。",
+    "sessionExpired": "会话已过期。",
+    "invalidCredentials": "登录凭据无效。",
+    "accountLocked": "账户已锁定。",
+    "accountDisabled": "账户已禁用。"
+  },
+  "updateFailed": "更新失败",
+  "languageUpdateFailed": "更新语言设置失败。"
+}

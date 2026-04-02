@@ -3,7 +3,9 @@
   "createGroupChatTooltip": "그룹 채팅방 만들기",
   "tabs": {
     "chat": "채팅",
-    "management": "에이전트 관리"
+    "management": "에이전트 관리",
+    "operation": "운영",
+    "card": "카드"
   },
   "chatRooms": "대화방",
   "createGroupChat": "+ 그룹방 만들기",
@@ -18,8 +20,36 @@
     "function": "기능형"
   },
   "accountSettings": "계정 설정",
+  "personalization": "개인화 설정",
   "selectAgent": "채팅방을 선택하세요",
   "selectAgentDesc": "왼쪽에서 대화하고 싶은 채팅방을 선택하세요.",
   "manageAgent": "관리할 에이전트를 선택하세요",
-  "manageAgentDesc": "왼쪽에서 에이전트 선택 후 채팅 화면 상단 우측에 있는 '기능선택' 메뉴를 클릭하면 에이전트 상세 설정 기능을 사용하실 수 있습니다."
+  "manageAgentDesc": "왼쪽에서 에이전트 선택 후 채팅 화면 상단 우측에 있는 '기능선택' 메뉴를 클릭하면 에이전트 상세 설정 기능을 사용하실 수 있습니다.",
+  "comingSoon": "준비중",
+  "management": {
+    "agentSection": "에이전트 관리",
+    "agentManagement": "에이전트 관리",
+    "agentManagementDesc": "이름, 관계, 언어, 관심 등",
+    "memberSection": "회원 관리",
+    "memberManagement": "회원 신청 관리",
+    "memberManagementDesc": "가입 신청 승인 및 차단",
+    "analyticsSection": "고민 및 질문 분석",
+    "conversationAnalytics": "고민 및 질문 분석",
+    "conversationAnalyticsDesc": "고민 / 질문 / 연애 / 지역 / 상병 데이터 분석",
+    "appSettingsSection": "앱 설정",
+    "notificationSettings": "알림 설정",
+    "notificationSettingsDesc": "푸시 알림 및 이메일 설정",
+    "communitySection": "커뮤니티",
+    "anonymousCounseling": "익명 고민 상담",
+    "anonymousCounselingDesc": "교인들의 익명 고민 확인 및 답변",
+    "paymentSection": "결제",
+    "paymentManagement": "결제 관리",
+    "paymentManagementDesc": "헌금 내역 및 결제 수단 관리"
+  },
+  "analytics": {
+    "lastAnalysis": "최종 분석",
+    "analyzedRooms": "분석 대화방",
+    "roomCount": "{{count}}개",
+    "topCategories": "주요 카테고리"
+  }
 }

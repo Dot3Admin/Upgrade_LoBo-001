@@ -1,0 +1,38 @@
+{
+  "general": {
+    "unknown": "एक अज्ञात त्रुटि हुई।",
+    "network": "एक नेटवर्क त्रुटि हुई।",
+    "timeout": "अनुरोध समय समाप्त हो गया।",
+    "unauthorized": "अनधिकृत पहुंच।",
+    "forbidden": "पहुंच निषिद्ध है।",
+    "notFound": "अनुरोधित संसाधन नहीं मिला।",
+    "serverError": "एक सर्वर त्रुटि हुई।",
+    "alreadyExists": "पहले से मौजूद है",
+    "agentUnauthorized": "आपको इस एजेंट को प्रबंधित करने की अनुमति नहीं है।",
+    "agentNotFound": "एजेंट नहीं मिला।"
+  },
+  "validation": {
+    "required": "यह फ़ील्ड आवश्यक है।",
+    "invalidFormat": "अमान्य प्रारूप।",
+    "tooShort": "बहुत छोटा।",
+    "tooLong": "बहुत लंबा।",
+    "invalidEmail": "अमान्य ईमेल प्रारूप।",
+    "invalidPassword": "अमान्य पासवर्ड।"
+  },
+  "file": {
+    "tooLarge": "फ़ाइल का आकार बहुत बड़ा है।",
+    "invalidType": "असमर्थित फ़ाइल प्रकार।",
+    "uploadFailed": "फ़ाइल अपलोड करने में विफल।",
+    "downloadFailed": "फ़ाइल डाउनलोड करने में विफल।",
+    "deleteFailed": "फ़ाइल हटाने में विफल।"
+  },
+  "auth": {
+    "loginRequired": "लॉगिन आवश्यक है।",
+    "sessionExpired": "सत्र समाप्त हो गया।",
+    "invalidCredentials": "अमान्य लॉगिन क्रेडेंशियल।",
+    "accountLocked": "खाता लॉक है।",
+    "accountDisabled": "खाता अक्षम है।"
+  },
+  "updateFailed": "अपडेट विफल",
+  "languageUpdateFailed": "भाषा सेटिंग्स अपडेट करने में विफल।"
+}

@@ -83,6 +83,7 @@ import { RELATIONSHIP_TYPES, RelationshipType, LANGUAGE_OPTIONS, type LanguageOp
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { apiRequest } from "@/lib/queryClient";
+import { EmotionAvatar, EmotionBadge, extractCharacterNameFromMessage, type AvatarEmotionType } from "@/components/EmotionAvatar";
 import { Link } from "wouter";
 import { useIsTablet } from "@/hooks/use-tablet";
 import type { 
@@ -263,9 +264,40 @@ const normalizeMessages = (raw: Msg[]): Msg[] => {
   return uniqueMessages;
 };
 
+// 📝 splitType 기반 에이전트 이름 표시 여부 결정
+function shouldShowAgentName(
+  currentMsg: GroupChatMessage,
+  previousMsg: GroupChatMessage | undefined,
+  isMyMessage: (msg: GroupChatMessage) => boolean,
+  isAgentMessage: (msg: GroupChatMessage) => boolean
+): boolean {
+  // 사용자 메시지는 항상 이름 표시
+  if (!isAgentMessage(currentMsg)) return true;
+  
+  // splitType='length'이고 이전 메시지가 같은 에이전트일 때만 이름 숨김
+  if (currentMsg.splitType === 'length' && 
+      previousMsg?.agentId === currentMsg.agentId) {
+    return false;
+  }
+  
+  // 그 외 모든 경우 (paragraph/topic/undefined legacy, 또는 다른 에이전트의 length) 이름 표시
+  return true;
+}
+
+// ⚡ Perspective 인터페이스
+interface Perspective {
+  name: string;
+  role: string;
+  stance: string;
+  sentiment: string;
+  supportive_indices: number[];
+  color: string;
+}
+
 // ⚡ 성능 최적화: 메시지 컴포넌트 메모이제이션 (타이핑 시 리렌더링 방지)
 interface ChatMessageProps {
   msg: GroupChatMessage;
+  prevMsg?: GroupChatMessage; // 이전 메시지 (splitType 기반 이름 표시 판단용)
   groupChatId: string;
   currentUserId: string | undefined;
   findAgentNameById: (id: number) => string | null;
@@ -278,9 +310,12 @@ interface ChatMessageProps {
   isAdmin?: boolean;
   selectedMessages?: Set<number>;
   onToggleMessage?: (id: number) => void;
+  onSourceClick?: (message: GroupChatMessage, sourceIndices: number[] | null) => void;
+  perspectives?: Perspective[];
+  onPerspectiveSwitch?: (perspective: Perspective) => void;
 }
 
-const ChatMessage = memo<ChatMessageProps>(({ msg, groupChatId, currentUserId, findAgentNameById, formatMessageTime, formatTimestamp, isAgentMessage, isMyMessage, getBubbleColorForUser, isEditMode, isAdmin, selectedMessages, onToggleMessage }) => {
+const ChatMessage = memo<ChatMessageProps>(({ msg, prevMsg, groupChatId, currentUserId, findAgentNameById, formatMessageTime, formatTimestamp, isAgentMessage, isMyMessage, getBubbleColorForUser, isEditMode, isAdmin, selectedMessages, onToggleMessage, onSourceClick, perspectives, onPerspectiveSwitch }) => {
   const messageKey = makeMessageKey(msg);
   const isFromAgent = !!msg.agentId;
   const uniqueKey = isFromAgent ? messageKey : String(msg.id);
@@ -340,7 +375,11 @@ const ChatMessage = memo<ChatMessageProps>(({ msg, groupChatId, currentUserId, f
   const isSystem = isSystemMessage;
   const showCheckbox = isEditMode && isAdmin && msg.id && !isSystem;
   
+  // 출처 존재 여부 확인
+  const hasSources = !!(msg.sources && (msg.sources as any).chunks && (msg.sources as any).chunks.length > 0);
+  
   return (
+    <>
     <div
       key={uniqueKey}
       className={`flex gap-2 ${
@@ -366,9 +405,13 @@ const ChatMessage = memo<ChatMessageProps>(({ msg, groupChatId, currentUserId, f
       <div className={`flex gap-2 flex-1 ${isMyMessage(msg) ? 'flex-row-reverse' : 'flex-row'}`}>
       
       <div className={`flex flex-col ${isMyMessage(msg) ? 'items-end' : 'items-start'} flex-1`}>
-      {/* 발신자 이름 */}
-      {!isMyMessage(msg) && !isContinuation && (
-        <div className={`text-[11px] font-medium text-gray-500 dark:text-gray-400 px-3 ${isAgentMessage(msg) ? 'mb-[6px]' : 'mb-0.5'}`}>
+      {/* 발신자 이름 (splitType 기반) */}
+      {!isMyMessage(msg) && shouldShowAgentName(msg, prevMsg, isMyMessage, isAgentMessage) ? (
+        <div className={`${
+          isContinuation 
+            ? 'text-[10px] font-normal text-gray-400 dark:text-gray-500 px-3 mb-[2px]'
+            : `text-[11px] font-medium text-gray-500 dark:text-gray-400 px-3 ${isAgentMessage(msg) ? 'mb-[6px]' : 'mb-0.5'}`
+        }`}>
           {isAgentMessage(msg) 
             ? (msg.agent?.name || 
                (msg as any).agentName || 
@@ -378,10 +421,26 @@ const ChatMessage = memo<ChatMessageProps>(({ msg, groupChatId, currentUserId, f
                "알 수 없는 챗봇")
             : (msg.sender?.name || msg.sender?.username)}
         </div>
-      )}
+      ) : !isMyMessage(msg) && !shouldShowAgentName(msg, prevMsg, isMyMessage, isAgentMessage) ? (
+        <div className="h-[13px] mb-[6px]" aria-hidden data-testid="spacer-agent-name" />
+      ) : null}
       
       {/* 메시지 말풍선과 시간 */}
-      <div className={`flex items-end ${isMyMessage(msg) ? 'gap-2.5' : 'gap-1'}`}>
+      <div className={`flex items-end ${isMyMessage(msg) ? 'gap-2.5' : 'gap-1.5'}`}>
+        {/* 🎭 에이전트 메시지: 감정 아바타 표시 */}
+        {isAgentMessage(msg) && !isContinuation && (() => {
+          const characterName = extractCharacterNameFromMessage(msg.content);
+          return (
+            <EmotionAvatar
+              agentId={msg.agentId ?? 0}
+              characterName={characterName || undefined}
+              emotion={(msg as any).emotion as AvatarEmotionType}
+              size="sm"
+              className="mb-0.5"
+            />
+          );
+        })()}
+        
         {/* 사용자 메시지: 시간을 왼쪽에 */}
         {isMyMessage(msg) && (
           <div className="text-[10px] text-gray-400 dark:text-gray-500 whitespace-nowrap">
@@ -397,7 +456,7 @@ const ChatMessage = memo<ChatMessageProps>(({ msg, groupChatId, currentUserId, f
               : isAgentMessage(msg)
               ? 'minimal-message assistant'
               : 'minimal-message other-user-colored'
-          } ${showCheckbox ? 'cursor-pointer select-none' : ''}`}
+          } ${!isMyMessage(msg) ? 'cursor-pointer' : ''} select-none`}
           style={
             !isMyMessage(msg) && !isAgentMessage(msg) && msg.senderId
               ? {
@@ -406,11 +465,15 @@ const ChatMessage = memo<ChatMessageProps>(({ msg, groupChatId, currentUserId, f
                 }
               : undefined
           }
-          onClick={() => {
+          onClick={!isMyMessage(msg) ? (e) => {
             if (showCheckbox && onToggleMessage && msg.id) {
               onToggleMessage(msg.id);
+              return;
             }
-          }}
+            
+            e.stopPropagation();
+            onSourceClick?.(msg, null);
+          } : undefined}
         >
           <ReactMarkdown
             remarkPlugins={[remarkGfm]}
@@ -428,6 +491,12 @@ const ChatMessage = memo<ChatMessageProps>(({ msg, groupChatId, currentUserId, f
               ),
               p: ({node, ...props}) => (
                 <p className="whitespace-pre-wrap" {...props} />
+              ),
+              strong: ({node, ...props}) => (
+                <span {...props} />
+              ),
+              em: ({node, ...props}) => (
+                <span {...props} />
               )
             }}
           >
@@ -442,9 +511,43 @@ const ChatMessage = memo<ChatMessageProps>(({ msg, groupChatId, currentUserId, f
           </div>
         )}
       </div>
+      
+      {/* 🎭 관점 전환 버튼 (에이전트 메시지에만 표시) */}
+      {isAgentMessage(msg) && perspectives && perspectives.length > 0 && !isContinuation && (
+        <div className="px-3 mt-2 flex flex-wrap gap-2" data-testid={`perspectives-${msg.id}`}>
+          {perspectives.map((p, idx) => (
+            <Button
+              key={idx}
+              size="sm"
+              variant="outline"
+              className={`h-7 text-xs border-2`}
+              style={{
+                borderColor: p.color,
+                color: p.color,
+                backgroundColor: `${p.color}10`
+              }}
+              onClick={() => onPerspectiveSwitch?.(p)}
+              data-testid={`perspective-btn-${idx}`}
+            >
+              {p.name} ({p.role})
+            </Button>
+          ))}
+        </div>
+      )}
+      
+      {/* 출처 없는 에이전트 메시지에 면책 문구 표시 */}
+      {isAgentMessage(msg) && !hasSources && !isContinuation && (
+        <div 
+          className="text-[9px] text-gray-400 dark:text-gray-500 px-3 mt-1 leading-tight"
+          data-testid={`disclaimer-${msg.id}`}
+        >
+          이 응답은 실제 인물의 발언이 아닙니다. AI가 해당 인물의 스타일을 참고해 만든 시뮬레이션입니다.
+        </div>
+      )}
       </div>
       </div>
     </div>
+    </>
   );
 });
 
@@ -587,20 +690,96 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
   }, []);
   
   // ⚡ placeholder 메모이제이션
-  const inputPlaceholder = useMemo(() => 
-    selectedAgents.length > 0 ? "" : "메시지를 입력하세요... (@로 에이전트 멘션)",
-    [selectedAgents.length]
-  );
+  const inputPlaceholder = useMemo(() => {
+    if (selectedAgents.length > 0) return "";
+    
+    const isAdmin = user?.role === 'master_admin' || user?.role === 'agent_admin' || user?.role === 'operation_admin';
+    return isAdmin 
+      ? "메시지를 입력하세요... (@로 에이전트 멘션, # 캐릭터 추천)"
+      : "메시지를 입력하세요... (@로 에이전트 멘션)";
+  }, [selectedAgents.length, user?.role]);
   const [isSendingDisabled, setIsSendingDisabled] = useState(false);
   const [isGroupChatBusy, setIsGroupChatBusy] = useState(false);
   const [typingBotInfo, setTypingBotInfo] = useState<{name: string, icon: string, backgroundColor: string} | null>(null);
   const [isAnyBotTyping, setIsAnyBotTyping] = useState(false);
   const [shouldEndTyping, setShouldEndTyping] = useState(false); // typing_end 대기 플래그
   const [waitingForBotMessageId, setWaitingForBotMessageId] = useState<number | null>(null); // 대기 중인 봇 메시지 ID
+  
+  interface StreamingState {
+    partialContent: string;
+    agentId: number;
+    agentName: string;
+    agentIcon: string;
+    agentColor: string;
+    userTurnId: number;
+  }
+  const [streamingByTurn, setStreamingByTurn] = useState<Record<string, StreamingState>>({});
+  
   const typingStartBotCountRef = useRef<number>(0); // typing_start 시점의 봇 메시지 개수
   const messagesRef = useRef<GroupChatMessage[]>([]); // 최신 messages를 ref에 저장 (closure 방지)
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const sendTimeoutRef = useRef<NodeJS.Timeout | null>(null); // 30초 전송 타임아웃
+  const questionMessageIdRef = useRef<number | null>(null); // 답변 대기 중인 질문 메시지 ID
+  const noAnswerTimeoutRef = useRef<NodeJS.Timeout | null>(null); // 답변 없는 질문 삭제 타이머
+  const lastBotResponseTimeRef = useRef<number | null>(null); // 마지막 봇 답변 시간
+  const responseIntervalTimeoutRef = useRef<NodeJS.Timeout | null>(null); // 멀티 에이전트 답변 간격 타이머
 
+  // 🎭 Perspectives 상태 관리
+  const [perspectivesByMessage, setPerspectivesByMessage] = useState<Record<number, Perspective[]>>({});
+  const [loadingPerspectives, setLoadingPerspectives] = useState(false);
+  
+  // 🎭 Perspectives API 호출 함수
+  const fetchPerspectives = useCallback(async (topic: string, question: string, messageId: number) => {
+    if (!groupChatId || loadingPerspectives) return;
+    
+    setLoadingPerspectives(true);
+    try {
+      const response = await fetch('/api/search/perspectives', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          topic: topic.trim(),
+          question: question.trim(),
+          agentId: 1 // Default agent ID
+        })
+      });
+      
+      const data = await response.json();
+      
+      if (data.success && data.perspectives) {
+        setPerspectivesByMessage(prev => ({
+          ...prev,
+          [messageId]: data.perspectives
+        }));
+        console.log(`[🎭 PERSPECTIVES] Fetched ${data.perspectives.length} perspectives for message ${messageId}`);
+      }
+    } catch (error) {
+      console.error('[❌ PERSPECTIVES] Failed to fetch:', error);
+      toast({
+        title: "관점 로드 실패",
+        description: "관점 정보를 가져올 수 없습니다.",
+        variant: "destructive"
+      });
+    } finally {
+      setLoadingPerspectives(false);
+    }
+  }, [groupChatId, loadingPerspectives, toast]);
+  
+  // 🎭 Perspective 전환 핸들러
+  const handlePerspectiveSwitch = useCallback(async (perspective: Perspective, messageId: number, originalQuestion: string) => {
+    toast({
+      title: `${perspective.name} 관점으로 전환`,
+      description: `${perspective.role} 입장에서 답변을 재생성합니다.`
+    });
+    
+    // TODO: 유리한 기사만 사용하여 답변 재생성
+    console.log('[🎭 PERSPECTIVE SWITCH]', {
+      perspective,
+      messageId,
+      supportive_indices: perspective.supportive_indices
+    });
+  }, [toast]);
+  
   // 모달 상태 관리
   const [showChatSettingsModal, setShowChatSettingsModal] = useState(false);
   
@@ -652,6 +831,25 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
   const [renderedMessageIds, setRenderedMessageIds] = useState<Set<number>>(new Set());
   const renderedMessageIdsRef = useRef<Set<number>>(new Set());
   
+  // 📰 Sources Dialog State (centralized)
+  const [sourcesDialogState, setSourcesDialogState] = useState<{
+    isOpen: boolean;
+    messageId: number | null;
+    messageContent: string | null;
+    isSearching: boolean;
+    fetchedSources: Array<{ title: string; url: string; snippet?: string }> | null;
+    selectedSourceIndices: number[] | null;
+    precomputedSources: GroupChatMessage['sources'] | null;
+  }>({
+    isOpen: false,
+    messageId: null,
+    messageContent: null,
+    isSearching: false,
+    fetchedSources: null,
+    selectedSourceIndices: null,
+    precomputedSources: null,
+  });
+  
   // Keep refs in sync
   useEffect(() => {
     queueStateRef.current = queueState;
@@ -684,7 +882,46 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
     const list = mergeMessages([], rawMessages || []);
     
     return list;
-  }, [rawMessages, groupChatId]); // 함수 참조 제거!
+  }, [rawMessages, groupChatId]);
+  
+  // ⚡ 스트리밍 메시지를 주입한 최종 렌더링용 메시지 목록
+  // 🎬 Step 43: 사용자 메시지(senderId 있음) 다음에 스트리밍 메시지 주입
+  const renderedMessages = useMemo(() => {
+    const result: (GroupChatMessage | any)[] = [];
+    
+    for (const msg of messages) {
+      result.push(msg);
+      
+      // 🎬 Step 43: 사용자 메시지 판별 (senderId가 있고 agentId가 없는 메시지)
+      const isUserMessage = msg.senderId && !msg.agentId;
+      
+      if (isUserMessage) {
+        const streamingEntries = Object.entries(streamingByTurn).filter(
+          ([key, _]) => key.startsWith(`${groupChatId}:${msg.id}:`)
+        );
+        
+        for (const [key, streamingState] of streamingEntries) {
+          // 🎬 Step 43: 스트리밍 중인 메시지 렌더링 (타이핑 효과)
+          const streamingMsg: any = {
+            id: `stream-${key}`,
+            groupChatId: parseInt(groupChatId || '0'),
+            agentId: streamingState.agentId === -1 ? null : streamingState.agentId, // -1은 앵커용
+            userId: null,
+            content: streamingState.partialContent,
+            role: 'assistant',
+            createdAt: new Date().toISOString(),
+            agentName: streamingState.agentName,
+            agentIcon: streamingState.agentIcon,
+            backgroundColor: streamingState.agentColor,
+            isStreaming: true
+          };
+          result.push(streamingMsg);
+        }
+      }
+    }
+    
+    return result;
+  }, [messages, streamingByTurn, groupChatId]);
 
   // messages를 ref에 저장하여 최신 상태 유지 (closure 방지)
   useEffect(() => {
@@ -705,6 +942,38 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
       }
     }
   }, [messages]);
+  
+  // 🎬 Step 43 Fix: 스트리밍 정리는 `agentStreamingComplete` 이벤트에만 의존
+  // (length 비교 기반 정리 로직 제거 - 백엔드에서 명시적으로 완료 신호 발송)
+  // `handleStreamingComplete`가 streamingByTurn에서 항목을 제거함
+  
+  // 🎭 자동 perspectives 로드 (데모용 - 첫 번째 에이전트 답변에 대해)
+  useEffect(() => {
+    if (!groupChatId || messages.length === 0) return;
+    
+    // 마지막 2개 메시지 확인 (사용자 질문 + 에이전트 답변)
+    if (messages.length >= 2) {
+      const lastMsg = messages[messages.length - 1];
+      const prevMsg = messages[messages.length - 2];
+      
+      // 에이전트 메시지이고, 이전 메시지가 사용자 메시지이며, 아직 perspectives가 없는 경우
+      if (
+        lastMsg.agentId && 
+        prevMsg.senderId && 
+        !prevMsg.agentId &&
+        lastMsg.id &&
+        !perspectivesByMessage[lastMsg.id] &&
+        !loadingPerspectives
+      ) {
+        // 질문 내용에서 topic 추출 (간단하게 처음 50자 사용)
+        const question = prevMsg.content;
+        const topic = question.substring(0, 50).replace(/\?/g, '').trim();
+        
+        console.log(`[🎭 AUTO FETCH] Fetching perspectives for message ${lastMsg.id}`);
+        fetchPerspectives(topic, question, lastMsg.id);
+      }
+    }
+  }, [messages, groupChatId, perspectivesByMessage, loadingPerspectives, fetchPerspectives]);
 
   // ✅ normalizeMessages가 모든 중복 처리 및 임시↔서버 매핑을 순수 계산으로 처리
   
@@ -1065,6 +1334,85 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
     }
   }, [groupChatId]);
   
+  // 🎬 Step 43: 누적 텍스트 스트리밍 (백엔드에서 딜레이 처리)
+  // 백엔드에서 청크마다 누적된 전체 텍스트를 보내므로, 프론트엔드는 단순히 교체만 함
+  // 타이핑 효과는 백엔드의 delayMs로 구현됨
+  
+  // ⚡ agentStreaming 이벤트 리스너 (누적 방식 + 단조 증가 보장)
+  useEffect(() => {
+    // 🎬 Step 43 Fix: agentId 정규화 - null을 -1로 변환 (백엔드와 일치)
+    const normalizeAgentId = (agentId: number | null | undefined): number => {
+      return agentId ?? -1;
+    };
+    
+    const handleAgentStreaming = (event: Event) => {
+      const customEvent = event as CustomEvent;
+      const { groupChatId: eventGroupChatId, userTurnId, agentId: rawAgentId, partialContent, agentName, agentIcon, agentColor } = customEvent.detail;
+      
+      if (eventGroupChatId !== parseInt(groupChatId || '0')) return;
+      
+      // 🎬 Step 43 Fix: agentId 정규화
+      const agentId = normalizeAgentId(rawAgentId);
+      const key = `${eventGroupChatId}:${userTurnId}:${agentId}`;
+      
+      // 🎬 Step 43 Fix: 단조 증가 보장 - 더 짧은 청크는 무시 (같은 길이는 허용)
+      setStreamingByTurn(prev => {
+        const currentLength = prev[key]?.partialContent?.length || 0;
+        
+        // 새 청크가 기존보다 짧으면 무시 (순서 문제 방지)
+        // 같은 길이는 허용 (마지막 청크 중복 문제 방지)
+        if (partialContent.length < currentLength) {
+          return prev;  // 상태 변경 없음
+        }
+        
+        return {
+          ...prev,
+          [key]: {
+            partialContent,  // 누적된 전체 텍스트
+            agentId,
+            agentName,
+            agentIcon,
+            agentColor,
+            userTurnId
+          }
+        };
+      });
+      
+      // 디버그 로그 (매 청크마다 출력하면 스팸이 되므로 간략화)
+      if (partialContent.length <= 10 || partialContent.length % 50 === 0) {
+        console.log(`[🎬 STREAM] ${agentName}: ${partialContent.length}자`);
+      }
+    };
+    
+    // 🎬 Step 43 Fix: 스트리밍 완료 이벤트 처리 (streamingByTurn 정리)
+    const handleStreamingComplete = (event: Event) => {
+      const customEvent = event as CustomEvent;
+      const { groupChatId: eventGroupChatId, userTurnId, agentId: rawAgentId, agentName, finalLength } = customEvent.detail;
+      
+      if (eventGroupChatId !== parseInt(groupChatId || '0')) return;
+      
+      // 🎬 Step 43 Fix: agentId 정규화 (스트리밍과 동일하게)
+      const agentId = normalizeAgentId(rawAgentId);
+      const key = `${eventGroupChatId}:${userTurnId}:${agentId}`;
+      
+      console.log(`[🎬 STREAM COMPLETE] ${agentName} 정리 (${finalLength}자) - key: ${key}`);
+      
+      // 해당 스트리밍 상태 제거 (메시지가 브로드캐스트되면 대체됨)
+      setStreamingByTurn(prev => {
+        const { [key]: removed, ...rest } = prev;
+        return rest;
+      });
+    };
+    
+    window.addEventListener('agentStreaming', handleAgentStreaming);
+    window.addEventListener('agentStreamingComplete', handleStreamingComplete);
+    
+    return () => {
+      window.removeEventListener('agentStreaming', handleAgentStreaming);
+      window.removeEventListener('agentStreamingComplete', handleStreamingComplete);
+    };
+  }, [groupChatId]);
+  
   // 🚀 "생각 중" 인디케이터 상태 (사용자 요청 기능)
   const [thinkingIndicators, setThinkingIndicators] = useState<Array<{
     id: string;
@@ -1186,33 +1534,106 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
       }
     }
     
-    // typing_end 이벤트를 받으면 조건 없이 typing indicator 제거
-    // (점진적 파싱으로 메시지가 이미 도착한 상태이므로 대기 불필요)
-    requestAnimationFrame(() => {
-      setIsAnyBotTyping(false);
-      setIsGroupChatBusy(false);
-      setTypingBotInfo(null);
-      setIsSendingDisabled(false);
-      setShouldEndTyping(false);
-      setWaitingForBotMessageId(null);
-    });
+    // 🎬 Step 43: typing_end 처리 (누적 방식에서는 큐 플러시 불필요)
+    const typingEndTimer = setTimeout(() => {
+      requestAnimationFrame(() => {
+        // 타이머 클리어
+        if (sendTimeoutRef.current) {
+          clearTimeout(sendTimeoutRef.current);
+          sendTimeoutRef.current = null;
+        }
+        setIsAnyBotTyping(false);
+        setIsGroupChatBusy(false);
+        setTypingBotInfo(null);
+        
+        // ✅ 스트리밍 상태 초기화 (중복 방지)
+        setStreamingByTurn({});
+        console.log(`[🧹 스트리밍 정리] typing_end 수신 - streamingByTurn 초기화`);
+        setIsSendingDisabled(false);
+        setShouldEndTyping(false);
+        setWaitingForBotMessageId(null);
+      });
+    }, 200);
+    
+    return () => clearTimeout(typingEndTimer);
   }, [shouldEndTyping]);
 
-  // ✅ Phase 2 단일 처리: uniqueMessages는 displayedIds에 포함된 messages만 표시
+  // ⏱️ 봇 답변 감지 및 타임아웃 처리
+  useEffect(() => {
+    if (!questionMessageIdRef.current) return;
+    
+    // 봇 메시지가 있는지 확인
+    const botMessages = messages.filter(msg => msg.agentId && msg.id > questionMessageIdRef.current!);
+    
+    if (botMessages.length > 0) {
+      console.log(`[⏱️ 봇 답변 감지] ${botMessages.length}개 답변 도착`);
+      
+      // 첫 답변이 왔으므로 "답변 없는 질문 삭제" 타이머 취소
+      if (noAnswerTimeoutRef.current) {
+        clearTimeout(noAnswerTimeoutRef.current);
+        noAnswerTimeoutRef.current = null;
+        console.log('[⏱️ 답변 감지] 질문 삭제 타이머 취소');
+      }
+      
+      // 마지막 봇 답변 시간 업데이트
+      const now = Date.now();
+      lastBotResponseTimeRef.current = now;
+      
+      // 멀티 에이전트 답변 간격 타임아웃 설정
+      // (첫 답변 이후 30초 동안 다음 답변이 없으면 대기 포기)
+      // 이전 타이머 클리어
+      if (responseIntervalTimeoutRef.current) {
+        clearTimeout(responseIntervalTimeoutRef.current);
+      }
+      
+      // 30초 답변 간격 타이머 시작 (첫 답변 이후부터)
+      responseIntervalTimeoutRef.current = setTimeout(() => {
+        console.log('[⏱️ 30초 답변 간격 타임아웃] 다음 답변 대기 포기');
+        questionMessageIdRef.current = null;
+        setIsSendingDisabled(false);
+        setIsGroupChatBusy(false);
+        setIsAnyBotTyping(false);
+        setTypingBotInfo(null);
+      }, 30000);
+      
+      console.log('[⏱️ 답변 간격 타이머 시작] 다음 답변 30초 대기');
+    }
+  }, [messages]);
+
+  // ⏱️ 타이머 cleanup (컴포넌트 unmount 시)
+  useEffect(() => {
+    return () => {
+      if (sendTimeoutRef.current) {
+        clearTimeout(sendTimeoutRef.current);
+        sendTimeoutRef.current = null;
+      }
+      if (noAnswerTimeoutRef.current) {
+        clearTimeout(noAnswerTimeoutRef.current);
+        noAnswerTimeoutRef.current = null;
+      }
+      if (responseIntervalTimeoutRef.current) {
+        clearTimeout(responseIntervalTimeoutRef.current);
+        responseIntervalTimeoutRef.current = null;
+      }
+    };
+  }, []);
+
+  // ✅ Phase 2 단일 처리: uniqueMessages는 displayedIds에 포함된 renderedMessages만 표시 (스트리밍 포함)
   const uniqueMessages = useMemo(() => {
     // 초기 로딩 시에는 모든 메시지 표시 (displayedIds 업데이트 전)
-    if (isInitialLoad && messages.length > 0) {
-      console.log(`[✅ Phase 2 초기] ${messages.length}개 메시지 즉시 표시`);
+    if (isInitialLoad && renderedMessages.length > 0) {
+      console.log(`[✅ Phase 2 초기] ${renderedMessages.length}개 메시지 즉시 표시 (스트리밍 포함)`);
       // 이전 대화 요약 메시지 필터링 (시스템 메시지 중 요약만 제외)
-      return messages.filter(msg => {
+      return renderedMessages.filter(msg => {
         const isSystemMessage = !msg.senderId && !msg.agentId;
         const isSummaryMessage = isSystemMessage && msg.content && typeof msg.content === 'string' && msg.content.includes('이전 대화 요약');
         return !isSummaryMessage;
       });
     }
     
-    const filtered = messages.filter(msg => {
-      // displayedIds에 포함되지 않은 메시지 제외
+    const filtered = renderedMessages.filter(msg => {
+      if (msg.isStreaming) return true;
+      
       if (!displayedIds.has(msg.id)) return false;
       
       // 이전 대화 요약 메시지 필터링 (시스템 메시지 중 요약만 제외)
@@ -1220,9 +1641,9 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
       const isSummaryMessage = isSystemMessage && msg.content && typeof msg.content === 'string' && msg.content.includes('이전 대화 요약');
       return !isSummaryMessage;
     });
-    console.log(`[✅ Phase 2 완료] ${filtered.length}개 메시지 최종 처리 (총 ${messages.length}개 중)`);
+    console.log(`[✅ Phase 2 완료] ${filtered.length}개 메시지 최종 처리 (총 ${renderedMessages.length}개 중, 스트리밍 포함)`);
     return filtered;
-  }, [messages, displayedIds, isInitialLoad]);
+  }, [renderedMessages, displayedIds, isInitialLoad]);
 
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messagesContainerRef = useRef<HTMLDivElement | null>(null);
@@ -1459,6 +1880,18 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
     }) => {
       setIsSendingDisabled(true);
       
+      // ⏱️ 30초 타임아웃 설정 (응답 신호가 없으면 자동 활성화)
+      if (sendTimeoutRef.current) {
+        clearTimeout(sendTimeoutRef.current);
+      }
+      sendTimeoutRef.current = setTimeout(() => {
+        console.log('[⏱️ 30초 타임아웃] 응답 신호 없음, 전송 버튼 강제 활성화');
+        setIsSendingDisabled(false);
+        setIsGroupChatBusy(false);
+        setIsAnyBotTyping(false);
+        setTypingBotInfo(null);
+      }, 30000);
+      
       // 🚨 새 질문 시작: 이전 시나리오 데이터 정리
       localStorage.removeItem(`scenario_${groupChatId}`);
       console.log(`[🧹 데이터 정리] 이전 시나리오 데이터 삭제 완료`);
@@ -1505,6 +1938,49 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
     },
     onSuccess: (response) => {
       console.log(`[✅ POST SUCCESS] 메시지 전송 성공, scenarioTurns:`, response?.scenarioTurns?.length);
+      
+      // ⏱️ 질문 메시지 ID 저장 및 30초 답변 대기 타이머 시작
+      if (response?.userMessage?.id) {
+        questionMessageIdRef.current = response.userMessage.id;
+        lastBotResponseTimeRef.current = null; // 리셋
+        
+        // 이전 타이머 클리어
+        if (noAnswerTimeoutRef.current) {
+          clearTimeout(noAnswerTimeoutRef.current);
+        }
+        if (responseIntervalTimeoutRef.current) {
+          clearTimeout(responseIntervalTimeoutRef.current);
+        }
+        
+        // 30초 후에도 답변이 없으면 질문 삭제
+        noAnswerTimeoutRef.current = setTimeout(async () => {
+          if (questionMessageIdRef.current) {
+            console.log('[⏱️ 30초 타임아웃] 답변 없음 - 질문 메시지 삭제');
+            
+            // 서버에서 질문 메시지 삭제
+            try {
+              const response = await fetch(`/api/group-chats/${groupChatId}/messages/${questionMessageIdRef.current}`, {
+                method: 'DELETE',
+                credentials: 'include',
+              });
+              
+              if (response.ok) {
+                console.log('[✅ 질문 삭제 성공]');
+              }
+            } catch (error) {
+              console.error('[❌ 질문 삭제 실패]:', error);
+            }
+            
+            questionMessageIdRef.current = null;
+            setIsSendingDisabled(false);
+            setIsGroupChatBusy(false);
+            setIsAnyBotTyping(false);
+            setTypingBotInfo(null);
+          }
+        }, 30000);
+        
+        console.log('[⏱️ 답변 대기 타이머 시작] 질문 ID:', response.userMessage.id);
+      }
       
       // 🎭 서버 응답이 새로운 한번 호출 시스템인지 확인
       if (response?.scenarioTurns?.length > 0) {
@@ -1579,6 +2055,11 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
       }
     },
     onSettled: () => {
+      // 타이머 클리어
+      if (sendTimeoutRef.current) {
+        clearTimeout(sendTimeoutRef.current);
+        sendTimeoutRef.current = null;
+      }
       setIsSendingDisabled(false);
     },
   });
@@ -2728,6 +3209,118 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
     }
   };
 
+  // 📰 Sources Dialog Handler
+  const handleSourceClick = useCallback(async (message: GroupChatMessage, sourceIndices: number[] | null = null) => {
+    if (!message.id) return;
+    
+    // 기존 출처가 있는 경우
+    if (message.sources && message.sources.chunks && message.sources.chunks.length > 0) {
+      console.log('[✅ 기존 출처 팝업 열기]', message.sources.chunks.length, '개 출처');
+      setSourcesDialogState({
+        isOpen: true,
+        messageId: message.id,
+        messageContent: null,
+        isSearching: false,
+        fetchedSources: null,
+        selectedSourceIndices: sourceIndices,
+        precomputedSources: message.sources,
+      });
+      return;
+    }
+    
+    // 원본 질문 찾기 (현재 메시지 이전의 사용자 메시지)
+    const messageIndex = messages.findIndex(m => m.id === message.id);
+    let userMessage = '';
+    if (messageIndex > 0) {
+      // 역순으로 탐색해서 첫 번째 사용자 메시지 찾기
+      for (let i = messageIndex - 1; i >= 0; i--) {
+        if (messages[i].senderId) {
+          userMessage = messages[i].content;
+          break;
+        }
+      }
+    }
+    
+    // 실시간 검색 시작
+    console.log('[🔍 실시간 출처 검색 시작]', {
+      agentName: message.agent?.name,
+      userMessage: userMessage.slice(0, 50),
+      answerContent: message.content.slice(0, 50)
+    });
+    setSourcesDialogState({
+      isOpen: true,
+      messageId: message.id,
+      messageContent: message.content.slice(0, 100),
+      isSearching: true,
+      fetchedSources: null,
+      selectedSourceIndices: null,
+      precomputedSources: null,
+    });
+    
+    try {
+      const response = await fetch(`/api/messages/${message.id}/search-sources`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          groupChatId,
+          agentName: message.agent?.name || '',
+          userMessage,
+          answerContent: message.content
+        })
+      });
+      const data = await response.json();
+      
+      if (!response.ok) {
+        throw new Error(data.message || 'Failed to search sources');
+      }
+      
+      if (data.success) {
+        console.log('[✅ 검색 완료]', data.sources?.length || 0, '개 출처 발견');
+        setSourcesDialogState(prev => ({
+          ...prev,
+          isSearching: false,
+          fetchedSources: data.sources || [],
+          messageContent: data.messageContent || prev.messageContent,
+        }));
+        
+        if (!data.sources || data.sources.length === 0) {
+          toast({
+            title: "검색 결과 없음",
+            description: "관련 출처를 찾지 못했습니다.",
+            variant: "default"
+          });
+        }
+      } else {
+        throw new Error(data.message || 'Search failed');
+      }
+    } catch (error: any) {
+      console.error('[❌ 검색 실패]', error);
+      setSourcesDialogState(prev => ({
+        ...prev,
+        isSearching: false,
+        fetchedSources: [],
+      }));
+      toast({
+        title: "검색 실패",
+        description: error.message || "출처 검색 중 오류가 발생했습니다.",
+        variant: "destructive"
+      });
+    }
+  }, [groupChatId, toast]);
+
+  // 📰 Dialog Close Handler
+  const handleDialogClose = useCallback(() => {
+    setSourcesDialogState({
+      isOpen: false,
+      messageId: null,
+      messageContent: null,
+      isSearching: false,
+      fetchedSources: null,
+      selectedSourceIndices: null,
+      precomputedSources: null,
+    });
+  }, []);
+
   const handleSendMessage = () => {
     if ((!messageRef.current.trim() && selectedAgents.length === 0) || isSendingDisabled) return;
 
@@ -2814,22 +3407,28 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
         // 특정 에이전트 이름 파싱
         const mentionedAgentIds: number[] = [];
         
-        // 모든 가능한 에이전트 이름으로 매칭 시도
-        groupChat?.agents?.forEach(groupAgent => {
-          const agent = groupAgent.agent;
-          if (agent && agent.name && messageRef.current.includes(`@${agent.name}`)) {
-            mentionedAgentIds.push(agent.id);
-            console.log('[클라이언트] 특정 에이전트 파싱 성공:', agent.name, agent.id);
-          }
-        });
-        
-        if (mentionedAgentIds.length > 0) {
-          targetAgentIds = mentionedAgentIds;
-          console.log('[클라이언트] 직접 입력으로 파싱된 에이전트 ID들:', targetAgentIds);
-        } else {
-          // 특정 에이전트를 찾지 못한 경우, 질문과 관련된 에이전트들이 응답하도록 함
+        // groupChat.agents가 없으면 빈 배열로 폴백 (서버에서 AI 자동 선택)
+        if (!groupChat?.agents || groupChat.agents.length === 0) {
           targetAgentIds = [];
-          console.log('[클라이언트] @멘션이지만 특정 에이전트 미발견 - 관련 에이전트들이 응답');
+          console.log('[클라이언트] @멘션 파싱 실패 - groupChat.agents 없음, 서버 AI 자동 선택 모드');
+        } else {
+          // 모든 가능한 에이전트 이름으로 매칭 시도
+          groupChat.agents.forEach(groupAgent => {
+            const agent = groupAgent.agent;
+            if (agent && agent.name && messageRef.current.includes(`@${agent.name}`)) {
+              mentionedAgentIds.push(agent.id);
+              console.log('[클라이언트] 특정 에이전트 파싱 성공:', agent.name, agent.id);
+            }
+          });
+          
+          if (mentionedAgentIds.length > 0) {
+            targetAgentIds = mentionedAgentIds;
+            console.log('[클라이언트] 직접 입력으로 파싱된 에이전트 ID들:', targetAgentIds);
+          } else {
+            // 특정 에이전트를 찾지 못한 경우, 질문과 관련된 에이전트들이 응답하도록 함
+            targetAgentIds = [];
+            console.log('[클라이언트] @멘션이지만 특정 에이전트 미발견 - 관련 에이전트들이 응답');
+          }
         }
       }
     }
@@ -3565,64 +4164,60 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
               </>
             )}
             
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="ghost" size="icon">
-                  <Menu className="w-5 h-5" />
-                </Button>
-              </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56">
-              <DropdownMenuItem onSelect={() => setLocation(`/group-chat/${groupChatId}/agents`)}>
-                <Bot className="mr-2 h-4 w-4" />
-                {t('chat:settings.agentManage')}
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => setLocation(`/group-chat/${groupChatId}/members`)}>
-                <UserPlus className="mr-2 h-4 w-4" />
-                {t('chat:settings.userManage')}
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => {
-                sessionStorage.setItem('previousPath', `/group-chat/${groupChatId}`);
-                setLocation('/personalization');
-              }}>
-                <Sparkles className="mr-2 h-4 w-4" />
-                {t('chat:settings.personalization')}
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => {
-                setLocation(`/group-chat/${groupChatId}/settings`);
-              }}>
-                <Settings className="mr-2 h-4 w-4" />
-                {user && (user.role === 'master_admin' || user.role === 'agent_admin') 
-                  ? t('chat:settings.manage') 
-                  : '대화방 제목 변경'}
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              {/* 모든 사용자가 나가기 가능 */}
-              <AlertDialog>
-                <AlertDialogTrigger asChild>
-                  <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
-                    <LogOut className="mr-2 h-4 w-4" />
-                    <span>{t('chat:settings.leave')}</span>
-                  </DropdownMenuItem>
-                </AlertDialogTrigger>
-                <AlertDialogContent>
-                  <AlertDialogHeader>
-                    <AlertDialogTitle>{t('chat:settings.leaveConfirmTitle')}</AlertDialogTitle>
-                    <AlertDialogDescription>
-                      {t('chat:settings.leaveConfirmDesc')}
-                    </AlertDialogDescription>
-                  </AlertDialogHeader>
-                  <AlertDialogFooter>
-                    <AlertDialogCancel className="focus:ring-0 focus:ring-offset-0">{t('chat:settings.cancel')}</AlertDialogCancel>
-                    <AlertDialogAction 
-                      onClick={() => leaveGroupChatMutation.mutate()}
-                    >
-                      {t('chat:settings.confirm')}
-                    </AlertDialogAction>
-                  </AlertDialogFooter>
-                </AlertDialogContent>
-              </AlertDialog>
-            </DropdownMenuContent>
-          </DropdownMenu>
+            {/* 햄버거 메뉴 - 운영자 계정에만 표시 */}
+            {isAdmin && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="ghost" size="icon" data-testid="button-chat-menu">
+                    <Menu className="w-5 h-5" />
+                  </Button>
+                </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                <DropdownMenuItem onSelect={() => setLocation(`/group-chat/${groupChatId}/agents`)}>
+                  <Bot className="mr-2 h-4 w-4" />
+                  {t('chat:settings.agentManage')}
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => setLocation(`/group-chat/${groupChatId}/members`)}>
+                  <UserPlus className="mr-2 h-4 w-4" />
+                  {t('chat:settings.userManage')}
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => {
+                  setLocation(`/group-chat/${groupChatId}/settings`);
+                }}>
+                  <Settings className="mr-2 h-4 w-4" />
+                  {user && (user.role === 'master_admin' || user.role === 'agent_admin') 
+                    ? t('chat:settings.manage') 
+                    : '대화방 제목 변경'}
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                {/* 모든 사용자가 나가기 가능 */}
+                <AlertDialog>
+                  <AlertDialogTrigger asChild>
+                    <DropdownMenuItem onSelect={(e) => e.preventDefault()}>
+                      <LogOut className="mr-2 h-4 w-4" />
+                      <span>{t('chat:settings.leave')}</span>
+                    </DropdownMenuItem>
+                  </AlertDialogTrigger>
+                  <AlertDialogContent>
+                    <AlertDialogHeader>
+                      <AlertDialogTitle>{t('chat:settings.leaveConfirmTitle')}</AlertDialogTitle>
+                      <AlertDialogDescription>
+                        {t('chat:settings.leaveConfirmDesc')}
+                      </AlertDialogDescription>
+                    </AlertDialogHeader>
+                    <AlertDialogFooter>
+                      <AlertDialogCancel className="focus:ring-0 focus:ring-offset-0">{t('chat:settings.cancel')}</AlertDialogCancel>
+                      <AlertDialogAction 
+                        onClick={() => leaveGroupChatMutation.mutate()}
+                      >
+                        {t('chat:settings.confirm')}
+                      </AlertDialogAction>
+                    </AlertDialogFooter>
+                  </AlertDialogContent>
+                </AlertDialog>
+              </DropdownMenuContent>
+            </DropdownMenu>
+            )}
           </div>
         </div>
       </div>
@@ -3640,15 +4235,17 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
         }}
       >
         {/* ⚡ 메모이제이션된 메시지 컴포넌트 사용 (타이핑 시 리렌더링 차단) */}
-        {uniqueMessages.map((msg) => {
+        {uniqueMessages.map((msg, index) => {
           const messageKey = makeMessageKey(msg);
           const isFromAgent = !!msg.agentId;
           const uniqueKey = isFromAgent ? messageKey : String(msg.id);
+          const prevMsg = index > 0 ? uniqueMessages[index - 1] : undefined;
           
           return (
             <ChatMessage
               key={uniqueKey}
               msg={msg}
+              prevMsg={prevMsg}
               groupChatId={groupChatId!}
               currentUserId={user?.id}
               findAgentNameById={findAgentNameById}
@@ -3668,6 +4265,13 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
                   newSelected.add(id);
                 }
                 setSelectedMessages(newSelected);
+              }}
+              onSourceClick={handleSourceClick}
+              perspectives={msg.id ? perspectivesByMessage[msg.id] : undefined}
+              onPerspectiveSwitch={(perspective) => {
+                if (msg.id) {
+                  handlePerspectiveSwitch(perspective, msg.id, msg.content);
+                }
               }}
             />
           );
@@ -4050,7 +4654,7 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
             </div>
 
             {/* 🌐 임베드 코드 섹션 - embed visibility인 경우만 표시 */}
-            {groupChat && groupChat.visibility === 'embed' && groupChat.embedCode && (
+            {groupChat && (groupChat as any).embedCode && (
               <div className="border-t pt-6">
                 <label className="text-sm font-medium text-gray-700 block mb-3">
                   웹 페이지 임베드
@@ -4422,6 +5026,108 @@ export default function GroupChat({ groupChatId: propsGroupChatId }: GroupChatPr
           </div>
         </div>
       )}
+
+      {/* Sources Dialog */}
+      <Dialog open={sourcesDialogState.isOpen} onOpenChange={(open) => !open && handleDialogClose()}>
+        <DialogContent className="max-w-md">
+          <DialogHeader>
+            <DialogTitle>📰 출처 {sourcesDialogState.isSearching && <span className="text-sm text-gray-500">(검색 중...)</span>}</DialogTitle>
+            <DialogDescription>
+              {sourcesDialogState.isSearching 
+                ? "Google에서 관련 출처를 검색하고 있습니다..."
+                : (sourcesDialogState.fetchedSources !== null
+                  ? (sourcesDialogState.fetchedSources.length > 0 
+                    ? "Google 검색으로 찾은 관련 출처입니다."
+                    : "관련 출처를 찾지 못했습니다.")
+                  : (sourcesDialogState.selectedSourceIndices 
+                    ? "이 텍스트는 다음 출처를 참고했습니다."
+                    : "이 응답은 다음 출처를 참고했습니다."))}
+            </DialogDescription>
+            {sourcesDialogState.messageContent && (
+              <div className="mt-2 p-2 bg-gray-100 dark:bg-gray-800 rounded text-sm text-gray-600 dark:text-gray-400 border-l-2 border-blue-500">
+                <div className="font-medium text-xs text-gray-500 dark:text-gray-500 mb-1">검색한 메시지:</div>
+                "{sourcesDialogState.messageContent}..."
+              </div>
+            )}
+          </DialogHeader>
+          <div className="space-y-2 max-h-96 overflow-y-auto">
+            {sourcesDialogState.isSearching ? (
+              <div className="flex items-center justify-center p-8">
+                <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-blue-600"></div>
+              </div>
+            ) : sourcesDialogState.fetchedSources !== null ? (
+              sourcesDialogState.fetchedSources.length > 0 ? (
+                sourcesDialogState.fetchedSources.map((source, index) => (
+                  <div
+                    key={index}
+                    className="p-3 border border-gray-200 rounded-lg hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800"
+                    data-testid={`source-item-${index}`}
+                  >
+                    <div className="text-sm font-medium text-gray-900 dark:text-gray-100 mb-1">
+                      {source.title}
+                    </div>
+                    {source.snippet && (
+                      <div className="text-xs text-gray-600 dark:text-gray-400 mb-2 line-clamp-2">
+                        {source.snippet}
+                      </div>
+                    )}
+                    <a
+                      href={source.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-xs text-blue-600 dark:text-blue-400 hover:underline break-all"
+                      data-testid={`source-link-${index}`}
+                    >
+                      {source.url}
+                    </a>
+                  </div>
+                ))
+              ) : (
+                /* 검색했지만 출처를 못 찾았을 때만 면책 문구 표시 */
+                <div className="p-6 bg-yellow-50 dark:bg-yellow-900/20 border border-yellow-200 dark:border-yellow-800 rounded-lg">
+                  <div className="flex items-start gap-3">
+                    <div className="text-2xl">⚠️</div>
+                    <div className="flex-1">
+                      <h4 className="font-medium text-yellow-900 dark:text-yellow-200 mb-2">
+                        AI 시뮬레이션 응답
+                      </h4>
+                      <p className="text-sm text-yellow-800 dark:text-yellow-300 leading-relaxed">
+                        이 응답은 실제 인물의 발언이 아닙니다.<br />
+                        AI가 해당 인물의 스타일을 참고해 만든 시뮬레이션입니다.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )
+            ) : (
+              /* 기존 출처(precomputed sources) 표시 */
+              (sourcesDialogState.selectedSourceIndices 
+                ? sourcesDialogState.selectedSourceIndices.map(i => sourcesDialogState.precomputedSources?.chunks?.[i]).filter((s): s is NonNullable<typeof s> => Boolean(s))
+                : sourcesDialogState.precomputedSources?.chunks || []
+              ).map((source, index) => (
+                <div
+                  key={index}
+                  className="p-3 border border-gray-200 rounded-lg hover:bg-gray-50 dark:border-gray-700 dark:hover:bg-gray-800"
+                  data-testid={`source-item-${index}`}
+                >
+                  <div className="text-sm font-medium text-gray-900 dark:text-gray-100 mb-1">
+                    {source.title}
+                  </div>
+                  <a
+                    href={source.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-xs text-blue-600 dark:text-blue-400 hover:underline break-all"
+                    data-testid={`source-link-${index}`}
+                  >
+                    {source.url}
+                  </a>
+                </div>
+              ))
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
 
     </div>
   );

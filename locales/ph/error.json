@@ -1,0 +1,38 @@
+{
+  "general": {
+    "unknown": "May naganap na hindi kilalang error.",
+    "network": "May naganap na network error.",
+    "timeout": "Nag-expire na ang request.",
+    "unauthorized": "Hindi awtorisadong access.",
+    "forbidden": "Bawal ang access.",
+    "notFound": "Hindi nahanap ang hiniling na resource.",
+    "serverError": "May naganap na server error.",
+    "alreadyExists": "Mayroon na",
+    "agentUnauthorized": "Wala kang pahintulot na pamahalaan ang agent na ito.",
+    "agentNotFound": "Hindi nahanap ang agent."
+  },
+  "validation": {
+    "required": "Kinakailangan ang field na ito.",
+    "invalidFormat": "Hindi wastong format.",
+    "tooShort": "Masyadong maikli.",
+    "tooLong": "Masyadong mahaba.",
+    "invalidEmail": "Hindi wastong email format.",
+    "invalidPassword": "Hindi wastong password."
+  },
+  "file": {
+    "tooLarge": "Masyadong malaki ang file.",
+    "invalidType": "Hindi suportadong uri ng file.",
+    "uploadFailed": "Nabigo ang pag-upload ng file.",
+    "downloadFailed": "Nabigo ang pag-download ng file.",
+    "deleteFailed": "Nabigo ang pagbura ng file."
+  },
+  "auth": {
+    "loginRequired": "Kailangan mag-login.",
+    "sessionExpired": "Nag-expire na ang session.",
+    "invalidCredentials": "Hindi wastong login credentials.",
+    "accountLocked": "Naka-lock ang account.",
+    "accountDisabled": "Hindi aktibo ang account."
+  },
+  "updateFailed": "Nabigo ang Update",
+  "languageUpdateFailed": "Nabigo ang pag-update ng mga setting ng wika."
+}

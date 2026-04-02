@@ -3,7 +3,9 @@
   "createGroupChatTooltip": "グループチャット作成",
   "tabs": {
     "chat": "チャット",
-    "management": "エージェント管理"
+    "management": "エージェント管理",
+    "operation": "運営",
+    "card": "カード"
   },
   "chatRooms": "チャットルーム",
   "createGroupChat": "+ グループ作成",
@@ -18,8 +20,36 @@
     "function": "機能"
   },
   "accountSettings": "アカウント設定",
+  "personalization": "パーソナライズ設定",
   "selectAgent": "エージェントを選択してください",
   "selectAgentDesc": "左側からチャットしたいエージェントを選択すると、ここにチャット画面が表示されます。",
   "manageAgent": "管理するエージェントを選択してください",
-  "manageAgentDesc": "左側からエージェントを選択後、チャット画面右上の「機能選択」メニューをクリックすると、エージェント詳細設定機能を使用できます。"
+  "manageAgentDesc": "左側からエージェントを選択後、チャット画面右上の「機能選択」メニューをクリックすると、エージェント詳細設定機能を使用できます。",
+  "comingSoon": "準備中",
+  "management": {
+    "agentSection": "エージェント管理",
+    "agentManagement": "エージェント管理",
+    "agentManagementDesc": "名前、関係、言語、興味など",
+    "memberSection": "会員管理",
+    "memberManagement": "会員申請管理",
+    "memberManagementDesc": "加入申請の承認およびブロック",
+    "analyticsSection": "悩み・質問分析",
+    "conversationAnalytics": "悩み・質問分析",
+    "conversationAnalyticsDesc": "悩み / 質問 / 恋愛 / 地域 / データ分析",
+    "appSettingsSection": "アプリ設定",
+    "notificationSettings": "通知設定",
+    "notificationSettingsDesc": "プッシュ通知およびメール設定",
+    "communitySection": "コミュニティ",
+    "anonymousCounseling": "匿名相談",
+    "anonymousCounselingDesc": "匿名の悩みを確認して回答",
+    "paymentSection": "決済",
+    "paymentManagement": "決済管理",
+    "paymentManagementDesc": "決済履歴および決済方法管理"
+  },
+  "analytics": {
+    "lastAnalysis": "最終分析",
+    "analyzedRooms": "分析対話ルーム",
+    "roomCount": "{{count}}件",
+    "topCategories": "主要カテゴリ"
+  }
 }

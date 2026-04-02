@@ -1,6 +1,9 @@
 node_modules
 dist
 .DS_Store
+
+# Archive backups (excluded from AI context)
+_archive_backups/
 server/public
 vite.config.ts.*
 *.tar.gz
@@ -15,8 +18,15 @@ database-migration/
 
 # Uploads folder (user-generated content)
 uploads/
+attached_assets/
 
-# Temporary files
+# Temporary and cache files
+tmp/
+logs/
+.cache/
+.npm/
+.pnpm-store/
+.local/
 *.log
 *.swp
 *.swo

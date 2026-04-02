@@ -15,6 +15,7 @@ import {
   relationshipTones,
   scenarioSummaries,
   characterSpeakingPatterns,
+  phraseUsageHistory,
   unifiedChats,
   chatParticipants,
   chatMessages,
@@ -26,6 +27,19 @@ import {
   boards,
   boardPosts,
   tokenUsage,
+  agentCanon,
+  agentHumor,
+  ragEntities,
+  ragEdges,
+  ragMemories,
+  canonProfiles,
+  toneProfiles,
+  trendingTopics,
+  messageReferences,
+  followUpQuestions,
+  characterAvatars,
+  knowledgeArchive,
+  publicFigureTitles,
   type User,
   type UpsertUser,
   type Agent,
@@ -57,6 +71,8 @@ import {
   type InsertRelationshipTone,
   type CharacterSpeakingPattern,
   type InsertCharacterSpeakingPattern,
+  type PhraseUsageHistory,
+  type InsertPhraseUsageHistory,
   type ConversationAnalytics,
   type InsertConversationAnalytics,
   type CardFolder,
@@ -71,7 +87,30 @@ import {
   type InsertBoardPost,
   type TokenUsage,
   type InsertTokenUsage,
+  type AgentCanon,
+  type InsertAgentCanon,
+  type AgentHumor,
+  type InsertAgentHumor,
+  type RagEntity,
+  type InsertRagEntity,
+  type RagEdge,
+  type InsertRagEdge,
+  type RagMemory,
+  type InsertRagMemory,
+  type CanonProfile,
+  type InsertCanonProfile,
+  type ToneProfile,
+  type InsertToneProfile,
+  type TrendingTopic,
+  type InsertTrendingTopic,
+  type MessageReference,
+  type InsertMessageReference,
+  type FollowUpQuestion,
+  type InsertFollowUpQuestion,
+  type CharacterAvatar,
+  type InsertCharacterAvatar,
   insertGroupChatSchema,
+  insertCharacterAvatarSchema,
   insertGroupChatMemberSchema,
   insertGroupChatAgentSchema,
   insertGroupChatUserAgentSettingsSchema,
@@ -84,10 +123,14 @@ import {
   insertCardFolderSchema,
   insertCardItemSchema,
   insertTokenUsageSchema,
+  type PublicFigureTitle,
+  type InsertPublicFigureTitle,
+  analyticsSessions,
 } from "@shared/schema";
 import { db } from "./db";
 import { organizationCategories } from "@shared/schema";
-import { eq, desc, and, sql, inArray } from "drizzle-orm";
+import { gte } from "drizzle-orm";
+import { eq, desc, and, sql, inArray, isNotNull, ilike } from "drizzle-orm";
 import { createHash } from "crypto";
 import fs from "fs";
 import path from "path";
@@ -191,6 +234,7 @@ export interface IStorage {
   getUserGroupChats(userId: string): Promise<any[]>;
   getUserGroupChatViews(userId: string): Promise<Array<{ groupChatId: number; firstViewedAt: string }>>;
   getPublicGroupChats(): Promise<any[]>;
+  getAllGroupChats(): Promise<any[]>;
   updateGroupChat(id: number, updates: any): Promise<any>;
   deleteGroupChat(id: number): Promise<void>;
   addGroupChatMember(memberData: any): Promise<any>;
@@ -212,6 +256,7 @@ export interface IStorage {
   
   createGroupChatMessage(messageData: any): Promise<any>;
   getGroupChatMessages(groupChatId: number): Promise<any[]>;
+  updateGroupChatMessageSources(messageId: number, sources: any): Promise<void>;
   deleteGroupChatMessages(messageIds: number[]): Promise<void>;
   deleteAllGroupChatMessages(groupChatId: number): Promise<void>;
   markGroupChatAsRead(groupChatId: number, userId: string): Promise<void>;
@@ -235,6 +280,7 @@ export interface IStorage {
   saveRecommendedCharacters(userId: string, topic: string, characters: any[]): Promise<void>;
   getUserRecommendedCharacters(userId: string): Promise<RecommendedCharacter[]>;
   updateRecommendedCharacterAgentId(characterId: number, agentId: number): Promise<void>;
+  getRecommendedCharactersWithAgent(): Promise<Array<RecommendedCharacter & { agent: Agent }>>;
   
   // Chat Participants operations
   addChatParticipant(participantData: InsertChatParticipant): Promise<ChatParticipant>;
@@ -269,9 +315,174 @@ export interface IStorage {
   // Character Speaking Pattern operations (자동 생성된 말하는 방식)
   getCharacterSpeakingPattern(agentId: number): Promise<CharacterSpeakingPattern | undefined>;
   createCharacterSpeakingPattern(pattern: InsertCharacterSpeakingPattern): Promise<CharacterSpeakingPattern>;
+  updateCharacterSpeakingPattern(agentId: number, updates: Partial<CharacterSpeakingPattern>): Promise<void>;
+  
+  // Phrase Usage History operations (순환 선택용)
+  getPhraseUsageHistory(agentId: number, conversationId?: number | null, groupChatId?: number | null): Promise<PhraseUsageHistory | undefined>;
+  savePhraseUsageHistory(data: InsertPhraseUsageHistory): Promise<void>;
   
   // Agent Intensity Sync operations (에이전트 기본값 동기화)
   syncAgentIntensityToUsers(agentId: number, newIntensity: number): Promise<void>;
+  
+  // ========================================
+  // 🎯 토큰 절감을 위한 프롬프트 압축 엔진 Operations
+  // ========================================
+  
+  // Canon Lock operations - RAG 검색 범위 제한 도구
+  getAgentCanon(agentId: number): Promise<AgentCanon | undefined>;
+  createOrUpdateAgentCanon(agentId: number, data: Omit<InsertAgentCanon, 'agentId'>): Promise<AgentCanon>;
+  
+  // Humor settings operations - LLM 응답 길이/형식 제어 도구
+  getAgentHumor(agentId: number): Promise<AgentHumor | undefined>;
+  createOrUpdateAgentHumor(agentId: number, data: Omit<InsertAgentHumor, 'agentId'>): Promise<AgentHumor>;
+  
+  // Graph-RAG Entity operations - External Memory 시스템
+  createRagEntity(entity: InsertRagEntity): Promise<RagEntity>;
+  getRagEntity(id: number): Promise<RagEntity | undefined>;
+  getRagEntitiesByType(type: string): Promise<RagEntity[]>;
+  getRagEntityByExternalId(type: string, externalId: string): Promise<RagEntity | undefined>;
+  updateRagEntity(id: number, updates: Partial<RagEntity>): Promise<RagEntity>;
+  deleteRagEntity(id: number): Promise<void>;
+  
+  // Graph-RAG Edge operations - 관계 저장
+  createRagEdge(edge: InsertRagEdge): Promise<RagEdge>;
+  getRagEdge(id: number): Promise<RagEdge | undefined>;
+  getRagEdgesByEntity(entityId: number, direction?: 'from' | 'to' | 'both'): Promise<RagEdge[]>;
+  getRagEdgesByType(type: string): Promise<RagEdge[]>;
+  updateRagEdge(id: number, updates: Partial<RagEdge>): Promise<RagEdge>;
+  deleteRagEdge(id: number): Promise<void>;
+  
+  // Graph-RAG Memory operations - 압축된 기억 저장
+  createRagMemory(memory: InsertRagMemory): Promise<RagMemory>;
+  getRagMemory(id: number): Promise<RagMemory | undefined>;
+  getRagMemoriesByEntity(entityId: number, limit?: number): Promise<RagMemory[]>;
+  getRagMemoriesByConversation(conversationId: number): Promise<RagMemory[]>;
+  getImportantRagMemories(entityId: number, minImportance: number, limit?: number): Promise<RagMemory[]>;
+  updateRagMemory(id: number, updates: Partial<RagMemory>): Promise<RagMemory>;
+  deleteRagMemory(id: number): Promise<void>;
+  deleteExpiredRagMemories(): Promise<number>;
+  
+  // ========================================
+  // 🎯 Canon-Style 분리 아키텍처 Operations
+  // ========================================
+  
+  // Canon Profile operations - "무엇을 말할지" (지식/사실/교리)
+  getCanonProfile(id: number): Promise<CanonProfile | undefined>;
+  getCanonProfileByName(name: string): Promise<CanonProfile | undefined>;
+  getAllCanonProfiles(): Promise<CanonProfile[]>;
+  createCanonProfile(data: InsertCanonProfile): Promise<CanonProfile>;
+  updateCanonProfile(id: number, updates: Partial<CanonProfile>): Promise<CanonProfile>;
+  deleteCanonProfile(id: number): Promise<void>;
+  
+  // Tone Profile operations - "어떻게 말할지" (말투/유머/감정표현)
+  getToneProfile(id: number): Promise<ToneProfile | undefined>;
+  getToneProfileByName(name: string): Promise<ToneProfile | undefined>;
+  getAllToneProfiles(): Promise<ToneProfile[]>;
+  createToneProfile(data: InsertToneProfile): Promise<ToneProfile>;
+  updateToneProfile(id: number, updates: Partial<ToneProfile>): Promise<ToneProfile>;
+  deleteToneProfile(id: number): Promise<void>;
+  
+  // ========================================
+  // 🔍 CallNAsk Trending & Discovery Operations
+  // ========================================
+  
+  // Trending Topics operations
+  getTrendingTopics(category?: string, limit?: number): Promise<TrendingTopic[]>;
+  getTrendingTopic(id: number): Promise<TrendingTopic | undefined>;
+  createTrendingTopic(data: InsertTrendingTopic): Promise<TrendingTopic>;
+  updateTrendingTopic(id: number, updates: Partial<TrendingTopic>): Promise<TrendingTopic>;
+  incrementTrendingTopicClick(id: number): Promise<void>;
+  deleteTrendingTopic(id: number): Promise<void>;
+  
+  // Message References operations
+  getMessageReferences(messageId: number): Promise<MessageReference[]>;
+  createMessageReference(data: InsertMessageReference): Promise<MessageReference>;
+  deleteMessageReferences(messageId: number): Promise<void>;
+  
+  // Follow-up Questions operations
+  getFollowUpQuestions(messageId: number): Promise<FollowUpQuestion[]>;
+  createFollowUpQuestion(data: InsertFollowUpQuestion): Promise<FollowUpQuestion>;
+  deleteFollowUpQuestions(messageId: number): Promise<void>;
+  
+  // ========================================
+  // 🎭 Character Avatar Operations (멀티모달 감정 표현 아바타)
+  // ========================================
+  
+  getCharacterAvatars(agentId: number): Promise<CharacterAvatar[]>;
+  getCharacterAvatarsByGroupChat(groupChatId: number): Promise<CharacterAvatar[]>;
+  getCharacterAvatar(agentId: number, characterId: string): Promise<CharacterAvatar | undefined>;
+  getCharacterAvatarByGroupChat(groupChatId: number, characterId: string): Promise<CharacterAvatar | undefined>;
+  findAvatarByNormalizedName(normalizedName: string): Promise<CharacterAvatar | undefined>;
+  createCharacterAvatar(data: InsertCharacterAvatar): Promise<CharacterAvatar>;
+  updateCharacterAvatar(id: number, updates: Partial<CharacterAvatar>): Promise<CharacterAvatar>;
+  deleteCharacterAvatar(id: number): Promise<void>;
+  deleteCharacterAvatarsByAgent(agentId: number): Promise<void>;
+  deleteCharacterAvatarsByGroupChat(groupChatId: number): Promise<void>;
+  
+  // ========================================
+  // 📚 Knowledge Archive Operations (지식 자산화)
+  // ========================================
+  
+  // 소스 저장/업데이트 (URL 기준 upsert)
+  upsertKnowledgeSource(source: { 
+    url: string; 
+    title: string; 
+    snippet?: string; 
+    domain: string; 
+    topics?: string[];
+    keywords?: string;
+    category?: string;
+    language?: string;
+  }): Promise<void>;
+  
+  // 다수 소스 일괄 저장 (중복 자동 처리)
+  bulkUpsertKnowledgeSources(sources: Array<{
+    url: string;
+    title: string;
+    snippet?: string;
+    domain: string;
+    topics?: string[];
+    keywords?: string;
+    category?: string;
+    language?: string;
+  }>): Promise<number>; // 저장된 수 반환
+  
+  // 주제별 관련 소스 조회 (AI 컨텍스트용)
+  getKnowledgeByTopics(topics: string[], limit?: number): Promise<Array<{
+    url: string;
+    title: string;
+    snippet?: string;
+    domain: string;
+    useCount: number;
+  }>>;
+  
+  // 키워드 검색 (전체 텍스트)
+  searchKnowledgeByKeywords(keywords: string, limit?: number): Promise<Array<{
+    url: string;
+    title: string;
+    snippet?: string;
+    domain: string;
+    useCount: number;
+  }>>;
+  
+  // 소스 사용 횟수 증가
+  incrementKnowledgeUseCount(urls: string[]): Promise<void>;
+  
+  // ========================================
+  // 🎭 Public Figure Titles Operations (V11.9 Context-Driven Update)
+  // ========================================
+  
+  // 인물 직함 조회 (이름 또는 변형명으로)
+  getPublicFigureTitle(name: string): Promise<PublicFigureTitle | undefined>;
+  
+  // 인물 직함 조회 (다수)
+  getPublicFigureTitles(names: string[]): Promise<PublicFigureTitle[]>;
+  
+  // 인물 직함 생성 또는 업데이트 (검색 결과 기반)
+  upsertPublicFigureTitle(data: InsertPublicFigureTitle): Promise<PublicFigureTitle>;
+  
+  // 모든 인물 직함 조회
+  getAllPublicFigureTitles(): Promise<PublicFigureTitle[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -891,6 +1102,9 @@ export class DatabaseStorage implements IStorage {
           visibility: groupChats.visibility,
           embedEnabled: groupChats.embedEnabled,
           sharingMode: groupChats.sharingMode,
+          provider: groupChats.provider,
+          model: groupChats.model,
+          temperature: groupChats.temperature,
           createdAt: groupChats.createdAt,
           updatedAt: groupChats.updatedAt,
           lastMessageAt: groupChats.lastMessageAt
@@ -908,6 +1122,9 @@ export class DatabaseStorage implements IStorage {
           visibility: groupChats.visibility,
           embedEnabled: groupChats.embedEnabled,
           sharingMode: groupChats.sharingMode,
+          provider: groupChats.provider,
+          model: groupChats.model,
+          temperature: groupChats.temperature,
           createdAt: groupChats.createdAt,
           updatedAt: groupChats.updatedAt,
           lastMessageAt: groupChats.lastMessageAt
@@ -1003,6 +1220,9 @@ export class DatabaseStorage implements IStorage {
         visibility: data.visibility || 'private',
         sharingMode: data.sharingMode || 'shared',
         embedCode: data.embedCode || null,
+        embedEnabled: data.embedEnabled || false,
+        callnaskEnabled: data.callnaskEnabled || false,
+        callnaskConfig: data.callnaskConfig || null,
         allowedDomains,
         createdAt: new Date(),
         updatedAt: new Date(),
@@ -1011,6 +1231,19 @@ export class DatabaseStorage implements IStorage {
       return result;
     } catch (error) {
       console.error('Error creating group chat:', error);
+      throw error;
+    }
+  }
+
+  async getAllGroupChats(): Promise<any[]> {
+    try {
+      const results = await db
+        .select()
+        .from(groupChats)
+        .orderBy(desc(groupChats.lastMessageAt));
+      return results;
+    } catch (error) {
+      console.error('Error getting all group chats:', error);
       throw error;
     }
   }
@@ -1024,6 +1257,9 @@ export class DatabaseStorage implements IStorage {
           createdBy: groupChats.createdBy,
           visibility: groupChats.visibility,
           sharingMode: groupChats.sharingMode,
+          provider: groupChats.provider,
+          model: groupChats.model,
+          temperature: groupChats.temperature,
           createdAt: groupChats.createdAt,
           updatedAt: groupChats.updatedAt,
           lastMessageAt: groupChats.lastMessageAt
@@ -1146,6 +1382,7 @@ export class DatabaseStorage implements IStorage {
         updatedAt: groupChats.updatedAt,
         lastMessageAt: groupChats.lastMessageAt,
         languageLevel: groupChats.languageLevel,
+        provider: groupChats.provider,
         assistantId: groupChats.assistantId,
         threadId: groupChats.threadId,
         visibility: groupChats.visibility,
@@ -1153,6 +1390,9 @@ export class DatabaseStorage implements IStorage {
         sharingMode: groupChats.sharingMode,
         embedCode: groupChats.embedCode,
         allowedDomains: groupChats.allowedDomains,
+        callnaskEnabled: groupChats.callnaskEnabled,
+        callnaskConfig: groupChats.callnaskConfig,
+        isCallnaskTemplate: groupChats.isCallnaskTemplate,
         model: groupChats.model,
         temperature: groupChats.temperature,
         metaPrompt: groupChats.metaPrompt
@@ -1326,6 +1566,15 @@ export class DatabaseStorage implements IStorage {
         agent: r.agent
       }));
       console.log(`📊 [DB] 메시지 조회 완료: groupChatId=${groupChatId}, 반환=${flattenedResults.length}개 (limit=${limit}, offset=${offset}) [정렬: createdAt→replyOrder→id ASC]`);
+      
+      // 🔍 sources 필드 디버깅
+      const sourcesCount = flattenedResults.filter(m => m.sources).length;
+      if (sourcesCount > 0) {
+        const lastWithSources = flattenedResults.reverse().find(m => m.sources);
+        console.log(`🔍 [DB] ${sourcesCount}개 메시지에 sources 있음. 마지막 sources:`, typeof lastWithSources?.sources, lastWithSources?.sources ? JSON.stringify(lastWithSources.sources).substring(0, 200) : 'null');
+        flattenedResults.reverse();
+      }
+      
       return flattenedResults;
     } catch (error) {
       console.error('Error getting group chat messages:', error);
@@ -1403,8 +1652,9 @@ export class DatabaseStorage implements IStorage {
           existingMessage = await tx.select().from(groupChatMessages)
             .where(eq(groupChatMessages.userTurnId, userTurnId))
             .limit(1);
-        } else if (userTurnId && data.agentId) {
+        } else if (userTurnId && data.agentId && !data.isContinuation) {
           // 에이전트 응답: userTurnId + agentId 조합으로 검색 (각 에이전트별 고유 응답)
+          // 📝 isContinuation=true일 때는 중복 체크 우회 (메시지 분할 허용)
           existingMessage = await tx.select().from(groupChatMessages)
             .where(
               and(
@@ -1414,7 +1664,7 @@ export class DatabaseStorage implements IStorage {
             )
             .limit(1);
         } else {
-          // userTurnId가 없으면 content+sender+시간윈도우로 매칭
+          // userTurnId가 없거나 isContinuation=true일 때는 content+sender+시간윈도우로 매칭
           existingMessage = await tx.select().from(groupChatMessages)
             .where(
               and(
@@ -1447,12 +1697,17 @@ export class DatabaseStorage implements IStorage {
           groupChatId: data.groupChatId,
           content: normalizedContent,
           senderId: data.senderId || null,
+          senderName: data.senderName || null, // Step 48: 사용자 이름
           senderType: data.agentId ? 'agent' : 'user', // agentId가 있으면 agent, 없으면 user
           agentId: data.agentId || null,
+          agentName: data.agentName || null, // Step 48: 에이전트 이름 (앵커 등 가상 화자)
           targetAgentIds: data.targetAgentIds || null,
           replyOrder: data.replyOrder || null,
           userTurnId: userTurnId || null,
           isContinuation: data.isContinuation || false, // 연속 메시지 플래그
+          splitType: data.splitType || 'paragraph', // 분할 타입 (기본값: paragraph)
+          sources: data.sources || null, // Google Search 출처
+          suggestionChips: data.suggestionChips || null, // 🎭 Step 46: 추천 화자 칩
           createdAt: messageCreatedAt
         }).returning();
 
@@ -1470,7 +1725,7 @@ export class DatabaseStorage implements IStorage {
       
       // 5. 🚀 트랜잭션 완료 후 SSE 브로드캐스트 - 새 메시지 실시간 업데이트
       console.log(`[📡 BROADCAST START] 메시지 브로드캐스트 시작 - ID: ${result.id}, groupChatId: ${data.groupChatId}`);
-      const { broadcastWithEventId } = await import('./index.js');
+      const { broadcastWithEventId } = await import('./broadcast');
       broadcastWithEventId('group_chat_message', {
         groupChatId: data.groupChatId,
         message: result
@@ -1494,6 +1749,44 @@ export class DatabaseStorage implements IStorage {
       return result;
     } catch (error) {
       console.error('Error updating group chat message:', error);
+      throw error;
+    }
+  }
+
+  async updateGroupChatMessageSources(messageId: number, sources: any): Promise<void> {
+    try {
+      await db.update(groupChatMessages)
+        .set({ sources })
+        .where(eq(groupChatMessages.id, messageId));
+      console.log(`[💾 DB UPDATE] Message ${messageId} sources updated`);
+    } catch (error) {
+      console.error('Error updating group chat message sources:', error);
+      throw error;
+    }
+  }
+
+  async getGroupChatMessage(messageId: number): Promise<any | null> {
+    try {
+      const result = await db.select({
+        message: groupChatMessages,
+        sender: users,
+        agent: agents
+      })
+        .from(groupChatMessages)
+        .leftJoin(users, eq(groupChatMessages.senderId, users.id))
+        .leftJoin(agents, eq(groupChatMessages.agentId, agents.id))
+        .where(eq(groupChatMessages.id, messageId))
+        .limit(1);
+      
+      if (result.length === 0) return null;
+      
+      return {
+        ...result[0].message,
+        sender: result[0].sender,
+        agent: result[0].agent
+      };
+    } catch (error) {
+      console.error(`Error getting group chat message ${messageId}:`, error);
       throw error;
     }
   }
@@ -1585,6 +1878,7 @@ export class DatabaseStorage implements IStorage {
         updatedAt: groupChats.updatedAt,
         lastMessageAt: groupChats.lastMessageAt,
         languageLevel: groupChats.languageLevel,
+        provider: groupChats.provider,
         model: groupChats.model,
         temperature: groupChats.temperature,
         metaPrompt: groupChats.metaPrompt,
@@ -1600,6 +1894,9 @@ export class DatabaseStorage implements IStorage {
       }).from(groupChats).where(eq(groupChats.id, id));
       
       if (!groupChat) return null;
+
+      // 🔍 DEBUG: provider 필드 확인
+      console.log(`[🔍 STORAGE DEBUG] getGroupChatById(${id}): provider=${groupChat.provider}, model=${groupChat.model}`);
 
       // Get members and agents with their details
       const [members, groupAgents] = await Promise.all([
@@ -1618,11 +1915,18 @@ export class DatabaseStorage implements IStorage {
         .where(eq(groupChatAgents.groupChatId, id))
       ]);
 
-      return {
+      // Normalize temperature to number (Drizzle returns numeric as string)
+      const result = {
         ...groupChat,
+        temperature: groupChat.temperature != null ? Number(groupChat.temperature) : null,
         members,
         agents: groupAgents
       };
+      
+      // 🔍 DEBUG: 최종 반환값 확인
+      console.log(`[🔍 STORAGE RETURN] getGroupChatById(${id}): provider=${result.provider}, model=${result.model}`);
+      
+      return result;
     } catch (error) {
       console.error('Error getting group chat by ID:', error);
       throw error;
@@ -2294,6 +2598,32 @@ export class DatabaseStorage implements IStorage {
     }
   }
 
+  async getRecommendedCharactersWithAgent(): Promise<Array<RecommendedCharacter & { agent: Agent }>> {
+    try {
+      const results = await db
+        .select({
+          recommendedCharacter: recommendedCharacters,
+          agent: agents
+        })
+        .from(recommendedCharacters)
+        .innerJoin(agents, eq(recommendedCharacters.agentId, agents.id))
+        .where(isNotNull(recommendedCharacters.agentId))
+        .orderBy(desc(recommendedCharacters.createdAt));
+      
+      // 결과를 적절한 형태로 변환
+      const formatted = results.map(row => ({
+        ...row.recommendedCharacter,
+        agent: row.agent
+      }));
+      
+      console.log(`[추천 캐릭터 조회] 에이전트가 연결된 ${formatted.length}개 추천 캐릭터 조회`);
+      return formatted;
+    } catch (error) {
+      console.error('[추천 캐릭터 조회 실패]:', error);
+      throw error;
+    }
+  }
+
   async deleteRecommendedCharacter(characterId: number, userId: string): Promise<{ removedFromChats: number; agentName?: string }> {
     try {
       // 1. 추천 캐릭터 조회
@@ -2544,6 +2874,82 @@ export class DatabaseStorage implements IStorage {
       return created as CharacterSpeakingPattern;
     } catch (error) {
       console.error(`[🎭 캐릭터 패턴] 생성 오류:`, error);
+      throw error;
+    }
+  }
+
+  // 🎭 캐릭터 말하는 방식 패턴 업데이트
+  async updateCharacterSpeakingPattern(agentId: number, updates: Partial<CharacterSpeakingPattern>): Promise<void> {
+    try {
+      await db
+        .update(characterSpeakingPatterns)
+        .set({ ...updates, updatedAt: new Date() })
+        .where(eq(characterSpeakingPatterns.agentId, agentId));
+      
+      console.log(`[🎭 캐릭터 패턴] 업데이트 완료 (에이전트 ${agentId})`);
+    } catch (error) {
+      console.error(`[🎭 캐릭터 패턴] 업데이트 오류:`, error);
+      throw error;
+    }
+  }
+
+  // 🔄 표현 사용 이력 조회
+  async getPhraseUsageHistory(
+    agentId: number,
+    conversationId?: number | null,
+    groupChatId?: number | null
+  ): Promise<PhraseUsageHistory | undefined> {
+    try {
+      const conditions = [eq(phraseUsageHistory.agentId, agentId)];
+      
+      if (conversationId !== undefined && conversationId !== null) {
+        conditions.push(eq(phraseUsageHistory.conversationId, conversationId));
+      } else if (groupChatId !== undefined && groupChatId !== null) {
+        conditions.push(eq(phraseUsageHistory.groupChatId, groupChatId));
+      }
+      
+      const [history] = await db
+        .select()
+        .from(phraseUsageHistory)
+        .where(and(...conditions))
+        .limit(1);
+      
+      return history as PhraseUsageHistory | undefined;
+    } catch (error) {
+      console.error(`[🔄 표현 이력] 조회 오류 (에이전트 ${agentId}):`, error);
+      return undefined;
+    }
+  }
+
+  // 🔄 표현 사용 이력 저장
+  async savePhraseUsageHistory(data: InsertPhraseUsageHistory): Promise<void> {
+    try {
+      // Upsert 로직: 기존 이력이 있으면 업데이트, 없으면 생성
+      const existing = await this.getPhraseUsageHistory(
+        data.agentId,
+        data.conversationId,
+        data.groupChatId
+      );
+
+      if (existing) {
+        await db
+          .update(phraseUsageHistory)
+          .set({
+            usedPhrases: data.usedPhrases,
+            lastUpdatedAt: new Date(),
+          })
+          .where(eq(phraseUsageHistory.id, existing.id));
+        
+        console.log(`[🔄 표현 이력] 업데이트 완료 (에이전트 ${data.agentId})`);
+      } else {
+        await db
+          .insert(phraseUsageHistory)
+          .values(data);
+        
+        console.log(`[🔄 표현 이력] 생성 완료 (에이전트 ${data.agentId})`);
+      }
+    } catch (error) {
+      console.error(`[🔄 표현 이력] 저장 오류:`, error);
       throw error;
     }
   }
@@ -3297,7 +3703,7 @@ export class DatabaseStorage implements IStorage {
       const query = db
         .select({
           totalTokens: sql<number>`COALESCE(SUM(${tokenUsage.totalTokens}), 0)`,
-          totalCost: sql<number>`COALESCE(SUM(${tokenUsage.estimatedCost}), 0)`,
+          totalCost: sql<number>`ROUND(COALESCE(SUM(${tokenUsage.estimatedCost}), 0)::numeric, 6)`,
           promptTokens: sql<number>`COALESCE(SUM(${tokenUsage.promptTokens}), 0)`,
           completionTokens: sql<number>`COALESCE(SUM(${tokenUsage.completionTokens}), 0)`,
           requestCount: sql<number>`COUNT(*)`,
@@ -3337,7 +3743,7 @@ export class DatabaseStorage implements IStorage {
         .select({
           timestamp: sql<Date>`date_trunc('hour', ${tokenUsage.timestamp})`,
           totalTokens: sql<number>`COALESCE(SUM(${tokenUsage.totalTokens}), 0)`,
-          totalCost: sql<number>`COALESCE(SUM(${tokenUsage.estimatedCost}), 0)`,
+          totalCost: sql<number>`ROUND(COALESCE(SUM(${tokenUsage.estimatedCost}), 0)::numeric, 6)`,
           requestCount: sql<number>`COUNT(*)`,
         })
         .from(tokenUsage)
@@ -3384,7 +3790,7 @@ export class DatabaseStorage implements IStorage {
         .select({
           feature: tokenUsage.feature,
           totalTokens: sql<number>`COALESCE(SUM(${tokenUsage.totalTokens}), 0)`,
-          totalCost: sql<number>`COALESCE(SUM(${tokenUsage.estimatedCost}), 0)`,
+          totalCost: sql<number>`ROUND(COALESCE(SUM(${tokenUsage.estimatedCost}), 0)::numeric, 6)`,
           requestCount: sql<number>`COUNT(*)`,
         })
         .from(tokenUsage)
@@ -3405,6 +3811,2058 @@ export class DatabaseStorage implements IStorage {
     } catch (error) {
       console.error('[🔥 기능별 토큰 조회 실패]:', error);
       throw error;
+    }
+  }
+
+  // 일별 비용 요약 (날짜별 대시보드용)
+  async getDailyCostSummary(days: number = 30): Promise<Array<{
+    date: string;
+    totalCost: number;
+    totalTokens: number;
+    apiCalls: number;
+    byModel: Record<string, { cost: number; tokens: number; calls: number }>;
+    byFeature: Record<string, { cost: number; tokens: number; calls: number }>;
+  }>> {
+    try {
+      const cutoffTime = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+      
+      // 일별 총합
+      const dailyTotals = await db
+        .select({
+          date: sql<string>`DATE(${tokenUsage.timestamp})::text`,
+          totalCost: sql<number>`ROUND(COALESCE(SUM(${tokenUsage.estimatedCost}), 0)::numeric, 6)`,
+          totalTokens: sql<number>`COALESCE(SUM(${tokenUsage.totalTokens}), 0)`,
+          apiCalls: sql<number>`COUNT(*)`,
+        })
+        .from(tokenUsage)
+        .where(sql`${tokenUsage.timestamp} >= ${cutoffTime}`)
+        .groupBy(sql`DATE(${tokenUsage.timestamp})`)
+        .orderBy(sql`DATE(${tokenUsage.timestamp}) DESC`);
+
+      // 일별 + 모델별
+      const byModelData = await db
+        .select({
+          date: sql<string>`DATE(${tokenUsage.timestamp})::text`,
+          model: tokenUsage.model,
+          cost: sql<number>`ROUND(COALESCE(SUM(${tokenUsage.estimatedCost}), 0)::numeric, 6)`,
+          tokens: sql<number>`COALESCE(SUM(${tokenUsage.totalTokens}), 0)`,
+          calls: sql<number>`COUNT(*)`,
+        })
+        .from(tokenUsage)
+        .where(sql`${tokenUsage.timestamp} >= ${cutoffTime}`)
+        .groupBy(sql`DATE(${tokenUsage.timestamp})`, tokenUsage.model);
+
+      // 일별 + 기능별
+      const byFeatureData = await db
+        .select({
+          date: sql<string>`DATE(${tokenUsage.timestamp})::text`,
+          feature: tokenUsage.feature,
+          cost: sql<number>`ROUND(COALESCE(SUM(${tokenUsage.estimatedCost}), 0)::numeric, 6)`,
+          tokens: sql<number>`COALESCE(SUM(${tokenUsage.totalTokens}), 0)`,
+          calls: sql<number>`COUNT(*)`,
+        })
+        .from(tokenUsage)
+        .where(sql`${tokenUsage.timestamp} >= ${cutoffTime}`)
+        .groupBy(sql`DATE(${tokenUsage.timestamp})`, tokenUsage.feature);
+
+      // 날짜 범위 생성 (빈 날짜도 포함)
+      const allDates: string[] = [];
+      const today = new Date();
+      for (let i = 0; i < days; i++) {
+        const date = new Date(today);
+        date.setDate(date.getDate() - i);
+        allDates.push(date.toISOString().split('T')[0]);
+      }
+
+      // V402: 예상 모델/기능 목록 (미사용 시 0으로 표시)
+      const EXPECTED_MODELS = [
+        'gemini-2.0-flash-lite',
+        'gemini-2.0-flash', 
+        'gemini-2.5-flash',
+        'google-custom-search'
+      ];
+      const EXPECTED_FEATURES = [
+        'auto-fill',
+        'character-profile',
+        'scenario-generation',
+        'debate',
+        'search-metadata',
+        'intelligence-brief',
+        'custom-search',
+        'gemini-chat',
+        'gemini-structured'
+      ];
+      const ZERO_STAT = { cost: 0, tokens: 0, calls: 0 };
+
+      // 데이터 병합 (빈 날짜는 0으로 채움, 모든 모델/기능 포함)
+      const result = allDates.map(date => {
+        const dayData = dailyTotals.find(d => d.date === date);
+        
+        // 모든 예상 모델을 0으로 초기화
+        const byModel: Record<string, { cost: number; tokens: number; calls: number }> = {};
+        EXPECTED_MODELS.forEach(model => {
+          byModel[model] = { ...ZERO_STAT };
+        });
+        
+        // 모든 예상 기능을 0으로 초기화  
+        const byFeature: Record<string, { cost: number; tokens: number; calls: number }> = {};
+        EXPECTED_FEATURES.forEach(feature => {
+          byFeature[feature] = { ...ZERO_STAT };
+        });
+
+        // 실제 데이터로 덮어쓰기
+        byModelData
+          .filter(m => m.date === date)
+          .forEach(m => {
+            if (m.model) {
+              byModel[m.model] = { cost: Number(m.cost), tokens: Number(m.tokens), calls: Number(m.calls) };
+            }
+          });
+
+        byFeatureData
+          .filter(f => f.date === date)
+          .forEach(f => {
+            if (f.feature) {
+              byFeature[f.feature] = { cost: Number(f.cost), tokens: Number(f.tokens), calls: Number(f.calls) };
+            }
+          });
+
+        return {
+          date,
+          totalCost: dayData ? Number(dayData.totalCost) : 0,
+          totalTokens: dayData ? Number(dayData.totalTokens) : 0,
+          apiCalls: dayData ? Number(dayData.apiCalls) : 0,
+          byModel,
+          byFeature,
+        };
+      });
+
+      return result;
+    } catch (error) {
+      console.error('[🔥 일별 비용 요약 조회 실패]:', error);
+      return [];
+    }
+  }
+
+  // ========================================
+  // 🎯 토큰 절감을 위한 프롬프트 압축 엔진 구현
+  // ========================================
+
+  // Canon Lock operations
+  async getAgentCanon(agentId: number): Promise<AgentCanon | undefined> {
+    const [result] = await db
+      .select()
+      .from(agentCanon)
+      .where(eq(agentCanon.agentId, agentId));
+    return result;
+  }
+
+  async createOrUpdateAgentCanon(agentId: number, data: Omit<InsertAgentCanon, 'agentId'>): Promise<AgentCanon> {
+    const [result] = await db
+      .insert(agentCanon)
+      .values({ agentId, ...data })
+      .onConflictDoUpdate({
+        target: agentCanon.agentId,
+        set: { ...data, updatedAt: sql`NOW()` }
+      })
+      .returning();
+    return result;
+  }
+
+  // Humor settings operations
+  async getAgentHumor(agentId: number): Promise<AgentHumor | undefined> {
+    const [result] = await db
+      .select()
+      .from(agentHumor)
+      .where(eq(agentHumor.agentId, agentId));
+    return result;
+  }
+
+  async createOrUpdateAgentHumor(agentId: number, data: Omit<InsertAgentHumor, 'agentId'>): Promise<AgentHumor> {
+    const [result] = await db
+      .insert(agentHumor)
+      .values({ agentId, ...data })
+      .onConflictDoUpdate({
+        target: agentHumor.agentId,
+        set: { ...data, updatedAt: sql`NOW()` }
+      })
+      .returning();
+    return result;
+  }
+
+  // Graph-RAG Entity operations
+  async createRagEntity(entity: InsertRagEntity): Promise<RagEntity> {
+    const [result] = await db
+      .insert(ragEntities)
+      .values(entity)
+      .returning();
+    return result;
+  }
+
+  async getRagEntity(id: number): Promise<RagEntity | undefined> {
+    const [result] = await db
+      .select()
+      .from(ragEntities)
+      .where(eq(ragEntities.id, id));
+    return result;
+  }
+
+  async getRagEntitiesByType(type: string): Promise<RagEntity[]> {
+    return await db
+      .select()
+      .from(ragEntities)
+      .where(eq(ragEntities.type, type));
+  }
+
+  async getRagEntityByExternalId(type: string, externalId: string): Promise<RagEntity | undefined> {
+    const [result] = await db
+      .select()
+      .from(ragEntities)
+      .where(and(
+        eq(ragEntities.type, type),
+        eq(ragEntities.externalId, externalId)
+      ));
+    return result;
+  }
+
+  async updateRagEntity(id: number, updates: Partial<RagEntity>): Promise<RagEntity> {
+    const [result] = await db
+      .update(ragEntities)
+      .set({ ...updates, updatedAt: sql`NOW()` })
+      .where(eq(ragEntities.id, id))
+      .returning();
+    return result;
+  }
+
+  async deleteRagEntity(id: number): Promise<void> {
+    await db
+      .delete(ragEntities)
+      .where(eq(ragEntities.id, id));
+  }
+
+  // Graph-RAG Edge operations
+  async createRagEdge(edge: InsertRagEdge): Promise<RagEdge> {
+    const [result] = await db
+      .insert(ragEdges)
+      .values(edge)
+      .returning();
+    return result;
+  }
+
+  async getRagEdge(id: number): Promise<RagEdge | undefined> {
+    const [result] = await db
+      .select()
+      .from(ragEdges)
+      .where(eq(ragEdges.id, id));
+    return result;
+  }
+
+  async getRagEdgesByEntity(entityId: number, direction: 'from' | 'to' | 'both' = 'both'): Promise<RagEdge[]> {
+    if (direction === 'from') {
+      return await db
+        .select()
+        .from(ragEdges)
+        .where(eq(ragEdges.fromEntityId, entityId));
+    } else if (direction === 'to') {
+      return await db
+        .select()
+        .from(ragEdges)
+        .where(eq(ragEdges.toEntityId, entityId));
+    } else {
+      return await db
+        .select()
+        .from(ragEdges)
+        .where(sql`${ragEdges.fromEntityId} = ${entityId} OR ${ragEdges.toEntityId} = ${entityId}`);
+    }
+  }
+
+  async getRagEdgesByType(type: string): Promise<RagEdge[]> {
+    return await db
+      .select()
+      .from(ragEdges)
+      .where(eq(ragEdges.type, type));
+  }
+
+  async updateRagEdge(id: number, updates: Partial<RagEdge>): Promise<RagEdge> {
+    const [result] = await db
+      .update(ragEdges)
+      .set({ ...updates, updatedAt: sql`NOW()` })
+      .where(eq(ragEdges.id, id))
+      .returning();
+    return result;
+  }
+
+  async deleteRagEdge(id: number): Promise<void> {
+    await db
+      .delete(ragEdges)
+      .where(eq(ragEdges.id, id));
+  }
+
+  // Graph-RAG Memory operations
+  async createRagMemory(memory: InsertRagMemory): Promise<RagMemory> {
+    const [result] = await db
+      .insert(ragMemories)
+      .values(memory)
+      .returning();
+    return result;
+  }
+
+  async getRagMemory(id: number): Promise<RagMemory | undefined> {
+    const [result] = await db
+      .select()
+      .from(ragMemories)
+      .where(eq(ragMemories.id, id));
+    return result;
+  }
+
+  async getRagMemoriesByEntity(entityId: number, limit: number = 50): Promise<RagMemory[]> {
+    return await db
+      .select()
+      .from(ragMemories)
+      .where(eq(ragMemories.entityId, entityId))
+      .orderBy(desc(ragMemories.createdAt))
+      .limit(limit);
+  }
+
+  async getRagMemoriesByConversation(conversationId: number): Promise<RagMemory[]> {
+    return await db
+      .select()
+      .from(ragMemories)
+      .where(eq(ragMemories.conversationId, conversationId))
+      .orderBy(desc(ragMemories.createdAt));
+  }
+
+  async getImportantRagMemories(entityId: number, minImportance: number, limit: number = 20): Promise<RagMemory[]> {
+    return await db
+      .select()
+      .from(ragMemories)
+      .where(and(
+        eq(ragMemories.entityId, entityId),
+        sql`${ragMemories.importance} >= ${minImportance}`
+      ))
+      .orderBy(desc(ragMemories.importance), desc(ragMemories.createdAt))
+      .limit(limit);
+  }
+
+  async updateRagMemory(id: number, updates: Partial<RagMemory>): Promise<RagMemory> {
+    const [result] = await db
+      .update(ragMemories)
+      .set(updates)
+      .where(eq(ragMemories.id, id))
+      .returning();
+    return result;
+  }
+
+  async deleteRagMemory(id: number): Promise<void> {
+    await db
+      .delete(ragMemories)
+      .where(eq(ragMemories.id, id));
+  }
+
+  async deleteExpiredRagMemories(): Promise<number> {
+    const result = await db
+      .delete(ragMemories)
+      .where(and(
+        sql`${ragMemories.expiresAt} IS NOT NULL`,
+        sql`${ragMemories.expiresAt} < NOW()`
+      ));
+    return result.rowCount || 0;
+  }
+  
+  // ========================================
+  // 🎯 Canon-Style 분리 아키텍처 Operations
+  // ========================================
+  
+  // Canon Profile operations - "무엇을 말할지" (지식/사실/교리)
+  async getCanonProfile(id: number): Promise<CanonProfile | undefined> {
+    const [result] = await db
+      .select()
+      .from(canonProfiles)
+      .where(eq(canonProfiles.id, id));
+    return result;
+  }
+  
+  async getCanonProfileByName(name: string): Promise<CanonProfile | undefined> {
+    const [result] = await db
+      .select()
+      .from(canonProfiles)
+      .where(eq(canonProfiles.name, name));
+    return result;
+  }
+  
+  async createCanonProfile(data: InsertCanonProfile): Promise<CanonProfile> {
+    const [result] = await db
+      .insert(canonProfiles)
+      .values(data)
+      .returning();
+    console.log(`[🎯 Canon Profile] 생성 완료: ${data.name}`);
+    return result;
+  }
+  
+  async updateCanonProfile(id: number, updates: Partial<CanonProfile>): Promise<CanonProfile> {
+    const [result] = await db
+      .update(canonProfiles)
+      .set({ ...updates, updatedAt: sql`NOW()` })
+      .where(eq(canonProfiles.id, id))
+      .returning();
+    console.log(`[🎯 Canon Profile] 업데이트 완료: ID ${id}`);
+    return result;
+  }
+  
+  async getAllCanonProfiles(): Promise<CanonProfile[]> {
+    const results = await db
+      .select()
+      .from(canonProfiles)
+      .orderBy(canonProfiles.id);
+    return results;
+  }
+  
+  async deleteCanonProfile(id: number): Promise<void> {
+    await db
+      .delete(canonProfiles)
+      .where(eq(canonProfiles.id, id));
+    console.log(`[🎯 Canon Profile] 삭제 완료: ID ${id}`);
+  }
+  
+  // Tone Profile operations - "어떻게 말할지" (말투/유머/감정표현)
+  async getToneProfile(id: number): Promise<ToneProfile | undefined> {
+    const [result] = await db
+      .select()
+      .from(toneProfiles)
+      .where(eq(toneProfiles.id, id));
+    return result;
+  }
+  
+  async getToneProfileByName(name: string): Promise<ToneProfile | undefined> {
+    const [result] = await db
+      .select()
+      .from(toneProfiles)
+      .where(eq(toneProfiles.name, name));
+    return result;
+  }
+  
+  async createToneProfile(data: InsertToneProfile): Promise<ToneProfile> {
+    const [result] = await db
+      .insert(toneProfiles)
+      .values(data)
+      .returning();
+    console.log(`[🎨 Tone Profile] 생성 완료: ${data.name}`);
+    return result;
+  }
+  
+  async updateToneProfile(id: number, updates: Partial<ToneProfile>): Promise<ToneProfile> {
+    const [result] = await db
+      .update(toneProfiles)
+      .set({ ...updates, updatedAt: sql`NOW()` })
+      .where(eq(toneProfiles.id, id))
+      .returning();
+    console.log(`[🎨 Tone Profile] 업데이트 완료: ID ${id}`);
+    return result;
+  }
+  
+  async getAllToneProfiles(): Promise<ToneProfile[]> {
+    const results = await db
+      .select()
+      .from(toneProfiles)
+      .orderBy(toneProfiles.id);
+    return results;
+  }
+  
+  async deleteToneProfile(id: number): Promise<void> {
+    await db
+      .delete(toneProfiles)
+      .where(eq(toneProfiles.id, id));
+    console.log(`[🎨 Tone Profile] 삭제 완료: ID ${id}`);
+  }
+  
+  // ========================================
+  // 🔍 CallNAsk Trending & Discovery Operations
+  // ========================================
+  
+  async getTrendingTopics(category?: string, limit: number = 20): Promise<TrendingTopic[]> {
+    let query = db
+      .select()
+      .from(trendingTopics)
+      .where(eq(trendingTopics.isActive, true))
+      .orderBy(desc(trendingTopics.displayOrder), desc(trendingTopics.clickCount))
+      .limit(limit);
+    
+    if (category && category !== 'all') {
+      query = db
+        .select()
+        .from(trendingTopics)
+        .where(and(eq(trendingTopics.isActive, true), eq(trendingTopics.category, category)))
+        .orderBy(desc(trendingTopics.displayOrder), desc(trendingTopics.clickCount))
+        .limit(limit);
+    }
+    
+    return await query;
+  }
+  
+  async getTrendingTopic(id: number): Promise<TrendingTopic | undefined> {
+    const [result] = await db
+      .select()
+      .from(trendingTopics)
+      .where(eq(trendingTopics.id, id));
+    return result;
+  }
+  
+  async createTrendingTopic(data: InsertTrendingTopic): Promise<TrendingTopic> {
+    const [result] = await db
+      .insert(trendingTopics)
+      .values(data)
+      .returning();
+    return result;
+  }
+  
+  async updateTrendingTopic(id: number, updates: Partial<TrendingTopic>): Promise<TrendingTopic> {
+    const [result] = await db
+      .update(trendingTopics)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(trendingTopics.id, id))
+      .returning();
+    return result;
+  }
+  
+  async incrementTrendingTopicClick(id: number): Promise<void> {
+    await db
+      .update(trendingTopics)
+      .set({ clickCount: sql`${trendingTopics.clickCount} + 1` })
+      .where(eq(trendingTopics.id, id));
+  }
+  
+  async deleteTrendingTopic(id: number): Promise<void> {
+    await db
+      .delete(trendingTopics)
+      .where(eq(trendingTopics.id, id));
+  }
+  
+  async getMessageReferences(messageId: number): Promise<MessageReference[]> {
+    return await db
+      .select()
+      .from(messageReferences)
+      .where(eq(messageReferences.messageId, messageId))
+      .orderBy(messageReferences.displayOrder);
+  }
+  
+  async createMessageReference(data: InsertMessageReference): Promise<MessageReference> {
+    const [result] = await db
+      .insert(messageReferences)
+      .values(data)
+      .returning();
+    return result;
+  }
+  
+  async deleteMessageReferences(messageId: number): Promise<void> {
+    await db
+      .delete(messageReferences)
+      .where(eq(messageReferences.messageId, messageId));
+  }
+  
+  async getFollowUpQuestions(messageId: number): Promise<FollowUpQuestion[]> {
+    return await db
+      .select()
+      .from(followUpQuestions)
+      .where(eq(followUpQuestions.messageId, messageId))
+      .orderBy(followUpQuestions.displayOrder);
+  }
+  
+  async createFollowUpQuestion(data: InsertFollowUpQuestion): Promise<FollowUpQuestion> {
+    const [result] = await db
+      .insert(followUpQuestions)
+      .values(data)
+      .returning();
+    return result;
+  }
+  
+  async deleteFollowUpQuestions(messageId: number): Promise<void> {
+    await db
+      .delete(followUpQuestions)
+      .where(eq(followUpQuestions.messageId, messageId));
+  }
+  
+  // ========================================
+  // 🎭 Character Avatar Operations (멀티모달 감정 표현 아바타)
+  // ========================================
+  
+  async getCharacterAvatars(agentId: number): Promise<CharacterAvatar[]> {
+    return await db
+      .select()
+      .from(characterAvatars)
+      .where(eq(characterAvatars.agentId, agentId))
+      .orderBy(characterAvatars.rowIndex);
+  }
+  
+  async getCharacterAvatar(agentId: number, characterId: string): Promise<CharacterAvatar | undefined> {
+    const [result] = await db
+      .select()
+      .from(characterAvatars)
+      .where(
+        and(
+          eq(characterAvatars.agentId, agentId),
+          eq(characterAvatars.characterId, characterId)
+        )
+      );
+    return result;
+  }
+  
+  async createCharacterAvatar(data: InsertCharacterAvatar): Promise<CharacterAvatar> {
+    const [result] = await db
+      .insert(characterAvatars)
+      .values(data)
+      .returning();
+    return result;
+  }
+  
+  async updateCharacterAvatar(id: number, updates: Partial<CharacterAvatar>): Promise<CharacterAvatar> {
+    const [result] = await db
+      .update(characterAvatars)
+      .set({ ...updates, updatedAt: new Date() })
+      .where(eq(characterAvatars.id, id))
+      .returning();
+    return result;
+  }
+  
+  async deleteCharacterAvatar(id: number): Promise<void> {
+    await db
+      .delete(characterAvatars)
+      .where(eq(characterAvatars.id, id));
+  }
+  
+  async deleteCharacterAvatarsByAgent(agentId: number): Promise<void> {
+    await db
+      .delete(characterAvatars)
+      .where(eq(characterAvatars.agentId, agentId));
+  }
+  
+  async getCharacterAvatarsByGroupChat(groupChatId: number): Promise<CharacterAvatar[]> {
+    return await db
+      .select()
+      .from(characterAvatars)
+      .where(eq(characterAvatars.groupChatId, groupChatId))
+      .orderBy(characterAvatars.rowIndex);
+  }
+  
+  async getCharacterAvatarByGroupChat(groupChatId: number, characterId: string): Promise<CharacterAvatar | undefined> {
+    const [result] = await db
+      .select()
+      .from(characterAvatars)
+      .where(
+        and(
+          eq(characterAvatars.groupChatId, groupChatId),
+          eq(characterAvatars.characterId, characterId)
+        )
+      );
+    return result;
+  }
+  
+  async findAvatarByNormalizedName(normalizedName: string): Promise<CharacterAvatar | undefined> {
+    if (!normalizedName) return undefined;
+    
+    console.log(`[🔍 아바타 검색] 정규화된 이름: "${normalizedName}"`);
+    
+    // 모든 아바타 가져오기 (수동 업로드 우선)
+    const allAvatars = await db
+      .select()
+      .from(characterAvatars)
+      .where(isNotNull(characterAvatars.neutralImageUrl))
+      .orderBy(characterAvatars.promptUsed); // NULL (수동 업로드)이 먼저 오도록
+    
+    // 1단계: 수동 업로드된 아바타 중에서 이름 매칭 (가장 우선)
+    for (const avatar of allAvatars) {
+      if (!avatar.promptUsed || avatar.promptUsed === '') {
+        // 수동 업로드된 아바타
+        const avatarName = avatar.characterName || '';
+        // 괄호 제거 후 핵심 이름 추출
+        const avatarCoreName = avatarName.replace(/\s*[\(\[][^\)\]]*[\)\]]\s*/g, '').trim().split(/\s+/)[0];
+        
+        if (avatarCoreName && (
+          normalizedName.includes(avatarCoreName) || 
+          avatarCoreName.includes(normalizedName) ||
+          avatarName.includes(normalizedName)
+        )) {
+          console.log(`[🔍 아바타 검색] ✅ 수동 업로드 아바타 발견: "${avatar.characterName}" (ID: ${avatar.id})`);
+          return avatar;
+        }
+      }
+    }
+    
+    // 2단계: 모든 아바타 중에서 정확한 이름 매칭
+    for (const avatar of allAvatars) {
+      if (avatar.characterName === normalizedName) {
+        console.log(`[🔍 아바타 검색] ✅ 정확히 일치: "${avatar.characterName}" (ID: ${avatar.id})`);
+        return avatar;
+      }
+    }
+    
+    // 3단계: 부분 매칭 (정규화된 이름이 캐릭터 이름에 포함)
+    for (const avatar of allAvatars) {
+      const avatarName = avatar.characterName || '';
+      if (avatarName.includes(normalizedName) || normalizedName.includes(avatarName.split(/[\s\(\[]/)[0])) {
+        console.log(`[🔍 아바타 검색] ✅ 부분 매칭: "${avatar.characterName}" (ID: ${avatar.id})`);
+        return avatar;
+      }
+    }
+    
+    console.log(`[🔍 아바타 검색] ❌ 매칭되는 아바타 없음`);
+    return undefined;
+  }
+  
+  async deleteCharacterAvatarsByGroupChat(groupChatId: number): Promise<void> {
+    await db
+      .delete(characterAvatars)
+      .where(eq(characterAvatars.groupChatId, groupChatId));
+  }
+  
+  // ========================================
+  // 📚 Knowledge Archive Implementation
+  // ========================================
+  
+  async upsertKnowledgeSource(source: { 
+    url: string; 
+    title: string; 
+    snippet?: string; 
+    domain: string; 
+    topics?: string[];
+    keywords?: string;
+    category?: string;
+    language?: string;
+  }): Promise<void> {
+    try {
+      const topicsJson = JSON.stringify(source.topics || []);
+      const snippetValue = source.snippet || null;
+      const keywordsValue = source.keywords || null;
+      
+      await db
+        .insert(knowledgeArchive)
+        .values({
+          url: source.url,
+          title: source.title,
+          snippet: snippetValue,
+          domain: source.domain,
+          topics: topicsJson,
+          keywords: keywordsValue,
+          category: source.category || null,
+          language: source.language || 'ko',
+        })
+        .onConflictDoUpdate({
+          target: knowledgeArchive.url,
+          set: {
+            title: source.title,
+            snippet: snippetValue !== null ? snippetValue : sql`${knowledgeArchive.snippet}`,
+            keywords: keywordsValue !== null 
+              ? sql`TRIM(COALESCE(${knowledgeArchive.keywords}, '') || ' ' || ${keywordsValue})` 
+              : sql`${knowledgeArchive.keywords}`,
+            topics: sql`COALESCE(${knowledgeArchive.topics}, ${topicsJson})`,
+            updatedAt: sql`NOW()`,
+          },
+        });
+    } catch (error) {
+      console.error('[KnowledgeArchive] upsertKnowledgeSource error:', error);
+    }
+  }
+  
+  async bulkUpsertKnowledgeSources(sources: Array<{
+    url: string;
+    title: string;
+    snippet?: string;
+    domain: string;
+    topics?: string[];
+    keywords?: string;
+    category?: string;
+    language?: string;
+  }>): Promise<number> {
+    if (!sources || sources.length === 0) return 0;
+    
+    let successCount = 0;
+    
+    // 배치로 처리 (10개씩)
+    const batchSize = 10;
+    for (let i = 0; i < sources.length; i += batchSize) {
+      const batch = sources.slice(i, i + batchSize);
+      
+      try {
+        for (const source of batch) {
+          await this.upsertKnowledgeSource(source);
+          successCount++;
+        }
+      } catch (error) {
+        console.error('[KnowledgeArchive] bulkUpsert batch error:', error);
+      }
+    }
+    
+    console.log(`[📚 KnowledgeArchive] ${successCount}/${sources.length} 소스 저장 완료`);
+    return successCount;
+  }
+  
+  async getKnowledgeByTopics(topics: string[], limit: number = 20): Promise<Array<{
+    url: string;
+    title: string;
+    snippet?: string;
+    domain: string;
+    useCount: number;
+  }>> {
+    if (!topics || topics.length === 0) return [];
+    
+    try {
+      // JSONB 배열에서 topic 검색
+      const topicConditions = topics.map(topic => 
+        sql`${knowledgeArchive.topics}::text ILIKE ${'%' + topic + '%'}`
+      );
+      
+      const results = await db
+        .select({
+          url: knowledgeArchive.url,
+          title: knowledgeArchive.title,
+          snippet: knowledgeArchive.snippet,
+          domain: knowledgeArchive.domain,
+          useCount: knowledgeArchive.useCount,
+        })
+        .from(knowledgeArchive)
+        .where(sql`(${sql.join(topicConditions, sql` OR `)})`)
+        .orderBy(desc(knowledgeArchive.useCount), desc(knowledgeArchive.lastUsedAt))
+        .limit(limit);
+      
+      return results.map(r => ({
+        url: r.url,
+        title: r.title,
+        snippet: r.snippet || undefined,
+        domain: r.domain,
+        useCount: r.useCount || 1,
+      }));
+    } catch (error) {
+      console.error('[KnowledgeArchive] getKnowledgeByTopics error:', error);
+      return [];
+    }
+  }
+  
+  async searchKnowledgeByKeywords(keywords: string, limit: number = 20): Promise<Array<{
+    url: string;
+    title: string;
+    snippet?: string;
+    domain: string;
+    useCount: number;
+  }>> {
+    if (!keywords || keywords.trim() === '') return [];
+    
+    try {
+      // 키워드를 공백으로 분리하여 OR 검색
+      const keywordList = keywords.split(/\s+/).filter(k => k.length > 1);
+      if (keywordList.length === 0) return [];
+      
+      const keywordConditions = keywordList.map(kw => 
+        sql`(
+          ${knowledgeArchive.title} ILIKE ${'%' + kw + '%'} OR 
+          ${knowledgeArchive.snippet} ILIKE ${'%' + kw + '%'} OR
+          ${knowledgeArchive.keywords} ILIKE ${'%' + kw + '%'}
+        )`
+      );
+      
+      const results = await db
+        .select({
+          url: knowledgeArchive.url,
+          title: knowledgeArchive.title,
+          snippet: knowledgeArchive.snippet,
+          domain: knowledgeArchive.domain,
+          useCount: knowledgeArchive.useCount,
+        })
+        .from(knowledgeArchive)
+        .where(sql`(${sql.join(keywordConditions, sql` OR `)})`)
+        .orderBy(desc(knowledgeArchive.useCount), desc(knowledgeArchive.lastUsedAt))
+        .limit(limit);
+      
+      return results.map(r => ({
+        url: r.url,
+        title: r.title,
+        snippet: r.snippet || undefined,
+        domain: r.domain,
+        useCount: r.useCount || 1,
+      }));
+    } catch (error) {
+      console.error('[KnowledgeArchive] searchKnowledgeByKeywords error:', error);
+      return [];
+    }
+  }
+  
+  async incrementKnowledgeUseCount(urls: string[]): Promise<void> {
+    if (!urls || urls.length === 0) return;
+    
+    try {
+      await db
+        .update(knowledgeArchive)
+        .set({
+          useCount: sql`${knowledgeArchive.useCount} + 1`,
+          lastUsedAt: sql`NOW()`,
+        })
+        .where(inArray(knowledgeArchive.url, urls));
+    } catch (error) {
+      console.error('[KnowledgeArchive] incrementKnowledgeUseCount error:', error);
+    }
+  }
+  
+  // ========================================
+  // 🎭 Public Figure Titles (V11.9 Context-Driven Update)
+  // ========================================
+  
+  async getPublicFigureTitle(name: string): Promise<PublicFigureTitle | undefined> {
+    if (!name || name.trim() === '') return undefined;
+    
+    try {
+      // 1. 정확한 이름 매칭
+      const [exactMatch] = await db
+        .select()
+        .from(publicFigureTitles)
+        .where(eq(publicFigureTitles.name, name.trim()));
+      
+      if (exactMatch) return exactMatch;
+      
+      // 2. 이름 변형(nameVariants)에서 검색
+      const variantMatch = await db
+        .select()
+        .from(publicFigureTitles)
+        .where(sql`${publicFigureTitles.nameVariants}::text ILIKE ${'%"' + name.trim() + '"%'}`);
+      
+      return variantMatch[0];
+    } catch (error) {
+      console.error('[PublicFigureTitles] getPublicFigureTitle error:', error);
+      return undefined;
+    }
+  }
+  
+  async getPublicFigureTitles(names: string[]): Promise<PublicFigureTitle[]> {
+    if (!names || names.length === 0) return [];
+    
+    try {
+      const trimmedNames = names.map(n => n.trim()).filter(n => n !== '');
+      
+      // 정확한 이름 매칭 + 변형명 매칭
+      const nameConditions = trimmedNames.map(name => 
+        sql`(
+          ${publicFigureTitles.name} = ${name} OR
+          ${publicFigureTitles.nameVariants}::text ILIKE ${'%"' + name + '"%'}
+        )`
+      );
+      
+      const results = await db
+        .select()
+        .from(publicFigureTitles)
+        .where(sql`(${sql.join(nameConditions, sql` OR `)})`);
+      
+      return results;
+    } catch (error) {
+      console.error('[PublicFigureTitles] getPublicFigureTitles error:', error);
+      return [];
+    }
+  }
+  
+  async upsertPublicFigureTitle(data: InsertPublicFigureTitle): Promise<PublicFigureTitle> {
+    const [result] = await db
+      .insert(publicFigureTitles)
+      .values({
+        ...data,
+        updatedAt: new Date(),
+      })
+      .onConflictDoUpdate({
+        target: publicFigureTitles.name,
+        set: {
+          title: data.title,
+          previousTitle: sql`${publicFigureTitles.title}`, // 현재 직함을 이전 직함으로
+          nameVariants: data.nameVariants || sql`${publicFigureTitles.nameVariants}`,
+          country: data.country || sql`${publicFigureTitles.country}`,
+          isDeceased: data.isDeceased ?? sql`${publicFigureTitles.isDeceased}`,
+          lastVerifiedAt: new Date(),
+          verifiedBySearch: data.verifiedBySearch,
+          updatedAt: new Date(),
+        },
+      })
+      .returning();
+    
+    console.log(`[PublicFigureTitles] Upserted: ${data.name} → ${data.title}`);
+    return result;
+  }
+  
+  async getAllPublicFigureTitles(): Promise<PublicFigureTitle[]> {
+    try {
+      return await db.select().from(publicFigureTitles);
+    } catch (error) {
+      console.error('[PublicFigureTitles] getAllPublicFigureTitles error:', error);
+      return [];
+    }
+  }
+
+  // 🌍 Step 1: 국가별 비용 분석
+  async getCostByCountry(days: number = 30): Promise<Array<{
+    country: string;
+    totalCost: number;
+    totalTokens: number;
+    apiCalls: number;
+    topModels: Array<{ model: string; cost: number; calls: number }>;
+  }>> {
+    try {
+      const cutoffTime = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+      
+      const countryTotals = await db
+        .select({
+          country: sql<string>`CASE WHEN NULLIF(TRIM(${tokenUsage.ipCountry}), '') IS NULL OR ${tokenUsage.ipCountry} = 'XX' THEN 'Unknown' ELSE ${tokenUsage.ipCountry} END`,
+          totalCost: sql<number>`ROUND(COALESCE(SUM(${tokenUsage.estimatedCost}), 0)::numeric, 6)`,
+          totalTokens: sql<number>`COALESCE(SUM(${tokenUsage.totalTokens}), 0)`,
+          apiCalls: sql<number>`COUNT(*)`,
+        })
+        .from(tokenUsage)
+        .where(sql`${tokenUsage.timestamp} >= ${cutoffTime}`)
+        .groupBy(sql`CASE WHEN NULLIF(TRIM(${tokenUsage.ipCountry}), '') IS NULL OR ${tokenUsage.ipCountry} = 'XX' THEN 'Unknown' ELSE ${tokenUsage.ipCountry} END`)
+        .orderBy(sql`ROUND(COALESCE(SUM(${tokenUsage.estimatedCost}), 0)::numeric, 6) DESC`)
+        .limit(20);
+
+      const countryModels = await db
+        .select({
+          country: sql<string>`CASE WHEN NULLIF(TRIM(${tokenUsage.ipCountry}), '') IS NULL OR ${tokenUsage.ipCountry} = 'XX' THEN 'Unknown' ELSE ${tokenUsage.ipCountry} END`,
+          model: tokenUsage.model,
+          cost: sql<number>`ROUND(COALESCE(SUM(${tokenUsage.estimatedCost}), 0)::numeric, 6)`,
+          calls: sql<number>`COUNT(*)`,
+        })
+        .from(tokenUsage)
+        .where(sql`${tokenUsage.timestamp} >= ${cutoffTime}`)
+        .groupBy(sql`CASE WHEN NULLIF(TRIM(${tokenUsage.ipCountry}), '') IS NULL OR ${tokenUsage.ipCountry} = 'XX' THEN 'Unknown' ELSE ${tokenUsage.ipCountry} END`, tokenUsage.model);
+
+      const modelsByCountry = new Map<string, Array<{ model: string; cost: number; calls: number }>>();
+      countryModels.forEach(row => {
+        const country = row.country;
+        if (!modelsByCountry.has(country)) {
+          modelsByCountry.set(country, []);
+        }
+        modelsByCountry.get(country)!.push({
+          model: row.model,
+          cost: Number(row.cost),
+          calls: Number(row.calls),
+        });
+      });
+
+      return countryTotals.map(row => ({
+        country: row.country,
+        totalCost: Number(row.totalCost),
+        totalTokens: Number(row.totalTokens),
+        apiCalls: Number(row.apiCalls),
+        topModels: (modelsByCountry.get(row.country) || [])
+          .sort((a, b) => b.cost - a.cost)
+          .slice(0, 5),
+      }));
+    } catch (error) {
+      console.error('[Analytics] getCostByCountry error:', error);
+      return [];
+    }
+  }
+
+  // 🌍 Step 1: 모델별 비용 분석
+  async getCostByModel(days: number = 30): Promise<Array<{
+    model: string;
+    totalCost: number;
+    totalTokens: number;
+    apiCalls: number;
+    avgCostPerCall: number;
+    topCountries: Array<{ country: string; cost: number; calls: number }>;
+  }>> {
+    try {
+      const cutoffTime = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+      
+      const modelTotals = await db
+        .select({
+          model: tokenUsage.model,
+          totalCost: sql<number>`ROUND(COALESCE(SUM(${tokenUsage.estimatedCost}), 0)::numeric, 6)`,
+          totalTokens: sql<number>`COALESCE(SUM(${tokenUsage.totalTokens}), 0)`,
+          apiCalls: sql<number>`COUNT(*)`,
+        })
+        .from(tokenUsage)
+        .where(sql`${tokenUsage.timestamp} >= ${cutoffTime}`)
+        .groupBy(tokenUsage.model)
+        .orderBy(sql`ROUND(COALESCE(SUM(${tokenUsage.estimatedCost}), 0)::numeric, 6) DESC`);
+
+      const modelCountries = await db
+        .select({
+          model: tokenUsage.model,
+          country: sql<string>`CASE WHEN NULLIF(TRIM(${tokenUsage.ipCountry}), '') IS NULL OR ${tokenUsage.ipCountry} = 'XX' THEN 'Unknown' ELSE ${tokenUsage.ipCountry} END`,
+          cost: sql<number>`ROUND(COALESCE(SUM(${tokenUsage.estimatedCost}), 0)::numeric, 6)`,
+          calls: sql<number>`COUNT(*)`,
+        })
+        .from(tokenUsage)
+        .where(sql`${tokenUsage.timestamp} >= ${cutoffTime}`)
+        .groupBy(tokenUsage.model, sql`CASE WHEN NULLIF(TRIM(${tokenUsage.ipCountry}), '') IS NULL OR ${tokenUsage.ipCountry} = 'XX' THEN 'Unknown' ELSE ${tokenUsage.ipCountry} END`);
+
+      const countriesByModel = new Map<string, Array<{ country: string; cost: number; calls: number }>>();
+      modelCountries.forEach(row => {
+        const model = row.model;
+        if (!countriesByModel.has(model)) {
+          countriesByModel.set(model, []);
+        }
+        countriesByModel.get(model)!.push({
+          country: row.country,
+          cost: Number(row.cost),
+          calls: Number(row.calls),
+        });
+      });
+
+      return modelTotals.map(row => ({
+        model: row.model,
+        totalCost: Number(row.totalCost),
+        totalTokens: Number(row.totalTokens),
+        apiCalls: Number(row.apiCalls),
+        avgCostPerCall: Number(row.apiCalls) > 0 ? Number(row.totalCost) / Number(row.apiCalls) : 0,
+        topCountries: (countriesByModel.get(row.model) || [])
+          .sort((a, b) => b.cost - a.cost)
+          .slice(0, 5),
+      }));
+    } catch (error) {
+      console.error('[Analytics] getCostByModel error:', error);
+      return [];
+    }
+  }
+
+  // 🌍 Step 1: 실시간 대시보드 데이터
+  async getAnalyticsDashboard(days: number = 7): Promise<{
+    summary: {
+      totalCost: number;
+      totalTokens: number;
+      totalCalls: number;
+      avgCostPerDay: number;
+    };
+    byCountry: Array<{ country: string; cost: number; calls: number }>;
+    byModel: Array<{ model: string; cost: number; calls: number }>;
+    dailyTrend: Array<{ date: string; cost: number; calls: number }>;
+  }> {
+    try {
+      const cutoffTime = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+      
+      const [summaryResult] = await db
+        .select({
+          totalCost: sql<number>`ROUND(COALESCE(SUM(${tokenUsage.estimatedCost}), 0)::numeric, 6)`,
+          totalTokens: sql<number>`COALESCE(SUM(${tokenUsage.totalTokens}), 0)`,
+          totalCalls: sql<number>`COUNT(*)`,
+        })
+        .from(tokenUsage)
+        .where(sql`${tokenUsage.timestamp} >= ${cutoffTime}`);
+
+      const byCountry = await db
+        .select({
+          country: sql<string>`CASE WHEN NULLIF(TRIM(${tokenUsage.ipCountry}), '') IS NULL OR ${tokenUsage.ipCountry} = 'XX' THEN 'Unknown' ELSE ${tokenUsage.ipCountry} END`,
+          cost: sql<number>`ROUND(COALESCE(SUM(${tokenUsage.estimatedCost}), 0)::numeric, 6)`,
+          calls: sql<number>`COUNT(*)`,
+        })
+        .from(tokenUsage)
+        .where(sql`${tokenUsage.timestamp} >= ${cutoffTime}`)
+        .groupBy(sql`CASE WHEN NULLIF(TRIM(${tokenUsage.ipCountry}), '') IS NULL OR ${tokenUsage.ipCountry} = 'XX' THEN 'Unknown' ELSE ${tokenUsage.ipCountry} END`)
+        .orderBy(sql`ROUND(COALESCE(SUM(${tokenUsage.estimatedCost}), 0)::numeric, 6) DESC`)
+        .limit(10);
+
+      const byModel = await db
+        .select({
+          model: tokenUsage.model,
+          cost: sql<number>`ROUND(COALESCE(SUM(${tokenUsage.estimatedCost}), 0)::numeric, 6)`,
+          calls: sql<number>`COUNT(*)`,
+        })
+        .from(tokenUsage)
+        .where(sql`${tokenUsage.timestamp} >= ${cutoffTime}`)
+        .groupBy(tokenUsage.model)
+        .orderBy(sql`ROUND(COALESCE(SUM(${tokenUsage.estimatedCost}), 0)::numeric, 6) DESC`)
+        .limit(10);
+
+      const dailyTrend = await db
+        .select({
+          date: sql<string>`DATE(${tokenUsage.timestamp})::text`,
+          cost: sql<number>`ROUND(COALESCE(SUM(${tokenUsage.estimatedCost}), 0)::numeric, 6)`,
+          calls: sql<number>`COUNT(*)`,
+        })
+        .from(tokenUsage)
+        .where(sql`${tokenUsage.timestamp} >= ${cutoffTime}`)
+        .groupBy(sql`DATE(${tokenUsage.timestamp})`)
+        .orderBy(sql`DATE(${tokenUsage.timestamp})`);
+
+      const totalCost = Number(summaryResult?.totalCost || 0);
+
+      return {
+        summary: {
+          totalCost,
+          totalTokens: Number(summaryResult?.totalTokens || 0),
+          totalCalls: Number(summaryResult?.totalCalls || 0),
+          avgCostPerDay: days > 0 ? totalCost / days : 0,
+        },
+        byCountry: byCountry.map(r => ({ country: r.country, cost: Number(r.cost), calls: Number(r.calls) })),
+        byModel: byModel.map(r => ({ model: r.model, cost: Number(r.cost), calls: Number(r.calls) })),
+        dailyTrend: dailyTrend.map(r => ({ date: r.date, cost: Number(r.cost), calls: Number(r.calls) })),
+      };
+    } catch (error) {
+      console.error('[Analytics] getAnalyticsDashboard error:', error);
+      return {
+        summary: { totalCost: 0, totalTokens: 0, totalCalls: 0, avgCostPerDay: 0 },
+        byCountry: [],
+        byModel: [],
+        dailyTrend: [],
+      };
+    }
+  }
+
+  // 🔐 Step 2: 비밀 관리자 대시보드 - 종합 통계
+  // 🎯 V401-G: 기간 내 총합으로 단순화 (오늘/총 카드 제거)
+  // 🎯 V402: excludeAdminIp 옵션 추가 - 특정 IP 제외
+  async getSecretAdminDashboard(params: { startDate?: Date; endDate?: Date; countryFilter?: string; excludeLegacy?: boolean; excludeAdminIp?: boolean } = {}): Promise<{
+    periodVisitors: number;
+    periodCost: number;
+    byCountry: Array<{ country: string; city: string; visitors: number; cost: number; percentage: number }>;
+    byModel: Array<{ model: string; tokens: number; cost: number; calls: number }>;
+    byFeature: Array<{ feature: string; model: string; calls: number; tokens: number; cost: number }>;
+  }> {
+    try {
+      const { startDate = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000), endDate = new Date(), countryFilter, excludeLegacy = false, excludeAdminIp = false } = params;
+      
+      // 🎯 V401-E: UTC 기준 날짜 정규화 (시간대 불일치 방지)
+      const normalizedStartDate = new Date(startDate);
+      normalizedStartDate.setUTCHours(0, 0, 0, 0);
+      const normalizedEndDate = new Date(endDate);
+      normalizedEndDate.setUTCHours(23, 59, 59, 999);
+      
+      // 🎯 V401-D: getDailyBreakdown과 동일한 로직으로 일별 데이터 계산
+      const dailyBreakdown = await this.getDailyBreakdown({ 
+        startDate: normalizedStartDate, 
+        endDate: normalizedEndDate, 
+        countryFilter, 
+        excludeLegacy,
+        excludeAdminIp
+      });
+      
+      // 🎯 V406: 기간 내 고유 방문자(UV) 수 - 아래에서 단일 쿼리로 계산
+      // dailyBreakdown 합계 대신 전체 기간에 대한 COUNT(DISTINCT) 사용
+      // (같은 사용자가 여러 날 방문해도 1명으로 집계)
+      // periodVisitors와 periodCost는 botFilteredWhereClause/costWhereClause 정의 후 계산
+
+      // 🎯 V405-FIX: 관리자 visitorId 제외 목록 조회 (getDailyBreakdown과 동일 로직)
+      let adminVisitorIds: string[] = [];
+      let adminIpHashes: string[] = [];
+      if (excludeAdminIp) {
+        const adminCandidates = await db
+          .select({
+            visitorId: analyticsSessions.visitorId,
+            ipHash: analyticsSessions.ipHash,
+            sessionCount: sql<number>`COUNT(*)`,
+          })
+          .from(analyticsSessions)
+          .where(sql`${analyticsSessions.sessionStartAt} >= ${normalizedStartDate} AND ${analyticsSessions.sessionStartAt} <= ${normalizedEndDate}`)
+          .groupBy(analyticsSessions.visitorId, analyticsSessions.ipHash)
+          .having(sql`COUNT(*) >= 10`);
+        
+        adminVisitorIds = adminCandidates.map(a => a.visitorId).filter(Boolean);
+        adminIpHashes = adminCandidates.map(a => a.ipHash).filter(Boolean) as string[];
+        if (adminVisitorIds.length > 0 || adminIpHashes.length > 0) {
+          console.log(`[V405] Excluding ${adminVisitorIds.length} admin visitorIds and ${adminIpHashes.length} ipHashes from country stats`);
+        }
+      }
+
+      // 🎯 V401-E: 국가별 데이터 (analyticsSessions 기반) - 정규화된 날짜 사용
+      let sessionWhereClause = sql`${analyticsSessions.sessionStartAt} >= ${normalizedStartDate} AND ${analyticsSessions.sessionStartAt} <= ${normalizedEndDate}`;
+      if (countryFilter && countryFilter !== 'all') {
+        if (countryFilter === 'Unknown') {
+          sessionWhereClause = sql`${sessionWhereClause} AND (${analyticsSessions.ipCountry} IS NULL OR NULLIF(TRIM(${analyticsSessions.ipCountry}), '') IS NULL OR ${analyticsSessions.ipCountry} = 'Unknown' OR ${analyticsSessions.ipCountry} = 'XX')`;
+        } else {
+          sessionWhereClause = sql`${sessionWhereClause} AND ${analyticsSessions.ipCountry} = ${countryFilter}`;
+        }
+      }
+      
+      // 🎯 V405-FIX: 관리자 visitorId 및 ipHash 제외 (국가별 방문자 쿼리)
+      // NULL visitorId/ipHash는 관리자가 아니므로 제외하지 않음 (IS NULL OR 조건 필수)
+      if (excludeAdminIp && (adminVisitorIds.length > 0 || adminIpHashes.length > 0)) {
+        if (adminVisitorIds.length > 0 && adminIpHashes.length > 0) {
+          sessionWhereClause = sql`${sessionWhereClause} AND (${analyticsSessions.visitorId} IS NULL OR ${analyticsSessions.visitorId} NOT IN (${sql.join(adminVisitorIds.map(id => sql`${id}`), sql`, `)})) AND (${analyticsSessions.ipHash} IS NULL OR ${analyticsSessions.ipHash} NOT IN (${sql.join(adminIpHashes.map(h => sql`${h}`), sql`, `)}))`;
+        } else if (adminVisitorIds.length > 0) {
+          sessionWhereClause = sql`${sessionWhereClause} AND (${analyticsSessions.visitorId} IS NULL OR ${analyticsSessions.visitorId} NOT IN (${sql.join(adminVisitorIds.map(id => sql`${id}`), sql`, `)}))`;
+        } else if (adminIpHashes.length > 0) {
+          sessionWhereClause = sql`${sessionWhereClause} AND (${analyticsSessions.ipHash} IS NULL OR ${analyticsSessions.ipHash} NOT IN (${sql.join(adminIpHashes.map(h => sql`${h}`), sql`, `)}))`;
+        }
+      }
+
+      // 비용 조건 (tokenUsage) - excludeLegacy 반영, 정규화된 날짜 사용
+      // 🎯 V405-FIX: excludeLegacy 기준을 deviceType에서 analytics_version으로 변경
+      let costWhereClause = excludeLegacy
+        ? sql`${tokenUsage.timestamp} >= ${normalizedStartDate} AND ${tokenUsage.timestamp} <= ${normalizedEndDate} AND COALESCE(${tokenUsage.analyticsVersion}, 0) >= 401`
+        : sql`${tokenUsage.timestamp} >= ${normalizedStartDate} AND ${tokenUsage.timestamp} <= ${normalizedEndDate}`;
+      if (countryFilter && countryFilter !== 'all') {
+        if (countryFilter === 'Unknown') {
+          costWhereClause = sql`${costWhereClause} AND (${tokenUsage.ipCountry} IS NULL OR NULLIF(TRIM(${tokenUsage.ipCountry}), '') IS NULL OR ${tokenUsage.ipCountry} = 'Unknown' OR ${tokenUsage.ipCountry} = 'XX')`;
+        } else {
+          costWhereClause = sql`${costWhereClause} AND ${tokenUsage.ipCountry} = ${countryFilter}`;
+        }
+      }
+      
+      // 🎯 V405-FIX: 관리자 visitorId 및 ipHash 제외 (국가별 비용 쿼리)
+      // NULL visitorId/ipHash는 관리자가 아니므로 제외하지 않음 (IS NULL OR 조건 필수)
+      if (excludeAdminIp && (adminVisitorIds.length > 0 || adminIpHashes.length > 0)) {
+        if (adminVisitorIds.length > 0 && adminIpHashes.length > 0) {
+          costWhereClause = sql`${costWhereClause} AND (${tokenUsage.visitorId} IS NULL OR ${tokenUsage.visitorId} NOT IN (${sql.join(adminVisitorIds.map(id => sql`${id}`), sql`, `)})) AND (${tokenUsage.ipHash} IS NULL OR ${tokenUsage.ipHash} NOT IN (${sql.join(adminIpHashes.map(h => sql`${h}`), sql`, `)}))`;
+        } else if (adminVisitorIds.length > 0) {
+          costWhereClause = sql`${costWhereClause} AND (${tokenUsage.visitorId} IS NULL OR ${tokenUsage.visitorId} NOT IN (${sql.join(adminVisitorIds.map(id => sql`${id}`), sql`, `)}))`;
+        } else if (adminIpHashes.length > 0) {
+          costWhereClause = sql`${costWhereClause} AND (${tokenUsage.ipHash} IS NULL OR ${tokenUsage.ipHash} NOT IN (${sql.join(adminIpHashes.map(h => sql`${h}`), sql`, `)}))`;
+        }
+      }
+
+      // 🎯 V402: 국가별 방문자 데이터 - ip_hash 기준으로 카운트 (봇 제외)
+      // 🎯 V408: bot_suspicious와 internal_dev 모두 제외
+      const botFilteredWhereClause = sql`${sessionWhereClause} AND ${analyticsSessions.trafficQuality} NOT IN ('bot_suspicious', 'internal_dev')`;
+      
+      const countryVisitorData = await db
+        .select({
+          country: sql<string>`CASE WHEN NULLIF(TRIM(${analyticsSessions.ipCountry}), '') IS NULL OR ${analyticsSessions.ipCountry} = 'XX' THEN 'Unknown' ELSE ${analyticsSessions.ipCountry} END`,
+          visitors: sql<number>`COUNT(DISTINCT COALESCE(${analyticsSessions.ipHash}, ${analyticsSessions.visitorId}))`,
+        })
+        .from(analyticsSessions)
+        .where(botFilteredWhereClause)
+        .groupBy(sql`CASE WHEN NULLIF(TRIM(${analyticsSessions.ipCountry}), '') IS NULL OR ${analyticsSessions.ipCountry} = 'XX' THEN 'Unknown' ELSE ${analyticsSessions.ipCountry} END`)
+        .orderBy(sql`COUNT(DISTINCT COALESCE(${analyticsSessions.ipHash}, ${analyticsSessions.visitorId})) DESC`)
+        .limit(20);
+
+      // 국가별 비용 데이터 (tokenUsage) - 국가 코드로만 그룹화
+      const countryCostData = await db
+        .select({
+          country: sql<string>`CASE WHEN NULLIF(TRIM(${tokenUsage.ipCountry}), '') IS NULL OR ${tokenUsage.ipCountry} = 'XX' THEN 'Unknown' ELSE ${tokenUsage.ipCountry} END`,
+          cost: sql<number>`ROUND(COALESCE(SUM(${tokenUsage.estimatedCost}), 0)::numeric, 6)`,
+        })
+        .from(tokenUsage)
+        .where(costWhereClause)
+        .groupBy(sql`CASE WHEN NULLIF(TRIM(${tokenUsage.ipCountry}), '') IS NULL OR ${tokenUsage.ipCountry} = 'XX' THEN 'Unknown' ELSE ${tokenUsage.ipCountry} END`);
+
+      // 방문자와 비용 데이터 병합 (국가 기준)
+      const costMap = new Map(countryCostData.map(c => [String(c.country), Number(c.cost) || 0]));
+      
+      // 🎯 V406: 기간 전체에 대한 고유 방문자 수 (전역 UV - 단일 쿼리)
+      const periodVisitorResult = await db
+        .select({
+          totalUV: sql<number>`COUNT(DISTINCT COALESCE(${analyticsSessions.ipHash}, ${analyticsSessions.visitorId}))`,
+        })
+        .from(analyticsSessions)
+        .where(botFilteredWhereClause);
+      const periodVisitors = Number(periodVisitorResult[0]?.totalUV) || 0;
+      
+      // 🎯 V406: 기간 전체 비용 (관리자 필터 적용된 costWhereClause 사용)
+      const periodCostResult = await db
+        .select({
+          totalCost: sql<number>`ROUND(COALESCE(SUM(${tokenUsage.estimatedCost}), 0)::numeric, 6)`,
+        })
+        .from(tokenUsage)
+        .where(costWhereClause);
+      const periodCost = Number(periodCostResult[0]?.totalCost) || 0;
+      
+      // V406: 국가별 합계 (퍼센트 계산용 및 검증용)
+      const v401VisitorTotal = countryVisitorData.reduce((sum, v) => sum + (Number(v.visitors) || 0), 0);
+      
+      const countryData = countryVisitorData.map(v => ({
+        country: String(v.country),
+        city: '', // 국가 코드로만 그룹화, 도시 필드는 빈 값
+        visitors: Number(v.visitors) || 0,
+        cost: costMap.get(String(v.country)) || 0,
+      }));
+
+      // 🎯 V401-F: 모델별 비용 데이터 - deviceType 필터 없이 모든 모델 포함 (LLM 포함)
+      // excludeLegacy가 true여도 모델 통계에는 deviceType 필터 적용하지 않음
+      // 🎯 V402-FIX: Unknown 필터 시 NULL 값도 매칭되도록 COALESCE 사용
+      let modelWhereClause = sql`${tokenUsage.timestamp} >= ${normalizedStartDate} AND ${tokenUsage.timestamp} <= ${normalizedEndDate}`;
+      if (countryFilter && countryFilter !== 'all') {
+        if (countryFilter === 'Unknown') {
+          modelWhereClause = sql`${modelWhereClause} AND (${tokenUsage.ipCountry} IS NULL OR NULLIF(TRIM(${tokenUsage.ipCountry}), '') IS NULL OR ${tokenUsage.ipCountry} = 'Unknown' OR ${tokenUsage.ipCountry} = 'XX')`;
+        } else {
+          modelWhereClause = sql`${modelWhereClause} AND ${tokenUsage.ipCountry} = ${countryFilter}`;
+        }
+      }
+      
+      const modelData = await db
+        .select({
+          model: tokenUsage.model,
+          tokens: sql<number>`COALESCE(SUM(${tokenUsage.totalTokens}), 0)`,
+          cost: sql<number>`ROUND(COALESCE(SUM(${tokenUsage.estimatedCost}), 0)::numeric, 6)`,
+          calls: sql<number>`COUNT(*)`,
+        })
+        .from(tokenUsage)
+        .where(modelWhereClause)
+        .groupBy(tokenUsage.model)
+        .orderBy(sql`ROUND(COALESCE(SUM(${tokenUsage.estimatedCost}), 0)::numeric, 6) DESC`);
+
+      // 🎯 V401-H: SUMMON 기능별 모델 사용량 통계
+      const featureData = await db
+        .select({
+          feature: tokenUsage.feature,
+          model: tokenUsage.model,
+          calls: sql<number>`COUNT(*)`,
+          tokens: sql<number>`COALESCE(SUM(${tokenUsage.totalTokens}), 0)`,
+          cost: sql<number>`ROUND(COALESCE(SUM(${tokenUsage.estimatedCost}), 0)::numeric, 6)`,
+        })
+        .from(tokenUsage)
+        .where(modelWhereClause)
+        .groupBy(tokenUsage.feature, tokenUsage.model)
+        .orderBy(sql`ROUND(COALESCE(SUM(${tokenUsage.estimatedCost}), 0)::numeric, 6) DESC`);
+
+      // V402: 예상 모델 목록 (미사용 시 0으로 표시)
+      const EXPECTED_MODELS = [
+        'gemini-2.0-flash-lite',
+        'gemini-2.0-flash', 
+        'gemini-2.5-flash',
+        'google-custom-search'
+      ];
+      
+      // V402: 예상 기능-모델 매핑 (SUMMON 아키텍처 기반)
+      const EXPECTED_FEATURE_MODELS: Array<{feature: string; model: string; description: string}> = [
+        { feature: 'auto-fill', model: 'gemini-2.0-flash-lite', description: '빈 필드 AI 채우기' },
+        { feature: 'character-profile', model: 'gemini-2.0-flash-lite', description: '캐릭터 프로필 생성' },
+        { feature: 'scenario-generation', model: 'gemini-2.0-flash', description: '시나리오/팬픽 생성' },
+        { feature: 'debate', model: 'gemini-2.5-flash', description: '끝장 토론' },
+        { feature: 'search-metadata', model: 'gemini-2.0-flash', description: '검색 메타데이터' },
+        { feature: 'intelligence-brief', model: 'gemini-2.0-flash-lite', description: 'Intelligence Brief' },
+        { feature: 'custom-search', model: 'google-custom-search', description: 'Google 검색' },
+        { feature: 'gemini-chat', model: 'gemini-2.0-flash', description: 'Gemini 채팅' },
+        { feature: 'gemini-structured', model: 'gemini-2.0-flash', description: 'Gemini 구조화 응답' },
+      ];
+
+      // 실제 데이터로 Map 생성
+      const actualModelMap = new Map(modelData.map(m => [m.model, m]));
+      const actualFeatureMap = new Map(featureData.map(f => [`${f.feature}-${f.model}`, f]));
+
+      // 모든 예상 모델 포함 (미사용 시 0)
+      const byModelResult = EXPECTED_MODELS.map(model => {
+        const actual = actualModelMap.get(model);
+        return {
+          model,
+          tokens: actual ? Number(actual.tokens) : 0,
+          cost: actual ? Number(actual.cost) : 0,
+          calls: actual ? Number(actual.calls) : 0,
+        };
+      });
+      // 예상 목록에 없는 실제 데이터도 추가
+      modelData.forEach(m => {
+        if (!EXPECTED_MODELS.includes(m.model || '')) {
+          byModelResult.push({
+            model: m.model || 'Unknown',
+            tokens: Number(m.tokens),
+            cost: Number(m.cost),
+            calls: Number(m.calls),
+          });
+        }
+      });
+
+      // 모든 예상 기능-모델 조합 포함 (미사용 시 0)
+      const byFeatureResult = EXPECTED_FEATURE_MODELS.map(({ feature, model }) => {
+        const key = `${feature}-${model}`;
+        const actual = actualFeatureMap.get(key);
+        return {
+          feature,
+          model,
+          calls: actual ? Number(actual.calls) : 0,
+          tokens: actual ? Number(actual.tokens) : 0,
+          cost: actual ? Number(actual.cost) : 0,
+        };
+      });
+      // 예상 목록에 없는 실제 데이터도 추가
+      featureData.forEach(f => {
+        const key = `${f.feature}-${f.model}`;
+        if (!EXPECTED_FEATURE_MODELS.some(e => `${e.feature}-${e.model}` === key)) {
+          byFeatureResult.push({
+            feature: f.feature || 'Unknown',
+            model: f.model || 'Unknown',
+            calls: Number(f.calls),
+            tokens: Number(f.tokens),
+            cost: Number(f.cost),
+          });
+        }
+      });
+
+      return {
+        periodVisitors,
+        periodCost,
+        byCountry: countryData.map(c => ({
+          country: c.country,
+          city: c.city,
+          visitors: c.visitors,
+          cost: c.cost,
+          percentage: v401VisitorTotal > 0 ? Math.round((c.visitors / v401VisitorTotal) * 100) : 0,
+        })),
+        byModel: byModelResult,
+        byFeature: byFeatureResult,
+      };
+    } catch (error) {
+      console.error('[SecretAdmin] getSecretAdminDashboard error:', error);
+      return {
+        periodVisitors: 0,
+        periodCost: 0,
+        byCountry: [],
+        byModel: [],
+        byFeature: [],
+      };
+    }
+  }
+
+  // 🔐 Step 2: 일간 모델별 토큰/비용 추이
+  async getDailyModelTrends(params: { startDate?: Date; endDate?: Date; countryFilter?: string; excludeLegacy?: boolean } = {}): Promise<Array<{
+    date: string;
+    models: Array<{ model: string; tokens: number; cost: number }>;
+  }>> {
+    try {
+      const { startDate = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000), endDate = new Date(), countryFilter, excludeLegacy = false } = params;
+
+      // 🎯 V401-E: UTC 기준 날짜 정규화
+      const normalizedStartDate = new Date(startDate);
+      normalizedStartDate.setUTCHours(0, 0, 0, 0);
+      const normalizedEndDate = new Date(endDate);
+      normalizedEndDate.setUTCHours(23, 59, 59, 999);
+
+      // 🎯 V401-D: excludeLegacy 반영 (UTC 정규화 적용)
+      // 🎯 V402-FIX: Unknown 필터 시 NULL, 빈 문자열, 'Unknown' 문자열 모두 매칭
+      let whereConditions = excludeLegacy
+        ? sql`${tokenUsage.timestamp} >= ${normalizedStartDate} AND ${tokenUsage.timestamp} <= ${normalizedEndDate} AND ${tokenUsage.deviceType} IS NOT NULL`
+        : sql`${tokenUsage.timestamp} >= ${normalizedStartDate} AND ${tokenUsage.timestamp} <= ${normalizedEndDate}`;
+      
+      if (countryFilter && countryFilter !== 'all') {
+        if (countryFilter === 'Unknown') {
+          whereConditions = sql`${whereConditions} AND (${tokenUsage.ipCountry} IS NULL OR NULLIF(TRIM(${tokenUsage.ipCountry}), '') IS NULL OR ${tokenUsage.ipCountry} = 'Unknown' OR ${tokenUsage.ipCountry} = 'XX')`;
+        } else {
+          whereConditions = sql`${whereConditions} AND ${tokenUsage.ipCountry} = ${countryFilter}`;
+        }
+      }
+
+      // 🎯 V401-E: UTC 시간대 명시하여 쿼리
+      const dailyData = await db
+        .select({
+          date: sql<string>`DATE(${tokenUsage.timestamp} AT TIME ZONE 'UTC')`,
+          model: tokenUsage.model,
+          tokens: sql<number>`COALESCE(SUM(${tokenUsage.totalTokens}), 0)`,
+          cost: sql<number>`ROUND(COALESCE(SUM(${tokenUsage.estimatedCost}), 0)::numeric, 6)`,
+        })
+        .from(tokenUsage)
+        .where(whereConditions)
+        .groupBy(sql`DATE(${tokenUsage.timestamp} AT TIME ZONE 'UTC'), ${tokenUsage.model}`)
+        .orderBy(sql`DATE(${tokenUsage.timestamp} AT TIME ZONE 'UTC') ASC`);
+
+      // V402: 예상 모델 목록 (차트에 모든 모델 표시)
+      const EXPECTED_MODELS = [
+        'gemini-2.0-flash-lite',
+        'gemini-2.0-flash', 
+        'gemini-2.5-flash',
+        'google-custom-search'
+      ];
+
+      const groupedByDate = new Map<string, Map<string, { tokens: number; cost: number }>>();
+      
+      for (const row of dailyData) {
+        const dateStr = String(row.date);
+        if (!groupedByDate.has(dateStr)) {
+          // 모든 예상 모델을 0으로 초기화
+          const modelMap = new Map<string, { tokens: number; cost: number }>();
+          EXPECTED_MODELS.forEach(m => modelMap.set(m, { tokens: 0, cost: 0 }));
+          groupedByDate.set(dateStr, modelMap);
+        }
+        const modelMap = groupedByDate.get(dateStr)!;
+        const model = row.model || 'Unknown';
+        const existing = modelMap.get(model) || { tokens: 0, cost: 0 };
+        modelMap.set(model, {
+          tokens: existing.tokens + Number(row.tokens),
+          cost: existing.cost + Number(row.cost),
+        });
+      }
+
+      return Array.from(groupedByDate.entries()).map(([date, modelMap]) => ({
+        date,
+        models: Array.from(modelMap.entries()).map(([model, data]) => ({
+          model,
+          tokens: data.tokens,
+          cost: data.cost,
+        })),
+      }));
+    } catch (error) {
+      console.error('[SecretAdmin] getDailyModelTrends error:', error);
+      return [];
+    }
+  }
+
+  // 🔐 Step 2: 디바이스/브라우저 통계
+  async getDeviceBrowserStats(params: { startDate?: Date; endDate?: Date; countryFilter?: string } = {}): Promise<{
+    devices: Array<{ type: string; count: number; percentage: number }>;
+    browsers: Array<{ name: string; count: number; percentage: number }>;
+    os: Array<{ name: string; count: number; percentage: number }>;
+  }> {
+    try {
+      const { startDate = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000), endDate = new Date(), countryFilter } = params;
+
+      let whereConditions = sql`${tokenUsage.timestamp} >= ${startDate} AND ${tokenUsage.timestamp} <= ${endDate}`;
+      if (countryFilter && countryFilter !== 'all') {
+        if (countryFilter === 'Unknown') {
+          whereConditions = sql`${whereConditions} AND (${tokenUsage.ipCountry} IS NULL OR NULLIF(TRIM(${tokenUsage.ipCountry}), '') IS NULL OR ${tokenUsage.ipCountry} = 'Unknown' OR ${tokenUsage.ipCountry} = 'XX')`;
+        } else {
+          whereConditions = sql`${whereConditions} AND ${tokenUsage.ipCountry} = ${countryFilter}`;
+        }
+      }
+
+      const [totalCount] = await db
+        .select({ count: sql<number>`COUNT(*)` })
+        .from(tokenUsage)
+        .where(whereConditions);
+
+      const total = Number(totalCount?.count) || 1;
+
+      const deviceData = await db
+        .select({
+          type: sql<string>`COALESCE(${tokenUsage.deviceType}, 'Unknown')`,
+          count: sql<number>`COUNT(*)`,
+        })
+        .from(tokenUsage)
+        .where(whereConditions)
+        .groupBy(sql`COALESCE(${tokenUsage.deviceType}, 'Unknown')`)
+        .orderBy(sql`COUNT(*) DESC`);
+
+      const browserData = await db
+        .select({
+          name: sql<string>`COALESCE(${tokenUsage.browser}, 'Unknown')`,
+          count: sql<number>`COUNT(*)`,
+        })
+        .from(tokenUsage)
+        .where(whereConditions)
+        .groupBy(sql`COALESCE(${tokenUsage.browser}, 'Unknown')`)
+        .orderBy(sql`COUNT(*) DESC`)
+        .limit(10);
+
+      const osData = await db
+        .select({
+          name: sql<string>`COALESCE(${tokenUsage.os}, 'Unknown')`,
+          count: sql<number>`COUNT(*)`,
+        })
+        .from(tokenUsage)
+        .where(whereConditions)
+        .groupBy(sql`COALESCE(${tokenUsage.os}, 'Unknown')`)
+        .orderBy(sql`COUNT(*) DESC`)
+        .limit(10);
+
+      return {
+        devices: deviceData.map(d => ({
+          type: String(d.type),
+          count: Number(d.count),
+          percentage: Math.round((Number(d.count) / total) * 100),
+        })),
+        browsers: browserData.map(b => ({
+          name: String(b.name),
+          count: Number(b.count),
+          percentage: Math.round((Number(b.count) / total) * 100),
+        })),
+        os: osData.map(o => ({
+          name: String(o.name),
+          count: Number(o.count),
+          percentage: Math.round((Number(o.count) / total) * 100),
+        })),
+      };
+    } catch (error) {
+      console.error('[SecretAdmin] getDeviceBrowserStats error:', error);
+      return { devices: [], browsers: [], os: [] };
+    }
+  }
+
+  // 🔐 Step 2: 사용 가능한 국가 목록
+  // 🎯 V401-F: 국가 드랍다운에 선택 기간 내 국가별 수치만 표시
+  // 🎯 V408: UV 기준으로 통일 + excludeAdminIp 필터 추가
+  async getAvailableCountries(params: { startDate?: Date; endDate?: Date; excludeAdminIp?: boolean } = {}): Promise<Array<{ code: string; name: string; count: number }>> {
+    try {
+      const { startDate, endDate, excludeAdminIp = false } = params;
+      
+      // 날짜 범위가 제공되면 해당 기간만 필터
+      const normalizedStartDate = startDate ? new Date(startDate) : new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
+      normalizedStartDate.setUTCHours(0, 0, 0, 0);
+      const normalizedEndDate = endDate ? new Date(endDate) : new Date();
+      normalizedEndDate.setUTCHours(23, 59, 59, 999);
+      
+      let whereClause = sql`${analyticsSessions.sessionStartAt} >= ${normalizedStartDate} AND ${analyticsSessions.sessionStartAt} <= ${normalizedEndDate}`;
+      
+      // 🎯 V408: bot_suspicious와 internal_dev 모두 제외 (getSecretAdminDashboard와 동일)
+      whereClause = sql`${whereClause} AND ${analyticsSessions.trafficQuality} NOT IN ('bot_suspicious', 'internal_dev')`;
+      
+      // 🎯 V408: excludeAdminIp 필터 - 10+ 세션 가진 visitorId/ipHash 제외
+      let adminVisitorIds: string[] = [];
+      let adminIpHashes: string[] = [];
+      if (excludeAdminIp) {
+        const adminCandidates = await db
+          .select({
+            visitorId: analyticsSessions.visitorId,
+            ipHash: analyticsSessions.ipHash,
+            sessionCount: sql<number>`COUNT(*)`,
+          })
+          .from(analyticsSessions)
+          .where(sql`${analyticsSessions.sessionStartAt} >= ${normalizedStartDate} AND ${analyticsSessions.sessionStartAt} <= ${normalizedEndDate}`)
+          .groupBy(analyticsSessions.visitorId, analyticsSessions.ipHash)
+          .having(sql`COUNT(*) >= 10`);
+        
+        adminVisitorIds = adminCandidates.map(a => a.visitorId).filter(Boolean);
+        adminIpHashes = adminCandidates.map(a => a.ipHash).filter(Boolean) as string[];
+        
+        if (adminVisitorIds.length > 0 && adminIpHashes.length > 0) {
+          whereClause = sql`${whereClause} AND (${analyticsSessions.visitorId} IS NULL OR ${analyticsSessions.visitorId} NOT IN (${sql.join(adminVisitorIds.map(id => sql`${id}`), sql`, `)})) AND (${analyticsSessions.ipHash} IS NULL OR ${analyticsSessions.ipHash} NOT IN (${sql.join(adminIpHashes.map(h => sql`${h}`), sql`, `)}))`;
+        } else if (adminVisitorIds.length > 0) {
+          whereClause = sql`${whereClause} AND (${analyticsSessions.visitorId} IS NULL OR ${analyticsSessions.visitorId} NOT IN (${sql.join(adminVisitorIds.map(id => sql`${id}`), sql`, `)}))`;
+        } else if (adminIpHashes.length > 0) {
+          whereClause = sql`${whereClause} AND (${analyticsSessions.ipHash} IS NULL OR ${analyticsSessions.ipHash} NOT IN (${sql.join(adminIpHashes.map(h => sql`${h}`), sql`, `)}))`;
+        }
+      }
+      
+      // 🎯 V408: UV 기준 (COALESCE(ip_hash, visitor_id)) - getSecretAdminDashboard와 동일
+      const countries = await db
+        .select({
+          code: sql<string>`CASE WHEN NULLIF(TRIM(${analyticsSessions.ipCountry}), '') IS NULL OR ${analyticsSessions.ipCountry} = 'XX' THEN 'Unknown' ELSE ${analyticsSessions.ipCountry} END`,
+          count: sql<number>`COUNT(DISTINCT COALESCE(${analyticsSessions.ipHash}, ${analyticsSessions.visitorId}))`,
+        })
+        .from(analyticsSessions)
+        .where(whereClause)
+        .groupBy(sql`CASE WHEN NULLIF(TRIM(${analyticsSessions.ipCountry}), '') IS NULL OR ${analyticsSessions.ipCountry} = 'XX' THEN 'Unknown' ELSE ${analyticsSessions.ipCountry} END`)
+        .orderBy(sql`COUNT(DISTINCT COALESCE(${analyticsSessions.ipHash}, ${analyticsSessions.visitorId})) DESC`);
+
+      return countries.map(c => ({
+        code: String(c.code),
+        name: String(c.code),
+        count: Number(c.count),
+      }));
+    } catch (error) {
+      console.error('[SecretAdmin] getAvailableCountries error:', error);
+      return [];
+    }
+  }
+
+  // 🌍 V400: 국가별 1인당 평균 API 비용 (Global Expansion)
+  async getCountryPerUserCost(days: number = 30): Promise<Array<{
+    country: string;
+    totalCost: number;
+    uniqueVisitors: number;
+    costPerUser: number;
+    requests: number;
+  }>> {
+    try {
+      const sinceDate = new Date();
+      sinceDate.setDate(sinceDate.getDate() - days);
+
+      const result = await db
+        .select({
+          country: sql<string>`CASE WHEN NULLIF(TRIM(${tokenUsage.ipCountry}), '') IS NULL OR ${tokenUsage.ipCountry} = 'XX' THEN 'Unknown' ELSE ${tokenUsage.ipCountry} END`,
+          totalCost: sql<number>`ROUND(COALESCE(SUM(${tokenUsage.estimatedCost}), 0)::numeric, 6)`,
+          uniqueVisitors: sql<number>`COUNT(DISTINCT ${tokenUsage.visitorId})`,
+          requests: sql<number>`COUNT(*)`,
+        })
+        .from(tokenUsage)
+        .where(sql`${tokenUsage.timestamp} >= ${sinceDate}`)
+        .groupBy(sql`CASE WHEN NULLIF(TRIM(${tokenUsage.ipCountry}), '') IS NULL OR ${tokenUsage.ipCountry} = 'XX' THEN 'Unknown' ELSE ${tokenUsage.ipCountry} END`)
+        .orderBy(sql`ROUND(COALESCE(SUM(${tokenUsage.estimatedCost}), 0)::numeric, 6) DESC`);
+
+      return result.map(r => ({
+        country: String(r.country),
+        totalCost: Number(r.totalCost) || 0,
+        uniqueVisitors: Number(r.uniqueVisitors) || 1,
+        costPerUser: Number(r.uniqueVisitors) > 0 
+          ? Number(r.totalCost) / Number(r.uniqueVisitors) 
+          : 0,
+        requests: Number(r.requests) || 0,
+      }));
+    } catch (error) {
+      console.error('[SecretAdmin] getCountryPerUserCost error:', error);
+      return [];
+    }
+  }
+
+  // 🌍 V401: 일별 상세 통계 (Daily Breakdown)
+  // 🎯 V402: excludeAdminIp 옵션 추가 - 특정 IP 제외
+  async getDailyBreakdown(params: {
+    startDate?: Date;
+    endDate?: Date;
+    countryFilter?: string;
+    excludeLegacy?: boolean;
+    excludeAdminIp?: boolean;
+  } = {}): Promise<Array<{
+    date: string;
+    visitors: number;
+    totalCost: number;
+    costPerUser: number;
+    requests: number;
+  }>> {
+    try {
+      const {
+        startDate = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000),
+        endDate = new Date(),
+        countryFilter,
+        excludeLegacy = false,
+        excludeAdminIp = false,
+      } = params;
+
+      // 🎯 V401-E: UTC 기준 날짜 정규화 (시간대 불일치 방지)
+      const normalizedStartDate = new Date(startDate);
+      normalizedStartDate.setUTCHours(0, 0, 0, 0);
+      const normalizedEndDate = new Date(endDate);
+      normalizedEndDate.setUTCHours(23, 59, 59, 999);
+
+      // 🎯 V405-FIX: 관리자 visitorId 및 ipHash 제외 목록 조회 (getSecretAdminDashboard와 동일)
+      let adminVisitorIds: string[] = [];
+      let adminIpHashes: string[] = [];
+      if (excludeAdminIp) {
+        // 하루에 10개 이상 세션을 생성한 visitorId/ipHash 조합을 관리자로 간주
+        const adminCandidates = await db
+          .select({
+            visitorId: analyticsSessions.visitorId,
+            ipHash: analyticsSessions.ipHash,
+            sessionCount: sql<number>`COUNT(*)`,
+          })
+          .from(analyticsSessions)
+          .where(sql`${analyticsSessions.sessionStartAt} >= ${normalizedStartDate} AND ${analyticsSessions.sessionStartAt} <= ${normalizedEndDate}`)
+          .groupBy(analyticsSessions.visitorId, analyticsSessions.ipHash)
+          .having(sql`COUNT(*) >= 10`);
+        
+        adminVisitorIds = adminCandidates.map(a => a.visitorId).filter(Boolean);
+        adminIpHashes = adminCandidates.map(a => a.ipHash).filter(Boolean) as string[];
+        if (adminVisitorIds.length > 0 || adminIpHashes.length > 0) {
+          console.log(`[V405] Excluding ${adminVisitorIds.length} admin visitorIds and ${adminIpHashes.length} ipHashes from daily breakdown`);
+        }
+      }
+
+      // 🎯 V401-B: 방문자 수는 analyticsSessions에서 계산 (UTC 정규화 적용)
+      // 🎯 V402-FIX: Unknown 필터 시 NULL, 빈 문자열, 'Unknown', 'XX' 문자열 모두 매칭
+      let sessionWhereClause = sql`${analyticsSessions.sessionStartAt} >= ${normalizedStartDate} AND ${analyticsSessions.sessionStartAt} <= ${normalizedEndDate}`;
+      
+      if (countryFilter && countryFilter !== 'all') {
+        if (countryFilter === 'Unknown') {
+          sessionWhereClause = sql`${sessionWhereClause} AND (${analyticsSessions.ipCountry} IS NULL OR NULLIF(TRIM(${analyticsSessions.ipCountry}), '') IS NULL OR ${analyticsSessions.ipCountry} = 'Unknown' OR ${analyticsSessions.ipCountry} = 'XX')`;
+        } else {
+          sessionWhereClause = sql`${sessionWhereClause} AND ${analyticsSessions.ipCountry} = ${countryFilter}`;
+        }
+      }
+      
+      // 🎯 V405-FIX: 관리자 visitorId 및 ipHash 제외 (일별 방문자 쿼리)
+      // NULL visitorId/ipHash는 관리자가 아니므로 제외하지 않음 (IS NULL OR 조건 필수)
+      // getSecretAdminDashboard와 동일한 로직 적용
+      if (excludeAdminIp && (adminVisitorIds.length > 0 || adminIpHashes.length > 0)) {
+        if (adminVisitorIds.length > 0 && adminIpHashes.length > 0) {
+          sessionWhereClause = sql`${sessionWhereClause} AND (${analyticsSessions.visitorId} IS NULL OR ${analyticsSessions.visitorId} NOT IN (${sql.join(adminVisitorIds.map(id => sql`${id}`), sql`, `)})) AND (${analyticsSessions.ipHash} IS NULL OR ${analyticsSessions.ipHash} NOT IN (${sql.join(adminIpHashes.map(h => sql`${h}`), sql`, `)}))`;
+        } else if (adminVisitorIds.length > 0) {
+          sessionWhereClause = sql`${sessionWhereClause} AND (${analyticsSessions.visitorId} IS NULL OR ${analyticsSessions.visitorId} NOT IN (${sql.join(adminVisitorIds.map(id => sql`${id}`), sql`, `)}))`;
+        } else if (adminIpHashes.length > 0) {
+          sessionWhereClause = sql`${sessionWhereClause} AND (${analyticsSessions.ipHash} IS NULL OR ${analyticsSessions.ipHash} NOT IN (${sql.join(adminIpHashes.map(h => sql`${h}`), sql`, `)}))`;
+        }
+      }
+
+      // 🎯 V401-B: 비용은 tokenUsage에서 계산 (UTC 정규화 적용)
+      // 🎯 V405-FIX: excludeLegacy 기준을 deviceType에서 analytics_version으로 변경
+      // V404 Gemini 로깅 등 analytics 없이 호출된 로그도 포함되도록 개선
+      let costWhereClause = excludeLegacy
+        ? sql`${tokenUsage.timestamp} >= ${normalizedStartDate} AND ${tokenUsage.timestamp} <= ${normalizedEndDate} AND COALESCE(${tokenUsage.analyticsVersion}, 0) >= 401`
+        : sql`${tokenUsage.timestamp} >= ${normalizedStartDate} AND ${tokenUsage.timestamp} <= ${normalizedEndDate}`;
+      
+      if (countryFilter && countryFilter !== 'all') {
+        if (countryFilter === 'Unknown') {
+          costWhereClause = sql`${costWhereClause} AND (${tokenUsage.ipCountry} IS NULL OR NULLIF(TRIM(${tokenUsage.ipCountry}), '') IS NULL OR ${tokenUsage.ipCountry} = 'Unknown' OR ${tokenUsage.ipCountry} = 'XX')`;
+        } else {
+          costWhereClause = sql`${costWhereClause} AND ${tokenUsage.ipCountry} = ${countryFilter}`;
+        }
+      }
+      
+      // 🎯 V405-FIX: 관리자 visitorId 및 ipHash 비용 데이터에서도 제외
+      // NULL visitorId/ipHash는 관리자가 아니므로 제외하지 않음 (IS NULL OR 조건 필수)
+      // getSecretAdminDashboard와 동일한 로직 적용
+      if (excludeAdminIp && (adminVisitorIds.length > 0 || adminIpHashes.length > 0)) {
+        if (adminVisitorIds.length > 0 && adminIpHashes.length > 0) {
+          costWhereClause = sql`${costWhereClause} AND (${tokenUsage.visitorId} IS NULL OR ${tokenUsage.visitorId} NOT IN (${sql.join(adminVisitorIds.map(id => sql`${id}`), sql`, `)})) AND (${tokenUsage.ipHash} IS NULL OR ${tokenUsage.ipHash} NOT IN (${sql.join(adminIpHashes.map(h => sql`${h}`), sql`, `)}))`;
+        } else if (adminVisitorIds.length > 0) {
+          costWhereClause = sql`${costWhereClause} AND (${tokenUsage.visitorId} IS NULL OR ${tokenUsage.visitorId} NOT IN (${sql.join(adminVisitorIds.map(id => sql`${id}`), sql`, `)}))`;
+        } else if (adminIpHashes.length > 0) {
+          costWhereClause = sql`${costWhereClause} AND (${tokenUsage.ipHash} IS NULL OR ${tokenUsage.ipHash} NOT IN (${sql.join(adminIpHashes.map(h => sql`${h}`), sql`, `)}))`;
+        }
+      }
+
+      // 🎯 V402: 방문자 일별 데이터 - ip_hash 기준으로 카운트 (봇 제외, UTC 시간대)
+      // 🎯 V408: bot_suspicious와 internal_dev 모두 제외
+      const botFilteredSessionWhere = sql`${sessionWhereClause} AND ${analyticsSessions.trafficQuality} NOT IN ('bot_suspicious', 'internal_dev')`;
+      
+      const visitorData = await db
+        .select({
+          date: sql<string>`DATE(${analyticsSessions.sessionStartAt} AT TIME ZONE 'UTC')`,
+          visitors: sql<number>`COUNT(DISTINCT COALESCE(${analyticsSessions.ipHash}, ${analyticsSessions.visitorId}))`,
+        })
+        .from(analyticsSessions)
+        .where(botFilteredSessionWhere)
+        .groupBy(sql`DATE(${analyticsSessions.sessionStartAt} AT TIME ZONE 'UTC')`)
+        .orderBy(sql`DATE(${analyticsSessions.sessionStartAt} AT TIME ZONE 'UTC') DESC`);
+
+      // 🎯 V401-E: 비용 일별 데이터 (UTC 시간대 명시)
+      const costData = await db
+        .select({
+          date: sql<string>`DATE(${tokenUsage.timestamp} AT TIME ZONE 'UTC')`,
+          totalCost: sql<number>`ROUND(COALESCE(SUM(${tokenUsage.estimatedCost}), 0)::numeric, 6)`,
+          requests: sql<number>`COUNT(*)`,
+        })
+        .from(tokenUsage)
+        .where(costWhereClause)
+        .groupBy(sql`DATE(${tokenUsage.timestamp} AT TIME ZONE 'UTC')`)
+        .orderBy(sql`DATE(${tokenUsage.timestamp} AT TIME ZONE 'UTC') DESC`);
+
+      // 방문자와 비용 데이터 병합
+      const visitorMap = new Map(visitorData.map(v => [String(v.date), Number(v.visitors) || 0]));
+      const costMap = new Map(costData.map(c => [String(c.date), { cost: Number(c.totalCost) || 0, requests: Number(c.requests) || 0 }]));
+
+      // 모든 날짜 수집 (방문자 또는 비용 데이터가 있는 날짜)
+      const allDates = new Set([...visitorMap.keys(), ...costMap.keys()]);
+      const sortedDates = Array.from(allDates).sort((a, b) => b.localeCompare(a));
+
+      return sortedDates.map(date => {
+        const visitors = visitorMap.get(date) || 0;
+        const costInfo = costMap.get(date) || { cost: 0, requests: 0 };
+        return {
+          date,
+          visitors,
+          totalCost: costInfo.cost,
+          costPerUser: visitors > 0 ? costInfo.cost / visitors : 0,
+          requests: costInfo.requests,
+        };
+      });
+    } catch (error) {
+      console.error('[SecretAdmin] getDailyBreakdown error:', error);
+      return [];
+    }
+  }
+
+  // 🌍 V401: 기기/브라우저 통계 (analyticsSessions 기반)
+  // 🎯 V401-D: excludeLegacy 파라미터 추가 (데이터 일관성)
+  async getDeviceBrowserStatsV401(params: { startDate?: Date; endDate?: Date; countryFilter?: string; excludeLegacy?: boolean } = {}): Promise<{
+    devices: Array<{ type: string; count: number; percentage: number }>;
+    browsers: Array<{ name: string; count: number; percentage: number }>;
+    os: Array<{ name: string; count: number; percentage: number }>;
+    legacyCount: number;
+    v401Count: number;
+  }> {
+    try {
+      const { startDate = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000), endDate = new Date(), countryFilter, excludeLegacy = false } = params;
+
+      // 🎯 V401-B: analyticsSessions에서 디바이스 통계 가져오기
+      // 🎯 V402-FIX: Unknown 필터 시 NULL, 빈 문자열, 'Unknown', 'XX' 문자열 모두 매칭
+      let sessionWhere = sql`${analyticsSessions.sessionStartAt} >= ${startDate} AND ${analyticsSessions.sessionStartAt} <= ${endDate}`;
+      
+      if (countryFilter && countryFilter !== 'all') {
+        if (countryFilter === 'Unknown') {
+          sessionWhere = sql`${sessionWhere} AND (${analyticsSessions.ipCountry} IS NULL OR NULLIF(TRIM(${analyticsSessions.ipCountry}), '') IS NULL OR ${analyticsSessions.ipCountry} = 'Unknown' OR ${analyticsSessions.ipCountry} = 'XX')`;
+        } else {
+          sessionWhere = sql`${sessionWhere} AND ${analyticsSessions.ipCountry} = ${countryFilter}`;
+        }
+      }
+
+      // Legacy (tokenUsage에서 deviceType이 NULL인 것만) vs V401 (analyticsSessions) 카운트
+      // 🎯 V401-D: excludeLegacy가 true이면 legacy 카운트 생략
+      let legacyCount = 0;
+      if (!excludeLegacy) {
+        let legacyTokenWhere = sql`${tokenUsage.timestamp} >= ${startDate} AND ${tokenUsage.timestamp} <= ${endDate} AND ${tokenUsage.deviceType} IS NULL`;
+        if (countryFilter && countryFilter !== 'all') {
+          if (countryFilter === 'Unknown') {
+            legacyTokenWhere = sql`${legacyTokenWhere} AND (${tokenUsage.ipCountry} IS NULL OR NULLIF(TRIM(${tokenUsage.ipCountry}), '') IS NULL OR ${tokenUsage.ipCountry} = 'Unknown' OR ${tokenUsage.ipCountry} = 'XX')`;
+          } else {
+            legacyTokenWhere = sql`${legacyTokenWhere} AND ${tokenUsage.ipCountry} = ${countryFilter}`;
+          }
+        }
+        const [legacyResult] = await db
+          .select({ count: sql<number>`COUNT(DISTINCT ${tokenUsage.visitorId})` })
+          .from(tokenUsage)
+          .where(legacyTokenWhere);
+        legacyCount = Number(legacyResult?.count) || 0;
+      }
+      
+      const [v401Result] = await db
+        .select({ count: sql<number>`COUNT(DISTINCT ${analyticsSessions.visitorId})` })
+        .from(analyticsSessions)
+        .where(sessionWhere);
+      const v401Count = Number(v401Result?.count) || 0;
+      const total = v401Count || 1;
+
+      // 디바이스 통계 (analyticsSessions)
+      const deviceData = await db
+        .select({
+          type: sql<string>`COALESCE(${analyticsSessions.deviceType}, 'unknown')`,
+          count: sql<number>`COUNT(DISTINCT ${analyticsSessions.visitorId})`,
+        })
+        .from(analyticsSessions)
+        .where(sessionWhere)
+        .groupBy(analyticsSessions.deviceType)
+        .orderBy(sql`COUNT(DISTINCT ${analyticsSessions.visitorId}) DESC`);
+
+      // 브라우저 통계 (analyticsSessions의 userAgent에서 추출)
+      // userAgent 파싱은 복잡하므로 간단한 패턴 매칭 사용
+      const browserData = await db
+        .select({
+          name: sql<string>`
+            CASE 
+              WHEN ${analyticsSessions.userAgent} ILIKE '%Chrome%' AND ${analyticsSessions.userAgent} NOT ILIKE '%Edg%' THEN 'Chrome'
+              WHEN ${analyticsSessions.userAgent} ILIKE '%Safari%' AND ${analyticsSessions.userAgent} NOT ILIKE '%Chrome%' THEN 'Safari'
+              WHEN ${analyticsSessions.userAgent} ILIKE '%Firefox%' THEN 'Firefox'
+              WHEN ${analyticsSessions.userAgent} ILIKE '%Edg%' THEN 'Edge'
+              WHEN ${analyticsSessions.userAgent} ILIKE '%MSIE%' OR ${analyticsSessions.userAgent} ILIKE '%Trident%' THEN 'IE'
+              ELSE 'Other'
+            END
+          `,
+          count: sql<number>`COUNT(DISTINCT ${analyticsSessions.visitorId})`,
+        })
+        .from(analyticsSessions)
+        .where(sessionWhere)
+        .groupBy(sql`
+          CASE 
+            WHEN ${analyticsSessions.userAgent} ILIKE '%Chrome%' AND ${analyticsSessions.userAgent} NOT ILIKE '%Edg%' THEN 'Chrome'
+            WHEN ${analyticsSessions.userAgent} ILIKE '%Safari%' AND ${analyticsSessions.userAgent} NOT ILIKE '%Chrome%' THEN 'Safari'
+            WHEN ${analyticsSessions.userAgent} ILIKE '%Firefox%' THEN 'Firefox'
+            WHEN ${analyticsSessions.userAgent} ILIKE '%Edg%' THEN 'Edge'
+            WHEN ${analyticsSessions.userAgent} ILIKE '%MSIE%' OR ${analyticsSessions.userAgent} ILIKE '%Trident%' THEN 'IE'
+            ELSE 'Other'
+          END
+        `)
+        .orderBy(sql`COUNT(DISTINCT ${analyticsSessions.visitorId}) DESC`)
+        .limit(10);
+
+      // OS 통계 (userAgent에서 추출) - V402: iPhone/iPad를 Mac OS보다 먼저 체크
+      const osData = await db
+        .select({
+          name: sql<string>`
+            CASE 
+              WHEN ${analyticsSessions.userAgent} ILIKE '%iPhone%' OR ${analyticsSessions.userAgent} ILIKE '%iPad%' THEN 'iOS'
+              WHEN ${analyticsSessions.userAgent} ILIKE '%Android%' THEN 'Android'
+              WHEN ${analyticsSessions.userAgent} ILIKE '%Windows%' THEN 'Windows'
+              WHEN ${analyticsSessions.userAgent} ILIKE '%Macintosh%' THEN 'macOS'
+              WHEN ${analyticsSessions.userAgent} ILIKE '%Linux%' AND ${analyticsSessions.userAgent} NOT ILIKE '%Android%' THEN 'Linux'
+              ELSE 'Other'
+            END
+          `,
+          count: sql<number>`COUNT(DISTINCT COALESCE(${analyticsSessions.ipHash}, ${analyticsSessions.visitorId}))`,
+        })
+        .from(analyticsSessions)
+        .where(sessionWhere)
+        .groupBy(sql`
+          CASE 
+            WHEN ${analyticsSessions.userAgent} ILIKE '%iPhone%' OR ${analyticsSessions.userAgent} ILIKE '%iPad%' THEN 'iOS'
+            WHEN ${analyticsSessions.userAgent} ILIKE '%Android%' THEN 'Android'
+            WHEN ${analyticsSessions.userAgent} ILIKE '%Windows%' THEN 'Windows'
+            WHEN ${analyticsSessions.userAgent} ILIKE '%Macintosh%' THEN 'macOS'
+            WHEN ${analyticsSessions.userAgent} ILIKE '%Linux%' AND ${analyticsSessions.userAgent} NOT ILIKE '%Android%' THEN 'Linux'
+            ELSE 'Other'
+          END
+        `)
+        .orderBy(sql`COUNT(DISTINCT ${analyticsSessions.visitorId}) DESC`)
+        .limit(10);
+
+      return {
+        devices: deviceData.map(d => ({
+          type: String(d.type) || 'Unknown',
+          count: Number(d.count),
+          percentage: Math.round((Number(d.count) / total) * 100),
+        })),
+        browsers: browserData.map(b => ({
+          name: String(b.name) || 'Unknown',
+          count: Number(b.count),
+          percentage: Math.round((Number(b.count) / total) * 100),
+        })),
+        os: osData.map(o => ({
+          name: String(o.name) || 'Unknown',
+          count: Number(o.count),
+          percentage: Math.round((Number(o.count) / total) * 100),
+        })),
+        legacyCount,
+        v401Count,
+      };
+    } catch (error) {
+      console.error('[SecretAdmin] getDeviceBrowserStatsV401 error:', error);
+      return { devices: [], browsers: [], os: [], legacyCount: 0, v401Count: 0 };
     }
   }
 }

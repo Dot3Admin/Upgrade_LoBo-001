@@ -4,6 +4,22 @@
  */
 
 /**
+ * 분할 타입 정의
+ * - paragraph: 단락 변경으로 인한 분할 (이름 표시 O)
+ * - length: 길이 초과로 인한 분할 (이름 표시 X)
+ * - topic: 주제 변경으로 인한 분할 (이름 표시 O)
+ */
+export type SplitType = 'paragraph' | 'length' | 'topic';
+
+/**
+ * 분할된 메시지 세그먼트
+ */
+export interface MessageSegment {
+  content: string;
+  splitType: SplitType;
+}
+
+/**
  * 긴 텍스트를 문장 단위로 분할
  * @param text 원본 텍스트
  * @param maxLength 각 메시지의 최대 길이 (기본값: 500)
@@ -59,27 +75,35 @@ function hasMarkdownTable(text: string): boolean {
  * 스마트 텍스트 분할 (의미 단위로 분할)
  * @param text 원본 텍스트
  * @param maxLength 각 메시지의 최대 길이 (기본값: 500)
- * @returns 분할된 메시지 배열
+ * @returns 분할된 메시지 세그먼트 배열
  */
-export function smartSplit(text: string, maxLength: number = 500): string[] {
+export function smartSplit(text: string, maxLength: number = 500): MessageSegment[] {
   // 0. 마크다운 표가 포함된 경우 분할하지 않음 (표 구조 보호)
   if (hasMarkdownTable(text)) {
-    return [text];
+    return [{ content: text, splitType: 'paragraph' }];
   }
   
   // 1. 기존 문단이 있으면 그대로 사용
   if (text.includes('\n\n')) {
     const paragraphs = text.split('\n\n').filter(p => p.trim());
     // 각 문단이 너무 길면 추가 분할
-    const result: string[] = [];
-    for (const para of paragraphs) {
+    const result: MessageSegment[] = [];
+    for (let i = 0; i < paragraphs.length; i++) {
+      const para = paragraphs[i];
       // 문단 내에 표가 있으면 분할하지 않음
       if (hasMarkdownTable(para)) {
-        result.push(para);
+        result.push({ content: para, splitType: 'paragraph' });
       } else if (para.length > maxLength) {
-        result.push(...splitIntoMessages(para, maxLength));
+        // 문단 내 길이 초과: 첫 번째만 paragraph, 나머지는 length
+        const lengthSplits = splitIntoMessages(para, maxLength);
+        lengthSplits.forEach((split, idx) => {
+          result.push({
+            content: split,
+            splitType: idx === 0 ? 'paragraph' : 'length'
+          });
+        });
       } else {
-        result.push(para);
+        result.push({ content: para, splitType: 'paragraph' });
       }
     }
     return result;
@@ -97,15 +121,23 @@ export function smartSplit(text: string, maxLength: number = 500): string[] {
     const splits = text.split(pattern).filter(p => p.trim());
     if (splits.length > 1) {
       // 각 항목이 너무 길면 추가 분할
-      const result: string[] = [];
-      for (const item of splits) {
+      const result: MessageSegment[] = [];
+      for (let i = 0; i < splits.length; i++) {
+        const item = splits[i];
         // 항목 내에 표가 있으면 분할하지 않음
         if (hasMarkdownTable(item)) {
-          result.push(item);
+          result.push({ content: item, splitType: 'topic' });
         } else if (item.length > maxLength) {
-          result.push(...splitIntoMessages(item, maxLength));
+          // 항목 내 길이 초과: 첫 번째만 topic, 나머지는 length
+          const lengthSplits = splitIntoMessages(item, maxLength);
+          lengthSplits.forEach((split, idx) => {
+            result.push({
+              content: split,
+              splitType: idx === 0 ? 'topic' : 'length'
+            });
+          });
         } else {
-          result.push(item);
+          result.push({ content: item, splitType: 'topic' });
         }
       }
       return result;
@@ -113,7 +145,11 @@ export function smartSplit(text: string, maxLength: number = 500): string[] {
   }
   
   // 3. 길이 기반 분할 (폴백)
-  return splitIntoMessages(text, maxLength);
+  const lengthSplits = splitIntoMessages(text, maxLength);
+  return lengthSplits.map((split, idx) => ({
+    content: split,
+    splitType: idx === 0 ? 'paragraph' : 'length' as SplitType
+  }));
 }
 
 /**

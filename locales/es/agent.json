@@ -1,0 +1,75 @@
+{
+  "list": {
+    "title": "Lista de Agentes",
+    "search": "Buscar Agentes",
+    "searchPlaceholder": "Buscar por nombre o descripción del agente",
+    "noAgents": "No hay agentes disponibles.",
+    "noResults": "No se encontraron resultados."
+  },
+  "category": {
+    "school": "Escuela",
+    "professor": "Profesor",
+    "student": "Estudiante",
+    "group": "Grupo",
+    "feature": "Característica"
+  },
+  "info": {
+    "name": "Nombre",
+    "description": "Descripción",
+    "type": "Tipo",
+    "manager": "Administrador",
+    "organization": "Organización",
+    "documents": "Documentos",
+    "users": "Usuarios",
+    "status": "Estado",
+    "settings": "Configuración"
+  },
+  "action": {
+    "create": "Crear Agente",
+    "edit": "Editar Agente",
+    "delete": "Eliminar Agente",
+    "deleteConfirm": "¿Estás seguro de que deseas eliminar este agente?",
+    "deleteSuccess": "El agente ha sido eliminado.",
+    "deleteFailed": "Error al eliminar el agente."
+  },
+  "persona": {
+    "title": "Editar Persona",
+    "description": "Configura la personalidad y el estilo de respuesta del agente.",
+    "save": "Guardar",
+    "cancel": "Cancelar",
+    "saveSuccess": "La persona ha sido guardada.",
+    "saveFailed": "Error al guardar la persona."
+  },
+  "settings": {
+    "title": "Configuración del Modelo y Respuestas",
+    "llmModel": "Modelo LLM",
+    "chatbotType": "Tipo de Chatbot",
+    "visibility": "Visibilidad",
+    "webSearch": "Búsqueda Web",
+    "saveSuccess": "La configuración ha sido guardada.",
+    "saveFailed": "Error al guardar la configuración."
+  },
+  "icon": {
+    "title": "Cambiar Icono",
+    "default": "Iconos Predeterminados",
+    "upload": "Subir Imagen",
+    "select": "Seleccionar Icono",
+    "changeSuccess": "El icono ha sido cambiado.",
+    "changeFailed": "Error al cambiar el icono."
+  },
+  "file": {
+    "title": "Lista de Archivos",
+    "upload": "Subir Archivos",
+    "uploadSuccess": "Los archivos han sido subidos.",
+    "uploadFailed": "Error al subir los archivos.",
+    "delete": "Eliminar Archivo",
+    "deleteSuccess": "El archivo ha sido eliminado.",
+    "deleteFailed": "Error al eliminar el archivo.",
+    "noFiles": "No hay archivos disponibles."
+  },
+  "chat": "chat",
+  "management": "gestión",
+  "functionsSelect": "Selección de Función",
+  "managementMode": "Modo de Gestión",
+  "generalChat": "Chat General"
+}

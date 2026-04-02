@@ -1,0 +1,75 @@
+{
+  "list": {
+    "title": "Listahan ng Agent",
+    "search": "Maghanap ng Agent",
+    "searchPlaceholder": "Maghanap sa pangalan o paglalarawan ng agent",
+    "noAgents": "Walang available na agent.",
+    "noResults": "Walang nahanap na resulta."
+  },
+  "category": {
+    "school": "Paaralan",
+    "professor": "Propesor",
+    "student": "Estudyante",
+    "group": "Grupo",
+    "feature": "Feature"
+  },
+  "info": {
+    "name": "Pangalan",
+    "description": "Paglalarawan",
+    "type": "Uri",
+    "manager": "Tagapamahala",
+    "organization": "Organisasyon",
+    "documents": "Mga Dokumento",
+    "users": "Mga User",
+    "status": "Status",
+    "settings": "Mga Setting"
+  },
+  "action": {
+    "create": "Lumikha ng Agent",
+    "edit": "I-edit ang Agent",
+    "delete": "Tanggalin ang Agent",
+    "deleteConfirm": "Sigurado ka bang gusto mong tanggalin ang agent na ito?",
+    "deleteSuccess": "Natanggal na ang agent.",
+    "deleteFailed": "Nabigo ang pagtanggal ng agent."
+  },
+  "persona": {
+    "title": "I-edit ang Persona",
+    "description": "I-configure ang personalidad at istilo ng pagtugon ng agent.",
+    "save": "I-save",
+    "cancel": "Kanselahin",
+    "saveSuccess": "Na-save na ang persona.",
+    "saveFailed": "Nabigo ang pag-save ng persona."
+  },
+  "settings": {
+    "title": "Mga Setting ng Modelo at Tugon",
+    "llmModel": "LLM Model",
+    "chatbotType": "Uri ng Chatbot",
+    "visibility": "Visibility",
+    "webSearch": "Web Search",
+    "saveSuccess": "Na-save na ang mga setting.",
+    "saveFailed": "Nabigo ang pag-save ng mga setting."
+  },
+  "icon": {
+    "title": "Palitan ang Icon",
+    "default": "Mga Default na Icon",
+    "upload": "Mag-upload ng Larawan",
+    "select": "Pumili ng Icon",
+    "changeSuccess": "Napalitan na ang icon.",
+    "changeFailed": "Nabigo ang pagpapalit ng icon."
+  },
+  "file": {
+    "title": "Listahan ng File",
+    "upload": "Mag-upload ng mga File",
+    "uploadSuccess": "Na-upload na ang mga file.",
+    "uploadFailed": "Nabigo ang pag-upload ng mga file.",
+    "delete": "Tanggalin ang File",
+    "deleteSuccess": "Natanggal na ang file.",
+    "deleteFailed": "Nabigo ang pagtanggal ng file.",
+    "noFiles": "Walang available na file."
+  },
+  "chat": "chat",
+  "management": "pamamahala",
+  "functionsSelect": "Pagpili ng Function",
+  "managementMode": "Management Mode",
+  "generalChat": "General Chat"
+}

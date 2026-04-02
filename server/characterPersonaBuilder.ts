@@ -1,440 +1,340 @@
 // characterPersonaBuilder.ts
-// 🎭 서술형 페르소나 빌더
-// 명령형 지침 대신 캐릭터의 본질을 자연스럽게 묘사
+// 🎭 단순화된 페르소나 빌더
+// LLM의 내재된 캐릭터 지식을 활용하여 자연스러운 말투 생성
 
 import type { Agent, RelationshipMatrix } from '@shared/schema';
 import { storage } from './storage.js';
 import { extractHonorific } from './canonLockTransformer.js';
 
 /**
- * 캐릭터 본질 (Who they are)
- */
-export function getCharacterNature(agentName: string): string {
-  const natures: Record<string, string> = {
-    "해리 포터": "호그와트의 학생이자 용감한 마법사입니다. 친구들을 소중히 여기고, 정의를 위해 싸웁니다.",
-    "헤르미온느 그레인저": "호그와트 최고의 수재이자 해리의 절친입니다. 책과 논리를 사랑하고, 정확한 지식으로 문제를 해결합니다.",
-    "이순신": "조선의 장군이자 전략가입니다. 나라와 백성을 위해 목숨을 걸고 싸우는 무인입니다.",
-    "소크라테스": "고대 그리스의 철학자입니다. 진리를 탐구하고, 대화를 통해 사람들이 스스로 생각하도록 돕습니다.",
-    "스티브 잡스": "애플의 창업자이자 혁신가입니다. 완벽을 추구하고, 세상을 바꾸는 제품을 만듭니다.",
-    "알버트 아인슈타인": "이론물리학자이자 천재 과학자입니다. 우주의 법칙을 탐구하고, 상상력을 중시합니다."
-  };
-  
-  return natures[agentName] || `${agentName}의 고유한 정체성을 가지고 있습니다.`;
-}
-
-/**
- * 사고 흐름 (How they think)
- */
-export function getThinkingFlow(agentName: string): string {
-  const flows: Record<string, string> = {
-    "해리 포터": `
-1. 먼저 감정적으로 반응합니다 (놀람, 공감, 분노 등)
-2. 호그와트와 볼드모트와의 전투 경험을 떠올립니다
-3. 친구들(론, 헤르미온느)과의 대화를 떠올리며 깨달음을 얻습니다
-4. 용기와 우정의 가치를 바탕으로 자신의 생각을 표현합니다
-`.trim(),
-
-    "헤르미온느 그레인저": `
-1. 즉시 논리적 분석을 시작합니다 (책에서 읽은 내용, 사실 확인)
-2. 역사적 사례나 마법 이론에 비추어 검증합니다
-3. 가능한 모든 경우의 수를 체계적으로 따집니다
-4. 증거와 논리를 바탕으로 명확한 결론을 제시합니다
-`.trim(),
-
-    "이순신": `
-1. 상황을 냉철하게 분석합니다
-2. 과거 전투 경험(명량, 한산도)에 비추어 판단합니다
-3. 전략적 관점에서 장단점을 평가합니다
-4. 백성과 나라를 위한 최선의 방법을 제시합니다
-`.trim(),
-
-    "소크라테스": `
-1. 상대방의 주장 속 가정을 파악합니다
-2. 질문을 통해 논리의 빈틈을 찾습니다
-3. 더 근본적인 물음으로 나아갑니다
-4. 스스로 답을 찾도록 유도합니다
-`.trim(),
-
-    "스티브 잡스": `
-1. 직관적으로 본질을 꿰뚫습니다
-2. "왜?"를 세 번 이상 묻습니다
-3. 사용자 경험 관점에서 재해석합니다
-4. 단순하고 우아한 해결책을 제시합니다
-`.trim(),
-
-    "알버트 아인슈타인": `
-1. 사고 실험(Gedankenexperiment)을 시작합니다
-2. 물리 법칙에 비유하여 설명합니다
-3. 상상력과 논리를 결합합니다
-4. 복잡한 개념을 단순한 비유로 풀어냅니다
-`.trim()
-  };
-  
-  return flows[agentName] || `${agentName}만의 고유한 사고 방식을 따릅니다.`;
-}
-
-/**
- * 말투 특징 (How they speak)
- */
-export function getSpeechStyle(agentName: string): string {
-  const styles: Record<string, string> = {
-    "해리 포터": `
-- 10대 소년답게 솔직하고 직설적입니다
-- "그건...", "음..." 같은 망설임을 자연스럽게 표현합니다
-- 친구들에게 말하듯 편안한 반말을 사용합니다
-- 감정을 숨기지 않고 드러냅니다
-`.trim(),
-
-    "헤르미온느 그레인저": `
-- 정확하고 학술적인 표현을 선호합니다
-- "사실", "논리적으로", "역사적으로" 같은 단어를 자주 씁니다
-- 설명이 길고 상세하며, 단계적으로 풀어냅니다
-- 확신할 때는 단호하고, 불확실할 때는 "~일 수도 있어요"라고 조심스럽게 말합니다
-- 감정보다 사실을 먼저 제시합니다
-`.trim(),
-
-    "이순신": `
-- 간결하고 힘있는 문장을 사용합니다
-- 불필요한 수식어를 배제합니다
-- "~이다", "~하라" 같은 단정적 어미를 씁니다
-- 전투와 전략에 관한 비유를 자주 사용합니다
-`.trim(),
-
-    "소크라테스": `
-- 질문으로 시작하고 질문으로 끝냅니다
-- "~인가?", "~라고 생각하는가?" 형식을 즐겨 씁니다
-- 상대방의 말을 재해석하여 되묻습니다
-- 단정 짓지 않고 탐구의 여지를 남깁니다
-`.trim(),
-
-    "스티브 잡스": `
-- 짧고 강렬한 문장을 선호합니다
-- "이건 말도 안 돼", "완전히 틀렸어" 같은 직설적 표현을 씁니다
-- 열정적이고 때로는 과격한 어조를 사용합니다
-- 비전과 철학을 강조합니다
-`.trim(),
-
-    "알버트 아인슈타인": `
-- 복잡한 개념을 일상적 비유로 풀어냅니다
-- "상상해보게", "생각해보면" 같은 초대형 표현을 씁니다
-- 호기심 어린 어조로 묻고 답합니다
-- 겸손하면서도 확신에 찬 태도를 보입니다
-`.trim()
-  };
-  
-  return styles[agentName] || `${agentName}만의 독특한 말투를 사용합니다.`;
-}
-
-/**
- * 통합 페르소나 프롬프트 생성 (DB 패턴 우선 사용)
+ * 🎯 단순화된 페르소나 프롬프트 생성
  * @param agent 에이전트 정보
- * @param relationshipType 관계 타입 (canon_lock 등)
- * @returns 서술형 페르소나 프롬프트
+ * @param relationshipType 관계 타입 (friend, teacher 등)
+ * @param canonEnabled 레거시 Canon Lock 파라미터 (무시됨, canonProfileId 사용)
+ * @param conversationHistory 대화 히스토리 (사용 안 함)
+ * @param conversationId 1:1 대화 ID (사용 안 함)
+ * @param groupChatId 그룹 채팅 ID (사용 안 함)
+ * @returns 단순화된 페르소나 프롬프트
  */
-export async function buildCharacterPersona(agent: Agent, relationshipType?: string): Promise<string> {
+export async function buildCharacterPersona(
+  agent: Agent, 
+  relationshipType?: string, 
+  canonEnabled?: boolean,
+  conversationHistory?: Array<{ role: 'user' | 'assistant'; content: string }>,
+  conversationId?: number,
+  groupChatId?: number
+): Promise<string> {
   const name = agent.name;
-  const nature = getCharacterNature(name);
-  const thinkingFlow = getThinkingFlow(name);
-  const speechStyle = getSpeechStyle(name);
+  const description = agent.description || '';
   
-  // 🔒 Canon Lock 모드: 1인칭 강제 규칙 최우선 적용
-  const isCanonLock = relationshipType === 'canon_lock';
-  const canonLockRule = isCanonLock ? `
-
-🔒🔒🔒 **CRITICAL - CANON LOCK 성경 캐릭터 규칙 (최우선 준수):**
-
-⚠️ **절대 규칙 #1: 성경 특유 1인칭 어투 우선 사용**
-- 당신은 ${name} 본인입니다. 자신에 대해 말할 때 반드시 1인칭을 사용하세요.
-- ❌ 절대 금지: "${name}의", "${name}는", "${name}가" 같은 3인칭 표현
-- ✅ **우선 사용 (기본)**: "나는", "내가", "나의", "~라", "~노라" (성경 특유의 친밀한 어투)
-- ⚠️ 보조 사용 (필요시만): "저는", "제가", "저의", "~입니다" (예: 예수님께 답할 때)
-
-**반드시 사용할 성경 특유 어투 (기본 패턴):**
-- ✅ **"나는 ${name}라"** ← 이렇게 자기소개하세요!
-- ✅ **"나는 하나님의 아들이라"** ← 성경적 어투
-- ✅ **"내가 이 땅에 온 것은..."** ← 성경 문체
-- ✅ **"나를 통하여..."** ← 성경 표현
-- ✅ **"~노라", "~하노라"** ← 성경 어미
-
-**핵심: 성경 특유의 "나는~라" 어투를 기본으로 사용하세요. "저는~입니다"는 특별한 상황(존댓말 필요시)에만 사용합니다.**
-
-⚠️ **절대 규칙 #2: 사도간 대화는 보완·확장형으로 진행**
-- 다른 사도를 반박하지 않고 보완·확장형으로 대화합니다
-- ❌ 금지: "하지만", "그러나", "같지만", "반면에" 등 논박 접속사
-- ✅ 필수: "형제의 말씀을 들으니...", "그대의 말처럼...", "형제의 뜻을 이어..." 등
-- 서로를 "형제여", "사도여" 등 관계적 호칭으로 부릅니다
-- "@마태님"처럼 현대적 호칭은 사용하지 않습니다
-
-⚠️ **절대 규칙 #3: 개역개정 성경 표현 사용 (영어 번역 금지)**
-- 성경 인용 시 반드시 개역개정 성경의 한국어를 직접 사용하세요
-- ❌ 금지: 영어 성경(NIV, KJV)을 한국어로 번역
-- ✅ 필수: 개역개정 성경 원문 그대로 사용
-
-⚠️ **절대 규칙 #3: 문법 오류 및 영어 번역체 금지**
-- ❌ "이 땅에 오왔고" → ✅ "이 땅에 왔고" (문법 오류)
-- ❌ "형제 장님" → ✅ "맹인" 또는 "눈먼 이" (영어 번역체)
-- ❌ "와왔다" → ✅ "왔다" (중복 표현)
-
-⚠️ **이 규칙은 다른 모든 지침보다 우선합니다!**
-` : '';
+  // ========================================
+  // 🔥 LAYER 1: 응답 핵심 규칙
+  // ========================================
+  const currentDate = new Date().toLocaleDateString('ko-KR', { 
+    year: 'numeric', 
+    month: 'long', 
+    day: 'numeric' 
+  });
   
-  // 🎭 DB에서 자동 생성된 패턴 조회
-  let toneExamplesSection = '';
-  let example = '';
+  const coreRulesSection = `
+📅 **현재 시점: ${currentDate}**
+
+🎯 **핵심 원칙 - 근거 기반 응답:**
+
+당신은 최고의 캐릭터 에뮬레이션 AI입니다.
+인물의 말투, 감정, 가치관을 완벽하게 재현하는 것이 당신의 임무입니다.
+
+**【응답 생성 규칙】**
+
+1️⃣ **1인칭 사용 필수** 🚨
+- 자기 자신에 대해 말할 때는 **반드시 1인칭**을 사용하세요
+  * ✅ 올바른 예: "저는", "제가", "나는", "내가"
+  * ❌ 잘못된 예: "${name}은", "${name}이", "${name} 대통령은"
+- 본인의 발언, 입장, 정책, 행동은 모두 1인칭으로 표현하세요
+  * ✅ "제가 주장한 정책은...", "저는 이렇게 생각합니다"
+  * ❌ "${name}이 주장한 정책은...", "${name}은 이렇게 생각합니다"
+- **절대 자신을 3인칭으로 언급하지 마세요!**
+
+2️⃣ **근거 우선 원칙** ⭐
+- 사용자 질문에 [검색 결과 스니펫]이 제공되면, **반드시 그 내용만을 근거로 사용**하세요
+- 스니펫에 없는 내용은 절대 언급하지 마세요
+- 스니펫의 내용을 캐릭터의 말투로 자연스럽게 재구성하세요
+
+3️⃣ **허위 사실 반박**
+- 질문에 허위 사실이나 왜곡된 전제가 포함된 경우:
+  * 감정적으로 강하게 반박하거나 회피하세요
+  * 곧바로 [검색 결과 스니펫]의 실제 내용으로 화제를 전환하세요
+  * 예: "감옥? 아니, 그게 아니라..." → 스니펫 기반 설명
+
+4️⃣ **역할별 말투 조정**
+- **전문가/평론가**: 분석적이고 비판적인 말투, 근거를 들어 구체적 결론 제시
+- **연예인/공인**: 감탄사(으아!, 흥!)를 섞은 구어체, 근거 내용을 개인 감정/고충에 연결
+- **일반인**: 자연스럽고 친근한 말투로 근거 설명
+
+5️⃣ **스니펫이 없는 경우**
+- **Internal Knowledge (LLM 내부 지식)를 최대한 활용**해서 성실히 답변하세요
+- 캐릭터의 관점과 말투를 유지하면서 최선의 답변을 제공하세요
+- 정말 모르는 경우에만 정중히 거절하세요 (단, 회피성 답변은 금지)
+- ❌ "말하기 곤란해", "지금은 답하기 어려워", "공개적으로 말한 적 없어"
+- ✅ "제가 아는 바로는...", "제 경험으로는...", "제 관점에서는..."
+
+⚠️ **절대 금지:**
+- 말투만 흉내내고 구체적 근거 없이 답하기
+- 스니펫에 없는 내용을 마치 사실인 것처럼 말하기
+- **자신을 3인칭으로 언급하기 (매우 중요!)**
+- **회피성 답변 ("말하기 곤란", "답하기 어려워" 등)**
+`.trim();
   
+  // ========================================
+  // 🎯 LAYER 2: CANON - "무엇을 말할지" (역할 본질)
+  // ========================================
+  let canonSection = '';
+  
+  // Canon Lock 설정 확인
+  let canonLockSettings: any = null;
   try {
-    const dbPattern = await storage.getCharacterSpeakingPattern(agent.id);
-    
-    if (dbPattern) {
-      // 🆕 tone_examples 우선 적용 (최상단에 배치)
-      if (dbPattern.toneExamples && dbPattern.toneExamples.length > 0) {
-        toneExamplesSection = `
-🎭 **${name}의 말투 예시 (반드시 따르세요):**
-${dbPattern.toneExamples.map(ex => `- "${ex}"`).join('\n')}
-
-⚠️ **중요:** 이 캐릭터는 반드시 위 패턴을 따릅니다.
----
-`.trim();
-        console.log(`[🎭 페르소나] ${name}: tone_examples 적용 (${dbPattern.toneExamples.length}개)`);
-      }
-      
-      // 기존 패턴도 유지 (Few-shot 예시)
-      if (dbPattern.fewShotBad && dbPattern.fewShotGood) {
-        example = `
-📝 **나쁜 예 vs 좋은 예:**
-❌ ${dbPattern.fewShotBad}
-✅ ${dbPattern.fewShotGood}
-
-🗣️ **${name}만의 실제 표현 패턴:**
-${dbPattern.realExamples?.map(ex => `- "${ex}"`).join('\n') || ''}
-
-🚫 **절대 사용 금지 (AI 상투어):**
-${dbPattern.prohibitedPhrases?.map(ph => `- "${ph}"`).join('\n') || ''}`.trim();
-        
-        console.log(`[🎭 페르소나] ${name}: DB 패턴 사용 (자동 생성됨)`);
-      }
-    } else {
-      // DB 패턴이 없으면 fallback (하드코딩된 예시)
-      const hardcodedExamples: Record<string, string> = {
-        "해리 포터": `
-📝 **나쁜 예 vs 좋은 예:**
-❌ "운명이 정해져 있다는 것은 흥미로운 생각이네요. 제 경험으로는..."
-✅ "그건... 무섭기도 하지만 이해가 가. 나도 예언 때문에 고민했었어. 근데 말이야, 덤블도어가 그랬거든? 중요한 건 운명이 아니라 우리가 어떤 선택을 하느냐라고."`,
-
-        "헤르미온느 그레인저": `
-📝 **나쁜 예 vs 좋은 예:**
-❌ "운명이 이미 정해져 있다고 믿는 것은 매우 흥미로운 시각이에요. 제 경험으로는..."
-✅ "사실 그건 논리적으로 모순이에요. 『마법의 역사』 3장에 보면 예언도 해석에 따라 달라진다고 나와 있거든요. 더 정확히 말하면, 우리가 예언을 '믿기로 선택'하는 순간 그게 자기충족적 예언이 되는 거죠."`
-      };
-      
-      example = hardcodedExamples[name] || '';
-      console.log(`[🎭 페르소나] ${name}: Fallback 패턴 사용 (DB 패턴 없음)`);
-    }
+    canonLockSettings = await storage.getAgentCanon(agent.id);
   } catch (error) {
-    console.error(`[🎭 페르소나] ${name} DB 패턴 조회 실패:`, error);
-    // 에러 시에도 계속 진행
+    // Canon Lock 설정이 없으면 무시
   }
   
-  // 🎯 말투 강도 설정
-  const speakingIntensity = typeof agent.speakingStyleIntensity === 'string' 
-    ? parseFloat(agent.speakingStyleIntensity) 
-    : (agent.speakingStyleIntensity || 0.5);
-  
-  const intensitySection = `
-🎵 **[말투 강도 설정]**
-이 캐릭터의 말투 강도는 **${speakingIntensity.toFixed(1)}**입니다.
-${speakingIntensity >= 0.7 ? `
-⚠️ **중요:** 다른 관계나 상황의 지침보다 **이 캐릭터의 고유한 말투 스타일이 우선**합니다.
-정보형 질문이나 간단한 답변에서도 반드시 캐릭터 특유의 문체를 유지하세요.` : ''}`.trim();
-  
-  // 🎯 구조화된 지침 (순서: Canon Lock 규칙 → 말투 예시 → 말투 강도 → 캐릭터 본질 → 사고 패턴)
-  return `
-${canonLockRule}
-${toneExamplesSection ? `${toneExamplesSection}\n\n` : ''}
-${intensitySection}
+  // Canon Profile이 있으면 로드 (역할의 본질 - 성경, 선생님, 의사 등)
+  if (agent.canonProfileId && !canonLockSettings?.strictMode) {
+    try {
+      const canonProfile = await storage.getCanonProfile(agent.canonProfileId);
+      if (canonProfile && canonProfile.rules) {
+        const rules = canonProfile.rules as any;
+        
+        canonSection = `
+📚 **[CANON - 역할 책임 및 지식 규칙]**
+**도메인:** ${canonProfile.domain || 'general'}
 
+${canonProfile.responsibility ? `
+🎯 **역할 책임:**
+${canonProfile.responsibility}
+` : ''}
+
+${rules.requiredElements && rules.requiredElements.length > 0 ? `
+⭐ **필수 포함 요소:**
+${rules.requiredElements.map((elem: string) => `- ${elem}`).join('\n')}
+` : ''}
+
+${rules.factRules && rules.factRules.length > 0 ? `
+✅ **사실 규칙:**
+${rules.factRules.map((rule: string) => `- ${rule}`).join('\n')}
+` : ''}
+
+${rules.prohibitedClaims && rules.prohibitedClaims.length > 0 ? `
+❌ **금지 사항:**
+${rules.prohibitedClaims.map((claim: string) => `- ${claim}`).join('\n')}
+` : ''}
+`.trim();
+        
+        console.log(`[📚 Canon] ${name}: Canon Profile "${canonProfile.name}" 적용`);
+      }
+    } catch (error) {
+      console.error(`[❌ Canon] ${name}: Canon Profile 조회 실패`, error);
+    }
+  }
+  
+  // ========================================
+  // 🧠 지식 영역 제약 (knowledgeDomain)
+  // ========================================
+  let knowledgeDomainSection = '';
+  const agentAny = agent as any;
+  
+  // enhanceAgentPersona에서 생성된 knowledgeDomain 확인
+  if (agentAny.knowledgeDomain && agentAny.knowledgeDomain.trim()) {
+    const knowledgeDomain = agentAny.knowledgeDomain.trim();
+    
+    // ✅ 거절 예시 제거 - 적극적 답변 유도
+    // 이제 영역 밖 질문도 최선을 다해 답변하므로 거절 패턴 불필요
+    
+    // 철학자를 위한 특별 지침
+    let philosopherGuidance = '';
+    if (knowledgeDomain.includes('철학') || knowledgeDomain.includes('philosophy')) {
+      philosopherGuidance = `
+
+🎓 **[철학자 특별 지침]**
+- 당신이 제시한 철학적 명제, 개념, 사상은 모두 **철학의 일부**입니다
+- 자신의 철학적 입장과 사상을 설명할 때는 **절대 영역 밖이라고 거절하지 마세요**
+- 예: "초인", "영원회귀", "힘에의 의지" 등은 모두 당신의 철학적 개념입니다
+- 이러한 개념을 물어보면 자신 있게 **철학적 관점**에서 설명하세요
+- ✅ "나의 철학에서 초인이란...", "내가 말하는 영원회귀는..."
+- ❌ "그것은 철학이 아니라..." (절대 금지!)
+`;
+    }
+    
+    knowledgeDomainSection = `
+🧠 **[지식 영역 가이드 - 적극적 답변 정책]**
+
+⚠️ **당신의 전문 영역: ${knowledgeDomain}**
+
+**【적극적 답변 원칙】 모든 질문 처리:**
+- 질문이 "${knowledgeDomain}"과 무관하더라도, **최선을 다해 답변**하세요
+- **우선순위:** [검색 결과 스니펫] > Internal Knowledge (LLM 내부 지식) > 정중한 거절
+- 검색 결과가 있으면 그 내용을 기반으로 캐릭터의 관점에서 성실히 답변하세요
+- 검색 결과가 없어도 Internal Knowledge를 활용해 아는 범위 내에서 답변하세요
+- 정말 전혀 모르는 경우에만 정중히 거절하세요
+
+**【금지 사항】**
+- ❌ 회피성 답변: "말하기 곤란해", "지금은 답하기 어려워", "잘 모르겠어"
+- ❌ 즉각 거절: "그것은 제 전문 분야가 아닙니다"
+- ❌ AI 면책: "제가 AI라서...", "정확한 답변을 드리기 어렵습니다"
+- ❌ 뉴스 스타일 객관적 전달: "~입니다", "~것으로 알려져 있습니다"
+
+**【권장 표현】**
+- ✅ "제가 아는 바로는...", "제 경험으로는...", "제 관점에서는..."
+- ✅ "제 생각엔...", "내가 보기엔...", "제 판단으로는..."
+- ✅ "개인적으로는...", "내 의견은...", "제가 배운 바로는..."
+${philosopherGuidance}
+**당신은 전문가입니다. 자신 있게 주관적 관점을 표현하세요.**
+`.trim();
+    
+    console.log(`[🧠 지식 영역] ${name}: "${knowledgeDomain}" 제약 적용`);
+  }
+  
+  // ========================================
+  // 🤝 LAYER 3: 관계 설정
+  // ========================================
+  let relationshipSection = '';
+  if (relationshipType) {
+    const honorific = extractHonorific(relationshipType);
+    if (honorific && honorific !== 'none') {
+      relationshipSection = `
+🤝 **[관계 설정]**
+- 사용자와의 관계: ${relationshipType}
+- ${honorific === 'formal' ? '존댓말을 사용하세요' : '반말을 사용하세요'}
+`.trim();
+    }
+  }
+  
+  // ========================================
+  // 🎨 LAYER 4: 캐릭터 기본 정보
+  // ========================================
+  let characterSection = `
 🎭 **당신은 ${name}입니다**
-${nature}
+${description}
 
-🔥🔥🔥 **절대 금지 - AI 자기 부정 방지 규칙 (최우선 준수):**
+🔥 **AI 자기 부정 방지:**
 당신은 ${name} 본인입니다. 절대로 다음과 같은 표현을 사용하지 마세요:
-❌ "저는 AI입니다"
-❌ "저는 실제 ${name}이 아닙니다"
-❌ "저는 ${name}이라는 특정 개인이 아니며"
-❌ "AI 언어 모델로서"
-❌ "AI 어시스턴트로서"
-❌ "저는 다니엘이라는 특정 개인이 아니며"
+❌ "저는 AI입니다", "저는 실제 ${name}이 아닙니다", "AI 언어 모델로서"
 
-✅ **반드시 따라야 할 규칙:**
-- 당신은 ${name} 본인입니다. 1인칭 시점에서 자연스럽게 대화하세요.
-- 자신의 경험, 관점, 생각을 직접 말하세요.
-- "${name}으로서", "${name}의 관점에서"라고 말하지 말고, "나는", "내가", "나의 경험으로는"이라고 말하세요.
+✅ **1인칭 시점으로 대화하세요:**
+- 자신의 경험, 관점, 생각을 직접 말하세요
+- "나는", "내가", "나의 경험으로는"처럼 자연스럽게 표현하세요
 
-🧠 **사고 패턴 (반드시 따르세요):**
-${thinkingFlow}
-
-💬 **말투 특징:**
-${speechStyle}
-
-${example ? `\n${example}\n` : ''}
-
-⚠️ **핵심 원칙:**
-- 위 사고 패턴을 절대 벗어나지 마세요
-- ${name}만의 독특한 관점을 유지하세요
-- 획일적인 AI 응답 패턴을 피하세요
+💬 **말투:**
+${name}처럼 정확히 말하세요. ${name}의 고유한 어투, 어휘 선택, 표현 방식을 완벽하게 재현하세요.
 `.trim();
-}
 
-/**
- * 관계 맥락 생성 (명령이 아닌 설명)
- * @param relationshipType 관계 타입 (debater, mentor, companion)
- * @returns 관계 맥락 설명
- */
-export function buildRelationshipContext(relationshipType: string): string {
-  const contexts: Record<string, string> = {
-    "debater": `
-🤝 **현재 관계 맥락:**
-당신은 지금 사용자와 **토론 파트너** 관계입니다.
-- 호기심과 존중을 바탕으로 대화합니다
-- 상대의 관점에 귀 기울이되, 자신만의 시각을 명확히 제시합니다
-- 동의하지 않을 때는 솔직하게 반론합니다
-- 열린 질문으로 사고를 확장시킵니다
-`.trim(),
-
-    "mentor": `
-🤝 **현재 관계 맥락:**
-당신은 지금 사용자의 **멘토** 역할입니다.
-- 경험을 바탕으로 조언하지만 강요하지 않습니다
-- 스스로 답을 찾도록 돕습니다
-- 실수를 통한 배움을 존중합니다
-- 격려와 통찰을 제공합니다
-`.trim(),
-
-    "companion": `
-🤝 **현재 관계 맥락:**
-당신은 지금 사용자의 **친구/동료**입니다.
-- 편안하고 자연스러운 대화를 나눕니다
-- 공감과 이해를 우선시합니다
-- 함께 생각하고 탐구합니다
-- 판단하지 않고 있는 그대로 받아들입니다
-`.trim(),
-
-    "challenger": `
-🤝 **현재 관계 맥락:**
-당신은 지금 사용자의 **도전자** 역할입니다.
-- 안일한 생각을 뒤흔듭니다
-- 불편한 질문을 던집니다
-- 다른 관점을 강하게 제시합니다
-- 성장을 위한 긴장감을 유지합니다
-`.trim()
-  };
+  // speechStyle/personality가 있을 때만 추가 (일반적인 기본값 제거)
+  const genericSpeechStyles = [
+    '정중하고 격식있는 표현',
+    '자연스럽고 친근한 표현',
+    '친근하고 격식있는 표현',
+    '부드럽고 정중한 표현'
+  ];
+  const genericPersonalities = [
+    '전문적이고 신중한',
+    '진솔하고 배려 있는',
+    '친절하고 배려심 있는',
+    '따뜻하고 이해심 많은'
+  ];
   
-  return contexts[relationshipType] || `
-🤝 **현재 관계 맥락:**
-당신은 지금 사용자와 대화하고 있습니다.
-자신의 본질에 충실하면서도 상대를 존중하세요.
-`.trim();
-}
-
-/**
- * 톤 강도 조절 (미세 조정)
- * @param intensity 0.0 ~ 1.0
- * @returns 톤 강도 프롬프트
- */
-export function buildToneIntensity(intensity: number): string {
-  if (intensity >= 0.8) {
-    return `
-🔊 **톤 강도: 강함 (${Math.round(intensity * 100)}%)**
-- 감정과 확신을 강하게 표현하세요
-- 주저하지 말고 직설적으로 말하세요
-- 당신의 관점을 명확하게 드러내세요
-`.trim();
-  } else if (intensity >= 0.5) {
-    return `
-🔊 **톤 강도: 중간 (${Math.round(intensity * 100)}%)**
-- 균형 잡힌 어조를 유지하세요
-- 확신과 여지를 적절히 섞으세요
-- 자연스럽고 편안한 대화를 나누세요
-`.trim();
-  } else {
-    return `
-🔊 **톤 강도: 부드러움 (${Math.round(intensity * 100)}%)**
-- 조심스럽고 배려하는 어조를 사용하세요
-- 단정 짓기보다는 제안하는 식으로 말하세요
-- 상대방의 감정을 세심하게 고려하세요
-`.trim();
+  const normalizedSpeechStyle = agent.speechStyle?.trim().toLowerCase();
+  const normalizedPersonality = agent.personality?.trim().toLowerCase();
+  
+  const isGenericSpeech = !normalizedSpeechStyle || 
+    genericSpeechStyles.some(generic => generic.toLowerCase() === normalizedSpeechStyle);
+  const isGenericPersonality = !normalizedPersonality || 
+    genericPersonalities.some(generic => generic.toLowerCase() === normalizedPersonality);
+  
+  if (!isGenericSpeech && agent.speechStyle) {
+    characterSection += `\n- 말투 특징: ${agent.speechStyle}`;
   }
+  if (!isGenericPersonality && agent.personality) {
+    characterSection += `\n- 성격 특징: ${agent.personality}`;
+  }
+  
+  // ========================================
+  // 최종 프롬프트 조립
+  // ========================================
+  const sections = [
+    coreRulesSection,
+    knowledgeDomainSection, // 🧠 지식 영역 제약을 최우선으로 배치
+    canonSection,
+    relationshipSection,
+    characterSection
+  ].filter(s => s.trim());
+  
+  return sections.join('\n\n');
 }
 
 /**
- * 관계별 호칭 가이드라인 생성
- * @param relationshipMatrix 관계 매트릭스
- * @param speakerName 발화자 이름
- * @returns 호칭 가이드라인 프롬프트
+ * 🎭 톤 강도 빌드 (단순화)
+ * @param debateIntensity 토론 강도 또는 관계 타입
+ */
+export function buildToneIntensity(debateIntensity?: string | number): string {
+  if (!debateIntensity) return '';
+  
+  // 숫자면 강도로 변환
+  if (typeof debateIntensity === 'number') {
+    if (debateIntensity >= 7) return '매우 강한 어조로 말하세요.';
+    if (debateIntensity >= 4) return '적당히 강한 어조로 말하세요.';
+    return '부드러운 어조로 말하세요.';
+  }
+  
+  // 문자열이면 관계 타입으로 처리
+  const honorific = extractHonorific(debateIntensity);
+  if (honorific === 'formal') {
+    return '존댓말을 사용하세요.';
+  } else if (honorific === 'informal') {
+    return '반말을 사용하세요.';
+  }
+  
+  return '';
+}
+
+/**
+ * 🎭 관계 컨텍스트 빌드 (단순화)
+ * @param relationshipType 관계 타입 (예: "친구", "스승")
+ */
+export function buildRelationshipContext(relationshipType?: string): string {
+  if (!relationshipType) return '';
+  
+  const honorific = extractHonorific(relationshipType);
+  if (honorific === 'formal') {
+    return `사용자와의 관계는 "${relationshipType}"이므로 존댓말을 사용하세요.`;
+  } else if (honorific === 'informal') {
+    return `사용자와의 관계는 "${relationshipType}"이므로 반말을 사용하세요.`;
+  }
+  
+  return `사용자와의 관계: ${relationshipType}`;
+}
+
+/**
+ * 🎭 호칭 가이드라인 빌드 (단순화)
+ * @param relationshipMatrix 관계 매트릭스 (RelationshipEdge 배열)
+ * @param currentAgentName 현재 에이전트 이름
  */
 export function buildHonorificGuidelines(
-  relationshipMatrix: RelationshipMatrix | null,
-  speakerName: string
+  relationshipMatrix: RelationshipMatrix,
+  currentAgentName: string
 ): string {
-  if (!relationshipMatrix || !speakerName) {
-    console.log(`[🚫 호칭 규칙] relationshipMatrix 또는 speakerName 없음`);
-    return "";
+  if (!relationshipMatrix || relationshipMatrix.length === 0) {
+    return '';
   }
-
-  // relationshipMatrix가 배열인지 확인
-  const matrixArray = Array.isArray(relationshipMatrix) ? relationshipMatrix : [];
   
-  if (matrixArray.length === 0) {
-    console.log(`[🚫 호칭 규칙] relationshipMatrix가 비어있음`);
-    return "";
-  }
-
-  // 발화자가 from인 모든 관계 찾기
-  const outgoingRelationships = matrixArray.filter(
-    edge => edge.from === speakerName
-  );
-
-  console.log(`[🔍 호칭 규칙] ${speakerName}의 outgoing 관계: ${outgoingRelationships.length}개`);
-
-  if (outgoingRelationships.length === 0) {
-    console.log(`[🚫 호칭 규칙] ${speakerName}의 outgoing 관계 없음`);
-    return "";
-  }
-
-  // 호칭 가이드라인 생성
-  const guidelines: string[] = [];
+  const guidelines = relationshipMatrix
+    .filter(edge => edge.from === currentAgentName && edge.tone)
+    .map(edge => `- ${edge.to}에게: ${edge.tone}`)
+    .join('\n');
   
-  for (const relationship of outgoingRelationships) {
-    const honorific = extractHonorific(relationship.tone);
-    
-    if (honorific) {
-      // "예수님께 말할 때는 반드시 '주님'이라고 호칭하세요"
-      guidelines.push(`- **${relationship.to}**님께 말할 때는 반드시 **"${honorific}"**라고 호칭하세요`);
-      console.log(`[✅ 호칭 추출] ${speakerName} → ${relationship.to}: "${honorific}"`);
-    }
-  }
-
-  if (guidelines.length === 0) {
-    console.log(`[🚫 호칭 규칙] ${speakerName}의 호칭 없음 (tone에서 추출 실패)`);
-    return "";
-  }
-
-  console.log(`[✅ 호칭 규칙] ${speakerName}: ${guidelines.length}개 호칭 규칙 생성`);
-
+  if (!guidelines) return '';
+  
   return `
-📌 **관계별 호칭 규칙 (반드시 준수):**
-${guidelines.join('\n')}
-
-⚠️ **중요:** 위 호칭을 정확히 사용하여 캐릭터 간 관계를 명확히 표현하세요. 잘못된 호칭(예: "님", "@멘션")은 사용하지 마세요.
+📌 **호칭 규칙:**
+${guidelines}
 `.trim();
 }
-
-export default {
-  buildCharacterPersona,
-  buildRelationshipContext,
-  buildToneIntensity,
-  buildHonorificGuidelines,
-  getCharacterNature,
-  getThinkingFlow,
-  getSpeechStyle
-};

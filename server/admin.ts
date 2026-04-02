@@ -635,7 +635,7 @@ export function setupAdminRoutes(app: Express) {
 
       // Broadcast agent icon update to all connected clients
       try {
-        const { broadcastAgentUpdate } = await import('./index');
+        const { broadcastAgentUpdate } = await import('./broadcast');
         broadcastAgentUpdate(agentId, {
           type: 'icon_update',
           agentId: agentId,
@@ -3737,6 +3737,190 @@ export function setupAdminRoutes(app: Express) {
     } catch (error) {
       console.error("Error updating QA improvement comment:", error);
       res.status(500).json({ message: "개선 코멘트 수정에 실패했습니다." });
+    }
+  });
+
+  // ========================================
+  // Canon Profile Management APIs
+  // ========================================
+  
+  // GET all Canon Profiles
+  app.get('/api/admin/canon-profiles', requireMasterAdmin, async (req, res) => {
+    try {
+      const profiles = await storage.getAllCanonProfiles();
+      res.json(profiles);
+    } catch (error) {
+      console.error("Error fetching canon profiles:", error);
+      res.status(500).json({ message: "Canon Profile 조회에 실패했습니다." });
+    }
+  });
+
+  // GET single Canon Profile
+  app.get('/api/admin/canon-profiles/:id', requireMasterAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const profile = await storage.getCanonProfile(id);
+      
+      if (!profile) {
+        return res.status(404).json({ message: "Canon Profile을 찾을 수 없습니다." });
+      }
+
+      res.json(profile);
+    } catch (error) {
+      console.error("Error fetching canon profile:", error);
+      res.status(500).json({ message: "Canon Profile 조회에 실패했습니다." });
+    }
+  });
+
+  // POST create Canon Profile
+  app.post('/api/admin/canon-profiles', requireMasterAdmin, async (req, res) => {
+    try {
+      const { name, description, domain, responsibility, rules } = req.body;
+
+      if (!name || !description || !domain || !responsibility || !rules) {
+        return res.status(400).json({ message: "필수 필드가 누락되었습니다." });
+      }
+
+      const profile = await storage.createCanonProfile({
+        name,
+        description,
+        domain,
+        responsibility,
+        rules
+      });
+
+      res.status(201).json(profile);
+    } catch (error) {
+      console.error("Error creating canon profile:", error);
+      res.status(500).json({ message: "Canon Profile 생성에 실패했습니다." });
+    }
+  });
+
+  // PATCH update Canon Profile
+  app.patch('/api/admin/canon-profiles/:id', requireMasterAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const { name, description, domain, responsibility, rules } = req.body;
+
+      const profile = await storage.updateCanonProfile(id, {
+        name,
+        description,
+        domain,
+        responsibility,
+        rules
+      });
+
+      res.json(profile);
+    } catch (error) {
+      console.error("Error updating canon profile:", error);
+      res.status(500).json({ message: "Canon Profile 수정에 실패했습니다." });
+    }
+  });
+
+  // DELETE Canon Profile
+  app.delete('/api/admin/canon-profiles/:id', requireMasterAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteCanonProfile(id);
+      res.json({ message: "Canon Profile이 삭제되었습니다." });
+    } catch (error) {
+      console.error("Error deleting canon profile:", error);
+      res.status(500).json({ message: "Canon Profile 삭제에 실패했습니다." });
+    }
+  });
+
+  // ========================================
+  // Tone Profile Management APIs
+  // ========================================
+
+  // GET all Tone Profiles
+  app.get('/api/admin/tone-profiles', requireMasterAdmin, async (req, res) => {
+    try {
+      const profiles = await storage.getAllToneProfiles();
+      res.json(profiles);
+    } catch (error) {
+      console.error("Error fetching tone profiles:", error);
+      res.status(500).json({ message: "Tone Profile 조회에 실패했습니다." });
+    }
+  });
+
+  // GET single Tone Profile
+  app.get('/api/admin/tone-profiles/:id', requireMasterAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const profile = await storage.getToneProfile(id);
+      
+      if (!profile) {
+        return res.status(404).json({ message: "Tone Profile을 찾을 수 없습니다." });
+      }
+
+      res.json(profile);
+    } catch (error) {
+      console.error("Error fetching tone profile:", error);
+      res.status(500).json({ message: "Tone Profile 조회에 실패했습니다." });
+    }
+  });
+
+  // POST create Tone Profile
+  app.post('/api/admin/tone-profiles', requireMasterAdmin, async (req, res) => {
+    try {
+      const { name, description, speakingStyle, intensity, emotionalExpression, humorEnabled, humorStyles, toneRules } = req.body;
+
+      if (!name || !description || !speakingStyle || intensity === undefined || !emotionalExpression) {
+        return res.status(400).json({ message: "필수 필드가 누락되었습니다." });
+      }
+
+      const profile = await storage.createToneProfile({
+        name,
+        description,
+        speakingStyle,
+        intensity,
+        emotionalExpression,
+        humorEnabled: humorEnabled || false,
+        humorStyles: humorStyles || [],
+        toneRules: toneRules || {}
+      });
+
+      res.status(201).json(profile);
+    } catch (error) {
+      console.error("Error creating tone profile:", error);
+      res.status(500).json({ message: "Tone Profile 생성에 실패했습니다." });
+    }
+  });
+
+  // PATCH update Tone Profile
+  app.patch('/api/admin/tone-profiles/:id', requireMasterAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const { name, description, speakingStyle, intensity, emotionalExpression, humorEnabled, humorStyles, toneRules } = req.body;
+
+      const profile = await storage.updateToneProfile(id, {
+        name,
+        description,
+        speakingStyle,
+        intensity,
+        emotionalExpression,
+        humorEnabled,
+        humorStyles,
+        toneRules
+      });
+
+      res.json(profile);
+    } catch (error) {
+      console.error("Error updating tone profile:", error);
+      res.status(500).json({ message: "Tone Profile 수정에 실패했습니다." });
+    }
+  });
+
+  // DELETE Tone Profile
+  app.delete('/api/admin/tone-profiles/:id', requireMasterAdmin, async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteToneProfile(id);
+      res.json({ message: "Tone Profile이 삭제되었습니다." });
+    } catch (error) {
+      console.error("Error deleting tone profile:", error);
+      res.status(500).json({ message: "Tone Profile 삭제에 실패했습니다." });
     }
   });
 

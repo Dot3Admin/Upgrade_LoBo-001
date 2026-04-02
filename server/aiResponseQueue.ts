@@ -74,7 +74,7 @@ class AIResponseQueue {
       // 필요한 모듈 임포트
       const { AgentOrchestrator } = await import('./agentOrchestrator');
       const storageModule = await import('./storage');
-      const { broadcastGroupChatMessage, broadcastGroupChatStatus } = await import('./index');
+      const { broadcastGroupChatMessage, broadcastGroupChatStatus } = await import('./broadcast');
       const { appendMessageToThread } = await import('./assistantManager');
       
       const orchestrator = AgentOrchestrator.getInstance();
@@ -120,8 +120,8 @@ class AIResponseQueue {
                 replyOrder: undefined
               });
               
-              // 🚀 SSE 브로드캐스트 (중요!)
-              broadcastGroupChatMessage(groupChatId, firstMessage);
+              // 🔧 V641.34: storage.createGroupChatMessage()가 내부에서 broadcast하므로 중복 제거
+              // 이전: broadcastGroupChatMessage(groupChatId, firstMessage);
               
               // 📝 Thread에 봇 메시지 추가
               try {
@@ -168,8 +168,8 @@ class AIResponseQueue {
                   replyOrder: undefined
                 });
                 
-                // 🚀 SSE 브로드캐스트 (중요!)
-                broadcastGroupChatMessage(groupChatId, agentMessage);
+                // 🔧 V641.34: storage.createGroupChatMessage()가 내부에서 broadcast하므로 중복 제거
+                // 이전: broadcastGroupChatMessage(groupChatId, agentMessage);
                 
                 // 📝 Thread에 봇 메시지 추가
                 try {
@@ -200,7 +200,7 @@ class AIResponseQueue {
       
       // 오류 발생 시 typing_end 발송
       try {
-        const { broadcastGroupChatStatus } = await import('./index');
+        const { broadcastGroupChatStatus } = await import('./broadcast');
         await broadcastGroupChatStatus(groupChatId, 'typing_end');
         console.log(`[🚨 AI 큐 복구] typing_end 발송으로 오류 복구`);
       } catch (broadcastError) {

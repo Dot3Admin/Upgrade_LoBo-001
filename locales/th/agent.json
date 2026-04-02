@@ -1,0 +1,75 @@
+{
+  "list": {
+    "title": "รายชื่อตัวแทน",
+    "search": "ค้นหาตัวแทน",
+    "searchPlaceholder": "ค้นหาตามชื่อหรือคำอธิบายตัวแทน",
+    "noAgents": "ไม่มีตัวแทนที่พร้อมใช้งาน",
+    "noResults": "ไม่พบผลลัพธ์"
+  },
+  "category": {
+    "school": "โรงเรียน",
+    "professor": "อาจารย์",
+    "student": "นักเรียน",
+    "group": "กลุ่ม",
+    "feature": "ฟีเจอร์"
+  },
+  "info": {
+    "name": "ชื่อ",
+    "description": "คำอธิบาย",
+    "type": "ประเภท",
+    "manager": "ผู้จัดการ",
+    "organization": "องค์กร",
+    "documents": "เอกสาร",
+    "users": "ผู้ใช้",
+    "status": "สถานะ",
+    "settings": "การตั้งค่า"
+  },
+  "action": {
+    "create": "สร้างตัวแทน",
+    "edit": "แก้ไขตัวแทน",
+    "delete": "ลบตัวแทน",
+    "deleteConfirm": "คุณแน่ใจหรือไม่ว่าต้องการลบตัวแทนนี้?",
+    "deleteSuccess": "ลบตัวแทนแล้ว",
+    "deleteFailed": "ไม่สามารถลบตัวแทนได้"
+  },
+  "persona": {
+    "title": "แก้ไขบุคลิก",
+    "description": "กำหนดบุคลิกและรูปแบบการตอบสนองของตัวแทน",
+    "save": "บันทึก",
+    "cancel": "ยกเลิก",
+    "saveSuccess": "บันทึกบุคลิกแล้ว",
+    "saveFailed": "ไม่สามารถบันทึกบุคลิกได้"
+  },
+  "settings": {
+    "title": "การตั้งค่าโมเดลและการตอบกลับ",
+    "llmModel": "โมเดล LLM",
+    "chatbotType": "ประเภทแชทบอท",
+    "visibility": "การมองเห็น",
+    "webSearch": "ค้นหาเว็บ",
+    "saveSuccess": "บันทึกการตั้งค่าแล้ว",
+    "saveFailed": "ไม่สามารถบันทึกการตั้งค่าได้"
+  },
+  "icon": {
+    "title": "เปลี่ยนไอคอน",
+    "default": "ไอคอนเริ่มต้น",
+    "upload": "อัปโหลดรูปภาพ",
+    "select": "เลือกไอคอน",
+    "changeSuccess": "เปลี่ยนไอคอนแล้ว",
+    "changeFailed": "ไม่สามารถเปลี่ยนไอคอนได้"
+  },
+  "file": {
+    "title": "รายการไฟล์",
+    "upload": "อัปโหลดไฟล์",
+    "uploadSuccess": "อัปโหลดไฟล์แล้ว",
+    "uploadFailed": "ไม่สามารถอัปโหลดไฟล์ได้",
+    "delete": "ลบไฟล์",
+    "deleteSuccess": "ลบไฟล์แล้ว",
+    "deleteFailed": "ไม่สามารถลบไฟล์ได้",
+    "noFiles": "ไม่มีไฟล์ที่พร้อมใช้งาน"
+  },
+  "chat": "แชท",
+  "management": "การจัดการ",
+  "functionsSelect": "เลือกฟังก์ชัน",
+  "managementMode": "โหมดการจัดการ",
+  "generalChat": "แชททั่วไป"
+}

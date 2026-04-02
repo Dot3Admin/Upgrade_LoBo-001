@@ -5,7 +5,7 @@ import {
   ArrowLeft, Plus, Settings, MessageCircle, Folder, Link as LinkIcon,
   Home, Bell, Star, Heart, Mail, Phone, Calendar, Camera, Image, Music,
   Video, Book, FileText, Code, Database, Cloud, Lock, User, UserPlus,
-  Clock, Check, Download, Upload, Share2, Users, MessageSquare, Search, ChevronDown, LogOut
+  Clock, Check, Download, Upload, Share2, Users, MessageSquare, Search, ChevronDown, LogOut, Sparkles
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -462,6 +462,16 @@ export default function CardHome({
                 >
                   <User className="mr-2 h-4 w-4" />
                   계정 설정
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  className="cursor-pointer"
+                  onClick={() => {
+                    sessionStorage.setItem('previousPath', location);
+                    setLocation('/personalization');
+                  }}
+                >
+                  <Sparkles className="mr-2 h-4 w-4" />
+                  개인화 설정
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem

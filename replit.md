@@ -1,125 +1,77 @@
 # LoBo - University AI Chatbot System
 
 ## Overview
-LoBo is a Korean university AI chatbot system designed to provide intelligent assistance to students and faculty. It features a modern, mobile-first React frontend with real-time chat, document analysis, and comprehensive agent management. Built as a full-stack TypeScript application, LoBo aims to provide seamless multilingual support, advanced document handling, and personalized AI interactions for an enhanced educational experience. Key capabilities include advanced character orchestration for dynamic multi-agent debates, a "Canon Lock" mode for theologically strict responses, and an intuitive card-based home layout for navigation.
+LoBo is a full-stack TypeScript AI chatbot system designed for Korean universities. Its primary purpose is to provide intelligent, multilingual AI assistance to students and faculty, enhancing educational experiences through real-time chat, advanced document analysis, and a sophisticated RAG system. The project aims to optimize AI responsiveness, improve user satisfaction, and offer powerful administrative tools and analytics, including advanced agent management features like multi-agent debates and character orchestration, all presented via a modern, mobile-first React frontend.
 
 ## User Preferences
 Preferred communication style: Simple, everyday language.
 Performance optimization priority: Fast startup and responsive UI.
 
+### Work Scope Restriction
+-   **Primary work target**: SUMMON/CallNAsk (`/callnask/` path, `CallNAskUnified.tsx`, etc.)
+-   **Do not modify without explicit request**:
+    -   Group chat (`/group-chat/` path, `GroupChat.tsx`, etc.)
+    -   Embed mode (`/embed/` path, `EmbedChat.tsx`, etc.)
+-   All work, including improving chatbot response quality and adding features, applies only to SUMMON/CallNAsk.
+
 ## System Architecture
-### Frontend
-- **Framework**: React 18 with TypeScript, Vite.
-- **UI Toolkit**: Radix UI components styled with Tailwind CSS for responsive, mobile-first design.
-- **State Management**: TanStack Query.
-- **Routing**: Wouter.
-- **UI/UX Decisions**: Apple Messages-inspired chat UI, clean flat design for login and admin interfaces, adaptive color scheme, standardized modals, consistent button styling, and a Windows Phone Live Tile aesthetic for the card-based home layout with 3D flip animations and real-time message previews. Supports customizable grid-based card layouts, folder organization, shortcut cards, and drag-and-drop editing with comprehensive icon and color customization.
+### UI/UX Decisions
+The frontend, built with React, TypeScript, and Vite, uses Radix UI and Tailwind CSS for a responsive, mobile-first design inspired by Apple Messages. It features an adaptive color scheme, standardized components, a customizable card-based home layout, and mobile-optimized chat layouts supporting multi-character interactions and scenario mode with messenger-style bubbles, adhering to Apple Human Interface Guidelines.
 
-### Backend
-- **Runtime**: Node.js with Express.js (TypeScript, ES modules).
-- **Authentication**: Replit Auth with session-based authentication.
-- **File Processing**: Multer for file uploads (TXT, DOC, DOCX, PPT, PPTX, PDF). Tesseract OCR for scanned document text extraction.
-- **API Integration**: OpenAI GPT-4o, OpenAI Vision API (optional, for advanced image analysis).
-- **Data Flow**: OAuth user authentication, agent selection, OpenAI-powered message processing with context, AI-driven document analysis and storage, contextual response generation, and real-time state synchronization.
-- **Core Features**:
-    - **Agent System**: Category-based agents with custom icons/colors, multilingual support, and expertise-based @mention routing.
-    - **Chat Interface**: Real-time messaging, document integration, message reactions, notifications, and streaming responses. Supports 1:1 and group chats.
-    - **Document Processing**: AI summarization, key point extraction, full-text indexing, and agent-linked contextual responses. OCR support for scanned PDFs (Tesseract). Optional Vision API for advanced visual content analysis (diagrams, maps, charts).
-    - **Authentication & Authorization**: Role-based access control and secure session management.
-    - **Master Admin System**: Dashboard for system monitoring, user/agent/document/organization management, QA logs, and bulk operations.
-    - **Bulletin Board System**: Full bulletin board with role-based permissions. Board creation and editing restricted to admins (agent_admin, operation_admin, master_admin). Post creation restricted to admins, but post editing/deletion available to both post authors and admins. Regular users have read-only access. Integrated with card layout system for seamless board-to-card workflow.
-    - **Internationalization**: Full multilingual support for UI and AI responses with intelligent language detection.
-    - **Group Chat Management**: Participant notifications, user removal, and leave functionality.
-    - **AI Response Enhancement**: Advanced conversational diversity, context-aware personalized interactions, and robust handling of incomplete responses.
-    - **Knowledge Boundary System**: Intelligent response routing to assess agent expertise limits.
-    - **Multi-Turn Conversation System**: Sequential orchestration with duplicate response prevention, fingerprint-based cache, and fallback mechanisms.
-    - **User Profile System**: Comprehensive profile management for personalized, culturally-aware AI interactions.
-    - **Advanced Character Orchestration**: Includes interaction probabilities, mandatory cross-character mentions, writing style libraries, strong opposition system, and a two-stage anchor system for dynamic multi-agent debates.
-    - **Canon Lock Mode**: Ensures theologically strict responses rooted in biblical canon.
-    - **AI Character Recommendation**: Multi-language recommendations with diversity based on Era/Reality × Perspective/Stance × Role/Position, including "Ordinary Person Characters" across a 4-level maturity system.
-    - **Descriptive Persona Architecture**: Preserves character authenticity using a priority hierarchy (character_thinking > tone_relationship > tone_intensity), prohibited phrases, and tone audit logging.
-    - **Dynamic Dialogue Template v3**: Advanced conversational rhythm and emotional connectivity system for multi-character debates.
-    - **Scenario-Based Turn Management**: Combines static relationship matrices with dynamic scenario summaries (triggered at 4000 tokens) to enhance multi-agent conversations, integrating summarized context into AI prompts.
+### Technical Implementations
+The backend uses Node.js, Express.js (TypeScript), and Replit Auth.
+-   **Agent System**: Supports category-based, multilingual agents with customizability, expertise-based routing, multi-agent debates, and persona enforcement.
+-   **Chat Interface**: Provides real-time messaging, document integration, notifications, and streaming responses with dual LLM provider support.
+-   **Document Processing**: Includes AI summarization, key point extraction, full-text indexing, and OCR support.
+-   **Master Admin System**: Features a dashboard for system monitoring, user/agent/document/organization management, QA logs, and detailed analytics.
+-   **Internationalization**: Offers full multilingual support for UI and AI responses, including intelligent language detection and persona localization.
+-   **AI Response Enhancement**: Focuses on conversational diversity, context-aware personalization, robust multi-turn conversation handling, caching, and temporal context injection.
+-   **RAG System with Semantic Search**: Utilizes embedding-based vector search (PostgreSQL `pgvector`), hybrid search, token optimization, Smart TTL, and a One-Shot Adaptive RAG architecture with an Entity Profile database.
+-   **CallNAsk System**: Enables anonymous guest access, featuring Gemini-powered character auto-generation and a 3-stage fallback for answer retrieval using an Agentic RAG Architecture, including a debate system, multilingual UI, character name translation, a Visual Narrative System, and a Character Anonymization System.
+-   **SUMMON Engines**: Node-based search engine simulating a podcast studio with dynamic orchestration, and a Debate Engine for structured arguments, including Universal Watch Mode, role-based orchestration, anti-repetition logic, and Evidence-Grounded Casting Guard, with options for fanfic customization.
+-   **Knowledge Pool System**: Employs a Hybrid Knowledge Strategy with pre-chat batch search, Progressive Deep Search, and cross-user search result caching.
+-   **Citation System**: Provides Perplexity-style inline citations with non-streaming JSON responses and a link quality gate.
+-   **Intervention Engine**: A real-time correction system for inserting FactChecker or Host intervention turns.
+-   **Persona Orchestration**: Features dynamic mentioned persona extraction, inline objective summary, and "Persona Rampage Direct Injection" for LLM-generated titles and casual speech patterns.
+-   **Multi-Language Prompt Template System**: Supports ko/en/ja across all debate prompts with language-neutral output.
+-   **Long-Form Creative Fiction Engine**: A single-shot generation system for 8000+ character stories, designed for creative genres, bypassing debate rules, and featuring `기승전결` structure guidance. It includes explicit language enforcement and dialogue emphasis, utilizing real-time streaming for text display.
+-   **MyDelu Home Redesign**: Introduces a new stacked card interface for story creation with improved UX, including character input, genre selection, and plot preview.
+-   **AddCharacterDropdown System**: Replaces "나 추가" button with "인물 추가" dropdown supporting "나" (self), existing favorites list, and "+ 최애 추가" (create favorite character). Features progressive unlock gating (1 + floor(fanficsCreated/50)), unified localStorage structure (me/favorites/stats in myDeluPrefs), and reusable CharacterSettingsModal with mode='me'|'favorite'. Includes name validation (no parentheses), dynamic modal title, and 10-language i18n. `incrementTotalCreated()` is called on scenarioMutation.onSuccess.
+-   **Library Card Redesign (보관함)**: Features a no-border card design with role-based character chips, a complex genre string, and metadata display.
+-   **Special Character Handling System**: Enhances character replacement for self-insert ("나") and K-POP group characters, utilizing a K-POP database for member mapping and auto-expansion.
+-   **AI-Generated Title System (TG_v3)**: Standalone module with `generateTitle()` function, slot-based internationalization, length constraints, anti-enumeration, and anchor diversity rules. Includes Korean particle system and character placeholder replacement.
+-   **SSE Subscription ACK System (V661)**: Room-based SSE subscription using HTTP POST `/events/subscribe` with guards (`waitForClientId()`, `waitForSSEReady()`) to ensure connected state.
+-   **Content Disappearance Prevention System**: Three-layer defense including deferred library protection, useEffect recovery, and SSE failure fallback.
+-   **Streaming Mutation Guard (V673)**: Prevents data loss during active streaming by disabling 6 action buttons and blocking `handleManualSave`/`handleGoHomeWithCheck` functions using an `isStreamingActive` computed guard.
+-   **Streaming-to-DB Content Consistency (V670)**: Render-time `stripWebNovelHeader()` utility removes speaker headers prepended during DB save, applied only to non-streaming WebNovelContent renders.
+-   **First Chunk Fallback Timer (V661)**: 8-second safety timeout that forces `isStartingNewSession=false` and triggers refetch if no streaming chunk arrives.
+-   **Essential Cleanup Before Guards (V661)**: `scenarioMutation.onSuccess` always executes critical state cleanup before `isResettingRef` guard.
+-   **Streaming State Full Reset (V662)**: On Home navigation and new session start, all streaming state is fully reset to prevent stale keys from prior sessions.
+-   **Immediate FIRST_CHUNK Indicator OFF (V662)**: `setIsStartingNewSession(false)` and `setIsWaitingForResponse(false)` execute immediately at first chunk reception.
+-   **Session Isolation & SSE Reliability (V664)**: Fixes `setIsStreaming` ReferenceError, ensures `isResettingRef` reset, blocks V659 recovery during reset/new sessions, filters messages by `groupChatId` for new sessions, and pre-generates clientId for EventSource. Includes a 3-second refetch fallback on SSE subscription failure.
+-   **Streaming Key Transition Flicker Fix (V667)**: `V646.6 FINAL CLEANUP` clears ALL `streamingByKey` entries atomically when a DB message arrives, eliminating key-transition flicker.
+-   **Render-Phase Duplicate Suppression (V668)**: Suppresses `streamingMessage` immediately when DB message is already present in `displayedMessages` to achieve 0-frame transition.
+-   **Immediate Refetch on FinalMessage & HARD TIMEOUT UI Preservation (V669)**: `finalMessageReceived` handler triggers immediate `queryClient.refetchQueries()` to force DB message into `displayedMessages`, preventing a 3.3-second blank screen after streaming completion.
+-   **Featured Content Management System**: Admin-authenticated system for curating and showcasing fanfic examples. Features: DB schema extensions on `share_snapshots` (isFeatured, featuredOrder, featuredAt, featuredNote), session-based admin auth with bcrypt/plaintext fallback, public `/api/featured` endpoint, admin CRUD endpoints (`/api/admin/login`, `/api/admin/logout`, `/api/admin/featured/list`, `/api/admin/featured/set`), and `FeaturedBottomSheet` component in MyDeluHome with swipe-to-dismiss, localStorage "다시 안 보기" persistence, genre emoji mapping, and preview text sanitization. Uses `ADMIN_USERNAME` and `ADMIN_PASSWORD_HASH` secrets.
+-   **Web Novel Paragraph Formatting System (V684)**: Post-generation auto-validation and paragraph splitting for creative fiction. Features marker-aware splitting (respects `<<DIALOGUE>>`/`<<NARRATION>>` markers), Korean-aware sentence detection (handles 다/요/죠 endings), max 3 sentences or 380 chars per paragraph, mandatory dialogue/narration separation, and rhythm breaks. Includes prompt-side rules in fanficPromptBuilder.ts and v620CreativePrompt, plus post-processing auto-fix in searchClient.ts.
+-   **Alias Token System (v5)**: Appearance-order sequential A/B/C/D labeling for anonymous character display (no A3/A4 group notation). Korean particle auto-correction with lookbehind/lookahead (은→는, 이→가, 을→를, 과→와, 으로→로). Duplicate possessive pattern fix ("A의 A은" → "A는"). `collectTokensByAppearance()` preserves first-occurrence order from text.
+-   **Instant Share Preview (Pending Mode)**: SafeShareModal preview button navigates immediately via SPA (wouter `navigate`), storing fanfic data in sessionStorage. SharePage pending mode builds local casting board preview client-side while background-creating the share snapshot. On completion, `navigate(replace: true)` updates the URL to the real shareId. Error handling redirects to home on failure. Timing diagnostics: `[SHARE_PREVIEW][CLICK]`, `[SHARE_PREVIEW][PENDING_MODE]`, `[SHARE_PREVIEW][CREATE_START/OK/ERR]`, `[SHARE_PREVIEW][CLICK_TO_ENTRY]`.
 
-### Database
-- **ORM**: Drizzle ORM.
-- **Database**: PostgreSQL (Neon serverless).
-- **Session Storage**: PostgreSQL-based.
-- **Schema**: Supports users, agents, conversations, messages, documents, card folders, and card layouts.
+### System Design Choices
+The project uses PostgreSQL (Neon serverless) with Drizzle ORM. The database schema supports users, agents, conversations, messages, documents, card folders, card layouts, guest sessions, and guest analytics, including document embeddings and structured timeline data.
 
 ## External Dependencies
-- **OpenAI API**: For GPT-4o language models and Vision API (optional).
-- **Neon Database**: Serverless PostgreSQL hosting.
-- **Replit Auth**: Authentication service.
-- **TypeScript**: Primary development language.
-- **Drizzle ORM / Drizzle Kit**: Database interaction and migrations.
-- **Tailwind CSS**: Utility-first CSS framework.
-- **Radix UI**: Accessible UI component library.
-- **Lucide React**: Icon library.
-- **Tesseract OCR**: For scanned document text extraction (pytesseract, pdf2image).
-- **Poppler**: PDF to image conversion for OCR processing.
-
-## Recent Changes (November 2025)
-### OCR Integration
-- Added Tesseract OCR support for scanned PDF documents
-- Automatic detection of text-less PDF pages (< 50 characters)
-- Bilingual support (Korean + English)
-- Python packages: pytesseract, Pillow, pdf2image
-- System dependencies: tesseract, poppler
-
-### Vision API + Sharp Cost Optimization System (November 2025)
-- **Goal**: User-driven Vision API activation with 2-stage cost optimization (67-90% cost reduction)
-- **Architecture**: 
-  * Stage 1: Intelligent page selection (70% cost savings) - analyzes PDF pages to identify diagram-heavy content
-  * Stage 2: Sharp image optimization (90% cost savings) - resizes images to 512×512px before Vision API calls
-- **User Workflow**:
-  1. PDF upload → automatic diagram detection via `analyzeDocumentStructure()`
-  2. System recommends Vision API if diagrams detected (stored in `visionAnalysis` jsonb field)
-  3. User clicks "Vision API" button → triggers `/api/documents/:id/reprocess-vision`
-  4. Sharp optimizes images → Vision API processes → results merged with text analysis
-- **Cost Optimization**:
-  * Base cost: $0.00765 per high-detail image
-  * With Sharp optimization: $0.00255 per image (66.7% reduction)
-  * ROI example: 100 PDFs/month saves $31/month ($46→$15)
-- **Key Functions**:
-  * `analyzeDocumentStructure()`: Detects diagrams via text density analysis
-  * `optimizeImageForVision()`: Sharp-based image cropping and resizing (512×512px)
-  * `analyzeVisualContent()`: Converts PDF pages to images and calls Vision API
-- **Database Schema**:
-  * `documents.visionAnalysis` (jsonb): Stores {diagramCount, recommendVision, visionScore, estimatedCost, hasVisionProcessed}
-- **Frontend UI**:
-  * Vision analysis info card with diagram count and cost estimate
-  * "Vision API" button for user-triggered reprocessing
-  * Processing indicator and completion status
-- **Dependencies**: Sharp library (free, Apache 2.0 license) for image optimization
-- **Files Modified**: 
-  * `server/documentProcessor.ts`: Analysis and optimization functions
-  * `server/routes.ts`: Vision API reprocessing endpoint with duplicate prevention
-  * `client/src/pages/AgentManagement.tsx`: Vision analysis UI
-  * `shared/schema.ts`: visionAnalysis field
-  * `package.json`: Sharp dependency
-
-### RAG System Overhaul with Semantic Search (November 2025)
-- **Problem Solved**: Agents couldn't find uploaded documents with multilingual queries (e.g., "파리 메트로" couldn't find "Paris Metro.pdf")
-- **Solution**: Implemented embedding-based vector search using OpenAI text-embedding-3-large (3072 dimensions)
-- **Key Features**:
-  * PostgreSQL pgvector extension for vector similarity search
-  * Automatic embedding generation for all document chunks during upload
-  * Hybrid search combining keyword matching (40%) + semantic similarity (60%)
-  * Summary and metadata chunks for conceptual queries
-  * Multilingual query support (Korean queries find English documents and vice versa)
-  * **Token optimization**: Reduced search results (5→3), smaller chunks (800→500 chars), smart truncation (400 chars max)
-  * **Smart Truncation**: Preserves sentence boundaries (.!?。！？\n) with 50% minimum retention fallback to maintain answer quality
-- **Files Modified**:
-  * `shared/schema.ts`: Added `embedding` column (vector(3072)) to agentDocumentChunks
-  * `server/openai.ts`: Added `generateEmbedding()` function
-  * `server/documentProcessor.ts`: 
-    - `processDocument()`: Creates summary/metadata chunks (chunk_index -1, -2)
-    - `saveChunksToDatabase()`: Auto-generates embeddings for all chunks
-    - `searchDocumentChunks()`: Hybrid search with cosine similarity + smart truncation for token efficiency
-    - `smartTruncate()`: Language-aware sentence boundary detection for truncation
-    - Chunk generation: max_chunk_size reduced from 800 to 500 characters
-  * `server/migrate-embeddings.ts`: One-time migration script for existing chunks
-- **Performance**: ~$0.0003 per document for embeddings (OpenAI text-embedding-3-large)
-- **Test Results**: Korean query "파리 메트로" successfully retrieves English "Paris Metro.pdf" with semantic score 4.9/10
-- **Token Optimization**: Expected 70%+ reduction in context token usage while preserving complete sentences for answer quality
+-   **OpenAI API**: GPT-4o, Vision API, `text-embedding-3-large`, DALL-E 3.
+-   **Google Gemini API**: Gemini 2.5-pro, 2.5-flash, 2.0-flash, 2.0-flash-lite.
+-   **Google Cloud Vertex AI**: Imagen 3 (`imagen-3.0-generate-001`).
+-   **Neon Database**: Serverless PostgreSQL hosting.
+-   **Replit Auth**: Authentication service.
+-   **TypeScript**: Primary development language.
+-   **Drizzle ORM / Drizzle Kit**: Database interaction.
+-   **Tailwind CSS**: Utility-first CSS framework.
+-   **Radix UI**: Accessible UI component library.
+-   **Lucide React**: Icon library.
+-   **Tesseract OCR**: For scanned document text extraction.
+-   **Poppler**: For PDF to image conversion.
+-   **Sharp**: For image processing.
+-   **ua-parser-js**: For User-Agent parsing.

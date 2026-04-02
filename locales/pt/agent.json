@@ -1,0 +1,75 @@
+{
+  "list": {
+    "title": "Lista de Agentes",
+    "search": "Buscar Agentes",
+    "searchPlaceholder": "Buscar por nome ou descrição do agente",
+    "noAgents": "Nenhum agente disponível.",
+    "noResults": "Nenhum resultado encontrado."
+  },
+  "category": {
+    "school": "Escola",
+    "professor": "Professor",
+    "student": "Estudante",
+    "group": "Grupo",
+    "feature": "Recurso"
+  },
+  "info": {
+    "name": "Nome",
+    "description": "Descrição",
+    "type": "Tipo",
+    "manager": "Gerente",
+    "organization": "Organização",
+    "documents": "Documentos",
+    "users": "Usuários",
+    "status": "Status",
+    "settings": "Configurações"
+  },
+  "action": {
+    "create": "Criar Agente",
+    "edit": "Editar Agente",
+    "delete": "Excluir Agente",
+    "deleteConfirm": "Tem certeza de que deseja excluir este agente?",
+    "deleteSuccess": "O agente foi excluído.",
+    "deleteFailed": "Falha ao excluir o agente."
+  },
+  "persona": {
+    "title": "Editar Persona",
+    "description": "Configure a personalidade e o estilo de resposta do agente.",
+    "save": "Salvar",
+    "cancel": "Cancelar",
+    "saveSuccess": "A persona foi salva.",
+    "saveFailed": "Falha ao salvar a persona."
+  },
+  "settings": {
+    "title": "Configurações de Modelo e Resposta",
+    "llmModel": "Modelo LLM",
+    "chatbotType": "Tipo de Chatbot",
+    "visibility": "Visibilidade",
+    "webSearch": "Busca na Web",
+    "saveSuccess": "As configurações foram salvas.",
+    "saveFailed": "Falha ao salvar as configurações."
+  },
+  "icon": {
+    "title": "Alterar Ícone",
+    "default": "Ícones Padrão",
+    "upload": "Enviar Imagem",
+    "select": "Selecionar Ícone",
+    "changeSuccess": "O ícone foi alterado.",
+    "changeFailed": "Falha ao alterar o ícone."
+  },
+  "file": {
+    "title": "Lista de Arquivos",
+    "upload": "Enviar Arquivos",
+    "uploadSuccess": "Os arquivos foram enviados.",
+    "uploadFailed": "Falha ao enviar os arquivos.",
+    "delete": "Excluir Arquivo",
+    "deleteSuccess": "O arquivo foi excluído.",
+    "deleteFailed": "Falha ao excluir o arquivo.",
+    "noFiles": "Nenhum arquivo disponível."
+  },
+  "chat": "chat",
+  "management": "gerenciamento",
+  "functionsSelect": "Seleção de Função",
+  "managementMode": "Modo de Gerenciamento",
+  "generalChat": "Chat Geral"
+}

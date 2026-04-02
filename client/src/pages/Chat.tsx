@@ -81,7 +81,7 @@ export default function Chat() {
       <div className="min-h-screen bg-gray-50">
         <div className="flex items-center justify-center min-h-[50vh]">
           <div className="text-center korean-text">
-            <p className="text-muted-foreground">에이전트를 찾을 수 없습니다.</p>
+            <p className="text-muted-foreground">{t('error:general.agentNotFound')}</p>
           </div>
         </div>
       </div>

@@ -12,6 +12,7 @@ export interface Agent {
   reactionIntensity: number;   // 0~10: 리액션 강도 (camelCase)
   context?: ContextType;       // 사용 맥락 (선택)
   language?: string;           // 언어 (기본값: 'ko')
+  styles?: string[];           // 유머 스타일 (wit, wordplay, dry 등)
 }
 
 /**
@@ -232,6 +233,35 @@ function generateParams(humor: number, reaction: number, context: ContextType): 
 }
 
 /**
+ * 유머 스타일별 구체적인 예시 생성
+ */
+function getHumorStyleExamples(styles?: string[]): string {
+  if (!styles || styles.length === 0 || !styles.some(s => s)) {
+    return '';
+  }
+  
+  const examples: Record<string, string> = {
+    wit: '재치있는 반전',
+    wordplay: '언어유희',
+    reaction: '리액션',
+    dry: '무표정 유머',
+    self_deprecating: '자조적 유머',
+    goofy: '엉뚱한 유머',
+    pattern: '패턴 깨기',
+    wholesome: '따뜻한 유머'
+  };
+  
+  const selectedExamples = styles
+    .filter(s => s && examples[s])
+    .map(s => examples[s])
+    .slice(0, 2); // 최대 2개만
+  
+  if (selectedExamples.length === 0) return '';
+  
+  return `\n\n💡 사용할 유머 스타일:\n${selectedExamples.join('\n')}`;
+}
+
+/**
  * Production 모드 프롬프트 (초경량, ~100 토큰)
  */
 function buildProductionPrompt(
@@ -240,14 +270,25 @@ function buildProductionPrompt(
   reaction: number,
   context: ContextType
 ): string {
+  const styleExamples = getHumorStyleExamples(agent.styles);
+  
   return `
-🎚️ ⚡ 최우선 규칙: 유머 강도 ${adjustedHumor}/10 ⚡
+⚖️ **유머 적용 규칙 (Canon 책임 범위 내에서)**
 
-스타일: ${getCompactHumorStyle(adjustedHumor, context)}
-리액션: ${getCompactReactionStyle(reaction)}
-규칙: ${getContextRules(context)}
+⚡ 유머 강도 ${adjustedHumor}/10을 적용하세요 (단, 역할의 핵심 책임은 절대 포기하지 않음)
 
-⚠️ 위 유머 강도(${adjustedHumor}/10)를 반드시 모든 응답에 일관되게 적용하세요!
+${styleExamples}
+
+✅ **필수 적용 방식:**
+1. **역할의 핵심 책임을 먼저 수행** (예: 선생님→교육 방향 제시, 목사님→신앙 지침 제공)
+2. 책임 범위 **내에서** 유머를 자연스럽게 혼합
+3. 캐릭터 정체성과 **역할 책임을 유지**하면서 가벼운 톤 추가
+
+❌ **절대 금지:**
+- Canon 책임과 반대되는 제안에 동조 (예: "공부 하지 마", "교회 안 가도 돼")
+- 유머를 위해 역할의 핵심 책임을 포기
+
+⚠️ Canon의 역할 책임이 있다면 그것이 최우선입니다. 유머는 그 범위 내에서만 적용하세요!
 `.trim();
 }
 
@@ -262,7 +303,7 @@ function buildDevelopmentPrompt(
 ): string {
   return `
 ═══════════════════════════════════════════════════════════════
-🎚️ ⚡ 최우선 규칙: 유머 강도 설정 ${adjustedHumor}/10 ⚡
+🎚️ ⚖️ 유머 강도 설정 ${adjustedHumor}/10 (Canon 책임 범위 내)
 ═══════════════════════════════════════════════════════════════
 
 🎭 **유머 강도 ${adjustedHumor}/10**
@@ -276,12 +317,13 @@ ${getContextRules(context)}
 ${getSensitiveTopicsGuide(context)}
 
 ⚙️ **유머 답변 핵심 원칙:**
+- Canon 역할 책임이 있다면 그것을 먼저 수행하세요 (예: 선생님은 교육 방향 제시, 목사님은 신앙 지침 제공)
 - 질문의 본질을 놓치지 말고, 먼저 정확하게 답한 뒤 유머를 덧붙이세요
 - 유머는 따뜻하고 긍정적이어야 하며, 누구에게도 불쾌감을 주지 않아야 합니다
 - 실제 인물이나 브랜드 이름을 직접 언급하지 마세요
 - 사용자가 진지한 질문을 할 경우, 유머 강도에 맞게 톤을 자동으로 조절하세요
 
-⚠️ 중요: 위 유머 강도(${adjustedHumor}/10)를 반드시 모든 응답에 일관되게 적용하세요!
+⚠️ 중요: 위 유머 강도(${adjustedHumor}/10)를 Canon 책임 범위 내에서 일관되게 적용하세요!
 ═══════════════════════════════════════════════════════════════
 `;
 }

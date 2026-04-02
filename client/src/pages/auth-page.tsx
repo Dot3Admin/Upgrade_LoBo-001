@@ -1,9 +1,9 @@
 import { useState, useEffect } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { Settings, Globe, Eye, EyeOff, GraduationCap, UserCheck, Shield, User, ChevronDown } from "lucide-react";
+import { Settings, Globe, Eye, EyeOff, GraduationCap, UserCheck, Shield, User, ChevronDown, MessageCircle, BarChart3, Palette, Database } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -30,7 +30,7 @@ import FloatingChatWidget from "@/components/FloatingChatWidget";
 import { useToast } from "@/hooks/use-toast";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 import { useAuth } from "@/hooks/useAuth";
-import { useLocation } from "wouter";
+import { useLocation, Link } from "wouter";
 
 const createLoginSchema = (t: (key: string) => string) => z.object({
   username: z.string().min(1, t('auth.usernameRequired') || "Username is required"),
@@ -51,6 +51,59 @@ const languages: { code: 'ko' | 'en' | 'jp'; flag: string; name: string }[] = [
   { code: 'en', flag: '🇺🇸', name: 'English' },
   { code: 'jp', flag: '🇯🇵', name: '日本語' },
 ];
+
+interface CallNAskRoom {
+  id: number;
+  title: string;
+  embedCode: string;
+  callnaskConfig: { maxAgents: number };
+  isCallnaskTemplate: boolean;
+}
+
+function CallNAskRoomsDropdown() {
+  const [, setLocation] = useLocation();
+  const { toast } = useToast();
+  const [isCreating, setIsCreating] = useState(false);
+
+  const handleClick = async () => {
+    if (isCreating) return;
+    setIsCreating(true);
+    try {
+      const roomsResponse = await fetch('/api/callnask/rooms');
+      if (!roomsResponse.ok) throw new Error('Failed to load templates');
+      const rooms = await roomsResponse.json();
+      const templates = rooms.filter((room: any) => room.isCallnaskTemplate === true);
+      if (!templates || templates.length === 0) throw new Error('No templates available');
+      const defaultTemplate = templates[0];
+      const cloneResponse = await fetch(`/api/callnask/rooms/${defaultTemplate.id}/clone`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+      });
+      if (!cloneResponse.ok) throw new Error('Failed to create session');
+      const newRoom = await cloneResponse.json();
+      setLocation(`/callnask/${newRoom.embedCode}`);
+    } catch (err: any) {
+      toast({
+        title: '오류',
+        description: err.message || '세션 생성 중 오류가 발생했습니다.',
+        variant: 'destructive',
+      });
+      setIsCreating(false);
+    }
+  };
+
+  return (
+    <Button 
+      variant="outline" 
+      className="border-gray-300 hover:bg-gray-50 px-12 py-8 rounded-2xl shadow-lg hover:shadow-xl transition-all duration-300"
+      data-testid="button-summon"
+      onClick={handleClick}
+      disabled={isCreating}
+    >
+      <span className="text-4xl font-semibold">{isCreating ? '준비 중...' : 'myDelu'}</span>
+    </Button>
+  );
+}
 
 interface TestUser {
   id: string;
@@ -246,9 +299,24 @@ export default function AuthPage() {
   });
 
   // Handle redirect with useEffect to avoid hooks issue
+  // Support returnUrl from URL params or sessionStorage to redirect back to the original page after login
   useEffect(() => {
     if (user) {
-      if (user.username === "master_admin") {
+      // First check URL params, then fallback to sessionStorage
+      const urlParams = new URLSearchParams(window.location.search);
+      let returnUrl = urlParams.get('returnUrl');
+      
+      // Fallback to sessionStorage if URL param not present
+      if (!returnUrl) {
+        returnUrl = sessionStorage.getItem('authReturnUrl');
+      }
+      
+      // Clear sessionStorage after reading
+      sessionStorage.removeItem('authReturnUrl');
+      
+      if (returnUrl && returnUrl.startsWith('/')) {
+        setLocation(returnUrl);
+      } else if (user.username === "master_admin") {
         setLocation("/master-admin");
       } else {
         setLocation("/");
@@ -338,244 +406,32 @@ export default function AuthPage() {
          style={{ 
            background: 'linear-gradient(135deg, #667eea 0%, #764ba2 100%)'
          }}>
-      {/* Settings dropdown in top right */}
-      <div className="fixed top-4 right-4 z-50">
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button 
-              variant="outline" 
-              size="sm"
-              className="bg-white/10 border-white/20 text-white hover:bg-white/20"
-            >
-              <Settings className="w-4 h-4" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-48">
-            <div className="px-2 py-1">
-              <div className="text-sm text-muted-foreground mb-2">{t('auth.themeSettings')}</div>
-              <ThemeSelector />
-            </div>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
-      <div className="w-full max-w-md mx-auto">
-        {/* Main Login Card */}
-        <div className="bg-white rounded-3xl shadow-2xl overflow-hidden">
-          {/* Header Section */}
-          <div className="px-8 pt-12 pb-8 text-center">
-            <h1 className="text-3xl font-bold mb-2" style={{ color: '#2056DF' }}>
-              {t('auth.title')}
-            </h1>
-            <p className="text-gray-700 text-sm">
-              {t('auth.subtitle')}
-            </p>
-          </div>
-
-          {/* Form Section */}
-          <div className="px-8 pb-8">
-            <form onSubmit={(e) => {
-              console.log("폼 제출 이벤트");
-              loginForm.handleSubmit(onLogin)(e);
-            }} className="space-y-6">
-              
-              
-
-              {/* Username Field */}
-              <div>
-                <label className="block text-gray-500 text-sm mb-2">계정</label>
-                <input
-                  type="text"
-                  placeholder="계정/이메일 입력"
-                  className="w-full px-4 py-4 border-0 border-b-2 border-gray-200 bg-transparent text-gray-800 placeholder-gray-400 focus:border-blue-500 focus:outline-none transition-colors text-lg"
-                  {...loginForm.register("username")}
-                />
-                {loginForm.formState.errors.username && (
-                  <p className="text-sm text-red-500 mt-1">
-                    {loginForm.formState.errors.username.message}
-                  </p>
-                )}
-              </div>
-
-              {/* Password Field */}
-              <div>
-                <label className="block text-gray-500 text-sm mb-2">{t('auth.password')}</label>
-                <div className="relative">
-                  <input
-                    id="login-password"
-                    type={showPassword ? "text" : "password"}
-                    placeholder={t('auth.passwordPlaceholder')}
-                    className="w-full px-4 py-4 border-0 border-b-2 border-gray-200 bg-transparent text-gray-800 placeholder-gray-400 focus:border-blue-500 focus:outline-none transition-colors text-lg pr-12"
-                    {...loginForm.register("password")}
-                  />
-                  <button
-                    type="button"
-                    className="absolute right-0 top-1/2 transform -translate-y-1/2 p-2 text-gray-400 hover:text-gray-600"
-                    onClick={() => setShowPassword(!showPassword)}
-                  >
-                    {showPassword ? (
-                      <EyeOff className="h-5 w-5" />
-                    ) : (
-                      <Eye className="h-5 w-5" />
-                    )}
-                  </button>
-                </div>
-                {loginForm.formState.errors.password && (
-                  <p className="text-sm text-red-500 mt-1">
-                    {loginForm.formState.errors.password.message}
-                  </p>
-                )}
-              </div>
-
-              {/* Test User Selection */}
-              <div>
-                <label className="block text-gray-500 text-sm mb-2">테스트 사용자 선택</label>
-                <Select value={selectedTestUser} onValueChange={handleTestUserSelect}>
-                  <SelectTrigger className="w-full border-0 border-b-2 border-gray-200 bg-transparent rounded-none focus:border-blue-500 px-2 py-3">
-                    <SelectValue placeholder="사용자를 선택하세요" />
-                  </SelectTrigger>
-                  <SelectContent className="max-h-[400px]">
-                    {testUsers.map((user) => (
-                      <SelectItem key={user.id} value={user.id} className="py-3">
-                        <div className="flex flex-col gap-1">
-                          <div className="font-medium">
-                            {user.id}. {user.name} ({user.username})
-                          </div>
-                          <div className="text-xs text-gray-600 dark:text-gray-400">
-                            {user.email}
-                          </div>
-                          <div className="text-xs text-gray-500 dark:text-gray-500">
-                            {user.gender}, {user.age}세 | {user.religion} | {user.occupation}
-                          </div>
-                        </div>
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-
-              {/* Account Type */}
-              <div>
-                <label className="block text-gray-500 text-sm mb-4">{t('auth.demoAccounts')}</label>
-                <div className="grid grid-cols-3 gap-3">
-                  {/* 사용자계정 */}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedAccountType("student");
-                      loginForm.setValue("username", "user1082");
-                      loginForm.setValue("password", "student123");
-                      // 사용자 계정 자동 로그인
-                      setTimeout(() => {
-                        const formData = { username: "user1082", password: "student123" };
-                        onLogin(formData);
-                      }, 100);
-                    }}
-                    className={`p-4 rounded-xl border-2 transition-all duration-200 flex flex-col items-center space-y-2 ${
-                      selectedAccountType === "student" 
-                        ? "border-blue-500 bg-blue-50 text-blue-700" 
-                        : "border-gray-200 bg-gray-50 text-gray-600 hover:border-gray-300"
-                    }`}
-                  >
-                    <User className="w-6 h-6" />
-                    <span className="text-xs font-medium">사용자 계정</span>
-                  </button>
-
-                  {/* 운영자계정 */}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedAccountType("faculty");
-                      loginForm.setValue("username", "user1081");
-                      loginForm.setValue("password", "faculty123");
-                      // 운영자 계정 자동 로그인
-                      setTimeout(() => {
-                        const formData = { username: "user1081", password: "faculty123" };
-                        onLogin(formData);
-                      }, 100);
-                    }}
-                    className={`p-4 rounded-xl border-2 transition-all duration-200 flex flex-col items-center space-y-2 ${
-                      selectedAccountType === "faculty" 
-                        ? "border-blue-500 bg-blue-50 text-blue-700" 
-                        : "border-gray-200 bg-gray-50 text-gray-600 hover:border-gray-300"
-                    }`}
-                  >
-                    <Settings className="w-6 h-6" />
-                    <span className="text-xs font-medium">운영자 계정</span>
-                  </button>
-
-                  {/* 서비스 관리자계정 */}
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedAccountType("master");
-                      loginForm.setValue("username", "master_admin");
-                      loginForm.setValue("password", "MasterAdmin2024!");
-                      // 서비스 관리자 계정은 자동 로그인
-                      setTimeout(() => {
-                        const formData = { username: "master_admin", password: "MasterAdmin2024!" };
-                        onLogin(formData);
-                      }, 100);
-                    }}
-                    className={`p-4 rounded-xl border-2 transition-all duration-200 flex flex-col items-center space-y-2 ${
-                      selectedAccountType === "master" 
-                        ? "border-blue-500 bg-blue-50 text-blue-700" 
-                        : "border-gray-200 bg-gray-50 text-gray-600 hover:border-gray-300"
-                    }`}
-                  >
-                    <Shield className="w-6 h-6" />
-                    <span className="text-xs font-medium">
-                      서비스 관리자<br />계정
-                    </span>
-                  </button>
-                </div>
-              </div>
-
-              {/* Sign Up Button */}
-              <button
-                type="submit"
-                className="w-full bg-gradient-to-r from-blue-600 to-blue-700 text-white py-4 rounded-2xl font-semibold text-lg hover:from-blue-700 hover:to-blue-800 transition-all duration-200 shadow-lg"
-                disabled={loginMutation.isPending}
-              >
-                {loginMutation.isPending ? t('auth.loggingIn') : t('auth.loginButton')}
-              </button>
-
-              
-            </form>
-          </div>
-        </div>
-
-        
-
-        {/* Language Selection */}
-        <div className="flex justify-center mt-6">
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
+      <div className="w-full max-w-lg mx-auto">
+        {/* myDelu + Feed Buttons */}
+        <div className="bg-white rounded-3xl shadow-2xl overflow-hidden px-16 py-16">
+          <div className="flex flex-col items-center gap-4">
+            <CallNAskRoomsDropdown />
+            <Link href="/callnask/feed">
               <Button 
                 variant="outline" 
-                className="bg-white/10 border-white/20 text-white hover:bg-white/20 backdrop-blur-sm px-4 py-2"
+                className="border-gray-300 hover:bg-gray-50 px-12 py-8 rounded-2xl shadow-lg hover:shadow-xl transition-all duration-300"
+                data-testid="button-feed"
               >
-                <Globe className="w-4 h-4 mr-2" />
-                <span className="text-sm">{languages.find(lang => lang.code === language)?.name}</span>
+                <span className="text-4xl font-semibold">게시판</span>
               </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="center" className="w-[160px]">
-              {languages.map((lang) => (
-                <DropdownMenuItem
-                  key={lang.code}
-                  onClick={() => setLanguage(lang.code)}
-                  className={`cursor-pointer ${language === lang.code ? 'bg-accent' : ''}`}
-                >
-                  <span className="mr-2">{lang.flag}</span>
-                  <span>{lang.name}</span>
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
+            </Link>
+            <Link href="/admin/login">
+              <Button 
+                variant="outline" 
+                className="border-gray-300 hover:bg-gray-50 px-12 py-8 rounded-2xl shadow-lg hover:shadow-xl transition-all duration-300"
+                data-testid="button-admin-featured"
+              >
+                <span className="text-4xl font-semibold">샘플 공유 관리</span>
+              </Button>
+            </Link>
+          </div>
         </div>
       </div>
-
-      {/* Floating Chat Widget */}
-      <FloatingChatWidget embedCode="3f419167-ada2-4361-be9d-5d9dd9c0d60f" />
     </div>
   );
 }

@@ -1,0 +1,38 @@
+{
+  "general": {
+    "unknown": "Ocorreu um erro desconhecido.",
+    "network": "Ocorreu um erro de rede.",
+    "timeout": "A solicitação expirou.",
+    "unauthorized": "Acesso não autorizado.",
+    "forbidden": "Acesso proibido.",
+    "notFound": "O recurso solicitado não foi encontrado.",
+    "serverError": "Ocorreu um erro do servidor.",
+    "alreadyExists": "Já existe",
+    "agentUnauthorized": "Você não tem permissão para gerenciar este agente.",
+    "agentNotFound": "Agente não encontrado."
+  },
+  "validation": {
+    "required": "Este campo é obrigatório.",
+    "invalidFormat": "Formato inválido.",
+    "tooShort": "Muito curto.",
+    "tooLong": "Muito longo.",
+    "invalidEmail": "Formato de e-mail inválido.",
+    "invalidPassword": "Senha inválida."
+  },
+  "file": {
+    "tooLarge": "O arquivo é muito grande.",
+    "invalidType": "Tipo de arquivo não suportado.",
+    "uploadFailed": "Falha ao enviar o arquivo.",
+    "downloadFailed": "Falha ao baixar o arquivo.",
+    "deleteFailed": "Falha ao excluir o arquivo."
+  },
+  "auth": {
+    "loginRequired": "Login necessário.",
+    "sessionExpired": "A sessão expirou.",
+    "invalidCredentials": "Credenciais de login inválidas.",
+    "accountLocked": "A conta está bloqueada.",
+    "accountDisabled": "A conta está desativada."
+  },
+  "updateFailed": "Falha na atualização",
+  "languageUpdateFailed": "Falha ao atualizar as configurações de idioma."
+}

@@ -64,5 +64,69 @@
   "added": "님을 초대 목록에 추가했습니다.",
   "all": "전체",
   "logout": "로그아웃",
-  "loading": "로딩 중..."
+  "loading": "로딩 중...",
+  "stockPrediction": {
+    "title": "주가 예측",
+    "aiForecast": "AI & Crowd 통합 인사이트",
+    "aiTargetDesc": "이 목표가는 AI 알고리즘과 참여자들의 가중 평균하여 산출되었습니다.",
+    "expectedTarget": "예측 목표가:",
+    "prediction": "예측",
+    "odds": "배당률",
+    "betting": "배팅:",
+    "placePrediction": "예측 등록",
+    "completed": "완료!",
+    "insufficientBalance": "잔액 부족",
+    "maxBetMessage": "최대 {{max}} MANA까지 배팅 가능합니다.",
+    "minBet": "최소 배팅",
+    "minBetMessage": "최소 배팅 금액은 50 MANA입니다.",
+    "predictionCompleted": "예측 완료!",
+    "predictionRegistered": "{{ticker}} {{direction}} {{percent}}% 예측이 등록되었습니다.",
+    "up": "상승",
+    "down": "하락",
+    "error": "오류"
+  },
+  "anonymization": {
+    "title": "익명화 시스템",
+    "legalShield": "법적 보호 적용됨",
+    "anonymized": "익명화됨",
+    "original": "원본",
+    "gender": {
+      "male": "남성",
+      "female": "여성",
+      "other": "기타",
+      "unknown": "미지정"
+    },
+    "ageGroup": {
+      "child": "아동",
+      "teen": "청소년",
+      "20s": "20대",
+      "30s": "30대",
+      "40s": "40대",
+      "50s": "50대",
+      "60s": "60대",
+      "elderly": "노년",
+      "unknown": "미지정"
+    },
+    "occupation": {
+      "ceo": "CEO/경영진",
+      "employee": "직장인",
+      "student": "학생",
+      "professor": "교수/교사",
+      "doctor": "의료인",
+      "lawyer": "법조인",
+      "artist": "예술가",
+      "athlete": "운동선수",
+      "celebrity": "연예인",
+      "politician": "정치인",
+      "entrepreneur": "사업가",
+      "military": "군인",
+      "royal": "왕족",
+      "noble": "귀족",
+      "servant": "시종",
+      "unemployed": "무직",
+      "retired": "은퇴",
+      "other": "기타",
+      "unknown": "미지정"
+    }
+  }
 }

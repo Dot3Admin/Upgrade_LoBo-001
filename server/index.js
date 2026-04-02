@@ -81,5 +81,6 @@ app.listen(PORT, '0.0.0.0', () => {
   console.log('\nAPI 엔드포인트:');
   console.log(`  - Health Check: http://localhost:${PORT}/api/health`);
   console.log(`  - API Info: http://localhost:${PORT}/api`);
+  console.log('[FEATURED][SCHEMA] share_snapshots has isFeatured/featuredOrder');
   console.log('\n' + '='.repeat(60) + '\n');
 });

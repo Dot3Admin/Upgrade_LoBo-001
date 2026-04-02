@@ -5,11 +5,30 @@ import { fileURLToPath } from 'url';
 import { dirname } from 'path';
 import { db } from './db';
 import { agentDocumentChunks, documents } from '../shared/schema';
-import { eq } from 'drizzle-orm';
+import { eq, inArray, and, or, gt, isNull } from 'drizzle-orm';
 import { analyzeDocument, analyzePDFPageImage } from './openai';
+import { storage } from './storage';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
+
+// ============================================================
+// 🚫 Document Pipeline Feature Flag
+// ============================================================
+// When DOC_PIPELINE_ENABLED=false, document processing is disabled
+// to reduce deployment size (no libreoffice/tesseract/poppler needed)
+const DOC_PIPELINE_ENABLED = process.env.DOC_PIPELINE_ENABLED === 'true';
+
+export function isDocPipelineEnabled(): boolean {
+  return DOC_PIPELINE_ENABLED;
+}
+
+export class DocPipelineDisabledError extends Error {
+  constructor() {
+    super('Document processing is disabled in this deployment. Set DOC_PIPELINE_ENABLED=true to enable.');
+    this.name = 'DocPipelineDisabledError';
+  }
+}
 
 interface ProcessedDocument {
   text: string;
@@ -29,6 +48,15 @@ interface RAGChunk {
 }
 
 export async function processDocument(filePath: string, documentId: number, agentId: number, originalName?: string): Promise<{ success: boolean; chunks?: number; text?: string; analysis?: any; error?: string }> {
+  // Guard: Check if document pipeline is enabled
+  if (!DOC_PIPELINE_ENABLED) {
+    console.log(`[DocProcessor] ⛔ Document pipeline disabled (DOC_PIPELINE_ENABLED=${DOC_PIPELINE_ENABLED})`);
+    return { 
+      success: false, 
+      error: 'Document processing is disabled in this deployment. Contact administrator to enable.' 
+    };
+  }
+
   try {
     const startTime = Date.now();
     console.log(`\n${'='.repeat(80)}`);
@@ -378,6 +406,12 @@ export async function analyzeVisualContent(
     documentId?: number;
   } = {}
 ): Promise<string | null> {
+  // Guard: Check if document pipeline is enabled
+  if (!DOC_PIPELINE_ENABLED) {
+    console.log(`[Vision API] ⛔ Document pipeline disabled`);
+    return null;
+  }
+
   return new Promise((resolve, reject) => {
     const pythonScript = path.join(__dirname, 'document_processor', 'pdf_to_image.py');
     
@@ -504,6 +538,12 @@ export async function analyzePPTXVisualContent(
     documentId?: number;
   } = {}
 ): Promise<string | null> {
+  // Guard: Check if document pipeline is enabled (requires LibreOffice)
+  if (!DOC_PIPELINE_ENABLED) {
+    console.log(`[Vision PPT] ⛔ Document pipeline disabled (LibreOffice required)`);
+    return null;
+  }
+
   return new Promise((resolve, reject) => {
     const fileExtension = path.extname(originalName || '').toLowerCase();
     console.log(`[Vision PPT] Converting ${fileExtension} to images: ${originalName}`);
@@ -912,6 +952,12 @@ export async function extractAndAnalyzeImagesWithGrid(
     onProgress?: (step: string, details?: any) => void;
   } = {}
 ): Promise<{ success: boolean; visionResult?: string; pageDescriptions?: Record<number, string>; pageMapping?: any[]; error?: string }> {
+  // Guard: Check if document pipeline is enabled (requires LibreOffice/Python)
+  if (!DOC_PIPELINE_ENABLED) {
+    console.log(`[Vision Grid] ⛔ Document pipeline disabled`);
+    return { success: false, error: 'Document processing is disabled in this deployment.' };
+  }
+
   return new Promise(async (resolve, reject) => {
     console.log(`\n[Vision Grid] Starting image extraction and grid analysis: ${originalName}`);
     
@@ -1295,11 +1341,87 @@ export async function searchDocumentChunks(agentId: number, query: string, limit
   try {
     console.log(`[RAG Hybrid Search] Searching for agent ${agentId}, query: "${query.substring(0, 50)}..."`);
     
-    // Get all chunks for this agent
-    const allChunks = await db
-      .select()
-      .from(agentDocumentChunks)
-      .where(eq(agentDocumentChunks.agentId, agentId));
+    // 🎯 Canon Lock: RAG 검색 범위 제한으로 토큰 절감
+    const canonSettings = await storage.getAgentCanon(agentId);
+    let allChunks: any[];
+    
+    if (canonSettings?.sources && canonSettings.sources.length > 0) {
+      // Canon Lock 활성화: SQL에서 지정된 문서만 검색 (성능 최적화)
+      const allowedDocIds = canonSettings.sources.map(s => parseInt(s)).filter(id => !isNaN(id));
+      
+      if (allowedDocIds.length === 0) {
+        console.log(`[🔒 Canon Lock] No valid document IDs in canon sources`);
+        return [];
+      }
+      
+      console.log(`[🔒 Canon Lock] Limiting search to ${allowedDocIds.length} documents: [${allowedDocIds.join(', ')}]`);
+      
+      // JOIN documents to check both chunk.expiresAt and document.expiresAt
+      allChunks = await db
+        .select({
+          id: agentDocumentChunks.id,
+          documentId: agentDocumentChunks.documentId,
+          agentId: agentDocumentChunks.agentId,
+          chunkIndex: agentDocumentChunks.chunkIndex,
+          content: agentDocumentChunks.content,
+          keywords: agentDocumentChunks.keywords,
+          metadata: agentDocumentChunks.metadata,
+          embedding: agentDocumentChunks.embedding,
+          createdAt: agentDocumentChunks.createdAt,
+          expiresAt: agentDocumentChunks.expiresAt
+        })
+        .from(agentDocumentChunks)
+        .innerJoin(documents, eq(agentDocumentChunks.documentId, documents.id))
+        .where(
+          and(
+            eq(agentDocumentChunks.agentId, agentId),
+            inArray(agentDocumentChunks.documentId, allowedDocIds),
+            // 청크 또는 문서 레벨에서 만료 확인 (둘 다)
+            or(
+              isNull(agentDocumentChunks.expiresAt),
+              gt(agentDocumentChunks.expiresAt, new Date())
+            ),
+            or(
+              isNull(documents.expiresAt),
+              gt(documents.expiresAt, new Date())
+            )
+          )
+        );
+      
+      console.log(`[🔒 Canon Lock] Found ${allChunks.length} chunks from canon sources (만료되지 않음)`);
+    } else {
+      // Canon Lock 비활성화: 모든 문서 검색 (만료되지 않은 것만)
+      console.log(`[RAG Search] Canon Lock disabled - searching all documents`);
+      allChunks = await db
+        .select({
+          id: agentDocumentChunks.id,
+          documentId: agentDocumentChunks.documentId,
+          agentId: agentDocumentChunks.agentId,
+          chunkIndex: agentDocumentChunks.chunkIndex,
+          content: agentDocumentChunks.content,
+          keywords: agentDocumentChunks.keywords,
+          metadata: agentDocumentChunks.metadata,
+          embedding: agentDocumentChunks.embedding,
+          createdAt: agentDocumentChunks.createdAt,
+          expiresAt: agentDocumentChunks.expiresAt
+        })
+        .from(agentDocumentChunks)
+        .innerJoin(documents, eq(agentDocumentChunks.documentId, documents.id))
+        .where(
+          and(
+            eq(agentDocumentChunks.agentId, agentId),
+            // 청크 또는 문서 레벨에서 만료 확인 (둘 다)
+            or(
+              isNull(agentDocumentChunks.expiresAt),
+              gt(agentDocumentChunks.expiresAt, new Date())
+            ),
+            or(
+              isNull(documents.expiresAt),
+              gt(documents.expiresAt, new Date())
+            )
+          )
+        );
+    }
     
     if (allChunks.length === 0) {
       console.log('[RAG Hybrid Search] No chunks found for this agent');

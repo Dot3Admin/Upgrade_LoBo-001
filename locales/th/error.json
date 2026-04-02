@@ -1,0 +1,38 @@
+{
+  "general": {
+    "unknown": "เกิดข้อผิดพลาดที่ไม่ทราบสาเหตุ",
+    "network": "เกิดข้อผิดพลาดเครือข่าย",
+    "timeout": "คำขอหมดเวลา",
+    "unauthorized": "การเข้าถึงไม่ได้รับอนุญาต",
+    "forbidden": "การเข้าถึงถูกห้าม",
+    "notFound": "ไม่พบทรัพยากรที่ร้องขอ",
+    "serverError": "เกิดข้อผิดพลาดของเซิร์ฟเวอร์",
+    "alreadyExists": "มีอยู่แล้ว",
+    "agentUnauthorized": "คุณไม่มีสิทธิ์จัดการตัวแทนนี้",
+    "agentNotFound": "ไม่พบตัวแทน"
+  },
+  "validation": {
+    "required": "ต้องกรอกข้อมูลนี้",
+    "invalidFormat": "รูปแบบไม่ถูกต้อง",
+    "tooShort": "สั้นเกินไป",
+    "tooLong": "ยาวเกินไป",
+    "invalidEmail": "รูปแบบอีเมลไม่ถูกต้อง",
+    "invalidPassword": "รหัสผ่านไม่ถูกต้อง"
+  },
+  "file": {
+    "tooLarge": "ไฟล์มีขนาดใหญ่เกินไป",
+    "invalidType": "ประเภทไฟล์ไม่รองรับ",
+    "uploadFailed": "อัปโหลดไฟล์ล้มเหลว",
+    "downloadFailed": "ดาวน์โหลดไฟล์ล้มเหลว",
+    "deleteFailed": "ลบไฟล์ล้มเหลว"
+  },
+  "auth": {
+    "loginRequired": "ต้องเข้าสู่ระบบ",
+    "sessionExpired": "เซสชันหมดอายุ",
+    "invalidCredentials": "ข้อมูลเข้าสู่ระบบไม่ถูกต้อง",
+    "accountLocked": "บัญชีถูกล็อค",
+    "accountDisabled": "บัญชีถูกปิดใช้งาน"
+  },
+  "updateFailed": "การอัปเดตล้มเหลว",
+  "languageUpdateFailed": "ไม่สามารถอัปเดตการตั้งค่าภาษา"
+}

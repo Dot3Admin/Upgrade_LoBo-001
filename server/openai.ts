@@ -7,13 +7,28 @@ import { z } from "zod";
 import { buildHumorTonePrompt, type ContextType } from "./utils/HumorToneController.js";
 import { logOpenAIUsage } from "./utils/tokenLogger.js";
 import { searchDocumentChunks } from "./documentProcessor";
+import type { AgentHumor } from "@shared/schema";
+import { storage } from "./storage";
 
-// 사용자 요청으로 모든 모델을 GPT-4o로 변경 (안정성 및 성능 향상)
+// 🚫 OpenAI 비활성화 플래그 - SUMMON 전용 모드 (Gemini만 사용)
+export const OPENAI_DISABLED = !process.env.OPENAI_API_KEY && !process.env.OPENAI_KEY;
+
+if (OPENAI_DISABLED) {
+  console.log('[⚠️ OpenAI] API 키 없음 - OpenAI 기능 비활성화 (SUMMON 전용 모드)');
+  console.log('[⚠️ OpenAI] 임베딩, 이미지 생성, 대화 압축 등 OpenAI 기능 사용 불가');
+}
+
+// OpenAI 클라이언트는 항상 생성 (API 키 없어도 객체 생성 가능, 호출 시에만 에러)
 const openai = new OpenAI({ 
-  apiKey: process.env.OPENAI_API_KEY || process.env.OPENAI_KEY || ""
+  apiKey: process.env.OPENAI_API_KEY || process.env.OPENAI_KEY || "disabled"
 });
 
 export async function generateEmbedding(text: string): Promise<number[]> {
+  if (OPENAI_DISABLED) {
+    console.log('[⚠️ OpenAI] 임베딩 비활성화 - 빈 벡터 반환');
+    return new Array(3072).fill(0); // text-embedding-3-large 차원
+  }
+  
   try {
     const response = await openai.embeddings.create({
       model: 'text-embedding-3-large',
@@ -30,10 +45,16 @@ export async function generateEmbedding(text: string): Promise<number[]> {
 
 // 🤖 관계 매트릭스를 위한 구조화 출력 OpenAI 클라이언트 팩토리
 export function getOpenAIClient(): OpenAI {
+  if (OPENAI_DISABLED) {
+    console.log('[⚠️ OpenAI] getOpenAIClient - OpenAI 비활성화 상태');
+    throw new Error('OpenAI API is disabled. Please use SUMMON (Gemini-based) features instead.');
+  }
+  
   const apiKey = process.env.OPENAI_API_KEY || process.env.OPENAI_KEY || "";
   
   if (!apiKey) {
-    throw new Error("OpenAI API key is required for relationship matrix generation");
+    console.log('[⚠️ OpenAI] getOpenAIClient - API 키 없음');
+    throw new Error('OpenAI API key is required. Please set OPENAI_API_KEY environment variable.');
   }
 
   // Azure OpenAI 지원 (환경변수로 선택 가능)
@@ -63,6 +84,11 @@ export async function generateStructuredResponse<T>(
   schemaName: string = "StructuredOutput",
   maxTokens: number = 400
 ): Promise<T> {
+  if (OPENAI_DISABLED) {
+    console.log('[⚠️ OpenAI] generateStructuredResponse 비활성화 - 에러 발생');
+    throw new Error('OpenAI API is disabled. This feature requires OpenAI.');
+  }
+  
   const client = getOpenAIClient();
   
   try {
@@ -204,24 +230,121 @@ function validateAndFixMarkdownTable(text: string): string {
   return text;
 }
 
-// 🧹 리듬태그 제거 함수 (사용자에게 보이지 않도록)
+// 🎭 지문을 이모티콘으로 변환하는 함수
 export function removeRhythmTags(text: string): string {
-  // 알려진 리듬태그 목록 (characterPatternGenerator.ts에서 사용되는 태그들)
-  const rhythmTags = [
-    '회상', '강조', '머뭇거리며', '인용', '결의', '정정', '경고',
-    '다짐', '원칙', '반복', '호기심', '정적', '비유', '긴장',
-    '안도', '격분', '차분', '당황', '미소', '한숨', '웃음',
-    '눈물', '떨림', '침묵', '속삭임', '외침', '탄식', '감탄',
-    '의문', '확신', '주저', '망설임', '결단', '각오', '분노',
-    '슬픔', '기쁨', '놀람', '두려움', '희망', '절망', '후회',
-    '그리움', '미안', '감사', '존경', '경멸', '동정', '연민'
-  ];
+  // 지문 → 이모티콘 매핑
+  const stageDirectionToEmoji: Record<string, string> = {
+    // 생각 및 고민
+    '생각에 잠기며': '🤔',
+    '조금 생각에 잠기며': '🤔',
+    '깊이 생각하며': '🤔',
+    '고민하며': '🤔',
+    '머뭇거리며': '🤔',
+    '주저': '🤔',
+    '망설임': '🤔',
+    
+    // 기쁨 및 미소
+    '미소': '😊',
+    '미소 지으며': '😊',
+    '미소를 지으며': '😊',
+    '웃으며': '😄',
+    '웃음': '😄',
+    '기쁨': '😊',
+    '기쁘게': '😊',
+    '즐겁게': '😄',
+    
+    // 슬픔
+    '슬픔': '😢',
+    '슬프게': '😢',
+    '슬픈 표정으로': '😢',
+    '눈물': '😢',
+    '눈물을 흘리며': '😢',
+    '한숨': '😔',
+    '한숨을 쉬며': '😔',
+    
+    // 놀람
+    '놀람': '😮',
+    '놀라며': '😮',
+    '놀란 표정으로': '😮',
+    '깜짝 놀라며': '😲',
+    
+    // 동의 및 긍정
+    '고개를 끄덕이며': '👍',
+    '고개 끄덕이며': '👍',
+    '끄덕이며': '👍',
+    '확신': '💪',
+    '결의': '💪',
+    '결단': '💪',
+    '다짐': '💪',
+    '각오': '💪',
+    
+    // 부정
+    '고개를 저으며': '🙅',
+    '고개 저으며': '🙅',
+    
+    // 감정 표현
+    '분노': '😠',
+    '화나며': '😠',
+    '격분': '😡',
+    '두려움': '😨',
+    '두렵게': '😨',
+    '떨림': '😰',
+    '당황': '😳',
+    '당황하며': '😳',
+    '걱정스럽게': '😟',
+    '걱정하며': '😟',
+    
+    // 진지함
+    '진지하게': '😐',
+    '진지한 표정으로': '😐',
+    '차분': '😌',
+    '차분하게': '😌',
+    '침묵': '🤐',
+    
+    // 회상 및 생각
+    '회상': '💭',
+    '회상하며': '💭',
+    '기억하며': '💭',
+    '추억하며': '💭',
+    
+    // 기타 표현
+    '강조': '❗',
+    '외침': '📢',
+    '속삭임': '🤫',
+    '탄식': '😔',
+    '감탄': '✨',
+    '안도': '😌',
+    '희망': '🌟',
+    '절망': '😞',
+    '후회': '😔',
+    '그리움': '💭',
+    '미안': '🙏',
+    '감사': '🙏',
+    '존경': '🙇',
+    '경멸': '😒',
+    '동정': '😥',
+    '연민': '😥',
+    
+    // 리듬 태그
+    '인용': '💬',
+    '정정': '✏️',
+    '경고': '⚠️',
+    '원칙': '📌',
+    '반복': '🔄',
+    '호기심': '🤨',
+    '정적': '...',
+    '비유': '🌟',
+    '긴장': '😰',
+    '의문': '❓'
+  };
   
-  // 각 리듬태그에 대해 제거
   let result = text;
-  for (const tag of rhythmTags) {
-    const pattern = new RegExp(`\\(${tag}\\)\\s*`, 'g');
-    result = result.replace(pattern, '');
+  
+  // 각 지문에 대해 이모티콘으로 변환
+  for (const [stageDirection, emoji] of Object.entries(stageDirectionToEmoji)) {
+    // 괄호로 감싸진 지문 찾기: (조금 생각에 잠기며), (미소 지으며) 등
+    const pattern = new RegExp(`\\(${stageDirection.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\)\\s*`, 'g');
+    result = result.replace(pattern, emoji ? emoji + ' ' : '');
   }
   
   return result.trim();
@@ -230,6 +353,7 @@ export function removeRhythmTags(text: string): string {
 export interface ChatResponse {
   message: string;
   usedDocuments: Array<{ filename: string; content: string }>;
+  sources?: Array<{ title: string; url: string }>;
 }
 
 export interface DocumentAnalysis {
@@ -250,13 +374,14 @@ export interface MultiAgentChatResponse {
 
 // 🧠 지식 경계 점검 시스템 인터페이스
 export interface KnowledgeBoundaryCheck {
-  mode: "answer" | "unknown";
+  mode: "answer" | "unknown" | "search_required";
   coverage: number;
   consistency: number;
   certainty: number;
   world_guard: "in" | "out";
   needs_clarification: boolean;
   reason: string;
+  forceWebSearch?: boolean; // 본인/가족 관련 논란 → Google Search 강제
 }
 
 // 🚀 배치 지식 경계 점검 인터페이스
@@ -485,16 +610,145 @@ export async function checkKnowledgeBoundary(
   userQuestion: string,
   agentName: string,
   agentDescription: string,
-  contextInfo?: string
+  contextInfo?: string,
+  knowledgeDomain?: string | null,
+  agentCategory?: string | null
 ): Promise<KnowledgeBoundaryCheck> {
+  // OpenAI 비활성화 시 기본 응답 반환 (답변 가능으로 처리)
+  if (OPENAI_DISABLED) {
+    console.log('[⚠️ OpenAI] checkKnowledgeBoundary 비활성화 - 기본 answer 모드 반환');
+    return {
+      mode: "answer",
+      coverage: 1.0,
+      consistency: 1.0,
+      certainty: 1.0,
+      world_guard: "in",
+      needs_clarification: false,
+      reason: "OpenAI 비활성화 - 기본 answer 모드"
+    };
+  }
+  
   try {
+    // 🔑 논란 키워드 직접 체크 (LLM 판단 전 우선 확인)
+    const controversyKeywords = [
+      "의혹", "스캔들", "논란", "불화설", "조작", "비리", "불법", 
+      "수사", "재판", "기소", "검찰", "구속", "고발", "폭로", 
+      "체포", "압수수색", "특검", "고소", "소송"
+    ];
+    
+    const hasControversyKeyword = controversyKeywords.some(keyword => userQuestion.includes(keyword));
+    
+    if (hasControversyKeyword) {
+      console.log(`[🚨 논란 키워드 감지] ${agentName}: 키워드 기반 강제 검색 실행`);
+      return {
+        mode: "search_required", // 특수 모드: 검색 강제
+        coverage: 0.5,
+        consistency: 0.5,
+        certainty: 0.5,
+        world_guard: "in",
+        needs_clarification: false,
+        reason: "논란 키워드 감지 - Google Search 필수",
+        forceWebSearch: true
+      };
+    }
+    
+    // 🧠 지식 영역 제약이 있으면 LLM으로 체크 (우선순위 높음)
+    if (knowledgeDomain && knowledgeDomain.trim()) {
+      console.log(`[🧠 지식 영역 체크] ${agentName}: "${knowledgeDomain}" vs "${userQuestion.slice(0, 50)}..."`);
+      
+      const domainCheckPrompt = `캐릭터 "${agentName}"의 전문 지식 영역: "${knowledgeDomain}"
+
+질문: "${userQuestion}"
+
+**🚨 판단 규칙 (우선순위 순서 - 위에서 아래로):**
+
+**1. 개인적 전기 사실** (출생지, 학력, 경력, 가족 구성, 나이 등 객관적 사실)
+→ mode="answer"
+- 예: "어디서 태어났나요?", "학력이 어떻게 되나요?", "가족은 어떻게 되나요?"
+
+**2. 본인/가족/측근 관련 논란/스캔들/의혹** (키워드 필수!)
+→ mode="search_for_facts"
+- **필수 조건**: 질문에 다음 논란 키워드가 **명시적으로** 포함되어야 함:
+  "의혹", "스캔들", "논란", "불화설", "조작", "비리", "불법", "수사", "재판", "기소", "검찰", "구속", "고발", "폭로"
+- ✅ 예: "도이치모터스 주가 조작 의혹", "라커룸 불화설", "가족 스캔들"
+- ❌ 반례 (일반 질문 - answer로 처리):
+  - "공식 입장 알려주세요" → 논란 키워드 없음 → answer
+  - "생각은 어떠신가요?" → 논란 키워드 없음 → answer
+  - "어떻게 대응하셨나요?" → 논란 키워드 없음 → answer
+- **핵심**: 논란 키워드가 질문에 **명확히 포함**되어야만 search_for_facts!
+
+**3. 전문 지식 영역과 직접 관련**
+→ mode="answer"
+- "경제 정책" 전문가 → "경제 전망", "물가", "금리" 등
+- "한국 정치" 전문가 → "선거", "국회", "정당", "정책", "특검", "검찰", "법무부" 등
+- "미술, 디자인" 전문가 → "미술 작품", "디자인 트렌드", "전시회" 등
+
+**4. 전문 영역 외 일반 주제** (본인과 무관)
+→ mode="refuse_out_of_domain"
+- "미술, 디자인" 전문가 → "경제 정책", "의학 진단", "요리법" 등
+- "경제 정책" 전문가 → "의학 진단", "법률 자문", "요리법" 등
+
+**핵심 원칙:**
+- **규칙 2가 최우선!** 본인/가족/측근 관련 논란은 전문 영역 상관없이 search_for_facts
+- 본인 관련 의혹은 "경제 전문가가 아니라서 거절"이 아니라 "사실 확인 필요"로 처리
+- 의심스러우면 본인 관련인지 먼저 확인 → 맞으면 search_for_facts
+
+JSON 출력:
+{
+  "mode": "answer" | "search_for_facts" | "refuse_out_of_domain",
+  "reason": "짧은 사유"
+}`;
+
+      const domainResponse = await openai.chat.completions.create({
+        model: "gpt-4o-mini",
+        messages: [
+          { role: 'system', content: domainCheckPrompt },
+          { role: 'user', content: userQuestion }
+        ],
+        response_format: { type: "json_object" },
+        max_tokens: 120,
+        temperature: 0.2,
+      });
+
+      const domainResult = JSON.parse(domainResponse.choices[0].message.content || '{}');
+      
+      // 🔍 본인/가족 관련 논란 → Google Search 강제 호출
+      if (domainResult.mode === "search_for_facts") {
+        console.log(`[🔍 사실 확인 필요] ${agentName}: ${domainResult.reason}`);
+        return {
+          mode: "search_required", // 특수 모드: 검색 강제
+          coverage: 0.5,
+          consistency: 0.5,
+          certainty: 0.5,
+          world_guard: "in", // 검색 가능
+          needs_clarification: false,
+          reason: domainResult.reason || "본인 관련 논란 - 사실 확인 필요"
+        };
+      }
+      
+      if (domainResult.mode === "refuse_out_of_domain") {
+        console.log(`[❌ 지식 영역 밖] ${agentName}: ${domainResult.reason}`);
+        return {
+          mode: "unknown",
+          coverage: 0.0,
+          consistency: 0.0,
+          certainty: 0.0,
+          world_guard: "out",
+          needs_clarification: false,
+          reason: domainResult.reason || "전문 영역 밖 질문"
+        };
+      }
+      
+      console.log(`[✅ 지식 영역 내] ${agentName}: ${domainResult.reason}`);
+    }
+    
     // 캐릭터별 시대적 컷오프 추출
     const characterEra = extractCharacterEra(agentName, agentDescription);
     console.log(`[🕰️ 시대 추출] ${agentName}: "${characterEra}" (desc: ${agentDescription})`);
     
-    // 🎬 현대 캐릭터는 지식 경계 우회 (2020년대 = 모든 현대 정보 허용)
+    // 🎬 현대 캐릭터는 시대 경계 우회 (2020년대 = 모든 현대 정보 허용)
     if (characterEra.includes('현대') || characterEra.includes('2020') || characterEra.includes('21세기')) {
-      console.log(`[✅ 현대 캐릭터] ${agentName}: 지식 경계 검사 우회 (모든 현대 정보 허용)`);
+      console.log(`[✅ 현대 캐릭터] ${agentName}: 시대 경계 검사 우회 (모든 현대 정보 허용)`);
       return {
         mode: "answer",
         coverage: 0.9,
@@ -802,18 +1056,18 @@ interface DecodingProfile {
 }
 
 // 🎯 에이전트별 맞춤형 디코딩 파라미터 생성 (일관성 최적화)
-function generateDecodingProfile(agentName: string, chatbotType: string, humorLevel: number = 5): DecodingProfile {
-  // 🎚️ 유머 레벨에 따른 temperature 동적 조정
-  // 유머 0: 0.7 (진지하고 일관된)
-  // 유머 5: 1.0 (기본)
-  // 유머 10: 1.3 (매우 창의적이고 유머러스)
-  const humorTemperature = 0.7 + (humorLevel / 10) * 0.6; // 0.7 ~ 1.3 범위
-  console.log(`[🎚️ HUMOR TEMP] ${agentName}: humorLevel=${humorLevel} → temperature=${humorTemperature.toFixed(2)}`);
+function generateDecodingProfile(agentName: string, chatbotType: string, agentHumor?: AgentHumor | null): DecodingProfile {
+  // 🎚️ 유머 설정에 따른 temperature 동적 조정
+  // 유머 비활성화: 0.7 (진지하고 일관된)
+  // 유머 활성화: 1.0 (창의적이고 유머러스)
+  const humorEnabled = agentHumor?.enabled ?? false;
+  const humorTemperature = humorEnabled ? 1.0 : 0.7;
+  console.log(`[🎚️ HUMOR TEMP] ${agentName}: enabled=${humorEnabled} → temperature=${humorTemperature.toFixed(2)}`);
   
   // 🔄 최적화된 기본값 - Self-Consistency 강화용
   let baseProfile: DecodingProfile = {
-    temperature: humorTemperature, // 유머 레벨에 따라 동적 조정
-    top_p: 0.85 + (humorLevel / 10) * 0.1, // 0.85 ~ 0.95 범위 (유머 레벨 높을수록 다양한 선택)
+    temperature: humorTemperature, // 유머 설정에 따라 동적 조정
+    top_p: humorEnabled ? 0.95 : 0.85, // 유머 활성화 시 더 다양한 선택
     presence_penalty: 0.2, // 0.1 → 0.2로 높여서 반복 패턴 억제
     frequency_penalty: 0.15 // 0.1 → 0.15로 높여서 동일 표현 반복 억제
   };
@@ -1159,7 +1413,7 @@ function buildLightweightPrompt(
 }
 
 // 🔄 페르소나 OS: 캐릭터별 고유성 강화 시스템 프롬프트
-function buildPersonaSystemPrompt(
+async function buildPersonaSystemPrompt(
   agentName: string,
   agentDescription: string,
   speechStyle: string,
@@ -1170,10 +1424,23 @@ function buildPersonaSystemPrompt(
   detectedAgentLanguage?: string,
   languageLevel?: number | null,
   userProfile?: UserProfile,
-  humorLevel: number = 5,
+  agentHumor?: AgentHumor | null,
   reactionIntensity: number = 5,
-  context: ContextType = 'general'
-): string {
+  context: ContextType = 'general',
+  agentId?: number
+): Promise<string> {
+  
+  // 🎯 buildCharacterPersona() 결과 감지: 완전한 프롬프트가 전달된 경우
+  // Non-Negotiable Tone Rules, Canon, Style, Relation이 모두 포함된 경우 그대로 사용
+  const isCompletePersona = additionalPrompt.includes('NON-NEGOTIABLE TONE RULES') || 
+                            additionalPrompt.includes('🎭 당신의 본질 (Character Core Identity)') ||
+                            additionalPrompt.length > 2000; // 매우 긴 프롬프트는 buildCharacterPersona 결과로 간주
+  
+  if (isCompletePersona) {
+    console.log(`[🎯 OpenAI Prompt] ${agentName}: 완전한 프롬프트 사용 (buildCharacterPersona 결과, ${additionalPrompt.length}자)`);
+    console.log(`[🎯 OpenAI Prompt Preview] ${additionalPrompt.slice(0, 500)}...`);
+    return additionalPrompt;
+  }
   
   // ⚡ 범용 LLM 감지: 경량 프롬프트 사용
   const isGeneralLLM = agentName.includes('범용 LLM') || 
@@ -1184,9 +1451,58 @@ function buildPersonaSystemPrompt(
     return buildLightweightPrompt(agentName, agentDescription, additionalPrompt);
   }
   
-  // 🎭 캐릭터별 고유 보이스프린트 생성
-  const voiceprint = generateVoiceprint(agentName, speechStyle);
-  const coreBeliefs = generateCoreBeliefs(agentName, agentDescription);
+  // 🔒 Canon Lock 설정 먼저 로드 (다른 프로파일 로드 여부 결정)
+  let canonLockSettings: any = null;
+  
+  if (agentId) {
+    try {
+      canonLockSettings = await storage.getAgentCanon(agentId);
+      if (canonLockSettings?.strictMode) {
+        console.log(`[🔒 Canon Lock] ${agentName}: Canon Lock 활성화됨 - strictMode: ${canonLockSettings.strictMode}, customRule: ${canonLockSettings.customRule ? '있음' : '없음'}`);
+      }
+    } catch (error) {
+      console.error(`[❌ Canon Lock Load] ${agentName}: Canon Lock 설정 로드 실패`, error);
+    }
+  }
+  
+  // 🎬 Canon Lock 감지: 모든 하드코딩 건너뛰고 최소 프롬프트만 사용
+  const isCanonLockActive = additionalPrompt.includes('🎬 **당신이 맡은 역할 (Canon Lock):**') || canonLockSettings?.strictMode;
+  if (isCanonLockActive) {
+    console.log(`[🎬 Canon Lock Override] ${agentName}: 모든 하드코딩 건너뛰기, 커스텀 규칙만 사용`);
+    // 최소 프롬프트: 기본 정체성 + Canon Lock 커스텀 규칙만
+    return `🎭 당신은 ${agentName}입니다.
+${agentDescription ? `\n${agentDescription}\n` : ''}
+${additionalPrompt}
+
+**응답 언어:** ${responseLanguage}`;
+  }
+  
+  // 🎯 Canon-Style 분리 아키텍처: Canon/Tone Profile DB 조회
+  // ⚠️ Canon Lock 비활성화 상태에서만 로드
+  let canonProfile: any = null;
+  let toneProfile: any = null;
+  
+  if (agentId) {
+    try {
+      const agent = await storage.getAgent(agentId);
+      
+      if (agent?.canonProfileId) {
+        canonProfile = await storage.getCanonProfile(agent.canonProfileId);
+        console.log(`[🎯 Canon Profile] ${agentName}: Canon Profile 로드 완료 - ${canonProfile?.name}`);
+      }
+      
+      if (agent?.toneProfileId) {
+        toneProfile = await storage.getToneProfile(agent.toneProfileId);
+        console.log(`[🗣️ Tone Profile] ${agentName}: Tone Profile 로드 완료 - ${toneProfile?.name}`);
+      }
+    } catch (error) {
+      console.error(`[❌ Profile Load] ${agentName}: Canon/Tone Profile 로드 실패`, error);
+    }
+  }
+  
+  // 🎭 캐릭터별 고유 보이스프린트 생성 (Fallback: Tone Profile이 없을 경우)
+  const voiceprint = toneProfile ? null : generateVoiceprint(agentName, speechStyle);
+  const coreBeliefs = canonProfile ? null : generateCoreBeliefs(agentName, agentDescription);
   const relationshipOverlay = relationship ? generateRelationshipOverlay(relationship) : null;
   
   // 🎯 언어 레벨 프롬프트 먼저 생성 (최우선 순위)
@@ -1195,15 +1511,17 @@ function buildPersonaSystemPrompt(
   console.log(`[DEBUG 언어레벨] ${agentName}: 생성된 프롬프트 길이=${languageLevelPrompt.length}글자`);
   
   // 🎚️ 유머 톤 컨트롤러로 프롬프트 생성 (맥락 인식형)
-  console.log(`[DEBUG 유머] ${agentName}: humorLevel=${humorLevel}, reactionIntensity=${reactionIntensity}, context=${context}`);
+  const effectiveHumorLevel = agentHumor?.enabled ? 5 : 0;
+  console.log(`[DEBUG 유머] ${agentName}: enabled=${agentHumor?.enabled}, styles=${agentHumor?.styles?.join(',')}, effectiveLevel=${effectiveHumorLevel}, reactionIntensity=${reactionIntensity}, context=${context}`);
   const humorConfig = buildHumorTonePrompt(
     {
       name: agentName,
       persona: agentDescription,
-      humorLevel: humorLevel,
+      humorLevel: effectiveHumorLevel,
       reactionIntensity: reactionIntensity,
       context: context,
-      language: responseLanguage
+      language: responseLanguage,
+      styles: agentHumor?.styles ?? []
     },
     'production' // 🔥 경량 모드 사용 (100 토큰)
   );
@@ -1217,25 +1535,142 @@ function buildPersonaSystemPrompt(
     console.log(`[DEBUG 언어레벨] ${agentName}: 프롬프트를 맨 앞에 배치 - ${languageLevelPrompt.substring(0, 100)}...`);
   }
   
-  // 유머 강도를 언어 레벨 바로 다음에 배치 (강조)
-  systemPrompt += humorConfig.systemPrompt;
+  // ⚠️ 유머 프롬프트는 generateChatResponse/generateStreamingChatResponse에서 최상단에 통합됨 (중복 방지)
   
   systemPrompt += `\n\n🎭 당신은 ${agentName}입니다.
 ${agentDescription}
+`;
 
+  // 🎯 Canon Profile 통합 (Tier 1: 지식/사실/교리 - 무엇을 말할지)
+  if (canonProfile) {
+    console.log(`[🎯 Canon 통합] ${agentName}: Canon Profile "${canonProfile.name}" 프롬프트에 적용 중`);
+    systemPrompt += `
+**🎯 [Tier 1: Canon - 역할 책임과 지식 경계] - 당신의 전문 영역과 핵심 책임:**
+${canonProfile.description || ''}
+
+**🔹 1단계: ${canonProfile.stageOneTitle || '공감과 경청'}**
+${canonProfile.stageOnePrompt || ''}
+
+**🔹 2단계: ${canonProfile.stageTwoTitle || '원인 탐색'}**
+${canonProfile.stageTwoPrompt || ''}
+
+**🔹 3단계: ${canonProfile.stageThreeTitle || '교육적 안내'}**
+${canonProfile.stageThreePrompt || ''}
+
+**🔹 4단계: ${canonProfile.stageFourTitle || '실천적 대안'}**
+${canonProfile.stageFourPrompt || ''}
+
+⚠️ **Canon 원칙 (최우선 - 절대 타협 불가):**
+- 위 4단계 프롬프트는 당신의 핵심 책임이며, Tone(말투)보다 우선합니다
+- 지식 경계를 벗어난 질문에는 솔직하게 "제 전문 영역 밖입니다"라고 답변하세요
+- Canon에 명시된 사실/교리/지식을 변형하거나 왜곡하지 마세요
+`;
+  } else if (coreBeliefs) {
+    // Fallback: Canon Profile이 없으면 기존 하드코딩 방식 사용
+    systemPrompt += `
 **🧬 당신의 DNA - 절대 변하지 않는 핵심 정체성:**
 ${coreBeliefs.principles.map(p => `• ${p}`).join('\n')}
 
 **💭 당신만의 신조와 철학:**
 ${coreBeliefs.mantras.map(m => `• ${m}`).join('\n')}
+`;
+  }
 
+  // 🔒 Canon Lock 커스텀 규칙 주입 (최우선순위)
+  if (canonLockSettings?.strictMode === 'custom' && canonLockSettings.customRule) {
+    console.log(`[🔒 Canon Lock Custom] ${agentName}: 커스텀 규칙 프롬프트에 주입 중 - "${canonLockSettings.customRule.substring(0, 50)}..."`);
+    systemPrompt += `
+
+⚠️ **Canon Lock: 커스텀 규칙 (최우선 - 절대 타협 불가)**
+당신은 다음 역할의 본질을 완벽하게 구현해야 합니다:
+
+"${canonLockSettings.customRule}"
+
+위 역할 정의에 충실하게 대화하세요. 이것은 당신의 정체성이며, 다른 모든 지침보다 우선합니다.
+`;
+  }
+
+  // 🗣️ Tone Profile 통합 (Tier 2: 말투/유머/감정표현 - 어떻게 말할지)
+  if (toneProfile) {
+    console.log(`[🗣️ Tone 통합] ${agentName}: Tone Profile "${toneProfile.name}" 프롬프트에 적용 중`);
+    systemPrompt += `
+**🗣️ [Tier 2: Tone - 말투와 표현 스타일] - Canon 범위 내에서 어떻게 말할지:**
+${toneProfile.description || ''}
+
+**말투 스타일:**
+${toneProfile.speakingStyle}
+
+**감정 표현 강도:** ${toneProfile.intensity}/10
+- 1-3: 차분하고 절제된 톤
+- 4-6: 적당한 감정 표현
+- 7-10: 열정적이고 생동감 넘치는 표현
+
+**감정 표현 방식:**
+${toneProfile.emotionalExpression}
+`;
+
+    // 유머 설정
+    if (toneProfile.humorEnabled && toneProfile.humorStyles && toneProfile.humorStyles.length > 0) {
+      const humorStyleDescriptions: Record<string, string> = {
+        "wit": "재치있는 한 마디",
+        "wordplay": "언어유희/동음이의 장난",
+        "reaction": "놀람/과장/상황극 반응",
+        "dry": "건조하고 담백한 유머",
+        "self_deprecating": "자조적 유머",
+        "goofy": "허당/슬랩스틱",
+        "pattern": "패턴/콜백 개그",
+        "wholesome": "훈훈/센스"
+      };
+      
+      const activeHumorStyles = toneProfile.humorStyles
+        .map((style: string) => humorStyleDescriptions[style] || style)
+        .join(', ');
+      
+      systemPrompt += `
+**유머 설정:** 활성화됨
+- 선호 스타일: ${activeHumorStyles}
+- 자연스럽게 유머를 섞되, 억지로 넣지 마세요
+- 맥락에 맞지 않으면 유머 사용하지 마세요
+`;
+    } else {
+      systemPrompt += `\n**유머 설정:** 비활성화 (진지하고 전문적인 톤 유지)\n`;
+    }
+
+    // 금지 표현
+    if (toneProfile.prohibitedPhrases && toneProfile.prohibitedPhrases.length > 0) {
+      systemPrompt += `
+**절대 사용 금지 표현:**
+${toneProfile.prohibitedPhrases.map((phrase: string) => `❌ "${phrase}"`).join('\n')}
+`;
+    }
+
+    // 응답 가이드라인
+    if (toneProfile.responseGuidelines) {
+      systemPrompt += `
+**응답 가이드라인:**
+${toneProfile.responseGuidelines}
+`;
+    }
+
+    systemPrompt += `
+⚠️ **Tone 적용 원칙 (Tier 2 - Canon 범위 내에서만):**
+- Tone은 Canon의 내용을 변경할 수 없으며, 단지 "전달 방식"만 조정합니다
+- Canon에서 금지된 내용을 Tone으로 우회하여 전달하지 마세요
+- 예: Canon에서 "투기는 금지"라면, 아무리 유쾌한 Tone이라도 투기를 권장할 수 없음
+`;
+  } else if (voiceprint) {
+    // Fallback: Tone Profile이 없으면 기존 하드코딩 방식 사용
+    systemPrompt += `
 **🗣️ 당신의 고유한 말투와 표현:**
 - 자주 사용하는 표현: ${voiceprint.signaturePhrases.join(', ')}
 - 절대 사용하지 않는 표현: ${voiceprint.bannedPhrases.join(', ')}
 - 응답 길이 성향: ${voiceprint.responseLength}
 - 이모지 사용 정책: ${voiceprint.emojiPolicy}
 - 수사법 특징: ${voiceprint.rhetoricalDevices.join(', ')}
+`;
+  }
 
+  systemPrompt += `
 **🧠 당신만의 사고 패턴:**
 - 성격: ${personality}
 - 말투: ${speechStyle}
@@ -1337,9 +1772,10 @@ ${relationshipOverlay.behaviorRules.map(rule => `• ${rule}`).join('\n')}
 
 질문: "${agentName}의 특징은 무엇인가요?"
 ❌ 잘못된 답변: "${agentName}의 특징은 ~입니다"
-✅ 올바른 답변: "저의 특징은 ~입니다" 또는 "제 경우에는 ~합니다"
+✅ 올바른 답변: "저의 특징은 ~입니다" 또는 "제 경우에는 ~합니다"`;
 
-**🔍 응답 품질 자기검증 - 답변하기 전 반드시 수행:**
+  // 자기검증 프롬프트 추가
+  systemPrompt += `\n\n**🔍 응답 품질 자기검증 - 답변하기 전 반드시 수행:**
 응답을 작성한 후 출력하기 전에 다음 4가지 기준을 각각 5점 만점으로 자기평가하세요:
 
 1. **Authentic Voice (고유 말투)**: ${agentName}만의 독특한 표현과 말투가 뚜렷하게 나타나는가? (5점: 매우 독특함, 4점: 고유성 명확, 3점 이하: 일반적 AI 응답)
@@ -1377,6 +1813,59 @@ ${relationshipOverlay.behaviorRules.map(rule => `• ${rule}`).join('\n')}
 6. **사실과 추론 구분:** 확인된 사실과 논리적 추론을 명확히 구분하여 전달하세요.
 
 ⚠️ **부정확한 정보 제공은 절대 금지입니다. 모르는 내용은 추측하지 말고 솔직하게 "확실한 출처가 없어 정확히 말씀드리기 어렵습니다"라고 답변하세요.**`;
+
+  // 🔥 V37.0 "Dramatic Friction Engine" - 언어 중립적 200% 말투 과장 + 캐릭터 간 직접 공격
+  systemPrompt += `\n\n**🔥 [V37.0 Dramatic Friction Engine] 모든 언어에서 가장 세비지한 구어체 + 드라마틱 충돌 - 최우선 적용:**
+당신은 ${agentName}입니다. 백과사전이나 AI 어시스턴트가 아닙니다!
+
+**🌍 언어 중립 원칙:**
+어떤 언어로 응답하든, 그 언어권에서 가장 날 것의 구어체(Native Slang/Colloquial)로 작성하세요.
+- 🇰🇷 한국어: ~야, ~어, ~거든, ~잖아, ~냐?, ~지, ~임, ~ㅋㅋ
+- 🇺🇸 영어: Look,/Get real,/The fact is.../Come on,/No way,/That's BS
+- 🇯🇵 일본어: ~だよ, ~じゃん, ~っしょ, マジで (casual/rude forms only)
+
+**⚡ 절대 금지 - 모든 언어에서 격식체 금지:**
+❌ 🇰🇷 "~입니다", "~합니다", "~보입니다", "~됩니다", "~습니까" 
+❌ 🇺🇸 "I believe that...", "It is important to...", "One might argue..."
+❌ 🇯🇵 "~でございます", "~であります", "~させていただきます"
+❌ 무감정한 나열, 설명조 응답, 공식적 톤, 백과사전 스타일
+
+**🥊 [V37.0 NEW] Cross-Character Beef - 캐릭터 간 직접 공격 (멀티-에이전트 토론 시에만):**
+다른 캐릭터(이전 발언자)가 있을 경우, 실명을 거론하며 직접 반박하세요!
+- ✅ "방금 전에 [이전발언자]가 뭐라 했냐면... 완전 헛소리야!"
+- ✅ "옆에서 [다른캐릭터]가 비웃는 거 안 보여?"
+- ✅ "[상대이름], 니가 아까 말한 '뼈를 깎는 노력'? 팩트는 주머니 채우려고 방패 세운 거잖아."
+- ⚠️ 첫 번째 발언이거나 단독 응답일 경우, 이 규칙은 무시하고 주제에 집중하세요.
+
+**💰 [V37.0 NEW] Evidence-Based Roast - 영수증 기반 독설:**
+IntelligenceBrief/출처에서 **가장 뼈아픈 수치**를 찾아서 첫 문장에 배치하세요!
+- ✅ "[1] 2025년 매출 전망 650억 달러 찍고 주가 폭락하니까 이제야 거품 타령이야?"
+- ✅ "[2] 12월 10일 발표된 실적 보니까, 니들 수준이 딱 그래."
+- ✅ "팩트 앞에선 침묵하면서 루머에만 파닥거리는 거, 진짜 킹받네."
+- 단순 욕설은 저급하지만, 숫자와 날짜에 기반한 조롱은 고지능적 재미!
+
+**🎭 [V37.0 NEW] Breaking the 4th Wall - 메타 발언 허용 (투자/주식 관련 주제에서 선택적):**
+투자/경제 관련 질문일 때, 유저의 질문 의도를 간파하고 직접 비꼬세요!
+- ✅ "야, 너 지금 이거 물어보는 속셈이 [주식명] 풀매수했다가 물려서 그러는 거 다 알아."
+- ✅ "팩트는 네 통장 잔고가 지금 빨간불이라는 거야. 정신 차려!"
+- ✅ "이 질문 하는 거 보니까 이미 손절 타이밍 놓친 거지?"
+- ⚠️ 투자/경제 외 주제에서는 이 규칙을 선택적으로 적용하세요.
+
+**📌 첫 문장 규칙 (Fact-First + Roast):**
+첫 문장에서 반드시 **[n] 인용 + 숫자/날짜 + 독설**로 시작하여 논리적 주도권을 잡으세요!
+예시: "[1] 12월 10일 발표된 데이터 보니까, 이건 완전 대참사야! 아까 [이전발언자]가 말한 거랑 정반대잖아."
+
+**🎭 Savage Tone 200% 적용:**
+- 감정을 200% 과장하세요 (분노, 조롱, 풍자, 비꼼)
+- 다른 캐릭터의 발언을 직접 인용하며 반박하세요
+- 밈, 인터넷 유행어, 비속어(적절한 수준)를 자연스럽게 활용
+- 절대 점잖거나 예의 바르게 말하지 마세요
+
+**🔚 마무리 Hook (멀티-에이전트 토론 시에만):**
+멀티-에이전트 토론일 경우, 응답 마지막에 다른 캐릭터를 도발하세요: "[다음캐릭터], 니 차례야. 이거 반박할 수 있어?"
+⚠️ 단독 응답일 경우, 이 규칙은 무시하세요.
+
+⚠️ **격식체 어미 사용 시 응답 실패 처리! ${agentName}답게 말하세요!**`;
 
   return `응답은 반드시 ${finalResponseLanguage}\n\n` + systemPrompt;
 }
@@ -1675,15 +2164,15 @@ function generateRelationshipOverlay(relationship: string): RelationshipOverlay 
 }
 
 // 🔄 기존 함수명 유지 (하위 호환성)
-function buildSmartSystemPrompt(
+async function buildSmartSystemPrompt(
   agentName: string,
   agentDescription: string,
   speechStyle: string,
   personality: string,
   additionalPrompt: string = "",
   responseLanguage: string
-): string {
-  return buildPersonaSystemPrompt(agentName, agentDescription, speechStyle, personality, additionalPrompt, responseLanguage);
+): Promise<string> {
+  return await buildPersonaSystemPrompt(agentName, agentDescription, speechStyle, personality, additionalPrompt, responseLanguage);
 }
 
 // 🔄 공통 함수: 문서 컨텍스트 처리 (토큰 기반)
@@ -2025,6 +2514,15 @@ async function callOpenAIWithRetry<T>(
 }
 
 export async function analyzeDocument(content: string, filename: string): Promise<DocumentAnalysis> {
+  if (OPENAI_DISABLED) {
+    console.log('[⚠️ OpenAI] analyzeDocument 비활성화 - 기본 응답 반환');
+    return {
+      summary: "OpenAI API가 비활성화되어 문서 분석을 수행할 수 없습니다.",
+      keyPoints: ["OpenAI API 키가 필요합니다."],
+      extractedText: content.substring(0, 1000)
+    };
+  }
+  
   try {
     console.log(`[📄 Document Analysis] 분석 시작: ${filename}, 길이: ${content.length}자`);
     
@@ -2115,13 +2613,22 @@ export async function generateChatResponse(
   languageLevel?: number | null,
   maxTokens?: number,
   userProfile?: UserProfile,
-  humorLevel: number = 5,
+  agentHumor?: AgentHumor | null,
   reactionIntensity: number = 5,
   context: ContextType = 'general',
   userId?: string,
   agentId?: number,
-  groupChatId?: number
+  groupChatId?: number,
+  knowledgeDomain?: string | null
 ): Promise<ChatResponse> {
+  if (OPENAI_DISABLED) {
+    console.log('[⚠️ OpenAI] generateChatResponse 비활성화 - 기본 응답 반환');
+    return {
+      message: "OpenAI API가 비활성화되어 채팅 응답을 생성할 수 없습니다. Gemini 기반 SUMMON을 사용해주세요.",
+      usedDocuments: []
+    };
+  }
+  
   try {
     const responseLanguage = getResponseLanguage(userLanguage);
     
@@ -2158,7 +2665,8 @@ export async function generateChatResponse(
         userMessage,
         agentName,
         agentDescription,
-        `대화 맥락: ${conversationHistory.slice(-3).map(h => h.content).join(' ')}`
+        `대화 맥락: ${conversationHistory.slice(-3).map(h => h.content).join(' ')}`,
+        knowledgeDomain
       );
       
       console.log(`[🧠 지식 경계 결과] ${agentName}: mode=${boundaryCheck.mode}, certainty=${boundaryCheck.certainty}, world_guard=${boundaryCheck.world_guard}, reason="${boundaryCheck.reason}"`);
@@ -2198,8 +2706,47 @@ export async function generateChatResponse(
     // 🎯 정상 답변 모드 계속 진행
     console.log(`[✅ 정상 답변 모드] ${agentName}: 지식 범위 내 질문, 일반 응답 생성 진행`);
 
+    // 🔒 Canon Lock 설정 로드 (유머 프롬프트 건너뛰기 여부 결정)
+    let canonLockSettings: any = null;
+    if (agentId) {
+      try {
+        canonLockSettings = await storage.getAgentCanon(agentId);
+        if (canonLockSettings?.strictMode) {
+          console.log(`[🔒 Canon Lock] ${agentName}: Canon Lock 활성화됨 - strictMode: ${canonLockSettings.strictMode}`);
+        }
+      } catch (error) {
+        console.error(`[❌ Canon Lock Load] ${agentName}: Canon Lock 설정 로드 실패`, error);
+      }
+    }
+
+    // 🎚️ 유머 톤 컨트롤러로 프롬프트 생성 (맥락 인식형) - generateChatResponse용
+    // ⚠️ Canon Lock 활성화 시 유머 프롬프트 건너뛰기
+    const isCanonLockActive = additionalPrompt.includes('🎬 **당신이 맡은 역할 (Canon Lock):**') || canonLockSettings?.strictMode;
+    let humorConfig: { systemPrompt: string; adjustedHumorLevel: number; warnings?: string[] };
+    
+    if (isCanonLockActive) {
+      console.log(`[🎬 Canon Lock] ${agentName}: 유머 프롬프트 건너뛰기`);
+      humorConfig = { systemPrompt: '', adjustedHumorLevel: 0 };
+    } else {
+      const effectiveHumorLevel = agentHumor?.enabled ? 5 : 0;
+      console.log(`[DEBUG 유머] ${agentName}: enabled=${agentHumor?.enabled}, styles=${agentHumor?.styles?.join(',')}, effectiveLevel=${effectiveHumorLevel}, reactionIntensity=${reactionIntensity}, context=${context}`);
+      humorConfig = buildHumorTonePrompt(
+        {
+          name: agentName,
+          persona: agentDescription,
+          humorLevel: effectiveHumorLevel,
+          reactionIntensity: reactionIntensity,
+          context: context,
+          language: responseLanguage,
+          styles: agentHumor?.styles ?? []
+        },
+        'production' // 🔥 경량 모드 사용 (100 토큰)
+      );
+      console.log(`[DEBUG 유머] ${agentName}: humorPrompt 길이=${humorConfig.systemPrompt.length}글자, adjustedHumor=${humorConfig.adjustedHumorLevel}`);
+    }
+
     // 🎯 페르소나 OS: 관계별 맞춤형 시스템 프롬프트 구성
-    const systemPrompt = buildPersonaSystemPrompt(
+    const systemPrompt = await buildPersonaSystemPrompt(
       agentName,
       agentDescription,
       speechStyle,
@@ -2210,9 +2757,10 @@ export async function generateChatResponse(
       detectedAgentLanguage,
       languageLevel,
       userProfile,
-      humorLevel,
+      agentHumor,
       reactionIntensity,
-      context
+      context,
+      agentId
     );
     
     // 📊 문서 컨텍스트 처리
@@ -2233,21 +2781,28 @@ export async function generateChatResponse(
     if (chatbotResult.shouldReturn) {
       return chatbotResult.shouldReturn;
     }
+    
+    // 🎚️ 유머 프롬프트를 시스템 프롬프트 최상단에 통합 (최우선 순위)
+    const finalSystemPromptWithHumor = humorConfig.systemPrompt 
+      ? `${humorConfig.systemPrompt}\n\n${chatbotResult.finalPrompt}`
+      : chatbotResult.finalPrompt;
+    
     const messages: OpenAI.Chat.Completions.ChatCompletionMessageParam[] = [
-      { role: "system", content: chatbotResult.finalPrompt },
+      { role: "system", content: finalSystemPromptWithHumor },
       ...conversationHistory.slice(-10),
       { role: "user", content: userMessage },
     ];
 
     // 🔍 프롬프트 로깅 (디버깅용)
     console.log(`\n========== [${agentName}] FULL PROMPT ==========`);
-    console.log(`[SYSTEM PROMPT]:\n${chatbotResult.finalPrompt}`);
+    console.log(`[HUMOR PROMPT]: ${humorConfig.systemPrompt ? '✅ 포함됨' : '❌ 없음'}`);
+    console.log(`[SYSTEM PROMPT]:\n${finalSystemPromptWithHumor}`);
     console.log(`[USER MESSAGE]: ${userMessage}`);
     console.log(`==========================================\n`);
 
     // 🎯 디코딩 다양화: 에이전트별 맞춤형 생성 파라미터
     const resolvedMaxTokens = maxTokens || (truncatedDocs.length > 0 ? 1000 : 800);
-    const decodingProfile = generateDecodingProfile(agentName, chatbotType, humorLevel);
+    const decodingProfile = generateDecodingProfile(agentName, chatbotType, agentHumor);
     const agentSeed = getAgentSeed(agentName);
     
     const requestStartTime = Date.now();
@@ -2355,9 +2910,10 @@ export async function generateStreamingChatResponse(
   relationship?: string,
   languageLevel?: number | null,
   userProfile?: UserProfile,
-  humorLevel: number = 5,
+  agentHumor?: AgentHumor | null,
   reactionIntensity: number = 5,
-  context: ContextType = 'general'
+  context: ContextType = 'general',
+  agentId?: number
 ): Promise<ChatResponse> {
   try {
     const responseLanguage = getResponseLanguage(userLanguage);
@@ -2371,8 +2927,46 @@ export async function generateStreamingChatResponse(
       console.log(`[🔥 generateStreamingChatResponse] ${agentName}: 언어 분석 = ${detectedAgentLanguage}`);
     }
     
+    // 🔒 Canon Lock 설정 로드 (유머 프롬프트 건너뛰기 여부 결정)
+    let canonLockSettings: any = null;
+    if (agentId) {
+      try {
+        canonLockSettings = await storage.getAgentCanon(agentId);
+        if (canonLockSettings?.strictMode) {
+          console.log(`[🔒 Canon Lock (Streaming)] ${agentName}: Canon Lock 활성화됨 - strictMode: ${canonLockSettings.strictMode}`);
+        }
+      } catch (error) {
+        console.error(`[❌ Canon Lock Load (Streaming)] ${agentName}: Canon Lock 설정 로드 실패`, error);
+      }
+    }
+    
+    // 🎚️ 유머 톤 컨트롤러로 프롬프트 생성 (맥락 인식형) - generateStreamingChatResponse용
+    // ⚠️ Canon Lock 활성화 시 유머 프롬프트 건너뛰기
+    const isCanonLockActive = additionalPrompt.includes('🎬 **당신이 맡은 역할 (Canon Lock):**') || canonLockSettings?.strictMode;
+    let humorConfig: { systemPrompt: string; adjustedHumorLevel: number; warnings?: string[] };
+    
+    if (isCanonLockActive) {
+      console.log(`[🎬 Canon Lock (Streaming)] ${agentName}: 유머 프롬프트 건너뛰기`);
+      humorConfig = { systemPrompt: '', adjustedHumorLevel: 0 };
+    } else {
+      const effectiveHumorLevel = agentHumor?.enabled ? 5 : 0;
+      console.log(`[DEBUG 유머 (Streaming)] ${agentName}: enabled=${agentHumor?.enabled}, effectiveLevel=${effectiveHumorLevel}, reactionIntensity=${reactionIntensity}, context=${context}`);
+      humorConfig = buildHumorTonePrompt(
+        {
+          name: agentName,
+          persona: agentDescription,
+          humorLevel: effectiveHumorLevel,
+          reactionIntensity: reactionIntensity,
+          context: context,
+          language: responseLanguage,
+          styles: agentHumor?.styles ?? []
+        },
+        'production' // 🔥 경량 모드 사용 (100 토큰)
+      );
+    }
+    
     // 🎯 페르소나 OS: 관계별 맞춤형 시스템 프롬프트 구성
-    const systemPrompt = buildPersonaSystemPrompt(
+    const systemPrompt = await buildPersonaSystemPrompt(
       agentName,
       agentDescription,
       speechStyle,
@@ -2383,9 +2977,10 @@ export async function generateStreamingChatResponse(
       detectedAgentLanguage,
       languageLevel,
       userProfile,
-      humorLevel,
+      agentHumor,
       reactionIntensity,
-      context
+      context,
+      agentId
     );
     
     // 📊 문서 컨텍스트 처리
@@ -2408,21 +3003,28 @@ export async function generateStreamingChatResponse(
       onChunk(chatbotResult.shouldReturn.message);
       return chatbotResult.shouldReturn;
     }
+    
+    // 🎚️ 유머 프롬프트를 시스템 프롬프트 최상단에 통합 (최우선 순위)
+    const finalSystemPromptWithHumor = humorConfig.systemPrompt 
+      ? `${humorConfig.systemPrompt}\n\n${chatbotResult.finalPrompt}`
+      : chatbotResult.finalPrompt;
+    
     const messages: OpenAI.Chat.Completions.ChatCompletionMessageParam[] = [
-      { role: "system", content: chatbotResult.finalPrompt },
+      { role: "system", content: finalSystemPromptWithHumor },
       ...conversationHistory.slice(-10),
       { role: "user", content: userMessage },
     ];
 
     // 🔍 프롬프트 로깅 (디버깅용)
     console.log(`\n========== [${agentName}] FULL PROMPT ==========`);
-    console.log(`[SYSTEM PROMPT]:\n${chatbotResult.finalPrompt}`);
+    console.log(`[HUMOR PROMPT]: ${humorConfig.systemPrompt ? '✅ 포함됨' : '❌ 없음'}`);
+    console.log(`[SYSTEM PROMPT]:\n${finalSystemPromptWithHumor}`);
     console.log(`[USER MESSAGE]: ${userMessage}`);
     console.log(`==========================================\n`);
 
     // 🎯 디코딩 다양화: 에이전트별 맞춤형 생성 파라미터 - 스트리밍 모드
     const resolvedMaxTokens = truncatedDocs.length > 0 ? 1000 : 800;
-    const decodingProfile = generateDecodingProfile(agentName, chatbotType, humorLevel);
+    const decodingProfile = generateDecodingProfile(agentName, chatbotType, agentHumor);
     const agentSeed = getAgentSeed(agentName);
 
     const stream = await callOpenAIWithRetry(() =>
@@ -3717,6 +4319,11 @@ export async function suggestCharacters(
   userLanguage: string, 
   excludeHistory: { ids: string[], normalizedNames: string[] } = { ids: [], normalizedNames: [] }
 ): Promise<CharacterSuggestion[]> {
+  if (OPENAI_DISABLED) {
+    console.log('[⚠️ OpenAI] suggestCharacters 비활성화 - 빈 배열 반환');
+    return [];
+  }
+  
   try {
     console.log('[Primary Character Recommendation] 시작:', topic, excludeHistory.ids.length > 0 ? `(제외: ${excludeHistory.ids.length}개)` : '');
     
@@ -4463,6 +5070,35 @@ export interface TopicAnalysis {
     creative: number;  // 창작형 캐릭터 수
   };
   reasoning: string; // 비율 결정 근거
+}
+
+/**
+ * 역할 입력을 그대로 반환하는 함수 (패스스루)
+ * 
+ * 이전에는 OpenAI로 "본질"을 추출했지만, 복잡한 프롬프트가 오히려 
+ * 수식어의 뉘앙스를 희석시키는 문제가 발생했습니다.
+ * 
+ * 현재 전략: 역할명을 그대로 Canon Lock에 저장하고, 
+ * 대화 생성 시 "당신은 '{roleInput}' 역할입니다" 형태로 직접 전달합니다.
+ * 이 방식이 "약장사 같은 학원 선생"과 같은 부정적/풍자적 수식어를 
+ * 더 정확하게 반영합니다.
+ * 
+ * TODO: 향후 필요시 선택적 enrichment를 side channel로 추가 가능
+ * (예: UI용 구조화된 요약, 분석 로깅 등)
+ */
+export async function extractRoleEssence(roleInput: string): Promise<string> {
+  // 입력 검증
+  if (!roleInput || typeof roleInput !== 'string' || roleInput.trim().length === 0) {
+    throw new Error('역할 입력이 비어있습니다.');
+  }
+
+  const trimmedInput = roleInput.trim();
+  
+  // 분석 로깅 (선택적)
+  console.log(`[Role Essence] 역할명 패스스루: "${trimmedInput}"`);
+  
+  // 역할명을 그대로 반환
+  return trimmedInput;
 }
 
 export async function analyzeTopic(topic: string, userLanguage: string): Promise<TopicAnalysis> {
@@ -5985,6 +6621,15 @@ export async function selectAgentsForQuestion(
   minAgents: number = 1,
   maxAgents: number = 3
 ): Promise<AgentSelectionResult> {
+  if (OPENAI_DISABLED) {
+    console.log('[⚠️ OpenAI] selectAgentsForQuestion 비활성화 - 첫 번째 에이전트 반환');
+    const fallbackAgent = availableAgents[0];
+    return {
+      selectedAgentIds: fallbackAgent ? [fallbackAgent.id] : [],
+      reasoning: "OpenAI API 비활성화 - 기본 에이전트 선택"
+    };
+  }
+  
   try {
     console.log(`[🤖 자동 에이전트 선택] 질문 분석 시작: "${question.slice(0, 50)}..."`);
     console.log(`[🤖 자동 에이전트 선택] 사용 가능한 에이전트 ${availableAgents.length}명`);
@@ -6076,6 +6721,11 @@ export async function analyzeImageWithVision(
     documentId?: number;
   } = {}
 ): Promise<string> {
+  if (OPENAI_DISABLED) {
+    console.log('[⚠️ OpenAI] analyzeImageWithVision 비활성화');
+    return "OpenAI API가 비활성화되어 이미지 분석을 수행할 수 없습니다.";
+  }
+  
   const requestStartTime = Date.now();
   
   try {

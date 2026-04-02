@@ -28,7 +28,7 @@ import { AccountSettingsModal } from "@/components/AccountSettingsModal";
 import { useLanguage } from "@/contexts/LanguageContext";
 import IconChangeModal from "@/components/IconChangeModal";
 import MasterAdmin from "@/pages/MasterAdmin";
-import { Search, ChevronDown, LogOut, Settings, GraduationCap, Code, Bot, User, FlaskRound, Map, Languages, Dumbbell, Database, Lightbulb, Heart, Calendar, Pen, FileText, Files, Edit, Bell, BarChart3, MessageCircle, Plus, Users, CreditCard, Activity, FolderPlus, ArrowLeft } from "lucide-react";
+import { Search, ChevronDown, LogOut, Settings, GraduationCap, Code, Bot, User, FlaskRound, Map, Languages, Dumbbell, Database, Lightbulb, Heart, Calendar, Pen, FileText, Files, Edit, Bell, BarChart3, MessageCircle, Plus, Users, CreditCard, Activity, FolderPlus, ArrowLeft, Sparkles } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import {
@@ -437,6 +437,16 @@ function TabletLayout() {
                     >
                       <User className="mr-2 h-4 w-4" />
                       {t('home.accountSettings')}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      className="korean-text cursor-pointer"
+                      onClick={() => {
+                        sessionStorage.setItem('previousPath', location);
+                        navigate('/personalization');
+                      }}
+                    >
+                      <Sparkles className="mr-2 h-4 w-4" />
+                      개인화 설정
                     </DropdownMenuItem>
                     <DropdownMenuSeparator />
                     <DropdownMenuItem

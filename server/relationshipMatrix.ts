@@ -108,7 +108,7 @@ ${characterList}
 }
 
 // 🎭 기본 폴백 매트릭스 생성
-function generateFallbackMatrix(characters: CharacterInfo[]): RelationshipMatrix {
+export function generateFallbackMatrix(characters: CharacterInfo[]): RelationshipMatrix {
   console.log(`[🎭 관계 인식] 폴백 매트릭스 생성 - ${characters.length}개 캐릭터`);
   
   const fallbackMatrix: RelationshipMatrix = [];

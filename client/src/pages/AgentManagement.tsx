@@ -14,11 +14,12 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Slider } from "@/components/ui/slider";
+import { Checkbox } from "@/components/ui/checkbox";
 import { useToast } from "@/hooks/use-toast";
 import { useAuth } from "@/hooks/useAuth";
 import { ArrowLeft, X, User, GraduationCap, Code, Bot, FlaskRound, Edit, Upload, Search, Plus, Sparkles, Map as MapIcon, Languages, Dumbbell, Database, Lightbulb, Heart, Calendar, Pen, FileText } from "lucide-react";
 import type { GroupChatWithDetails, Agent } from "@/types/agent";
-import { RelationshipType, RELATIONSHIP_TYPES, LanguageOption, LANGUAGE_OPTIONS } from "@shared/schema";
+import { RelationshipType, RELATIONSHIP_TYPES, LanguageOption, LANGUAGE_OPTIONS, HUMOR_STYLES, STRICT_MODE_DOMAINS, StrictModeDomain } from "@shared/schema";
 
 // Language labels
 const LANGUAGE_LABELS: Record<LanguageOption, string> = {
@@ -75,8 +76,11 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
   const { toast } = useToast();
   const { user } = useAuth();
   
-  // 탭 상태
+  // 탭 상태 (Group chat mode용)
   const [activeTab, setActiveTab] = useState("participating");
+  
+  // 통합 검색 상태 (Operations mode용)
+  const [unifiedSearch, setUnifiedSearch] = useState("");
   
   // 참여 중인 에이전트 관련 상태
   const [selectedAgentToAdd, setSelectedAgentToAdd] = useState("");
@@ -86,6 +90,12 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
   // 언어 설정 관련 상태
   const [agentLanguages, setAgentLanguages] = useState<Record<number, LanguageOption>>({});
   const [pendingLanguageUpdates, setPendingLanguageUpdates] = useState<Record<number, boolean>>({});
+  
+  // Canon Lock 설정 관련 상태
+  const [agentCanonMode, setAgentCanonMode] = useState<Record<number, string | null>>({});
+  const [agentCanonCustomRule, setAgentCanonCustomRule] = useState<Record<number, string>>({});
+  const [pendingCanonUpdates, setPendingCanonUpdates] = useState<Record<number, boolean>>({});
+  const [generatingEssence, setGeneratingEssence] = useState<Record<number, boolean>>({});
   
   // 에이전트 참여 대화방 상태
   const [agentGroupChats, setAgentGroupChats] = useState<Record<number, { id: number; title: string | null; lastMessageAt: Date | null }[]>>({});
@@ -101,11 +111,14 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
   const [characterLanguages, setCharacterLanguages] = useState<Record<number, LanguageOption>>({});
   const [characterDebateIntensities, setCharacterDebateIntensities] = useState<Record<number, number>>({});
   
+  // 추천 캐릭터 검색 상태
+  const [recommendedCharacterSearch, setRecommendedCharacterSearch] = useState("");
+  
   // 캐릭터 삭제 확인 다이얼로그 상태
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [characterToDelete, setCharacterToDelete] = useState<{ id: number; name: string } | null>(null);
   
-  // 저장된 추천 캐릭터 조회 (operations mode에서는 항상 로드)
+  // 저장된 추천 캐릭터 조회 (operations mode에서는 항상 로드, group chat mode에서는 recommended 탭 선택 시 로드)
   const { data: savedCharactersData, isLoading: isLoadingSavedCharacters } = useQuery<any>({
     queryKey: ['/api/recommended-characters'],
     enabled: isOperationsMode || activeTab === 'recommended'
@@ -142,8 +155,18 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
     persona: "",
     model: "",
     speakingStyleIntensity: "0.50",
-    humorLevel: 5,
+    strictMode: null as string | null,
+    canonSources: [] as string[],
     files: [] as File[]
+  });
+
+  // 유머 설정 상태
+  const [humorSettings, setHumorSettings] = useState<{
+    enabled: boolean;
+    styles: string[];
+  }>({
+    enabled: false,
+    styles: []
   });
 
   // 그룹 채팅 정보 조회 (operations mode에서는 필요 없음)
@@ -157,10 +180,9 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
     queryKey: ['/api/agents/public'],
   });
 
-  // Operations mode: 본인이 만든 에이전트 조회
+  // 본인이 만든 에이전트 조회 (Operations mode + 채팅방 모드 모두 사용)
   const { data: managedAgents = [] } = useQuery<Agent[]>({
     queryKey: ['/api/agents/managed'],
-    enabled: isOperationsMode,
   });
   
   // Operations mode: 각 에이전트의 참여 대화방 정보 가져오기
@@ -210,14 +232,61 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
       agent.name.toLowerCase().includes(agentSearch.toLowerCase())
     );
   }, [availableAgents, selectedAgentsForSearch, agentSearch]);
+  
+  // 통합 검색: 모든 에이전트를 하나의 목록으로 필터링
+  const allAgentsUnified = useMemo(() => {
+    if (!isOperationsMode) return [];
+    
+    const searchLower = unifiedSearch.toLowerCase();
+    
+    // 본인이 관리하는 에이전트
+    const managed = managedAgents.filter(agent =>
+      !searchLower ||
+      agent.name.toLowerCase().includes(searchLower) ||
+      agent.description?.toLowerCase().includes(searchLower)
+    ).map(agent => ({
+      ...agent,
+      agentType: 'managed' as const,
+      groupChats: agentGroupChats[agent.id] || []
+    }));
+    
+    // 추천 캐릭터로 생성한 에이전트
+    const recommended = (savedCharactersData?.characters || [])
+      .map((char: any) => {
+        const agent = managedAgents.find(a => a.id === char.agentId);
+        if (!agent) return null;
+        const charData = char.characterData;
+        return {
+          ...agent,
+          agentType: 'recommended' as const,
+          characterData: charData,
+          groupChats: agentGroupChats[agent.id] || []
+        };
+      })
+      .filter((agent: any) => {
+        if (!agent) return false;
+        if (!searchLower) return true;
+        return agent.name.toLowerCase().includes(searchLower) ||
+               agent.description?.toLowerCase().includes(searchLower) ||
+               agent.characterData?.description?.toLowerCase().includes(searchLower);
+      });
+    
+    // 중복 제거 (추천 캐릭터가 이미 managed에 있으면 추천으로 표시)
+    const recommendedIds = new Set(recommended.map((a: any) => a.id));
+    const uniqueManaged = managed.filter(a => !recommendedIds.has(a.id));
+    
+    return [...recommended, ...uniqueManaged];
+  }, [isOperationsMode, unifiedSearch, managedAgents, savedCharactersData, agentGroupChats]);
 
-  // 그룹 채팅의 각 에이전트와의 현재 관계 및 언어 설정 조회
+  // 그룹 채팅의 각 에이전트와의 현재 관계, 언어, Canon Lock 설정 조회
   React.useEffect(() => {
     if (!groupChat?.agents || !user) return;
 
     const loadSettings = async () => {
       const relationships: Record<number, RelationshipType> = {};
       const languages: Record<number, LanguageOption> = {};
+      const canonModes: Record<number, string | null> = {};
+      const canonCustomRules: Record<number, string> = {};
       
       for (const groupAgent of groupChat.agents) {
         try {
@@ -236,15 +305,36 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
             relationships[groupAgent.agentId] = RELATIONSHIP_TYPES[0];
             languages[groupAgent.agentId] = "question_language";
           }
+
+          // Canon Lock 설정 조회 (agent-level, relationship와 독립적)
+          try {
+            const canonResponse = await fetch(`/api/agents/${groupAgent.agentId}/canon`);
+            if (canonResponse.ok) {
+              const canonData = await canonResponse.json();
+              canonModes[groupAgent.agentId] = canonData?.strictMode || null;
+              canonCustomRules[groupAgent.agentId] = canonData?.customRule || "";
+            } else {
+              canonModes[groupAgent.agentId] = null;
+              canonCustomRules[groupAgent.agentId] = "";
+            }
+          } catch (canonError) {
+            console.error(`Failed to load canon settings for agent ${groupAgent.agentId}:`, canonError);
+            canonModes[groupAgent.agentId] = null;
+            canonCustomRules[groupAgent.agentId] = "";
+          }
         } catch (error) {
           console.error(`Failed to load settings for agent ${groupAgent.agentId}:`, error);
           relationships[groupAgent.agentId] = RELATIONSHIP_TYPES[0]; // 기본값
           languages[groupAgent.agentId] = "question_language"; // 기본값
+          canonModes[groupAgent.agentId] = null; // 기본값
+          canonCustomRules[groupAgent.agentId] = ""; // 기본값
         }
       }
       
       setAgentRelationships(relationships);
       setAgentLanguages(languages);
+      setAgentCanonMode(canonModes);
+      setAgentCanonCustomRule(canonCustomRules);
     };
 
     loadSettings();
@@ -328,15 +418,15 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
     },
     onSuccess: () => {
       toast({
-        title: "캐릭터 추가 완료",
-        description: "채팅방에 캐릭터가 추가되었습니다.",
+        title: "NODE 소환 완료",
+        description: "NODE가 추가되었습니다.",
       });
       queryClient.invalidateQueries({ queryKey: [`/api/group-chats/${groupChatId}`] });
     },
     onError: (error: any) => {
       toast({
-        title: "캐릭터 추가 실패",
-        description: error.message || "채팅방에 캐릭터를 추가하지 못했습니다.",
+        title: "NODE 소환 실패",
+        description: error.message || "NODE를 추가하지 못했습니다.",
         variant: "destructive",
       });
     },
@@ -413,6 +503,48 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
     },
   });
 
+  // Canon Lock 설정 업데이트 뮤테이션
+  const updateCanonMutation = useMutation({
+    mutationFn: async ({ agentId, strictMode, customRule }: { agentId: number; strictMode: string | null; customRule: string }) => {
+      const response = await fetch(`/api/agents/${agentId}/canon`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ strictMode, customRule }),
+      });
+      if (!response.ok) throw new Error('Failed to update canon lock');
+      return response.json();
+    },
+    onSuccess: (_, variables) => {
+      const modeLabel = variables.strictMode === 'biblical' ? '성경적' :
+                        variables.strictMode === 'teacher' ? '선생님' :
+                        variables.strictMode === 'customer_service' ? '서비스 상담사' :
+                        variables.strictMode === 'custom' ? '직접 작성' : '비활성화';
+      toast({
+        title: "Canon Lock 저장 완료",
+        description: `Canon Lock이 ${modeLabel} 모드로 설정되었습니다.`,
+      });
+      setPendingCanonUpdates(prev => ({
+        ...prev,
+        [variables.agentId]: false
+      }));
+      setAgentCanonMode(prev => ({
+        ...prev,
+        [variables.agentId]: variables.strictMode
+      }));
+      setAgentCanonCustomRule(prev => ({
+        ...prev,
+        [variables.agentId]: variables.customRule
+      }));
+    },
+    onError: () => {
+      toast({
+        title: "Canon Lock 저장 실패",
+        description: "Canon Lock 설정 저장 중 오류가 발생했습니다.",
+        variant: "destructive",
+      });
+    },
+  });
+
   // 추천 캐릭터 삭제 뮤테이션
   const deleteCharacterMutation = useMutation({
     mutationFn: async (characterId: number) => {
@@ -424,10 +556,10 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
     },
     onSuccess: (data) => {
       toast({
-        title: "캐릭터 삭제 완료",
+        title: "NODE 삭제 완료",
         description: data.message,
       });
-      // 저장된 추천 캐릭터 목록을 새로고침
+      // 저장된 추천 NODE 목록을 새로고침
       queryClient.invalidateQueries({ queryKey: ['/api/recommended-characters'] });
       // 다이얼로그 닫기
       setDeleteDialogOpen(false);
@@ -436,7 +568,7 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
     onError: () => {
       toast({
         title: "삭제 실패",
-        description: "캐릭터 삭제 중 오류가 발생했습니다.",
+        description: "NODE 삭제 중 오류가 발생했습니다.",
         variant: "destructive",
       });
     },
@@ -598,17 +730,122 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
     }
   };
 
+  // Canon Lock 설정 변경 핸들러
+  const handleCanonModeChange = (agentId: number, mode: string | null) => {
+    setAgentCanonMode(prev => ({
+      ...prev,
+      [agentId]: mode
+    }));
+    setPendingCanonUpdates(prev => ({
+      ...prev,
+      [agentId]: true
+    }));
+  };
+
+  const handleCanonCustomRuleChange = (agentId: number, rule: string) => {
+    setAgentCanonCustomRule(prev => ({
+      ...prev,
+      [agentId]: rule
+    }));
+    setPendingCanonUpdates(prev => ({
+      ...prev,
+      [agentId]: true
+    }));
+  };
+
+  // AI로 역할에서 본질 자동 추출
+  const handleGenerateEssence = async (agentId: number) => {
+    const roleInput = agentCanonCustomRule[agentId]?.trim();
+    if (!roleInput) return;
+
+    setGeneratingEssence(prev => ({ ...prev, [agentId]: true }));
+
+    try {
+      const response = await fetch('/api/generate-role-essence', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ roleInput })
+      });
+
+      if (!response.ok) {
+        throw new Error('본질 추출에 실패했습니다.');
+      }
+
+      const data = await response.json();
+      
+      // 추출된 본질로 업데이트
+      setAgentCanonCustomRule(prev => ({
+        ...prev,
+        [agentId]: data.essence
+      }));
+
+      toast({
+        title: "본질 추출 완료",
+        description: "역할의 본질이 자동으로 추출되었습니다. 원하시면 수정하세요.",
+      });
+    } catch (error: any) {
+      toast({
+        title: "본질 추출 실패",
+        description: error.message,
+        variant: "destructive",
+      });
+    } finally {
+      setGeneratingEssence(prev => ({ ...prev, [agentId]: false }));
+    }
+  };
+
+  const saveCanonChange = (agentId: number) => {
+    const mode = agentCanonMode[agentId] || null;
+    const customRule = agentCanonCustomRule[agentId] || "";
+    updateCanonMutation.mutate({ agentId, strictMode: mode, customRule });
+  };
+
   // 에이전트 편집 핸들러들
-  const handleEditAgent = (agent: any) => {
+  const handleEditAgent = async (agent: any) => {
     setEditingAgent(agent);
+    
+    // Strict Mode 설정 조회
+    let strictModeValue: string | null = null;
+    let canonSourcesValue: string[] = [];
+    try {
+      const canonResponse = await fetch(`/api/agents/${agent.id}/canon`);
+      if (canonResponse.ok) {
+        const canonData = await canonResponse.json();
+        strictModeValue = canonData.strictMode || null;
+        canonSourcesValue = canonData.sources || [];
+      }
+    } catch (error) {
+      console.error('Failed to fetch strict mode settings:', error);
+    }
+    
     setEditForm({
       name: agent.name || "",
       persona: "",  // 추가 설정이므로 빈 값으로 시작
       model: agent.llmModel || agent.model || "gpt-4",  // llmModel 우선 사용
       speakingStyleIntensity: agent.speakingStyleIntensity || "0.50",
-      humorLevel: agent.humorLevel ?? 5,
+      strictMode: strictModeValue,
+      canonSources: canonSourcesValue,
       files: []
     });
+    
+    // 유머 설정 조회
+    try {
+      const response = await fetch(`/api/agents/${agent.id}/humor`);
+      if (response.ok) {
+        const humor = await response.json();
+        setHumorSettings({
+          enabled: humor.enabled || false,
+          styles: humor.styles || []
+        });
+      } else {
+        // 유머 설정이 없으면 기본값 사용
+        setHumorSettings({ enabled: false, styles: [] });
+      }
+    } catch (error) {
+      console.error('Failed to fetch humor settings:', error);
+      setHumorSettings({ enabled: false, styles: [] });
+    }
+    
     setShowEditModal(true);
   };
 
@@ -643,11 +880,6 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
         formData.append('speakingStyleIntensity', editForm.speakingStyleIntensity);
       }
       
-      // 유머 강도는 기존 값과 다를 때만 전송
-      const currentHumorLevel = editingAgent.humorLevel ?? 5;
-      if (editForm.humorLevel !== currentHumorLevel) {
-        formData.append('humorLevel', String(editForm.humorLevel));
-      }
       
       // 파일들 추가
       editForm.files.forEach((file) => {
@@ -691,6 +923,54 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
           title: t('chat:agentManagement.editModal.updateSuccess'),
           description: t('chat:agentManagement.editModal.updateSuccessDesc'),
         });
+      }
+
+      // Strict Mode 설정 업데이트
+      try {
+        const canonResponse = await fetch(`/api/agents/${editingAgent.id}/canon`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ 
+            agentId: editingAgent.id,
+            strictMode: editForm.strictMode === "none" ? null : editForm.strictMode,  // "선택안함" → null 변환
+            sources: editForm.canonSources // 기존 sources 보존
+          })
+        });
+        if (!canonResponse.ok) {
+          const errorData = await canonResponse.json();
+          console.error('Failed to update canon settings:', errorData);
+          toast({
+            title: "Canon Lock 저장 실패",
+            description: "Canon Lock 설정 저장 중 오류가 발생했습니다.",
+            variant: "destructive",
+          });
+          throw new Error('Canon update failed');
+        }
+      } catch (error) {
+        console.error('Failed to update strict mode settings:', error);
+        throw error;  // 에러를 상위로 전파하여 모달이 닫히지 않도록 함
+      }
+
+      // 유머 설정 업데이트
+      try {
+        const humorResponse = await fetch(`/api/agents/${editingAgent.id}/humor`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(humorSettings)
+        });
+        if (!humorResponse.ok) {
+          const errorData = await humorResponse.json();
+          console.error('Failed to update humor settings:', errorData);
+          toast({
+            title: "유머 설정 저장 실패",
+            description: "유머 설정 저장 중 오류가 발생했습니다.",
+            variant: "destructive",
+          });
+          throw new Error('Humor update failed');
+        }
+      } catch (error) {
+        console.error('Failed to update humor settings:', error);
+        throw error;  // 에러를 상위로 전파하여 모달이 닫히지 않도록 함
       }
 
       setShowEditModal(false);
@@ -880,7 +1160,6 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
         await addAgentMutation.mutateAsync(agent.id);
       }
       setSelectedAgentsForSearch([]);
-      setActiveTab("participating"); // 참여 중인 에이전트 탭으로 이동
       toast({
         title: t('chat:agentManagement.addSuccessMultiple'),
         description: t('chat:agentManagement.addSuccessMultipleDesc', { count: selectedAgentsForSearch.length }),
@@ -934,21 +1213,120 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
 
       {/* 메인 콘텐츠 */}
       <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex-1 overflow-y-auto">
-        <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-          <TabsList className="grid w-full grid-cols-3">
-            <TabsTrigger value="participating" data-testid="tab-participating-agents">
-              {t('chat:agentManagement.participating')}
-            </TabsTrigger>
-            <TabsTrigger value="recommended" data-testid="tab-recommended-agents">
-              {t('chat:agentManagement.recommended')}
-            </TabsTrigger>
-            <TabsTrigger value="search" data-testid="tab-search-agents">
-              {t('chat:agentManagement.search')}
-            </TabsTrigger>
-          </TabsList>
-          
-          {/* 참여 중인 에이전트 탭 */}
-          <TabsContent value="participating" className="space-y-6">
+        {isOperationsMode ? (
+          /* Operations mode: 통합 UI */
+          <div className="space-y-6">
+            {/* 통합 검색창 */}
+            <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-4">
+              <div className="relative">
+                <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 w-5 h-5" />
+                <Input
+                  placeholder="에이전트 이름, 설명으로 검색..."
+                  value={unifiedSearch}
+                  onChange={(e) => setUnifiedSearch(e.target.value)}
+                  className="pl-10 text-base"
+                  data-testid="input-unified-search"
+                />
+              </div>
+            </div>
+            
+            {/* 통합 에이전트 목록 */}
+            <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
+              <h3 className="text-lg font-medium mb-4 text-gray-900 dark:text-gray-100">
+                {allAgentsUnified.length}개의 에이전트
+              </h3>
+              
+              {allAgentsUnified.length === 0 ? (
+                <div className="text-center py-8 text-gray-500 dark:text-gray-400">
+                  {unifiedSearch ? '검색 결과가 없습니다.' : '생성한 에이전트가 없습니다.'}
+                </div>
+              ) : (
+                <div className="space-y-4">
+                  {allAgentsUnified.map((agent: any) => {
+                    const mostRecentChat = agent.groupChats.length > 0 ? agent.groupChats[0] : null;
+                    const chatCount = agent.groupChats.length;
+                    
+                    return (
+                      <div key={agent.id} className="p-4 border border-gray-200 dark:border-gray-600 rounded-lg hover:border-blue-400 dark:hover:border-blue-500 transition-colors">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center gap-3 flex-1">
+                            <div 
+                              className="w-10 h-10 rounded-full flex items-center justify-center overflow-hidden flex-shrink-0"
+                              style={{ backgroundColor: agent.backgroundColor || '#3b82f6' }}
+                            >
+                              {(agent.isCustomIcon && agent.icon?.startsWith('/uploads/')) ? (
+                                <img 
+                                  src={agent.icon} 
+                                  alt={`${agent.name} icon`}
+                                  className="w-full h-full object-cover"
+                                />
+                              ) : (
+                                <span className="text-lg">
+                                  {agent.icon || "🤖"}
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center gap-2">
+                                <div className="font-medium text-gray-900 dark:text-gray-100">{agent.name}</div>
+                                {agent.agentType === 'recommended' && (
+                                  <Badge variant="secondary" className="bg-yellow-100 dark:bg-yellow-900/30 text-yellow-800 dark:text-yellow-300">
+                                    추천됨
+                                  </Badge>
+                                )}
+                                {chatCount > 0 && (
+                                  <Badge variant="secondary" className="bg-blue-100 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300">
+                                    참여 중 ({chatCount}개)
+                                  </Badge>
+                                )}
+                              </div>
+                              {agent.description && (
+                                <div className="text-sm text-gray-500 dark:text-gray-400 mt-0.5 line-clamp-1">{agent.description}</div>
+                              )}
+                              {mostRecentChat && (
+                                <div className="text-xs text-gray-400 dark:text-gray-500 mt-1">
+                                  최근: {mostRecentChat.title || "제목 없는 대화방"}
+                                  {chatCount > 1 && (
+                                    <span className="ml-1">외 {chatCount - 1}개</span>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleEditAgent(agent)}
+                            data-testid={`button-edit-agent-${agent.id}`}
+                            className="flex-shrink-0"
+                          >
+                            <Edit className="w-4 h-4" />
+                          </Button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        ) : (
+          /* Group chat mode: 기존 Tabs UI */
+          <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
+            <TabsList className="grid w-full grid-cols-3">
+              <TabsTrigger value="participating" data-testid="tab-participating-agents">
+                {t('chat:agentManagement.participating')}
+              </TabsTrigger>
+              <TabsTrigger value="recommended" data-testid="tab-recommended-agents">
+                {t('chat:agentManagement.recommended')}
+              </TabsTrigger>
+              <TabsTrigger value="search" data-testid="tab-search-agents">
+                {t('chat:agentManagement.search')}
+              </TabsTrigger>
+            </TabsList>
+            
+            {/* 참여 중인 에이전트 탭 */}
+            <TabsContent value="participating" className="space-y-6">
             <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6 space-y-6">
               {/* 현재 참여 중인 에이전트들 */}
               <div>
@@ -1090,7 +1468,7 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
                       </div>
 
                       {/* 언어 설정 */}
-                      <div className="flex items-center gap-3">
+                      <div className="flex items-center gap-3 mb-3">
                         <span className="text-sm text-gray-600 dark:text-gray-400 min-w-fit">{t('chat:agentManagement.language')}</span>
                         <Select 
                           value={agentLanguages[groupAgent.agentId] || "question_language"}
@@ -1120,6 +1498,71 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
                           </Button>
                         )}
                       </div>
+
+                      {/* Canon Lock 설정 */}
+                      <div className="space-y-2">
+                        <div className="flex items-center gap-3">
+                          <span className="text-sm text-gray-600 dark:text-gray-400 min-w-fit">Canon Lock</span>
+                          <Select 
+                            value={agentCanonMode[groupAgent.agentId] || "none"}
+                            onValueChange={(value) => handleCanonModeChange(groupAgent.agentId, value === "none" ? null : value)}
+                          >
+                            <SelectTrigger className="flex-1 max-w-xs">
+                              <SelectValue placeholder="선택안함">
+                                {agentCanonMode[groupAgent.agentId] === 'biblical' ? '성경적' :
+                                 agentCanonMode[groupAgent.agentId] === 'teacher' ? '선생님' :
+                                 agentCanonMode[groupAgent.agentId] === 'customer_service' ? '서비스 상담사' :
+                                 agentCanonMode[groupAgent.agentId] === 'custom' ? '직접 작성' : '선택안함'}
+                              </SelectValue>
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value="none">선택안함</SelectItem>
+                              <SelectItem value="biblical">성경적 (목사님용)</SelectItem>
+                              <SelectItem value="teacher">선생님</SelectItem>
+                              <SelectItem value="customer_service">서비스 상담사</SelectItem>
+                              <SelectItem value="custom">📝 직접 작성</SelectItem>
+                            </SelectContent>
+                          </Select>
+                          {pendingCanonUpdates[groupAgent.agentId] && (
+                            <Button
+                              size="sm"
+                              onClick={() => saveCanonChange(groupAgent.agentId)}
+                              disabled={updateCanonMutation.isPending}
+                              data-testid={`button-save-canon-${groupAgent.agentId}`}
+                            >
+                              {t('common:button.save')}
+                            </Button>
+                          )}
+                        </div>
+                        
+                        {/* Custom Rule 입력 필드 (custom 선택 시에만 표시) */}
+                        {agentCanonMode[groupAgent.agentId] === 'custom' && (
+                          <div className="mt-3 space-y-2">
+                            <div className="flex items-center justify-between">
+                              <Label className="text-sm text-gray-700 dark:text-gray-300">역할의 본질</Label>
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                onClick={() => handleGenerateEssence(groupAgent.agentId)}
+                                disabled={!agentCanonCustomRule[groupAgent.agentId]?.trim() || generatingEssence[groupAgent.agentId]}
+                                className="text-xs"
+                                data-testid={`button-generate-essence-${groupAgent.agentId}`}
+                              >
+                                {generatingEssence[groupAgent.agentId] ? '추출 중...' : 'AI로 본질 추출'}
+                              </Button>
+                            </div>
+                            <Textarea
+                              className="w-full resize-none"
+                              rows={Math.min(10, Math.max(3.5, Math.ceil((agentCanonCustomRule[groupAgent.agentId]?.length || 0) / 50)))}
+                              placeholder="역할을 입력하거나 본질을 직접 작성하세요.&#10;예시 역할: 수학 학원 선생님&#10;예시 본질: 학생의 수준에 맞춰 단계적으로 설명하고, 이해를 확인하며, 격려를 아끼지 않는다."
+                              value={agentCanonCustomRule[groupAgent.agentId] || ""}
+                              onChange={(e) => handleCanonCustomRuleChange(groupAgent.agentId, e.target.value)}
+                              data-testid={`textarea-custom-rule-${groupAgent.agentId}`}
+                            />
+                          </div>
+                        )}
+                      </div>
                     </div>
                   ))
                   )}
@@ -1138,10 +1581,10 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
                 </div>
               </div>
 
-              {/* Operations mode: 추천 캐릭터로 생성한 에이전트 표시 (간단한 목록) */}
+              {/* Operations mode: 추천 NODE로 생성한 에이전트 표시 (간단한 목록) */}
               {isOperationsMode && savedCharactersData?.characters && savedCharactersData.characters.length > 0 && (
                 <div className="mt-6">
-                  <h3 className="text-lg font-medium mb-4 text-gray-900 dark:text-gray-100">추천 캐릭터로 생성한 에이전트</h3>
+                  <h3 className="text-lg font-medium mb-4 text-gray-900 dark:text-gray-100">추천 NODE로 소환한 에이전트</h3>
                   <div className="space-y-4">
                     {savedCharactersData.characters.map((character: any) => {
                       const charData = character.characterData;
@@ -1240,11 +1683,53 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
                 </div>
               ) : savedCharactersData?.characters && savedCharactersData.characters.length > 0 ? (
                 <div>
+                  {/* 검색 필드 */}
+                  <div className="mb-4">
+                    <div className="relative">
+                      <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
+                      <Input
+                        type="text"
+                        placeholder="캐릭터 이름, 설명, 주제로 검색..."
+                        value={recommendedCharacterSearch}
+                        onChange={(e) => setRecommendedCharacterSearch(e.target.value)}
+                        className="pl-10"
+                        data-testid="input-search-recommended-characters"
+                      />
+                    </div>
+                  </div>
+                  
                   <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
-                    {t('chat:agentManagement.recommendedTab.totalCount', { count: savedCharactersData.characters.length })}
+                    {(() => {
+                      const filtered = savedCharactersData.characters.filter((savedChar: any) => {
+                        if (!recommendedCharacterSearch) return true;
+                        const searchLower = recommendedCharacterSearch.toLowerCase();
+                        const character = savedChar.characterData;
+                        return (
+                          character.name?.toLowerCase().includes(searchLower) ||
+                          character.description?.toLowerCase().includes(searchLower) ||
+                          savedChar.topic?.toLowerCase().includes(searchLower) ||
+                          character.expertise?.toLowerCase().includes(searchLower)
+                        );
+                      });
+                      return recommendedCharacterSearch
+                        ? `검색 결과: ${filtered.length}개 / 전체: ${savedCharactersData.characters.length}개`
+                        : t('chat:agentManagement.recommendedTab.totalCount', { count: savedCharactersData.characters.length });
+                    })()}
                   </p>
                   <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                    {savedCharactersData.characters.map((savedChar: any, index: number) => {
+                    {savedCharactersData.characters
+                      .filter((savedChar: any) => {
+                        if (!recommendedCharacterSearch) return true;
+                        const searchLower = recommendedCharacterSearch.toLowerCase();
+                        const character = savedChar.characterData;
+                        return (
+                          character.name?.toLowerCase().includes(searchLower) ||
+                          character.description?.toLowerCase().includes(searchLower) ||
+                          savedChar.topic?.toLowerCase().includes(searchLower) ||
+                          character.expertise?.toLowerCase().includes(searchLower)
+                        );
+                      })
+                      .map((savedChar: any, index: number) => {
                       const character = savedChar.characterData;
                       const isExpanded = expandedCharacterIds.has(savedChar.id);
                       
@@ -1284,7 +1769,7 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
                                     setDeleteDialogOpen(true);
                                   }}
                                   className="p-1 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-full transition-colors"
-                                  title="캐릭터 삭제"
+                                  title="ASPECT 삭제"
                                 >
                                   <X className="w-4 h-4 text-gray-500 hover:text-red-500" />
                                 </button>
@@ -1427,6 +1912,112 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
                 </div>
               )}
             </div>
+            
+            {/* 추가 가능한 에이전트 (공개 에이전트 중 현재 채팅방에 없는 것) */}
+            {!isOperationsMode && (
+              <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6">
+                <h3 className="text-lg font-medium mb-4 text-gray-900 dark:text-gray-100 flex items-center gap-2">
+                  <Plus className="w-5 h-5 text-green-500" />
+                  추가 가능한 에이전트
+                </h3>
+                
+                {/* 검색 필드 */}
+                <div className="mb-4">
+                  <div className="relative">
+                    <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 w-4 h-4 text-gray-400" />
+                    <Input
+                      type="text"
+                      placeholder="에이전트 이름 또는 설명으로 검색..."
+                      value={agentSearch}
+                      onChange={(e) => setAgentSearch(e.target.value)}
+                      className="pl-10"
+                      data-testid="input-search-available-agents"
+                    />
+                  </div>
+                </div>
+                
+                {(() => {
+                  // 본인이 생성한 에이전트 + 공개 에이전트를 모두 포함
+                  const allAgents = [
+                    ...(Array.isArray(managedAgents) ? managedAgents : []),
+                    ...(Array.isArray(availableAgents) ? availableAgents : [])
+                  ];
+                  
+                  // 중복 제거 (ID 기준)
+                  const uniqueAgents = allAgents.filter((agent, index, self) => 
+                    index === self.findIndex((a) => a.id === agent.id)
+                  );
+                  
+                  const availableToAdd = uniqueAgents
+                    .filter((agent: any) => !groupChat?.agents?.some((ga: any) => ga.agentId === agent.id))
+                    .filter((agent: any) => {
+                      if (!agentSearch) return true;
+                      const searchLower = agentSearch.toLowerCase();
+                      return (
+                        agent.name?.toLowerCase().includes(searchLower) ||
+                        agent.description?.toLowerCase().includes(searchLower)
+                      );
+                    });
+                  
+                  const totalAvailableCount = uniqueAgents.filter((agent: any) => 
+                    !groupChat?.agents?.some((ga: any) => ga.agentId === agent.id)
+                  ).length;
+                  
+                  return (
+                    <>
+                      <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
+                        {agentSearch
+                          ? `검색 결과: ${availableToAdd.length}개 / 전체: ${totalAvailableCount}개`
+                          : `현재 채팅방에 추가할 수 있는 에이전트: ${availableToAdd.length}개`}
+                      </p>
+                      
+                      {availableToAdd.length > 0 ? (
+                        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 max-h-96 overflow-y-auto">
+                          {availableToAdd.map((agent: any) => (
+                            <Card 
+                              key={agent.id} 
+                              className="hover:shadow-md transition-shadow"
+                            >
+                              <CardContent className="p-4">
+                                <div className="flex items-start gap-3">
+                                  <div
+                                    className="w-10 h-10 rounded-full flex items-center justify-center text-white text-sm font-medium flex-shrink-0"
+                                    style={{ backgroundColor: agent.backgroundColor || '#3b82f6' }}
+                                  >
+                                    {agent.icon === 'fas fa-user' ? '👤' : '🤖'}
+                                  </div>
+                                  <div className="flex-1 min-w-0">
+                                    <h5 className="font-medium text-gray-900 dark:text-gray-100 truncate">
+                                      {agent.name}
+                                    </h5>
+                                    <p className="text-sm text-gray-600 dark:text-gray-400 line-clamp-2 mt-1">
+                                      {agent.description}
+                                    </p>
+                                    <Button
+                                      size="sm"
+                                      className="mt-3 w-full"
+                                      onClick={() => addAgentMutation.mutate(agent.id)}
+                                      disabled={addAgentMutation.isPending}
+                                      data-testid={`button-add-agent-${agent.id}`}
+                                    >
+                                      {addAgentMutation.isPending ? '추가 중...' : '채팅방에 추가'}
+                                    </Button>
+                                  </div>
+                                </div>
+                              </CardContent>
+                            </Card>
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="text-center py-8 text-gray-500 dark:text-gray-400">
+                          {agentSearch ? '검색 결과가 없습니다.' : '추가 가능한 에이전트가 없습니다.'}
+                        </div>
+                      )}
+                    </>
+                  );
+                })()}
+              </div>
+            )}
             
             {/* 캐릭터 추천 시스템 */}
             <div className="bg-white dark:bg-gray-800 rounded-lg shadow p-6 space-y-6">
@@ -1594,6 +2185,7 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
             </div>
           </TabsContent>
         </Tabs>
+        )}
       </div>
 
       {/* 편집 모달 */}
@@ -1676,29 +2268,92 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
               </p>
             </div>
 
-            {/* 유머 강도 */}
-            <div>
-              <Label htmlFor="humor-level">
-                유머 강도 ({editForm.humorLevel}/10)
-              </Label>
-              <div className="flex items-center gap-4 mt-2">
-                <span className="text-xs text-gray-500">진지</span>
-                <input
-                  id="humor-level"
-                  type="range"
-                  min="0"
-                  max="10"
-                  step="1"
-                  value={editForm.humorLevel}
-                  onChange={(e) => setEditForm(prev => ({ ...prev, humorLevel: parseInt(e.target.value) }))}
-                  className="flex-1 h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-blue-600"
-                  data-testid="slider-humor-level"
-                />
-                <span className="text-xs text-gray-500">유머러스</span>
-              </div>
-              <p className="text-sm text-gray-500 mt-1">
-                0: 매우 진지 | 5: 자연스러운 위트 | 10: 개그맨 수준
+            {/* Strict Mode 설정 */}
+            <div className="space-y-2">
+              <Label>Strict Mode (정확성 엄격 모드)</Label>
+              <Select
+                value={editForm.strictMode || "none"}
+                onValueChange={(value) => setEditForm(prev => ({ 
+                  ...prev, 
+                  strictMode: value === "none" ? null : value 
+                }))}
+                data-testid="select-strict-mode"
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="도메인 선택" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">비활성화</SelectItem>
+                  <SelectItem value="biblical">성경적 정확성 (Canon Lock)</SelectItem>
+                  <SelectItem value="historical">역사적 정확성</SelectItem>
+                  <SelectItem value="scientific">과학적 정확성</SelectItem>
+                  <SelectItem value="legal">법적 정확성</SelectItem>
+                  <SelectItem value="academic">학술적 정확성</SelectItem>
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-gray-500">
+                {editForm.strictMode === "biblical" && "성경 내용에만 근거한 신학적으로 엄격한 답변"}
+                {editForm.strictMode === "historical" && "역사적 사실과 기록에만 근거한 답변"}
+                {editForm.strictMode === "scientific" && "검증된 과학 이론과 데이터에만 근거한 답변"}
+                {editForm.strictMode === "legal" && "실제 법조문과 판례에만 근거한 답변"}
+                {editForm.strictMode === "academic" && "논문과 학술 자료에만 근거한 답변"}
+                {!editForm.strictMode && "정확성 제한 없음"}
               </p>
+            </div>
+
+            {/* 유머 설정 */}
+            <div className="space-y-3">
+              <div className="flex items-center gap-2">
+                <Checkbox
+                  id="humor-enabled"
+                  checked={humorSettings.enabled}
+                  onCheckedChange={(checked) => setHumorSettings(prev => ({ ...prev, enabled: checked as boolean }))}
+                  data-testid="checkbox-humor-enabled"
+                />
+                <Label htmlFor="humor-enabled" className="cursor-pointer">
+                  유머 활성화
+                </Label>
+              </div>
+              
+              {humorSettings.enabled && (
+                <div className="ml-6 space-y-2">
+                  <Label className="text-sm text-gray-600">유머 스타일 선택</Label>
+                  <div className="grid grid-cols-2 gap-2">
+                    {HUMOR_STYLES.map(style => {
+                      const labels: Record<string, string> = {
+                        wit: "위트 (재치있는 한 마디)",
+                        wordplay: "말장난 (언어유희)",
+                        reaction: "리액션 (과장된 반응)",
+                        dry: "드라이 (건조한 유머)",
+                        self_deprecating: "자조 (자기 비하)",
+                        goofy: "허당 (엉뚱함)",
+                        pattern: "패턴 (반복 개그)",
+                        wholesome: "훈훈 (따뜻한 유머)"
+                      };
+                      
+                      return (
+                        <div key={style} className="flex items-center gap-2">
+                          <Checkbox
+                            id={`humor-style-${style}`}
+                            checked={humorSettings.styles.includes(style)}
+                            onCheckedChange={(checked) => {
+                              if (checked) {
+                                setHumorSettings(prev => ({ ...prev, styles: [...prev.styles, style] }));
+                              } else {
+                                setHumorSettings(prev => ({ ...prev, styles: prev.styles.filter(s => s !== style) }));
+                              }
+                            }}
+                            data-testid={`checkbox-humor-${style}`}
+                          />
+                          <Label htmlFor={`humor-style-${style}`} className="cursor-pointer text-sm">
+                            {labels[style]}
+                          </Label>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* 파일 업로드 */}
@@ -2134,16 +2789,16 @@ export default function AgentManagement({ isOperationsMode = false }: AgentManag
         </DialogContent>
       </Dialog>
 
-      {/* 캐릭터 삭제 확인 다이얼로그 */}
+      {/* NODE 삭제 확인 다이얼로그 */}
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>캐릭터 삭제 확인</AlertDialogTitle>
+            <AlertDialogTitle>NODE 삭제 확인</AlertDialogTitle>
             <AlertDialogDescription>
-              정말 <span className="font-semibold text-gray-900 dark:text-gray-100">{characterToDelete?.name}</span>을(를) 삭제하시겠습니까?
+              정말 <span className="font-semibold text-gray-900 dark:text-gray-100">{characterToDelete?.name}</span> NODE를 삭제하시겠습니까?
               {characterToDelete && (
                 <div className="mt-2 text-sm">
-                  이 캐릭터가 에이전트로 변환되어 참여 중인 그룹 채팅방이 있다면, 모든 채팅방에서 자동으로 퇴장됩니다.
+                  이 NODE가 참여 중인 그룹 채팅방이 있다면, 모든 채팅방에서 자동으로 퇴장됩니다.
                 </div>
               )}
             </AlertDialogDescription>

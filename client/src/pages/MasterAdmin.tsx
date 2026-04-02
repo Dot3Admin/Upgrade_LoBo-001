@@ -756,8 +756,11 @@ import {
   Share2,
   FileUp,
   Clipboard,
+  Smile,
 } from "lucide-react";
 import { Link } from "wouter";
+import { CanonProfileManagement } from "@/components/CanonProfileManagement";
+import { ToneProfileManagement } from "@/components/ToneProfileManagement";
 
 // Use schema types instead of local interfaces
 // LocalUser and LocalAgent replaced with User and Agent from schema
@@ -4742,6 +4745,16 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
               <Zap className="admin-tab-icon" />
               <span className="hidden sm:inline">{t('admin.tokens')}</span>
               <span className="sm:hidden">{t('nav.tokens')}</span>
+            </TabsTrigger>
+            <TabsTrigger value="canon-profiles" className="admin-tab-trigger">
+              <BookOpen className="admin-tab-icon" />
+              <span className="hidden sm:inline">Canon Profiles</span>
+              <span className="sm:hidden">Canon</span>
+            </TabsTrigger>
+            <TabsTrigger value="tone-profiles" className="admin-tab-trigger">
+              <Smile className="admin-tab-icon" />
+              <span className="hidden sm:inline">Tone Profiles</span>
+              <span className="sm:hidden">Tone</span>
             </TabsTrigger>
 
           </TabsList>
@@ -8862,6 +8875,16 @@ admin001,최,관리자,choi.admin@example.com,faculty`;
                 )}
               </CardContent>
             </Card>
+          </TabsContent>
+
+          {/* Canon Profile 관리 */}
+          <TabsContent value="canon-profiles" className="space-y-4">
+            <CanonProfileManagement />
+          </TabsContent>
+
+          {/* Tone Profile 관리 */}
+          <TabsContent value="tone-profiles" className="space-y-4">
+            <ToneProfileManagement />
           </TabsContent>
 
 

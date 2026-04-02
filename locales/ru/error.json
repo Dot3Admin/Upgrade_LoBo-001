@@ -1,0 +1,38 @@
+{
+  "general": {
+    "unknown": "Произошла неизвестная ошибка.",
+    "network": "Произошла сетевая ошибка.",
+    "timeout": "Время запроса истекло.",
+    "unauthorized": "Неавторизованный доступ.",
+    "forbidden": "Доступ запрещён.",
+    "notFound": "Запрашиваемый ресурс не найден.",
+    "serverError": "Произошла ошибка сервера.",
+    "alreadyExists": "Уже существует",
+    "agentUnauthorized": "У вас нет прав для управления этим агентом.",
+    "agentNotFound": "Агент не найден."
+  },
+  "validation": {
+    "required": "Это поле обязательно.",
+    "invalidFormat": "Неверный формат.",
+    "tooShort": "Слишком короткое.",
+    "tooLong": "Слишком длинное.",
+    "invalidEmail": "Неверный формат email.",
+    "invalidPassword": "Неверный пароль."
+  },
+  "file": {
+    "tooLarge": "Файл слишком большой.",
+    "invalidType": "Неподдерживаемый тип файла.",
+    "uploadFailed": "Ошибка загрузки файла.",
+    "downloadFailed": "Ошибка скачивания файла.",
+    "deleteFailed": "Ошибка удаления файла."
+  },
+  "auth": {
+    "loginRequired": "Требуется вход в систему.",
+    "sessionExpired": "Сессия истекла.",
+    "invalidCredentials": "Неверные учётные данные.",
+    "accountLocked": "Аккаунт заблокирован.",
+    "accountDisabled": "Аккаунт отключён."
+  },
+  "updateFailed": "Ошибка обновления",
+  "languageUpdateFailed": "Не удалось обновить настройки языка."
+}

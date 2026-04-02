@@ -1,6 +1,7 @@
-import { storage } from "./storage";
-import { responseTemplates, messages } from "../shared/schema";
+import { db } from "./db";
+import { responseTemplates, messages, users, agents, groupChats, groupChatAgents } from "../shared/schema";
 import { eq, and, desc, notInArray } from "drizzle-orm";
+import { randomUUID } from "crypto";
 
 // 기본 템플릿 데이터 - 12종의 다양한 인사 템플릿
 const defaultTemplates = [
@@ -133,11 +134,11 @@ const defaultTemplates = [
 export async function seedTemplates() {
   try {
     // 기존 템플릿 확인
-    const existingTemplates = await storage.db.select().from(responseTemplates).limit(1);
+    const existingTemplates = await db.select().from(responseTemplates).limit(1);
     
     if (existingTemplates.length === 0) {
       console.log("템플릿 초기 데이터를 삽입합니다...");
-      await storage.db.insert(responseTemplates).values(defaultTemplates);
+      await db.insert(responseTemplates).values(defaultTemplates);
       console.log(`${defaultTemplates.length}개의 템플릿이 성공적으로 삽입되었습니다.`);
     } else {
       console.log("템플릿 데이터가 이미 존재합니다.");
@@ -155,7 +156,7 @@ export async function selectTemplate(
 ): Promise<string> {
   try {
     // 최근 5개 메시지에서 사용된 템플릿 ID 조회 (단순화)
-    const recentMessages = await storage.db
+    const recentMessages = await db
       .select({ templateUsed: messages.templateUsed })
       .from(messages)
       .where(eq(messages.conversationId, conversationId))
@@ -165,7 +166,7 @@ export async function selectTemplate(
     const excludeTemplateIds = recentMessages.map((m: any) => m.templateUsed).filter(Boolean);
 
     // 사용 가능한 템플릿 조회 (최근 사용된 템플릿 제외)
-    let availableTemplates = await storage.db
+    let availableTemplates = await db
       .select()
       .from(responseTemplates)
       .where(
@@ -179,7 +180,7 @@ export async function selectTemplate(
 
     // 사용 가능한 템플릿이 없으면 모든 템플릿에서 선택
     if (availableTemplates.length === 0) {
-      availableTemplates = await storage.db
+      availableTemplates = await db
         .select()
         .from(responseTemplates)
         .where(
@@ -202,10 +203,10 @@ export async function selectTemplate(
     const selectedTemplate = availableTemplates.sort((a: any, b: any) => a.usageCount - b.usageCount)[0];
     
     // 사용 횟수 업데이트
-    await storage.db
+    await db
       .update(responseTemplates)
       .set({ 
-        usageCount: selectedTemplate.usageCount + 1,
+        usageCount: (selectedTemplate.usageCount ?? 0) + 1,
         lastUsed: new Date()
       })
       .where(eq(responseTemplates.id, selectedTemplate.id));
@@ -252,3 +253,157 @@ export const AGENT_STYLE_GUIDES = {
     features: ["근거 제시", "상세한 설명", "학술적 접근"]
   }
 };
+
+// CallNAsk 템플릿 채팅방 seed 함수
+export async function seedCallNAskTemplates() {
+  const SYSTEM_USER_ID = "system-callnask-admin";
+  
+  try {
+    // 1. 시스템 사용자 확인/생성
+    let systemUser = await db
+      .select()
+      .from(users)
+      .where(eq(users.id, SYSTEM_USER_ID))
+      .limit(1);
+    
+    if (systemUser.length === 0) {
+      console.log("[CallNAsk] 시스템 사용자 생성 중...");
+      await db.insert(users).values({
+        id: SYSTEM_USER_ID,
+        username: "callnask_system",
+        password: randomUUID(),
+        userType: "faculty",
+        name: "CallNAsk System",
+      });
+      console.log("[CallNAsk] 시스템 사용자 생성 완료");
+    }
+
+    // 1.5 게스트 사용자 확인/생성 (익명 채팅방 생성용)
+    const GUEST_USER_ID = "guest";
+    let guestUser = await db
+      .select()
+      .from(users)
+      .where(eq(users.id, GUEST_USER_ID))
+      .limit(1);
+    
+    if (guestUser.length === 0) {
+      console.log("[CallNAsk] 게스트 사용자 생성 중...");
+      await db.insert(users).values({
+        id: GUEST_USER_ID,
+        username: "guest",
+        password: randomUUID(),
+        userType: "student",
+        name: "Guest User",
+      });
+      console.log("[CallNAsk] 게스트 사용자 생성 완료");
+    }
+
+    // 2. 기본 에이전트 확인/생성
+    let existingAgents = await db
+      .select()
+      .from(agents)
+      .where(eq(agents.creatorId, SYSTEM_USER_ID))
+      .limit(3);
+    
+    let agentIds: number[] = [];
+    
+    if (existingAgents.length === 0) {
+      console.log("[CallNAsk] 기본 에이전트 생성 중...");
+      
+      const defaultAgents = [
+        {
+          name: "도우미",
+          description: "친절하고 도움이 되는 AI 어시스턴트입니다.",
+          creatorId: SYSTEM_USER_ID,
+          category: "범용",
+          llmModel: "gpt-4o-mini",
+          chatbotType: "general-llm",
+          speechStyle: "친절하고 정중한 말투로 대화합니다.",
+          status: "active",
+          icon: "🤖",
+          backgroundColor: "#4A90D9",
+        },
+        {
+          name: "전문가",
+          description: "전문적이고 정확한 정보를 제공하는 AI입니다.",
+          creatorId: SYSTEM_USER_ID,
+          category: "전문",
+          llmModel: "gpt-4o-mini",
+          chatbotType: "general-llm",
+          speechStyle: "전문적이고 논리적인 말투로 대화합니다.",
+          status: "active",
+          icon: "🎓",
+          backgroundColor: "#7B68EE",
+        },
+        {
+          name: "친구",
+          description: "친근하고 편안한 대화 상대입니다.",
+          creatorId: SYSTEM_USER_ID,
+          category: "일상",
+          llmModel: "gpt-4o-mini",
+          chatbotType: "general-llm",
+          speechStyle: "친근하고 편안한 말투로 대화합니다.",
+          status: "active",
+          icon: "😊",
+          backgroundColor: "#FF6B6B",
+        },
+      ];
+      
+      for (const agentData of defaultAgents) {
+        const [newAgent] = await db
+          .insert(agents)
+          .values(agentData as any)
+          .returning({ id: agents.id });
+        agentIds.push(newAgent.id);
+      }
+      console.log(`[CallNAsk] ${agentIds.length}개의 기본 에이전트 생성 완료`);
+    } else {
+      agentIds = existingAgents.map(a => a.id);
+    }
+
+    // 3. CallNAsk 템플릿 채팅방 확인/생성
+    const existingTemplates = await db
+      .select()
+      .from(groupChats)
+      .where(eq(groupChats.isCallnaskTemplate, true))
+      .limit(1);
+    
+    if (existingTemplates.length === 0 && agentIds.length > 0) {
+      console.log("[CallNAsk] 기본 템플릿 채팅방 생성 중...");
+      
+      const templateData = {
+        title: "기본 대화방",
+        createdBy: SYSTEM_USER_ID,
+        visibility: "public",
+        callnaskEnabled: true,
+        isCallnaskTemplate: true,
+        embedEnabled: true,
+        embedCode: randomUUID(),
+        provider: "openai",
+        model: "gpt-4o-mini",
+        temperature: "1.00",
+        metaPrompt: "당신은 도움이 되는 AI 어시스턴트입니다. 사용자의 질문에 친절하고 정확하게 답변해주세요.",
+      };
+      
+      const [newRoom] = await db
+        .insert(groupChats)
+        .values(templateData)
+        .returning({ id: groupChats.id });
+      
+      // 에이전트를 채팅방에 연결
+      for (const agentId of agentIds) {
+        await db.insert(groupChatAgents).values({
+          groupChatId: newRoom.id,
+          agentId: agentId,
+        });
+      }
+      
+      console.log(`[CallNAsk] 기본 템플릿 채팅방 생성 완료 (ID: ${newRoom.id})`);
+    } else if (existingTemplates.length > 0) {
+      console.log("[CallNAsk] 템플릿 채팅방이 이미 존재합니다.");
+    }
+    
+  } catch (error) {
+    console.error("[CallNAsk] 템플릿 시딩 중 오류 발생:", error);
+  }
+}

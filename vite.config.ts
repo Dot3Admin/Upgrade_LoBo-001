@@ -66,7 +66,14 @@ export default defineConfig({
       interval: 100,
     },
     fs: {
-      strict: true,
+      strict: false,
+      allow: [
+        path.resolve(import.meta.dirname, "client"),
+        path.resolve(import.meta.dirname, "shared"),
+        path.resolve(import.meta.dirname, "locale"),
+        path.resolve(import.meta.dirname, "locales"),
+        path.resolve(import.meta.dirname),
+      ],
       deny: ["**/.*"],
     },
   },

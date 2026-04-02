@@ -8,7 +8,8 @@
     "notFound": "The requested resource was not found.",
     "serverError": "A server error occurred.",
     "alreadyExists": "Already exists",
-    "agentUnauthorized": "You do not have permission to manage this agent."
+    "agentUnauthorized": "You do not have permission to manage this agent.",
+    "agentNotFound": "Agent not found."
   },
   "validation": {
     "required": "This field is required.",
